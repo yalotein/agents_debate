@@ -1,0 +1,122 @@
+"""Persona-based Debate Agent
+
+AI participant driven by persona rather than stance.
+"""
+
+from typing import Optional
+from agents_debate.agents.base import BaseAgent
+from agents_debate.core.state import DebateState, get_debate_history
+from agents_debate.prompts.persona_prompts import (
+    get_persona_system_prompt,
+    get_speaking_prompt
+)
+
+
+class PersonaAgent(BaseAgent):
+    """Persona-based debate agent
+
+    Does not preset fixed stance, but forms viewpoints naturally based on persona.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        persona: str,
+        llm_client,
+        temperature: float = 0.7,
+        system_prompt: Optional[str] = None,
+        background: Optional[str] = None,
+        values: Optional[str] = None,
+        perspective: Optional[str] = None
+    ):
+        """Initialize persona agent
+
+        Args:
+            name: Participant name
+            persona: Persona description
+            llm_client: LLM client
+            temperature: Generation temperature
+            system_prompt: Custom system prompt (optional)
+            background: Background description
+            values: Values description
+            perspective: Perspective description
+        """
+        # Build full persona
+        full_persona = persona
+        parts = []
+        if background:
+            parts.append(f"Background: {background}")
+        if values:
+            parts.append(f"Values: {values}")
+        if perspective:
+            parts.append(f"Perspective: {perspective}")
+        if parts:
+            full_persona = f"{persona}\n" + "\n".join(parts)
+
+        # Call parent class initialization (stance set to neutral as placeholder)
+        super().__init__(
+            name=name,
+            stance="neutral",  # Placeholder, not actually used
+            role=full_persona,  # Use role to store persona
+            llm_client=llm_client,
+            temperature=temperature,
+            system_prompt=system_prompt
+        )
+
+        # Store original persona information
+        self.persona = persona
+        self.background = background
+        self.values = values
+        self.perspective = perspective
+        self.full_persona = full_persona
+
+        # Use persona system prompt (if no custom provided)
+        if not self.system_prompt:
+            self.system_prompt = get_persona_system_prompt(full_persona)
+
+    def generate_response(self, state: DebateState) -> str:
+        """Generate response - based on persona rather than stance"""
+        topic = state["topic"]
+        description = state.get("description", "")
+        current_round = state["current_round"]
+        history = get_debate_history(state, max_messages=10)
+
+        # Get speaking count
+        agent_state = state["agents"].get(self.name, {})
+        speak_count = agent_state.get("speaks_count", 0)
+
+        # Build speaking prompt
+        prompt = get_speaking_prompt(
+            topic=topic,
+            persona=self.full_persona,
+            history=history,
+            round=current_round,
+            speak_count=speak_count,
+            description=description
+        )
+
+        # Generate response
+        response = self.llm_client.generate(
+            prompt=prompt,
+            system_prompt=self.system_prompt,
+            temperature=self.temperature
+        )
+
+        return response.strip()
+
+    def get_description(self) -> str:
+        """Get participant description"""
+        return f"{self.name} ({self.persona})"
+
+    def to_dict(self) -> dict:
+        """Convert to dictionary"""
+        return {
+            "name": self.name,
+            "persona": self.persona,
+            "background": self.background,
+            "values": self.values,
+            "perspective": self.perspective,
+            "full_persona": self.full_persona,
+            "temperature": self.temperature,
+            "is_human": False
+        }

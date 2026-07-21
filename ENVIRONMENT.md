@@ -1,0 +1,30 @@
+# Conda Environment
+
+The project uses a conda environment `agents_debate`.
+
+## Activate the environment
+
+```bash
+conda activate agents_debate
+```
+
+## Installed package versions
+
+```
+langgraph            1.2.9
+langgraph-checkpoint 4.1.1
+langgraph-prebuilt   1.1.0
+langgraph-sdk        0.4.2
+langchain-anthropic  1.4.8
+langchain-core       1.5.0
+langchain-openai     1.3.5
+langchain-protocol   0.0.18
+pydantic             2.13.4
+pydantic_core        2.46.4
+```
+
+## Notes
+
+- `requirements.txt` specifies `langgraph==0.3.21` but the actual installed version is `1.2.9`
+- Project code needs to be adapted for LangGraph 1.x API
+- Main changes: usage of `Command`, edge definitions, etc.

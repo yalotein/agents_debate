@@ -1,0 +1,23 @@
+# Core dependencies
+langchain-core==0.3.49
+langchain-openai==0.3.11
+langchain-anthropic==0.3.11
+langgraph==0.3.21
+pydantic==2.11.1
+python-dotenv==1.1.0
+
+# UI and output
+rich==14.0.0
+
+# HTTP client
+httpx==0.28.1
+
+# Testing
+pytest==8.3.5
+pytest-asyncio==0.25.2
+
+# Type checking
+mypy==1.14.1
+
+# Code formatting
+black==25.1.0

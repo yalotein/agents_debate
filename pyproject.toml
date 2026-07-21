@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agents-debate"
+version = "0.1.0"
+description = "Multi-Agent Debate Platform - A LangGraph-based multi-agent discussion and decision system"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "xiaozhou", email = "xiaozhou@example.com"}
+]
+license = {text = "MIT"}
+keywords = ["ai", "agents", "debate", "langgraph", "multi-agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "langchain-core>=0.3.49",
+    "langchain-openai>=0.3.11",
+    "langchain-anthropic>=0.3.11",
+    "langgraph>=0.3.21",
+    "pydantic>=2.11.1",
+    "python-dotenv>=1.1.0",
+    "rich>=14.0.0",
+    "httpx>=0.28.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.5",
+    "pytest-asyncio>=0.25.2",
+    "mypy>=1.14.1",
+    "black>=25.1.0",
+]
+
+[project.scripts]
+agents-debate = "agents_debate.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/xiaozhou/agents_debate"
+Repository = "https://github.com/xiaozhou/agents_debate"
+Issues = "https://github.com/xiaozhou/agents_debate/issues"
+
+[tool.setuptools]
+packages = ["agents_debate"]
+
+[tool.black]
+line-length = 100
+target-version = ['py310', 'py311', 'py312']
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

@@ -1,0 +1,228 @@
+# agents_debate - Multi-Agent Debate Platform
+
+A LangGraph-based multi-agent debate system that enables multiple AI agents to discuss topics in a virtual conference room and reach consensus or conclusions.
+
+## Features
+
+- 🗣️ **Multi-Agent Participation** - Support N agents participating simultaneously
+- 🎯 **Clear Roles** - Each agent has a defined identity, stance, and responsibilities
+- 🤖 **Smart Moderator** - Automatically manages speaking order and debate termination
+- 💾 **Shared Memory** - Integration with agents_memory for storing arguments and evidence
+- 🔄 **Multiple Termination Conditions** - Consensus detection, max rounds, viewpoint convergence
+- 📊 **Visualized Process** - Complete debate history and decision tracking
+- 🔌 **Provider Agent** - Support Claude Code CLI / Codex CLI as agent backend
+
+## System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    CLI/Web Interface                         │
+└───────────────────────┬─────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   DebateOrchestrator                         │
+│              (Debate Orchestrator / Flow Control)              │
+└───────────────────────┬─────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   LangGraph StateGraph                       │
+│                                                              │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
+│  │ Agent A  │  │ Agent B  │  │ Agent C  │  │ Agent D  │  │
+│  │  (Pro)   │  │  (Con)   │  │ (Expert) │  │(Expert)  │  │
+│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘  │
+│       │            │            │            │            │
+│       └────────────┴────────────┴────────────┘            │
+│                            │                                 │
+│                    ┌───────▼───────┐                        │
+│                    │   Moderator   │                        │
+│                    │  (Router)     │                        │
+│                    └───────┬───────┘                        │
+│                            │                                 │
+│                    ┌───────▼───────┐                        │
+│                    │  Termination  │                        │
+│                    │   Check Node  │                        │
+│                    └───────┬───────┘                        │
+│                            │                                 │
+│                    ┌───────▼───────┐                        │
+│                    │ agents_memory │                        │
+│                    │   (MCP)       │                        │
+│                    └───────────────┘                        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Installation
+
+### Conda Environment
+
+The project uses a dedicated conda environment `agents_debate`:
+
+```bash
+# Activate environment
+conda activate agents_debate
+
+# Or create new environment (if not exists)
+conda create -n agents_debate python=3.11 -y
+conda activate agents_debate
+```
+
+See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed environment information.
+
+### Install Dependencies
+
+```bash
+# Clone repository
+git clone git@github.com:yourusername/agents_debate.git
+cd agents_debate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+## Quick Start
+
+**Recommended for new users**: See [HOW_TO_DEBATE.md](HOW_TO_DEBATE.md) to learn how to quickly start a new debate.
+
+Or run `quick_start.py` directly:
+
+```bash
+conda activate agents_debate
+python examples/quick_start.py
+```
+
+### Basic Debate (Programmatic)
+
+```python
+from agents_debate import DebateOrchestrator
+
+# Create debate orchestrator
+orchestrator = DebateOrchestrator()
+
+# Define topic and participants
+debate_config = {
+    "topic": "Should we implement a 4-day work week?",
+    "agents": [
+        {"name": "HR Expert", "stance": "support", "role": "Proponent"},
+        {"name": "CFO", "stance": "oppose", "role": "Opponent"},
+        {"name": "Tech Lead", "stance": "neutral", "role": "Technical Advisor"}
+    ],
+    "max_rounds": 5
+}
+
+# Run debate
+result = orchestrator.run_debate(debate_config)
+print(result["conclusion"])
+```
+
+### Command Line Interface
+
+```bash
+# Run interactive debate
+python -m agents_debate.cli
+
+# Use config file
+python -m agents_debate.cli --config debate_config.yaml
+```
+
+## Configuration
+
+### AI Provider
+
+Multiple AI Providers are supported:
+
+```bash
+# OpenRouter (Recommended)
+export AI_PROVIDER="openrouter"
+export OPENROUTER_API_KEY="sk-or-xxx"
+
+# Anthropic Claude
+export AI_PROVIDER="anthropic"
+export ANTHROPIC_API_KEY="sk-ant-xxx"
+
+# OpenAI
+export AI_PROVIDER="openai"
+export OPENAI_API_KEY="sk-xxx"
+
+# MiniMax
+export AI_PROVIDER="minimax"
+export MINIMAX_API_KEY="your-minimax-key"
+export MINIMAX_BASE_URL="https://pincc.ainnovapipe.com/openai/v1"
+export MINIMAX_MODEL="MiniMax-M3"
+```
+
+### Using Provider Agent (Claude Code CLI)
+
+Besides traditional LLM APIs, you can use Claude Code CLI as the agent backend:
+
+```python
+from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.core.config import DebateConfig, AgentConfig
+
+# Create orchestrator with Provider Agent
+orchestrator = DebateOrchestrator(
+    use_provider_agent=True,  # Enable Provider Agent
+    provider_type="claude_code"  # Use Claude Code CLI
+)
+
+# Configure debate (role field will be used as persona)
+config = DebateConfig(
+    topic="Should we implement a 4-day work week?",
+    agents=[
+        AgentConfig(
+            name="Economist",
+            stance="neutral",
+            role="A senior economist analyzing from cost-benefit perspective"
+        ),
+        # ... more participants
+    ]
+)
+
+orchestrator.setup(config)
+result = orchestrator.run_debate()
+```
+
+**Note**: When using Provider Agent, you still need to configure an API Key for auxiliary nodes (Moderator, Judge) for flow control.
+
+### agents_memory Integration
+
+```bash
+export AGENTS_MEMORY_DSN="postgresql://am_app:pw@localhost:5432/agents_memory"
+export AGENTS_MEMORY_API_KEY="sk_am_xxx"
+```
+
+## Debate Process
+
+1. **Opening Statements** - Each party states their initial position
+2. **Rebuttal Stage** - Parties rebut opposing viewpoints
+3. **Additional Arguments** - New evidence and perspectives
+4. **Closing Statements** - Each party summarizes core points
+5. **Termination Check** - Moderator determines if discussion should end
+6. **Conclusion Generation** - Final conclusion based on discussion content
+
+## Termination Conditions
+
+The moderator considers the following conditions when determining whether to terminate:
+
+- **Consensus Reached** - All parties agree
+- **Max Rounds Reached** - Exceeds preset debate rounds
+- **Viewpoint Convergence** - No new viewpoints emerge
+- **Clear Divergence Points** - Core differences are clear, no need to continue
+
+## Development
+
+```bash
+# Run tests
+pytest tests/
+
+# Code formatting
+black agents_debate/
+
+# Type checking
+mypy agents_debate/
+```
+
+## License
+
+MIT License

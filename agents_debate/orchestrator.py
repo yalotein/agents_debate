@@ -1,0 +1,328 @@
+"""Debate Orchestrator - Main Execution Engine"""
+
+import os
+from typing import Dict, Any, List, Optional
+from datetime import datetime
+
+from langgraph.graph import StateGraph, END
+from langgraph.checkpoint.memory import MemorySaver
+
+from agents_debate.core.state import (
+    DebateState, DebateStage, create_initial_state,
+    get_debate_history
+)
+from agents_debate.core.config import (
+    DebateConfig, AgentConfig, TerminationConfig,
+    MemoryConfig, AIProvider, create_default_config
+)
+from agents_debate.agents.debate_agent import DebateAgent
+from agents_debate.agents.human_agent import HumanAgent
+from agents_debate.agents.provider_agent import ProviderAgent, create_provider_agent
+from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.nodes.termination_node import TerminationNode
+from agents_debate.nodes.judge_node import JudgeNode
+from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.utils.llm import create_llm_client, AIProvider as UtilsAIProvider
+from agents_debate.utils.display import (
+    print_stage_header, print_debate_summary,
+    print_info, print_success, print_error, print_warning
+)
+from agents_debate.utils.memory import create_memory_client
+from agents_debate.prompts import get_system_prompt
+
+
+class DebateOrchestrator:
+    """Debate Orchestrator
+
+    Responsible for setting up and running multi-agent debates.
+    """
+
+    def __init__(self, config: Optional[DebateConfig] = None, use_provider_agent: bool = False,
+                 provider_type: str = "claude_code"):
+        """Initialize orchestrator
+
+        Args:
+            config: Debate configuration, if None use default configuration
+            use_provider_agent: Whether to use ProviderAgent (Claude Code CLI)
+            provider_type: Provider type ("claude_code" or "codex")
+        """
+        self.config = config
+        self.llm_client = None
+        self.agents: Dict[str, Any] = {}
+        self.graph = None
+        self.checkpointer = MemorySaver()
+        self.memory_client = None
+        self.use_provider_agent = use_provider_agent
+        self.provider_type = provider_type
+
+    def setup(self, config: DebateConfig) -> None:
+        """Setup debate
+
+        Args:
+            config: Debate configuration
+        """
+        self.config = config
+        self.llm_client = None
+        self.agents = {}
+        self.graph = None
+
+        # Create LLM client
+        # Note: Even when using ProviderAgent, need LLM client for ModeratorNode and JudgeNode
+        try:
+            provider_map = {
+                AIProvider.OPENROUTER: UtilsAIProvider.OPENROUTER,
+                AIProvider.ANTHROPIC: UtilsAIProvider.ANTHROPIC,
+                AIProvider.OPENAI: UtilsAIProvider.OPENAI,
+                AIProvider.MINIMAX: UtilsAIProvider.MINIMAX
+            }
+
+            api_key = config.api_key or os.getenv(
+                f"{config.ai_provider.value.upper()}_API_KEY"
+            )
+
+            self.llm_client = create_llm_client(
+                provider=provider_map[config.ai_provider],
+                api_key=api_key,
+                model=config.model
+            )
+
+            if self.use_provider_agent:
+                print_info(f"Initialized LLM client (for flow control, model: {config.model})")
+            else:
+                print_info(f"Initialized {config.ai_provider.value} client (model: {config.model})")
+
+        except Exception as e:
+            # If using ProviderAgent and LLM init fails, give warning but continue
+            if self.use_provider_agent:
+                print_warning(f"LLM client initialization failed ({e}), some features may be limited")
+            else:
+                print_error(f"Failed to initialize LLM client: {e}")
+                raise
+
+        # Create agents
+        for agent_config in config.agents:
+            # Create different agent types based on configuration
+            is_human = getattr(agent_config, 'is_human', False)
+
+            if is_human:
+                # Create human agent (no LLM client needed)
+                agent = HumanAgent(
+                    name=agent_config.name,
+                    stance=agent_config.stance,
+                    role=agent_config.role,
+                    system_prompt=agent_config.system_prompt
+                )
+            elif self.use_provider_agent:
+                # Create ProviderAgent (using Claude Code CLI, etc.)
+                agent = create_provider_agent(
+                    name=agent_config.name,
+                    persona=agent_config.role,  # role as persona
+                    provider_type=self.provider_type
+                )
+            else:
+                # Create AI agent (using LLM API)
+                agent = DebateAgent(
+                    name=agent_config.name,
+                    stance=agent_config.stance,
+                    role=agent_config.role,
+                    llm_client=self.llm_client,
+                    temperature=agent_config.temperature,
+                    system_prompt=agent_config.system_prompt
+                )
+
+            self.agents[agent_config.name] = agent
+
+        # Count agent types
+        human_count = sum(1 for a in config.agents if getattr(a, 'is_human', False))
+        ai_count = len(config.agents) - human_count
+
+        print_info(f"Created {len(self.agents)} agents (AI: {ai_count}, Human: {human_count})")
+
+        print_info(f"Created {len(self.agents)} agents")
+
+        # Create memory client
+        self.memory_client = create_memory_client(config.model_dump())
+
+        if self.memory_client and self.memory_client.enabled:
+            print_info("Shared memory enabled (agents_memory)")
+        else:
+            print_info("Shared memory not enabled")
+
+        # Build workflow graph
+        self._build_workflow()
+
+        print_success("Debate setup complete")
+
+    def _build_workflow(self) -> None:
+        """Build LangGraph workflow"""
+        workflow = StateGraph(DebateState)
+
+        # Add moderator node
+        moderator = ModeratorNode(self.llm_client)
+        workflow.add_node("moderator", moderator)
+
+        # Add judge node
+        judge = JudgeNode(self.llm_client)
+        workflow.add_node("judge_node", judge)
+
+        # Add agent nodes
+        for agent_name, agent in self.agents.items():
+            node_func = create_agent_node(agent, self.memory_client)
+            node_name = f"agent_{agent_name}"
+            workflow.add_node(node_name, node_func)
+            print_info(f"Added node: {node_name}")
+
+        # Set entry point
+        workflow.set_entry_point("moderator")
+
+        # Compile graph
+        try:
+            self.graph = workflow.compile(checkpointer=self.checkpointer)
+            print_info("Workflow graph built")
+        except ValueError as e:
+            # Print all nodes in graph to help debug
+            print_warning(f"Graph validation failed: {e}")
+            print_info("Nodes in graph:")
+            # Try to get node list
+            try:
+                nodes = list(workflow.nodes.keys())
+                for node in nodes:
+                    print_info(f"  - {node}")
+            except:
+                print_warning("Unable to get node list")
+            raise
+
+    def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
+        """Run debate
+
+        Args:
+            config: Debate configuration, if None use already set configuration
+
+        Returns:
+            Debate result, containing state, conclusion, etc.
+        """
+        if config:
+            self.setup(config)
+
+        if not self.graph:
+            raise RuntimeError("Please call setup() first to set up debate")
+
+        # Create initial state
+        initial_state = create_initial_state(
+            topic=self.config.topic,
+            agents=[agent.model_dump() for agent in self.config.agents],
+            config=self.config.model_dump()
+        )
+
+        # Add termination configuration
+        initial_state["config"]["termination"] = self.config.termination.model_dump()
+
+        print()
+        print_stage_header("init", f"Topic: {self.config.topic}")
+
+        # Start memory investigation
+        if self.memory_client and self.memory_client.enabled:
+            investigation_id = self.memory_client.start_investigation(self.config.topic)
+            if investigation_id:
+                print_info(f"Created memory investigation: {investigation_id}")
+
+        # Run workflow
+        try:
+            final_state = self.graph.invoke(
+                initial_state,
+                config={"configurable": {"thread_id": "debate_session_1"}}
+            )
+
+            # Print summary
+            print_debate_summary(final_state)
+
+            return {
+                "success": True,
+                "state": final_state,
+                "conclusion": self._extract_conclusion(final_state),
+                "summary": self._create_summary(final_state)
+            }
+
+        except Exception as e:
+            print_error(f"Debate run failed: {e}")
+            import traceback
+            traceback.print_exc()
+
+            return {
+                "success": False,
+                "error": str(e)
+            }
+
+    def _extract_conclusion(self, state: DebateState) -> str:
+        """Extract final conclusion"""
+        messages = state.get("messages", [])
+
+        # Find last judge message
+        for msg in reversed(messages):
+            if msg.get("agent_name") == "Judge":
+                return msg.get("content", "")
+
+        return "(Failed to generate conclusion)"
+
+    def _create_summary(self, state: DebateState) -> Dict[str, Any]:
+        """Create debate summary"""
+        messages = state.get("messages", [])
+
+        # Statistics
+        agent_stats = {}
+        for name, agent_state in state["agents"].items():
+            agent_stats[name] = {
+                "stance": agent_state["stance"].value,
+                "speaks_count": agent_state["speaks_count"],
+                "is_active": agent_state["is_active"]
+            }
+
+        return {
+            "topic": state["topic"],
+            "rounds": state["current_round"],
+            "total_messages": len(messages),
+            "stage": state["current_stage"].value,
+            "termination_reason": state["termination_status"].get("reason"),
+            "consensus_level": state["termination_status"].get("consensus_level", 0.0),
+            "agent_stats": agent_stats,
+            "start_time": state.get("start_time"),
+            "end_time": datetime.utcnow().isoformat()
+        }
+
+
+def quick_debate(
+    topic: str,
+    agents: Optional[List[Dict[str, Any]]] = None,
+    max_rounds: int = 5
+) -> Dict[str, Any]:
+    """Quick debate
+
+    Args:
+        topic: Debate topic
+        agents: Agent list, format: [{"name": "...", "stance": "...", "role": "..."}]
+               If None, will create default 3 agents
+        max_rounds: Maximum rounds
+
+    Returns:
+        Debate result
+    """
+    # Create default agents (if not provided)
+    if agents is None:
+        agents = [
+            {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
+            {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
+            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"}
+        ]
+
+    # Create configuration
+    agent_configs = [AgentConfig(**a) for a in agents]
+    config = DebateConfig(
+        topic=topic,
+        agents=agent_configs,
+        termination=TerminationConfig(max_rounds=max_rounds)
+    )
+
+    # Run debate
+    orchestrator = DebateOrchestrator()
+    orchestrator.setup(config)
+    return orchestrator.run_debate()

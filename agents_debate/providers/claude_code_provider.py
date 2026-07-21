@@ -1,0 +1,312 @@
+"""Claude Code Provider
+
+Call Claude Code Agent through CLI.
+"""
+
+import json
+import subprocess
+import os
+from typing import Optional, List
+from datetime import datetime
+
+from agents_debate.providers.base import AgentProvider, AgentResult
+
+
+class ClaudeCodeProvider(AgentProvider):
+    """Claude Code Agent Provider
+
+    Call Claude Code Agent through Claude CLI.
+    """
+
+    def __init__(
+        self,
+        claude_path: str = "claude",
+        model: Optional[str] = None,
+        timeout: int = 300
+    ):
+        """Initialize Claude Code Provider
+
+        Args:
+            claude_path: claude CLI path (default "claude")
+            model: Model name (optional, e.g., "opus", "sonnet")
+            timeout: Timeout (seconds)
+        """
+        self.claude_path = claude_path
+        self.model = model
+        self.timeout = timeout
+
+    def get_name(self) -> str:
+        return "Claude Code"
+
+    def is_available(self) -> bool:
+        """Check if Claude CLI is available"""
+        try:
+            result = subprocess.run(
+                [self.claude_path, "--version"],
+                capture_output=True,
+                timeout=5
+            )
+            return result.returncode == 0
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            return False
+
+    def call_agent(
+        self,
+        instruction: str,
+        system_prompt: Optional[str] = None,
+        work_dir: Optional[str] = None
+    ) -> AgentResult:
+        """Call Claude Code Agent
+
+        Args:
+            instruction: User instruction
+            system_prompt: System prompt (for setting persona)
+            work_dir: Working directory
+
+        Returns:
+            AgentResult containing result and trajectory
+        """
+        start_time = datetime.now()
+
+        try:
+            # Build command
+            cmd = [
+                self.claude_path,
+                "-p",                           # Non-interactive mode
+                "--output-format", "json"      # JSON output
+            ]
+
+            # Add model option
+            if self.model:
+                cmd.extend(["--model", self.model])
+
+            # Add system prompt
+            if system_prompt:
+                cmd.extend(["--append-system-prompt", system_prompt])
+
+            # Add working directory
+            if work_dir:
+                cmd.extend(["--add-dir", work_dir])
+
+            # Execute command
+            result = subprocess.run(
+                cmd,
+                input=instruction,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                cwd=work_dir or os.getcwd()
+            )
+
+            # Parse output
+            return self._parse_output(
+                result.stdout,
+                start_time
+            )
+
+        except subprocess.TimeoutExpired:
+            return AgentResult(
+                success=False,
+                result="",
+                trajectory=[],
+                metadata={},
+                error=f"Execution timeout (exceeded {self.timeout} seconds)"
+            )
+        except Exception as e:
+            return AgentResult(
+                success=False,
+                result="",
+                trajectory=[],
+                metadata={},
+                error=f"Call failed: {str(e)}"
+            )
+
+    def _parse_output(self, output: str, start_time: datetime) -> AgentResult:
+        """Parse Claude output
+
+        Claude's stream-json output is multi-line JSON, needs line-by-line parsing.
+        """
+        trajectory = []
+        final_result = ""
+        session_id = None
+        num_turns = 0
+        duration_ms = 0
+        cost_usd = 0.0
+
+        for line in output.strip().split('\n'):
+            if not line:
+                continue
+
+            try:
+                data = json.loads(line)
+                trajectory.append(data)
+
+                # Extract key information
+                msg_type = data.get("type")
+
+                if msg_type == "system" and data.get("subtype") == "init":
+                    session_id = data.get("session_id")
+
+                elif msg_type == "result":
+                    # Final result
+                    final_result = data.get("result", "")
+                    num_turns = data.get("num_turns", 0)
+                    duration_ms = data.get("duration_ms", 0)
+                    cost_usd = data.get("total_cost_usd", 0.0)
+
+            except json.JSONDecodeError:
+                # Skip invalid JSON lines
+                continue
+
+        # Calculate actual elapsed time
+        end_time = datetime.now()
+        actual_duration_ms = int((end_time - start_time).total_seconds() * 1000)
+
+        return AgentResult(
+            success=bool(final_result),
+            result=final_result,
+            trajectory=trajectory,
+            metadata={
+                "provider": "claude_code",
+                "session_id": session_id,
+                "output_lines": len(trajectory)
+            },
+            duration_ms=duration_ms or actual_duration_ms,
+            num_turns=num_turns,
+            cost_usd=cost_usd,
+            session_id=session_id
+        )
+
+    def get_available_tools(self) -> List[str]:
+        """Get available tools for Claude Code"""
+        # These are tools available by default in Claude Code
+        return [
+            "Bash",           # Execute commands
+            "Read",           # Read files
+            "Write",          # Write files
+            "Edit",           # Edit files
+            "WebSearch",      # Web search
+            "WebFetch",       # Fetch web pages
+            "Task",           # Task management
+            "Skill",          # Skill invocation
+            # ... more tools
+        ]
+
+    def call_agent_streaming(
+        self,
+        instruction: str,
+        system_prompt: Optional[str] = None,
+        work_dir: Optional[str] = None
+    ) -> AgentResult:
+        """Call Claude Code Agent (streaming output)
+
+        Use stream-json format to get complete trajectory.
+        """
+        start_time = datetime.now()
+
+        try:
+            # Build command (using stream-json)
+            cmd = [
+                self.claude_path,
+                "-p",
+                "--output-format", "stream-json",  # Streaming JSON
+                "--verbose"
+            ]
+
+            if self.model:
+                cmd.extend(["--model", self.model])
+
+            if system_prompt:
+                cmd.extend(["--append-system-prompt", system_prompt])
+
+            if work_dir:
+                cmd.extend(["--add-dir", work_dir])
+
+            # Execute command
+            result = subprocess.run(
+                cmd,
+                input=instruction,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                cwd=work_dir or os.getcwd()
+            )
+
+            return self._parse_streaming_output(
+                result.stdout,
+                start_time
+            )
+
+        except subprocess.TimeoutExpired:
+            return AgentResult(
+                success=False,
+                result="",
+                trajectory=[],
+                metadata={},
+                error="Execution timeout"
+            )
+        except Exception as e:
+            return AgentResult(
+                success=False,
+                result="",
+                trajectory=[],
+                metadata={},
+                error=f"Call failed: {str(e)}"
+            )
+
+    def _parse_streaming_output(self, output: str, start_time: datetime) -> AgentResult:
+        """Parse streaming output
+
+        stream-json format contains complete execution trajectory:
+        - thinking: Thought process
+        - tool_use: Tool calls
+        - tool_result: Tool results
+        - text: Text output
+        - result: Final result
+        """
+        trajectory = []
+        final_result = ""
+        session_id = None
+        num_turns = 0
+        duration_ms = 0
+        cost_usd = 0.0
+
+        for line in output.strip().split('\n'):
+            if not line:
+                continue
+
+            try:
+                data = json.loads(line)
+                trajectory.append(data)
+
+                msg_type = data.get("type")
+
+                if msg_type == "system" and data.get("subtype") == "init":
+                    session_id = data.get("session_id")
+
+                elif msg_type == "result":
+                    final_result = data.get("result", "")
+                    num_turns = data.get("num_turns", 0)
+                    duration_ms = data.get("duration_ms", 0)
+                    cost_usd = data.get("total_cost_usd", 0.0)
+
+            except json.JSONDecodeError:
+                continue
+
+        end_time = datetime.now()
+        actual_duration_ms = int((end_time - start_time).total_seconds() * 1000)
+
+        return AgentResult(
+            success=bool(final_result),
+            result=final_result,
+            trajectory=trajectory,
+            metadata={
+                "provider": "claude_code",
+                "session_id": session_id,
+                "output_lines": len(trajectory)
+            },
+            duration_ms=duration_ms or actual_duration_ms,
+            num_turns=num_turns,
+            cost_usd=cost_usd,
+            session_id=session_id
+        )
