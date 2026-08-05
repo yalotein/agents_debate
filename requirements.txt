@@ -11,6 +11,15 @@ rich==14.0.0
 
 # HTTP client
 httpx==0.28.1
+requests==2.32.3
+
+# Database (for memory)
+psycopg2-binary==2.9.9
+
+# Feishu integration
+fastapi==0.115.0
+uvicorn==0.34.0
+cryptography==44.0.2
 
 # Testing
 pytest==8.3.5

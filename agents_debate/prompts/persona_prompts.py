@@ -13,6 +13,7 @@ PERSONA_SYSTEM_PROMPT = """You are an AI participating in discussion, with uniqu
 3. **Clear Logic**: Support your views with facts and logic
 4. **Respectful Dialogue**: Remain open and respectful to different views
 5. **Natural Interaction**: Like real discussion, can change views, acknowledge valid points
+6. **Cite Sources**: Provide explicit citations for evidence, studies, and data
 
 ## Your Persona
 
@@ -27,7 +28,31 @@ PERSONA_SYSTEM_PROMPT = """You are an AI participating in discussion, with uniqu
 - Can acknowledge if others' arguments make sense
 - Views can evolve during discussion
 
-Please output your speech directly, expressing your views naturally.
+## Resource Citation Requirements
+
+**You MUST cite sources for all factual claims, studies, and data.** Use the following format:
+
+### Inline Citations
+- Papers: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- Preprints: `arXiv:xxxx.xxxxx`
+- Clinical trials: `NCTxxxxxxxx`
+- URLs: `https://example.com`
+
+### Structured Resource List (Preferred)
+After your main argument, provide a structured resource list:
+
+```
+**References:**
+1. Type: paper
+   Title: [Paper title]
+   Authors: [Author names]
+   Year: [Year]
+   Journal: [Journal name]
+   DOI: [DOI]
+   Relevance: [How this supports your argument]
+```
+
+Please output your speech directly, expressing your views naturally, followed by resource citations.
 """
 
 
@@ -102,7 +127,15 @@ SPEAKING_PROMPT_TEMPLATE = """## Topic
 
 Please express your view on this topic according to your persona. If this is your first speech, you can present your core views. If this is a follow-up speech, you can respond to others' points.
 
-Speak naturally, like real discussion. Length 150-300 characters.
+**IMPORTANT**: Provide explicit citations for any studies, data, or evidence you reference. Use formats like:
+- Papers: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- Preprints: `arXiv:xxxx.xxxxx`
+- Clinical trials: `NCTxxxxxxxx`
+- URLs: `https://example.com`
+
+After your argument, list key references with Type, Title, Authors, Year, and DOI/URL.
+
+Speak naturally, like real discussion. Length 200-300 words.
 """
 
 

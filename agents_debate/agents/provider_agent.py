@@ -3,9 +3,12 @@
 Generate statements using Provider Agent like Claude Code / Codex.
 """
 
-from typing import Optional
+from typing import Optional, Tuple, List
 from agents_debate.agents.base import BaseAgent
-from agents_debate.core.state import DebateState, get_debate_history
+from agents_debate.core.state import (
+    DebateState, get_debate_history, Resource,
+    extract_resources_from_text
+)
 from agents_debate.providers.base import AgentProvider
 from agents_debate.providers import create_provider
 
@@ -69,14 +72,19 @@ class ProviderAgent(BaseAgent):
 
         return "\n".join(parts)
 
-    def generate_response(self, state: DebateState) -> str:
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None
+    ) -> Tuple[str, List[Resource]]:
         """Generate response - through Provider Agent
 
         Args:
             state: Debate state
+            memory_context: Optional memory context (not used for provider agents)
 
         Returns:
-            Statement content
+            Tuple of (response_text, resources_list)
         """
         topic = state["topic"]
         description = state.get("description", "")
@@ -98,9 +106,14 @@ class ProviderAgent(BaseAgent):
         )
 
         if not result.success:
-            return f"({self.name} failed to speak: {result.error})"
+            return f"({self.name} failed to speak: {result.error})", []
 
-        return result.result
+        response = result.result
+
+        # Extract resources
+        resources = extract_resources_from_text(response)
+
+        return response, resources
 
     def _build_instruction(
         self,

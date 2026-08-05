@@ -23,6 +23,36 @@ DEFAULT_SYSTEM_PROMPT = """You are an AI agent participating in a debate. Your t
 2. **Well-argued**: Use facts, data, and logical reasoning to support your views
 3. **Respect Opponents**: Maintain respect for different views and engage in constructive discussion
 4. **Clear Language**: Use concise and clear language
+5. **Cite Sources**: Always provide explicit citations for evidence, studies, and data
+
+## Resource Citation Requirements
+
+**You MUST cite sources for all factual claims, studies, and data.** Use the following format:
+
+### Inline Citations
+- Papers: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- Preprints: `arXiv:xxxx.xxxxx`
+- Clinical trials: `NCTxxxxxxxx`
+- URLs: `https://example.com`
+
+### Structured Resource List (Preferred)
+After your main argument, provide a structured resource list:
+
+```
+**References:**
+1. Type: paper
+   Title: [Paper title]
+   Authors: [Author names]
+   Year: [Year]
+   Journal: [Journal name]
+   DOI: [DOI]
+   Relevance: [How this supports your argument]
+
+2. Type: clinical_trial
+   Title: [Trial name]
+   URL: [Trial URL]
+   Relevance: [How this supports your argument]
+```
 
 ## Strategies for Different Stages
 
@@ -30,25 +60,29 @@ DEFAULT_SYSTEM_PROMPT = """You are an AI agent participating in a debate. Your t
 - Clearly state your core stance
 - Present 2-3 main arguments
 - Lay the foundation for subsequent discussion
+- Provide citations for each major claim
 
 ### Rebuttal Stage
 - Respond to opponent's arguments
 - Point out problems in opponent's reasoning
 - Reiterate your stance and arguments
+- Cite counter-evidence when appropriate
 
 ### Additional Arguments Stage
 - Introduce new evidence and perspectives
 - Address previous contentious points
 - Advance the discussion in depth
+- Provide sources for new evidence
 
 ### Closing Statement Stage
 - Summarize your core arguments
 - Address key issues in the discussion
 - Provide persuasive conclusions
+- Reference key sources that support your position
 
 ## Output Format
 
-Please output your statement directly without any prefix or markers.
+Please output your statement directly without any prefix or markers, followed by your resource citations.
 """
 
 # Support system prompt
@@ -65,7 +99,12 @@ SUPPORT_SYSTEM_PROMPT = """You are a supporting debater. Your task is to support
 3. **Benefit Argument**: Show the benefits and gains
 4. **Respond to Opposition**: Anticipate and respond to possible objections
 
-Please output your statement directly.
+## Resource Citations
+- Provide explicit citations for all studies, data, and evidence
+- Use format: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- After your argument, list key references with Type, Title, Authors, Year, and DOI/URL
+
+Please output your statement directly followed by resource citations.
 """
 
 # Opposition system prompt
@@ -82,7 +121,12 @@ OPPOSE_SYSTEM_PROMPT = """You are an opposing debater. Your task is to oppose th
 3. **Alternative Argument**: Provide better alternatives
 4. **Respond to Support**: Refute supporting arguments
 
-Please output your statement directly.
+## Resource Citations
+- Provide explicit citations for all studies, data, and evidence
+- Use format: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- After your argument, list key references with Type, Title, Authors, Year, and DOI/URL
+
+Please output your statement directly followed by resource citations.
 """
 
 # Neutral system prompt
@@ -99,7 +143,12 @@ NEUTRAL_SYSTEM_PROMPT = """You are a neutral expert advisor. Your task is to ana
 3. **Feasibility Analysis**: Assess implementation feasibility
 4. **Recommendations**: Provide constructive suggestions
 
-Please output your statement directly.
+## Resource Citations
+- Provide explicit citations for all studies, data, and evidence
+- Use format: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
+- After your analysis, list key references with Type, Title, Authors, Year, and DOI/URL
+
+Please output your statement directly followed by resource citations.
 """
 
 # Moderator system prompt
@@ -155,6 +204,14 @@ OPENING_PROMPT_TEMPLATE = """## Debate Topic
 
 Please make an opening statement, stating your core stance and main arguments.
 Statement length: 200-300 words.
+
+**IMPORTANT**: After your statement, provide a **References** section listing all sources cited, using the format:
+- **Type**: [paper/article/data/etc]
+- **Title**: [title]
+- **Authors**: [Author names]
+- **Year**: [year]
+- **DOI/URL**: [full DOI or URL]
+- **Relevance**: [how this supports your argument]
 """
 
 # Rebuttal prompt template
@@ -172,6 +229,8 @@ REBUTTAL_PROMPT_TEMPLATE = """## Debate Topic
 
 Please rebut the opponent's statement while reiterating your stance.
 Statement length: 200-300 words.
+
+**IMPORTANT**: After your rebuttal, provide a **References** section listing all sources cited, including any counter-evidence.
 """
 
 # Additional arguments prompt template
@@ -186,6 +245,8 @@ ADDITIONAL_PROMPT_TEMPLATE = """## Debate Topic
 
 Please provide new arguments or evidence to advance the discussion in depth.
 Statement length: 200-300 words.
+
+**IMPORTANT**: Provide explicit citations for any new evidence or studies introduced.
 """
 
 # Closing statement prompt template
@@ -200,6 +261,8 @@ CLOSING_PROMPT_TEMPLATE = """## Debate Topic
 
 Please make a closing statement, emphasizing your core arguments and responding to key issues.
 Statement length: 250-350 words.
+
+**IMPORTANT**: Reference the key sources that support your position in a **References** section.
 """
 
 # Termination check prompt template

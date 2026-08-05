@@ -17,10 +17,106 @@ class ModeratorNode:
     1. Decide next speaker
     2. Check termination conditions
     3. Advance debate stage
+    4. Shuffle speaker order (if enabled)
+    5. Send moderator messages to Feishu (if configured)
     """
 
-    def __init__(self, llm_client: LLMClient):
+    def __init__(self, llm_client: LLMClient, feishu_chat_id: str = None, feishu_bot_manager=None):
         self.llm_client = llm_client
+        self.feishu_chat_id = feishu_chat_id
+        self.feishu_bot_manager = feishu_bot_manager
+        self._current_bot_index = 0  # Round-robin through available bots
+
+    def _send_to_feishu(self, content: str) -> None:
+        """Send moderator message to Feishu group
+
+        Args:
+            content: Message content to send
+        """
+        if not self.feishu_chat_id or not self.feishu_bot_manager:
+            return
+
+        try:
+            # Get available bots
+            bots = self.feishu_bot_manager.get_all_bots()
+            bot_ids = list(bots.keys())
+
+            if not bot_ids:
+                return
+
+            # Round-robin through bots to distribute load
+            bot_id = bot_ids[self._current_bot_index % len(bot_ids)]
+            bot = bots[bot_id]
+            self._current_bot_index += 1
+
+            # Send message
+            bot.send_message(
+                chat_id=self.feishu_chat_id,
+                content=content,
+                msg_type="text"
+            )
+            print_info(f"[Moderator] 📤 Sent to Feishu via {bot_id}")
+        except Exception as e:
+            print_info(f"[Moderator] ⚠️ Failed to send to Feishu: {e}")
+
+    def _maybe_shuffle_order(self, state: DebateState) -> tuple[List[str], Optional[Dict[str, Any]]]:
+        """Shuffle agent order if config enabled and new round started
+
+        Args:
+            state: Current debate state
+
+        Returns:
+            Tuple of (agent_order, shuffle_update)
+            - agent_order: Speaker order (shuffled if enabled, original otherwise)
+            - shuffle_update: Dict with shuffle_history update if shuffled, None otherwise
+        """
+        config = state["config"]
+        current_round = state["current_round"]
+
+        if not config.get("shuffle_speakers", False):
+            return state["agent_order"], None
+
+        # Check if we're at round boundary (first speaker of new round)
+        # Count messages in current round
+        messages = state["messages"]
+        speakers_this_round = set(
+            msg["agent_name"] for msg in messages
+            if msg.get("round_number") == current_round
+        )
+
+        # If anyone has spoken this round, don't shuffle
+        if len(speakers_this_round) > 0:
+            return state["agent_order"], None
+
+        # New round - shuffle!
+        import random
+        import time
+
+        # Use timestamp for better randomness when shuffle_seed is not set
+        # If shuffle_seed is provided, use seed + round number for reproducibility
+        seed = config.get("shuffle_seed")
+        if seed is not None:
+            # Reproducible mode: use seed + round number
+            random.seed(seed + current_round)
+        else:
+            # True random mode: use current timestamp (nanoseconds if available)
+            random.seed(time.time_ns() if hasattr(time, 'time_ns') else time.time())
+
+        agent_order = state["agent_order"].copy()
+        random.shuffle(agent_order)
+
+        # Record shuffle
+        shuffle_record = {
+            "round": current_round,
+            "order": agent_order.copy(),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+
+        print_info(f"Round {current_round}: Speaker order shuffled to {agent_order}")
+
+        # Return both the shuffled order and the shuffle history update
+        new_shuffle_history = state.get("shuffle_history", []) + [shuffle_record]
+        return agent_order, {"agent_order": agent_order, "shuffle_history": new_shuffle_history}
 
     def __call__(self, state: DebateState) -> Command:
         """Moderator's decision logic"""
@@ -74,11 +170,52 @@ class ModeratorNode:
 
         print_info(f"Debate begins, first speaker: {first_speaker}")
 
+        # Create opening announcement message
+        topic = state["topic"]
+        description = state.get("description", "")
+
+        # Build announcement content
+        announcement_lines = [
+            "🎯 === Debate Started ===",
+            f"📋 Topic: {topic}",
+        ]
+
+        if description:
+            announcement_lines.append(f"📝 Background: {description}")
+
+        # Add participants list
+        participants = []
+        for name in agent_order:
+            agent_state = state["agents"][name]
+            stance_emoji = {
+                "support": "✅",
+                "oppose": "❌",
+                "neutral": "⚪"
+            }.get(agent_state.get("stance", "neutral"), "⚪")
+            participants.append(f"{stance_emoji} {name}")
+
+        announcement_lines.append(f"👥 Participants: {' | '.join(participants)}")
+        announcement_lines.append("💬 Please begin your opening statements...")
+
+        announcement = "\n".join(announcement_lines)
+
+        # Create moderator message
+        moderator_message = create_message(
+            agent_name="Moderator",
+            content=announcement,
+            state=state,
+            role=MessageRole.MODERATOR
+        )
+
+        # Send to Feishu if configured
+        self._send_to_feishu(announcement)
+
         return Command(
             update={
                 "current_stage": DebateStage.OPENING,
                 "current_round": 1,
-                "current_speaker": first_speaker
+                "current_speaker": first_speaker,
+                "messages": state["messages"] + [moderator_message]
             },
             goto=f"agent_{first_speaker}"
         )
@@ -88,7 +225,9 @@ class ModeratorNode:
         current_stage = state["current_stage"]
         current_round = state["current_round"]
         current_speaker = state.get("current_speaker")
-        agent_order = state["agent_order"]
+
+        # Apply shuffle if enabled and at round boundary
+        agent_order, shuffle_update = self._maybe_shuffle_order(state)
         agents = state["agents"]
         messages = state["messages"]
 
@@ -113,16 +252,19 @@ class ModeratorNode:
 
         if cycles >= max_cycles:
             # All speakers inactive
-            return Command(
-                update={
-                    "termination_status": {
-                        "should_terminate": True,
-                        "reason": "All speakers have been muted",
-                        "consensus_level": 0.0,
-                        "convergence_score": 0.0
-                    },
-                    "current_stage": DebateStage.CONCLUDED
+            update = {
+                "termination_status": {
+                    "should_terminate": True,
+                    "reason": "All speakers have been muted",
+                    "consensus_level": 0.0,
+                    "convergence_score": 0.0
                 },
+                "current_stage": DebateStage.CONCLUDED
+            }
+            if shuffle_update:
+                update.update(shuffle_update)
+            return Command(
+                update=update,
                 goto="judge_node"
             )
 
@@ -135,20 +277,24 @@ class ModeratorNode:
         if len(speakers_this_round) >= len(agent_order):
             # Everyone in this round has spoken
             new_stage = self._advance_stage(current_stage, current_round, state)
+            update = {
+                "current_stage": new_stage["stage"],
+                "current_round": new_stage["round"],
+                "current_speaker": next_speaker
+            }
+            if shuffle_update:
+                update.update(shuffle_update)
             return Command(
-                update={
-                    "current_stage": new_stage["stage"],
-                    "current_round": new_stage["round"],
-                    "current_speaker": next_speaker
-                },
+                update=update,
                 goto=f"agent_{next_speaker}"
             )
 
         # Normal pass to next speaker
+        update = {"current_speaker": next_speaker}
+        if shuffle_update:
+            update.update(shuffle_update)
         return Command(
-            update={
-                "current_speaker": next_speaker
-            },
+            update=update,
             goto=f"agent_{next_speaker}"
         )
 

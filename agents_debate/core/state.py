@@ -10,6 +10,7 @@ Provides two state systems:
 from typing import TypedDict, List, Dict, Literal, Optional, Any
 from enum import Enum
 from datetime import datetime
+import re
 
 
 class DebateStage(str, Enum):
@@ -40,6 +41,34 @@ class MessageRole(str, Enum):
     MEMORY = "memory"                # Memory storage confirmation
 
 
+class ResourceType(str, Enum):
+    """Resource citation type"""
+    PAPER = "paper"                  # Academic paper
+    ARTICLE = "article"             # News/article
+    BOOK = "book"                    # Book
+    URL = "url"                      # Generic URL
+    DATA = "data"                    # Dataset
+    REPORT = "report"                # Report
+    PREPRINT = "preprint"            # Preprint (e.g., arXiv, bioRxiv)
+    PATENT = "patent"                # Patent
+    CLINICAL_TRIAL = "clinical_trial"  # Clinical trial
+    OTHER = "other"                  # Other type
+
+
+class Resource(TypedDict):
+    """Resource citation referenced in debate message"""
+    type: ResourceType               # Resource type
+    title: str                       # Title
+    authors: Optional[List[str]]     # Authors
+    year: Optional[int]              # Publication year
+    journal: Optional[str]           # Journal name (for papers)
+    url: Optional[str]               # URL/DOI link
+    doi: Optional[str]               # DOI (for papers)
+    relevance: Optional[str]         # How this resource is relevant
+    verified: bool                   # Whether URL/DOI format is validated
+    confidence: Optional[float]      # Source reliability (0-1)
+
+
 class DebateMessage(TypedDict):
     """Single debate message"""
     id: str                          # Unique message ID
@@ -51,6 +80,7 @@ class DebateMessage(TypedDict):
     stage: DebateStage               # Current debate stage
     round_number: int                # Current round
     metadata: Dict[str, Any]         # Additional metadata
+    resources: List[Resource]        # Resources cited in this message
 
 
 class AgentState(TypedDict):
@@ -93,6 +123,8 @@ class DebateState(TypedDict):
     # Agent information
     agents: Dict[str, AgentState]    # Agent state (name -> AgentState)
     agent_order: List[str]           # Agent speaking order
+    original_agent_order: List[str]  # Initial agent order (for shuffle reference)
+    shuffle_history: List[Dict[str, Any]]  # Track order changes per round
 
     # Debate process
     messages: List[DebateMessage]    # All message history
@@ -106,6 +138,13 @@ class DebateState(TypedDict):
     # Shared memory
     memory_investigation_id: Optional[str]  # Investigation ID for agents_memory
     stored_claims: List[Dict[str, Any]]     # Stored claims
+
+    # Workspace
+    workspace: Optional[Dict[str, Any]]  # Pre-debate background information
+
+    # Human-in-the-loop
+    human_interrupt_requested: bool  # Flag for pause request
+    human_interrupt_message: Optional[str]  # Message from human
 
     # Metadata
     start_time: str                  # Start time
@@ -146,6 +185,8 @@ def create_initial_state(topic: str, agents: List[Dict[str, Any]],
         description=config.get("description"),
         agents=agent_states,
         agent_order=agent_order,
+        original_agent_order=agent_order.copy(),
+        shuffle_history=[],
         messages=[],
         current_stage=DebateStage.INIT,
         current_round=0,
@@ -158,6 +199,9 @@ def create_initial_state(topic: str, agents: List[Dict[str, Any]],
         ),
         memory_investigation_id=None,
         stored_claims=[],
+        workspace=config.get("workspace"),
+        human_interrupt_requested=False,
+        human_interrupt_message=None,
         start_time=datetime.utcnow().isoformat(),
         config=config
     )
@@ -205,6 +249,8 @@ def create_initial_state_v2(topic: str, participants: List[Dict[str, Any]],
         description=config.get("description"),
         agents=agent_states,
         agent_order=agent_order,
+        original_agent_order=agent_order.copy(),
+        shuffle_history=[],
         messages=[],
         current_stage=DebateStage.INIT,
         current_round=0,
@@ -217,13 +263,17 @@ def create_initial_state_v2(topic: str, participants: List[Dict[str, Any]],
         ),
         memory_investigation_id=None,
         stored_claims=[],
+        workspace=config.get("workspace"),
+        human_interrupt_requested=False,
+        human_interrupt_message=None,
         start_time=datetime.utcnow().isoformat(),
         config=config
     )
 
 
 def create_message(agent_name: str, content: str, state: DebateState,
-                  role: MessageRole = MessageRole.AGENT) -> DebateMessage:
+                  role: MessageRole = MessageRole.AGENT,
+                  resources: Optional[List[Resource]] = None) -> DebateMessage:
     """Create new message"""
     import uuid
     from datetime import datetime
@@ -239,7 +289,8 @@ def create_message(agent_name: str, content: str, state: DebateState,
         content=content,
         stage=state["current_stage"],
         round_number=state["current_round"],
-        metadata={}
+        metadata={},
+        resources=resources or []
     )
 
 
@@ -284,3 +335,229 @@ def get_agent_stance_emoji(stance: AgentStance) -> str:
         AgentStance.OPPOSE: "❌",
         AgentStance.NEUTRAL: "⚪"
     }.get(stance, "⚪")
+
+
+# ==================== Resource Utilities ====================
+
+def validate_doi(doi: str) -> bool:
+    """Validate DOI format"""
+    if not doi:
+        return False
+    # DOI pattern: starts with 10. followed by publisher ID and content
+    doi_pattern = r'^10\.\d{4,9}/[^\s]+$'
+    return bool(re.match(doi_pattern, doi.strip()))
+
+
+def validate_url(url: str) -> bool:
+    """Validate URL format"""
+    if not url:
+        return False
+    url_pattern = r'^https?://[^\s]+$'
+    return bool(re.match(url_pattern, url.strip()))
+
+
+def extract_resources_from_text(text: str) -> List[Resource]:
+    """Extract resource citations from text content
+
+    Looks for patterns like:
+    - [Author et al., Year, Journal]
+    - (DOI: 10.xxx/xxx)
+    - https://arxiv.org/abs/xxx
+    - PMID: xxxxxxx
+
+    Args:
+        text: Text content to parse
+
+    Returns:
+        List of Resource objects
+    """
+    resources = []
+
+    # Pattern 1: DOI pattern
+    doi_pattern = r'(?:DOI|doi):\s*(10\.\d{4,9}/[^\s,;\)]+)'
+    for match in re.finditer(doi_pattern, text):
+        doi = match.group(1)
+        resources.append(Resource(
+            type=ResourceType.PAPER,
+            title="Paper with DOI",
+            url=f"https://doi.org/{doi}",
+            doi=doi,
+            verified=validate_doi(doi),
+            confidence=0.8
+        ))
+
+    # Pattern 2: ArXiv preprint
+    arxiv_pattern = r'(?:https?://)?arxiv\.org/abs/(\d+\.\d+)'
+    for match in re.finditer(arxiv_pattern, text):
+        arxiv_id = match.group(1)
+        resources.append(Resource(
+            type=ResourceType.PREPRINT,
+            title=f"arXiv preprint {arxiv_id}",
+            url=f"https://arxiv.org/abs/{arxiv_id}",
+            verified=True,
+            confidence=0.7
+        ))
+
+    # Pattern 3: PMID
+    pmid_pattern = r'(?:PMID|pmid):\s*(\d+)'
+    for match in re.finditer(pmid_pattern, text):
+        pmid = match.group(1)
+        resources.append(Resource(
+            type=ResourceType.ARTICLE,
+            title=f"PubMed article {pmid}",
+            url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}",
+            verified=True,
+            confidence=0.8
+        ))
+
+    # Pattern 4: Clinical trial (NCT number)
+    trial_pattern = r'(?:NCT|nct)(\d{8})'
+    for match in re.finditer(trial_pattern, text):
+        nct_id = f"NCT{match.group(1)}"
+        resources.append(Resource(
+            type=ResourceType.CLINICAL_TRIAL,
+            title=f"Clinical Trial {nct_id}",
+            url=f"https://clinicaltrials.gov/ct2/show/{nct_id}",
+            verified=True,
+            confidence=0.8
+        ))
+
+    # Pattern 5: HTTP/HTTPS URLs (general)
+    url_pattern = r'https?://[^\s,;\)]+(?:\.[a-z]{2,})(?:/[^\s,;\)]*)?'
+    for match in re.finditer(url_pattern, text):
+        url = match.group(0)
+        # Skip if already captured by other patterns
+        if any(r.get("url") == url for r in resources):
+            continue
+        resources.append(Resource(
+            type=ResourceType.URL,
+            title=url,
+            url=url,
+            verified=validate_url(url),
+            confidence=0.6
+        ))
+
+    return resources
+
+
+def parse_resource_block(block: str) -> Resource:
+    """Parse a structured resource block
+
+    Expected format:
+    ```
+    Type: paper
+    Title: IL11 inhibition reverses aging
+    Authors: Cook et al.
+    Year: 2024
+    Journal: Nature
+    DOI: 10.1038/s41586-024-12345-6
+    Relevance: Core evidence
+    ```
+
+    Args:
+        block: Resource block text
+
+    Returns:
+        Resource object
+    """
+    lines = block.strip().split('\n')
+    data = {}
+
+    for line in lines:
+        if ':' in line:
+            key, value = line.split(':', 1)
+            data[key.strip().lower()] = value.strip()
+
+    # Determine resource type
+    type_str = data.get('type', 'paper').lower()
+    type_map = {
+        'paper': ResourceType.PAPER,
+        'article': ResourceType.ARTICLE,
+        'book': ResourceType.BOOK,
+        'url': ResourceType.URL,
+        'data': ResourceType.DATA,
+        'report': ResourceType.REPORT,
+        'preprint': ResourceType.PREPRINT,
+        'patent': ResourceType.PATENT,
+        'clinical': ResourceType.CLINICAL_TRIAL,
+        'trial': ResourceType.CLINICAL_TRIAL,
+    }
+    resource_type = type_map.get(type_str, ResourceType.OTHER)
+
+    # Parse authors if present
+    authors = None
+    if 'authors' in data:
+        authors = [a.strip() for a in data['authors'].split(',')]
+
+    # Parse year
+    year = None
+    if 'year' in data:
+        try:
+            year = int(data['year'])
+        except ValueError:
+            pass
+
+    # Get DOI or URL
+    doi = data.get('doi')
+    url = data.get('url') or data.get('link')
+    if doi and not url:
+        url = f"https://doi.org/{doi}"
+
+    # Verify
+    verified = True
+    if doi:
+        verified = validate_doi(doi)
+    elif url:
+        verified = validate_url(url)
+
+    return Resource(
+        type=resource_type,
+        title=data.get('title', 'Untitled'),
+        authors=authors,
+        year=year,
+        journal=data.get('journal') or data.get('publication'),
+        url=url,
+        doi=doi,
+        relevance=data.get('relevance') or data.get('description'),
+        verified=verified,
+        confidence=0.8  # Default confidence for explicitly provided resources
+    )
+
+
+def format_resource_citation(resource: Resource) -> str:
+    """Format resource as citation text
+
+    Args:
+        resource: Resource object
+
+    Returns:
+        Formatted citation string
+    """
+    parts = []
+
+    # Authors
+    if resource.get('authors'):
+        authors_str = ', '.join(resource['authors'][:3])  # Limit to 3 authors
+        if len(resource['authors']) > 3:
+            authors_str += ' et al.'
+        parts.append(authors_str)
+
+    # Year
+    if resource.get('year'):
+        parts.append(f"({resource['year']})")
+
+    # Title
+    if resource.get('title'):
+        parts.append(f'"{resource["title"]}"')
+
+    # Journal for papers
+    if resource.get('journal') and resource.get('type') == ResourceType.PAPER:
+        parts.append(resource['journal'])
+
+    # URL or DOI
+    if resource.get('doi'):
+        parts.append(f"DOI: {resource['doi']}")
+    elif resource.get('url'):
+        parts.append(f"URL: {resource['url']}")
+
+    return '. '.join(parts) if parts else 'Unknown resource'

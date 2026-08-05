@@ -29,6 +29,7 @@ from agents_debate.utils.display import (
 )
 from agents_debate.utils.memory import create_memory_client
 from agents_debate.prompts import get_system_prompt
+from agents_debate.core.message_gateway import get_message_gateway, MessageGateway
 
 
 class DebateOrchestrator:
@@ -38,13 +39,17 @@ class DebateOrchestrator:
     """
 
     def __init__(self, config: Optional[DebateConfig] = None, use_provider_agent: bool = False,
-                 provider_type: str = "claude_code"):
+                 provider_type: str = "claude_code", message_gateway: Optional[MessageGateway] = None,
+                 feishu_chat_id: str = None, feishu_bot_manager=None):
         """Initialize orchestrator
 
         Args:
             config: Debate configuration, if None use default configuration
             use_provider_agent: Whether to use ProviderAgent (Claude Code CLI)
             provider_type: Provider type ("claude_code" or "codex")
+            message_gateway: Optional message gateway for human-in-the-loop
+            feishu_chat_id: Optional Feishu group chat ID for sending messages
+            feishu_bot_manager: Optional MultiFeishuBotManager for Feishu integration
         """
         self.config = config
         self.llm_client = None
@@ -54,12 +59,16 @@ class DebateOrchestrator:
         self.memory_client = None
         self.use_provider_agent = use_provider_agent
         self.provider_type = provider_type
+        self.message_gateway = message_gateway or get_message_gateway()
+        self.feishu_chat_id = feishu_chat_id
+        self.feishu_bot_manager = feishu_bot_manager
 
-    def setup(self, config: DebateConfig) -> None:
+    def setup(self, config: DebateConfig, prebuilt_agents: Optional[Dict[str, Any]] = None) -> None:
         """Setup debate
 
         Args:
             config: Debate configuration
+            prebuilt_agents: Optional pre-built agents to use instead of creating from config
         """
         self.config = config
         self.llm_client = None
@@ -99,10 +108,32 @@ class DebateOrchestrator:
                 print_error(f"Failed to initialize LLM client: {e}")
                 raise
 
+        # Create memory client (before agents, so agents can use it)
+        self.memory_client = create_memory_client(config.model_dump())
+
+        if self.memory_client and self.memory_client.enabled:
+            print_info("Shared memory enabled (agents_memory)")
+        else:
+            print_info("Shared memory not enabled")
+
+        # Create research storage (before agents, so agents can use it)
+        from agents_debate.utils.research import create_research_storage
+        self.research_storage = create_research_storage(self.memory_client)
+
+        if config.model_dump().get("enable_research", True):
+            print_info("Research reports enabled - agents will research before speaking")
+        else:
+            print_info("Research reports disabled")
+
         # Create agents
-        for agent_config in config.agents:
-            # Create different agent types based on configuration
-            is_human = getattr(agent_config, 'is_human', False)
+        # Use prebuilt agents if provided, otherwise create from config
+        if prebuilt_agents:
+            self.agents = prebuilt_agents.copy()
+            print_info(f"Using {len(self.agents)} prebuilt agents")
+        else:
+            for agent_config in config.agents:
+                # Create different agent types based on configuration
+                is_human = getattr(agent_config, 'is_human', False)
 
             if is_human:
                 # Create human agent (no LLM client needed)
@@ -127,26 +158,18 @@ class DebateOrchestrator:
                     role=agent_config.role,
                     llm_client=self.llm_client,
                     temperature=agent_config.temperature,
-                    system_prompt=agent_config.system_prompt
+                    system_prompt=agent_config.system_prompt,
+                    research_storage=self.research_storage,
+                    enable_research=config.model_dump().get("enable_research", True)
                 )
 
-            self.agents[agent_config.name] = agent
+                self.agents[agent_config.name] = agent
 
-        # Count agent types
+            # Count agent types
         human_count = sum(1 for a in config.agents if getattr(a, 'is_human', False))
         ai_count = len(config.agents) - human_count
 
         print_info(f"Created {len(self.agents)} agents (AI: {ai_count}, Human: {human_count})")
-
-        print_info(f"Created {len(self.agents)} agents")
-
-        # Create memory client
-        self.memory_client = create_memory_client(config.model_dump())
-
-        if self.memory_client and self.memory_client.enabled:
-            print_info("Shared memory enabled (agents_memory)")
-        else:
-            print_info("Shared memory not enabled")
 
         # Build workflow graph
         self._build_workflow()
@@ -158,16 +181,24 @@ class DebateOrchestrator:
         workflow = StateGraph(DebateState)
 
         # Add moderator node
-        moderator = ModeratorNode(self.llm_client)
+        moderator = ModeratorNode(
+            self.llm_client,
+            feishu_chat_id=self.feishu_chat_id,
+            feishu_bot_manager=self.feishu_bot_manager
+        )
         workflow.add_node("moderator", moderator)
 
         # Add judge node
-        judge = JudgeNode(self.llm_client)
+        judge = JudgeNode(
+            self.llm_client,
+            feishu_chat_id=self.feishu_chat_id,
+            feishu_bot_manager=self.feishu_bot_manager
+        )
         workflow.add_node("judge_node", judge)
 
         # Add agent nodes
         for agent_name, agent in self.agents.items():
-            node_func = create_agent_node(agent, self.memory_client)
+            node_func = create_agent_node(agent, self.memory_client, self.message_gateway)
             node_name = f"agent_{agent_name}"
             workflow.add_node(node_name, node_func)
             print_info(f"Added node: {node_name}")
@@ -226,6 +257,14 @@ class DebateOrchestrator:
             if investigation_id:
                 print_info(f"Created memory investigation: {investigation_id}")
 
+        # Check for initial interrupt
+        if self.message_gateway.check_stop():
+            print_info("Debate stop requested before start")
+            return {
+                "success": False,
+                "error": "Stop requested via message gateway"
+            }
+
         # Run workflow
         try:
             final_state = self.graph.invoke(
@@ -236,11 +275,20 @@ class DebateOrchestrator:
             # Print summary
             print_debate_summary(final_state)
 
+            # Export to JSON
+            try:
+                from agents_debate.utils.export import DebateExporter
+                export_path = DebateExporter.export_to_json(final_state)
+                print_info(f"Debate result exported to: {export_path}")
+            except Exception as export_err:
+                print_warning(f"Failed to export debate result: {export_err}")
+
             return {
                 "success": True,
                 "state": final_state,
                 "conclusion": self._extract_conclusion(final_state),
-                "summary": self._create_summary(final_state)
+                "summary": self._create_summary(final_state),
+                "export_path": export_path if 'export_path' in locals() else None
             }
 
         except Exception as e:

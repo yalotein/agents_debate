@@ -3,9 +3,12 @@
 AI participant driven by persona rather than stance.
 """
 
-from typing import Optional
+from typing import Optional, Tuple, List
 from agents_debate.agents.base import BaseAgent
-from agents_debate.core.state import DebateState, get_debate_history
+from agents_debate.core.state import (
+    DebateState, get_debate_history, Resource,
+    extract_resources_from_text
+)
 from agents_debate.prompts.persona_prompts import (
     get_persona_system_prompt,
     get_speaking_prompt
@@ -74,8 +77,16 @@ class PersonaAgent(BaseAgent):
         if not self.system_prompt:
             self.system_prompt = get_persona_system_prompt(full_persona)
 
-    def generate_response(self, state: DebateState) -> str:
-        """Generate response - based on persona rather than stance"""
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None
+    ) -> Tuple[str, List[Resource]]:
+        """Generate response - based on persona rather than stance
+
+        Returns:
+            Tuple of (response_text, resources_list)
+        """
         topic = state["topic"]
         description = state.get("description", "")
         current_round = state["current_round"]
@@ -102,7 +113,10 @@ class PersonaAgent(BaseAgent):
             temperature=self.temperature
         )
 
-        return response.strip()
+        # Extract resources
+        resources = extract_resources_from_text(response)
+
+        return response.strip(), resources
 
     def get_description(self) -> str:
         """Get participant description"""

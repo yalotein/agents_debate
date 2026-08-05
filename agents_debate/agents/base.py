@@ -1,8 +1,8 @@
 """Base Agent Class"""
 
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional
-from agents_debate.core.state import DebateState
+from typing import Dict, Any, Optional, Tuple, List
+from agents_debate.core.state import DebateState, Resource
 from agents_debate.utils.llm import LLMClient
 
 
@@ -26,8 +26,12 @@ class BaseAgent(ABC):
         self.system_prompt = system_prompt
 
     @abstractmethod
-    def generate_response(self, state: DebateState) -> str:
-        """Generate response"""
+    def generate_response(self, state: DebateState, memory_context: Optional[str] = None) -> Tuple[str, List[Resource]]:
+        """Generate response
+
+        Returns:
+            Tuple of (response_text, resources_list)
+        """
         pass
 
     def get_description(self) -> str:

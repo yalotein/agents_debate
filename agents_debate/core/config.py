@@ -98,6 +98,22 @@ class MemoryConfig(BaseModel):
     )
 
 
+class WorkspaceConfig(BaseModel):
+    """Workspace configuration for pre-debate background information"""
+    background_docs: List[str] = Field(
+        default_factory=list,
+        description="Background documents/text for context"
+    )
+    reference_links: List[str] = Field(
+        default_factory=list,
+        description="Reference links/URLs"
+    )
+    initial_facts: List[str] = Field(
+        default_factory=list,
+        description="Initial facts or data points"
+    )
+
+
 class DebateConfig(BaseModel):
     """Complete debate configuration"""
     # Core configuration
@@ -137,6 +153,22 @@ class DebateConfig(BaseModel):
     memory: MemoryConfig = Field(
         default_factory=MemoryConfig,
         description="Shared memory configuration"
+    )
+
+    # Workspace configuration
+    workspace: Optional[WorkspaceConfig] = Field(
+        default=None,
+        description="Pre-debate background information and context"
+    )
+
+    # Speaker order configuration
+    shuffle_speakers: bool = Field(
+        default=False,
+        description="Randomize speaker order each round (reduces order bias)"
+    )
+    shuffle_seed: Optional[int] = Field(
+        default=None,
+        description="Random seed for reproducibility (None = use timestamp for true random)"
     )
 
     # Other configuration

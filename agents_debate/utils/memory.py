@@ -295,6 +295,177 @@ class MemoryClient:
             print(f"Warning: Failed to close investigation: {e}")
             return False
 
+    def record_citation(
+        self,
+        claim: str,
+        agent_name: str,
+        citation_source: str,
+        citation_type: Literal["url", "document", "data", "expert"],
+        citation_details: Dict[str, Any],
+        confidence: float = 1.0
+    ) -> bool:
+        """Record a claim with structured citation for fact-checking
+
+        Args:
+            claim: Argument content
+            agent_name: Proposer
+            citation_source: Source description (URL, document name, etc.)
+            citation_type: Type of citation (url, document, data, expert)
+            citation_details: Additional details about the citation
+            confidence: Confidence level (0-1)
+
+        Returns:
+            Whether recording was successful
+        """
+        if not self.enabled or not self.investigation_id:
+            return False
+
+        try:
+            import uuid
+
+            finding_id = str(uuid.uuid4())
+
+            # Store citation details in provenance table
+            self.cursor.execute(
+                """
+                INSERT INTO agents_memory.claim_provenance
+                (finding_id, source, source_type, confidence, recorded_at, details)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (finding_id, citation_source, citation_type, confidence,
+                 datetime.utcnow(), str(citation_details))
+            )
+
+            self.conn.commit()
+
+            # Now record the finding with reference to this provenance
+            self.cursor.execute(
+                """
+                INSERT INTO agents_memory.findings
+                (id, investigation_id, claim, source, evidence, status, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (finding_id, self.investigation_id, claim,
+                 f"{agent_name} (with citation: {citation_source})",
+                 f"Type: {citation_type}, Details: {citation_details}",
+                 "claimed", datetime.utcnow())
+            )
+
+            self.conn.commit()
+            return True
+
+        except Exception as e:
+            print(f"Warning: Failed to record citation: {e}")
+            return False
+
+    def get_relevant_claims(
+        self,
+        topic: str,
+        max_claims: int = 10
+    ) -> List[Dict[str, Any]]:
+        """Retrieve relevant past claims for context
+
+        Args:
+            topic: Topic to search for relevant claims
+            max_claims: Maximum number of claims to return
+
+        Returns:
+            List of relevant claims with citation details
+        """
+        if not self.enabled or not self.investigation_id:
+            return []
+
+        try:
+            # Simple keyword-based search for relevant claims
+            # In production, you might use vector embeddings or full-text search
+            keywords = topic.lower().split()[:5]  # Use first 5 keywords
+
+            claims = []
+            for keyword in keywords:
+                self.cursor.execute(
+                    """
+                    SELECT id, claim, source, evidence, status, created_at
+                    FROM agents_memory.findings
+                    WHERE investigation_id = %s
+                    AND LOWER(claim) LIKE %s
+                    ORDER BY created_at DESC
+                    LIMIT %s
+                    """,
+                    (self.investigation_id, f"%{keyword}%", max_claims)
+                )
+
+                for row in self.cursor.fetchall():
+                    finding_id, claim, source, evidence, status, created_at = row
+
+                    # Get citation details if available
+                    self.cursor.execute(
+                        """
+                        SELECT source, source_type, confidence, details
+                        FROM agents_memory.claim_provenance
+                        WHERE finding_id = %s
+                        LIMIT 1
+                        """,
+                        (finding_id,)
+                    )
+
+                    citation_info = None
+                    citation_row = self.cursor.fetchone()
+                    if citation_row:
+                        cit_source, cit_type, cit_confidence, cit_details = citation_row
+                        citation_info = {
+                            "source": cit_source,
+                            "type": cit_type,
+                            "confidence": cit_confidence,
+                            "details": cit_details
+                        }
+
+                    claims.append({
+                        "claim": claim,
+                        "source": source,
+                        "evidence": evidence,
+                        "status": status,
+                        "created_at": created_at.isoformat() if created_at else None,
+                        "citation": citation_info
+                    })
+
+            # Remove duplicates and limit
+            seen = set()
+            unique_claims = []
+            for claim in claims:
+                if claim["claim"] not in seen:
+                    seen.add(claim["claim"])
+                    unique_claims.append(claim)
+
+            return unique_claims[:max_claims]
+
+        except Exception as e:
+            print(f"Warning: Failed to retrieve relevant claims: {e}")
+            return []
+
+    def get_debate_memory_summary(self) -> str:
+        """Get formatted summary of debate memory for agent context
+
+        Returns:
+            Formatted string of relevant claims and citations
+        """
+        if not self.enabled or not self.investigation_id:
+            return ""
+
+        claims = self.get_relevant_claims("", max_claims=5)
+
+        if not claims:
+            return ""
+
+        summary_parts = ["=== Relevant Claims from Discussion ==="]
+        for i, claim in enumerate(claims, 1):
+            summary_parts.append(f"\n{i}. {claim['claim']}")
+            summary_parts.append(f"   Source: {claim['source']}")
+            if claim.get("citation"):
+                cit = claim["citation"]
+                summary_parts.append(f"   Citation: {cit['source']} ({cit['type']})")
+
+        return "\n".join(summary_parts)
+
     def close(self):
         """Close connection"""
         if self.cursor:

@@ -2,15 +2,18 @@
 
 A LangGraph-based multi-agent debate system that enables multiple AI agents to discuss topics in a virtual conference room and reach consensus or conclusions.
 
-## Features
+## 🎯 Features
 
 - 🗣️ **Multi-Agent Participation** - Support N agents participating simultaneously
 - 🎯 **Clear Roles** - Each agent has a defined identity, stance, and responsibilities
 - 🤖 **Smart Moderator** - Automatically manages speaking order and debate termination
 - 💾 **Shared Memory** - Integration with agents_memory for storing arguments and evidence
 - 🔄 **Multiple Termination Conditions** - Consensus detection, max rounds, viewpoint convergence
-- 📊 **Visualized Process** - Complete debate history and decision tracking
+- 📊 **Visualized Process** - Complete debate history and JSON export
 - 🔌 **Provider Agent** - Support Claude Code CLI / Codex CLI as agent backend
+- 🔗 **Feishu Integration** - Debate directly in Feishu groups with multi-bot support
+- 📝 **Structured Output** - Optional YAML/TOML/JSON format for "conclusion-first" debate
+- 🔬 **Research Reports** - Agents generate research reports before speaking
 
 ## System Architecture
 
@@ -191,6 +194,102 @@ result = orchestrator.run_debate()
 export AGENTS_MEMORY_DSN="postgresql://am_app:pw@localhost:5432/agents_memory"
 export AGENTS_MEMORY_API_KEY="sk_am_xxx"
 ```
+
+### Feishu Integration
+
+Debate directly in Feishu groups with multi-bot support:
+
+```bash
+# Configure environment
+export FEISHU_APP_ID_1="cli_xxx"
+export FEISHU_APP_SECRET_1="xxx"
+export FEISHU_GROUP_CHAT_ID="oc_xxx"
+
+# Run Feishu debate
+python examples/feishu_debate.py
+```
+
+**Features**:
+- Multi-bot support (2-4 bots in one debate)
+- Moderator and Judge messages sent to Feishu
+- All agent arguments visible in group
+- JSON export of complete debate history
+
+See [docs/feishu_setup_guide.md](docs/feishu_setup_guide.md) for detailed setup instructions.
+
+### Structured Output
+
+Optional YAML/TOML/JSON format for "conclusion-first" debate:
+
+```python
+from agents_debate.agents.structured_agent import StructuredDebateAgent
+
+agent = StructuredDebateAgent(
+    name="Expert",
+    stance="support",
+    role="Domain expert",
+    llm_client=llm_client,
+    structured_format="yaml"  # yaml | toml | json
+    parse_output=True
+)
+```
+
+Output format:
+```yaml
+conclusion:
+  statement: "Core stance"
+  confidence: 0.8
+
+arguments:
+  - point: "Argument 1"
+    evidence: ["Evidence 1", "Evidence 2"]
+    strength: strong
+
+summary:
+  key_takeaways: ["Key point 1", "Key point 2"]
+```
+
+## 🎯 Hot Topic Research Examples
+
+### Example 1: Kimi K3 Architecture Evaluation
+
+**Topic**: Is Kimi K3 a world-class AI model architecture
+
+**Participants**:
+- Algorithm Architecture Expert (Proponent)
+- Inference Performance Expert (Neutral)
+- User Experience Officer (Neutral)
+- Skeptical Analyst (Opponent)
+
+**Run with**:
+```bash
+python examples/test_kimi_k3_feishu.py
+```
+
+**Debate Focus**:
+- Technical advantages of MoE architecture
+- Inference performance and cost-effectiveness
+- Practical value of long-text capabilities
+- Objective comparison with GPT-4/Claude
+
+### Example 2: Biomedical Debate
+
+**Topic**: Can IL11 and IL6 pathway drug design solve human immune aging
+
+**Camps**:
+- **Pro**: Immunologists, drug development experts
+- **Con**: Clinical doctors, pathologists
+
+**Run with**:
+```bash
+python examples/test_biotech_feishu.py
+```
+
+**Debate Focus**:
+- Animal experimental evidence for IL11 inhibition
+- Distance from basic research to clinical practice
+- Limitations of single-pathway solutions
+- Drug safety and risk assessment
 
 ## Debate Process
 

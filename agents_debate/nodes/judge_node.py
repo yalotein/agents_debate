@@ -15,10 +15,46 @@ class JudgeNode:
     """Judge Node
 
     Generate final conclusion based on debate content.
+    Send conclusion to Feishu if configured.
     """
 
-    def __init__(self, llm_client: LLMClient):
+    def __init__(self, llm_client: LLMClient, feishu_chat_id: str = None, feishu_bot_manager=None):
         self.llm_client = llm_client
+        self.feishu_chat_id = feishu_chat_id
+        self.feishu_bot_manager = feishu_bot_manager
+        self._current_bot_index = 0  # Round-robin through available bots
+
+    def _send_to_feishu(self, content: str) -> None:
+        """Send judge message to Feishu group
+
+        Args:
+            content: Message content to send
+        """
+        if not self.feishu_chat_id or not self.feishu_bot_manager:
+            return
+
+        try:
+            # Get available bots
+            bots = self.feishu_bot_manager.get_all_bots()
+            bot_ids = list(bots.keys())
+
+            if not bot_ids:
+                return
+
+            # Round-robin through bots to distribute load
+            bot_id = bot_ids[self._current_bot_index % len(bot_ids)]
+            bot = bots[bot_id]
+            self._current_bot_index += 1
+
+            # Send message
+            bot.send_message(
+                chat_id=self.feishu_chat_id,
+                content=content,
+                msg_type="text"
+            )
+            print_info(f"[Judge] 📤 Sent to Feishu via {bot_id}")
+        except Exception as e:
+            print_info(f"[Judge] ⚠️ Failed to send to Feishu: {e}")
 
     def __call__(self, state: DebateState) -> Command[Literal["__end__"]]:
         """Generate final conclusion"""
@@ -64,6 +100,9 @@ class JudgeNode:
                 state=state,
                 role=MessageRole.MODERATOR
             )
+
+            # Send to Feishu if configured
+            self._send_to_feishu(conclusion)
 
             # Return end
             return Command(

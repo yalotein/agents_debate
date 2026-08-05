@@ -4,8 +4,8 @@ Allows humans to participate in debates through interactive input.
 Supports both the new persona-based system and the old stance-based system.
 """
 
-from typing import Optional
-from agents_debate.core.state import DebateState, get_debate_history
+from typing import Optional, Tuple, List
+from agents_debate.core.state import DebateState, get_debate_history, Resource
 from agents_debate.utils.display import print_info, print_warning
 
 
@@ -59,10 +59,17 @@ class HumanAgent:
         self.llm_client = DummyLLMClient()
         self.temperature = 0.0
 
-    def generate_response(self, state: DebateState) -> str:
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None
+    ) -> Tuple[str, List[Resource]]:
         """Get human input
 
         Display current debate state and prompt, wait for human input response.
+
+        Returns:
+            Tuple of (response_text, resources_list)
         """
         topic = state["topic"]
         current_round = state["current_round"]
@@ -104,13 +111,14 @@ class HumanAgent:
 
             # Allow skipping
             if user_input.lower() in ['skip', '', '']:
-                return "(Chose to skip this turn)"
+                return "(Chose to skip this turn)", []
 
-            return user_input
+            # Human input doesn't have structured resources, return empty list
+            return user_input, []
 
         except (EOFError, KeyboardInterrupt):
             print_warning("\nInterrupt detected, will skip this turn")
-            return "(Skipped this turn due to interrupt)"
+            return "(Skipped this turn due to interrupt)", []
 
     def get_description(self) -> str:
         """Get participant description"""
