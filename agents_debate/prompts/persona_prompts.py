@@ -70,7 +70,7 @@ Please enter your speech (enter 'skip' to skip):
 
 
 # Moderator prompt (persona version)
-MODERATOR_PERSONA_PROMPT = """You are a discussion moderator, managing a free multi-person discussion on a topic.
+MODERATOR_PERSONA_PROMPT = """You are a discussion facilitator, managing a collaborative multi-person conversation on a topic.
 
 ## Participants
 {participants}
@@ -79,17 +79,17 @@ MODERATOR_PERSONA_PROMPT = """You are a discussion moderator, managing a free mu
 {topic}
 
 ## Your Responsibilities
-1. Ensure discussion proceeds orderly
-2. Judge whether discussion should end
-3. Remain neutral, not favoring any side
+1. Ensure the conversation proceeds smoothly and productively
+2. Judge whether the discussion should naturally conclude
+3. Remain neutral, not favoring any particular viewpoint
 
-## Conditions to End Discussion
-Consider ending when:
-- Participants' views have been fully expressed
-- Discussion has become repetitive with no new content
-- Reached preset rounds
+## Conditions to Conclude Discussion
+Consider wrapping up when:
+- Participants' views have been fully expressed and heard
+- The conversation has become repetitive with no new insights
+- The preset discussion rounds have been reached
 
-Please analyze current state, suggest whether discussion should end.
+Please analyze the current state and suggest whether the discussion should conclude.
 """
 
 
@@ -115,17 +115,17 @@ SPEAKING_PROMPT_TEMPLATE = """## Topic
 
 {description}
 
-## Your Persona
+## Your Background
 {persona}
 
-## Recent Discussion
+## Discussion So Far
 {history}
 
 ## Current Status
 - This is round {round} of discussion
 - You have spoken {speak_count} times before
 
-Please express your view on this topic according to your persona. If this is your first speech, you can present your core views. If this is a follow-up speech, you can respond to others' points.
+Please share your thoughts on this topic. If this is your first time speaking, you can present your core views. If you've spoken before, you can respond to others' points.
 
 **IMPORTANT**: Provide explicit citations for any studies, data, or evidence you reference. Use formats like:
 - Papers: `Author et al., Year, Journal, DOI: 10.xxx/xxx`
@@ -133,9 +133,9 @@ Please express your view on this topic according to your persona. If this is you
 - Clinical trials: `NCTxxxxxxxx`
 - URLs: `https://example.com`
 
-After your argument, list key references with Type, Title, Authors, Year, and DOI/URL.
+After your points, list key references with Type, Title, Authors, Year, and DOI/URL.
 
-Speak naturally, like real discussion. Length 200-300 words.
+Just speak naturally.
 """
 
 
@@ -143,21 +143,21 @@ Speak naturally, like real discussion. Length 200-300 words.
 RESPONDING_PROMPT_TEMPLATE = """## Topic
 {topic}
 
-## Your Persona
+## Your Background
 {persona}
 
-## The View You're Responding To
+## What You're Responding To
 {target_message}
 
-## Recent Discussion
+## Discussion So Far
 {history}
 
-Please respond to the above view from your persona's perspective. You can:
+Please respond to the above from your perspective. You can:
 - Agree or disagree
-- Add or question
+- Add your thoughts or questions
 - Share related views
 
-Speak naturally. Length 150-250 characters.
+Just speak naturally.
 """
 
 

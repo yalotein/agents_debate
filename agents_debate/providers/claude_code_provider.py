@@ -22,7 +22,9 @@ class ClaudeCodeProvider(AgentProvider):
         self,
         claude_path: str = "claude",
         model: Optional[str] = None,
-        timeout: int = 300
+        timeout: int = 300,
+        allowed_tools: Optional[List[str]] = None,
+        permission_mode: str = "auto"
     ):
         """Initialize Claude Code Provider
 
@@ -30,10 +32,14 @@ class ClaudeCodeProvider(AgentProvider):
             claude_path: claude CLI path (default "claude")
             model: Model name (optional, e.g., "opus", "sonnet")
             timeout: Timeout (seconds)
+            allowed_tools: List of tool names to allow (e.g., ["WebSearch", "WebFetch", "Bash"])
+            permission_mode: Permission mode ("auto", "bypassPermissions", "manual")
         """
         self.claude_path = claude_path
         self.model = model
         self.timeout = timeout
+        self.allowed_tools = allowed_tools
+        self.permission_mode = permission_mode
 
     def get_name(self) -> str:
         return "Claude Code"
@@ -73,12 +79,17 @@ class ClaudeCodeProvider(AgentProvider):
             cmd = [
                 self.claude_path,
                 "-p",                           # Non-interactive mode
-                "--output-format", "json"      # JSON output
+                "--output-format", "json",     # JSON output
+                "--permission-mode", self.permission_mode  # Permission mode
             ]
 
             # Add model option
             if self.model:
                 cmd.extend(["--model", self.model])
+
+            # Add allowed tools if specified
+            if self.allowed_tools:
+                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
 
             # Add system prompt
             if system_prompt:
@@ -210,11 +221,16 @@ class ClaudeCodeProvider(AgentProvider):
                 self.claude_path,
                 "-p",
                 "--output-format", "stream-json",  # Streaming JSON
-                "--verbose"
+                "--verbose",
+                "--permission-mode", self.permission_mode  # Permission mode
             ]
 
             if self.model:
                 cmd.extend(["--model", self.model])
+
+            # Add allowed tools if specified
+            if self.allowed_tools:
+                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
 
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])

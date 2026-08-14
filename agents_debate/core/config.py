@@ -2,24 +2,14 @@
 
 Defines various configuration options for debates.
 
-Provides two configuration systems:
-1. Legacy: Stance-based configuration (AgentConfig + DebateConfig) - Backward compatible
-2. New: Persona-based configuration (PersonaConfig + DebateConfigV2) - Recommended
+Configuration system:
+- Stance-based configuration (AgentConfig + DebateConfig)
+- All participants are user-configurable with sensible defaults
 """
 
 from typing import Literal, Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from enum import Enum
-
-# New persona configuration system
-from agents_debate.core.persona import (
-    PersonaConfig,
-    DebateConfigV2,
-    AgentType,
-    PRESET_PERSONAS,
-    create_persona_from_preset,
-    get_available_presets
-)
 
 
 class AIProvider(str, Enum):
@@ -60,13 +50,16 @@ class TerminationConfig(BaseModel):
 
 
 class AgentConfig(BaseModel):
-    """Single agent configuration"""
-    name: str = Field(description="Agent name")
+    """Single agent configuration
+
+    All fields have sensible defaults - can be instantiated empty.
+    """
+    name: str = Field(default="", description="Agent name (empty for auto-generated Agent_1, Agent_2...)")
     stance: Literal["support", "oppose", "neutral"] = Field(
         default="neutral",
-        description="Stance: support(support), oppose(oppose), neutral(neutral)"
+        description="Stance: support, oppose, neutral (default: neutral)"
     )
-    role: str = Field(default="Participant", description="Role description")
+    role: str = Field(default="辩论参与者", description="Role description (default: generic participant)")
     is_human: bool = Field(
         default=False,
         description="Whether this is a human participant (human inputs statements interactively)"

@@ -1,6 +1,7 @@
 """Moderator Node - Control Debate Flow"""
 
-from typing import Literal, Dict, Any
+from datetime import datetime
+from typing import Literal, Dict, Any, List, Optional
 from langgraph.types import Command
 from langgraph.graph import END, StateGraph
 
@@ -26,6 +27,10 @@ class ModeratorNode:
         self.feishu_chat_id = feishu_chat_id
         self.feishu_bot_manager = feishu_bot_manager
         self._current_bot_index = 0  # Round-robin through available bots
+
+        # Import message_gateway for checking pending messages
+        from agents_debate.core.message_gateway import get_message_gateway
+        self.message_gateway = get_message_gateway()
 
     def _send_to_feishu(self, content: str) -> None:
         """Send moderator message to Feishu group
@@ -231,6 +236,18 @@ class ModeratorNode:
         agents = state["agents"]
         messages = state["messages"]
 
+        # PRIORITY: Check if any agent has pending @mention messages
+        priority_speaker = self._get_priority_speaker(agent_order, agents)
+        if priority_speaker:
+            print_info(f"Priority speaker selected: {priority_speaker} (has pending @mention)")
+            update = {"current_speaker": priority_speaker}
+            if shuffle_update:
+                update.update(shuffle_update)
+            return Command(
+                update=update,
+                goto=f"agent_{priority_speaker}"
+            )
+
         # Find current speaker's position in order
         try:
             current_index = agent_order.index(current_speaker) if current_speaker else -1
@@ -297,6 +314,32 @@ class ModeratorNode:
             update=update,
             goto=f"agent_{next_speaker}"
         )
+
+    def _get_priority_speaker(self, agent_order: list, agents: dict) -> str:
+        """Get speaker with pending @mention messages (priority)
+
+        Args:
+            agent_order: List of agent names in order
+            agents: Dict of agent states
+
+        Returns:
+            Name of agent with pending messages, or None
+        """
+        if not self.message_gateway:
+            return None
+
+        # Check each agent in order for pending messages
+        for agent_name in agent_order:
+            # Skip inactive agents
+            if not agents[agent_name]["is_active"]:
+                continue
+
+            # Check if this agent has pending messages (without clearing)
+            if self.message_gateway.has_pending_messages(agent_name):
+                print_info(f"Found pending messages for {agent_name}")
+                return agent_name
+
+        return None
 
     def _advance_stage(self, current_stage: DebateStage, current_round: int,
                        state: Dict[str, Any]) -> Dict[str, Any]:

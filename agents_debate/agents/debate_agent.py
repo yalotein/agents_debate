@@ -1,4 +1,22 @@
-"""Debate Agent Implementation"""
+"""Debate Agent Implementation
+
+⚠️  DEPRECATION NOTICE FOR DEBATE PARTICIPANTS:
+===============================================
+This agent uses direct LLM API calls and is NOT suitable for use as a debate participant.
+
+For debate participants, you MUST use:
+- FeishuProviderAgent (with provider_type="claude_code" or "codex")
+- ProviderAgent (for non-Feishu scenarios)
+
+See docs/architecture/agent_selection.md for details.
+
+This agent may still be used for:
+- Testing and development
+- Non-participant roles
+- Legacy code migration
+"""
+
+import warnings
 
 from typing import Optional, Tuple, List
 from agents_debate.agents.base import BaseAgent
@@ -10,7 +28,24 @@ from agents_debate.prompts import get_system_prompt, get_prompt_template
 
 
 class DebateAgent(BaseAgent):
-    """Standard Debate Agent with Research Capability"""
+    """Standard Debate Agent with Research Capability
+
+    ⚠️  DEPRECATED for debate participants:
+    This agent uses direct LLM API calls without proper tool access.
+    Use FeishuProviderAgent or ProviderAgent instead.
+    See docs/architecture/agent_selection.md
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Issue deprecation warning
+        warnings.warn(
+            "DebateAgent uses direct LLM API calls. For debate participants, "
+            "use FeishuProviderAgent or ProviderAgent instead. "
+            "See docs/architecture/agent_selection.md",
+            DeprecationWarning,
+            stacklevel=2
+        )
 
     def __init__(
         self,

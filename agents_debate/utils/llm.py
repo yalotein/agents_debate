@@ -230,6 +230,52 @@ class MiniMaxClient(LLMClient):
         )
         return response.choices[0].message.content or ""
 
+    def generate_with_interrupt_check(self, prompt: str, system_prompt: Optional[str] = None,
+                                     temperature: float = 0.7, message_gateway=None,
+                                     agent_name: str = "Agent") -> tuple[str, bool]:
+        """Generate response with interrupt checking during streaming
+
+        Returns:
+            tuple of (generated_text, was_interrupted)
+        """
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        full_response = ""
+        was_interrupted = False
+
+        try:
+            # Use streaming API
+            stream = self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=4096,
+                stream=True  # Enable streaming
+            )
+
+            for chunk in stream:
+                # Check for interrupt
+                if message_gateway:
+                    interrupt = message_gateway.check_and_clear_interrupt()
+                    if interrupt and interrupt.get("requested"):
+                        print_info(f"[{agent_name}] Interrupt detected during streaming!")
+                        was_interrupted = True
+                        break
+
+                # Accumulate response content
+                if chunk.choices and chunk.choices[0].delta.content:
+                    full_response += chunk.choices[0].delta.content
+
+        except Exception as e:
+            print(f"Error in streaming generation: {e}")
+            # Return what we have so far
+            pass
+
+        return full_response or "", was_interrupted
+
     def generate_structured(self, prompt: str, schema: Dict[str, Any],
                            system_prompt: Optional[str] = None) -> Dict[str, Any]:
         import json

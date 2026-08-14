@@ -21,8 +21,12 @@ class MessageGateway:
         """Initialize message gateway"""
         self.interrupt_requested = False
         self.interrupt_message = None
+        self.interrupt_source = None
+        self.interrupt_target = None  # Track target agent for @mention interrupt
         self.pause_requested = False
         self.stop_requested = False
+        self.current_speaker = None  # Track current speaker for @trigger
+        self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
         self._lock = threading.Lock()
         self._callbacks: Dict[str, list] = {
             "interrupt": [],
@@ -31,11 +35,13 @@ class MessageGateway:
             "message": []
         }
 
-    def request_interrupt(self, message: str) -> bool:
+    def request_interrupt(self, message: str, source: str = "unknown", target_agent: str = None) -> bool:
         """Request debate interrupt with message
 
         Args:
             message: Message from human to inject into debate
+            source: Source of interrupt (at_trigger, human, etc.)
+            target_agent: Optional agent who was @mentioned and should speak next
 
         Returns:
             Whether request was registered successfully
@@ -43,8 +49,95 @@ class MessageGateway:
         with self._lock:
             self.interrupt_requested = True
             self.interrupt_message = message
-            self._trigger_callbacks("interrupt", {"message": message})
+            self.interrupt_source = source
+            self.interrupt_target = target_agent  # Store target agent
+            print(f"[MessageGateway] request_interrupt: message='{message[:50]}', source={source}, target={target_agent}, ID={id(self)}")
+            self._trigger_callbacks("interrupt", {"message": message, "source": source, "target_agent": target_agent})
             return True
+
+    def set_current_speaker(self, speaker_name: str):
+        """Set current speaker (for @trigger detection)
+
+        Args:
+            speaker_name: Name of current speaking agent
+        """
+        with self._lock:
+            self.current_speaker = speaker_name
+
+    def queue_message_for_agent(self, agent_name: str, message_data: Dict[str, Any], max_queue_size: int = 50):
+        """Queue message for a specific agent with size limit
+
+        Args:
+            agent_name: Name of target agent
+            message_data: Message data dict
+            max_queue_size: Maximum queue size (default 50)
+        """
+        with self._lock:
+            if agent_name not in self.pending_messages:
+                self.pending_messages[agent_name] = []
+
+            # Check queue size limit
+            if len(self.pending_messages[agent_name]) >= max_queue_size:
+                # Remove oldest message if queue is full
+                self.pending_messages[agent_name].pop(0)
+                print(f"Queue full for {agent_name}, removed oldest message")
+
+            # Add timestamp to message_data for timeout handling
+            if isinstance(message_data, dict):
+                message_data["queued_at"] = datetime.utcnow().isoformat()
+
+            self.pending_messages[agent_name].append(message_data)
+            print(f"Queued message for agent: {agent_name} (queue size: {len(self.pending_messages[agent_name])})")
+
+    def get_pending_messages(self, agent_name: str, max_age_seconds: int = 3600) -> list:
+        """Get pending messages for an agent with timeout filtering
+
+        Args:
+            agent_name: Name of agent
+            max_age_seconds: Maximum age of messages (default 1 hour)
+
+        Returns:
+            List of pending messages (filtered by age)
+        """
+        with self._lock:
+            all_messages = self.pending_messages.get(agent_name, [])
+
+            # Filter messages by age
+            current_time = datetime.utcnow()
+            valid_messages = []
+
+            for msg in all_messages:
+                if isinstance(msg, dict) and "queued_at" in msg:
+                    try:
+                        queued_time = datetime.fromisoformat(msg["queued_at"])
+                        age = (current_time - queued_time).total_seconds()
+
+                        if age <= max_age_seconds:
+                            valid_messages.append(msg)
+                        else:
+                            print(f"Dropping expired message for {agent_name} (age: {age:.0f}s)")
+                    except Exception as e:
+                        # If we can't parse time, keep the message
+                        valid_messages.append(msg)
+                else:
+                    # Messages without timestamp are always valid
+                    valid_messages.append(msg)
+
+            # Clear queue and return only valid messages
+            self.pending_messages[agent_name] = []
+            return valid_messages
+
+    def has_pending_messages(self, agent_name: str) -> bool:
+        """Check if agent has pending messages (without clearing)
+
+        Args:
+            agent_name: Name of agent
+
+        Returns:
+            True if agent has pending messages
+        """
+        with self._lock:
+            return len(self.pending_messages.get(agent_name, [])) > 0
 
     def request_pause(self) -> bool:
         """Request debate pause
@@ -68,6 +161,31 @@ class MessageGateway:
             self._trigger_callbacks("stop", {})
             return True
 
+    def check_interrupt(self) -> Optional[Dict[str, Any]]:
+        """Check for interrupt WITHOUT clearing flag (for ghost mode)
+
+        Returns:
+            Dict with interrupt info if interrupt was requested, None otherwise
+        """
+        with self._lock:
+            if self.interrupt_requested:
+                return {
+                    "requested": True,
+                    "message": self.interrupt_message,
+                    "source": self.interrupt_source,
+                    "target_agent": self.interrupt_target,
+                    "timestamp": datetime.utcnow().isoformat()
+                }
+            return None
+
+    def clear_interrupt(self) -> None:
+        """Clear interrupt flag without returning data"""
+        with self._lock:
+            self.interrupt_requested = False
+            self.interrupt_message = None
+            self.interrupt_source = None
+            self.interrupt_target = None
+
     def check_and_clear_interrupt(self) -> Optional[Dict[str, Any]]:
         """Check for interrupt and clear flag (called by coordinator)
 
@@ -79,10 +197,14 @@ class MessageGateway:
                 result = {
                     "requested": True,
                     "message": self.interrupt_message,
+                    "source": self.interrupt_source,
+                    "target_agent": self.interrupt_target,  # Include target agent
                     "timestamp": datetime.utcnow().isoformat()
                 }
                 self.interrupt_requested = False
                 self.interrupt_message = None
+                self.interrupt_source = None
+                self.interrupt_target = None
                 return result
             return None
 
@@ -130,8 +252,12 @@ class MessageGateway:
         with self._lock:
             self.interrupt_requested = False
             self.interrupt_message = None
+            self.interrupt_source = None
+            self.interrupt_target = None  # Reset target agent
             self.pause_requested = False
             self.stop_requested = False
+            self.current_speaker = None
+            self.pending_messages.clear()
 
     def get_status(self) -> Dict[str, Any]:
         """Get current gateway status
@@ -144,7 +270,9 @@ class MessageGateway:
                 "interrupt_requested": self.interrupt_requested,
                 "pause_requested": self.pause_requested,
                 "stop_requested": self.stop_requested,
-                "has_pending_message": self.interrupt_requested
+                "current_speaker": self.current_speaker,
+                "has_pending_message": self.interrupt_requested,
+                "pending_messages_count": sum(len(msgs) for msgs in self.pending_messages.values())
             }
 
 

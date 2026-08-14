@@ -1,6 +1,7 @@
 """Debate Orchestrator - Main Execution Engine"""
 
 import os
+import time
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
@@ -40,7 +41,8 @@ class DebateOrchestrator:
 
     def __init__(self, config: Optional[DebateConfig] = None, use_provider_agent: bool = False,
                  provider_type: str = "claude_code", message_gateway: Optional[MessageGateway] = None,
-                 feishu_chat_id: str = None, feishu_bot_manager=None):
+                 feishu_chat_id: str = None, feishu_bot_manager=None, bot_name_mapping: Optional[Dict[str, str]] = None,
+                 post_speech_delay: float = 3.0):
         """Initialize orchestrator
 
         Args:
@@ -50,6 +52,8 @@ class DebateOrchestrator:
             message_gateway: Optional message gateway for human-in-the-loop
             feishu_chat_id: Optional Feishu group chat ID for sending messages
             feishu_bot_manager: Optional MultiFeishuBotManager for Feishu integration
+            bot_name_mapping: Optional dict mapping bot names to display names (e.g., {"Bot_1": "支持者"})
+            post_speech_delay: Delay in seconds after each bot speech (default 3.0)
         """
         self.config = config
         self.llm_client = None
@@ -62,6 +66,31 @@ class DebateOrchestrator:
         self.message_gateway = message_gateway or get_message_gateway()
         self.feishu_chat_id = feishu_chat_id
         self.feishu_bot_manager = feishu_bot_manager
+        self.bot_name_mapping = bot_name_mapping or {}
+        self.post_speech_delay = post_speech_delay
+
+    def get_display_name(self, bot_name: str) -> str:
+        """Get display name for bot (with Chinese alias mapping)
+
+        Args:
+            bot_name: Internal bot name (e.g., "Bot_1")
+
+        Returns:
+            Display name (e.g., "支持者")
+        """
+        return self.bot_name_mapping.get(bot_name, bot_name)
+
+    def get_internal_name(self, display_name: str) -> str:
+        """Get internal name from display name (reverse mapping)
+
+        Args:
+            display_name: Display name (e.g., "支持者")
+
+        Returns:
+            Internal bot name (e.g., "Bot_1")
+        """
+        reverse_mapping = {v: k for k, v in self.bot_name_mapping.items()}
+        return reverse_mapping.get(display_name, display_name)
 
     def setup(self, config: DebateConfig, prebuilt_agents: Optional[Dict[str, Any]] = None) -> None:
         """Setup debate
@@ -135,33 +164,33 @@ class DebateOrchestrator:
                 # Create different agent types based on configuration
                 is_human = getattr(agent_config, 'is_human', False)
 
-            if is_human:
-                # Create human agent (no LLM client needed)
-                agent = HumanAgent(
-                    name=agent_config.name,
-                    stance=agent_config.stance,
-                    role=agent_config.role,
-                    system_prompt=agent_config.system_prompt
-                )
-            elif self.use_provider_agent:
-                # Create ProviderAgent (using Claude Code CLI, etc.)
-                agent = create_provider_agent(
-                    name=agent_config.name,
-                    persona=agent_config.role,  # role as persona
-                    provider_type=self.provider_type
-                )
-            else:
-                # Create AI agent (using LLM API)
-                agent = DebateAgent(
-                    name=agent_config.name,
-                    stance=agent_config.stance,
-                    role=agent_config.role,
-                    llm_client=self.llm_client,
-                    temperature=agent_config.temperature,
-                    system_prompt=agent_config.system_prompt,
-                    research_storage=self.research_storage,
-                    enable_research=config.model_dump().get("enable_research", True)
-                )
+                if is_human:
+                    # Create human agent (no LLM client needed)
+                    agent = HumanAgent(
+                        name=agent_config.name,
+                        stance=agent_config.stance,
+                        role=agent_config.role,
+                        system_prompt=agent_config.system_prompt
+                    )
+                elif self.use_provider_agent:
+                    # Create ProviderAgent (using Claude Code CLI, etc.)
+                    agent = create_provider_agent(
+                        name=agent_config.name,
+                        persona=agent_config.role,  # role as persona
+                        provider_type=self.provider_type
+                    )
+                else:
+                    # Create AI agent (using LLM API)
+                    agent = DebateAgent(
+                        name=agent_config.name,
+                        stance=agent_config.stance,
+                        role=agent_config.role,
+                        llm_client=self.llm_client,
+                        temperature=agent_config.temperature,
+                        system_prompt=agent_config.system_prompt,
+                        research_storage=self.research_storage,
+                        enable_research=config.model_dump().get("enable_research", True)
+                    )
 
                 self.agents[agent_config.name] = agent
 

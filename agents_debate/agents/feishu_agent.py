@@ -3,9 +3,15 @@
 Integrates debate agents with Feishu group chat functionality.
 """
 
+import time
 from typing import Optional, Dict, Any
 from agents_debate.agents.base import BaseAgent
 from agents_debate.core.state import DebateState
+
+
+class InterruptException(Exception):
+    """Exception raised when agent's speech should be interrupted due to @mention"""
+    pass
 
 
 class FeishuAgent(BaseAgent):
@@ -162,7 +168,8 @@ class FeishuDebateAgent(FeishuAgent):
         stance: str = "neutral",
         role: str = "Feishu Debate Agent",
         temperature: float = 0.7,
-        system_prompt: Optional[str] = None
+        system_prompt: Optional[str] = None,
+        post_speech_delay: float = 3.0
     ):
         """Initialize Feishu Debate Agent
 
@@ -175,6 +182,7 @@ class FeishuDebateAgent(FeishuAgent):
             role: Agent role
             temperature: Generation temperature
             system_prompt: Optional system prompt
+            post_speech_delay: Delay in seconds after each speech (default 3.0)
         """
         # Don't call super().__init__ yet
         self.name = name
@@ -186,6 +194,7 @@ class FeishuDebateAgent(FeishuAgent):
         self.feishu = feishu_provider
         self.chat_id = chat_id
         self.last_message: Optional[str] = None
+        self.post_speech_delay = post_speech_delay
 
         # Use default system prompt if not provided
         if not self.system_prompt:
@@ -223,6 +232,28 @@ class FeishuDebateAgent(FeishuAgent):
         else:
             response, resources = result, []
 
+        # CRITICAL: Check for @mentions BEFORE sending to Feishu
+        # This ensures user interrupts are caught immediately before this agent speaks
+        from agents_debate.core.message_gateway import get_message_gateway
+        gateway = get_message_gateway()
+        if gateway:
+            # Check if anyone else was @mentioned (interrupt for them)
+            # If someone else was mentioned, we should NOT send our message
+            interrupt = gateway.check_interrupt()
+            if interrupt and interrupt.get("requested"):
+                target_agent = interrupt.get("target_agent")
+                print(f"[{self.name}] ⚠️ @mention detected for {target_agent}, aborting my speech")
+                # Clear the interrupt since we're handling it
+                gateway.clear_interrupt()
+                # Raise an exception to signal we should skip this speech
+                raise InterruptException(f"@mention for {target_agent}")
+
+            # Check for pending messages for other agents
+            for agent_name in ["Bot_1", "Bot_2", "Bot_3"]:
+                if agent_name != self.name and gateway.has_pending_messages(agent_name):
+                    print(f"[{self.name}] ⚠️ Pending @mention for {agent_name}, aborting my speech")
+                    raise InterruptException(f"pending mention for {agent_name}")
+
         # Send to Feishu group
         try:
             print(f"[{self.name}] 📤 Sending to Feishu group...")
@@ -233,6 +264,11 @@ class FeishuDebateAgent(FeishuAgent):
             )
             print(f"[{self.name}] ✅ Sent to Feishu successfully")
             self.last_message = response
+
+            # Add delay after sending message
+            if self.post_speech_delay > 0:
+                print(f"[{self.name}] ⏳ Waiting {self.post_speech_delay}s before next speaker...")
+                time.sleep(self.post_speech_delay)
         except Exception as e:
             print(f"[{self.name}] ❌ Failed to send to Feishu: {e}")
 

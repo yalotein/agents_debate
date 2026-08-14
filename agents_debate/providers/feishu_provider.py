@@ -89,49 +89,65 @@ class FeishuBotProvider:
         self,
         chat_id: str,
         content: str,
-        msg_type: str = "text"
+        msg_type: str = "text",
+        max_retries: int = 3
     ) -> Dict[str, Any]:
-        """Send message to Feishu group
+        """Send message to Feishu group with retry logic
 
         Args:
             chat_id: Group chat ID
             content: Message content
             msg_type: Message type (text, post, interactive, etc.)
+            max_retries: Maximum retry attempts (default 3)
 
         Returns:
             Response data
         """
-        token = self._get_access_token()
+        for attempt in range(max_retries):
+            try:
+                token = self._get_access_token()
 
-        url = f"{self.base_url}/message/v4/send"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json"
-        }
+                url = f"{self.base_url}/message/v4/send"
+                headers = {
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json"
+                }
 
-        # Build message based on type
-        # Feishu API expects content as JSON object (requests.post with json parameter handles serialization)
-        if msg_type == "text":
-            msg_content = {"text": content}
-        else:
-            # Default to text for now
-            msg_content = {"text": content}
+                # Build message based on type
+                if msg_type == "text":
+                    msg_content = {"text": content}
+                else:
+                    # Default to text for now
+                    msg_content = {"text": content}
 
-        payload = {
-            "msg_type": msg_type,
-            "chat_id": chat_id,
-            "content": msg_content  # requests.post will serialize this as JSON
-        }
+                payload = {
+                    "msg_type": msg_type,
+                    "chat_id": chat_id,
+                    "content": msg_content
+                }
 
-        response = requests.post(url, headers=headers, json=payload)
-        response.raise_for_status()
+                response = requests.post(url, headers=headers, json=payload, timeout=10)
+                response.raise_for_status()
 
-        data = response.json()
+                data = response.json()
 
-        if data.get("code") != 0:
-            raise Exception(f"Failed to send message: {data.get('msg')}")
+                if data.get("code") != 0:
+                    raise Exception(f"Failed to send message: {data.get('msg')}")
 
-        return data
+                return data
+
+            except requests.exceptions.RequestException as e:
+                if attempt < max_retries - 1:
+                    # Exponential backoff
+                    wait_time = 2 ** attempt
+                    print(f"Send message failed (attempt {attempt + 1}), retrying in {wait_time}s... Error: {e}")
+                    time.sleep(wait_time)
+                else:
+                    print(f"Send message failed after {max_retries} attempts: {e}")
+                    raise
+
+        # Should not reach here
+        raise Exception("Failed to send message after retries")
 
     def receive_message(self, event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Receive and parse message from Feishu webhook
@@ -154,15 +170,45 @@ class FeishuBotProvider:
         chat_id = data.get("chat", {}).get("chat_id")
 
         # Parse content based on message type
-        msg_type = message.get("message", {}).get("message_type")
+        # Feishu API: message object directly contains message_type and content
+        msg_type = message.get("message_type")
 
         content = ""
+        mentions = []
+
         if msg_type == "text":
-            content_data = json.loads(message.get("message", {}).get("content", "{}"))
-            content = content_data.get("text", "")
-        else:
-            # For other types, return raw data
-            content = f"[{msg_type}] {message.get('message', {})}"
+            # Parse text content (content is a JSON string)
+            content_str = message.get("content", "{}")
+            try:
+                content_data = json.loads(content_str)
+                content = content_data.get("text", "")
+
+                # Parse mentions from text content
+                # Feishu @ mentions format: @user_name or AT user_id in content
+                mentions = self._parse_at_mentions(content_data, message)
+            except json.JSONDecodeError as e:
+                print(f"Failed to parse content JSON: {e}, content: {content_str[:200]}")
+                content = content_str
+
+        elif msg_type == "interactive":
+            # Rich text/interactive message
+            content_str = message.get("content", "{}")
+            try:
+                content_data = json.loads(content_str)
+                content = content_data.get("text", "")
+
+                # Parse mentions from elements
+                elements = content_data.get("elements", [])
+                for elem in elements:
+                    if elem.get("tag") == "mention":
+                        mentions.append({
+                            "type": "user",
+                            "user_id": elem.get("user_id"),
+                            "user_name": elem.get("text", "").replace("@", "")
+                        })
+            except json.JSONDecodeError as e:
+                print(f"Failed to parse interactive content JSON: {e}")
+                content = content_str
 
         return {
             "message_id": message.get("message_id"),
@@ -172,8 +218,107 @@ class FeishuBotProvider:
             "content": content,
             "message_type": msg_type,
             "create_time": message.get("create_time"),
+            "mentions": mentions,
+            "parent_id": message.get("parent_id"),  # For reply messages
+            "reply_to": self._parse_reply_context(message),
             "raw_event": event
         }
+
+    def _parse_reply_context(self, message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Parse reply context from message
+
+        Args:
+            message: Message object from Feishu
+
+        Returns:
+            Reply context dict or None
+        """
+        parent_id = message.get("parent_id")
+
+        if not parent_id:
+            return None
+
+        # Try to get parent message content if available
+        parent_message = message.get("parent_message", {})
+
+        return {
+            "parent_id": parent_id,
+            "parent_message_id": parent_message.get("message_id"),
+            "parent_content": parent_message.get("content", ""),
+            "reply_type": "thread_reply" if message.get("msg_type") == "text" else "direct_reply"
+        }
+
+    def _parse_at_mentions(self, content_data: Dict[str, Any], message: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Parse @ mentions from message content
+
+        Args:
+            content_data: Parsed message content
+            message: Raw message object
+
+        Returns:
+            List of mention dicts with keys: type, user_id, user_name
+        """
+        mentions = []
+
+        # Method 1: Parse from mentions field in message
+        # Feishu API provides mentions in a separate field when users @mention actual users
+        if "mentions" in message:
+            for mention in message.get("mentions", []):
+                mentions.append({
+                    "type": mention.get("type", "user"),
+                    "user_id": mention.get("id"),
+                    "user_name": mention.get("name", "")
+                })
+
+        # Method 2: Parse from text content (fallback for bots that aren't actual Feishu users)
+        # Look for @user_name patterns - supports both English and Chinese names
+        import re
+        text = content_data.get("text", "")
+        # Match @supporters, @反对者, @Bot_1, @中立者, etc.
+        # \w matches word characters (a-z, A-Z, 0-9, _)
+        # [一-鿿] matches Chinese characters
+        at_pattern = r'@(\w+|[一-鿿]+)'
+        at_matches = re.findall(at_pattern, text)
+
+        for match in at_matches:
+            # Check if this user is already in mentions (avoid duplicates)
+            if not any(m.get("user_name") == match for m in mentions):
+                mentions.append({
+                    "type": "text_mention",
+                    "user_id": None,  # ID not available from text
+                    "user_name": match
+                })
+
+        # Method 3: Parse from content_data.mentions (if available in the JSON content)
+        # Some Feishu message formats include mentions in the content JSON
+        if "mentions" in content_data:
+            for mention in content_data.get("mentions", []):
+                mention_name = mention.get("name", "") or mention.get("key", "")
+                # Avoid duplicates
+                if mention_name and not any(m.get("user_name") == mention_name for m in mentions):
+                    mentions.append({
+                        "type": mention.get("type", "user"),
+                        "user_id": mention.get("id"),
+                        "user_name": mention_name
+                    })
+
+        return mentions
+
+    def parse_at_mentions(self, event: Dict[str, Any]) -> List[str]:
+        """Parse @ mentions from Feishu event (public interface)
+
+        Args:
+            event: Raw webhook event from Feishu
+
+        Returns:
+            List of mentioned user names
+        """
+        parsed = self.receive_message(event)
+        if not parsed:
+            return []
+
+        mentions = parsed.get("mentions", [])
+        return [m.get("user_name", "") for m in mentions if m.get("user_name")]
 
     def verify_event(
         self,
@@ -240,6 +385,7 @@ class MultiFeishuBotManager:
                 - verification_token: Verification token (optional)
         """
         self.bots: Dict[str, FeishuBotProvider] = {}
+        self.app_id_to_index: Dict[str, str] = {}  # app_id -> bot_0, bot_1, etc.
 
         for i, config in enumerate(bot_configs):
             app_id = config.get("app_id")
@@ -256,30 +402,34 @@ class MultiFeishuBotManager:
                 verification_token=config.get("verification_token")
             )
 
-            # Use app_id as key (or index if duplicate)
-            key = f"bot_{i}" if app_id in self.bots else app_id
-            self.bots[key] = bot
+            # Use both app_id and bot_X as keys
+            index_key = f"bot_{i}"
+            self.bots[index_key] = bot
+            self.bots[app_id] = bot  # Also store by app_id for direct lookup
+            self.app_id_to_index[app_id] = index_key
 
-        print(f"Initialized {len(self.bots)} Feishu bots")
+        print(f"Initialized {len(self.bots)//2} Feishu bots (stored by both app_id and index)")
 
     def get_bot(self, bot_id: str) -> Optional[FeishuBotProvider]:
         """Get bot by ID
 
         Args:
-            bot_id: Bot ID (key used during initialization)
+            bot_id: Bot ID (can be app_id like "cli_..." or index like "bot_0")
 
         Returns:
             FeishuBotProvider or None if not found
         """
+        # Direct lookup (works for both app_id and bot_X)
         return self.bots.get(bot_id)
 
     def get_all_bots(self) -> Dict[str, FeishuBotProvider]:
         """Get all registered bots
 
         Returns:
-            Dict of bot_id -> FeishuBotProvider
+            Dict of bot_id -> FeishuBotProvider (only returns index keys like bot_0, bot_1, etc.)
         """
-        return self.bots.copy()
+        # Only return index keys to avoid duplicates
+        return {k: v for k, v in self.bots.items() if k.startswith("bot_")}
 
     @classmethod
     def from_env(cls) -> "MultiFeishuBotManager":
