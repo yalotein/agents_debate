@@ -217,6 +217,66 @@ Look for:
 
 ---
 
+## Task Completion Verification
+
+### ⚠️ CRITICAL: Verify Task Completion Before Marking
+
+**NEVER mark a task as completed until:**
+
+1. **All code changes are implemented and tested**
+   - Verify the actual code matches what was requested
+   - Run tests to confirm functionality
+   - Check for edge cases
+
+2. **Expected outcomes are achieved**
+   - Results match the original requirements
+   - Behavior is consistent across different scenarios
+   - No regressions in existing functionality
+
+3. **Documentation is updated** (if applicable)
+   - README, CLAUDE.md, or relevant docs reflect changes
+   - No stale references or outdated information
+
+### ❌ Common Mistakes
+
+```python
+# WRONG - Marking complete based on assumption
+agent = create_agent(name="test")
+# ❌ "Task completed!" - But agent was never tested
+```
+
+### ✅ Correct Approach
+
+```python
+# CORRECT - Full verification before marking
+agent = create_agent(name="test")
+
+# 1. Verify creation succeeded
+assert agent is not None
+assert agent.name == "test"
+
+# 2. Test basic functionality
+response = agent.respond("hello")
+assert response is not None
+
+# 3. Check edge cases
+response_empty = agent.respond("")
+# Handle appropriately...
+
+# NOW mark as complete
+```
+
+### User Review Required
+
+For some tasks, completion verification requires user inspection:
+- UI/UX changes (visual verification needed)
+- Complex integrations (end-to-end testing by user)
+- Performance benchmarks (user environment verification)
+
+**When in doubt, ask the user to verify before marking complete.**
+
+---
+
 ## Related Files
 
 - `agents/feishu_provider_agent.py` - Correct agent implementation

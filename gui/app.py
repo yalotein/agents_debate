@@ -1,0 +1,928 @@
+"""Agent Debate Streamlit GUI
+
+Multi-page layout:
+- Home: configure topic, agents (customizable or default), and start debate
+- Live: real-time message stream with auto-refresh + human intervention
+- Result: debate outcome, summary, and export
+
+Real-time updates use st.fragment(run_every=...) which keeps polling
+independent of the main script's run cycle (a plain st.rerun() timer dies as
+soon as the script finishes rendering, which is why auto-refresh never fired).
+"""
+
+import os
+import sys
+import threading
+from typing import Dict, Any, List, Optional
+from datetime import datetime
+
+# Add parent directory to path to import agents_debate
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+import streamlit as st
+
+from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
+from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
+
+# Page configuration
+st.set_page_config(
+    page_title="Agent Debate", page_icon="🗣️", layout="wide", initial_sidebar_state="expanded"
+)
+
+
+# Language support
+LANGUAGES = {
+    "中文": {
+        "app_title": "Agent Debate - 多智能体辩论平台",
+        "config_section": "⚙️ 辩论配置",
+        "topic_label": "辩题",
+        "topic_help": "输入要辩论的话题",
+        "max_rounds_label": "最大轮数",
+        "max_rounds_help": "辩论的最大轮数（1-20）",
+        "agent_mode_label": "智能体设置",
+        "agent_mode_default": "默认（3 个：支持 / 反对 / 中立）",
+        "agent_mode_custom": "自定义",
+        "agent_count_label": "智能体数量",
+        "agent_count_help": "参与辩论的智能体数量（2-6）",
+        "agent_name_label": "名称",
+        "agent_stance_label": "立场",
+        "agent_desc_label": "角色描述（作为 persona 提供给 Agent）",
+        "start_button": "🚀 开始辩论",
+        "stop_button": "⏹️ 停止辩论",
+        "pause_button": "⏸️ 暂停",
+        "resume_button": "▶️ 继续",
+        "running": "运行中",
+        "paused": "已暂停",
+        "stopped": "已停止",
+        "not_started": "未开始",
+        "finished": "已完成",
+        "stopping": "正在停止…",
+        "paused_hint": "辩论已暂停：当前 agent 完成本次发言后，下一位将不再开始，直到你点「继续」。",
+        "stopping_hint": "正在停止：已终止当前 agent 的发言，稍候状态会变为已完成。",
+        "speaking_ellipsis": "正在思考…",
+        "interrupt_switch": "⛔ {cut} 的发言被打断，{next} 正在回应你的消息…",
+        "interrupt_next": "⛔ 已打断，{next} 正在回应你的消息…",
+        "interrupt_broadcast": "📨 已发送打断消息，下一位发言的 agent 会先回应你。",
+        "pending_mention": "📬 有你的 @ 消息待处理，{agent} 将优先发言。",
+        "settings_section": "高级设置",
+        "model_label": "CLI 模型",
+        "timeout_label": "单次发言超时（秒）",
+        "cli_unavailable": "Claude CLI 不可用，请确认服务器已安装并登录 claude",
+        "persona_hint": "角色描述将作为 persona 通过 system prompt 提供给 CLI Agent",
+        "enable_research_label": "允许 Agent 联网检索",
+        "web_tools_note": "关闭后 Claude 将无法使用 WebSearch/WebFetch 工具",
+        "live_title": "实况",
+        "status_label": "状态",
+        "current_round_label": "当前轮数",
+        "messages_label": "辩论消息",
+        "no_messages_running": "🔄 辩论进行中，等待第一个发言……",
+        "no_messages": "💭 暂无消息。回到「配置」页开始一场辩论。",
+        "intervention_label": "💬 人为干预",
+        "intervention_input": "输入 @Agent名 或直接输入消息打断辩论：",
+        "intervention_send": "发送",
+        "intervention_tip": "以 @Agent名 开头可指定某个 Agent 回应，否则广播给所有 Agent。",
+        "agent_not_found": "未找到 Agent '{name}'。可用：{available}",
+        "sent_toast": "✅ 已发送！{target}",
+        "broadcast": "广播给所有 Agent",
+        "to_agent": "→ @{name}",
+        "result_title": "结果",
+        "no_history": "还没有已完成的辩论。开始一场辩论后，结果会显示在这里。",
+        "success_banner": "✅ 辩论已完成",
+        "failed_banner": "❌ 辩论失败",
+        "summary_label": "📊 总结",
+        "conclusion_label": "🎯 结论",
+        "export_button": "💾 导出 JSON",
+        "export_ok": "已导出到 {path}",
+        "debate_error": "辩论出错：{error}",
+        "backend_running": "后台辩论进行中，已自动跳到实况页……",
+        "stale_session": "当前会话没有正在进行的辩论。",
+    },
+    "English": {
+        "app_title": "Agent Debate - Multi-Agent Debate Platform",
+        "config_section": "⚙️ Debate Configuration",
+        "topic_label": "Topic",
+        "topic_help": "Enter the debate topic",
+        "max_rounds_label": "Max Rounds",
+        "max_rounds_help": "Maximum number of debate rounds (1-20)",
+        "agent_mode_label": "Agent Setup",
+        "agent_mode_default": "Default (3 agents: Support / Oppose / Neutral)",
+        "agent_mode_custom": "Custom",
+        "agent_count_label": "Agent Count",
+        "agent_count_help": "Number of agents in the debate (2-6)",
+        "agent_name_label": "Name",
+        "agent_stance_label": "Stance",
+        "agent_desc_label": "Role description (passed to the agent as persona)",
+        "start_button": "🚀 Start Debate",
+        "stop_button": "⏹️ Stop Debate",
+        "pause_button": "⏸️ Pause",
+        "resume_button": "▶️ Resume",
+        "running": "Running",
+        "paused": "Paused",
+        "stopped": "Stopped",
+        "not_started": "Not Started",
+        "finished": "Finished",
+        "stopping": "Stopping…",
+        "paused_hint": "Debate paused: the current agent finishes this speech, then no one starts again until you click Resume.",
+        "stopping_hint": "Stopping: the in-flight speech has been aborted; status will flip to Finished shortly.",
+        "speaking_ellipsis": "is thinking…",
+        "interrupt_switch": "⛔ {cut}'s speech was interrupted; {next} is responding to your message...",
+        "interrupt_next": "⛔ Interrupted; {next} is responding to your message...",
+        "interrupt_broadcast": "📨 Interrupt sent; the next agent to speak will address it first.",
+        "pending_mention": "📬 Your @ message is queued; {agent} will speak next with priority.",
+        "settings_section": "Advanced Settings",
+        "model_label": "CLI Model",
+        "timeout_label": "Speech Timeout (seconds)",
+        "cli_unavailable": "Claude CLI is not available. Make sure it is installed and logged in on the server.",
+        "persona_hint": "Role descriptions are passed to the CLI agent as its persona via system prompt",
+        "enable_research_label": "Allow Web Research",
+        "web_tools_note": "When off, Claude cannot use WebSearch/WebFetch tools",
+        "live_title": "Live",
+        "status_label": "Status",
+        "current_round_label": "Current Round",
+        "messages_label": "Debate Messages",
+        "no_messages_running": "🔄 Debate in progress, waiting for the first speech...",
+        "no_messages": "💭 No messages yet. Start a debate from the Configure page.",
+        "intervention_label": "💬 Human Intervention",
+        "intervention_input": "Type @AgentName or a message to interrupt the debate:",
+        "intervention_send": "Send",
+        "intervention_tip": "Start with @AgentName to target one agent, or send a broadcast to all.",
+        "agent_not_found": "Agent '{name}' not found. Available: {available}",
+        "sent_toast": "✅ Sent! {target}",
+        "broadcast": "Broadcast to all agents",
+        "to_agent": "→ @{name}",
+        "result_title": "Result",
+        "no_history": "No finished debate yet. Start one from the Configure page.",
+        "success_banner": "✅ Debate finished",
+        "failed_banner": "❌ Debate failed",
+        "summary_label": "📊 Summary",
+        "conclusion_label": "🎯 Conclusion",
+        "export_button": "💾 Export JSON",
+        "export_ok": "Exported to {path}",
+        "debate_error": "Debate error: {error}",
+        "backend_running": "Debate running in background — jumping to Live page...",
+        "stale_session": "No debate is running in this session.",
+    },
+}
+
+# Default agent presets (used in default mode)
+DEFAULT_AGENTS = {
+    "中文": [
+        {"name": "Agent_1", "stance": "support", "role": "倾向支持：从认可的视角分享观点和依据"},
+        {
+            "name": "Agent_2",
+            "stance": "oppose",
+            "role": "倾向质疑：提出疑虑和不同看法，指出潜在问题",
+        },
+        {
+            "name": "Agent_3",
+            "stance": "neutral",
+            "role": "中立视角：客观分析各方观点，补充被忽略的角度",
+        },
+    ],
+    "English": [
+        {
+            "name": "Agent_1",
+            "stance": "support",
+            "role": "Lean supportive: shares views and evidence from an appreciative angle",
+        },
+        {
+            "name": "Agent_2",
+            "stance": "oppose",
+            "role": "Lean skeptical: raises doubts and concerns, points out potential issues",
+        },
+        {
+            "name": "Agent_3",
+            "stance": "neutral",
+            "role": "Neutral: weighs all views objectively, adds overlooked angles",
+        },
+    ],
+}
+
+
+def get_text(lang_code: str, key: str) -> str:
+    """Get localized text"""
+    return LANGUAGES[lang_code].get(key, key)
+
+
+# ---------------------------------------------------------------------------
+# Session state
+# ---------------------------------------------------------------------------
+
+
+def initialize_session_state():
+    """Initialize Streamlit session state"""
+    defaults = {
+        "language": "中文",
+        "orchestrator": None,
+        "debate_running": False,
+        "debate_paused": False,
+        "debate_finished": False,
+        "debate_messages": [],
+        "current_round": 0,
+        "max_rounds": 5,
+        "debate_result": None,
+        "message_gateway": get_message_gateway(),
+        "debate_runner": None,
+        "debate_thread_cfg": None,
+        "debate_stopping": False,
+        "current_speaker": None,
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+class DebateRunner:
+    """Thread-safe bridge between the debate worker thread and the UI thread.
+
+    Background threads have no ScriptRunContext, so writes to st.session_state
+    from the worker go to a global mock object and are never seen by the UI.
+    The worker therefore reports progress/completion through this plain object,
+    and the UI thread polls the LangGraph checkpoint for live messages
+    (see sync_debate_messages).
+    """
+
+    def __init__(self):
+        self.status = "running"  # "running" | "finished" | "error"
+        self.result = None
+        self.error = None
+        self.final_synced = False
+
+
+def reset_debate_state():
+    """Reset debate state"""
+    st.session_state.debate_running = False
+    st.session_state.debate_paused = False
+    st.session_state.debate_finished = False
+    st.session_state.debate_messages = []
+    st.session_state.current_round = 0
+    st.session_state.debate_result = None
+    st.session_state.debate_runner = None
+    st.session_state.debate_thread_cfg = None
+    st.session_state._finish_rerun_sent = False
+    st.session_state.debate_stopping = False
+    st.session_state.current_speaker = None
+
+    # Reset message gateway
+    reset_message_gateway()
+    st.session_state.message_gateway = get_message_gateway()
+
+
+# ---------------------------------------------------------------------------
+# Debate control
+# ---------------------------------------------------------------------------
+
+
+def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -> bool:
+    """Start debate with given configuration using ProviderAgent (Claude Code CLI)"""
+    reset_debate_state()
+
+    config.provider_config = provider_config or {}
+
+    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+
+    try:
+        orchestrator.setup(config)
+        st.session_state.orchestrator = orchestrator
+        st.session_state.debate_running = True
+        st.session_state.max_rounds = config.termination.max_rounds
+        return True
+    except Exception as e:
+        st.error(f"Failed to setup debate: {e}")
+        return False
+
+
+def run_debate_thread(config: DebateConfig):
+    """Run debate in a background thread.
+
+    The worker NEVER touches st.session_state (background threads have no
+    ScriptRunContext, so such writes land in a mock object invisible to the
+    UI). It reports through the shared DebateRunner instead; the UI thread
+    picks up messages/rounds via sync_debate_messages() and the final result
+    via runner.status.
+    """
+    runner = DebateRunner()
+    st.session_state.debate_runner = runner
+    orchestrator = st.session_state.orchestrator
+    thread_cfg = {"configurable": {"thread_id": "debate_session_1"}}
+
+    def debate_worker():
+        try:
+            from agents_debate.core.state import create_initial_state
+
+            initial_state = create_initial_state(
+                topic=config.topic,
+                agents=[agent.model_dump() for agent in config.agents],
+                config=config.model_dump(),
+            )
+            initial_state["config"]["termination"] = config.termination.model_dump()
+
+            orchestrator.graph.invoke(initial_state, config=thread_cfg)
+
+            snap = orchestrator.graph.get_state(thread_cfg)
+            final_state = snap.values or {}
+            runner.result = {
+                "success": True,
+                "state": final_state,
+                "conclusion": orchestrator._extract_conclusion(final_state),
+                "summary": orchestrator._create_summary(final_state),
+            }
+            runner.status = "finished"
+        except Exception as e:
+            runner.error = str(e)
+            runner.status = "error"
+
+    st.session_state.debate_thread_cfg = thread_cfg
+    thread = threading.Thread(target=debate_worker, daemon=True)
+    thread.start()
+
+
+def sync_debate_messages() -> bool:
+    """Pull live debate messages from the LangGraph checkpoint (UI thread).
+
+    Returns:
+        True if the debate just transitioned to finished (caller may want to rerun)
+    """
+    runner = st.session_state.debate_runner
+    if not runner:
+        return False
+
+    just_finished = False
+
+    # Live state from the checkpoint: messages AND round both need syncing
+    # (round advances while agents are still generating, with no new message)
+    thread_cfg = st.session_state.debate_thread_cfg
+    if thread_cfg and st.session_state.orchestrator and st.session_state.orchestrator.graph:
+        try:
+            snap = st.session_state.orchestrator.graph.get_state(thread_cfg)
+            state = snap.values or {}
+            messages = state.get("messages", [])
+            if len(messages) > len(st.session_state.debate_messages):
+                st.session_state.debate_messages = messages
+            st.session_state.current_round = state.get(
+                "current_round", st.session_state.current_round
+            )
+            # Who is generating right now (set by agent nodes via message_gateway)
+            st.session_state.current_speaker = state.get("current_speaker", None)
+        except Exception:
+            pass
+
+    # Worker completion
+    if runner.status in ("finished", "error") and not runner.final_synced:
+        runner.final_synced = True
+        st.session_state.debate_running = False
+        st.session_state.debate_paused = False
+        st.session_state.debate_finished = True
+        st.session_state.debate_stopping = False
+        just_finished = True
+        if runner.status == "finished":
+            st.session_state.debate_result = runner.result
+            final_state = (runner.result or {}).get("state", {})
+            st.session_state.debate_messages = (
+                final_state.get("messages", []) or st.session_state.debate_messages
+            )
+            st.session_state.current_round = final_state.get(
+                "current_round", st.session_state.current_round
+            )
+        else:
+            st.session_state.debate_result = {"success": False, "error": runner.error}
+
+    return just_finished
+
+
+def render_message(msg: Dict[str, Any]) -> None:
+    """Render a single debate message as a chat bubble"""
+    agent_name = msg.get("agent_name", "Unknown")
+    content = msg.get("content", "")
+    role = msg.get("role", "")
+    timestamp = msg.get("timestamp", "")
+
+    if timestamp:
+        try:
+            dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            time_str = dt.strftime("%H:%M:%S")
+        except Exception:
+            time_str = timestamp[:8] if len(timestamp) >= 8 else timestamp
+    else:
+        time_str = ""
+
+    if role == "system":
+        st.info(f"🔧 **System**: {content}")
+    elif role == "moderator":
+        if agent_name == "Judge":
+            with st.chat_message("assistant", avatar="⚖️"):
+                st.markdown(f"**⚖️ Judge** `[{time_str}]`")
+                st.markdown(content)
+        else:
+            with st.chat_message("assistant", avatar="🎯"):
+                st.markdown(f"**🎯 Moderator** `[{time_str}]`")
+                st.markdown(content)
+    elif agent_name == "Human":
+        with st.chat_message("user", avatar="🧑"):
+            st.markdown(content)
+    else:
+        stance = msg.get("agent_stance") or ""
+        avatar = {"support": "👍", "oppose": "👎", "neutral": "🤔"}.get(stance, "💬")
+        stance_tag = f"`{stance}` " if stance else ""
+        with st.chat_message("assistant", avatar=avatar):
+            st.markdown(f"**{agent_name}** {stance_tag}`[{time_str}]`")
+            st.markdown(content)
+            resources = msg.get("resources", [])
+            if resources:
+                with st.expander(f"📚 Sources ({len(resources)})"):
+                    for res in resources:
+                        st.caption(f"- {res.get('title', 'Untitled')}")
+
+
+# ===========================================================================
+# Page 1: Configure & Start
+# ===========================================================================
+
+
+def render_agent_config(lang_code: str) -> List[AgentConfig]:
+    """Render agent setup section, returns list of AgentConfig"""
+    t = lambda key: get_text(lang_code, key)
+
+    mode = st.radio(
+        t("agent_mode_label"),
+        options=["default", "custom"],
+        format_func=lambda v: t("agent_mode_default") if v == "default" else t("agent_mode_custom"),
+        horizontal=True,
+        key="agent_mode",
+    )
+
+    agents: List[AgentConfig] = []
+
+    if mode == "default":
+        for preset in DEFAULT_AGENTS[lang_code]:
+            agents.append(AgentConfig(**preset))
+        st.caption(" | ".join(f"{a['name']} ({a['stance']})" for a in DEFAULT_AGENTS[lang_code]))
+    else:
+        count = st.slider(
+            t("agent_count_label"),
+            min_value=2,
+            max_value=6,
+            value=3,
+            help=t("agent_count_help"),
+            key="custom_agent_count",
+        )
+
+        # Keep custom agent definitions stable across reruns
+        if "custom_agents" not in st.session_state or len(st.session_state.custom_agents) != count:
+            base = DEFAULT_AGENTS[lang_code]
+            st.session_state.custom_agents = [
+                {
+                    "name": base[i]["name"] if i < len(base) else f"Agent_{i+1}",
+                    "stance": base[i]["stance"] if i < len(base) else "neutral",
+                    "role": base[i]["role"] if i < len(base) else "Participant",
+                }
+                for i in range(count)
+            ]
+
+        for i in range(count):
+            agent_def = st.session_state.custom_agents[i]
+            with st.container(border=True):
+                col1, col2 = st.columns([1, 2])
+                with col1:
+                    agent_def["name"] = st.text_input(
+                        t("agent_name_label"), value=agent_def["name"], key=f"agent_name_{i}"
+                    )
+                    agent_def["stance"] = st.selectbox(
+                        t("agent_stance_label"),
+                        options=["support", "oppose", "neutral"],
+                        format_func={
+                            "support": "👍 support",
+                            "oppose": "👎 oppose",
+                            "neutral": "🤔 neutral",
+                        }.get,
+                        key=f"agent_stance_{i}",
+                    )
+                with col2:
+                    agent_def["role"] = st.text_area(
+                        t("agent_desc_label"),
+                        value=agent_def["role"],
+                        height=68,
+                        key=f"agent_role_{i}",
+                    )
+            agents.append(
+                AgentConfig(
+                    name=agent_def["name"] or f"Agent_{i+1}",
+                    stance=agent_def["stance"],
+                    role=agent_def["role"],
+                )
+            )
+
+    return agents
+
+
+def page_configure():
+    """Configure & start page"""
+    lang_code = st.session_state.language
+    t = lambda key: get_text(lang_code, key)
+
+    st.header(t("config_section"))
+
+    # Backend availability
+    cli_provider = ClaudeCodeProvider()
+    if not cli_provider.is_available():
+        st.error(f"⚠️ {t('cli_unavailable')}")
+
+    topic = st.text_input(t("topic_label"), placeholder=t("topic_help"), key="topic_input")
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        max_rounds = st.slider(
+            t("max_rounds_label"),
+            min_value=1,
+            max_value=20,
+            value=5,
+            help=t("max_rounds_help"),
+            key="max_rounds_input",
+        )
+
+    agents = render_agent_config(lang_code)
+
+    # Advanced settings
+    with st.expander(f"🔧 {t('settings_section')}"):
+        col1, col2 = st.columns(2)
+        with col1:
+            cli_model = st.selectbox(
+                t("model_label"),
+                options=["sonnet", "opus", "haiku"],
+                index=0,
+                key="cli_model_input",
+            )
+            enable_research = st.checkbox(
+                t("enable_research_label"),
+                value=True,
+                key="enable_research_input",
+                help=t("web_tools_note"),
+            )
+        with col2:
+            speech_timeout = st.slider(
+                t("timeout_label"),
+                min_value=60,
+                max_value=600,
+                value=300,
+                step=30,
+                key="speech_timeout_input",
+            )
+        st.caption(t("persona_hint"))
+
+    provider_config = {
+        "model": cli_model,
+        "timeout": speech_timeout,
+        "disallowed_tools": [] if enable_research else ["WebSearch", "WebFetch"],
+    }
+
+    st.divider()
+
+    # A running debate redirects: the Live page owns progress display
+    if st.session_state.debate_running:
+        st.info(t("backend_running"))
+        if st.button(t("live_title"), type="primary"):
+            st.switch_page(st.session_state._pg_live)
+        return
+
+    if st.button(t("start_button"), type="primary", disabled=not cli_provider.is_available()):
+        if not topic:
+            st.warning(t("topic_help"))
+            st.stop()
+
+        config = DebateConfig(
+            topic=topic, agents=agents, termination=TerminationConfig(max_rounds=max_rounds)
+        )
+
+        if start_debate(config, provider_config=provider_config):
+            run_debate_thread(config)
+            st.switch_page(st.session_state._pg_live)
+
+
+# ===========================================================================
+# Page 2: Live
+# ===========================================================================
+
+
+def page_live():
+    """Live debate page: status, controls, messages, human intervention"""
+    lang_code = st.session_state.language
+    t = lambda key: get_text(lang_code, key)
+
+    running = st.session_state.debate_running
+    paused = st.session_state.debate_paused
+
+    # Header row: status metrics + controls
+    col1, col2, col3, col4 = st.columns([1, 1, 1, 2.2])
+    with col1:
+        if st.session_state.get("debate_stopping"):
+            status = f"🟠 {t('stopping')}"
+        elif running and not paused:
+            status = f"🟢 {t('running')}"
+        elif paused:
+            status = f"🟡 {t('paused')}"
+        elif st.session_state.debate_finished:
+            status = f"🏁 {t('finished')}"
+        else:
+            status = f"⚪ {t('not_started')}"
+        st.metric(t("status_label"), status)
+    with col2:
+        st.metric(
+            t("current_round_label"),
+            f"{st.session_state.current_round}/{st.session_state.max_rounds}",
+        )
+    with col3:
+        st.metric(t("messages_label"), len(st.session_state.debate_messages))
+    with col4:
+        if running or paused:
+            btn_col1, btn_col2, btn_col3 = st.columns(3)
+            with btn_col1:
+                if st.button(
+                    t("pause_button"),
+                    disabled=paused or st.session_state.get("debate_stopping"),
+                    use_container_width=True,
+                ):
+                    st.session_state.message_gateway.request_pause()
+                    st.session_state.debate_paused = True
+                    st.rerun()
+            with btn_col2:
+                if st.button(t("resume_button"), disabled=not paused, use_container_width=True):
+                    st.session_state.debate_paused = False
+                    # pause_event already set via request_pause semantics below
+                    st.session_state.message_gateway.pause_event.set()
+                    st.rerun()
+            with btn_col3:
+                if st.button(t("stop_button"), disabled=not running, use_container_width=True):
+                    # 1) Set the stop flag (checked between/after speeches)
+                    st.session_state.message_gateway.request_stop()
+                    # 2) Kill the in-flight `claude -p` subprocess NOW so the
+                    #    current speech aborts immediately instead of minutes later
+                    orch = st.session_state.orchestrator
+                    if orch and getattr(orch, "agents", None):
+                        for agent in orch.agents.values():
+                            provider = getattr(agent, "provider", None)
+                            if provider is not None and hasattr(provider, "stop"):
+                                provider.stop()
+                    # 3) Release a paused debate so the stop is observable
+                    st.session_state.message_gateway.pause_event.set()
+                    st.session_state.debate_stopping = True
+                    st.rerun()
+
+    st.divider()
+
+    # Visible feedback for pause/stop so the buttons don't feel unresponsive
+    if st.session_state.get("debate_stopping"):
+        st.warning(t("stopping_hint"))
+    elif paused:
+        st.info(t("paused_hint"))
+
+    left, right = st.columns([2.6, 1])
+
+    # ---- Messages column (self-refreshing fragment) ----
+    with left:
+        live_messages_fragment()
+
+    # ---- Intervention column ----
+    with right:
+        render_intervention_panel(lang_code)
+
+
+@st.fragment(run_every=2.0)
+def live_messages_fragment():
+    """Auto-refreshing message stream.
+
+    st.fragment(run_every=...) reruns this function on a timer independently
+    of the main script cycle — this is what makes live updates actually work
+    (a script-level rerun timer dies as soon as the script finishes rendering,
+    which is why the old auto-refresh never fired without manual Refresh
+    clicks). While the debate runs, each tick polls the LangGraph checkpoint
+    for new messages.
+    """
+    just_finished = False
+    if st.session_state.debate_running:
+        just_finished = sync_debate_messages()
+
+    t = lambda key: get_text(st.session_state.language, key)
+
+    if not st.session_state.debate_messages:
+        if st.session_state.debate_running:
+            st.info(t("no_messages_running"))
+        else:
+            st.info(t("no_messages"))
+        render_speaker_indicator(t)
+        return
+
+    for msg in st.session_state.debate_messages:
+        render_message(msg)
+
+    if st.session_state.debate_running:
+        render_speaker_indicator(t)
+
+    # Debate just finished: promote this fragment tick to a full app rerun so
+    # the status metrics / control buttons refresh too. One-shot per debate
+    # (guard resets in reset_debate_state when a new debate starts) - without
+    # the guard the tick would trigger reruns forever after finish.
+    if just_finished and not st.session_state.get("_finish_rerun_sent"):
+        st.session_state._finish_rerun_sent = True
+        st.rerun(scope="app")
+
+
+def render_speaker_indicator(t):
+    """Show who is generating right now, with interrupt feedback.
+
+    - Normal:  spinner-style line "Agent_3 is thinking…"
+    - Interrupt pending: message about who was interrupted and who takes over
+    """
+    gw = st.session_state.message_gateway
+    speaker = st.session_state.get("current_speaker")
+
+    # Pending @mention interrupts: who got cut off, who is queued to respond
+    try:
+        status = gw.get_status()
+    except Exception:
+        status = {}
+
+    interrupt_info = None
+    if status.get("interrupt_requested"):
+        interrupt_info = {
+            "target": gw.interrupt_target,
+            "message": gw.interrupt_message,
+        }
+
+    # Find who has queued @mention messages (they'll speak next with priority)
+    queued_speaker = None
+    if st.session_state.orchestrator and st.session_state.orchestrator.agents:
+        for name in st.session_state.orchestrator.agents:
+            try:
+                if gw.has_pending_messages(name):
+                    queued_speaker = name
+                    break
+            except Exception:
+                pass
+
+    if interrupt_info:
+        target = interrupt_info.get("target")
+        if target:
+            # Someone specific was @mentioned: they take over next
+            if speaker and target != speaker:
+                st.warning(t("interrupt_switch").format(cut=speaker, next=target))
+            else:
+                st.warning(t("interrupt_next").format(next=target))
+        else:
+            st.warning(t("interrupt_broadcast"))
+    elif queued_speaker:
+        st.info(t("pending_mention").format(agent=queued_speaker))
+
+    if speaker and st.session_state.debate_running:
+        st.markdown(
+            f"<small>🔄 **{speaker}** {t('speaking_ellipsis')}</small>", unsafe_allow_html=True
+        )
+
+
+def render_intervention_panel(lang_code: str):
+    """Human intervention panel"""
+    t = lambda key: get_text(lang_code, key)
+
+    active = st.session_state.debate_running or st.session_state.debate_paused
+    with st.container(border=True):
+        st.subheader(t("intervention_label"))
+
+        if not active:
+            st.caption(t("no_messages"))
+            return
+
+        agent_names = []
+        if st.session_state.orchestrator and st.session_state.orchestrator.agents:
+            agent_names = list(st.session_state.orchestrator.agents.keys())
+
+        with st.form("intervention_form", clear_on_submit=True):
+            target = st.selectbox(
+                "→",
+                options=["all"] + agent_names,
+                format_func=lambda v: t("broadcast") if v == "all" else f"@{v}",
+                key="intervention_target",
+            )
+            content = st.text_area(t("intervention_input"), height=100, key="intervention_content")
+            send = st.form_submit_button(
+                t("intervention_send"), type="primary", use_container_width=True
+            )
+
+        if send:
+            if not content.strip():
+                st.warning(t("intervention_input"))
+            else:
+                st.session_state.message_gateway.request_interrupt(
+                    message=content,
+                    source="gui_user",
+                    target_agent=None if target == "all" else target,
+                )
+                st.toast(
+                    t("sent_toast").format(
+                        target=(
+                            t("broadcast") if target == "all" else t("to_agent").format(name=target)
+                        )
+                    )
+                )
+
+
+# ===========================================================================
+# Page 3: Result
+# ===========================================================================
+
+
+def page_result():
+    """Result page: outcome, summary, conclusion, export"""
+    lang_code = st.session_state.language
+    t = lambda key: get_text(lang_code, key)
+
+    st.header(t("result_title"))
+
+    result = st.session_state.debate_result
+    if not st.session_state.debate_finished or not result:
+        st.info(t("no_history"))
+        return
+
+    if result.get("success"):
+        st.success(t("success_banner"))
+    else:
+        st.error(t("debate_error").format(error=result.get("error", "Unknown")))
+        return
+
+    summary = result.get("summary", {})
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric(t("current_round_label"), summary.get("rounds", 0))
+    with col2:
+        st.metric(t("messages_label"), summary.get("total_messages", 0))
+    with col3:
+        st.metric("Consensus", f"{float(summary.get('consensus_level', 0)) * 100:.0f}%")
+    with col4:
+        st.metric("Stage", summary.get("stage", ""))
+
+    with st.expander(t("summary_label"), expanded=True):
+        st.json(summary)
+
+    with st.expander(t("conclusion_label"), expanded=True):
+        st.markdown(result.get("conclusion", ""))
+
+    if st.button(t("export_button")):
+        try:
+            from agents_debate.utils.export import DebateExporter
+
+            path = DebateExporter.export_to_json(result.get("state", {}))
+            st.success(t("export_ok").format(path=path))
+        except Exception as e:
+            st.error(str(e))
+
+
+# ===========================================================================
+# App shell: sidebar + navigation
+# ===========================================================================
+
+
+def main():
+    initialize_session_state()
+
+    # Page definitions (function-based; st.Page wraps them for navigation).
+    # Stored in session_state so other pages can st.switch_page(pg_live):
+    # for callable pages the string form of switch_page is a file path, not
+    # a url_path, so the Page object itself must be passed.
+    pg_configure = st.Page(
+        page_configure, title="配置 Configure", icon="⚙️", url_path="app_configure", default=True
+    )
+    pg_live = st.Page(page_live, title="实况 Live", icon="📡", url_path="app_live")
+    pg_result = st.Page(page_result, title="结果 Result", icon="📊", url_path="app_result")
+    st.session_state._pg_live = pg_live
+
+    # Sidebar: language + brand + navigation
+    with st.sidebar:
+        lang_code = st.selectbox(
+            "语言 / Language",
+            options=["中文", "English"],
+            index=0 if st.session_state.language == "中文" else 1,
+            key="language_selector",
+        )
+        if lang_code != st.session_state.language:
+            st.session_state.language = lang_code
+            st.rerun()
+
+        st.divider()
+        st.markdown("### 🗣️ Agent Debate")
+        st.caption(LANGUAGES[st.session_state.language]["app_title"])
+
+    page = st.navigation([pg_configure, pg_live, pg_result], position="sidebar")
+
+    # Session status glance in sidebar (below nav)
+    with st.sidebar:
+        st.divider()
+        if st.session_state.debate_running:
+            st.markdown(f"🟢 **{get_text(st.session_state.language, 'running')}**")
+        elif st.session_state.debate_finished:
+            st.markdown(f"🏁 **{get_text(st.session_state.language, 'finished')}**")
+
+    page.run()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,21 +1,29 @@
 # agents_debate Documentation
 
-This directory contains documentation for the agents_debate project.
+Documentation for the agents_debate multi-agent debate platform.
 
-## Structure
+## User guides
 
-- `architecture/` - System architecture documentation
-- `plans/` - Development plans and roadmaps
-- `review/` - Code review documentation
+| Document | Content |
+|---|---|
+| [Installation](installation.md) | Requirements, pip/Docker install, GUI launch, optional integrations |
+| [Architecture](architecture.md) | Components, debate lifecycle, HITL and memory design |
+| [API Reference](api.md) | Python API, configuration models, CLI, Feishu integration |
+| [Deployment](DEPLOYMENT.md) | Docker / pip deployment options |
 
-## Quick Links
+## Feature guides
 
-- [README.md](../README.md) - Project overview
-- [HOW_TO_DEBATE.md](../HOW_TO_DEBATE.md) - How to start a debate
-- [ENVIRONMENT.md](../ENVIRONMENT.md) - Environment setup
-- [feishu_setup_guide.md](feishu_setup_guide.md) - Complete Feishu integration guide
+| Document | Content |
+|---|---|
+| [agents_memory Integration](agents_memory_integration.md) | Shared memory across debates: setup, tuning, failure behavior |
+| [Feishu Setup Guide](feishu_setup_guide.md) | Create Feishu apps, configure multi-bot debates |
+| [Feishu Mention Guide](FEISHU_MENTION_GUIDE.md) | @mention interrupts and human-in-the-loop in Feishu |
+| [Resource Citations](resource_citations.md) | How agents cite sources and how citations are stored |
+| [How to Debate](../examples/HOW_TO_DEBATE.md) | Interactive CLI walkthrough |
 
-## Plans
+## Design & process
 
-- [feat_hitl_feishu_integration.md](plans/feat_hitl_feishu_integration.md) - Human-in-the-Loop & Feishu Integration (2026-07-29)
-- [implementation_summary.md](plans/implementation_summary.md) - Implementation Complete Summary (2026-07-29)
+- [architecture/overview.md](architecture/overview.md) — original architecture overview (superseded by [architecture.md](architecture.md))
+- [review/code_quality_report_20260901.md](review/code_quality_report_20260901.md) — lint/format cleanup report
+- [plans/](plans/) — development plans and progress notes
+- [learning/](learning/) — post-mortems and debugging notes
