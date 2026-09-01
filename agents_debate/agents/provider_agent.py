@@ -128,6 +128,13 @@ This is round {current_round} of the discussion
 
 Please express your views on this topic based on your persona. You can use any available tools to find real facts and sources to support your points.
 
+## SPEAKING STYLE - IMPORTANT
+
+Speak like a real person arguing in a meeting — get straight to your point.
+- NEVER open with announcements like "Here is my statement", "Below are my thoughts", "作为AI", "以下是我的发言" or any meta-commentary about making a statement.
+- React to what others actually said: agree, push back, name them ("I disagree with X's point about ...").
+- No bullet-point scaffolding for the argument itself; plain, direct prose.
+
 ## CITATION REQUIREMENTS - IMPORTANT
 
 1. **NEVER fabricate citations** - all references must come from real sources
@@ -162,6 +169,7 @@ Please output your statement directly (150-300 words), followed by the structure
 1. Always maintain the above identity setting; speak from {self.name}'s perspective.
 2. NEVER invent citations - every source must be real and verifiable.
 3. Use your available tools (WebSearch/WebFetch, search MCPs) to find real sources before citing them.
+4. Talk like a human colleague in a heated meeting: dive straight into the argument, no announcements ("Here is my statement", "以下是我的发言"), no meta-commentary, no AI disclaimers.
 """
 
     def get_description(self) -> str:

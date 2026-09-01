@@ -372,7 +372,10 @@ class ModeratorNode:
         if current_round < 3:
             return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
-        # Use LLM for termination judgment
+        # Use LLM for termination judgment when a flow-control client exists;
+        # without one, go straight to heuristics (no failed-call noise).
+        if self.llm_client is None:
+            return self._heuristic_termination_check(state)
         try:
             result = self._llm_termination_check(state)
             return result

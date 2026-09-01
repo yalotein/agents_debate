@@ -115,32 +115,73 @@ class DebateOrchestrator:
         self.agents = {}
         self.graph = None
 
-        # Create LLM client
-        # Note: Even when using ProviderAgent, need LLM client for ModeratorNode and JudgeNode
-        try:
-            provider_map = {
-                AIProvider.OPENROUTER: UtilsAIProvider.OPENROUTER,
-                AIProvider.ANTHROPIC: UtilsAIProvider.ANTHROPIC,
-                AIProvider.OPENAI: UtilsAIProvider.OPENAI,
-                AIProvider.MINIMAX: UtilsAIProvider.MINIMAX,
-            }
+        # Create LLM client for flow control (Moderator early-stop judgment +
+        # Judge conclusion). Two sources, in priority order:
+        #   1. config.flow_control  (explicit per-debate settings, e.g. from GUI)
+        #   2. MODERATOR_LLM_* environment variables (.env)
+        # Without either, the client stays None and Moderator/Judge fall back
+        # to built-in heuristics.
+        provider_map = {
+            AIProvider.OPENROUTER: UtilsAIProvider.OPENROUTER,
+            AIProvider.ANTHROPIC: UtilsAIProvider.ANTHROPIC,
+            AIProvider.OPENAI: UtilsAIProvider.OPENAI,
+            AIProvider.MINIMAX: UtilsAIProvider.MINIMAX,
+        }
 
-            api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
+        flow = config.flow_control
+        env_provider = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
 
-            self.llm_client = create_llm_client(
-                provider=provider_map[config.ai_provider], api_key=api_key, model=config.model
+        if flow is None and env_provider:
+            from agents_debate.core.config import FlowControlConfig
+
+            flow = FlowControlConfig(
+                provider=env_provider,
+                model=os.getenv("MODERATOR_LLM_MODEL"),
+                api_key=os.getenv("MODERATOR_LLM_API_KEY"),
             )
 
-            if self.use_provider_agent:
-                print_info(f"Initialized LLM client (for flow control, model: {config.model})")
+        try:
+            if flow is not None:
+                fc_provider = flow.provider.strip().lower()
+                if fc_provider not in provider_map:
+                    raise ValueError(
+                        f"Unknown flow-control provider '{flow.provider}' "
+                        f"(expected one of {', '.join(provider_map)})"
+                    )
+                fc_key = flow.api_key or os.getenv(f"{fc_provider.upper()}_API_KEY")
+                self.llm_client = create_llm_client(
+                    provider=provider_map[fc_provider],
+                    api_key=fc_key,
+                    model=flow.model or config.model,
+                )
+                print_info(
+                    f"Flow-control LLM ready ({flow.provider}: {flow.model or config.model})"
+                )
             else:
-                print_info(f"Initialized {config.ai_provider.value} client (model: {config.model})")
+                # Legacy path: fall back to the debate-wide provider settings.
+                api_key = config.api_key or os.getenv(
+                    f"{config.ai_provider.value.upper()}_API_KEY"
+                )
+                self.llm_client = create_llm_client(
+                    provider=provider_map[config.ai_provider],
+                    api_key=api_key,
+                    model=config.model,
+                )
+                if self.use_provider_agent:
+                    print_info(
+                        f"Initialized LLM client (for flow control, model: {config.model})"
+                    )
+                else:
+                    print_info(
+                        f"Initialized {config.ai_provider.value} client (model: {config.model})"
+                    )
 
         except Exception as e:
             # If using ProviderAgent and LLM init fails, give warning but continue
             if self.use_provider_agent:
                 print_warning(
-                    f"LLM client initialization failed ({e}), some features may be limited"
+                    f"Flow-control LLM disabled ({e}); using heuristic termination "
+                    "and template conclusion"
                 )
             else:
                 print_error(f"Failed to initialize LLM client: {e}")

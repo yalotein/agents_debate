@@ -1,6 +1,11 @@
 """Core data structures and configuration"""
 
-from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.core.config import (
+    AgentConfig,
+    DebateConfig,
+    FlowControlConfig,
+    TerminationConfig,
+)
 from agents_debate.core.state import (
     AgentStance,
     DebateMessage,
@@ -21,6 +26,7 @@ __all__ = [
     "DebateConfig",
     "DebateMessage",
     "DebateStage",
+    "FlowControlConfig",
     "DebateState",
     "Resource",
     "ResourceType",

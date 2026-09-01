@@ -98,6 +98,23 @@ class MemoryConfig(BaseModel):
     auto_store: bool = Field(default=True, description="Automatically store important arguments")
 
 
+class FlowControlConfig(BaseModel):
+    """LLM used for debate flow control (early-stop judgment + final summary).
+
+    Debate participants are ProviderAgents (Claude Code CLI) and never use
+    this. A separate lightweight LLM call judges whether the debate has
+    converged (early termination) and writes the final conclusion. When no
+    key is configured, everything falls back to the built-in heuristics.
+    """
+
+    provider: str = Field(
+        default="openrouter",
+        description="LLM provider: openrouter | anthropic | openai | minimax",
+    )
+    model: Optional[str] = Field(default=None, description="Model name (provider-specific)")
+    api_key: Optional[str] = Field(default=None, description="API key (env var takes priority)")
+
+
 class WorkspaceConfig(BaseModel):
     """Workspace configuration for pre-debate background information"""
 
@@ -141,6 +158,13 @@ class DebateConfig(BaseModel):
     # Shared memory configuration
     memory: MemoryConfig = Field(
         default_factory=MemoryConfig, description="Shared memory configuration"
+    )
+
+    # Flow-control LLM configuration (early-stop judgment + final summary)
+    flow_control: Optional[FlowControlConfig] = Field(
+        default=None,
+        description="Optional LLM for termination judgment and conclusion; "
+        "None = heuristics only",
     )
 
     # Workspace configuration

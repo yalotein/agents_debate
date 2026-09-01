@@ -72,6 +72,8 @@ class JudgeNode:
         )
 
         try:
+            if self.llm_client is None:
+                raise RuntimeError("No flow-control LLM configured")
             conclusion = self.llm_client.generate(
                 prompt=prompt, system_prompt=get_system_prompt("judge"), temperature=0.5
             )

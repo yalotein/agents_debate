@@ -71,6 +71,12 @@ LANGUAGES = {
         "timeout_label": "单次发言超时（秒）",
         "cli_unavailable": "Claude CLI 不可用，请确认服务器已安装并登录 claude",
         "persona_hint": "角色描述将作为 persona 通过 system prompt 提供给 CLI Agent",
+        "flow_llm_section": "流控 LLM（提前终止判断 + 最终总结）",
+        "flow_llm_hint": "辩论 Agent 由 Claude Code CLI 驱动，不使用此配置。此处的 LLM 用于判断辩论是否已达成共识可提前结束，以及生成最终结论。不配置则使用内置规则与模板总结。",
+        "flow_llm_provider": "供应商",
+        "flow_llm_model": "模型",
+        "flow_llm_key": "API Key",
+        "flow_llm_key_help": "也可通过环境变量 {PROVIDER}_API_KEY 或 MODERATOR_LLM_API_KEY 提供",
         "enable_research_label": "允许 Agent 联网检索",
         "web_tools_note": "关闭后 Claude 将无法使用 WebSearch/WebFetch 工具",
         "live_title": "实况",
@@ -136,6 +142,12 @@ LANGUAGES = {
         "timeout_label": "Speech Timeout (seconds)",
         "cli_unavailable": "Claude CLI is not available. Make sure it is installed and logged in on the server.",
         "persona_hint": "Role descriptions are passed to the CLI agent as its persona via system prompt",
+        "flow_llm_section": "Flow-control LLM (early-stop judgment + final summary)",
+        "flow_llm_hint": "Debate agents run on the Claude Code CLI and never use this. This LLM judges whether the debate has converged (early stop) and writes the final conclusion. Without it, built-in heuristics and a template conclusion are used.",
+        "flow_llm_provider": "Provider",
+        "flow_llm_model": "Model",
+        "flow_llm_key": "API Key",
+        "flow_llm_key_help": "Can also come from the {PROVIDER}_API_KEY or MODERATOR_LLM_API_KEY env vars",
         "enable_research_label": "Allow Web Research",
         "web_tools_note": "When off, Claude cannot use WebSearch/WebFetch tools",
         "live_title": "Live",
@@ -571,6 +583,46 @@ def page_configure():
             )
         st.caption(t("persona_hint"))
 
+        # Flow-control LLM: judges early termination and writes the final
+        # summary. Debaters never use this (they run on the Claude Code CLI).
+        st.divider()
+        st.markdown(f"**🧭 {t('flow_llm_section')}**")
+        st.caption(t("flow_llm_hint"))
+        fc_col1, fc_col2, fc_col3 = st.columns([1.2, 1.2, 1.6])
+        with fc_col1:
+            fc_provider = st.selectbox(
+                t("flow_llm_provider"),
+                options=["(none)", "openrouter", "anthropic", "openai", "minimax"],
+                index=0,
+                key="flow_llm_provider_input",
+            )
+        with fc_col2:
+            fc_model = st.text_input(
+                t("flow_llm_model"),
+                value="",
+                placeholder="e.g. gpt-4o-mini",
+                key="flow_llm_model_input",
+            )
+        with fc_col3:
+            fc_key = st.text_input(
+                t("flow_llm_key"),
+                value="",
+                type="password",
+                help=t("flow_llm_key_help"),
+                key="flow_llm_key_input",
+            )
+
+    # Flow-control LLM is optional: None unless a provider was selected.
+    flow_control = None
+    if fc_provider != "(none)":
+        from agents_debate.core.config import FlowControlConfig
+
+        flow_control = FlowControlConfig(
+            provider=fc_provider,
+            model=fc_model.strip() or None,
+            api_key=fc_key.strip() or None,
+        )
+
     provider_config = {
         "model": cli_model,
         "timeout": speech_timeout,
@@ -592,7 +644,10 @@ def page_configure():
             st.stop()
 
         config = DebateConfig(
-            topic=topic, agents=agents, termination=TerminationConfig(max_rounds=max_rounds)
+            topic=topic,
+            agents=agents,
+            termination=TerminationConfig(max_rounds=max_rounds),
+            flow_control=flow_control,
         )
 
         if start_debate(config, provider_config=provider_config):
@@ -613,27 +668,12 @@ def page_live():
     running = st.session_state.debate_running
     paused = st.session_state.debate_paused
 
-    # Header row: status metrics + controls
-    col1, col2, col3, col4 = st.columns([1, 1, 1, 2.2])
-    with col1:
-        if st.session_state.get("debate_stopping"):
-            status = f"🟠 {t('stopping')}"
-        elif running and not paused:
-            status = f"🟢 {t('running')}"
-        elif paused:
-            status = f"🟡 {t('paused')}"
-        elif st.session_state.debate_finished:
-            status = f"🏁 {t('finished')}"
-        else:
-            status = f"⚪ {t('not_started')}"
-        st.metric(t("status_label"), status)
-    with col2:
-        st.metric(
-            t("current_round_label"),
-            f"{st.session_state.current_round}/{st.session_state.max_rounds}",
-        )
-    with col3:
-        st.metric(t("messages_label"), len(st.session_state.debate_messages))
+    # Header row: live metrics fragment + controls. The metrics live inside the
+    # self-refreshing fragment so round/message counts update during the debate
+    # without a manual interaction (the surrounding script only runs on events).
+    status_metrics_fragment()
+
+    col4 = st.columns([1])[0]
     with col4:
         if running or paused:
             btn_col1, btn_col2, btn_col3 = st.columns(3)
@@ -689,6 +729,40 @@ def page_live():
 
 
 @st.fragment(run_every=2.0)
+def status_metrics_fragment():
+    """Self-refreshing status metrics row (status / round / messages).
+
+    Lives in a fragment so the round counter and message count tick up live
+    while agents are generating — the surrounding page only reruns on user
+    interaction, which is why these previously appeared frozen.
+    """
+    t = lambda key: get_text(st.session_state.language, key)
+    running = st.session_state.debate_running
+    paused = st.session_state.debate_paused
+
+    col1, col2, col3 = st.columns([1, 1, 1])
+    with col1:
+        if st.session_state.get("debate_stopping"):
+            status = f"🟠 {t('stopping')}"
+        elif running and not paused:
+            status = f"🟢 {t('running')}"
+        elif paused:
+            status = f"🟡 {t('paused')}"
+        elif st.session_state.debate_finished:
+            status = f"🏁 {t('finished')}"
+        else:
+            status = f"⚪ {t('not_started')}"
+        st.metric(t("status_label"), status)
+    with col2:
+        st.metric(
+            t("current_round_label"),
+            f"{st.session_state.current_round}/{st.session_state.max_rounds}",
+        )
+    with col3:
+        st.metric(t("messages_label"), len(st.session_state.debate_messages))
+
+
+@st.fragment(run_every=2.0)
 def live_messages_fragment():
     """Auto-refreshing message stream.
 
@@ -705,19 +779,19 @@ def live_messages_fragment():
 
     t = lambda key: get_text(st.session_state.language, key)
 
+    # Speaking indicator lives at the top of the message stream so "X is
+    # thinking" flips to the next agent the moment the checkpoint updates.
+    render_speaker_indicator(t)
+
     if not st.session_state.debate_messages:
         if st.session_state.debate_running:
             st.info(t("no_messages_running"))
         else:
             st.info(t("no_messages"))
-        render_speaker_indicator(t)
         return
 
     for msg in st.session_state.debate_messages:
         render_message(msg)
-
-    if st.session_state.debate_running:
-        render_speaker_indicator(t)
 
     # Debate just finished: promote this fragment tick to a full app rerun so
     # the status metrics / control buttons refresh too. One-shot per debate
@@ -817,6 +891,15 @@ def render_intervention_panel(lang_code: str):
                     source="gui_user",
                     target_agent=None if target == "all" else target,
                 )
+                # Kill the in-flight `claude -p` subprocess so the interrupted
+                # speech aborts immediately (ghost mode discards it) instead of
+                # the UI waiting minutes for generation to finish on its own.
+                orch = st.session_state.orchestrator
+                if orch and getattr(orch, "agents", None):
+                    for agent in orch.agents.values():
+                        provider = getattr(agent, "provider", None)
+                        if provider is not None and hasattr(provider, "stop"):
+                            provider.stop()
                 st.toast(
                     t("sent_toast").format(
                         target=(
