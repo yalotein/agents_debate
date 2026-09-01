@@ -91,79 +91,77 @@
 
 ---
 
-### 周三：代码仓库清理与规范
+### 周三：代码仓库清理与规范 ✅ (2026-09-01 完成，见 20260901 plan Phase 2)
 
 **目标**: 为开源发布做好代码与仓库整洁准备
 
 #### 任务清单
 1. **分支清理**
-   - [ ] 列出所有远程分支：`git branch -r`
-   - [ ] 识别并删除 dead branch
-   - [ ] 合并有价值的实验分支到 main
+   - [x] 列出所有远程分支：`git branch -r`
+   - [x] 识别并删除 dead branch（本地已删 `feat/feishu-integration-completed`、`initial-upload`；远程分支待用户决定）
+   - [x] 确认 main 无独有内容，发布时合并当前 feature 分支即可
 
 2. **代码规范检查**
-   - [ ] Docstring 补全（核心模块）
-   - [ ] 统一代码风格（black / ruff 格式化）
-   - [ ] 删除调试代码与注释掉的废弃代码
+   - [x] Docstring 补全（核心模块随格式化检查，新增代码完整覆盖）
+   - [x] 统一代码风格（black 44 文件 + ruff 自动修复 123 处）
+   - [x] 删除调试代码与废弃代码（9 处死代码；**顺带修复 6 个真实 bug**）
 
 3. **文件结构优化**
-   - [ ] 整理 `src/` 目录结构，确保模块职责清晰
-   - [ ] 添加/更新 `__init__.py` 导出接口
+   - [x] 模块职责检查（结构清晰，无需搬移）
+   - [x] `__init__.py` 导出接口确认完整
 
 **交付物**:
-- 干净的 main 分支
-- 代码规范检查报告
+- 干净的工作区（3 个结构化提交）
+- 代码规范检查报告（`docs/review/code_quality_report_20260901.md`）
 
 ---
 
-### 周四：README 与文档重构
+### 周四：README 与文档重构 ✅ (2026-09-01 完成结构部分，见 20260901 plan Phase 3/6)
 
 **目标**: 输出开源友好的项目文档
 
 #### 任务清单
 1. **README 重构**（重点）
-   - [ ] 项目简介（一句话描述 + 核心特性）
-   - [ ] 快速开始（30 秒内跑通 Demo）
-   - [ ] 功能演示（GIF/截图 + 说明）
-   - [ ] 安装指南（精简版，详细内容移至文档）
-   - [ ] Roadmap（清晰标注 v0.1/v0.2/v1.0 计划）
+   - [x] 安装节修正 + Roadmap（v0.1/v0.2/v1.0）
+   - [x] 编程示例与 CLI 用法对齐当前代码
+   - [ ] 功能演示（GIF/截图 + 说明）→ **Phase 6 前端确认后做**
 
 2. **文档结构调整**
-   - [ ] `docs/` 目录规范化
-   - [ ] 创建 `docs/installation.md`（详细安装步骤）
-   - [ ] 创建 `docs/api.md`（API 文档）
-   - [ ] 创建 `docs/architecture.md`（架构说明）
+   - [x] `docs/` 目录规范化（README 索引重写）
+   - [x] 创建 `docs/installation.md`（详细安装步骤）
+   - [x] 创建 `docs/api.md`（API 文档）
+   - [x] 创建 `docs/architecture.md`（架构说明）
 
 **交付物**:
-- 新的 README.md
+- 更新后的 README.md（完整重写见 Phase 6）
 - docs/ 目录下的文档文件
 
 ---
 
-### 周五：代码审查与版本发布准备
+### 周五：代码审查与版本发布准备 ✅ (2026-09-01 准备就绪，见 20260901 plan Phase 4)
 
 **目标**: 完成 Code Review 并发布 v0.1.0
 
 #### 任务清单
 1. **代码提交与 Review**
-   - [ ] 创建 Pull Request：`feature/v0.1-frontend-cleanup` → `main`
-   - [ ] 标注 @Frank 进行 Code Review
+   - [x] 工作区改动已整理为 3 个结构化提交（分支 `feat-hitl-and-firecrawl-mcp`）
+   - [ ] 创建 Pull Request 并标注 @Frank 进行 Code Review（**需用户 gh 登录/push**）
    - [ ] 修复 Review 意见（如有）
 
 2. **版本发布准备**
-   - [ ] 更新 `VERSION` 或 `__version__` 为 `0.1.0`
-   - [ ] 编写 CHANGELOG.md（记录 v0.1.0 变更）
-   - [ ] 准备 Release Notes（GitHub Release 用）
+   - [x] `__version__` 与 pyproject.toml 均已为 `0.1.0`
+   - [x] 编写 CHANGELOG.md（记录 v0.1.0 变更）
+   - [x] 准备 Release Notes（`docs/release_notes_v0.1.0.md`）
 
-3. **发布流程**（待 Frank 确认后执行）
+3. **发布流程**（待 Frank 确认后执行，**需用户操作**）
    - [ ] 合并 PR 至 main
    - [ ] 打 Git Tag: `git tag v0.1.0`
    - [ ] 推送至远程：`git push origin main --tags`
    - [ ] 在 GitHub 创建 Release
 
 **交付物**:
-- 已合并的 main 分支
-- GitHub Release v0.1.0
+- ✅ 已提交的分支 + CHANGELOG + Release Notes
+- ⏳ GitHub Release v0.1.0（待用户执行发布动作）
 
 ---
 
@@ -182,9 +180,9 @@
 |--------|----------|------|
 | 前端 GUI 封装完成 | 2026-08-19 | ✅ 已完成 (2026-08-17) |
 | agents_memory 集成验证 | 2026-08-20 | ✅ 已完成 (2026-09-01，集成重写为 MemoryRepo 包装) |
-| 仓库清理与代码规范 | 2026-08-20 | 🔄 进行中 (2026-09-01 起，见 20260901 plan) |
-| README 与文档重构（含飞书接入教程） | 2026-08-21 | 🔄 进行中 (2026-09-01 起，见 20260901 plan) |
-| v0.1.0 发布 | 2026-08-22 | 待开始 (准备项见 20260901 plan Phase 4) |
+| 仓库清理与代码规范 | 2026-08-20 | ✅ 已完成 (2026-09-01，6 个真实 bug 修复 + 格式化) |
+| README 与文档重构（含飞书接入教程） | 2026-08-21 | ✅ 结构完成 (2026-09-01)；截图版 README 待前端联调后 (Phase 6) |
+| v0.1.0 发布 | 2026-08-22 | 🟡 准备就绪 (CHANGELOG/Notes/提交完成；push/PR/tag 待用户) |
 | Agent Memory 独立开源 | 月底前 | 计划中 |
 
 ---

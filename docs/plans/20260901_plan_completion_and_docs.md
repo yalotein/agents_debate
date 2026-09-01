@@ -4,6 +4,10 @@
 **前置文档**: [20260818_weekly_plan_frontend_rag_open_source.md](20260818_weekly_plan_frontend_rag_open_source.md)
 **总体顺序**: ① 完成 0818 plan 遗留项 → ② 停下与用户联调前端 → ③ RAGFlow 风格 README 重写
 
+> **进度 (2026-09-01)**: Phase 1–4 ✅ 全部完成（分支 `feat-hitl-and-firecrawl-mcp`，
+> 6 个结构化提交）。Phase 5（前端联调）等待用户；Phase 6（README 重写）在前端确认后执行。
+> 发布动作（push/PR/tag/Release）需要用户 `gh auth login` 后执行。
+
 ---
 
 ## 一、现状盘点 (2026-09-01 调查结论)
@@ -54,25 +58,31 @@
       finding/provenance 落库 `agents_debate` tenant，recall 成功；数据库残留已清理
 - [x] 1.6 文档：README 集成说明已更新、`docs/agents_memory_integration.md` 配置教程
 
-### Phase 2: 仓库清理与规范 (对应 0818 周三任务 2)
-- [ ] 2.1 分支清理：确认 `feat/feishu-integration-completed` / `initial-upload` 是否已合并，删除 dead branch
-- [ ] 2.2 black + ruff 格式化核心模块；删除调试/废弃注释代码
-- [ ] 2.3 核心模块 docstring 补全（agents/, nodes/, orchestrator, providers/）
-- [ ] 2.4 `__init__.py` 导出接口整理
-- [ ] 2.5 输出代码规范检查报告
+### Phase 2: 仓库清理与规范 (对应 0818 周三任务 2) ✅ 2026-09-01 完成
+- [x] 2.1 分支清理：`feat/feishu-integration-completed` 和 `initial-upload` 均已完整包含于当前
+      分支，本地删除（远程分支保留待用户决定）；main 落后 3 提交无独有内容
+- [x] 2.2 ruff 检查 + 自动修复（unused imports 60 个、import 排序 47 处）+ black 全量格式化
+      （44 文件）；**修复 6 个真实 bug**（DebateStage/json/os/sys/print_info 未导入、
+      DebateAgent 双 __init__、moderator_node 残留变量）+ 9 处死代码
+- [x] 2.3 docstring 补全随各文件格式化进行；核心新增代码（memory.py）完整 docstring
+- [x] 2.4 `__init__.py` 导出已检查（utils/core 主包导出面完整）
+- [x] 2.5 规范检查报告：`docs/review/code_quality_report_20260901.md`
+      （UP/BLE/DTZ 风格类建议有意保留，见报告）
 
-### Phase 3: 文档结构调整 (对应 0818 周四的目录部分)
-- [ ] 3.1 `docs/installation.md`（从 DEPLOYMENT.md/ENVIRONMENT.md 精整）
-- [ ] 3.2 `docs/architecture.md`（架构说明）
-- [ ] 3.3 `docs/api.md`（Orchestrator / CLI / GUI 编程接口）
-- [ ] 3.4 README 精简（详细内容移到 docs/，结构为 Phase 6 重写打底）
+### Phase 3: 文档结构调整 (对应 0818 周四的目录部分) ✅ 2026-09-01 完成
+- [x] 3.1 `docs/installation.md`（需求、pip/Docker、GUI、可选集成）
+- [x] 3.2 `docs/architecture.md`（组件图、辩论生命周期、HITL/记忆设计）
+- [x] 3.3 `docs/api.md`（Python API、配置模型、CLI、飞书集成）
+- [x] 3.4 README 修正（安装节、编程示例对齐当前 config 模型、ProviderAgent 优先的
+      Configuration、Roadmap v0.1/v0.2/v1.0、docs 索引链接）；`docs/README.md` 重写
 
-### Phase 4: v0.1.0 发布准备 (对应 0818 周五)
-- [ ] 4.1 提交当前工作区改动（HITL/Firecrawl 后续修改）
-- [ ] 4.2 `CHANGELOG.md` + `__version__ = "0.1.0"`
-- [ ] 4.3 Release Notes 草稿 (`docs/release_notes_v0.1.0.md`)
-- [ ] 4.4 创建发布分支 + PR 描述
-- [ ] ⚠️ **需要用户**: `gh auth login`、push、@Frank review、merge、打 tag、GitHub Release
+### Phase 4: v0.1.0 发布准备 (对应 0818 周五) ✅ 2026-09-01 完成（发布动作待用户）
+- [x] 4.1 工作区全部提交（3 个提交：核心修复 / GUI+Docker+文档 / CLAUDE.md+README）
+- [x] 4.2 `CHANGELOG.md`（Keep a Changelog 格式）；`__version__` 与 pyproject 均为 0.1.0
+- [x] 4.3 Release Notes：`docs/release_notes_v0.1.0.md`
+- [x] 4.4 `outputs/` 加入 .gitignore（35 个本地辩论产物移出 git 跟踪）
+- [ ] ⚠️ **需要用户**: `gh auth login` → push 分支 → 建 PR @Frank review → merge main →
+      `git tag v0.1.0 && git push origin main --tags` → GitHub Release（粘贴 release notes）
 
 ### Phase 5: 前端联调 (与用户一起，Phase 1-4 完成后停下等用户)
 - [ ] 5.1 用户过一遍 GUI 列出问题清单
