@@ -5,6 +5,7 @@ Call Claude Code Agent through CLI.
 
 import json
 import os
+import signal
 import subprocess
 from datetime import datetime
 from typing import List, Optional
@@ -48,17 +49,22 @@ class ClaudeCodeProvider(AgentProvider):
         self._current_proc = None
 
     def stop(self):
-        """Kill the in-flight claude subprocess, if any.
+        """Kill the in-flight claude subprocess tree, if any.
 
-        Called by the GUI when the user requests stop so the debate halts
-        immediately instead of after the current speech finishes.
+        Called by the GUI on stop/interrupt so the debate reacts immediately
+        instead of after the current speech finishes. Kills the whole process
+        group (the CLI spawns children that inherit the stdout pipe; killing
+        only the parent would leave communicate() blocked on those orphans).
         """
         proc = self._current_proc
         if proc is not None and proc.poll() is None:
             try:
-                proc.kill()
-            except Exception:
-                pass
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
 
     def get_name(self) -> str:
         return "Claude Code"
@@ -117,7 +123,12 @@ class ClaudeCodeProvider(AgentProvider):
             if work_dir:
                 cmd.extend(["--add-dir", work_dir])
 
-            # Execute command (Popen so stop() can kill an in-flight speech)
+            # Execute command (Popen so stop() can kill an in-flight speech).
+            # start_new_session puts the CLI and its children in their own
+            # process group: killing the whole group closes the stdout pipe
+            # immediately, whereas killing only the parent leaves orphaned
+            # children holding the pipe and communicate() blocks until they
+            # exit — the interrupt would appear to "do nothing".
             proc = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
@@ -125,12 +136,13 @@ class ClaudeCodeProvider(AgentProvider):
                 stderr=subprocess.PIPE,
                 text=True,
                 cwd=work_dir or os.getcwd(),
+                start_new_session=True,
             )
             self._current_proc = proc
             try:
                 stdout, stderr = proc.communicate(input=instruction, timeout=self.timeout)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                self.stop()
                 self._current_proc = None
                 return AgentResult(
                     success=False,

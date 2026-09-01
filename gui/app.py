@@ -12,6 +12,7 @@ soon as the script finishes rendering, which is why auto-refresh never fired).
 
 import os
 import sys
+import json
 import threading
 from typing import Dict, Any, List, Optional
 from datetime import datetime
@@ -95,6 +96,11 @@ LANGUAGES = {
         "to_agent": "→ @{name}",
         "result_title": "结果",
         "no_history": "还没有已完成的辩论。开始一场辩论后，结果会显示在这里。",
+        "archive_label": "历史辩论",
+        "archive_pick": "选择一场历史辩论",
+        "archive_load": "查看",
+        "archive_empty": "outputs/ 目录下暂无历史辩论记录。",
+        "transcript_label": "📝 完整记录",
         "success_banner": "✅ 辩论已完成",
         "failed_banner": "❌ 辩论失败",
         "summary_label": "📊 总结",
@@ -166,6 +172,11 @@ LANGUAGES = {
         "to_agent": "→ @{name}",
         "result_title": "Result",
         "no_history": "No finished debate yet. Start one from the Configure page.",
+        "archive_label": "Past debates",
+        "archive_pick": "Pick a past debate",
+        "archive_load": "Load",
+        "archive_empty": "No archived debates in outputs/ yet.",
+        "transcript_label": "📝 Full transcript",
         "success_banner": "✅ Debate finished",
         "failed_banner": "❌ Debate failed",
         "summary_label": "📊 Summary",
@@ -398,6 +409,15 @@ def sync_debate_messages() -> bool:
             st.session_state.current_round = final_state.get(
                 "current_round", st.session_state.current_round
             )
+            # Persist the finished debate so it survives page refreshes and
+            # shows up in the Result page's history list.
+            try:
+                from agents_debate.utils.export import DebateExporter
+
+                path = DebateExporter.export_to_json(final_state)
+                st.session_state.last_export_path = path
+            except Exception:
+                pass
         else:
             st.session_state.debate_result = {"success": False, "error": runner.error}
 
@@ -593,13 +613,15 @@ def page_configure():
             fc_provider = st.selectbox(
                 t("flow_llm_provider"),
                 options=["(none)", "openrouter", "anthropic", "openai", "minimax"],
-                index=0,
+                index=(_FLOW_LLM_PROVIDERS.index(_env_flow_provider()) + 1)
+                if _env_flow_provider() in _FLOW_LLM_PROVIDERS
+                else 0,
                 key="flow_llm_provider_input",
             )
         with fc_col2:
             fc_model = st.text_input(
                 t("flow_llm_model"),
-                value="",
+                value=_env_flow_model(),
                 placeholder="e.g. gpt-4o-mini",
                 key="flow_llm_model_input",
             )
@@ -653,6 +675,32 @@ def page_configure():
         if start_debate(config, provider_config=provider_config):
             run_debate_thread(config)
             st.switch_page(st.session_state._pg_live)
+
+
+# Flow-control LLM defaults: prefill from the environment so a configured
+# key (e.g. MINIMAX_API_KEY in .env) just works without manual entry.
+_FLOW_LLM_PROVIDERS = ["openrouter", "anthropic", "openai", "minimax"]
+
+
+def _env_flow_provider() -> str:
+    explicit = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
+    if explicit in _FLOW_LLM_PROVIDERS:
+        return explicit
+    # Fall back to whichever legacy provider key exists in the environment.
+    for p in _FLOW_LLM_PROVIDERS:
+        if os.getenv(f"{p.upper()}_API_KEY"):
+            return p
+    return ""
+
+
+def _env_flow_model() -> str:
+    model = os.getenv("MODERATOR_LLM_MODEL", "").strip()
+    if model:
+        return model
+    # MiniMax needs its specific model name, not the debate default.
+    if _env_flow_provider() == "minimax":
+        return os.getenv("MINIMAX_MODEL", "MiniMax-M2.7-highspeed").strip()
+    return ""
 
 
 # ===========================================================================
@@ -717,15 +765,15 @@ def page_live():
     elif paused:
         st.info(t("paused_hint"))
 
-    left, right = st.columns([2.6, 1])
+    # ---- Messages column (self-refreshing fragment, full width) ----
+    live_messages_fragment()
 
-    # ---- Messages column (self-refreshing fragment) ----
-    with left:
-        live_messages_fragment()
+    st.divider()
 
-    # ---- Intervention column ----
-    with right:
-        render_intervention_panel(lang_code)
+    # ---- Intervention bar pinned at the bottom of the page, horizontal ----
+    # Scrolling the message stream ends here, so the input is always where the
+    # reading stops.
+    render_intervention_panel(lang_code)
 
 
 @st.fragment(run_every=2.0)
@@ -779,19 +827,22 @@ def live_messages_fragment():
 
     t = lambda key: get_text(st.session_state.language, key)
 
-    # Speaking indicator lives at the top of the message stream so "X is
-    # thinking" flips to the next agent the moment the checkpoint updates.
-    render_speaker_indicator(t)
-
     if not st.session_state.debate_messages:
         if st.session_state.debate_running:
             st.info(t("no_messages_running"))
+            # Nobody has spoken yet: still show who is warming up.
+            render_speaker_indicator(t)
         else:
             st.info(t("no_messages"))
         return
 
     for msg in st.session_state.debate_messages:
         render_message(msg)
+
+    # Speaking indicator sits right below the newest message so it reads as a
+    # continuation of the conversation ("who is talking now").
+    if st.session_state.debate_running:
+        render_speaker_indicator(t)
 
     # Debate just finished: promote this fragment tick to a full app rerun so
     # the status metrics / control buttons refresh too. One-shot per debate
@@ -855,13 +906,11 @@ def render_speaker_indicator(t):
 
 
 def render_intervention_panel(lang_code: str):
-    """Human intervention panel"""
+    """Human intervention bar — one horizontal row at the bottom of the page."""
     t = lambda key: get_text(lang_code, key)
 
     active = st.session_state.debate_running or st.session_state.debate_paused
     with st.container(border=True):
-        st.subheader(t("intervention_label"))
-
         if not active:
             st.caption(t("no_messages"))
             return
@@ -871,27 +920,46 @@ def render_intervention_panel(lang_code: str):
             agent_names = list(st.session_state.orchestrator.agents.keys())
 
         with st.form("intervention_form", clear_on_submit=True):
-            target = st.selectbox(
-                "→",
-                options=["all"] + agent_names,
-                format_func=lambda v: t("broadcast") if v == "all" else f"@{v}",
-                key="intervention_target",
-            )
-            content = st.text_area(t("intervention_input"), height=100, key="intervention_content")
-            send = st.form_submit_button(
-                t("intervention_send"), type="primary", use_container_width=True
-            )
+            bar_col1, bar_col2, bar_col3 = st.columns([1.1, 3.2, 0.9])
+            with bar_col1:
+                target = st.selectbox(
+                    t("intervention_label"),
+                    options=["all"] + agent_names,
+                    format_func=lambda v: t("broadcast") if v == "all" else f"@{v}",
+                    key="intervention_target",
+                )
+            with bar_col2:
+                content = st.text_input(t("intervention_input"), key="intervention_content")
+            with bar_col3:
+                # Vertical alignment filler so the button lines up with the input
+                st.write("")
+                send = st.form_submit_button(
+                    t("intervention_send"), type="primary", use_container_width=True
+                )
 
         if send:
             if not content.strip():
                 st.warning(t("intervention_input"))
             else:
+                target_agent = None if target == "all" else target
+                message_data = {
+                    "sender": "Human",
+                    "content": content,
+                    "source": "gui_user",
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+                # Queue the message for the @mentioned agent so the moderator's
+                # priority-speaker check routes to them and they see the text.
+                if target_agent:
+                    st.session_state.message_gateway.queue_message_for_agent(
+                        target_agent, message_data
+                    )
                 st.session_state.message_gateway.request_interrupt(
                     message=content,
                     source="gui_user",
-                    target_agent=None if target == "all" else target,
+                    target_agent=target_agent,
                 )
-                # Kill the in-flight `claude -p` subprocess so the interrupted
+                # Kill the in-flight `claude -p` process tree so the interrupted
                 # speech aborts immediately (ghost mode discards it) instead of
                 # the UI waiting minutes for generation to finish on its own.
                 orch = st.session_state.orchestrator
@@ -914,13 +982,90 @@ def render_intervention_panel(lang_code: str):
 # ===========================================================================
 
 
+def _list_archived_debates() -> list:
+    """Scan outputs/ for archived debate JSON files, newest first."""
+    from pathlib import Path
+
+    out_dir = Path("outputs")
+    if not out_dir.exists():
+        return []
+    archives = []
+    for p in sorted(out_dir.glob("debate_*.json"), reverse=True):
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+            meta = data.get("metadata", {})
+            archives.append(
+                {
+                    "path": str(p),
+                    "topic": meta.get("topic", p.stem),
+                    "time": meta.get("end_time", "") or meta.get("start_time", ""),
+                    "rounds": meta.get("total_rounds", 0),
+                    "messages": meta.get("total_messages", 0),
+                    "consensus": (data.get("termination", {}) or {}).get(
+                        "consensus_level", 0.0
+                    ),
+                }
+            )
+        except Exception:
+            continue
+    return archives
+
+
+def _load_archived_result(path: str) -> Optional[Dict[str, Any]]:
+    """Rebuild a debate_result-shaped dict from an archived JSON file."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    meta = data.get("metadata", {})
+    return {
+        "success": True,
+        "archived": True,
+        "conclusion": (data.get("conclusion") or {}).get("content", ""),
+        "summary": {
+            "rounds": meta.get("total_rounds", 0),
+            "total_messages": meta.get("total_messages", 0),
+            "consensus_level": (data.get("termination", {}) or {}).get("consensus_level", 0.0),
+            "stage": meta.get("final_stage", ""),
+            "topic": meta.get("topic", ""),
+        },
+        "messages": data.get("messages", []),
+    }
+
+
 def page_result():
-    """Result page: outcome, summary, conclusion, export"""
+    """Result page: current debate outcome + browsable archive of past debates"""
     lang_code = st.session_state.language
     t = lambda key: get_text(lang_code, key)
 
     st.header(t("result_title"))
 
+    # ---- Past debates (survive page refreshes) ----
+    archives = _list_archived_debates()
+    if archives:
+        with st.expander(f"🗂 {t('archive_label')} ({len(archives)})", expanded=False):
+            options = [a["path"] for a in archives]
+
+            def _fmt(path: str) -> str:
+                a = next(x for x in archives if x["path"] == path)
+                time_str = (a["time"] or "")[:16].replace("T", " ")
+                return f"{time_str} · {a['topic'][:40]} · R{a['rounds']} · {a['messages']} msgs"
+
+            picked = st.selectbox(
+                t("archive_pick"), options=options, format_func=_fmt, key="archive_pick"
+            )
+            if st.button(t("archive_load")):
+                try:
+                    st.session_state.debate_result = _load_archived_result(picked)
+                    st.session_state.debate_finished = True
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
+    else:
+        st.caption(t("archive_empty"))
+
+    st.divider()
+
+    # ---- Current / selected debate result ----
     result = st.session_state.debate_result
     if not st.session_state.debate_finished or not result:
         st.info(t("no_history"))
@@ -933,6 +1078,8 @@ def page_result():
         return
 
     summary = result.get("summary", {})
+    if summary.get("topic"):
+        st.subheader(summary["topic"])
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.metric(t("current_round_label"), summary.get("rounds", 0))
@@ -948,6 +1095,15 @@ def page_result():
 
     with st.expander(t("conclusion_label"), expanded=True):
         st.markdown(result.get("conclusion", ""))
+
+    # Full transcript for archived debates
+    if result.get("messages"):
+        with st.expander(t("transcript_label"), expanded=False):
+            for msg in result["messages"]:
+                who = msg.get("agent", msg.get("agent_name", "?"))
+                rnd = msg.get("round", "")
+                round_tag = f" `R{rnd}`" if rnd else ""
+                st.markdown(f"**{who}**{round_tag}: {msg.get('content', '')}")
 
     if st.button(t("export_button")):
         try:

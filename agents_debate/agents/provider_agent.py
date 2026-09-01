@@ -102,6 +102,15 @@ class ProviderAgent(BaseAgent):
         result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
 
         if not result.success:
+            # The process tree was killed (human interrupt/stop) or the CLI
+            # failed. Distinguish: a killed in-flight speech must NOT be
+            # recorded as a "(failed to speak)" utterance — raise so the node
+            # enters ghost mode and silently discards it.
+            from agents_debate.core.message_gateway import get_message_gateway
+
+            gateway = get_message_gateway()
+            if gateway is not None and (gateway.interrupt_requested or gateway.stop_requested):
+                raise RuntimeError(f"speech aborted by interrupt: {result.error}")
             return f"({self.name} failed to speak: {result.error})", []
 
         response = result.result
@@ -130,10 +139,19 @@ Please express your views on this topic based on your persona. You can use any a
 
 ## SPEAKING STYLE - IMPORTANT
 
-Speak like a real person arguing in a meeting — get straight to your point.
-- NEVER open with announcements like "Here is my statement", "Below are my thoughts", "作为AI", "以下是我的发言" or any meta-commentary about making a statement.
+Speak like a real person arguing in a meeting — no meta-commentary, no AI disclaimers.
+- NEVER open with announcements like "Here is my statement", "Below are my thoughts", "作为AI", "以下是我的发言".
 - React to what others actually said: agree, push back, name them ("I disagree with X's point about ...").
-- No bullet-point scaffolding for the argument itself; plain, direct prose.
+
+## REQUIRED ANSWER STRUCTURE - FOLLOW EXACTLY
+
+Every statement MUST use this fixed structure:
+
+1. **One-sentence overall conclusion first** — your position in a single punchy line (e.g. "Remote work should become the default — here's why.")
+2. **Then your reasons, one per paragraph** — each reason is its own short paragraph (2-4 sentences), arguing one point. React to other participants' earlier points by name where relevant.
+3. **Round + evidence tag on every reason** — end each reason paragraph with a line like: `(R{current_round} | evidence: Zhao et al. 2024, ExPeL / https://arxiv.org/abs/2402.xxxxx)` — which round you are speaking in and the real source backing this point. Use "(R{current_round} | general observation)" if no external source.
+
+Then finish with the structured references section required below.
 
 ## CITATION REQUIREMENTS - IMPORTANT
 
