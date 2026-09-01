@@ -1,0 +1,47 @@
+# Release Notes — v0.1.0
+
+**Date**: 2026-09-01
+**Tag**: `v0.1.0`
+
+## Highlights
+
+agents_debate turns a topic into a structured multi-agent debate. Participants are not raw LLM calls — each one is a full agent backend (Claude Code CLI) that can research, cite, and argue, moderated into a virtual conference room until the group reaches a conclusion.
+
+- 🗣️ **Real debates, real agents** — staged discussion (opening → rebuttal → counter → closing) with a moderator, termination checks, and a judged conclusion with consensus score.
+- 🧑‍💻 **Human-in-the-loop** — interrupt any speaker mid-sentence, `@mention` an agent to bring it in next, or join as a full participant.
+- 🖥️ **Three ways to run** — Streamlit web GUI, interactive CLI, or directly inside a Feishu group with 2–4 bots.
+- 💾 **Shared memory (optional)** — connect agents_memory and every debate persists as structured findings + citation provenance that future debates can recall.
+- 🔬 **Research-first** — agents can generate a research report before speaking, with explicit source citations.
+- 📦 **Deploy anywhere** — pip install or Docker.
+
+## Try it
+
+```bash
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
+pip install -r requirements.txt
+streamlit run gui/app.py   # open http://localhost:8501
+```
+
+or headless:
+
+```bash
+python examples/quick_start.py
+```
+
+## What's inside 0.1.0
+
+- Debate engine: LangGraph state machine, moderator routing, speaker shuffling, configurable rounds.
+- ProviderAgent architecture: participants run as Claude Code CLI sessions; auxiliary nodes degrade gracefully without API keys.
+- GUI: setup / live / result pages, bilingual UI, pause-resume-stop controls.
+- Feishu integration: multi-bot debates, @mention interrupts, long-polling transport (no public webhook needed).
+- agents_memory integration: fail-safe wrapper over the official MemoryRepo API; enable by setting `AGENTS_MEMORY_DSN`.
+- Quality: 6 latent bugs fixed via static analysis, unused imports removed, black-formatted, hermetic test suite for the memory integration.
+
+## Upgrade & compatibility
+
+First tagged release — no upgrade path needed.
+
+## Thanks
+
+Review: @Frank
