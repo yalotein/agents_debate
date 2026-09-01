@@ -383,7 +383,14 @@ def sync_debate_messages() -> bool:
             state = snap.values or {}
             messages = state.get("messages", [])
             if len(messages) > len(st.session_state.debate_messages):
-                st.session_state.debate_messages = messages
+                # Keep locally injected UI messages (e.g. human interrupts)
+                # that sit at the tail of the stream ahead of new checkpoints.
+                local_tail = [
+                    m
+                    for m in st.session_state.debate_messages[len(messages) :]
+                    if m.get("role") == "human_interrupt"
+                ]
+                st.session_state.debate_messages = messages + local_tail
             st.session_state.current_round = state.get(
                 "current_round", st.session_state.current_round
             )
@@ -442,6 +449,12 @@ def render_message(msg: Dict[str, Any]) -> None:
 
     if role == "system":
         st.info(f"🔧 **System**: {content}")
+    elif role == "human_interrupt":
+        target = (msg.get("metadata") or {}).get("target", "all")
+        target_tag = "all" if target == "all" else f"@{target}"
+        with st.chat_message("user", avatar="🧑"):
+            st.markdown(f"**🧑 你** → {target_tag} `[{time_str}]`")
+            st.markdown(content)
     elif role == "moderator":
         if agent_name == "Judge":
             with st.chat_message("assistant", avatar="⚖️"):
@@ -968,6 +981,24 @@ def render_intervention_panel(lang_code: str):
                         provider = getattr(agent, "provider", None)
                         if provider is not None and hasattr(provider, "stop"):
                             provider.stop()
+                # Persist the human message into the visible stream: a toast
+                # disappears in seconds, this stays so the user can see the
+                # interrupt was actually delivered and who is responding.
+                human_msg = {
+                    "id": f"gui-interrupt-{datetime.utcnow().isoformat()}",
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "role": "human_interrupt",
+                    "agent_name": "Human",
+                    "agent_stance": None,
+                    "content": content,
+                    "stage": None,
+                    "round_number": st.session_state.current_round,
+                    "metadata": {"target": target_agent or "all"},
+                    "resources": [],
+                }
+                st.session_state.debate_messages = (
+                    st.session_state.debate_messages + [human_msg]
+                )
                 st.toast(
                     t("sent_toast").format(
                         target=(
