@@ -1,36 +1,40 @@
 """Debate Orchestrator - Main Execution Engine"""
 
 import os
-import time
-from typing import Dict, Any, List, Optional
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
-from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import StateGraph
 
-from agents_debate.core.state import (
-    DebateState, DebateStage, create_initial_state,
-    get_debate_history
-)
-from agents_debate.core.config import (
-    DebateConfig, AgentConfig, TerminationConfig,
-    MemoryConfig, AIProvider, create_default_config
-)
 from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.agents.human_agent import HumanAgent
-from agents_debate.agents.provider_agent import ProviderAgent, create_provider_agent
-from agents_debate.nodes.moderator_node import ModeratorNode
-from agents_debate.nodes.termination_node import TerminationNode
-from agents_debate.nodes.judge_node import JudgeNode
-from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.utils.llm import create_llm_client, AIProvider as UtilsAIProvider
-from agents_debate.utils.display import (
-    print_stage_header, print_debate_summary,
-    print_info, print_success, print_error, print_warning
+from agents_debate.agents.provider_agent import create_provider_agent
+from agents_debate.core.config import (
+    AgentConfig,
+    AIProvider,
+    DebateConfig,
+    TerminationConfig,
 )
+from agents_debate.core.message_gateway import MessageGateway, get_message_gateway
+from agents_debate.core.state import (
+    DebateState,
+    create_initial_state,
+)
+from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.nodes.judge_node import JudgeNode
+from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.utils.display import (
+    print_debate_summary,
+    print_error,
+    print_info,
+    print_stage_header,
+    print_success,
+    print_warning,
+)
+from agents_debate.utils.llm import AIProvider as UtilsAIProvider
+from agents_debate.utils.llm import create_llm_client
 from agents_debate.utils.memory import create_memory_client
-from agents_debate.prompts import get_system_prompt
-from agents_debate.core.message_gateway import get_message_gateway, MessageGateway
 
 
 class DebateOrchestrator:
@@ -39,10 +43,17 @@ class DebateOrchestrator:
     Responsible for setting up and running multi-agent debates.
     """
 
-    def __init__(self, config: Optional[DebateConfig] = None, use_provider_agent: bool = False,
-                 provider_type: str = "claude_code", message_gateway: Optional[MessageGateway] = None,
-                 feishu_chat_id: str = None, feishu_bot_manager=None, bot_name_mapping: Optional[Dict[str, str]] = None,
-                 post_speech_delay: float = 3.0):
+    def __init__(
+        self,
+        config: Optional[DebateConfig] = None,
+        use_provider_agent: bool = False,
+        provider_type: str = "claude_code",
+        message_gateway: Optional[MessageGateway] = None,
+        feishu_chat_id: str = None,
+        feishu_bot_manager=None,
+        bot_name_mapping: Optional[Dict[str, str]] = None,
+        post_speech_delay: float = 3.0,
+    ):
         """Initialize orchestrator
 
         Args:
@@ -111,17 +122,13 @@ class DebateOrchestrator:
                 AIProvider.OPENROUTER: UtilsAIProvider.OPENROUTER,
                 AIProvider.ANTHROPIC: UtilsAIProvider.ANTHROPIC,
                 AIProvider.OPENAI: UtilsAIProvider.OPENAI,
-                AIProvider.MINIMAX: UtilsAIProvider.MINIMAX
+                AIProvider.MINIMAX: UtilsAIProvider.MINIMAX,
             }
 
-            api_key = config.api_key or os.getenv(
-                f"{config.ai_provider.value.upper()}_API_KEY"
-            )
+            api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
 
             self.llm_client = create_llm_client(
-                provider=provider_map[config.ai_provider],
-                api_key=api_key,
-                model=config.model
+                provider=provider_map[config.ai_provider], api_key=api_key, model=config.model
             )
 
             if self.use_provider_agent:
@@ -132,7 +139,9 @@ class DebateOrchestrator:
         except Exception as e:
             # If using ProviderAgent and LLM init fails, give warning but continue
             if self.use_provider_agent:
-                print_warning(f"LLM client initialization failed ({e}), some features may be limited")
+                print_warning(
+                    f"LLM client initialization failed ({e}), some features may be limited"
+                )
             else:
                 print_error(f"Failed to initialize LLM client: {e}")
                 raise
@@ -147,6 +156,7 @@ class DebateOrchestrator:
 
         # Create research storage (before agents, so agents can use it)
         from agents_debate.utils.research import create_research_storage
+
         self.research_storage = create_research_storage(self.memory_client)
 
         if config.model_dump().get("enable_research", True):
@@ -162,7 +172,7 @@ class DebateOrchestrator:
         else:
             for agent_config in config.agents:
                 # Create different agent types based on configuration
-                is_human = getattr(agent_config, 'is_human', False)
+                is_human = getattr(agent_config, "is_human", False)
 
                 if is_human:
                     # Create human agent (no LLM client needed)
@@ -170,14 +180,15 @@ class DebateOrchestrator:
                         name=agent_config.name,
                         stance=agent_config.stance,
                         role=agent_config.role,
-                        system_prompt=agent_config.system_prompt
+                        system_prompt=agent_config.system_prompt,
                     )
                 elif self.use_provider_agent:
                     # Create ProviderAgent (using Claude Code CLI, etc.)
                     agent = create_provider_agent(
                         name=agent_config.name,
                         persona=agent_config.role,  # role as persona
-                        provider_type=self.provider_type
+                        provider_type=self.provider_type,
+                        provider_config=config.provider_config or {},
                     )
                 else:
                     # Create AI agent (using LLM API)
@@ -189,13 +200,13 @@ class DebateOrchestrator:
                         temperature=agent_config.temperature,
                         system_prompt=agent_config.system_prompt,
                         research_storage=self.research_storage,
-                        enable_research=config.model_dump().get("enable_research", True)
+                        enable_research=config.model_dump().get("enable_research", True),
                     )
 
                 self.agents[agent_config.name] = agent
 
             # Count agent types
-        human_count = sum(1 for a in config.agents if getattr(a, 'is_human', False))
+        human_count = sum(1 for a in config.agents if getattr(a, "is_human", False))
         ai_count = len(config.agents) - human_count
 
         print_info(f"Created {len(self.agents)} agents (AI: {ai_count}, Human: {human_count})")
@@ -213,7 +224,7 @@ class DebateOrchestrator:
         moderator = ModeratorNode(
             self.llm_client,
             feishu_chat_id=self.feishu_chat_id,
-            feishu_bot_manager=self.feishu_bot_manager
+            feishu_bot_manager=self.feishu_bot_manager,
         )
         workflow.add_node("moderator", moderator)
 
@@ -221,7 +232,7 @@ class DebateOrchestrator:
         judge = JudgeNode(
             self.llm_client,
             feishu_chat_id=self.feishu_chat_id,
-            feishu_bot_manager=self.feishu_bot_manager
+            feishu_bot_manager=self.feishu_bot_manager,
         )
         workflow.add_node("judge_node", judge)
 
@@ -271,7 +282,7 @@ class DebateOrchestrator:
         initial_state = create_initial_state(
             topic=self.config.topic,
             agents=[agent.model_dump() for agent in self.config.agents],
-            config=self.config.model_dump()
+            config=self.config.model_dump(),
         )
 
         # Add termination configuration
@@ -289,16 +300,12 @@ class DebateOrchestrator:
         # Check for initial interrupt
         if self.message_gateway.check_stop():
             print_info("Debate stop requested before start")
-            return {
-                "success": False,
-                "error": "Stop requested via message gateway"
-            }
+            return {"success": False, "error": "Stop requested via message gateway"}
 
         # Run workflow
         try:
             final_state = self.graph.invoke(
-                initial_state,
-                config={"configurable": {"thread_id": "debate_session_1"}}
+                initial_state, config={"configurable": {"thread_id": "debate_session_1"}}
             )
 
             # Print summary
@@ -307,6 +314,7 @@ class DebateOrchestrator:
             # Export to JSON
             try:
                 from agents_debate.utils.export import DebateExporter
+
                 export_path = DebateExporter.export_to_json(final_state)
                 print_info(f"Debate result exported to: {export_path}")
             except Exception as export_err:
@@ -317,18 +325,16 @@ class DebateOrchestrator:
                 "state": final_state,
                 "conclusion": self._extract_conclusion(final_state),
                 "summary": self._create_summary(final_state),
-                "export_path": export_path if 'export_path' in locals() else None
+                "export_path": export_path if "export_path" in locals() else None,
             }
 
         except Exception as e:
             print_error(f"Debate run failed: {e}")
             import traceback
+
             traceback.print_exc()
 
-            return {
-                "success": False,
-                "error": str(e)
-            }
+            return {"success": False, "error": str(e)}
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""
@@ -351,7 +357,7 @@ class DebateOrchestrator:
             agent_stats[name] = {
                 "stance": agent_state["stance"].value,
                 "speaks_count": agent_state["speaks_count"],
-                "is_active": agent_state["is_active"]
+                "is_active": agent_state["is_active"],
             }
 
         return {
@@ -363,14 +369,12 @@ class DebateOrchestrator:
             "consensus_level": state["termination_status"].get("consensus_level", 0.0),
             "agent_stats": agent_stats,
             "start_time": state.get("start_time"),
-            "end_time": datetime.utcnow().isoformat()
+            "end_time": datetime.utcnow().isoformat(),
         }
 
 
 def quick_debate(
-    topic: str,
-    agents: Optional[List[Dict[str, Any]]] = None,
-    max_rounds: int = 5
+    topic: str, agents: Optional[List[Dict[str, Any]]] = None, max_rounds: int = 5
 ) -> Dict[str, Any]:
     """Quick debate
 
@@ -388,15 +392,13 @@ def quick_debate(
         agents = [
             {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
             {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
-            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"}
+            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"},
         ]
 
     # Create configuration
     agent_configs = [AgentConfig(**a) for a in agents]
     config = DebateConfig(
-        topic=topic,
-        agents=agent_configs,
-        termination=TerminationConfig(max_rounds=max_rounds)
+        topic=topic, agents=agent_configs, termination=TerminationConfig(max_rounds=max_rounds)
     )
 
     # Run debate

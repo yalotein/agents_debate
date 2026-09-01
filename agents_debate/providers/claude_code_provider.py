@@ -4,10 +4,10 @@ Call Claude Code Agent through CLI.
 """
 
 import json
-import subprocess
 import os
-from typing import Optional, List
+import subprocess
 from datetime import datetime
+from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
 
@@ -24,7 +24,8 @@ class ClaudeCodeProvider(AgentProvider):
         model: Optional[str] = None,
         timeout: int = 300,
         allowed_tools: Optional[List[str]] = None,
-        permission_mode: str = "auto"
+        disallowed_tools: Optional[List[str]] = None,
+        permission_mode: str = "auto",
     ):
         """Initialize Claude Code Provider
 
@@ -33,13 +34,31 @@ class ClaudeCodeProvider(AgentProvider):
             model: Model name (optional, e.g., "opus", "sonnet")
             timeout: Timeout (seconds)
             allowed_tools: List of tool names to allow (e.g., ["WebSearch", "WebFetch", "Bash"])
+            disallowed_tools: List of tool names to deny (e.g., ["WebSearch"] disables web research)
             permission_mode: Permission mode ("auto", "bypassPermissions", "manual")
         """
         self.claude_path = claude_path
         self.model = model
         self.timeout = timeout
         self.allowed_tools = allowed_tools
+        self.disallowed_tools = disallowed_tools
         self.permission_mode = permission_mode
+        # Handle to the in-flight claude subprocess (Popen) so stop() can
+        # kill a running speech immediately instead of waiting for timeout
+        self._current_proc = None
+
+    def stop(self):
+        """Kill the in-flight claude subprocess, if any.
+
+        Called by the GUI when the user requests stop so the debate halts
+        immediately instead of after the current speech finishes.
+        """
+        proc = self._current_proc
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
 
     def get_name(self) -> str:
         return "Claude Code"
@@ -47,20 +66,13 @@ class ClaudeCodeProvider(AgentProvider):
     def is_available(self) -> bool:
         """Check if Claude CLI is available"""
         try:
-            result = subprocess.run(
-                [self.claude_path, "--version"],
-                capture_output=True,
-                timeout=5
-            )
+            result = subprocess.run([self.claude_path, "--version"], capture_output=True, timeout=5)
             return result.returncode == 0
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return False
 
     def call_agent(
-        self,
-        instruction: str,
-        system_prompt: Optional[str] = None,
-        work_dir: Optional[str] = None
+        self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
         """Call Claude Code Agent
 
@@ -78,9 +90,11 @@ class ClaudeCodeProvider(AgentProvider):
             # Build command
             cmd = [
                 self.claude_path,
-                "-p",                           # Non-interactive mode
-                "--output-format", "json",     # JSON output
-                "--permission-mode", self.permission_mode  # Permission mode
+                "-p",  # Non-interactive mode
+                "--output-format",
+                "json",  # JSON output
+                "--permission-mode",
+                self.permission_mode,  # Permission mode
             ]
 
             # Add model option
@@ -91,6 +105,10 @@ class ClaudeCodeProvider(AgentProvider):
             if self.allowed_tools:
                 cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
 
+            # Add denied tools if specified (e.g. disable web research)
+            if self.disallowed_tools:
+                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+
             # Add system prompt
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])
@@ -99,21 +117,34 @@ class ClaudeCodeProvider(AgentProvider):
             if work_dir:
                 cmd.extend(["--add-dir", work_dir])
 
-            # Execute command
-            result = subprocess.run(
+            # Execute command (Popen so stop() can kill an in-flight speech)
+            proc = subprocess.Popen(
                 cmd,
-                input=instruction,
-                capture_output=True,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=self.timeout,
-                cwd=work_dir or os.getcwd()
+                cwd=work_dir or os.getcwd(),
             )
+            self._current_proc = proc
+            try:
+                stdout, stderr = proc.communicate(input=instruction, timeout=self.timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                self._current_proc = None
+                return AgentResult(
+                    success=False,
+                    result="",
+                    trajectory=[],
+                    metadata={},
+                    error=f"Execution timeout (exceeded {self.timeout} seconds)",
+                )
+            finally:
+                if self._current_proc is proc:
+                    self._current_proc = None
 
             # Parse output
-            return self._parse_output(
-                result.stdout,
-                start_time
-            )
+            return self._parse_output(stdout, start_time)
 
         except subprocess.TimeoutExpired:
             return AgentResult(
@@ -121,15 +152,11 @@ class ClaudeCodeProvider(AgentProvider):
                 result="",
                 trajectory=[],
                 metadata={},
-                error=f"Execution timeout (exceeded {self.timeout} seconds)"
+                error=f"Execution timeout (exceeded {self.timeout} seconds)",
             )
         except Exception as e:
             return AgentResult(
-                success=False,
-                result="",
-                trajectory=[],
-                metadata={},
-                error=f"Call failed: {str(e)}"
+                success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
             )
 
     def _parse_output(self, output: str, start_time: datetime) -> AgentResult:
@@ -144,7 +171,7 @@ class ClaudeCodeProvider(AgentProvider):
         duration_ms = 0
         cost_usd = 0.0
 
-        for line in output.strip().split('\n'):
+        for line in output.strip().split("\n"):
             if not line:
                 continue
 
@@ -180,34 +207,31 @@ class ClaudeCodeProvider(AgentProvider):
             metadata={
                 "provider": "claude_code",
                 "session_id": session_id,
-                "output_lines": len(trajectory)
+                "output_lines": len(trajectory),
             },
             duration_ms=duration_ms or actual_duration_ms,
             num_turns=num_turns,
             cost_usd=cost_usd,
-            session_id=session_id
+            session_id=session_id,
         )
 
     def get_available_tools(self) -> List[str]:
         """Get available tools for Claude Code"""
         # These are tools available by default in Claude Code
         return [
-            "Bash",           # Execute commands
-            "Read",           # Read files
-            "Write",          # Write files
-            "Edit",           # Edit files
-            "WebSearch",      # Web search
-            "WebFetch",       # Fetch web pages
-            "Task",           # Task management
-            "Skill",          # Skill invocation
+            "Bash",  # Execute commands
+            "Read",  # Read files
+            "Write",  # Write files
+            "Edit",  # Edit files
+            "WebSearch",  # Web search
+            "WebFetch",  # Fetch web pages
+            "Task",  # Task management
+            "Skill",  # Skill invocation
             # ... more tools
         ]
 
     def call_agent_streaming(
-        self,
-        instruction: str,
-        system_prompt: Optional[str] = None,
-        work_dir: Optional[str] = None
+        self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
         """Call Claude Code Agent (streaming output)
 
@@ -220,9 +244,11 @@ class ClaudeCodeProvider(AgentProvider):
             cmd = [
                 self.claude_path,
                 "-p",
-                "--output-format", "stream-json",  # Streaming JSON
+                "--output-format",
+                "stream-json",  # Streaming JSON
                 "--verbose",
-                "--permission-mode", self.permission_mode  # Permission mode
+                "--permission-mode",
+                self.permission_mode,  # Permission mode
             ]
 
             if self.model:
@@ -231,6 +257,10 @@ class ClaudeCodeProvider(AgentProvider):
             # Add allowed tools if specified
             if self.allowed_tools:
                 cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
+
+            # Add denied tools if specified (e.g. disable web research)
+            if self.disallowed_tools:
+                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
 
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])
@@ -245,29 +275,18 @@ class ClaudeCodeProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
-                cwd=work_dir or os.getcwd()
+                cwd=work_dir or os.getcwd(),
             )
 
-            return self._parse_streaming_output(
-                result.stdout,
-                start_time
-            )
+            return self._parse_streaming_output(result.stdout, start_time)
 
         except subprocess.TimeoutExpired:
             return AgentResult(
-                success=False,
-                result="",
-                trajectory=[],
-                metadata={},
-                error="Execution timeout"
+                success=False, result="", trajectory=[], metadata={}, error="Execution timeout"
             )
         except Exception as e:
             return AgentResult(
-                success=False,
-                result="",
-                trajectory=[],
-                metadata={},
-                error=f"Call failed: {str(e)}"
+                success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
             )
 
     def _parse_streaming_output(self, output: str, start_time: datetime) -> AgentResult:
@@ -287,7 +306,7 @@ class ClaudeCodeProvider(AgentProvider):
         duration_ms = 0
         cost_usd = 0.0
 
-        for line in output.strip().split('\n'):
+        for line in output.strip().split("\n"):
             if not line:
                 continue
 
@@ -319,10 +338,10 @@ class ClaudeCodeProvider(AgentProvider):
             metadata={
                 "provider": "claude_code",
                 "session_id": session_id,
-                "output_lines": len(trajectory)
+                "output_lines": len(trajectory),
             },
             duration_ms=duration_ms or actual_duration_ms,
             num_turns=num_turns,
             cost_usd=cost_usd,
-            session_id=session_id
+            session_id=session_id,
         )

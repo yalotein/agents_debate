@@ -1,7 +1,8 @@
 """Test Feishu API to check message format"""
 
-import os
 import json
+import os
+
 import requests
 from dotenv import load_dotenv
 
@@ -17,10 +18,7 @@ print(f"Chat ID: {chat_id}")
 
 # Get access token
 token_url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-token_payload = {
-    "app_id": app_id,
-    "app_secret": app_secret
-}
+token_payload = {"app_id": app_id, "app_secret": app_secret}
 
 token_response = requests.post(token_url, json=token_payload)
 token_data = token_response.json()
@@ -29,19 +27,12 @@ print(f"\nToken response: {token_data}")
 
 if token_data.get("code") == 0:
     access_token = token_data.get("tenant_access_token")
-    print(f"✓ Got access token")
+    print("✓ Got access token")
 
     # Get message history
     msg_url = "https://open.feishu.cn/open-apis/im/v1/messages"
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json"
-    }
-    params = {
-        "container_id_type": "chat",
-        "container_id": chat_id,
-        "page_size": 5
-    }
+    headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+    params = {"container_id_type": "chat", "container_id": chat_id, "page_size": 5}
 
     msg_response = requests.get(msg_url, headers=headers, params=params)
     msg_data = msg_response.json()
@@ -63,12 +54,12 @@ if token_data.get("code") == 0:
             print(f"msg_type: {first_msg.get('msg_type')}")
 
             # Try to parse content
-            if first_msg.get('msg_type') == 'text':
-                body = first_msg.get('body', {})
+            if first_msg.get("msg_type") == "text":
+                body = first_msg.get("body", {})
                 print(f"\nBody type: {type(body)}")
                 print(f"Body keys: {list(body.keys()) if isinstance(body, dict) else 'N/A'}")
 
-                content = body.get('content', {})
+                content = body.get("content", {})
                 print(f"\nContent type: {type(content)}")
                 if isinstance(content, str):
                     try:

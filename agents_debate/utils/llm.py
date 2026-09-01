@@ -4,13 +4,16 @@ Unified interface supporting multiple AI Providers.
 """
 
 import os
-from typing import Optional, Dict, Any, List
-from enum import Enum
 from abc import ABC, abstractmethod
+from enum import Enum
+from typing import Any, Dict, Optional
+
+from agents_debate.utils.display import print_info
 
 
 class AIProvider(str, Enum):
     """AI Provider Type"""
+
     OPENROUTER = "openrouter"
     ANTHROPIC = "anthropic"
     OPENAI = "openai"
@@ -21,16 +24,16 @@ class LLMClient(ABC):
     """LLM Client Abstract Base Class"""
 
     @abstractmethod
-    def generate(self, prompt: str, system_prompt: Optional[str] = None,
-                temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> str:
         """Generate response"""
-        pass
 
     @abstractmethod
-    def generate_structured(self, prompt: str, schema: Dict[str, Any],
-                           system_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Generate structured output"""
-        pass
 
 
 class AnthropicClient(LLMClient):
@@ -39,20 +42,22 @@ class AnthropicClient(LLMClient):
     def __init__(self, api_key: str, model: str = "claude-3-5-sonnet-20241022"):
         try:
             from anthropic import Anthropic
+
             self.client = Anthropic(api_key=api_key)
             self.model = model
         except ImportError:
             raise ImportError("Please install anthropic: pip install anthropic")
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None,
-                temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> str:
         messages = [{"role": "user", "content": prompt}]
 
         kwargs = {
             "model": self.model,
             "max_tokens": 4096,
             "temperature": temperature,
-            "messages": messages
+            "messages": messages,
         }
 
         if system_prompt:
@@ -61,8 +66,9 @@ class AnthropicClient(LLMClient):
         response = self.client.messages.create(**kwargs)
         return response.content[0].text
 
-    def generate_structured(self, prompt: str, schema: Dict[str, Any],
-                           system_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
+    ) -> Dict[str, Any]:
         # Use native tool calling feature (Claude 3.5+)
         import json
 
@@ -95,28 +101,28 @@ class OpenAIClient(LLMClient):
     def __init__(self, api_key: str, model: str = "gpt-4"):
         try:
             from openai import OpenAI
+
             self.client = OpenAI(api_key=api_key)
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None,
-                temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> str:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
         response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=4096
+            model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
         return response.choices[0].message.content or ""
 
-    def generate_structured(self, prompt: str, schema: Dict[str, Any],
-                           system_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
+    ) -> Dict[str, Any]:
         import json
 
         json_schema = json.dumps(schema, ensure_ascii=False)
@@ -148,32 +154,29 @@ class OpenRouterClient(LLMClient):
     def __init__(self, api_key: str, model: str = "anthropic/claude-3-5-sonnet:beta"):
         try:
             from openai import OpenAI
+
             # OpenRouter uses OpenAI-compatible API
-            self.client = OpenAI(
-                api_key=api_key,
-                base_url="https://openrouter.ai/api/v1"
-            )
+            self.client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None,
-                temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> str:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
         response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=4096
+            model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
         return response.choices[0].message.content or ""
 
-    def generate_structured(self, prompt: str, schema: Dict[str, Any],
-                           system_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
+    ) -> Dict[str, Any]:
         import json
 
         json_schema = json.dumps(schema, ensure_ascii=False)
@@ -202,37 +205,42 @@ Please output only JSON format result, do not include other content."""
 class MiniMaxClient(LLMClient):
     """MiniMax Client (supports custom base_url)"""
 
-    def __init__(self, api_key: str, model: str = "MiniMax-M3",
-                 base_url: str = "https://pincc.ainnovapipe.com/openai/v1"):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "MiniMax-M3",
+        base_url: str = "https://pincc.ainnovapipe.com/openai/v1",
+    ):
         try:
             from openai import OpenAI
+
             # MiniMax uses OpenAI-compatible API
-            self.client = OpenAI(
-                api_key=api_key,
-                base_url=base_url
-            )
+            self.client = OpenAI(api_key=api_key, base_url=base_url)
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None,
-                temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> str:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
         response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=4096
+            model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
         return response.choices[0].message.content or ""
 
-    def generate_with_interrupt_check(self, prompt: str, system_prompt: Optional[str] = None,
-                                     temperature: float = 0.7, message_gateway=None,
-                                     agent_name: str = "Agent") -> tuple[str, bool]:
+    def generate_with_interrupt_check(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.7,
+        message_gateway=None,
+        agent_name: str = "Agent",
+    ) -> tuple[str, bool]:
         """Generate response with interrupt checking during streaming
 
         Returns:
@@ -253,7 +261,7 @@ class MiniMaxClient(LLMClient):
                 messages=messages,
                 temperature=temperature,
                 max_tokens=4096,
-                stream=True  # Enable streaming
+                stream=True,  # Enable streaming
             )
 
             for chunk in stream:
@@ -272,12 +280,12 @@ class MiniMaxClient(LLMClient):
         except Exception as e:
             print(f"Error in streaming generation: {e}")
             # Return what we have so far
-            pass
 
         return full_response or "", was_interrupted
 
-    def generate_structured(self, prompt: str, schema: Dict[str, Any],
-                           system_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
+    ) -> Dict[str, Any]:
         import json
 
         json_schema = json.dumps(schema, ensure_ascii=False)
@@ -306,7 +314,7 @@ Please output only JSON format result, do not include other content."""
 def create_llm_client(
     provider: AIProvider = AIProvider.OPENROUTER,
     api_key: Optional[str] = None,
-    model: Optional[str] = None
+    model: Optional[str] = None,
 ) -> LLMClient:
     """Create LLM client
 

@@ -4,14 +4,15 @@ Integrates with Feishu (Lark) platform for multi-agent bot functionality.
 """
 
 import json
-import hashlib
-import hmac
 import time
-from typing import Dict, Any, Optional, List
-import base64
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
+if TYPE_CHECKING:
+    from agents_debate.agents.feishu_agent import FeishuAgent
 
 try:
     import requests
+
     REQUESTS_AVAILABLE = True
 except ImportError:
     REQUESTS_AVAILABLE = False
@@ -31,7 +32,7 @@ class FeishuBotProvider:
         app_id: str,
         app_secret: str,
         encrypt_key: Optional[str] = None,
-        verification_token: Optional[str] = None
+        verification_token: Optional[str] = None,
     ):
         """Initialize Feishu Bot provider
 
@@ -66,10 +67,7 @@ class FeishuBotProvider:
 
         # Request new token
         url = f"{self.base_url}/auth/v3/tenant_access_token/internal"
-        payload = {
-            "app_id": self.app_id,
-            "app_secret": self.app_secret
-        }
+        payload = {"app_id": self.app_id, "app_secret": self.app_secret}
 
         response = requests.post(url, json=payload)
         response.raise_for_status()
@@ -86,11 +84,7 @@ class FeishuBotProvider:
         return self.access_token
 
     def send_message(
-        self,
-        chat_id: str,
-        content: str,
-        msg_type: str = "text",
-        max_retries: int = 3
+        self, chat_id: str, content: str, msg_type: str = "text", max_retries: int = 3
     ) -> Dict[str, Any]:
         """Send message to Feishu group with retry logic
 
@@ -108,10 +102,7 @@ class FeishuBotProvider:
                 token = self._get_access_token()
 
                 url = f"{self.base_url}/message/v4/send"
-                headers = {
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json"
-                }
+                headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
                 # Build message based on type
                 if msg_type == "text":
@@ -120,11 +111,7 @@ class FeishuBotProvider:
                     # Default to text for now
                     msg_content = {"text": content}
 
-                payload = {
-                    "msg_type": msg_type,
-                    "chat_id": chat_id,
-                    "content": msg_content
-                }
+                payload = {"msg_type": msg_type, "chat_id": chat_id, "content": msg_content}
 
                 response = requests.post(url, headers=headers, json=payload, timeout=10)
                 response.raise_for_status()
@@ -139,8 +126,10 @@ class FeishuBotProvider:
             except requests.exceptions.RequestException as e:
                 if attempt < max_retries - 1:
                     # Exponential backoff
-                    wait_time = 2 ** attempt
-                    print(f"Send message failed (attempt {attempt + 1}), retrying in {wait_time}s... Error: {e}")
+                    wait_time = 2**attempt
+                    print(
+                        f"Send message failed (attempt {attempt + 1}), retrying in {wait_time}s... Error: {e}"
+                    )
                     time.sleep(wait_time)
                 else:
                     print(f"Send message failed after {max_retries} attempts: {e}")
@@ -201,11 +190,13 @@ class FeishuBotProvider:
                 elements = content_data.get("elements", [])
                 for elem in elements:
                     if elem.get("tag") == "mention":
-                        mentions.append({
-                            "type": "user",
-                            "user_id": elem.get("user_id"),
-                            "user_name": elem.get("text", "").replace("@", "")
-                        })
+                        mentions.append(
+                            {
+                                "type": "user",
+                                "user_id": elem.get("user_id"),
+                                "user_name": elem.get("text", "").replace("@", ""),
+                            }
+                        )
             except json.JSONDecodeError as e:
                 print(f"Failed to parse interactive content JSON: {e}")
                 content = content_str
@@ -221,7 +212,7 @@ class FeishuBotProvider:
             "mentions": mentions,
             "parent_id": message.get("parent_id"),  # For reply messages
             "reply_to": self._parse_reply_context(message),
-            "raw_event": event
+            "raw_event": event,
         }
 
     def _parse_reply_context(self, message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -245,10 +236,12 @@ class FeishuBotProvider:
             "parent_id": parent_id,
             "parent_message_id": parent_message.get("message_id"),
             "parent_content": parent_message.get("content", ""),
-            "reply_type": "thread_reply" if message.get("msg_type") == "text" else "direct_reply"
+            "reply_type": "thread_reply" if message.get("msg_type") == "text" else "direct_reply",
         }
 
-    def _parse_at_mentions(self, content_data: Dict[str, Any], message: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def _parse_at_mentions(
+        self, content_data: Dict[str, Any], message: Dict[str, Any]
+    ) -> List[Dict[str, Any]]:
         """Parse @ mentions from message content
 
         Args:
@@ -264,30 +257,35 @@ class FeishuBotProvider:
         # Feishu API provides mentions in a separate field when users @mention actual users
         if "mentions" in message:
             for mention in message.get("mentions", []):
-                mentions.append({
-                    "type": mention.get("type", "user"),
-                    "user_id": mention.get("id"),
-                    "user_name": mention.get("name", "")
-                })
+                mentions.append(
+                    {
+                        "type": mention.get("type", "user"),
+                        "user_id": mention.get("id"),
+                        "user_name": mention.get("name", ""),
+                    }
+                )
 
         # Method 2: Parse from text content (fallback for bots that aren't actual Feishu users)
         # Look for @user_name patterns - supports both English and Chinese names
         import re
+
         text = content_data.get("text", "")
         # Match @supporters, @反对者, @Bot_1, @中立者, etc.
         # \w matches word characters (a-z, A-Z, 0-9, _)
         # [一-鿿] matches Chinese characters
-        at_pattern = r'@(\w+|[一-鿿]+)'
+        at_pattern = r"@(\w+|[一-鿿]+)"
         at_matches = re.findall(at_pattern, text)
 
         for match in at_matches:
             # Check if this user is already in mentions (avoid duplicates)
             if not any(m.get("user_name") == match for m in mentions):
-                mentions.append({
-                    "type": "text_mention",
-                    "user_id": None,  # ID not available from text
-                    "user_name": match
-                })
+                mentions.append(
+                    {
+                        "type": "text_mention",
+                        "user_id": None,  # ID not available from text
+                        "user_name": match,
+                    }
+                )
 
         # Method 3: Parse from content_data.mentions (if available in the JSON content)
         # Some Feishu message formats include mentions in the content JSON
@@ -296,11 +294,13 @@ class FeishuBotProvider:
                 mention_name = mention.get("name", "") or mention.get("key", "")
                 # Avoid duplicates
                 if mention_name and not any(m.get("user_name") == mention_name for m in mentions):
-                    mentions.append({
-                        "type": mention.get("type", "user"),
-                        "user_id": mention.get("id"),
-                        "user_name": mention_name
-                    })
+                    mentions.append(
+                        {
+                            "type": mention.get("type", "user"),
+                            "user_id": mention.get("id"),
+                            "user_name": mention_name,
+                        }
+                    )
 
         return mentions
 
@@ -320,12 +320,7 @@ class FeishuBotProvider:
         mentions = parsed.get("mentions", [])
         return [m.get("user_name", "") for m in mentions if m.get("user_name")]
 
-    def verify_event(
-        self,
-        event: Dict[str, Any],
-        signature: str,
-        timestamp: str
-    ) -> bool:
+    def verify_event(self, event: Dict[str, Any], signature: str, timestamp: str) -> bool:
         """Verify webhook event signature
 
         Args:
@@ -345,11 +340,7 @@ class FeishuBotProvider:
         # For now, return True (trust all events)
         return True
 
-    def create_agent_bot(
-        self,
-        agent_name: str,
-        chat_id: str
-    ) -> "FeishuAgent":
+    def create_agent_bot(self, agent_name: str, chat_id: str) -> "FeishuAgent":
         """Create a Feishu bot agent for debate
 
         Args:
@@ -361,11 +352,7 @@ class FeishuBotProvider:
         """
         from agents_debate.agents.feishu_agent import FeishuAgent
 
-        return FeishuAgent(
-            name=agent_name,
-            feishu_provider=self,
-            chat_id=chat_id
-        )
+        return FeishuAgent(name=agent_name, feishu_provider=self, chat_id=chat_id)
 
 
 class MultiFeishuBotManager:
@@ -399,7 +386,7 @@ class MultiFeishuBotManager:
                 app_id=app_id,
                 app_secret=app_secret,
                 encrypt_key=config.get("encrypt_key"),
-                verification_token=config.get("verification_token")
+                verification_token=config.get("verification_token"),
             )
 
             # Use both app_id and bot_X as keys
@@ -453,10 +440,7 @@ class MultiFeishuBotManager:
             encrypt_key = os.getenv(f"FEISHU_ENCRYPT_KEY_{i}")
 
             if app_id and app_secret:
-                config = {
-                    "app_id": app_id,
-                    "app_secret": app_secret
-                }
+                config = {"app_id": app_id, "app_secret": app_secret}
                 if encrypt_key:
                     config["encrypt_key"] = encrypt_key
 

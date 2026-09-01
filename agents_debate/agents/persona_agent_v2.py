@@ -3,7 +3,6 @@
 Ensures AI maintains persona consistency across multi-turn conversations.
 """
 
-from typing import Optional
 from agents_debate.agents.persona_agent import PersonaAgent
 from agents_debate.core.state import DebateState, get_debate_history
 
@@ -35,14 +34,14 @@ class PersonaAgentEnhanced(PersonaAgent):
             description=description,
             history=history,
             round=current_round,
-            speak_count=speak_count
+            speak_count=speak_count,
         )
 
         # Generate response
         response = self.llm_client.generate(
             prompt=prompt,
             system_prompt=self.system_prompt,  # Always pass complete persona
-            temperature=self.temperature
+            temperature=self.temperature,
         )
 
         # === Optional: Detect deviation ===
@@ -51,12 +50,7 @@ class PersonaAgentEnhanced(PersonaAgent):
         return response.strip()
 
     def _build_persona_reinforced_prompt(
-        self,
-        topic: str,
-        description: str,
-        history: str,
-        round: int,
-        speak_count: int
+        self, topic: str, description: str, history: str, round: int, speak_count: int
     ) -> str:
         """Build persona-reinforced prompt
 

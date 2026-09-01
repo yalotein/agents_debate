@@ -17,14 +17,17 @@ This agent may still be used for:
 """
 
 import warnings
+from typing import List, Optional, Tuple
 
-from typing import Optional, Tuple, List
 from agents_debate.agents.base import BaseAgent
 from agents_debate.core.state import (
-    DebateState, get_debate_history, Resource,
-    parse_resource_block, extract_resources_from_text
+    DebateState,
+    Resource,
+    extract_resources_from_text,
+    get_debate_history,
+    parse_resource_block,
 )
-from agents_debate.prompts import get_system_prompt, get_prompt_template
+from agents_debate.prompts import get_prompt_template, get_system_prompt
 
 
 class DebateAgent(BaseAgent):
@@ -36,17 +39,6 @@ class DebateAgent(BaseAgent):
     See docs/architecture/agent_selection.md
     """
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Issue deprecation warning
-        warnings.warn(
-            "DebateAgent uses direct LLM API calls. For debate participants, "
-            "use FeishuProviderAgent or ProviderAgent instead. "
-            "See docs/architecture/agent_selection.md",
-            DeprecationWarning,
-            stacklevel=2
-        )
-
     def __init__(
         self,
         name: str,
@@ -56,8 +48,16 @@ class DebateAgent(BaseAgent):
         temperature: float = 0.7,
         system_prompt: Optional[str] = None,
         research_storage=None,
-        enable_research: bool = True
+        enable_research: bool = True,
     ):
+        # Issue deprecation warning
+        warnings.warn(
+            "DebateAgent uses direct LLM API calls. For debate participants, "
+            "use FeishuProviderAgent or ProviderAgent instead. "
+            "See docs/architecture/agent_selection.md",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         super().__init__(name, stance, role, llm_client, temperature, system_prompt)
 
         # Research capability
@@ -69,9 +69,7 @@ class DebateAgent(BaseAgent):
             self.system_prompt = get_system_prompt(stance)
 
     def generate_response(
-        self,
-        state: DebateState,
-        memory_context: Optional[str] = None
+        self, state: DebateState, memory_context: Optional[str] = None
     ) -> Tuple[str, List[Resource]]:
         """Generate response
 
@@ -109,35 +107,29 @@ class DebateAgent(BaseAgent):
                 topic=topic,
                 description=description,
                 stance=self._get_stance_description(),
-                role=self.role
+                role=self.role,
             )
         elif stage.value in ["rebuttal", "counter"]:
             prompt = get_prompt_template("rebuttal").format(
                 topic=topic,
                 opponent_statement=opponent_statement,
                 stance=self._get_stance_description(),
-                history=history
+                history=history,
             )
         elif stage.value == "additional":
             prompt = get_prompt_template("additional").format(
-                topic=topic,
-                stance=self._get_stance_description(),
-                history=history
+                topic=topic, stance=self._get_stance_description(), history=history
             )
         elif stage.value == "closing":
             prompt = get_prompt_template("closing").format(
-                topic=topic,
-                stance=self._get_stance_description(),
-                history=history
+                topic=topic, stance=self._get_stance_description(), history=history
             )
         else:
             prompt = f"Please share your opinion on the topic '{topic}'."
 
         # Generate response
         response = self.llm_client.generate(
-            prompt=prompt,
-            system_prompt=self.system_prompt,
-            temperature=self.temperature
+            prompt=prompt, system_prompt=self.system_prompt, temperature=self.temperature
         )
 
         # Extract resources from response
@@ -147,11 +139,7 @@ class DebateAgent(BaseAgent):
 
     def _get_stance_description(self) -> str:
         """Get stance description"""
-        descriptions = {
-            "support": "Support",
-            "oppose": "Oppose",
-            "neutral": "Neutral"
-        }
+        descriptions = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}
         return descriptions.get(self.stance, self.stance)
 
     def _get_opponent_statement(self, state: DebateState) -> str:
@@ -181,8 +169,7 @@ class DebateAgent(BaseAgent):
 
         try:
             from agents_debate.utils.research import (
-                ResearchReport, ResearchFinding, Evidence,
-                ResearchStage, EvidenceType
+                ResearchReport,
             )
 
             # Generate research prompt
@@ -211,7 +198,7 @@ Format your response as:
             research_response = self.llm_client.generate(
                 prompt=research_prompt,
                 system_prompt="You are a research analyst. Provide structured research findings.",
-                temperature=0.5
+                temperature=0.5,
             )
 
             # Parse response and create ResearchReport
@@ -220,7 +207,7 @@ Format your response as:
                 researcher=self.name,
                 stance=self.stance,
                 debate_round=state.get("current_round", 1),
-                raw_notes=research_response
+                raw_notes=research_response,
             )
 
             # Simple parsing of research response
@@ -234,7 +221,9 @@ Format your response as:
 
             # Extract conclusion
             if "**Conclusion:**" in research_response:
-                report.preliminary_conclusion = research_response.split("**Conclusion:**")[-1].strip()
+                report.preliminary_conclusion = research_response.split("**Conclusion:**")[
+                    -1
+                ].strip()
 
             # Store report
             self.research_storage.store_report(report)
@@ -254,13 +243,13 @@ Format your response as:
         Returns:
             List of ResearchFinding
         """
-        from agents_debate.utils.research import ResearchFinding, Evidence, EvidenceType
+        from agents_debate.utils.research import Evidence, EvidenceType, ResearchFinding
 
         findings = []
 
         try:
             # Simple parsing - look for "Finding X:" pattern
-            lines = response.split('\n')
+            lines = response.split("\n")
             current_finding = None
 
             for line in lines:
@@ -277,12 +266,14 @@ Format your response as:
 
                 elif line.startswith("*Evidence:*") and current_finding:
                     evidence_content = line.replace("*Evidence:*", "").strip()
-                    current_finding.evidence.append(Evidence(
-                        type=EvidenceType.FACTUAL,
-                        content=evidence_content,
-                        source="Research Analysis",
-                        reliability=0.7
-                    ))
+                    current_finding.evidence.append(
+                        Evidence(
+                            type=EvidenceType.FACTUAL,
+                            content=evidence_content,
+                            source="Research Analysis",
+                            reliability=0.7,
+                        )
+                    )
 
                 elif line.startswith("*Confidence:*") and current_finding:
                     conf_str = line.replace("*Confidence:*", "").strip().rstrip("%")
@@ -318,19 +309,24 @@ Format your response as:
                 ref_marker = "**References**"
                 parts = response.split(ref_marker)
                 if len(parts) > 1:
-                    resource_section = parts[1].split("**Conclusion**")[0] if "**Conclusion**" in parts[1] else parts[1]
+                    resource_section = (
+                        parts[1].split("**Conclusion**")[0]
+                        if "**Conclusion**" in parts[1]
+                        else parts[1]
+                    )
 
                     # Try to parse numbered or bulleted resource entries
                     import re
+
                     # Pattern for numbered entries or bullet points
-                    entries = re.split(r'\n\s*(?:\d+\.|[-*])\s*', resource_section)
+                    entries = re.split(r"\n\s*(?:\d+\.|[-*])\s*", resource_section)
 
                     for entry in entries[1:]:  # Skip first empty entry
                         if len(entry.strip()) > 10:  # Minimum meaningful content
                             try:
                                 resource = parse_resource_block(entry)
                                 resources.append(resource)
-                            except Exception as e:
+                            except Exception:
                                 # If structured parsing fails, try regex extraction
                                 resources.extend(extract_resources_from_text(entry))
 
@@ -341,12 +337,9 @@ Format your response as:
             # Method 3: Look for common citation patterns not caught above
             # Pattern: [Author, Year, Journal]
             import re
-            bracket_pattern = r'\[([^\]]+,\s*\d{4}[^\]]*)\]'
-            for match in re.finditer(bracket_pattern, response):
-                citation = match.group(1)
-                # This is a citation but without full details - create a minimal resource
-                # More sophisticated parsing could be added here
-                pass  # Silently skip incomplete citations
+
+            # Pattern [Author, Year, ...] without full details is silently skipped;
+            # more sophisticated incomplete-citation parsing could be added here.
 
         except Exception as e:
             print(f"Warning: Resource extraction failed for {self.name}: {e}")
@@ -355,7 +348,9 @@ Format your response as:
 
         return resources
 
-    def generate_response_legacy(self, state: DebateState, memory_context: Optional[str] = None) -> str:
+    def generate_response_legacy(
+        self, state: DebateState, memory_context: Optional[str] = None
+    ) -> str:
         """Generate response (legacy method for backward compatibility)
 
         Args:

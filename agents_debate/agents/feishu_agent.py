@@ -4,14 +4,14 @@ Integrates debate agents with Feishu group chat functionality.
 """
 
 import time
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 from agents_debate.agents.base import BaseAgent
 from agents_debate.core.state import DebateState
 
 
 class InterruptException(Exception):
     """Exception raised when agent's speech should be interrupted due to @mention"""
-    pass
 
 
 class FeishuAgent(BaseAgent):
@@ -28,7 +28,7 @@ class FeishuAgent(BaseAgent):
         chat_id: str,
         stance: str = "neutral",
         role: str = "Feishu Bot",
-        **kwargs
+        **kwargs,
     ):
         """Initialize Feishu Agent
 
@@ -43,11 +43,7 @@ class FeishuAgent(BaseAgent):
         # Initialize with minimal base agent properties
         # Feishu agents don't need LLM client directly
         super().__init__(
-            name=name,
-            stance=stance,
-            role=role,
-            llm_client=None,  # No direct LLM client
-            **kwargs
+            name=name, stance=stance, role=role, llm_client=None, **kwargs  # No direct LLM client
         )
 
         self.feishu = feishu_provider
@@ -76,18 +72,16 @@ class FeishuAgent(BaseAgent):
 
         # Send to Feishu group
         try:
-            self.feishu.send_message(
-                chat_id=self.chat_id,
-                content=response,
-                msg_type="text"
-            )
+            self.feishu.send_message(chat_id=self.chat_id, content=response, msg_type="text")
             self.last_message = response
         except Exception as e:
             print(f"Warning: Failed to send to Feishu: {e}")
 
         return response
 
-    def _generate_simple_response(self, state: DebateState, memory_context: Optional[str] = None) -> str:
+    def _generate_simple_response(
+        self, state: DebateState, memory_context: Optional[str] = None
+    ) -> str:
         """Generate a simple response without LLM
 
         Args:
@@ -142,11 +136,7 @@ class FeishuAgent(BaseAgent):
             True if successful
         """
         try:
-            self.feishu.send_message(
-                chat_id=self.chat_id,
-                content=content,
-                msg_type="text"
-            )
+            self.feishu.send_message(chat_id=self.chat_id, content=content, msg_type="text")
             return True
         except Exception as e:
             print(f"Failed to send to Feishu: {e}")
@@ -169,7 +159,7 @@ class FeishuDebateAgent(FeishuAgent):
         role: str = "Feishu Debate Agent",
         temperature: float = 0.7,
         system_prompt: Optional[str] = None,
-        post_speech_delay: float = 3.0
+        post_speech_delay: float = 3.0,
     ):
         """Initialize Feishu Debate Agent
 
@@ -199,6 +189,7 @@ class FeishuDebateAgent(FeishuAgent):
         # Use default system prompt if not provided
         if not self.system_prompt:
             from agents_debate.prompts import get_system_prompt
+
             self.system_prompt = get_system_prompt(stance)
 
     def generate_response(self, state: DebateState, memory_context: Optional[str] = None) -> str:
@@ -221,20 +212,21 @@ class FeishuDebateAgent(FeishuAgent):
             role=self.role,
             llm_client=self.llm_client,
             temperature=self.temperature,
-            system_prompt=self.system_prompt
+            system_prompt=self.system_prompt,
         )
 
         # Generate response using DebateAgent logic
         # DebateAgent now returns tuple (response, resources)
         result = temp_agent.generate_response(state, memory_context)
         if isinstance(result, tuple):
-            response, resources = result
+            response, _resources = result
         else:
-            response, resources = result, []
+            response, _resources = result, []
 
         # CRITICAL: Check for @mentions BEFORE sending to Feishu
         # This ensures user interrupts are caught immediately before this agent speaks
         from agents_debate.core.message_gateway import get_message_gateway
+
         gateway = get_message_gateway()
         if gateway:
             # Check if anyone else was @mentioned (interrupt for them)
@@ -257,11 +249,7 @@ class FeishuDebateAgent(FeishuAgent):
         # Send to Feishu group
         try:
             print(f"[{self.name}] 📤 Sending to Feishu group...")
-            self.feishu.send_message(
-                chat_id=self.chat_id,
-                content=response,
-                msg_type="text"
-            )
+            self.feishu.send_message(chat_id=self.chat_id, content=response, msg_type="text")
             print(f"[{self.name}] ✅ Sent to Feishu successfully")
             self.last_message = response
 

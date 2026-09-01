@@ -4,8 +4,7 @@ This script validates your Feishu app configuration and permissions.
 """
 
 import os
-import sys
-import json
+
 import requests
 from dotenv import load_dotenv
 
@@ -15,10 +14,7 @@ load_dotenv()
 def check_access_token(app_id, app_secret):
     """Check if we can get an access token"""
     token_url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-    payload = {
-        "app_id": app_id,
-        "app_secret": app_secret
-    }
+    payload = {"app_id": app_id, "app_secret": app_secret}
 
     response = requests.post(token_url, json=payload)
     data = response.json()
@@ -38,15 +34,8 @@ def check_permissions(access_token, app_id, chat_id=None):
 
     # Try to get message history
     msg_url = "https://open.feishu.cn/open-apis/im/v1/messages"
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json"
-    }
-    params = {
-        "container_id_type": "chat",
-        "container_id": chat_id,
-        "page_size": 1
-    }
+    headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+    params = {"container_id_type": "chat", "container_id": chat_id, "page_size": 1}
 
     response = requests.get(msg_url, headers=headers, params=params)
     data = response.json()

@@ -1,26 +1,33 @@
 """Core data structures and configuration"""
 
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.state import (
-    DebateState, DebateMessage, DebateStage, AgentStance,
-    ResourceType, Resource,
-    parse_resource_block, extract_resources_from_text,
-    format_resource_citation, validate_doi, validate_url
+    AgentStance,
+    DebateMessage,
+    DebateStage,
+    DebateState,
+    Resource,
+    ResourceType,
+    extract_resources_from_text,
+    format_resource_citation,
+    parse_resource_block,
+    validate_doi,
+    validate_url,
 )
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
 __all__ = [
-    "DebateState",
-    "DebateMessage",
-    "DebateStage",
+    "AgentConfig",
     "AgentStance",
     "DebateConfig",
-    "AgentConfig",
-    "TerminationConfig",
-    "ResourceType",
+    "DebateMessage",
+    "DebateStage",
+    "DebateState",
     "Resource",
-    "parse_resource_block",
+    "ResourceType",
+    "TerminationConfig",
     "extract_resources_from_text",
     "format_resource_citation",
+    "parse_resource_block",
     "validate_doi",
     "validate_url",
 ]

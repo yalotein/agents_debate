@@ -4,8 +4,8 @@ Provides interface for human intervention and external commands.
 """
 
 import threading
-from typing import Optional, Dict, Any, Callable
 from datetime import datetime
+from typing import Any, Callable, Dict, Optional
 
 
 class MessageGateway:
@@ -27,15 +27,16 @@ class MessageGateway:
         self.stop_requested = False
         self.current_speaker = None  # Track current speaker for @trigger
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
+        # Pause is a threading.Event: set = running, cleared = paused.
+        # Debate nodes block on it between speeches; stop also releases it.
+        self.pause_event = threading.Event()
+        self.pause_event.set()
         self._lock = threading.Lock()
-        self._callbacks: Dict[str, list] = {
-            "interrupt": [],
-            "pause": [],
-            "stop": [],
-            "message": []
-        }
+        self._callbacks: Dict[str, list] = {"interrupt": [], "pause": [], "stop": [], "message": []}
 
-    def request_interrupt(self, message: str, source: str = "unknown", target_agent: str = None) -> bool:
+    def request_interrupt(
+        self, message: str, source: str = "unknown", target_agent: str = None
+    ) -> bool:
         """Request debate interrupt with message
 
         Args:
@@ -51,8 +52,12 @@ class MessageGateway:
             self.interrupt_message = message
             self.interrupt_source = source
             self.interrupt_target = target_agent  # Store target agent
-            print(f"[MessageGateway] request_interrupt: message='{message[:50]}', source={source}, target={target_agent}, ID={id(self)}")
-            self._trigger_callbacks("interrupt", {"message": message, "source": source, "target_agent": target_agent})
+            print(
+                f"[MessageGateway] request_interrupt: message='{message[:50]}', source={source}, target={target_agent}, ID={id(self)}"
+            )
+            self._trigger_callbacks(
+                "interrupt", {"message": message, "source": source, "target_agent": target_agent}
+            )
             return True
 
     def set_current_speaker(self, speaker_name: str):
@@ -64,7 +69,9 @@ class MessageGateway:
         with self._lock:
             self.current_speaker = speaker_name
 
-    def queue_message_for_agent(self, agent_name: str, message_data: Dict[str, Any], max_queue_size: int = 50):
+    def queue_message_for_agent(
+        self, agent_name: str, message_data: Dict[str, Any], max_queue_size: int = 50
+    ):
         """Queue message for a specific agent with size limit
 
         Args:
@@ -87,7 +94,9 @@ class MessageGateway:
                 message_data["queued_at"] = datetime.utcnow().isoformat()
 
             self.pending_messages[agent_name].append(message_data)
-            print(f"Queued message for agent: {agent_name} (queue size: {len(self.pending_messages[agent_name])})")
+            print(
+                f"Queued message for agent: {agent_name} (queue size: {len(self.pending_messages[agent_name])})"
+            )
 
     def get_pending_messages(self, agent_name: str, max_age_seconds: int = 3600) -> list:
         """Get pending messages for an agent with timeout filtering
@@ -116,7 +125,7 @@ class MessageGateway:
                             valid_messages.append(msg)
                         else:
                             print(f"Dropping expired message for {agent_name} (age: {age:.0f}s)")
-                    except Exception as e:
+                    except Exception:
                         # If we can't parse time, keep the message
                         valid_messages.append(msg)
                 else:
@@ -158,6 +167,8 @@ class MessageGateway:
         """
         with self._lock:
             self.stop_requested = True
+            # Release a paused debate so the stop can be observed
+            self.pause_event.set()
             self._trigger_callbacks("stop", {})
             return True
 
@@ -174,7 +185,7 @@ class MessageGateway:
                     "message": self.interrupt_message,
                     "source": self.interrupt_source,
                     "target_agent": self.interrupt_target,
-                    "timestamp": datetime.utcnow().isoformat()
+                    "timestamp": datetime.utcnow().isoformat(),
                 }
             return None
 
@@ -199,7 +210,7 @@ class MessageGateway:
                     "message": self.interrupt_message,
                     "source": self.interrupt_source,
                     "target_agent": self.interrupt_target,  # Include target agent
-                    "timestamp": datetime.utcnow().isoformat()
+                    "timestamp": datetime.utcnow().isoformat(),
                 }
                 self.interrupt_requested = False
                 self.interrupt_message = None
@@ -219,6 +230,24 @@ class MessageGateway:
                 self.pause_requested = False
                 return True
             return False
+
+    def wait_if_paused(self, poll_seconds: float = 0.5) -> bool:
+        """Block while paused, until resumed or stopped.
+
+        Debate nodes call this between speeches so a GUI pause actually
+        holds the debate instead of being silently ignored.
+
+        Args:
+            poll_seconds: How often to re-check the stop flag while paused
+
+        Returns:
+            True if the debate should stop (stop requested while paused),
+            False if debate should continue (resumed)
+        """
+        while not self.pause_event.wait(timeout=poll_seconds):
+            if self.check_stop():
+                return True
+        return False
 
     def check_stop(self) -> bool:
         """Check if stop is requested
@@ -258,6 +287,7 @@ class MessageGateway:
             self.stop_requested = False
             self.current_speaker = None
             self.pending_messages.clear()
+            self.pause_event.set()  # New debate starts unpaused
 
     def get_status(self) -> Dict[str, Any]:
         """Get current gateway status
@@ -272,7 +302,8 @@ class MessageGateway:
                 "stop_requested": self.stop_requested,
                 "current_speaker": self.current_speaker,
                 "has_pending_message": self.interrupt_requested,
-                "pending_messages_count": sum(len(msgs) for msgs in self.pending_messages.values())
+                "pending_messages_count": sum(len(msgs) for msgs in self.pending_messages.values()),
+                "paused": not self.pause_event.is_set(),
             }
 
 

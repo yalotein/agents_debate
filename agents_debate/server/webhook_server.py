@@ -3,26 +3,26 @@
 Provides HTTP endpoints for Feishu webhooks and debate control.
 """
 
-import json
 import os
-from typing import Dict, Any, Optional
 from datetime import datetime
+from typing import Any, Dict, Optional
 
 try:
-    from fastapi import FastAPI, Request, HTTPException, BackgroundTasks
-    from fastapi.responses import JSONResponse
-    from pydantic import BaseModel
     import uvicorn
+    from fastapi import FastAPI, HTTPException, Request
+    from pydantic import BaseModel
+
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
 
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.core.message_gateway import get_message_gateway
+from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 
 
 class FeishuWebhookEvent(BaseModel):
     """Feishu webhook event model"""
+
     token: Optional[str] = None
     challenge: Optional[str] = None
     type: Optional[str] = None
@@ -32,7 +32,7 @@ class FeishuWebhookEvent(BaseModel):
 def create_app(
     bot_manager: Optional[MultiFeishuBotManager] = None,
     verification_tokens: Optional[Dict[str, str]] = None,
-    bot_name_mapping: Optional[Dict[str, str]] = None
+    bot_name_mapping: Optional[Dict[str, str]] = None,
 ) -> "FastAPI":
     """Create FastAPI application for Feishu webhooks
 
@@ -59,7 +59,7 @@ def create_app(
         return {
             "service": "agents_debate webhook server",
             "status": "running",
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }
 
     @app.get("/health")
@@ -85,7 +85,9 @@ def create_app(
 
         # Verify token if configured
         if event.token:
-            expected_token = app.verification_tokens.get(bot_id, os.getenv(f"FEISHU_VERIFICATION_TOKEN_{bot_id}"))
+            expected_token = app.verification_tokens.get(
+                bot_id, os.getenv(f"FEISHU_VERIFICATION_TOKEN_{bot_id}")
+            )
             if expected_token and event.token != expected_token:
                 raise HTTPException(status_code=401, detail="Invalid token")
 
@@ -111,25 +113,25 @@ def create_app(
 
                     # Ignore messages from bots (they shouldn't trigger interrupts)
                     if sender_type == "app":
-                        print(f"[@mention] Ignoring message from bot/app")
+                        print("[@mention] Ignoring message from bot/app")
                         return {"code": 0, "msg": "success"}
 
                     if content.startswith("/"):
                         # Handle command
                         from agents_debate.commands import handle_command
+
                         handle_command(content)
 
                         # Optionally send response back
                         bot.send_message(
-                            chat_id=message_data.get("chat_id"),
-                            content="Command received"
+                            chat_id=message_data.get("chat_id"), content="Command received"
                         )
                     else:
                         # Check for @ mentions
                         gateway = get_message_gateway()
 
                         # Get current speaker if debate is running
-                        current_speaker = getattr(gateway, 'current_speaker', None)
+                        current_speaker = getattr(gateway, "current_speaker", None)
                         print(f"[@mention] Current speaker: {current_speaker}")
 
                         # Get reverse mapping (display name -> internal name)
@@ -148,45 +150,60 @@ def create_app(
                             ]
 
                             # Also convert current_speaker from internal to display for comparison
-                            current_speaker_display = app.bot_name_mapping.get(current_speaker, current_speaker) if current_speaker else None
+                            current_speaker_display = (
+                                app.bot_name_mapping.get(current_speaker, current_speaker)
+                                if current_speaker
+                                else None
+                            )
 
                             # Check if current speaker was mentioned (either by internal or display name)
                             was_mentioned = (
-                                current_speaker in mentioned_names or
-                                current_speaker in mentioned_internal_names or
-                                current_speaker_display in mentioned_names
+                                current_speaker in mentioned_names
+                                or current_speaker in mentioned_internal_names
+                                or current_speaker_display in mentioned_names
                             )
 
                             if current_speaker and was_mentioned:
-                                print(f"[@mention] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting")
+                                print(
+                                    f"[@mention] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting"
+                                )
                                 gateway.request_interrupt(
                                     message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
                                     source="at_trigger",
-                                    target_agent=current_speaker  # Pass target agent
+                                    target_agent=current_speaker,  # Pass target agent
                                 )
                             else:
                                 # Someone else was mentioned, queue the message for them
                                 # Use internal name if found in mapping
-                                target_agent = mentioned_internal_names[0] if mentioned_internal_names else mentioned_names[0]
+                                target_agent = (
+                                    mentioned_internal_names[0]
+                                    if mentioned_internal_names
+                                    else mentioned_names[0]
+                                )
                                 target_display = mentioned_names[0]
 
-                                print(f"[@mention] Queuing message for {target_agent} (display: {target_display})")
+                                print(
+                                    f"[@mention] Queuing message for {target_agent} (display: {target_display})"
+                                )
                                 gateway.queue_message_for_agent(target_agent, message_data)
 
                                 # Also interrupt to let the mentioned agent speak
-                                print(f"[@mention] Requesting interrupt for @{target_display} -> {target_agent}")
+                                print(
+                                    f"[@mention] Requesting interrupt for @{target_display} -> {target_agent}"
+                                )
                                 gateway.request_interrupt(
                                     message=f"@{target_display} 被艾特，轮到他们发言",
                                     source="at_trigger",
-                                    target_agent=target_agent  # Pass target agent
+                                    target_agent=target_agent,  # Pass target agent
                                 )
                         else:
                             # Regular message without @ - standard interrupt
-                            print(f"[@mention] Regular message, requesting interrupt")
+                            print("[@mention] Regular message, requesting interrupt")
                             gateway.request_interrupt(content)
 
             except Exception as e:
                 import traceback
+
                 print(f"Error processing message: {e}")
                 print(f"Traceback: {traceback.format_exc()}")
                 # Don't raise - ensure Feishu gets success response
@@ -233,7 +250,7 @@ def run_server(
     port: int = 8080,
     bot_manager: Optional[MultiFeishuBotManager] = None,
     verification_tokens: Optional[Dict[str, str]] = None,
-    bot_name_mapping: Optional[Dict[str, str]] = None
+    bot_name_mapping: Optional[Dict[str, str]] = None,
 ):
     """Run webhook server
 
@@ -268,5 +285,5 @@ if __name__ == "__main__":
     run_server(
         host="0.0.0.0",
         port=int(os.getenv("WEBHOOK_PORT", "8080")),
-        verification_tokens=verification_tokens
+        verification_tokens=verification_tokens,
     )

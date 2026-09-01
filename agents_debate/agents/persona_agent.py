@@ -3,15 +3,18 @@
 AI participant driven by persona rather than stance.
 """
 
-from typing import Optional, Tuple, List
+from typing import List, Optional, Tuple
+
 from agents_debate.agents.base import BaseAgent
 from agents_debate.core.state import (
-    DebateState, get_debate_history, Resource,
-    extract_resources_from_text
+    DebateState,
+    Resource,
+    extract_resources_from_text,
+    get_debate_history,
 )
 from agents_debate.prompts.persona_prompts import (
     get_persona_system_prompt,
-    get_speaking_prompt
+    get_speaking_prompt,
 )
 
 
@@ -30,7 +33,7 @@ class PersonaAgent(BaseAgent):
         system_prompt: Optional[str] = None,
         background: Optional[str] = None,
         values: Optional[str] = None,
-        perspective: Optional[str] = None
+        perspective: Optional[str] = None,
     ):
         """Initialize persona agent
 
@@ -63,7 +66,7 @@ class PersonaAgent(BaseAgent):
             role=full_persona,  # Use role to store persona
             llm_client=llm_client,
             temperature=temperature,
-            system_prompt=system_prompt
+            system_prompt=system_prompt,
         )
 
         # Store original persona information
@@ -78,9 +81,7 @@ class PersonaAgent(BaseAgent):
             self.system_prompt = get_persona_system_prompt(full_persona)
 
     def generate_response(
-        self,
-        state: DebateState,
-        memory_context: Optional[str] = None
+        self, state: DebateState, memory_context: Optional[str] = None
     ) -> Tuple[str, List[Resource]]:
         """Generate response - based on persona rather than stance
 
@@ -103,14 +104,12 @@ class PersonaAgent(BaseAgent):
             history=history,
             round=current_round,
             speak_count=speak_count,
-            description=description
+            description=description,
         )
 
         # Generate response
         response = self.llm_client.generate(
-            prompt=prompt,
-            system_prompt=self.system_prompt,
-            temperature=self.temperature
+            prompt=prompt, system_prompt=self.system_prompt, temperature=self.temperature
         )
 
         # Extract resources
@@ -132,5 +131,5 @@ class PersonaAgent(BaseAgent):
             "perspective": self.perspective,
             "full_persona": self.full_persona,
             "temperature": self.temperature,
-            "is_human": False
+            "is_human": False,
         }

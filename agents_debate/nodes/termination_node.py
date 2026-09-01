@@ -1,10 +1,13 @@
 """Termination Node - Handle debate termination logic"""
 
-from typing import Dict, Any
-from langgraph.types import Command
-from langgraph.graph import END
+from typing import Any, Dict
 
-from agents_debate.core.state import DebateState, MessageRole, create_message
+from agents_debate.core.state import (
+    DebateStage,
+    DebateState,
+    MessageRole,
+    create_message,
+)
 from agents_debate.utils.display import print_info
 
 
@@ -26,11 +29,11 @@ class TerminationNode:
             agent_name="System",
             content=f"Debate has been terminated. Reason: {reason}",
             state=state,
-            role=MessageRole.SYSTEM
+            role=MessageRole.SYSTEM,
         )
 
         # Update state
         return {
             "messages": state["messages"] + [system_message],
-            "current_stage": DebateStage.CONCLUDED
+            "current_stage": DebateStage.CONCLUDED,
         }

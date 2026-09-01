@@ -6,9 +6,9 @@ Provides functions to export debate results to various formats (JSON, etc.)
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
-from agents_debate.core.state import DebateState, MessageRole, Resource
+from agents_debate.core.state import DebateState
 
 
 def _format_resources_for_export(resources: list) -> list:
@@ -22,18 +22,20 @@ def _format_resources_for_export(resources: list) -> list:
     """
     formatted = []
     for r in resources:
-        formatted.append({
-            "type": r.get("type"),
-            "title": r.get("title"),
-            "authors": r.get("authors"),
-            "year": r.get("year"),
-            "journal": r.get("journal"),
-            "url": r.get("url"),
-            "doi": r.get("doi"),
-            "relevance": r.get("relevance"),
-            "verified": r.get("verified", False),
-            "confidence": r.get("confidence")
-        })
+        formatted.append(
+            {
+                "type": r.get("type"),
+                "title": r.get("title"),
+                "authors": r.get("authors"),
+                "year": r.get("year"),
+                "journal": r.get("journal"),
+                "url": r.get("url"),
+                "doi": r.get("doi"),
+                "relevance": r.get("relevance"),
+                "verified": r.get("verified", False),
+                "confidence": r.get("confidence"),
+            }
+        )
     return formatted
 
 
@@ -68,11 +70,7 @@ def _collect_all_resources(state: DebateState) -> dict:
                 resource_agents[key].add(agent_name)
 
     # Format output with agent attribution
-    output = {
-        "total_count": len(seen_resources),
-        "by_type": {},
-        "all_resources": []
-    }
+    output = {"total_count": len(seen_resources), "by_type": {}, "all_resources": []}
 
     for resource_type, resources in resources_by_type.items():
         type_resources = []
@@ -93,9 +91,7 @@ class DebateExporter:
 
     @staticmethod
     def export_to_json(
-        state: DebateState,
-        output_path: Optional[str] = None,
-        pretty: bool = True
+        state: DebateState, output_path: Optional[str] = None, pretty: bool = True
     ) -> str:
         """Export debate record to JSON
 
@@ -125,25 +121,29 @@ class DebateExporter:
                 "total_rounds": state["current_round"],
                 "total_messages": len(state["messages"]),
                 "final_stage": state["current_stage"].value,
-                "shuffle_enabled": state["config"].get("shuffle_speakers", False)
+                "shuffle_enabled": state["config"].get("shuffle_speakers", False),
             },
             "agents": [],
             "messages": [],
             "resources": _collect_all_resources(state),  # All unique resources
             "conclusion": None,
-            "termination": {}
+            "termination": {},
         }
 
         # Agent information
         for name, info in state["agents"].items():
-            export_data["agents"].append({
-                "name": name,
-                "stance": info["stance"].value if hasattr(info["stance"], "value") else info["stance"],
-                "role": info["role"],
-                "speak_count": info["speaks_count"],
-                "is_active": info["is_active"],
-                "last_speak_time": info.get("last_speak_time")
-            })
+            export_data["agents"].append(
+                {
+                    "name": name,
+                    "stance": (
+                        info["stance"].value if hasattr(info["stance"], "value") else info["stance"]
+                    ),
+                    "role": info["role"],
+                    "speak_count": info["speaks_count"],
+                    "is_active": info["is_active"],
+                    "last_speak_time": info.get("last_speak_time"),
+                }
+            )
 
         # Message history
         for msg in state["messages"]:
@@ -155,8 +155,10 @@ class DebateExporter:
                 "content": msg["content"],
                 "timestamp": msg["timestamp"],
                 "round": msg.get("round_number"),
-                "stage": msg["stage"].value if hasattr(msg["stage"], "value") else str(msg["stage"]),
-                "resources": _format_resources_for_export(msg.get("resources", []))
+                "stage": (
+                    msg["stage"].value if hasattr(msg["stage"], "value") else str(msg["stage"])
+                ),
+                "resources": _format_resources_for_export(msg.get("resources", [])),
             }
             export_data["messages"].append(message_dict)
 
@@ -165,7 +167,7 @@ class DebateExporter:
             if msg.get("agent_name") == "Judge":
                 export_data["conclusion"] = {
                     "content": msg["content"],
-                    "timestamp": msg["timestamp"]
+                    "timestamp": msg["timestamp"],
                 }
                 break
 
@@ -175,11 +177,11 @@ class DebateExporter:
             "should_terminate": termination.get("should_terminate", True),
             "reason": termination.get("reason", ""),
             "consensus_level": termination.get("consensus_level", 0.0),
-            "convergence_score": termination.get("convergence_score", 0.0)
+            "convergence_score": termination.get("convergence_score", 0.0),
         }
 
         # Write to file
-        with open(output_path, 'w', encoding='utf-8') as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             if pretty:
                 json.dump(export_data, f, ensure_ascii=False, indent=2)
             else:
@@ -204,20 +206,20 @@ class DebateExporter:
             "agents": [
                 {
                     "name": name,
-                    "stance": info["stance"].value if hasattr(info["stance"], "value") else info["stance"],
-                    "speak_count": info["speaks_count"]
+                    "stance": (
+                        info["stance"].value if hasattr(info["stance"], "value") else info["stance"]
+                    ),
+                    "speak_count": info["speaks_count"],
                 }
                 for name, info in state["agents"].items()
             ],
             "termination_reason": state.get("termination_status", {}).get("reason", ""),
-            "consensus_level": state.get("termination_status", {}).get("consensus_level", 0.0)
+            "consensus_level": state.get("termination_status", {}).get("consensus_level", 0.0),
         }
 
     @staticmethod
     def export_messages_only(
-        state: DebateState,
-        output_path: Optional[str] = None,
-        include_metadata: bool = True
+        state: DebateState, output_path: Optional[str] = None, include_metadata: bool = True
     ) -> str:
         """Export message content only (for text analysis, etc.)
 
@@ -240,19 +242,25 @@ class DebateExporter:
             message_data = {
                 "agent": msg["agent_name"],
                 "content": msg["content"],
-                "timestamp": msg["timestamp"]
+                "timestamp": msg["timestamp"],
             }
 
             if include_metadata:
-                message_data.update({
-                    "round": msg.get("round_number"),
-                    "stage": msg["stage"].value if hasattr(msg["stage"], "value") else str(msg["stage"]),
-                    "stance": msg.get("agent_stance")
-                })
+                message_data.update(
+                    {
+                        "round": msg.get("round_number"),
+                        "stage": (
+                            msg["stage"].value
+                            if hasattr(msg["stage"], "value")
+                            else str(msg["stage"])
+                        ),
+                        "stance": msg.get("agent_stance"),
+                    }
+                )
 
             messages.append(message_data)
 
-        with open(output_path, 'w', encoding='utf-8') as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             json.dump(messages, f, ensure_ascii=False, indent=2)
 
         return output_path

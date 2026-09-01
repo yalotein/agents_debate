@@ -1,14 +1,21 @@
 """Moderator Node - Control Debate Flow"""
 
 from datetime import datetime
-from typing import Literal, Dict, Any, List, Optional
-from langgraph.types import Command
-from langgraph.graph import END, StateGraph
+from typing import Any, Dict, List, Optional
 
-from agents_debate.core.state import DebateState, DebateStage, MessageRole, create_message
-from agents_debate.utils.llm import LLMClient
-from agents_debate.prompts import TERMINATION_CHECK_PROMPT as TERMINATION_CHECK_PROMPT_TEMPLATE
+from langgraph.types import Command
+
+from agents_debate.core.state import (
+    DebateStage,
+    DebateState,
+    MessageRole,
+    create_message,
+)
+from agents_debate.prompts import (
+    TERMINATION_CHECK_PROMPT as TERMINATION_CHECK_PROMPT_TEMPLATE,
+)
 from agents_debate.utils.display import print_info
+from agents_debate.utils.llm import LLMClient
 
 
 class ModeratorNode:
@@ -30,6 +37,7 @@ class ModeratorNode:
 
         # Import message_gateway for checking pending messages
         from agents_debate.core.message_gateway import get_message_gateway
+
         self.message_gateway = get_message_gateway()
 
     def _send_to_feishu(self, content: str) -> None:
@@ -55,16 +63,14 @@ class ModeratorNode:
             self._current_bot_index += 1
 
             # Send message
-            bot.send_message(
-                chat_id=self.feishu_chat_id,
-                content=content,
-                msg_type="text"
-            )
+            bot.send_message(chat_id=self.feishu_chat_id, content=content, msg_type="text")
             print_info(f"[Moderator] 📤 Sent to Feishu via {bot_id}")
         except Exception as e:
             print_info(f"[Moderator] ⚠️ Failed to send to Feishu: {e}")
 
-    def _maybe_shuffle_order(self, state: DebateState) -> tuple[List[str], Optional[Dict[str, Any]]]:
+    def _maybe_shuffle_order(
+        self, state: DebateState
+    ) -> tuple[List[str], Optional[Dict[str, Any]]]:
         """Shuffle agent order if config enabled and new round started
 
         Args:
@@ -83,10 +89,9 @@ class ModeratorNode:
 
         # Check if we're at round boundary (first speaker of new round)
         # Count messages in current round
-        messages = state["messages"]
+        round_messages = state["messages"]
         speakers_this_round = set(
-            msg["agent_name"] for msg in messages
-            if msg.get("round_number") == current_round
+            msg["agent_name"] for msg in round_messages if msg.get("round_number") == current_round
         )
 
         # If anyone has spoken this round, don't shuffle
@@ -105,7 +110,7 @@ class ModeratorNode:
             random.seed(seed + current_round)
         else:
             # True random mode: use current timestamp (nanoseconds if available)
-            random.seed(time.time_ns() if hasattr(time, 'time_ns') else time.time())
+            random.seed(time.time_ns() if hasattr(time, "time_ns") else time.time())
 
         agent_order = state["agent_order"].copy()
         random.shuffle(agent_order)
@@ -114,7 +119,7 @@ class ModeratorNode:
         shuffle_record = {
             "round": current_round,
             "order": agent_order.copy(),
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }
 
         print_info(f"Round {current_round}: Speaker order shuffled to {agent_order}")
@@ -127,8 +132,6 @@ class ModeratorNode:
         """Moderator's decision logic"""
         current_stage = state["current_stage"]
         current_round = state["current_round"]
-        current_speaker = state.get("current_speaker")
-        agent_order = state["agent_order"]
         config = state["config"]
 
         # Initialization stage: start opening statements
@@ -141,13 +144,14 @@ class ModeratorNode:
             return Command(
                 update={
                     "termination_status": termination_check,
-                    "current_stage": DebateStage.CONCLUDED
+                    "current_stage": DebateStage.CONCLUDED,
                 },
-                goto="judge_node"
+                goto="judge_node",
             )
 
         # Check round limit
-        max_rounds = config.get("max_rounds", 5)
+        # max_rounds lives under termination config (e.g. config["termination"]["max_rounds"])
+        max_rounds = config.get("termination", {}).get("max_rounds", config.get("max_rounds", 5))
         if current_round >= max_rounds:
             return Command(
                 update={
@@ -155,11 +159,11 @@ class ModeratorNode:
                         "should_terminate": True,
                         "reason": f"Reached maximum rounds ({max_rounds})",
                         "consensus_level": termination_check.get("consensus_level", 0.0),
-                        "convergence_score": termination_check.get("convergence_score", 0.0)
+                        "convergence_score": termination_check.get("convergence_score", 0.0),
                     },
-                    "current_stage": DebateStage.CONCLUDED
+                    "current_stage": DebateStage.CONCLUDED,
                 },
-                goto="judge_node"
+                goto="judge_node",
             )
 
         # Decide next speaker and stage
@@ -181,8 +185,8 @@ class ModeratorNode:
 
         # Build announcement content
         announcement_lines = [
-            "🎯 === Debate Started ===",
-            f"📋 Topic: {topic}",
+            "💬 === Discussion Started ===",
+            f"📌 Topic: {topic}",
         ]
 
         if description:
@@ -192,24 +196,19 @@ class ModeratorNode:
         participants = []
         for name in agent_order:
             agent_state = state["agents"][name]
-            stance_emoji = {
-                "support": "✅",
-                "oppose": "❌",
-                "neutral": "⚪"
-            }.get(agent_state.get("stance", "neutral"), "⚪")
+            stance_emoji = {"support": "✅", "oppose": "❌", "neutral": "⚪"}.get(
+                agent_state.get("stance", "neutral"), "⚪"
+            )
             participants.append(f"{stance_emoji} {name}")
 
         announcement_lines.append(f"👥 Participants: {' | '.join(participants)}")
-        announcement_lines.append("💬 Please begin your opening statements...")
+        announcement_lines.append("💬 Let's start - please share your first thoughts.")
 
         announcement = "\n".join(announcement_lines)
 
         # Create moderator message
         moderator_message = create_message(
-            agent_name="Moderator",
-            content=announcement,
-            state=state,
-            role=MessageRole.MODERATOR
+            agent_name="Moderator", content=announcement, state=state, role=MessageRole.MODERATOR
         )
 
         # Send to Feishu if configured
@@ -220,9 +219,9 @@ class ModeratorNode:
                 "current_stage": DebateStage.OPENING,
                 "current_round": 1,
                 "current_speaker": first_speaker,
-                "messages": state["messages"] + [moderator_message]
+                "messages": state["messages"] + [moderator_message],
             },
-            goto=f"agent_{first_speaker}"
+            goto=f"agent_{first_speaker}",
         )
 
     def _select_next_speaker(self, state: DebateState) -> Command:
@@ -234,7 +233,6 @@ class ModeratorNode:
         # Apply shuffle if enabled and at round boundary
         agent_order, shuffle_update = self._maybe_shuffle_order(state)
         agents = state["agents"]
-        messages = state["messages"]
 
         # PRIORITY: Check if any agent has pending @mention messages
         priority_speaker = self._get_priority_speaker(agent_order, agents)
@@ -243,10 +241,7 @@ class ModeratorNode:
             update = {"current_speaker": priority_speaker}
             if shuffle_update:
                 update.update(shuffle_update)
-            return Command(
-                update=update,
-                goto=f"agent_{priority_speaker}"
-            )
+            return Command(update=update, goto=f"agent_{priority_speaker}")
 
         # Find current speaker's position in order
         try:
@@ -274,21 +269,18 @@ class ModeratorNode:
                     "should_terminate": True,
                     "reason": "All speakers have been muted",
                     "consensus_level": 0.0,
-                    "convergence_score": 0.0
+                    "convergence_score": 0.0,
                 },
-                "current_stage": DebateStage.CONCLUDED
+                "current_stage": DebateStage.CONCLUDED,
             }
             if shuffle_update:
                 update.update(shuffle_update)
-            return Command(
-                update=update,
-                goto="judge_node"
-            )
+            return Command(update=update, goto="judge_node")
 
         # Check if everyone has spoken (advance to next round or stage)
+        recent_messages = state["messages"][-len(agent_order) :]
         speakers_this_round = set(
-            msg["agent_name"] for msg in messages[-len(agent_order):]
-            if msg["role"] == MessageRole.AGENT
+            msg["agent_name"] for msg in recent_messages if msg["role"] == MessageRole.AGENT
         )
 
         if len(speakers_this_round) >= len(agent_order):
@@ -297,23 +289,17 @@ class ModeratorNode:
             update = {
                 "current_stage": new_stage["stage"],
                 "current_round": new_stage["round"],
-                "current_speaker": next_speaker
+                "current_speaker": next_speaker,
             }
             if shuffle_update:
                 update.update(shuffle_update)
-            return Command(
-                update=update,
-                goto=f"agent_{next_speaker}"
-            )
+            return Command(update=update, goto=f"agent_{next_speaker}")
 
         # Normal pass to next speaker
         update = {"current_speaker": next_speaker}
         if shuffle_update:
             update.update(shuffle_update)
-        return Command(
-            update=update,
-            goto=f"agent_{next_speaker}"
-        )
+        return Command(update=update, goto=f"agent_{next_speaker}")
 
     def _get_priority_speaker(self, agent_order: list, agents: dict) -> str:
         """Get speaker with pending @mention messages (priority)
@@ -341,27 +327,25 @@ class ModeratorNode:
 
         return None
 
-    def _advance_stage(self, current_stage: DebateStage, current_round: int,
-                       state: Dict[str, Any]) -> Dict[str, Any]:
+    def _advance_stage(
+        self, current_stage: DebateStage, current_round: int, state: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Advance to next stage"""
         stage_transitions = {
             DebateStage.OPENING: DebateStage.REBUTTAL,
             DebateStage.REBUTTAL: DebateStage.COUNTER,
             DebateStage.COUNTER: DebateStage.ADDITIONAL,
             DebateStage.ADDITIONAL: DebateStage.CLOSING,
-            DebateStage.CLOSING: DebateStage.CONCLUDED
+            DebateStage.CLOSING: DebateStage.CONCLUDED,
         }
 
         new_stage = stage_transitions.get(current_stage, DebateStage.CONCLUDED)
         new_round = current_round + 1 if new_stage != DebateStage.CLOSING else current_round
 
         if new_stage == DebateStage.CONCLUDED:
-            print_info(f"Debate enters final stage: Closing statements")
+            print_info("Debate enters final stage: Closing statements")
 
-        return {
-            "stage": new_stage,
-            "round": new_round
-        }
+        return {"stage": new_stage, "round": new_round}
 
     def _check_termination(self, state: DebateState) -> Dict[str, Any]:
         """Check if debate should terminate
@@ -379,23 +363,14 @@ class ModeratorNode:
 
         # If early termination disabled, continue
         if not termination_config.get("enable_early_termination", True):
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0
-            }
+            return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
         # Simple heuristic check
-        messages = state["messages"]
         current_round = state["current_round"]
 
         # Need at least 3 rounds before checking termination
         if current_round < 3:
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0
-            }
+            return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
         # Use LLM for termination judgment
         try:
@@ -415,17 +390,14 @@ class ModeratorNode:
         agents = list(state["agents"].keys())
         history = state.get("messages", [])[-10:]
 
-        history_text = "\n".join(
-            f"{msg['agent_name']}: {msg['content']}"
-            for msg in history[-5:]
-        )
+        history_text = "\n".join(f"{msg['agent_name']}: {msg['content']}" for msg in history[-5:])
 
         prompt = TERMINATION_CHECK_PROMPT_TEMPLATE.format(
             topic=topic,
             round=current_round,
             stage=current_stage.value,
             agents=", ".join(agents),
-            history=history_text
+            history=history_text,
         )
 
         try:
@@ -437,25 +409,30 @@ class ModeratorNode:
                         "should_terminate": {"type": "boolean"},
                         "consensus_level": {"type": "number"},
                         "convergence_score": {"type": "number"},
-                        "reason": {"type": "string"}
+                        "reason": {"type": "string"},
                     },
-                    "required": ["should_terminate", "consensus_level", "convergence_score", "reason"]
+                    "required": [
+                        "should_terminate",
+                        "consensus_level",
+                        "convergence_score",
+                        "reason",
+                    ],
                 },
-                system_prompt="You are a debate moderator responsible for judging whether the debate should end."
+                system_prompt="You are a debate moderator responsible for judging whether the debate should end.",
             )
 
             return {
                 "should_terminate": result.get("should_terminate", False),
                 "consensus_level": result.get("consensus_level", 0.0),
                 "convergence_score": result.get("convergence_score", 0.0),
-                "reason": result.get("reason", "")
+                "reason": result.get("reason", ""),
             }
         except Exception:
             # Structured output failed, fallback to text parsing
             response = self.llm_client.generate(
                 prompt=prompt,
                 system_prompt="You are a debate moderator. Please output analysis in JSON format.",
-                temperature=0.3
+                temperature=0.3,
             )
 
             # Simple JSON extraction
@@ -469,19 +446,14 @@ class ModeratorNode:
                     "should_terminate": result.get("should_terminate", False),
                     "consensus_level": result.get("consensus_level", 0.0),
                     "convergence_score": result.get("convergence_score", 0.0),
-                    "reason": result.get("reason", "")
+                    "reason": result.get("reason", ""),
                 }
 
             # Default continue
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0
-            }
+            return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
     def _heuristic_termination_check(self, state: DebateState) -> Dict[str, Any]:
         """Heuristic termination check"""
-        messages = state["messages"]
         current_round = state["current_round"]
         config = state["config"]
         termination_config = config.get("termination", {})
@@ -493,26 +465,17 @@ class ModeratorNode:
                 "should_terminate": True,
                 "consensus_level": 0.5,
                 "convergence_score": 0.7,
-                "reason": f"Reached maximum rounds {max_rounds}"
+                "reason": f"Reached maximum rounds {max_rounds}",
             }
 
         # Check message count
-        if len(messages) < len(state["agents"]) * 2:
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0
-            }
+        if len(state["messages"]) < len(state["agents"]) * 2:
+            return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
         # Simple convergence check (last N messages' length variation)
-        recent_messages = messages[-5:] if len(messages) >= 5 else messages
-        avg_length = sum(len(msg.get("content", "")) for msg in recent_messages) / max(len(recent_messages), 1)
-
-        convergence_threshold = termination_config.get("convergence_threshold", 0.85)
-
         return {
             "should_terminate": False,
             "consensus_level": 0.3,
             "convergence_score": 0.5,
-            "reason": "Continue discussion to reach clearer conclusion"
+            "reason": "Continue discussion to reach clearer conclusion",
         }

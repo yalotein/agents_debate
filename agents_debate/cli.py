@@ -1,8 +1,8 @@
 """Command Line Interface"""
 
-import sys
 import os
-from typing import Optional, List
+import sys
+
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -10,13 +10,18 @@ load_dotenv()
 
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
 
+from agents_debate.core.config import (
+    AgentConfig,
+    DebateConfig,
+    TerminationConfig,
+)
 from agents_debate.orchestrator import DebateOrchestrator, quick_debate
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
 from agents_debate.utils.display import (
-    print_stage_header, print_info, print_success,
-    print_error, print_warning
+    print_error,
+    print_info,
+    print_success,
+    print_warning,
 )
 
 console = Console()
@@ -84,7 +89,9 @@ def interactive_mode():
     console.print()
 
     # Input agents
-    console.print("[bold cyan]Please enter participating agents (format: name,stance,role,is_human):[/bold cyan]")
+    console.print(
+        "[bold cyan]Please enter participating agents (format: name,stance,role,is_human):[/bold cyan]"
+    )
     console.print("[dim]Example: Alice,support,Supporting Expert,human[/dim]")
     console.print("[dim]         Bob,oppose,Opposing Expert,ai[/dim]")
     console.print("[dim]         (enter empty line to finish)[/dim]")
@@ -113,12 +120,7 @@ def interactive_mode():
         # Check if human
         is_human = is_human_str.lower() in ["human", "h", "", ""]
 
-        agents.append({
-            "name": name,
-            "stance": stance,
-            "role": role,
-            "is_human": is_human
-        })
+        agents.append({"name": name, "stance": stance, "role": role, "is_human": is_human})
 
         human_marker = "👤" if is_human else "🤖"
         console.print(f"[dim]Added: {human_marker} {name} ({stance})[/dim]")
@@ -129,7 +131,7 @@ def interactive_mode():
         agents = [
             {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
             {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
-            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"}
+            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"},
         ]
 
     console.print()
@@ -145,9 +147,7 @@ def interactive_mode():
     try:
         agent_configs = [AgentConfig(**a) for a in agents]
         config = DebateConfig(
-            topic=topic,
-            agents=agent_configs,
-            termination=TerminationConfig(max_rounds=max_rounds)
+            topic=topic, agents=agent_configs, termination=TerminationConfig(max_rounds=max_rounds)
         )
 
         orchestrator = DebateOrchestrator()
@@ -163,6 +163,7 @@ def interactive_mode():
     except Exception as e:
         print_error(f"Run failed: {e}")
         import traceback
+
         traceback.print_exc()
 
 
@@ -173,10 +174,15 @@ def quick_mode():
     parser = argparse.ArgumentParser(description="agents_debate - Multi-Agent Debate Platform")
     parser.add_argument("topic", help="Debate topic")
     parser.add_argument("--rounds", "-r", type=int, default=5, help="Maximum rounds")
-    parser.add_argument("--agents", "-a", nargs="+",
-                       help="Agent list (format: name:stance:role:type)")
-    parser.add_argument("--human", "-H", action="append",
-                       help="Add human participant (format: name:stance, can be used multiple times)")
+    parser.add_argument(
+        "--agents", "-a", nargs="+", help="Agent list (format: name:stance:role:type)"
+    )
+    parser.add_argument(
+        "--human",
+        "-H",
+        action="append",
+        help="Add human participant (format: name:stance, can be used multiple times)",
+    )
 
     args = parser.parse_args()
 
@@ -200,7 +206,7 @@ def quick_mode():
             agent = {
                 "name": parts[0],
                 "stance": parts[1],
-                "role": parts[2] if len(parts) > 2 else "Participant"
+                "role": parts[2] if len(parts) > 2 else "Participant",
             }
             # Check if 4th parameter is human/h
             if len(parts) > 3 and parts[3].lower() in ["human", "h"]:
@@ -218,12 +224,14 @@ def quick_mode():
                 print_warning(f"Invalid human format: {human_str}")
                 continue
 
-            agents.append({
-                "name": parts[0],
-                "stance": parts[1],
-                "role": parts[2] if len(parts) > 2 else "Human Participant",
-                "is_human": True
-            })
+            agents.append(
+                {
+                    "name": parts[0],
+                    "stance": parts[1],
+                    "role": parts[2] if len(parts) > 2 else "Human Participant",
+                    "is_human": True,
+                }
+            )
 
     # If no agents, use default (all AI)
     if not agents:
@@ -237,11 +245,13 @@ def quick_mode():
             print_success("Debate completed!")
 
             # Print conclusion
-            console.print(Panel(
-                result.get("conclusion", "No conclusion"),
-                title="🏁 Final Conclusion",
-                border_style="green"
-            ))
+            console.print(
+                Panel(
+                    result.get("conclusion", "No conclusion"),
+                    title="🏁 Final Conclusion",
+                    border_style="green",
+                )
+            )
         else:
             print_error(f"Debate failed: {result.get('error')}")
             sys.exit(1)
@@ -249,6 +259,7 @@ def quick_mode():
     except Exception as e:
         print_error(f"Run failed: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
 
@@ -269,7 +280,7 @@ def demo_mode():
         "Should 4-day work week be implemented?",
         "Will AI replace human jobs?",
         "Is remote work more efficient than office work?",
-        "Should plastic bags be completely banned?"
+        "Should plastic bags be completely banned?",
     ]
 
     console.print("[bold cyan]Please select demo topic:[/bold cyan]")
@@ -320,6 +331,7 @@ def main():
     elif args.quick:
         # Re-parse parameters for quick mode
         import sys
+
         sys.argv = [sys.argv[0]] + remaining
         quick_mode()
     else:

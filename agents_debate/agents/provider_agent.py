@@ -3,14 +3,17 @@
 Generate statements using Provider Agent like Claude Code / Codex.
 """
 
-from typing import Optional, Tuple, List
+from typing import List, Optional, Tuple
+
 from agents_debate.agents.base import BaseAgent
 from agents_debate.core.state import (
-    DebateState, get_debate_history, Resource,
-    extract_resources_from_text
+    DebateState,
+    Resource,
+    extract_resources_from_text,
+    get_debate_history,
 )
-from agents_debate.providers.base import AgentProvider
 from agents_debate.providers import create_provider
+from agents_debate.providers.base import AgentProvider
 
 
 class ProviderAgent(BaseAgent):
@@ -27,7 +30,7 @@ class ProviderAgent(BaseAgent):
         provider: AgentProvider,
         background: Optional[str] = None,
         values: Optional[str] = None,
-        perspective: Optional[str] = None
+        perspective: Optional[str] = None,
     ):
         """Initialize Provider Agent
 
@@ -54,9 +57,9 @@ class ProviderAgent(BaseAgent):
         super().__init__(
             name=name,
             stance="neutral",  # Placeholder
-            role=persona,      # Placeholder
-            llm_client=None,   # Not used
-            temperature=0.0
+            role=persona,  # Placeholder
+            llm_client=None,  # Not used
+            temperature=0.0,
         )
 
     def _build_full_persona(self) -> str:
@@ -73,9 +76,7 @@ class ProviderAgent(BaseAgent):
         return "\n".join(parts)
 
     def generate_response(
-        self,
-        state: DebateState,
-        memory_context: Optional[str] = None
+        self, state: DebateState, memory_context: Optional[str] = None
     ) -> Tuple[str, List[Resource]]:
         """Generate response - through Provider Agent
 
@@ -92,18 +93,13 @@ class ProviderAgent(BaseAgent):
         history = get_debate_history(state, max_messages=10)
 
         # Build instruction
-        instruction = self._build_instruction(
-            topic, description, history, current_round
-        )
+        instruction = self._build_instruction(topic, description, history, current_round)
 
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt()
 
         # Call Provider
-        result = self.provider.call_agent(
-            instruction=instruction,
-            system_prompt=system_prompt
-        )
+        result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
 
         if not result.success:
             return f"({self.name} failed to speak: {result.error})", []
@@ -116,27 +112,43 @@ class ProviderAgent(BaseAgent):
         return response, resources
 
     def _build_instruction(
-        self,
-        topic: str,
-        description: str,
-        history: str,
-        current_round: int
+        self, topic: str, description: str, history: str, current_round: int
     ) -> str:
         """Build instruction to send to Agent"""
-        instruction = f"""## Debate Topic
+        instruction = f"""## Topic
 {topic}
 
 {description}
 
 ## Recent Discussion History
-{history or "(No discussion records yet, this is your first statement)"}
+{history or "(No previous messages yet, you are speaking first)"}
 
 ## Current Status
 This is round {current_round} of the discussion
 
-Please express your views on this topic based on your persona. You can use any available tools to support your arguments.
+Please express your views on this topic based on your persona. You can use any available tools to find real facts and sources to support your points.
 
-Please output your statement directly, length 150-300 words.
+## CITATION REQUIREMENTS - IMPORTANT
+
+1. **NEVER fabricate citations** - all references must come from real sources
+2. **USE AVAILABLE TOOLS** - use WebSearch/WebFetch or search MCP tools to find real sources before citing them
+3. **VERIFY EXISTENCE** - before citing any article/report/paper, confirm it exists via search
+4. **FORMAT** - end your message with a structured references section in exactly this format:
+
+**References:**
+- **Type**: paper/article/report/survey
+- **Title**: [Full title]
+- **Authors**: [Author names]
+- **Year**: [Year]
+- **DOI/URL**: [Actual link]
+- **Relevance**: [How this supports your point]
+
+5. **NO FAKE CITATIONS** - if you cannot find a real source:
+   - search again with tools, or
+   - state "This is a general observation" without a citation
+   - never invent authors, years, DOIs, or URLs
+
+Please output your statement directly (150-300 words), followed by the structured references section.
 """
         return instruction
 
@@ -146,8 +158,10 @@ Please output your statement directly, length 150-300 words.
 
 {self.full_persona}
 
-[IMPORTANT] Please always maintain the above identity setting.
-Each of your viewpoints should be from the perspective of {self.name}.
+[IMPORTANT RULES]:
+1. Always maintain the above identity setting; speak from {self.name}'s perspective.
+2. NEVER invent citations - every source must be real and verifiable.
+3. Use your available tools (WebSearch/WebFetch, search MCPs) to find real sources before citing them.
 """
 
     def get_description(self) -> str:
@@ -164,7 +178,7 @@ Each of your viewpoints should be from the perspective of {self.name}.
             "perspective": self.perspective,
             "full_persona": self.full_persona,
             "provider": self.provider.get_name(),
-            "is_human": False
+            "is_human": False,
         }
 
 
@@ -173,7 +187,7 @@ def create_provider_agent(
     persona: str,
     provider_type: str = "claude_code",
     provider_config: Optional[dict] = None,
-    **persona_kwargs
+    **persona_kwargs,
 ) -> ProviderAgent:
     """Convenience function to create Provider Agent
 
@@ -193,9 +207,4 @@ def create_provider_agent(
     provider = create_provider(provider_type, **provider_config)
 
     # Create Agent
-    return ProviderAgent(
-        name=name,
-        persona=persona,
-        provider=provider,
-        **persona_kwargs
-    )
+    return ProviderAgent(name=name, persona=persona, provider=provider, **persona_kwargs)

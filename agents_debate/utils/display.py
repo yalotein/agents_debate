@@ -4,23 +4,27 @@ For beautifying debate process output.
 """
 
 from typing import Optional
+
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
-from rich.table import Table
 from rich.rule import Rule
+from rich.table import Table
+from rich.text import Text
 
-from agents_debate.core.state import DebateState, DebateMessage, AgentStance, MessageRole, get_agent_stance_emoji
-from agents_debate.core.config import DebateConfig
-
+from agents_debate.core.state import (
+    AgentStance,
+    DebateMessage,
+    DebateState,
+    MessageRole,
+    get_agent_stance_emoji,
+)
 
 console = Console()
 
 
 def print_stage_header(stage: str, title: Optional[str] = None):
     """Print stage header"""
-    from rich import box
-
     stage_names = {
         "init": "🎬 Initialization",
         "opening": "🎤 Opening Statements",
@@ -28,7 +32,7 @@ def print_stage_header(stage: str, title: Optional[str] = None):
         "counter": "🔄 Counter-Rebuttal",
         "additional": "➕ Additional Arguments",
         "closing": "📝 Closing Statements",
-        "concluded": "🏁 Debate Ended"
+        "concluded": "🏁 Debate Ended",
     }
 
     stage_name = stage_names.get(stage, stage)
@@ -36,18 +40,14 @@ def print_stage_header(stage: str, title: Optional[str] = None):
         stage_name = f"{stage_name} - {title}"
 
     console.print()
-    console.print(Panel(
-        Text(stage_name, justify="center"),
-        box=box.ROUNDED,
-        border_style="bright_blue"
-    ))
+    console.print(
+        Panel(Text(stage_name, justify="center"), box=box.ROUNDED, border_style="bright_blue")
+    )
     console.print()
 
 
 def print_debate_message(message: DebateMessage, state: Optional[DebateState] = None):
     """Print single debate message"""
-    from rich.rule import Rule
-
     # Get agent information
     agent_name = message["agent_name"]
     stance = message.get("agent_stance")
@@ -83,36 +83,29 @@ def print_debate_message(message: DebateMessage, state: Optional[DebateState] = 
         "rebuttal": "⚔️",
         "counter": "🔄",
         "additional": "➕",
-        "closing": "📝"
+        "closing": "📝",
     }.get(message["stage"], "💬")
 
-    console.print(
-        f" [dim]{stage_emoji} Round {message['round_number']}[/dim]",
-        highlight=False
-    )
+    console.print(f" [dim]{stage_emoji} Round {message['round_number']}[/dim]", highlight=False)
 
     # Print content
-    console.print(Panel(
-        Text(message["content"], justify="left"),
-        border_style=style.replace("bold ", ""),
-        padding=(0, 1)
-    ))
+    console.print(
+        Panel(
+            Text(message["content"], justify="left"),
+            border_style=style.replace("bold ", ""),
+            padding=(0, 1),
+        )
+    )
     console.print()
 
 
 def print_debate_summary(state: DebateState):
     """Print debate summary"""
-    from rich.table import Table
-    from rich import box
 
     console.print(Rule("📊 Debate Summary", style="bright_blue"))
 
     # Create agent statistics table
-    table = Table(
-        title="Participating Agents",
-        box=box.ROUNDED,
-        border_style="bright_blue"
-    )
+    table = Table(title="Participating Agents", box=box.ROUNDED, border_style="bright_blue")
     table.add_column("Agent", style="bold")
     table.add_column("Stance", justify="center")
     table.add_column("Speech Count", justify="right")
@@ -146,19 +139,20 @@ def print_debate_summary(state: DebateState):
 
 def print_conclusion(conclusion: str, consensus_level: float = 0.0):
     """Print final conclusion"""
-    from rich import box
 
     emoji = "✅" if consensus_level > 0.7 else "⚪" if consensus_level > 0.4 else "❌"
 
     console.print(Rule("🏁 Debate Conclusion", style="bright_green"))
 
-    console.print(Panel(
-        Text(conclusion, justify="left"),
-        title=f"{emoji} Consensus Level: {consensus_level:.1%}",
-        box=box.ROUNDED,
-        border_style="bright_green",
-        padding=(1, 2)
-    ))
+    console.print(
+        Panel(
+            Text(conclusion, justify="left"),
+            title=f"{emoji} Consensus Level: {consensus_level:.1%}",
+            box=box.ROUNDED,
+            border_style="bright_green",
+            padding=(1, 2),
+        )
+    )
     console.print()
 
 

@@ -4,10 +4,15 @@ Combines Feishu communication with Provider Agent (Claude Code) capabilities.
 Supports tool calling and real web search via Firecrawl MCP.
 """
 
-from typing import Optional, Tuple, List
+from typing import List, Optional, Tuple
+
 from agents_debate.agents.base import BaseAgent
-from agents_debate.core.state import DebateState, get_debate_history, Resource, extract_resources_from_text
-from agents_debate.providers.base import AgentProvider
+from agents_debate.core.state import (
+    DebateState,
+    Resource,
+    extract_resources_from_text,
+    get_debate_history,
+)
 from agents_debate.providers import create_provider
 
 
@@ -32,7 +37,7 @@ class FeishuProviderAgent(BaseAgent):
         values: Optional[str] = None,
         perspective: Optional[str] = None,
         post_speech_delay: float = 3.0,
-        temperature: float = 0.7
+        temperature: float = 0.7,
     ):
         """Initialize Feishu Provider Agent
 
@@ -57,7 +62,7 @@ class FeishuProviderAgent(BaseAgent):
             stance=stance,
             role=role,
             llm_client=None,  # Not used, we use Provider instead
-            temperature=temperature
+            temperature=temperature,
         )
 
         # Save Feishu settings
@@ -92,9 +97,7 @@ class FeishuProviderAgent(BaseAgent):
         return "\n".join(parts)
 
     def generate_response(
-        self,
-        state: DebateState,
-        memory_context: Optional[str] = None
+        self, state: DebateState, memory_context: Optional[str] = None
     ) -> Tuple[str, List[Resource]]:
         """Generate response using Provider Agent (with tool calling)
 
@@ -111,19 +114,14 @@ class FeishuProviderAgent(BaseAgent):
         history = get_debate_history(state, max_messages=10)
 
         # Build instruction with citation requirements
-        instruction = self._build_instruction(
-            topic, description, history, current_round
-        )
+        instruction = self._build_instruction(topic, description, history, current_round)
 
         # Build system prompt
         system_prompt = self._build_system_prompt()
 
         # Call Provider (supports tool calling + Firecrawl)
         # This may take 30-40 seconds
-        result = self.provider.call_agent(
-            instruction=instruction,
-            system_prompt=system_prompt
-        )
+        result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
 
         if not result.success:
             return f"({self.name} failed to speak: {result.error})", []
@@ -136,8 +134,9 @@ class FeishuProviderAgent(BaseAgent):
         # CRITICAL: Check for @mentions BEFORE sending to Feishu
         # This ensures user interrupts are caught immediately before this agent speaks
         # This matches the logic in FeishuDebateAgent
-        from agents_debate.core.message_gateway import get_message_gateway
         from agents_debate.agents.feishu_agent import InterruptException
+        from agents_debate.core.message_gateway import get_message_gateway
+
         gateway = get_message_gateway()
         if gateway:
             # Check if anyone else was @mentioned (interrupt for them)
@@ -147,7 +146,9 @@ class FeishuProviderAgent(BaseAgent):
                 target_agent = interrupt.get("target_agent")
                 # Only abort if interrupt targets a DIFFERENT agent
                 if target_agent and target_agent != self.name:
-                    print(f"[{self.name}] ⚠️ @mention detected for {target_agent}, aborting my speech")
+                    print(
+                        f"[{self.name}] ⚠️ @mention detected for {target_agent}, aborting my speech"
+                    )
                     # Clear the interrupt since we're handling it
                     gateway.clear_interrupt()
                     # Raise an exception to signal we should skip this speech
@@ -162,17 +163,14 @@ class FeishuProviderAgent(BaseAgent):
         # Send to Feishu
         try:
             print(f"[{self.name}] 📤 Sending to Feishu group...")
-            self.feishu.send_message(
-                chat_id=self.chat_id,
-                content=response,
-                msg_type="text"
-            )
+            self.feishu.send_message(chat_id=self.chat_id, content=response, msg_type="text")
             print(f"[{self.name}] ✅ Sent to Feishu successfully")
 
             # Add delay after sending message
             if self.post_speech_delay > 0:
                 print(f"[{self.name}] ⏳ Waiting {self.post_speech_delay}s before next speaker...")
                 import time
+
                 time.sleep(self.post_speech_delay)
 
         except Exception as e:
@@ -181,11 +179,7 @@ class FeishuProviderAgent(BaseAgent):
         return response, resources
 
     def _build_instruction(
-        self,
-        topic: str,
-        description: str,
-        history: str,
-        current_round: int
+        self, topic: str, description: str, history: str, current_round: int
     ) -> str:
         """Build instruction to send to Provider Agent"""
         instruction = f"""## Debate Topic
@@ -261,7 +255,7 @@ def create_feishu_provider_agent(
     role: str = "Feishu Provider Agent",
     provider_type: str = "claude_code",
     provider_config: Optional[dict] = None,
-    **persona_kwargs
+    **persona_kwargs,
 ) -> FeishuProviderAgent:
     """Convenience function to create Feishu Provider Agent
 
@@ -286,5 +280,5 @@ def create_feishu_provider_agent(
         role=role,
         provider_type=provider_type,
         provider_config=provider_config,
-        **persona_kwargs
+        **persona_kwargs,
     )

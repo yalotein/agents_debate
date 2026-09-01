@@ -5,6 +5,7 @@ with "conclusion-first" approach.
 """
 
 from typing import Optional
+
 from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.core.state import DebateState
 
@@ -27,7 +28,7 @@ class StructuredDebateAgent(DebateAgent):
         research_storage=None,
         enable_research: bool = True,
         structured_format: str = "yaml",  # yaml | toml | json
-        parse_output: bool = True  # Whether to parse and convert to readable text
+        parse_output: bool = True,  # Whether to parse and convert to readable text
     ):
         """Initialize structured debate agent
 
@@ -51,7 +52,7 @@ class StructuredDebateAgent(DebateAgent):
             temperature=temperature,
             system_prompt=system_prompt,
             research_storage=research_storage,
-            enable_research=enable_research
+            enable_research=enable_research,
         )
 
         self.structured_format = structured_format
@@ -69,9 +70,9 @@ class StructuredDebateAgent(DebateAgent):
         """
         # Import structured prompt module
         from agents_debate.prompts.structured import (
+            format_structured_output,
             get_structured_prompt,
             parse_structured_response,
-            format_structured_output
         )
 
         topic = state["topic"]
@@ -85,6 +86,7 @@ class StructuredDebateAgent(DebateAgent):
 
         # Get history and opponent statement
         from agents_debate.core.state import get_debate_history
+
         history = get_debate_history(state, max_messages=10)
         opponent_statement = self._get_opponent_statement(state)
 
@@ -155,8 +157,9 @@ Please provide your closing statement in the structured format above."""
         # Generate structured response
         response = self.llm_client.generate(
             prompt=full_prompt,
-            system_prompt=self.system_prompt or "You are a debate expert. Always respond in the requested structured format.",
-            temperature=self.temperature
+            system_prompt=self.system_prompt
+            or "You are a debate expert. Always respond in the requested structured format.",
+            temperature=self.temperature,
         )
 
         raw_response = response.strip()
@@ -173,21 +176,24 @@ Please provide your closing statement in the structured format above."""
                 # Also save raw structured data to research_storage (if available)
                 if self.research_storage:
                     from agents_debate.utils.research import ResearchReport
+
                     report = ResearchReport(
                         topic=topic,
                         researcher=self.name,
                         stance=self.stance,
                         debate_round=state.get("current_round", 1),
                         preliminary_conclusion=parsed.get("conclusion", {}).get("statement"),
-                        raw_notes=raw_response
+                        raw_notes=raw_response,
                     )
                     # Store structured data as findings
                     for arg in parsed.get("arguments", []):
-                        report.key_findings.append({
-                            "finding": arg.get("point"),
-                            "confidence": parsed.get("conclusion", {}).get("confidence", 0.7),
-                            "evidence": arg.get("evidence", [])
-                        })
+                        report.key_findings.append(
+                            {
+                                "finding": arg.get("point"),
+                                "confidence": parsed.get("conclusion", {}).get("confidence", 0.7),
+                                "evidence": arg.get("evidence", []),
+                            }
+                        )
                     self.research_storage.store_report(report)
 
                 return formatted

@@ -1,299 +1,297 @@
 """agents_memory Integration
 
-Provides integration interface with agents_memory MCP server.
+Bridges the debate runtime to the agents_memory platform
+(https://github.com/yalotein/agents_memory). Debate arguments, citations and
+summaries are persisted through agents_memory's official ``MemoryRepo`` API,
+which stores them as an append-only event log with projections
+(findings / claim provenance / sources) instead of raw SQL against a
+hand-rolled schema.
+
+The integration is OPTIONAL and degrades gracefully: if the agents_memory
+package or its dependencies are not installed, or the database is unreachable,
+``MemoryClient.enabled`` is ``False`` and every method becomes a no-op. The
+debate runs exactly as before, just without persistent memory.
+
+Configuration (one of):
+  - ``config.memory`` in DebateConfig (enabled=True, dsn=...)
+  - Environment variables: ``AGENTS_MEMORY_DSN`` + ``AGENTS_MEMORY_API_KEY``
+
+Usage:
+    client = create_memory_client(config.model_dump())
+    if client and client.enabled:
+        inv_id = client.start_investigation("Should we adopt remote work?")
+        client.record_finding(claim="...", agent_name="Alice", stance="support")
 """
 
 import os
-from typing import Optional, Dict, Any, List
-from datetime import datetime
+import uuid
+from typing import Any, Dict, List, Literal, Optional
+
+from agents_debate.utils.display import print_warning
+
+# agents_memory maps agent stances onto a fixed triad; debate stances are
+# support/oppose/neutral, so they need translation before persisting.
+_STANCE_MAP = {
+    "support": "support",
+    "oppose": "contradict",
+    "neutral": "uncertain",
+    # MemoryRepo-native values pass through unchanged.
+    "contradict": "contradict",
+    "uncertain": "uncertain",
+}
+
+# Statuses accepted by MemoryRepo.record_finding.
+_FINDING_STATUS_MAP = {
+    "claimed": "open",
+    "verified": "settled",
+    "disputed": "open",
+    "ruled_out": "ruled_out",
+}
 
 
 class MemoryClient:
-    """agents_memory Client
+    """agents_memory client wrapping the official ``MemoryRepo`` API.
 
-    Interacts with agents_memory MCP server to store and retrieve debate-related memories.
+    The public surface mirrors the original integration so the orchestrator
+    and agent nodes keep working unchanged:
+
+    - ``enabled`` — False when agents_memory is absent/unreachable
+    - ``start_investigation(topic) -> Optional[str]``
+    - ``record_finding(claim, agent_name, stance, ...) -> bool``
+    - ``get_debate_memory_summary() -> str``
+
+    Everything else is best-effort: failures log a warning and return
+    ``None``/``False``/``[]`` instead of raising, so a memory outage can never
+    break a running debate.
     """
 
     def __init__(
         self,
         dsn: Optional[str] = None,
         api_key: Optional[str] = None,
-        tenant: str = "default",
-        user: str = "debate_system"
+        tenant: str = "agents_debate",
+        user: str = "debate_system",
     ):
-        """Initialize client
+        """Initialize client.
 
         Args:
-            dsn: Database connection string
-            api_key: API key
-            tenant: Tenant name
-            user: Username
+            dsn: Postgres DSN for the am_app role. Falls back to
+                ``AGENTS_MEMORY_DSN`` env var.
+            api_key: Reserved for the MCP/HTTP API path; unused by the direct
+                DSN path. Falls back to ``AGENTS_MEMORY_API_KEY``.
+            tenant: agents_memory tenant scope for all writes.
+            user: agents_memory user scope for all writes.
         """
         self.dsn = dsn or os.getenv("AGENTS_MEMORY_DSN")
         self.api_key = api_key or os.getenv("AGENTS_MEMORY_API_KEY")
         self.tenant = tenant
         self.user = user
         self.investigation_id: Optional[str] = None
-        self.enabled = bool(self.dsn and self.api_key)
+        self._topic: Optional[str] = None
+        self._repo = None
+        self.enabled = bool(self.dsn)
 
         if self.enabled:
             try:
-                import psycopg2
-                self.conn = psycopg2.connect(self.dsn)
-                self.cursor = self.conn.cursor()
-            except ImportError:
-                raise ImportError("Please install psycopg2: pip install psycopg2-binary")
+                self._repo = self._create_repo(self.dsn)
+                # Fail-fast reachability check so `enabled` reflects reality
+                # (SQLAlchemy engines connect lazily, which would otherwise
+                # defer the error to the first write mid-debate).
+                self._repo.list_investigations(tenant=self.tenant, user_id=self.user)
             except Exception as e:
-                print(f"Warning: Failed to connect to agents_memory: {e}")
+                print_warning(f"Failed to connect to agents_memory: {e}")
+                self._repo = None
                 self.enabled = False
-                self.conn = None
-                self.cursor = None
 
-    def start_investigation(self, topic: str) -> str:
-        """Start a new investigation (debate session)
+    @staticmethod
+    def _create_repo(dsn: str):
+        """Build a MemoryRepo, importing agents_memory lazily.
+
+        The import is deferred so the debate works without agents_memory
+        installed (soft dependency). ``psycopg`` is SQLAlchemy's driver for
+        the DSN, so it must be present too.
+        """
+        try:
+            from extensions.memory.repo import MemoryRepo
+        except ImportError:
+            try:
+                from agents_memory.extensions.memory.repo import MemoryRepo
+            except ImportError as e:
+                raise ImportError(
+                    "agents_memory is not importable. Install it alongside "
+                    "agents_debate (pip install -e /path/to/agents_memory) "
+                    "or add its repo root to PYTHONPATH. Missing: " + str(e)
+                ) from e
+        return MemoryRepo.from_url(dsn)
+
+    # ------------------------------------------------------------------
+    # Investigation lifecycle
+    # ------------------------------------------------------------------
+
+    def start_investigation(self, topic: str) -> Optional[str]:
+        """Start a new investigation (one per debate).
 
         Args:
-            topic: Debate topic
+            topic: Debate topic (becomes the investigation title).
 
         Returns:
-            Investigation ID
+            Investigation ID (UUID string), or None when disabled/failed.
         """
-        if not self.enabled:
+        if not self.enabled or self._repo is None:
             return None
 
         try:
-            import uuid
-
-            investigation_id = str(uuid.uuid4())
-
-            self.cursor.execute(
-                """
-                INSERT INTO agents_memory.investigations
-                (id, tenant, user_id, title, started_at, status)
-                VALUES (%s, %s, %s, %s, %s, 'active')
-                RETURNING id
-                """,
-                (investigation_id, self.tenant, self.user, f"Debate: {topic}", datetime.utcnow())
+            scope = self._make_scope()
+            result = self._repo.start_investigation(
+                scope,
+                title=f"Debate: {topic}",
+                idempotency_key=f"start:{scope.thread_id}",
             )
-
-            self.conn.commit()
-            self.investigation_id = investigation_id
-
-            return investigation_id
-
+            self.investigation_id = result["investigation_id"]
+            self._topic = topic
+            return self.investigation_id
         except Exception as e:
-            print(f"Warning: Failed to start investigation: {e}")
+            print_warning(f"Failed to start investigation: {e}")
+            self.enabled = False
             return None
 
     def record_finding(
         self,
         claim: str,
         agent_name: str,
-        stance: str,
+        stance: str = "neutral",
         evidence: Optional[str] = None,
-        status: str = "claimed"
+        status: str = "claimed",
     ) -> bool:
-        """Record an argument
+        """Record an argument made during the debate.
+
+        Stored as an agents_memory finding; the speaking agent and its stance
+        are preserved in the structured ``detail`` payload.
 
         Args:
-            claim: Argument content
-            agent_name: Proposer
-            stance: Stance
-            evidence: Evidence (optional)
-            status: Status (claimed, verified, disputed, ruled_out)
+            claim: Argument content (truncated to keep events compact).
+            agent_name: Speaking agent.
+            stance: support / oppose / neutral (mapped to agents_memory's
+                support / contradict / uncertain).
+            evidence: Optional supporting evidence text.
+            status: claimed / verified / disputed / ruled_out.
 
         Returns:
-            Whether recording was successful
+            Whether recording was successful.
         """
-        if not self.enabled or not self.investigation_id:
+        if not self.enabled or self._repo is None:
             return False
 
+        summary = (claim or "").strip()
+        if not summary:
+            return False
+        summary = summary[:500]
+
+        detail: Dict[str, Any] = {"agent": agent_name, "stance": stance}
+        if evidence:
+            detail["evidence"] = evidence
+
         try:
-            import uuid
-
-            finding_id = str(uuid.uuid4())
-
-            self.cursor.execute(
-                """
-                INSERT INTO agents_memory.findings
-                (id, investigation_id, claim, source, evidence, status, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """,
-                (finding_id, self.investigation_id, claim,
-                 f"{agent_name} ({stance})", evidence or "", status, datetime.utcnow())
+            self._repo.record_finding(
+                self._require_scope(),
+                summary=summary,
+                detail=detail,
+                status=_FINDING_STATUS_MAP.get(status, "open"),
+                idempotency_key=f"finding:{uuid.uuid4()}",
             )
-
-            self.conn.commit()
             return True
-
         except Exception as e:
-            print(f"Warning: Failed to record finding: {e}")
+            print_warning(f"Failed to record finding: {e}")
             return False
 
     def record_claim_provenance(
-        self,
-        claim: str,
-        source: str,
-        source_type: str = "agent_argument",
-        confidence: float = 1.0
+        self, claim: str, source: str, source_type: str = "agent_argument", confidence: float = 1.0
     ) -> bool:
-        """Record argument source
+        """Record the provenance (source) of a claim.
 
         Args:
-            claim: Argument content
-            source: Source description
-            source_type: Source type
-            confidence: Confidence level
+            claim: The claim text. Must match a claim previously recorded via
+                ``record_finding`` to be linked in the debate view.
+            source: Source description (URL, document, or agent argument).
+            source_type: Kept in the locator payload for context.
+            confidence: Confidence level (0-1).
 
         Returns:
-            Whether successful
+            Whether recording was successful.
         """
-        if not self.enabled or not self.investigation_id:
+        if not self.enabled or self._repo is None:
             return False
 
         try:
-            # First find the corresponding finding
-            self.cursor.execute(
-                """
-                SELECT id FROM agents_memory.findings
-                WHERE investigation_id = %s AND claim = %s
-                LIMIT 1
-                """,
-                (self.investigation_id, claim)
+            self._repo.record_claim_provenance(
+                self._require_scope(),
+                claim=claim,
+                source_ref=source,
+                locator={"source_type": source_type},
+                stance=_STANCE_MAP.get("neutral", "uncertain"),
+                confidence=confidence,
             )
-
-            result = self.cursor.fetchone()
-
-            if result:
-                finding_id = result[0]
-
-                self.cursor.execute(
-                    """
-                    INSERT INTO agents_memory.claim_provenance
-                    (finding_id, source, source_type, confidence, recorded_at)
-                    VALUES (%s, %s, %s, %s, %s)
-                    """,
-                    (finding_id, source, source_type, confidence, datetime.utcnow())
-                )
-
-                self.conn.commit()
-                return True
-
-            return False
-
+            return True
         except Exception as e:
-            print(f"Warning: Failed to record provenance: {e}")
+            print_warning(f"Failed to record provenance: {e}")
             return False
 
-    def recall_investigation(self, investigation_id: str) -> Dict[str, Any]:
-        """Recall a previous investigation
+    def recall_investigation(self, investigation_id: Optional[str] = None) -> Dict[str, Any]:
+        """Recall a previous investigation (debate) as a structured summary.
 
         Args:
-            investigation_id: Investigation ID
+            investigation_id: ID returned by ``start_investigation``.
+                Defaults to the current debate's investigation.
 
         Returns:
-            Investigation summary dictionary
+            Dict with what_matters_now / decided / still_open / why axes,
+            or ``{"error": ...}`` when disabled or not found.
         """
-        if not self.enabled:
+        if not self.enabled or self._repo is None:
             return {}
 
+        inv_id = investigation_id or self.investigation_id
+        if not inv_id:
+            return {"error": "No investigation started"}
+
         try:
-            self.cursor.execute(
-                """
-                SELECT title, started_at, status
-                FROM agents_memory.investigations
-                WHERE id = %s AND tenant = %s AND user_id = %s
-                """,
-                (investigation_id, self.tenant, self.user)
-            )
-
-            result = self.cursor.fetchone()
-
-            if not result:
-                return {"error": "Investigation does not exist"}
-
-            title, started_at, status = result
-
-            # Get all arguments
-            self.cursor.execute(
-                """
-                SELECT claim, source, evidence, status
-                FROM agents_memory.findings
-                WHERE investigation_id = %s
-                ORDER BY created_at
-                """,
-                (investigation_id,)
-            )
-
-            findings = []
-            for row in self.cursor.fetchall():
-                claim, source, evidence, status = row
-                findings.append({
-                    "claim": claim,
-                    "source": source,
-                    "evidence": evidence,
-                    "status": status
-                })
-
+            scope = self._scope_for(inv_id)
+            recall = self._repo.recall(scope, use_llm=False)
             return {
-                "id": investigation_id,
-                "title": title,
-                "started_at": started_at.isoformat() if started_at else None,
-                "status": status,
-                "findings": findings
+                "investigation_id": scope.investigation_id,
+                "what_matters_now": recall.what_matters_now,
+                "decided": recall.decided,
+                "findings": recall.still_open,
+                "why": recall.why,
             }
-
         except Exception as e:
+            print_warning(f"Failed to recall investigation: {e}")
             return {"error": str(e)}
 
     def get_debate_summary(self) -> Dict[str, Any]:
-        """Get current debate summary
-
-        Returns:
-            Debate summary dictionary containing all arguments and evidence
-        """
-        if not self.investigation_id:
-            return {}
-
-        return self.recall_investigation(self.investigation_id)
+        """Alias of ``recall_investigation()`` for the current debate."""
+        return self.recall_investigation()
 
     def close_investigation(self, conclusion: Optional[str] = None) -> bool:
-        """Close current investigation
+        """Close the current investigation by recording the conclusion.
 
         Args:
-            conclusion: Final conclusion
+            conclusion: Final conclusion text of the debate.
 
         Returns:
-            Whether closing was successful
+            Whether recording was successful.
         """
         if not self.enabled or not self.investigation_id:
             return False
 
-        try:
-            self.cursor.execute(
-                """
-                UPDATE agents_memory.investigations
-                SET status = 'completed', concluded_at = %s
-                WHERE id = %s
-                """,
-                (datetime.utcnow(), self.investigation_id)
+        if conclusion:
+            return self.record_finding(
+                claim=conclusion,
+                agent_name="Moderator",
+                stance="neutral",
+                status="verified",
             )
-
-            # If conclusion exists, record as finding
-            if conclusion:
-                self.record_finding(
-                    claim=conclusion,
-                    agent_name="Judge",
-                    stance="neutral",
-                    status="conclusion"
-                )
-
-            self.conn.commit()
-            return True
-
-        except Exception as e:
-            print(f"Warning: Failed to close investigation: {e}")
-            return False
+        return True
 
     def record_citation(
         self,
@@ -302,195 +300,211 @@ class MemoryClient:
         citation_source: str,
         citation_type: Literal["url", "document", "data", "expert"],
         citation_details: Dict[str, Any],
-        confidence: float = 1.0
+        confidence: float = 1.0,
     ) -> bool:
-        """Record a claim with structured citation for fact-checking
+        """Record a claim with structured citation for fact-checking.
+
+        Maps onto ``MemoryRepo.record_claim_provenance``: the citation source
+        becomes the provenance ``source_ref`` and the typed details go into
+        the ``locator`` payload.
 
         Args:
-            claim: Argument content
-            agent_name: Proposer
-            citation_source: Source description (URL, document name, etc.)
-            citation_type: Type of citation (url, document, data, expert)
-            citation_details: Additional details about the citation
-            confidence: Confidence level (0-1)
+            claim: Argument content.
+            agent_name: Proposer (kept in locator metadata).
+            citation_source: Source description (URL, document name, etc.).
+            citation_type: Type of citation (url, document, data, expert).
+            citation_details: Additional details stored in the locator.
+            confidence: Confidence level (0-1).
 
         Returns:
-            Whether recording was successful
+            Whether recording was successful.
         """
-        if not self.enabled or not self.investigation_id:
+        if not self.enabled or self._repo is None:
             return False
 
         try:
-            import uuid
-
-            finding_id = str(uuid.uuid4())
-
-            # Store citation details in provenance table
-            self.cursor.execute(
-                """
-                INSERT INTO agents_memory.claim_provenance
-                (finding_id, source, source_type, confidence, recorded_at, details)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                (finding_id, citation_source, citation_type, confidence,
-                 datetime.utcnow(), str(citation_details))
+            locator = {
+                "source_type": citation_type,
+                "agent": agent_name,
+                "details": citation_details,
+            }
+            self._repo.record_claim_provenance(
+                self._require_scope(),
+                claim=claim,
+                source_ref=citation_source,
+                locator=locator,
+                stance=_STANCE_MAP.get("neutral", "uncertain"),
+                confidence=confidence,
             )
-
-            self.conn.commit()
-
-            # Now record the finding with reference to this provenance
-            self.cursor.execute(
-                """
-                INSERT INTO agents_memory.findings
-                (id, investigation_id, claim, source, evidence, status, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """,
-                (finding_id, self.investigation_id, claim,
-                 f"{agent_name} (with citation: {citation_source})",
-                 f"Type: {citation_type}, Details: {citation_details}",
-                 "claimed", datetime.utcnow())
-            )
-
-            self.conn.commit()
             return True
-
         except Exception as e:
-            print(f"Warning: Failed to record citation: {e}")
+            print_warning(f"Failed to record citation: {e}")
             return False
 
-    def get_relevant_claims(
-        self,
-        topic: str,
-        max_claims: int = 10
-    ) -> List[Dict[str, Any]]:
-        """Retrieve relevant past claims for context
+    def get_relevant_claims(self, topic: str, max_claims: int = 10) -> List[Dict[str, Any]]:
+        """Retrieve relevant claims for a topic.
+
+        Uses agents_memory's semantic index when reachable; falls back to the
+        current investigation's decided/open findings.
 
         Args:
-            topic: Topic to search for relevant claims
-            max_claims: Maximum number of claims to return
+            topic: Topic to search for.
+            max_claims: Maximum number of claims to return.
 
         Returns:
-            List of relevant claims with citation details
+            List of claim dicts (claim / source / stance / created_at).
         """
-        if not self.enabled or not self.investigation_id:
+        if not self.enabled or self._repo is None:
             return []
 
-        try:
-            # Simple keyword-based search for relevant claims
-            # In production, you might use vector embeddings or full-text search
-            keywords = topic.lower().split()[:5]  # Use first 5 keywords
+        claims: List[Dict[str, Any]] = []
 
-            claims = []
-            for keyword in keywords:
-                self.cursor.execute(
-                    """
-                    SELECT id, claim, source, evidence, status, created_at
-                    FROM agents_memory.findings
-                    WHERE investigation_id = %s
-                    AND LOWER(claim) LIKE %s
-                    ORDER BY created_at DESC
-                    LIMIT %s
-                    """,
-                    (self.investigation_id, f"%{keyword}%", max_claims)
+        # 1) Semantic search over the derived RAGFlow index (best-effort).
+        try:
+            result = self._repo.search_index(self.tenant, topic, top_k=max_claims)
+            if not result.get("degraded") and result.get("results"):
+                claims = [
+                    {
+                        "claim": r.get("content") or r.get("text") or "",
+                        "source": r.get("source_ref") or "agents_memory",
+                        "stance": r.get("stance"),
+                        "created_at": r.get("created_at"),
+                        "score": r.get("score"),
+                    }
+                    for r in result["results"]
+                    if (r.get("content") or r.get("text"))
+                ]
+        except Exception:
+            pass
+
+        # 2) Fallback: current investigation's findings via recall.
+        if not claims:
+            recalled = self.recall_investigation()
+            decided = recalled.get("decided") or []
+            findings = recalled.get("findings") or []
+            for row in list(decided) + list(findings):
+                text = row if isinstance(row, str) else (row.get("summary") or "")
+                if not text:
+                    continue
+                claims.append(
+                    {
+                        "claim": text,
+                        "source": "agents_memory",
+                        "stance": None,
+                        "created_at": None,
+                        "score": None,
+                    }
                 )
 
-                for row in self.cursor.fetchall():
-                    finding_id, claim, source, evidence, status, created_at = row
-
-                    # Get citation details if available
-                    self.cursor.execute(
-                        """
-                        SELECT source, source_type, confidence, details
-                        FROM agents_memory.claim_provenance
-                        WHERE finding_id = %s
-                        LIMIT 1
-                        """,
-                        (finding_id,)
-                    )
-
-                    citation_info = None
-                    citation_row = self.cursor.fetchone()
-                    if citation_row:
-                        cit_source, cit_type, cit_confidence, cit_details = citation_row
-                        citation_info = {
-                            "source": cit_source,
-                            "type": cit_type,
-                            "confidence": cit_confidence,
-                            "details": cit_details
-                        }
-
-                    claims.append({
-                        "claim": claim,
-                        "source": source,
-                        "evidence": evidence,
-                        "status": status,
-                        "created_at": created_at.isoformat() if created_at else None,
-                        "citation": citation_info
-                    })
-
-            # Remove duplicates and limit
-            seen = set()
-            unique_claims = []
-            for claim in claims:
-                if claim["claim"] not in seen:
-                    seen.add(claim["claim"])
-                    unique_claims.append(claim)
-
-            return unique_claims[:max_claims]
-
-        except Exception as e:
-            print(f"Warning: Failed to retrieve relevant claims: {e}")
-            return []
+        return claims[:max_claims]
 
     def get_debate_memory_summary(self) -> str:
-        """Get formatted summary of debate memory for agent context
+        """Get formatted summary of debate memory for agent context.
+
+        Injected into every agent's prompt so they can reference earlier
+        arguments and provenance.
 
         Returns:
-            Formatted string of relevant claims and citations
+            Formatted string of relevant claims, or "" when nothing recorded.
         """
-        if not self.enabled or not self.investigation_id:
+        if not self.enabled or self._repo is None:
             return ""
 
-        claims = self.get_relevant_claims("", max_claims=5)
-
-        if not claims:
+        recalled = self.recall_investigation()
+        if recalled.get("error") or not any(
+            recalled.get(k) for k in ("what_matters_now", "decided", "findings")
+        ):
             return ""
 
-        summary_parts = ["=== Relevant Claims from Discussion ==="]
-        for i, claim in enumerate(claims, 1):
-            summary_parts.append(f"\n{i}. {claim['claim']}")
-            summary_parts.append(f"   Source: {claim['source']}")
-            if claim.get("citation"):
-                cit = claim["citation"]
-                summary_parts.append(f"   Citation: {cit['source']} ({cit['type']})")
+        parts = ["=== Relevant Claims from Discussion ==="]
+        idx = 1
+        for text in recalled.get("what_matters_now") or []:
+            parts.append(f"\n{idx}. {text}")
+            idx += 1
+        for text in recalled.get("decided") or []:
+            parts.append(f"\n{idx}. [Settled] {text}")
+            idx += 1
+        for row in recalled.get("why") or []:
+            if isinstance(row, dict) and row.get("claim"):
+                src = row.get("source_ref") or "agent argument"
+                parts.append(f"   - Evidence: {row['claim']} ({src})")
 
-        return "\n".join(summary_parts)
+        return "\n".join(parts)
 
     def close(self):
-        """Close connection"""
-        if self.cursor:
-            self.cursor.close()
-        if self.conn:
-            self.conn.close()
+        """Release the database engine."""
+        if self._repo is not None:
+            try:
+                self._repo.dispose()
+            except Exception:
+                pass
+            self._repo = None
+            self.enabled = False
+
+    # ------------------------------------------------------------------
+    # Internals
+    # ------------------------------------------------------------------
+
+    def _make_scope(self):
+        """Create a fresh investigation Scope (new UUID per debate)."""
+        from extensions.memory.repo import Scope
+
+        return Scope(
+            tenant=self.tenant,
+            user_id=self.user,
+            namespace="investigation",
+            thread_id=str(uuid.uuid4()),
+        )
+
+    def _scope_for(self, investigation_id: str):
+        """Rebuild the Scope for a known investigation id."""
+        from extensions.memory.repo import Scope
+
+        return Scope(
+            tenant=self.tenant,
+            user_id=self.user,
+            namespace="investigation",
+            thread_id=investigation_id,
+        )
+
+    def _require_scope(self):
+        """Scope of the active investigation; starts one lazily if needed."""
+        if not self.investigation_id:
+            if not self.start_investigation(self._topic or "Untitled debate"):
+                raise RuntimeError("agents_memory investigation not started")
+        return self._scope_for(self.investigation_id)
 
 
 def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
-    """Create memory client
+    """Create memory client from a DebateConfig dump.
+
+    ``AGENTS_MEMORY_DSN`` in the environment is the master switch: when it is
+    set, shared memory is enabled for every debate (GUI and CLI pass
+    ``config.model_dump()``, where ``memory.enabled`` is indistinguishable
+    from its Pydantic default of ``False``). A config ``dsn`` overrides the
+    environment; a config ``enabled=True`` requires a DSN from either source.
 
     Args:
-        config: Configuration dict, containing memory configuration
+        config: DebateConfig.model_dump() dict, may be partial.
 
     Returns:
-        MemoryClient instance or None
+        MemoryClient instance, or None when memory is not enabled.
     """
-    memory_config = config.get("memory", {})
+    memory_config = (config or {}).get("memory") or {}
+    env_dsn = os.getenv("AGENTS_MEMORY_DSN")
+    dsn = memory_config.get("dsn") or env_dsn
 
-    if not memory_config.get("enabled", False):
+    if not memory_config.get("enabled") and not env_dsn:
+        # No env DSN and not explicitly enabled: memory stays off.
+        return None
+
+    if not dsn:
+        # Enabled but no DSN anywhere: cannot connect.
         return None
 
     return MemoryClient(
-        dsn=memory_config.get("dsn"),
+        dsn=dsn,
         api_key=memory_config.get("api_key"),
-        tenant=memory_config.get("tenant", "default"),
-        user=memory_config.get("user", "debate_system")
+        tenant=memory_config.get("tenant", "agents_debate"),
+        user=memory_config.get("user", "debate_system"),
     )

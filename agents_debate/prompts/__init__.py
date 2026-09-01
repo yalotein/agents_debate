@@ -5,13 +5,13 @@ Provides two prompt systems:
 2. New: Persona-based prompts (recommended)
 """
 
-# Import persona prompts
-from agents_debate.prompts.persona_prompts import (
+# Import persona prompts (re-exported for `from agents_debate.prompts import ...`)
+from agents_debate.prompts.persona_prompts import (  # noqa: F401
     PERSONA_SYSTEM_PROMPT,
+    format_participants_list,
     get_persona_system_prompt,
-    get_speaking_prompt,
     get_responding_prompt,
-    format_participants_list
+    get_speaking_prompt,
 )
 
 # Default system prompt
@@ -307,6 +307,7 @@ The conclusion should include:
 4. Assessment of consensus level
 """
 
+
 # Get system prompt based on stance
 def get_system_prompt(stance: str) -> str:
     """Get system prompt based on stance"""
@@ -315,7 +316,7 @@ def get_system_prompt(stance: str) -> str:
         "oppose": OPPOSE_SYSTEM_PROMPT,
         "neutral": NEUTRAL_SYSTEM_PROMPT,
         "moderator": MODERATOR_SYSTEM_PROMPT,
-        "judge": JUDGE_SYSTEM_PROMPT
+        "judge": JUDGE_SYSTEM_PROMPT,
     }
     return prompts.get(stance, DEFAULT_SYSTEM_PROMPT)
 
@@ -328,6 +329,6 @@ def get_prompt_template(stage: str) -> str:
         "rebuttal": RESPONDING_PROMPT_TEMPLATE,
         "counter": RESPONDING_PROMPT_TEMPLATE,
         "additional": ADDITIONAL_PROMPT_TEMPLATE,
-        "closing": CLOSING_PROMPT_TEMPLATE
+        "closing": CLOSING_PROMPT_TEMPLATE,
     }
     return templates.get(stage, OPENING_PROMPT_TEMPLATE)

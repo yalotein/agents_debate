@@ -4,7 +4,8 @@ Interface definition for OpenAI Codex Agent Provider.
 Implementation to be added.
 """
 
-from typing import Optional, List
+from typing import List, Optional
+
 from agents_debate.providers.base import AgentProvider, AgentResult
 
 
@@ -23,10 +24,7 @@ class CodexProvider(AgentProvider):
         return False
 
     def call_agent(
-        self,
-        instruction: str,
-        system_prompt: Optional[str] = None,
-        work_dir: Optional[str] = None
+        self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
         """Call Codex Agent (reserved)
 
@@ -37,7 +35,7 @@ class CodexProvider(AgentProvider):
             result="",
             trajectory=[],
             metadata={},
-            error="Codex Provider not yet implemented"
+            error="Codex Provider not yet implemented",
         )
 
     def get_available_tools(self) -> List[str]:

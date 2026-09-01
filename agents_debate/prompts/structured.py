@@ -140,7 +140,6 @@ Please make a structured opening statement, focusing on:
 
 Format requirement: Use structured format (TOML/YAML), conclusion first.
 """,
-
     "rebuttal": """
 Please make a structured rebuttal statement:
 1. Response to opposing viewpoints
@@ -149,7 +148,6 @@ Please make a structured rebuttal statement:
 
 Format requirement: Use structured format (TOML/YAML), address opponents in counterarguments section.
 """,
-
     "counter": """
 Please make a structured counter/rebuttal statement:
 1. Rebuttal to opposing viewpoints
@@ -158,7 +156,6 @@ Please make a structured counter/rebuttal statement:
 
 Format requirement: Use structured format (TOML/YAML), specific rebuttals in counterarguments section.
 """,
-
     "additional": """
 Please make a structured additional arguments statement:
 1. New arguments or perspectives
@@ -167,7 +164,6 @@ Please make a structured additional arguments statement:
 
 Format requirement: Use structured format (TOML/YAML), add new arguments in arguments section.
 """,
-
     "closing": """
 Please make a structured closing statement:
 1. Summarize your core stance and arguments
@@ -175,14 +171,11 @@ Please make a structured closing statement:
 3. Reiterate your final conclusion
 
 Format requirement: Use structured format (TOML/YAML), summary section is your closing focus.
-"""
+""",
 }
 
 
-def get_structured_prompt(
-    stage: str = "opening",
-    format_type: str = "yaml"
-) -> str:
+def get_structured_prompt(stage: str = "opening", format_type: str = "yaml") -> str:
     """Get structured debate prompt
 
     Args:
@@ -238,9 +231,11 @@ def parse_structured_response(response: str, format_type: str = "yaml") -> dict:
             return json.loads(content)
         elif format_type == "yaml":
             import yaml
+
             return yaml.safe_load(content)
         elif format_type == "toml":
             import toml
+
             return toml.loads(content)
     except Exception as e:
         print(f"Warning: Failed to parse structured response: {e}")
@@ -307,13 +302,17 @@ def format_structured_output(parsed: dict, format_type: str = "readable") -> str
 
     elif format_type == "yaml":
         import yaml
+
         return yaml.dump(parsed, allow_unicode=True, default_flow_style=False)
 
     elif format_type == "toml":
         import toml
+
         return toml.dumps(parsed)
 
     elif format_type == "json":
+        import json
+
         return json.dumps(parsed, ensure_ascii=False, indent=2)
 
     return str(parsed)

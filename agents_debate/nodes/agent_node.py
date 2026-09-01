@@ -1,22 +1,25 @@
 """Agent Node - Handle single agent's speech"""
 
-from typing import Dict, Any, Callable, Optional
-from langgraph.types import Command
-from langgraph.graph import END
+from typing import Any, Callable, Dict, Optional
 
-from agents_debate.core.state import DebateState, create_message, get_debate_history
-from agents_debate.agents.debate_agent import DebateAgent
+from langgraph.types import Command
+
 from agents_debate.agents.human_agent import HumanAgent
-from agents_debate.utils.display import print_debate_message, print_warning, print_info
+from agents_debate.core.state import (
+    DebateStage,
+    DebateState,
+    create_message,
+)
+from agents_debate.utils.display import print_debate_message, print_info, print_warning
 
 
 class InterruptException(Exception):
     """Exception raised when agent's speech should be interrupted due to @mention"""
-    pass
 
 
-def create_agent_node(agent: Any, memory_client: Optional[Any] = None,
-                     message_gateway: Optional[Any] = None) -> Callable:
+def create_agent_node(
+    agent: Any, memory_client: Optional[Any] = None, message_gateway: Optional[Any] = None
+) -> Callable:
     """Create agent node
 
     Args:
@@ -32,9 +35,16 @@ def create_agent_node(agent: Any, memory_client: Optional[Any] = None,
     is_human_agent = isinstance(agent, HumanAgent)
 
     # Helper function to handle pending @mention messages
-    def _handle_pending_mention(agent, mention_data, state, message_gateway,
-                                interrupt_message, is_human_agent, memory_client,
-                                existing_message=None):
+    def _handle_pending_mention(
+        agent,
+        mention_data,
+        state,
+        message_gateway,
+        interrupt_message,
+        is_human_agent,
+        memory_client,
+        existing_message=None,
+    ):
         """Handle @mention message for agent
 
         Args:
@@ -83,23 +93,20 @@ Keep your response focused and relevant."""
 
                 result = agent.generate_response(temp_state, memory_context=memory_context)
                 if isinstance(result, tuple):
-                    response, resources = result
+                    response, _resources = result
                 else:
-                    response, resources = result, []
+                    response, _resources = result, []
                 print_info(f"[{agent.name}] Generated mention response: {len(response)} chars")
             except Exception as e:
                 print_warning(f"Failed to generate response to mention: {e}")
                 import traceback
+
                 traceback.print_exc()
                 response = f"收到 {sender_name} 的艾特，谢谢你的评论！"
 
         print_info(f"[{agent.name}] Creating mention message...")
         # Create message
-        message = create_message(
-            agent_name=agent.name,
-            content=response,
-            state=state
-        )
+        message = create_message(agent_name=agent.name, content=response, state=state)
 
         # Print message
         print_debate_message(message, state)
@@ -122,23 +129,34 @@ Keep your response focused and relevant."""
 
         # Return to moderator with the response
         return Command(
-            update={
-                "messages": state["messages"] + messages_to_add,
-                "agents": updated_agents
-            },
-            goto="moderator"
+            update={"messages": state["messages"] + messages_to_add, "agents": updated_agents},
+            goto="moderator",
         )
 
     def agent_node(state: DebateState) -> Dict[str, Any]:
         """Agent speaks"""
         agent_name = agent.name
-        current_stage = state["current_stage"]
-        current_round = state["current_round"]
 
         # Set current speaker for @trigger detection
         if message_gateway:
             message_gateway.set_current_speaker(agent_name)
             print_info(f"[{agent_name}] Set current_speaker, gateway ID: {id(message_gateway)}")
+
+        # Block here while paused (released by resume, or aborted by stop)
+        if message_gateway and message_gateway.wait_if_paused():
+            print_info("Stop requested while paused, terminating debate")
+            return Command(
+                update={
+                    "termination_status": {
+                        "should_terminate": True,
+                        "reason": "Human requested stop via message gateway",
+                        "consensus_level": 0.0,
+                        "convergence_score": 0.0,
+                    },
+                    "current_stage": DebateStage.CONCLUDED,
+                },
+                goto="judge_node",
+            )
 
         # Check for stop request
         if message_gateway and message_gateway.check_stop():
@@ -149,11 +167,11 @@ Keep your response focused and relevant."""
                         "should_terminate": True,
                         "reason": "Human requested stop via message gateway",
                         "consensus_level": 0.0,
-                        "convergence_score": 0.0
+                        "convergence_score": 0.0,
                     },
-                    "current_stage": DebateStage.CONCLUDED
+                    "current_stage": DebateStage.CONCLUDED,
                 },
-                goto="judge_node"
+                goto="judge_node",
             )
 
         # Check for interrupt (save it - don't clear yet)
@@ -166,7 +184,9 @@ Keep your response focused and relevant."""
         pending_messages = None
         if message_gateway:
             pending_messages = message_gateway.get_pending_messages(agent_name)
-            print_info(f"[DEBUG] {agent_name} pending_messages: {len(pending_messages) if pending_messages else 0} items")
+            print_info(
+                f"[DEBUG] {agent_name} pending_messages: {len(pending_messages) if pending_messages else 0} items"
+            )
 
         # Different prompt messages
         if is_human_agent:
@@ -190,7 +210,7 @@ Keep your response focused and relevant."""
                 interrupt_message = create_message(
                     agent_name="Human",
                     content=f"[Interrupt] {interrupt.get('message', '')}",
-                    state=state
+                    state=state,
                 )
 
                 # If interrupt targets a specific agent, route to moderator to switch speakers
@@ -199,9 +219,9 @@ Keep your response focused and relevant."""
                     return Command(
                         update={
                             "messages": state["messages"] + [interrupt_message],
-                            "current_speaker": target_agent  # Set new speaker
+                            "current_speaker": target_agent,  # Set new speaker
                         },
-                        goto="moderator"
+                        goto="moderator",
                     )
 
                 # Check if this agent was @mentioned (has pending messages)
@@ -209,24 +229,32 @@ Keep your response focused and relevant."""
                     print_info(f"{agent_name} was @mentioned, responding to mention...")
                     # Process the @mention message instead of just adding interrupt message
                     return _handle_pending_mention(
-                        agent, pending_messages[0], state, message_gateway,
-                        interrupt_message, is_human_agent, memory_client
+                        agent,
+                        pending_messages[0],
+                        state,
+                        message_gateway,
+                        interrupt_message,
+                        is_human_agent,
+                        memory_client,
                     )
                 else:
                     # Regular interrupt - just add message and continue
                     return Command(
-                        update={
-                            "messages": state["messages"] + [interrupt_message]
-                        },
-                        goto="moderator"
+                        update={"messages": state["messages"] + [interrupt_message]},
+                        goto="moderator",
                     )
 
             # If there are pending @mention messages (even without interrupt flag)
             if pending_messages:
                 print_info(f"{agent_name} has pending @mention, responding...")
                 return _handle_pending_mention(
-                    agent, pending_messages[0], state, message_gateway,
-                    None, is_human_agent, memory_client
+                    agent,
+                    pending_messages[0],
+                    state,
+                    message_gateway,
+                    None,
+                    is_human_agent,
+                    memory_client,
                 )
 
             # Get memory context if available
@@ -247,18 +275,34 @@ Keep your response focused and relevant."""
                 if interrupt and interrupt.get("target_agent"):
                     target_agent = interrupt.get("target_agent")
                     print_info(f"[{agent_name}] Switching to {target_agent}")
-                    return Command(
-                        update={
-                            "current_speaker": target_agent
-                        },
-                        goto="moderator"
-                    )
+                    return Command(update={"current_speaker": target_agent}, goto="moderator")
                 # If no target, just go to moderator
                 return Command(goto="moderator")
             if isinstance(result, tuple):
                 response, resources = result
             else:
                 response, resources = result, []
+
+            # Check for stop AFTER generating: if stop was requested while the
+            # speech was in flight, discard the response and terminate now
+            # (without this, "stop" only took effect between speeches, so the
+            # button appeared to do nothing until the current CLI call ended)
+            if message_gateway and message_gateway.check_stop():
+                print_info(
+                    f"[{agent_name}] Stop requested during generation, discarding speech and terminating"
+                )
+                return Command(
+                    update={
+                        "termination_status": {
+                            "should_terminate": True,
+                            "reason": "Human requested stop via message gateway",
+                            "consensus_level": 0.0,
+                            "convergence_score": 0.0,
+                        },
+                        "current_stage": DebateStage.CONCLUDED,
+                    },
+                    goto="judge_node",
+                )
 
             # Check for interrupt AFTER generating (ghost mode check)
             post_interrupt = None
@@ -269,18 +313,22 @@ Keep your response focused and relevant."""
                     message_gateway.clear_interrupt()
 
                     target_agent = post_interrupt.get("target_agent")
-                    print_info(f"[{agent_name}] Post-generation interrupt: {post_interrupt.get('message', '')} -> {target_agent}")
+                    print_info(
+                        f"[{agent_name}] Post-generation interrupt: {post_interrupt.get('message', '')} -> {target_agent}"
+                    )
 
                     # Create interrupt message
                     interrupt_message = create_message(
                         agent_name="Human",
                         content=f"[Interrupt] {post_interrupt.get('message', '')}",
-                        state=state
+                        state=state,
                     )
 
                     # If interrupt targets a different agent, enter GHOST MODE
                     if target_agent and target_agent != agent_name:
-                        print_info(f"[{agent_name}] GHOST MODE: Response completely discarded, switching to {target_agent}")
+                        print_info(
+                            f"[{agent_name}] GHOST MODE: Response completely discarded, switching to {target_agent}"
+                        )
 
                         # Ghost mode: Do NOT:
                         # - Print to console
@@ -294,9 +342,9 @@ Keep your response focused and relevant."""
                         return Command(
                             update={
                                 "messages": state["messages"] + [interrupt_message],
-                                "current_speaker": target_agent
+                                "current_speaker": target_agent,
                             },
-                            goto="moderator"
+                            goto="moderator",
                         )
 
                     # If this agent was @mentioned, handle the mention
@@ -306,17 +354,19 @@ Keep your response focused and relevant."""
                             print_info(f"{agent_name} was @mentioned, responding to mention...")
                             # Process mention but don't count current response (ghost mode for current response)
                             return _handle_pending_mention(
-                                agent, pending[0], state, message_gateway,
-                                interrupt_message, is_human_agent, memory_client
+                                agent,
+                                pending[0],
+                                state,
+                                message_gateway,
+                                interrupt_message,
+                                is_human_agent,
+                                memory_client,
                             )
 
             # No interrupt - process this agent's response normally
             # Create message with resources
             message = create_message(
-                agent_name=agent_name,
-                content=response,
-                state=state,
-                resources=resources
+                agent_name=agent_name, content=response, state=state, resources=resources
             )
 
             # Print message
@@ -329,7 +379,7 @@ Keep your response focused and relevant."""
                         claim=response[:500],
                         agent_name=agent_name,
                         stance=agent.stance,
-                        status="claimed"
+                        status="claimed",
                     )
                 except Exception as mem_err:
                     print(f"[dim]Warning: Failed to store to memory: {mem_err}[/dim]")
@@ -343,11 +393,8 @@ Keep your response focused and relevant."""
 
             # Return Command jumping back to moderator
             return Command(
-                update={
-                    "messages": state["messages"] + [message],
-                    "agents": updated_agents
-                },
-                goto="moderator"
+                update={"messages": state["messages"] + [message], "agents": updated_agents},
+                goto="moderator",
             )
 
         except Exception as e:
@@ -355,17 +402,12 @@ Keep your response focused and relevant."""
 
             # Create error message
             error_message = create_message(
-                agent_name=agent_name,
-                content=f"(Speech failed: {str(e)})",
-                state=state
+                agent_name=agent_name, content=f"(Speech failed: {e!s})", state=state
             )
 
             # Return Command jumping back to moderator
             return Command(
-                update={
-                    "messages": state["messages"] + [error_message]
-                },
-                goto="moderator"
+                update={"messages": state["messages"] + [error_message]}, goto="moderator"
             )
 
     return agent_node

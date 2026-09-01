@@ -7,8 +7,6 @@ Provides command interface for:
 - /status - Show current status
 """
 
-import sys
-from typing import Optional
 from agents_debate.core.message_gateway import get_message_gateway
 
 

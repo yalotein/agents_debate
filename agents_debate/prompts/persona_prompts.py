@@ -167,12 +167,7 @@ def get_persona_system_prompt(persona: str) -> str:
 
 
 def get_speaking_prompt(
-    topic: str,
-    persona: str,
-    history: str,
-    round: int,
-    speak_count: int,
-    description: str = ""
+    topic: str, persona: str, history: str, round: int, speak_count: int, description: str = ""
 ) -> str:
     """Get speaking prompt"""
     return SPEAKING_PROMPT_TEMPLATE.format(
@@ -181,22 +176,17 @@ def get_speaking_prompt(
         persona=persona,
         history=history or "(No discussion record yet)",
         round=round,
-        speak_count=speak_count
+        speak_count=speak_count,
     )
 
 
-def get_responding_prompt(
-    topic: str,
-    persona: str,
-    target_message: str,
-    history: str
-) -> str:
+def get_responding_prompt(topic: str, persona: str, target_message: str, history: str) -> str:
     """Get responding prompt"""
     return RESPONDING_PROMPT_TEMPLATE.format(
         topic=topic,
         persona=persona,
         target_message=target_message,
-        history=history or "(No discussion record yet)"
+        history=history or "(No discussion record yet)",
     )
 
 
@@ -205,5 +195,7 @@ def format_participants_list(participants: list) -> str:
     lines = []
     for p in participants:
         marker = "👤" if p.get("is_human") else "🤖"
-        lines.append(f"- {marker} {p.get('name', 'Unknown')}: {p.get('persona', p.get('role', 'No description'))}")
+        lines.append(
+            f"- {marker} {p.get('name', 'Unknown')}: {p.get('persona', p.get('role', 'No description'))}"
+        )
     return "\n".join(lines)

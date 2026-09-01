@@ -4,14 +4,14 @@ Allows humans to participate in debates through interactive input.
 Supports both the new persona-based system and the old stance-based system.
 """
 
-from typing import Optional, Tuple, List
-from agents_debate.core.state import DebateState, get_debate_history, Resource
+from typing import List, Optional, Tuple
+
+from agents_debate.core.state import DebateState, Resource, get_debate_history
 from agents_debate.utils.display import print_info, print_warning
 
 
 class DummyLLMClient:
     """Placeholder LLM client for human agent"""
-    pass
 
 
 class HumanAgent:
@@ -26,7 +26,7 @@ class HumanAgent:
         persona: Optional[str] = None,
         stance: Optional[str] = None,
         role: Optional[str] = None,
-        system_prompt: Optional[str] = None
+        system_prompt: Optional[str] = None,
     ):
         """Initialize human participant
 
@@ -60,9 +60,7 @@ class HumanAgent:
         self.temperature = 0.0
 
     def generate_response(
-        self,
-        state: DebateState,
-        memory_context: Optional[str] = None
+        self, state: DebateState, memory_context: Optional[str] = None
     ) -> Tuple[str, List[Resource]]:
         """Get human input
 
@@ -77,17 +75,15 @@ class HumanAgent:
 
         # Print prompt information
         print()
-        print_info(f"🗣️ It's your turn to speak!")
+        print_info("🗣️ It's your turn to speak!")
         print(f"  Topic: {topic}")
 
         if self.persona:
             print(f"  Persona: {self.persona}")
         elif self.stance:
-            stance_desc = {
-                "support": "Support",
-                "oppose": "Oppose",
-                "neutral": "Neutral"
-            }.get(self.stance, self.stance)
+            stance_desc = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}.get(
+                self.stance, self.stance
+            )
             print(f"  Stance: {stance_desc}")
 
         print(f"  Current round: {current_round}")
@@ -107,10 +103,12 @@ class HumanAgent:
 
         # Get human input
         try:
-            user_input = input(f"[{self.name}] Please enter your statement (enter 'skip' to skip): ").strip()
+            user_input = input(
+                f"[{self.name}] Please enter your statement (enter 'skip' to skip): "
+            ).strip()
 
             # Allow skipping
-            if user_input.lower() in ['skip', '', '']:
+            if user_input.lower() in ["skip", "", ""]:
                 return "(Chose to skip this turn)", []
 
             # Human input doesn't have structured resources, return empty list
@@ -135,5 +133,5 @@ class HumanAgent:
             "stance": self.stance,
             "role": self.role,
             "is_human": True,
-            "temperature": 0.0
+            "temperature": 0.0,
         }

@@ -1,14 +1,14 @@
 """Judge Node - Generate final conclusion"""
 
-from typing import Dict, Any, Literal
-from langgraph.types import Command
-from langgraph.graph import END
+from typing import Literal
 
-from agents_debate.core.state import DebateState, MessageRole
-from agents_debate.utils.llm import LLMClient
+from langgraph.graph import END
+from langgraph.types import Command
+
+from agents_debate.core.state import DebateState, MessageRole, get_debate_history
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
 from agents_debate.utils.display import print_conclusion, print_info
-from agents_debate.core.state import get_debate_history
+from agents_debate.utils.llm import LLMClient
 
 
 class JudgeNode:
@@ -47,11 +47,7 @@ class JudgeNode:
             self._current_bot_index += 1
 
             # Send message
-            bot.send_message(
-                chat_id=self.feishu_chat_id,
-                content=content,
-                msg_type="text"
-            )
+            bot.send_message(chat_id=self.feishu_chat_id, content=content, msg_type="text")
             print_info(f"[Judge] 📤 Sent to Feishu via {bot_id}")
         except Exception as e:
             print_info(f"[Judge] ⚠️ Failed to send to Feishu: {e}")
@@ -66,24 +62,18 @@ class JudgeNode:
         # Build stance summary
         stances_summary = []
         for name, agent_state in state["agents"].items():
-            stance_desc = {
-                "support": "Support",
-                "oppose": "Oppose",
-                "neutral": "Neutral"
-            }.get(agent_state["stance"], agent_state["stance"])
+            stance_desc = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}.get(
+                agent_state["stance"], agent_state["stance"]
+            )
             stances_summary.append(f"- {name}: {stance_desc} ({agent_state['role']})")
 
         prompt = CONCLUSION_PROMPT_TEMPLATE.format(
-            topic=topic,
-            history=history,
-            stances="\n".join(stances_summary)
+            topic=topic, history=history, stances="\n".join(stances_summary)
         )
 
         try:
             conclusion = self.llm_client.generate(
-                prompt=prompt,
-                system_prompt=get_system_prompt("judge"),
-                temperature=0.5
+                prompt=prompt, system_prompt=get_system_prompt("judge"), temperature=0.5
             )
 
             conclusion = conclusion.strip()
@@ -94,23 +84,16 @@ class JudgeNode:
 
             # Add to messages
             from agents_debate.core.state import create_message
+
             conclusion_message = create_message(
-                agent_name="Judge",
-                content=conclusion,
-                state=state,
-                role=MessageRole.MODERATOR
+                agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
             )
 
             # Send to Feishu if configured
             self._send_to_feishu(conclusion)
 
             # Return end
-            return Command(
-                update={
-                    "messages": state["messages"] + [conclusion_message]
-                },
-                goto=END
-            )
+            return Command(update={"messages": state["messages"] + [conclusion_message]}, goto=END)
 
         except Exception as e:
             print_info(f"Failed to generate conclusion: {e}")
@@ -127,6 +110,14 @@ Recommendation: Based on the debate content, there are still differences on core
 
             print_conclusion(simple_conclusion, 0.3)
 
-            return Command(
-                goto=END
+            # Add fallback conclusion to state so GUI/history can show it
+            from agents_debate.core.state import create_message
+
+            conclusion_message = create_message(
+                agent_name="Judge",
+                content=simple_conclusion,
+                state=state,
+                role=MessageRole.MODERATOR,
             )
+
+            return Command(update={"messages": state["messages"] + [conclusion_message]}, goto=END)

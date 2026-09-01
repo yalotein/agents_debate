@@ -6,11 +6,11 @@ Implements long polling to receive Feishu events without needing a public webhoo
 import json
 import threading
 import time
-from typing import Dict, Any, Optional, List
-from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 try:
     import requests
+
     REQUESTS_AVAILABLE = True
 except ImportError:
     REQUESTS_AVAILABLE = False
@@ -31,7 +31,7 @@ class FeishuLongPollClient:
         app_secret: str,
         encrypt_key: Optional[str] = None,
         verification_token: Optional[str] = None,
-        bot_name_mapping: Optional[Dict[str, str]] = None
+        bot_name_mapping: Optional[Dict[str, str]] = None,
     ):
         """Initialize Feishu long poll client
 
@@ -67,10 +67,7 @@ class FeishuLongPollClient:
             return self.access_token
 
         url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-        payload = {
-            "app_id": self.app_id,
-            "app_secret": self.app_secret
-        }
+        payload = {"app_id": self.app_id, "app_secret": self.app_secret}
 
         response = requests.post(url, json=payload)
         response.raise_for_status()
@@ -98,10 +95,7 @@ class FeishuLongPollClient:
         token = self._get_access_token()
 
         url = "https://open.feishu.cn/open-apis/im/v1/messages"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json"
-        }
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
         all_messages = []
         page_token = None
@@ -112,7 +106,7 @@ class FeishuLongPollClient:
             params = {
                 "container_id_type": "chat",
                 "container_id": chat_id,
-                "page_size": 50  # 增加每页大小到50
+                "page_size": 50,  # 增加每页大小到50
             }
 
             if start_time:
@@ -124,7 +118,9 @@ class FeishuLongPollClient:
             response = requests.get(url, headers=headers, params=params)
             data = response.json()
 
-            print(f"[LongPoll] API response code: {data.get('code')}, items: {len(data.get('data', {}).get('items', []))}")
+            print(
+                f"[LongPoll] API response code: {data.get('code')}, items: {len(data.get('data', {}).get('items', []))}"
+            )
 
             if start_time:
                 print(f"[LongPoll] Fetching messages with start_time={start_time}")
@@ -132,9 +128,13 @@ class FeishuLongPollClient:
             if data.get("code") != 0:
                 # Check for permission errors
                 if data.get("code") == 230027:
-                    print(f"[LongPoll] ❌ Permission Error: Missing required scope")
-                    print(f"[LongPoll] Please add 'im:message:group_msg' permission to your Feishu app")
-                    print(f"[LongPoll] Go to: https://open.feishu.cn/app/{self.app_id}/app/config/permission")
+                    print("[LongPoll] ❌ Permission Error: Missing required scope")
+                    print(
+                        "[LongPoll] Please add 'im:message:group_msg' permission to your Feishu app"
+                    )
+                    print(
+                        f"[LongPoll] Go to: https://open.feishu.cn/app/{self.app_id}/app/config/permission"
+                    )
                 break
 
             items = data.get("data", {}).get("items", [])
@@ -159,23 +159,22 @@ class FeishuLongPollClient:
 
         if "mentions" in message_data:
             for mention in message_data.get("mentions", []):
-                mentions.append({
-                    "type": mention.get("type", "user"),
-                    "user_id": mention.get("id"),
-                    "user_name": mention.get("name", "")
-                })
+                mentions.append(
+                    {
+                        "type": mention.get("type", "user"),
+                        "user_id": mention.get("id"),
+                        "user_name": mention.get("name", ""),
+                    }
+                )
 
         import re
-        at_pattern = r'@(\w+)'
+
+        at_pattern = r"@(\w+)"
         at_matches = re.findall(at_pattern, content)
 
         for match in at_matches:
             if not any(m.get("user_name") == match for m in mentions):
-                mentions.append({
-                    "type": "user",
-                    "user_id": None,
-                    "user_name": match
-                })
+                mentions.append({"type": "user", "user_id": None, "user_name": match})
 
         return mentions
 
@@ -227,11 +226,13 @@ class FeishuLongPollClient:
                     # Check for mentions in content_data
                     if "mentions" in content_data:
                         for mention in content_data.get("mentions", []):
-                            mentions.append({
-                                "type": "user",
-                                "user_id": mention.get("id"),
-                                "user_name": mention.get("name", "")
-                            })
+                            mentions.append(
+                                {
+                                    "type": "user",
+                                    "user_id": mention.get("id"),
+                                    "user_name": mention.get("name", ""),
+                                }
+                            )
                             print(f"[LongPoll DEBUG] Found mention: {mention}")
 
                     # Also check for mention elements in rich text
@@ -239,11 +240,13 @@ class FeishuLongPollClient:
                         for elem in content_data.get("elements", []):
                             if elem.get("tag") == "mention":
                                 user_name = elem.get("text", "").replace("@", "")
-                                mentions.append({
-                                    "type": "user",
-                                    "user_id": elem.get("user_id"),
-                                    "user_name": user_name
-                                })
+                                mentions.append(
+                                    {
+                                        "type": "user",
+                                        "user_id": elem.get("user_id"),
+                                        "user_name": user_name,
+                                    }
+                                )
                                 print(f"[LongPoll DEBUG] Found element mention: {elem}")
 
                 except Exception as e:
@@ -253,38 +256,41 @@ class FeishuLongPollClient:
             # Check root level mentions
             if "mentions" in message:
                 for mention in message.get("mentions", []):
-                    mentions.append({
-                        "type": "user",
-                        "user_id": mention.get("id"),
-                        "user_name": mention.get("name", "")
-                    })
+                    mentions.append(
+                        {
+                            "type": "user",
+                            "user_id": mention.get("id"),
+                            "user_name": mention.get("name", ""),
+                        }
+                    )
                 print(f"[LongPoll DEBUG] Found root level mentions: {message.get('mentions')}")
 
             # IMPORTANT: Fallback to text-based @ detection
             # This allows @mentions to work even for non-Feishu-members
             if not mentions and content:
                 import re
+
                 # Match @支持者, @反对者, @中立者, @Bot_1, @Bot_2, @Bot_3, etc.
-                text_at_pattern = r'@(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)'
+                text_at_pattern = r"@(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)"
                 text_matches = re.findall(text_at_pattern, content)
 
                 for match in text_matches:
                     # Map display names to internal names
-                    display_to_internal = {
-                        "支持者": "Bot_1",
-                        "反对者": "Bot_2",
-                        "中立者": "Bot_3"
-                    }
+                    display_to_internal = {"支持者": "Bot_1", "反对者": "Bot_2", "中立者": "Bot_3"}
                     internal_name = display_to_internal.get(match, match)
                     display_name = match
 
-                    mentions.append({
-                        "type": "text_mention",
-                        "user_id": None,
-                        "user_name": display_name,
-                        "internal_name": internal_name
-                    })
-                    print(f"[LongPoll DEBUG] Found text-based @mention: @{display_name} -> {internal_name}")
+                    mentions.append(
+                        {
+                            "type": "text_mention",
+                            "user_id": None,
+                            "user_name": display_name,
+                            "internal_name": internal_name,
+                        }
+                    )
+                    print(
+                        f"[LongPoll DEBUG] Found text-based @mention: @{display_name} -> {internal_name}"
+                    )
 
             # Fallback: parse @mentions from text (original regex)
             if not mentions:
@@ -294,8 +300,10 @@ class FeishuLongPollClient:
             print(f"[LongPoll] Mentions: {[m.get('user_name') for m in mentions]}")
 
             gateway = get_message_gateway()
-            current_speaker = getattr(gateway, 'current_speaker', None)
-            print(f"[LongPoll] Current speaker from gateway: {current_speaker}, gateway ID: {id(gateway)}")
+            current_speaker = getattr(gateway, "current_speaker", None)
+            print(
+                f"[LongPoll] Current speaker from gateway: {current_speaker}, gateway ID: {id(gateway)}"
+            )
 
             reverse_mapping = {v: k for k, v in self.bot_name_mapping.items()}
 
@@ -305,44 +313,60 @@ class FeishuLongPollClient:
                     reverse_mapping.get(name, name) for name in mentioned_names
                 ]
 
-                current_speaker_display = self.bot_name_mapping.get(current_speaker, current_speaker) if current_speaker else None
+                current_speaker_display = (
+                    self.bot_name_mapping.get(current_speaker, current_speaker)
+                    if current_speaker
+                    else None
+                )
 
                 was_mentioned = (
-                    current_speaker in mentioned_names or
-                    current_speaker in mentioned_internal_names or
-                    current_speaker_display in mentioned_names
+                    current_speaker in mentioned_names
+                    or current_speaker in mentioned_internal_names
+                    or current_speaker_display in mentioned_names
                 )
 
                 if current_speaker and was_mentioned:
-                    print(f"[LongPoll] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting")
-                    print(f"[LongPoll] Calling gateway.request_interrupt, gateway ID: {id(gateway)}")
+                    print(
+                        f"[LongPoll] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting"
+                    )
+                    print(
+                        f"[LongPoll] Calling gateway.request_interrupt, gateway ID: {id(gateway)}"
+                    )
                     result = gateway.request_interrupt(
                         message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
                         source="at_trigger",
-                        target_agent=current_speaker  # Pass target agent
+                        target_agent=current_speaker,  # Pass target agent
                     )
                     print(f"[LongPoll] gateway.request_interrupt returned: {result}")
                 else:
-                    target_agent = mentioned_internal_names[0] if mentioned_internal_names else mentioned_names[0]
+                    target_agent = (
+                        mentioned_internal_names[0]
+                        if mentioned_internal_names
+                        else mentioned_names[0]
+                    )
                     target_display = mentioned_names[0]
 
-                    print(f"[LongPoll] Queuing message for {target_agent} (display: {target_display})")
+                    print(
+                        f"[LongPoll] Queuing message for {target_agent} (display: {target_display})"
+                    )
                     message_data = {
                         "content": content,
                         "sender_id": message.get("sender", {}).get("id"),
                         "chat_id": message.get("chat_id"),
-                        "mentions": mentions
+                        "mentions": mentions,
                     }
                     gateway.queue_message_for_agent(target_agent, message_data)
 
-                    print(f"[LongPoll] Requesting interrupt for @{target_display} -> {target_agent}")
+                    print(
+                        f"[LongPoll] Requesting interrupt for @{target_display} -> {target_agent}"
+                    )
                     gateway.request_interrupt(
                         message=f"@{target_display} 被艾特，轮到他们发言",
                         source="at_trigger",
-                        target_agent=target_agent  # Pass target agent
+                        target_agent=target_agent,  # Pass target agent
                     )
             else:
-                print(f"[LongPoll] Regular message, requesting interrupt")
+                print("[LongPoll] Regular message, requesting interrupt")
                 gateway.request_interrupt(content)
 
         except Exception as e:
@@ -358,7 +382,6 @@ class FeishuLongPollClient:
         """
         print(f"[LongPoll] Starting polling for chat {chat_id}...")
         self.running = True
-        last_message_time = None
 
         if ignore_history:
             # Get current timestamp in milliseconds to ignore historical messages
@@ -377,12 +400,18 @@ class FeishuLongPollClient:
                     # Debug: print first message's create_time
                     if messages and self.start_timestamp:
                         first_msg_time = messages[0].get("create_time")
-                        print(f"[LongPoll DEBUG] First message create_time: {first_msg_time}, type: {type(first_msg_time)}")
+                        print(
+                            f"[LongPoll DEBUG] First message create_time: {first_msg_time}, type: {type(first_msg_time)}"
+                        )
                         print(f"[LongPoll DEBUG] Our start_timestamp: {self.start_timestamp}")
 
                     # Filter messages by timestamp if ignore_history is enabled
                     if self.start_timestamp:
-                        new_messages = [msg for msg in messages if int(msg.get("create_time", "0")) > self.start_timestamp]
+                        new_messages = [
+                            msg
+                            for msg in messages
+                            if int(msg.get("create_time", "0")) > self.start_timestamp
+                        ]
                         print(f"[LongPoll] After filtering: {len(new_messages)} new messages")
                     else:
                         new_messages = messages
@@ -391,14 +420,12 @@ class FeishuLongPollClient:
                     for msg in reversed(new_messages):  # Process oldest first
                         self._handle_message(msg)
 
-                    # Update last message time from all messages (including filtered ones)
-                    last_message_time = messages[-1].get("create_time")
-
                 time.sleep(poll_interval)
 
             except Exception as e:
                 print(f"[LongPoll] Polling error: {e}")
                 import traceback
+
                 traceback.print_exc()
                 time.sleep(5)
 
@@ -407,13 +434,15 @@ class FeishuLongPollClient:
     def stop(self):
         """Stop polling"""
         self.running = False
-        print(f"[LongPoll] Stopping polling...")
+        print("[LongPoll] Stopping polling...")
 
 
 class MultiFeishuLongPollClient:
     """Manager for multiple Feishu long poll clients"""
 
-    def __init__(self, bot_configs: List[Dict[str, str]], bot_name_mapping: Optional[Dict[str, str]] = None):
+    def __init__(
+        self, bot_configs: List[Dict[str, str]], bot_name_mapping: Optional[Dict[str, str]] = None
+    ):
         """Initialize multi-bot long poll manager
 
         Args:
@@ -430,7 +459,7 @@ class MultiFeishuLongPollClient:
             verification_token = config.get("verification_token")
 
             if not app_id or not app_secret:
-                print(f"Warning: Invalid config, skipping")
+                print("Warning: Invalid config, skipping")
                 continue
 
             client = FeishuLongPollClient(
@@ -438,7 +467,7 @@ class MultiFeishuLongPollClient:
                 app_secret=app_secret,
                 encrypt_key=encrypt_key,
                 verification_token=verification_token,
-                bot_name_mapping=self.bot_name_mapping
+                bot_name_mapping=self.bot_name_mapping,
             )
             self.clients.append(client)
 
@@ -452,15 +481,13 @@ class MultiFeishuLongPollClient:
             poll_interval: Polling interval in seconds
             ignore_history: If True, ignore messages before polling starts
         """
-        import threading
-
         self.threads = []
 
         for client in self.clients:
             thread = threading.Thread(
                 target=client.start_polling,
                 args=(chat_id, poll_interval, ignore_history),
-                daemon=True
+                daemon=True,
             )
             thread.start()
             self.threads.append(thread)
@@ -477,7 +504,9 @@ class MultiFeishuLongPollClient:
         print("Stopped all long poll clients")
 
     @classmethod
-    def from_env(cls, bot_name_mapping: Optional[Dict[str, str]] = None) -> "MultiFeishuLongPollClient":
+    def from_env(
+        cls, bot_name_mapping: Optional[Dict[str, str]] = None
+    ) -> "MultiFeishuLongPollClient":
         """Create manager from environment variables
 
         Args:
@@ -497,10 +526,7 @@ class MultiFeishuLongPollClient:
             verification_token = os.getenv(f"FEISHU_VERIFICATION_TOKEN_{i}")
 
             if app_id and app_secret:
-                config = {
-                    "app_id": app_id,
-                    "app_secret": app_secret
-                }
+                config = {"app_id": app_id, "app_secret": app_secret}
                 if encrypt_key:
                     config["encrypt_key"] = encrypt_key
                 if verification_token:
@@ -515,7 +541,11 @@ class MultiFeishuLongPollClient:
 
 
 if __name__ == "__main__":
+    import os
+    import sys
+
     from dotenv import load_dotenv
+
     load_dotenv()
 
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
@@ -524,11 +554,7 @@ if __name__ == "__main__":
         print("Error: FEISHU_GROUP_CHAT_ID not set")
         sys.exit(1)
 
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     manager = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
 
