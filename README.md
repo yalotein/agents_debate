@@ -58,64 +58,45 @@ A LangGraph-based multi-agent debate system that enables multiple AI agents to d
 
 ## Installation
 
-### Conda Environment
-
-The project uses a dedicated conda environment `agents_debate`:
-
-```bash
-# Activate environment
-conda activate agents_debate
-
-# Or create new environment (if not exists)
-conda create -n agents_debate python=3.11 -y
-conda activate agents_debate
-```
-
-See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed environment information.
-
-### Install Dependencies
-
 ```bash
 # Clone repository
-git clone git@github.com:yourusername/agents_debate.git
+git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 
-# Install dependencies
+# Install dependencies (Python 3.11+)
 pip install -r requirements.txt
 ```
 
+Detailed options (Docker, GUI, optional integrations): [docs/installation.md](docs/installation.md).
+
 ## Quick Start
 
-**Recommended for new users**: See [HOW_TO_DEBATE.md](HOW_TO_DEBATE.md) to learn how to quickly start a new debate.
+**Recommended for new users**: See [examples/HOW_TO_DEBATE.md](examples/HOW_TO_DEBATE.md) to learn how to quickly start a new debate.
 
 Or run `quick_start.py` directly:
 
 ```bash
-conda activate agents_debate
 python examples/quick_start.py
 ```
 
 ### Basic Debate (Programmatic)
 
 ```python
-from agents_debate import DebateOrchestrator
+from agents_debate import AgentConfig, DebateConfig, DebateOrchestrator, TerminationConfig
 
-# Create debate orchestrator
-orchestrator = DebateOrchestrator()
-
-# Define topic and participants
-debate_config = {
-    "topic": "Should we implement a 4-day work week?",
-    "agents": [
-        {"name": "HR Expert", "stance": "support", "role": "Proponent"},
-        {"name": "CFO", "stance": "oppose", "role": "Opponent"},
-        {"name": "Tech Lead", "stance": "neutral", "role": "Technical Advisor"}
+config = DebateConfig(
+    topic="Should we implement a 4-day work week?",
+    agents=[
+        AgentConfig(name="HR Expert", stance="support", role="Proponent"),
+        AgentConfig(name="CFO", stance="oppose", role="Opponent"),
+        AgentConfig(name="Tech Lead", stance="neutral", role="Technical Advisor"),
     ],
-    "max_rounds": 5
-}
+    termination=TerminationConfig(max_rounds=5),
+)
 
-# Run debate
-result = orchestrator.run_debate(debate_config)
+orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+orchestrator.setup(config)
+result = orchestrator.run_debate()
 print(result["conclusion"])
 ```
 
@@ -125,39 +106,17 @@ print(result["conclusion"])
 # Run interactive debate
 python -m agents_debate.cli
 
-# Use config file
-python -m agents_debate.cli --config debate_config.yaml
+# Quick mode with a topic
+python -m agents_debate.cli "Should we implement a 4-day work week?" --rounds 3
 ```
 
 ## Configuration
 
 ### AI Provider
 
-Multiple AI Providers are supported:
+Debate agents are driven through the **Claude Code CLI** (ProviderAgent architecture) — no LLM API keys are needed for debate participants. The legacy direct-API providers (OpenRouter/Anthropic/OpenAI/MiniMax) still exist in `agents_debate/utils/llm.py` for auxiliary nodes, but are optional: Moderator and Judge degrade to heuristic mode without a key.
 
-```bash
-# OpenRouter (Recommended)
-export AI_PROVIDER="openrouter"
-export OPENROUTER_API_KEY="sk-or-xxx"
-
-# Anthropic Claude
-export AI_PROVIDER="anthropic"
-export ANTHROPIC_API_KEY="sk-ant-xxx"
-
-# OpenAI
-export AI_PROVIDER="openai"
-export OPENAI_API_KEY="sk-xxx"
-
-# MiniMax
-export AI_PROVIDER="minimax"
-export MINIMAX_API_KEY="your-minimax-key"
-export MINIMAX_BASE_URL="https://pincc.ainnovapipe.com/openai/v1"
-export MINIMAX_MODEL="MiniMax-M3"
-```
-
-### Using Provider Agent (Claude Code CLI)
-
-Besides traditional LLM APIs, you can use Claude Code CLI as the agent backend:
+### Provider Agent (Claude Code CLI)
 
 ```python
 from agents_debate.orchestrator import DebateOrchestrator
@@ -165,8 +124,8 @@ from agents_debate.core.config import DebateConfig, AgentConfig
 
 # Create orchestrator with Provider Agent
 orchestrator = DebateOrchestrator(
-    use_provider_agent=True,  # Enable Provider Agent
-    provider_type="claude_code"  # Use Claude Code CLI
+    use_provider_agent=True,      # Enable Provider Agent
+    provider_type="claude_code"   # Use Claude Code CLI
 )
 
 # Configure debate (role field will be used as persona)
@@ -186,14 +145,16 @@ orchestrator.setup(config)
 result = orchestrator.run_debate()
 ```
 
-**Note**: When using Provider Agent, you still need to configure an API Key for auxiliary nodes (Moderator, Judge) for flow control.
-
 ### agents_memory Integration
+
+Shared memory persists every debate into [agents_memory](https://github.com/yalotein/agents_memory) — arguments become findings, citations become claim provenance, and agents can recall earlier debates.
 
 ```bash
 export AGENTS_MEMORY_DSN="postgresql://am_app:pw@localhost:5432/agents_memory"
-export AGENTS_MEMORY_API_KEY="sk_am_xxx"
+# Auto-enables when the DSN is set; debates run unchanged without it.
 ```
+
+See [docs/agents_memory_integration.md](docs/agents_memory_integration.md) for setup and verification.
 
 ### Feishu Integration
 
@@ -321,6 +282,16 @@ black agents_debate/
 # Type checking
 mypy agents_debate/
 ```
+
+## Roadmap
+
+- **v0.1** — ProviderAgent debates (CLI/GUI/Feishu), human-in-the-loop @mentions, structured output, agents_memory integration
+- **v0.2** — cross-debate knowledge recall in agent prompts, richer memory retrieval in GUI, Codex CLI provider
+- **v1.0** — stable plugin API for custom providers/nodes, Docker one-command deployment, packaged releases
+
+## Documentation
+
+Full docs index: [docs/README.md](docs/README.md) · Installation: [docs/installation.md](docs/installation.md) · Architecture: [docs/architecture.md](docs/architecture.md) · API: [docs/api.md](docs/api.md)
 
 ## License
 
