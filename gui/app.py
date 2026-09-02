@@ -87,6 +87,7 @@ LANGUAGES = {
         "no_messages_running": "🔄 辩论进行中，等待第一个发言……",
         "no_messages": "💭 暂无消息。回到「配置」页开始一场辩论。",
         "intervention_label": "💬 人为干预",
+        "intervention_inactive": "💬 人为干预：辩论未在运行。开始一场辩论后即可在此插话或打断。",
         "intervention_input": "输入 @Agent名 或直接输入消息打断辩论：",
         "intervention_send": "发送",
         "intervention_tip": "以 @Agent名 开头可指定某个 Agent 回应，否则广播给所有 Agent。",
@@ -163,6 +164,7 @@ LANGUAGES = {
         "no_messages_running": "🔄 Debate in progress, waiting for the first speech...",
         "no_messages": "💭 No messages yet. Start a debate from the Configure page.",
         "intervention_label": "💬 Human Intervention",
+        "intervention_inactive": "💬 Human intervention: no debate is running. Start one to chat in or interrupt.",
         "intervention_input": "Type @AgentName or a message to interrupt the debate:",
         "intervention_send": "Send",
         "intervention_tip": "Start with @AgentName to target one agent, or send a broadcast to all.",
@@ -238,7 +240,6 @@ def initialize_session_state():
     """Initialize Streamlit session state"""
     defaults = {
         "language": "中文",
-        "orchestrator": None,
         "debate_running": False,
         "debate_paused": False,
         "debate_finished": False,
@@ -246,7 +247,6 @@ def initialize_session_state():
         "current_round": 0,
         "max_rounds": 5,
         "debate_result": None,
-        "message_gateway": get_message_gateway(),
         "debate_runner": None,
         "debate_thread_cfg": None,
         "debate_stopping": False,
@@ -255,6 +255,41 @@ def initialize_session_state():
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+
+    # Runtime objects (orchestrator / runner / gateway) live in a SERVER-level
+    # store, not session_state: st.session_state dies when the browser tab
+    # refreshes, but the debate thread keeps running server-side. Without
+    # this, a refresh mid-debate orphaned the runner (panel vanished, stream
+    # froze) while the debate burned tokens in the background.
+    store = get_runtime_store()
+    if store.get("orchestrator") is not None:
+        st.session_state.orchestrator = store["orchestrator"]
+        st.session_state.debate_runner = store["runner"]
+        st.session_state.debate_thread_cfg = store["thread_cfg"]
+        runner = store["runner"]
+        still_running = runner is not None and runner.status == "running"
+        if still_running:
+            # A debate is alive server-side: reattach the UI to it.
+            st.session_state.debate_running = True
+        elif runner is not None and runner.status in ("finished", "error"):
+            # Finished while the tab was away: surface the result once.
+            if not st.session_state.debate_finished:
+                st.session_state.debate_running = False
+                st.session_state.debate_finished = True
+                st.session_state.debate_result = runner.result
+    else:
+        st.session_state.orchestrator = None
+    st.session_state.message_gateway = get_message_gateway()
+
+
+@st.cache_resource
+def get_runtime_store():
+    """Server-wide debate runtime store.
+
+    Survives browser refreshes and is shared by all tabs of this Streamlit
+    process. Only one debate runs at a time, so a plain dict is enough.
+    """
+    return {"orchestrator": None, "runner": None, "thread_cfg": None}
 
 
 class DebateRunner:
@@ -287,6 +322,10 @@ def reset_debate_state():
     st.session_state._finish_rerun_sent = False
     st.session_state.debate_stopping = False
     st.session_state.current_speaker = None
+    st.session_state.orchestrator = None
+
+    # Clear the server-level runtime store (old debate objects are stale).
+    get_runtime_store().update({"orchestrator": None, "runner": None, "thread_cfg": None})
 
     # Reset message gateway
     reset_message_gateway()
@@ -309,6 +348,9 @@ def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -
     try:
         orchestrator.setup(config)
         st.session_state.orchestrator = orchestrator
+        get_runtime_store().update(
+            {"orchestrator": orchestrator, "runner": None, "thread_cfg": None}
+        )
         st.session_state.debate_running = True
         st.session_state.max_rounds = config.termination.max_rounds
         return True
@@ -330,6 +372,10 @@ def run_debate_thread(config: DebateConfig):
     st.session_state.debate_runner = runner
     orchestrator = st.session_state.orchestrator
     thread_cfg = {"configurable": {"thread_id": "debate_session_1"}}
+    # Mirror into the server-level store so a browser refresh can reattach.
+    get_runtime_store().update(
+        {"orchestrator": orchestrator, "runner": runner, "thread_cfg": thread_cfg}
+    )
 
     def debate_worker():
         try:
@@ -925,7 +971,9 @@ def render_intervention_panel(lang_code: str):
     active = st.session_state.debate_running or st.session_state.debate_paused
     with st.container(border=True):
         if not active:
-            st.caption(t("no_messages"))
+            # Keep the bar visible with an explicit state so the layout doesn't
+            # "disappear" between debates.
+            st.caption(t("intervention_inactive"))
             return
 
         agent_names = []
