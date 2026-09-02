@@ -84,17 +84,24 @@
 - [ ] ⚠️ **需要用户**: `gh auth login` → push 分支 → 建 PR @Frank review → merge main →
       `git tag v0.1.0 && git push origin main --tags` → GitHub Release（粘贴 release notes）
 
-### Phase 5: 前端联调 (与用户一起，Phase 1-4 完成后停下等用户)
-- [ ] 5.1 用户过一遍 GUI 列出问题清单
-- [ ] 5.2 逐项修复 + 回归验证
+### Phase 5: 前端联调 ✅ 2026-09-01/02 完成（三轮修复）
+- [x] 5.1 第一轮：去 AI 腔 prompt、实时刷新 fragment、打断杀进程树（根因：proc.kill 后孤儿进程
+      占住 stdout 管道导致 communicate 阻塞，改用 start_new_session + killpg）、流控 LLM
+      配置（GUI 高级设置 + MODERATOR_LLM_* 环境变量 + 自动探测 MINIMAX_API_KEY）
+- [x] 5.2 第二轮：Result 历史持久化（outputs/ 存档扫描+加载，38+ 场历史可回看）、固定回答
+      结构写进 prompt（总结论→分点理由→轮数+证据标注）、思考指示器移到消息底部、干预面板
+      改底部横排全宽
+- [x] 5.3 第三轮：GUI 刷新重连（runtime 对象挪 st.cache_resource，浏览器刷新不再丢辩论）、
+      干预栏常驻、隐藏 Deploy 按钮 + 禁 C 快捷键弹窗、RAGFlow 风格主页（hero+功能卡+最近
+      辩论）、独立飞书接入引导页（环境状态检测+五步接入+变量表）
 
-### Phase 6: RAGFlow 风格 README 重写 (前端确认可用后)
-- [ ] 6.1 截图/录屏：headless 浏览器截 GUI 关键界面（开题页、辩论直播页、控制面板、结果页）
-      + Feishu 群效果图 + 终端输出图；放 `docs/assets/`
-- [ ] 6.2 重写 `README.md`（英文，开源风格）：hero 截图、Features、News、Quick Start（30 秒）、
-      截图/ GIF 展示每功能、架构图、Roadmap (v0.1/v0.2/v1.0)、Star 历史、License
-- [ ] 6.3 `README_zh.md` 中文版 + 语言切换链接
-- [ ] 6.4 更新 `docs/README.md` 索引
+### Phase 6: RAGFlow 风格 README 重写 ✅ 2026-09-02 完成
+- [x] 6.1 截图：Playwright + Chrome 2x DPI 截 6 张真实界面图（主页/配置/实况/HITL 打断/
+      结果存档/飞书页），HITL 图含 @mention 打断气泡 + 结构化发言（轮数+证据标注）
+- [x] 6.2 `README.md` 英文重写：badges、News、截图驱动的 Overview、Features 分组、
+      Quick Start（pip/GUI/headless/memory/Docker/Feishu）、配置表、架构图、Roadmap
+- [x] 6.3 `README_zh.md` 中文版 + 双向语言切换链接
+- [x] 6.4 `docs/README.md` 索引此前已更新
 
 ---
 
