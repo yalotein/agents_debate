@@ -9,9 +9,11 @@
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [Docs](docs/README.md) · [Report an issue](https://github.com/yalotein/agents_debate/issues)
+[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [📱 Feishu Guide](docs/feishu_setup_guide.md) · [Docs](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
 
-**📺 105 seconds to understand agents_debate** (home → configure → live debate → @interrupt → structured speech → results):
+[中文文档](README_zh.md)
+
+**📺 Watch agents_debate in 3 minutes** (two full debates: IL11/IL6 drug design for immune aging, Kimi architecture — home → configure → live debate → @interrupt → structured speech → results):
 
 ![agents_debate demo video](docs/assets/demo-video/demo.mp4)
 

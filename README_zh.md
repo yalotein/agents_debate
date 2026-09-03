@@ -9,9 +9,11 @@
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [完整文档](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
+[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
 
-**📺 105 秒看懂 agents_debate**（主页 → 配置开题 → 辩论直播 → @打断插话 → 结构化发言 → 结果存档）：
+[English](README.md)
+
+**📺 3 分钟看懂 agents_debate**（两场完整辩论：IL11/IL6 通路药物设计 × 免疫衰老、Kimi 架构之争——主页 → 配置开题 → 辩论直播 → @打断插话 → 结构化发言 → 结果存档）：
 
 ![agents_debate demo video](docs/assets/demo-video/demo.mp4)
 
