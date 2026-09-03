@@ -125,7 +125,7 @@ LANGUAGES = {
 | `FEISHU_ENCRYPT_KEY_1..4` | 事件订阅加密密钥（可选） |
 | `FEISHU_VERIFICATION_TOKEN_1..4` | 事件订阅验证令牌（可选） |
 | `FEISHU_GROUP_CHAT_ID` | 辩论所在飞书群的 chat_id |""",
-        "feishu_docs_hint": "📖 权限细节、@mention 打断行为、故障排查见完整教程：`docs/feishu_setup_guide.md`（打断机制另见 `docs/FEISHU_MENTION_GUIDE.md`）。",
+        "feishu_docs_hint": "📖 图文完整教程（含每一步的飞书后台截图标注）：[docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention 打断机制见 [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ 辩论配置",
         "topic_label": "辩题",
         "topic_help": "输入要辩论的话题",
@@ -243,7 +243,7 @@ LANGUAGES = {
 | `FEISHU_ENCRYPT_KEY_1..4` | Event subscription encrypt key (optional) |
 | `FEISHU_VERIFICATION_TOKEN_1..4` | Event subscription verification token (optional) |
 | `FEISHU_GROUP_CHAT_ID` | chat_id of the debate group |""",
-        "feishu_docs_hint": "📖 Full guide with permission details, @mention interrupt behavior and troubleshooting: `docs/feishu_setup_guide.md` (interrupt mechanics in `docs/FEISHU_MENTION_GUIDE.md`).",
+        "feishu_docs_hint": "📖 Full illustrated guide (a screenshot for every step): [docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention interrupt mechanics in [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ Debate Configuration",
         "topic_label": "Topic",
         "topic_help": "Enter the debate topic",
