@@ -48,23 +48,29 @@ You can use it as:
 
 ## ✨ Why agents_debate?
 
-"Multi-agent frameworks" sell you orchestration building blocks; agents_debate is a **finished debate product** — and it takes two hard things seriously: **debaters are full agents** (not raw LLM calls), and **human intervention is instant** (interrupts land in seconds, not after the current speech finishes).
+Multi-agent frameworks each have their strengths, but most of them give you **orchestration
+building blocks** — you still have to build the debate itself. agents_debate is a **finished
+debate product**: full agent debaters, a moderated structured argument, judged conclusions,
+and human interrupts that land in seconds — ready to run in your terminal, your browser,
+or your Feishu group.
 
-| Project | Positioning | Difference from agents_debate |
-|---|---|---|
-| [AutoGen](https://github.com/microsoft/autogen) | Multi-agent orchestration framework | SDK-level building blocks; no ready-made debate product, UI, or interrupt experience |
-| [CAMEL](https://github.com/camel-ai/camel) | Role-playing multi-agent | Focuses on role-interaction research; no structured argumentation contract, no consensus judging, no real-time human interrupts |
-| [ChatDev](https://github.com/OpenBMB/ChatDev) | Virtual software company simulation | Simulates a software-dev pipeline, not open-topic debates with research |
-| [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | Multi-role software-dev workflow | Same — a role pipeline serving code output, not opinion clash |
-| **agents_debate** | **A finished debate product: full agent debaters + structured argumentation + instant human interrupts + web & Feishu UIs** | —— |
+| Feature | [AutoGen](https://github.com/microsoft/autogen) | [CAMEL](https://github.com/camel-ai/camel) | [ChatDev](https://github.com/OpenBMB/ChatDev) | [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | **agents_debate** |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Multi-agent role-play / orchestration | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Ready-to-run debate product (no custom code) | ❌ bring your own | 🟡 role-play scripts | 🟡 dev-pipeline only | 🟡 dev-pipeline only | ✅ topic in, conclusion out |
+| Full agent debaters (real web research + citation verification) | 🟡 tools optional | ❌ | 🟡 code tools only | 🟡 code tools only | ✅ Claude Code CLI sessions |
+| Structured argumentation contract (conclusion → reasons → round+evidence tags) | ❌ | ❌ | ❌ | ❌ | ✅ enforced |
+| Real-time human interrupts (instant kill + ghost mode) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Judged conclusion + consensus score | ❌ | ❌ | 🟡 code review only | 🟡 code review only | ✅ |
+| Configurable flow-control LLM (early-stop + summary) | ❌ | ❌ | ❌ | ❌ | ✅ any provider, no debater keys |
+| Cross-debate memory integration | ❌ | ❌ | ❌ | ❌ | ✅ [agents_memory](https://github.com/yalotein/agents_memory) |
+| Ready-to-use web UI + IM (Feishu) integration | ❌ | ❌ | 🟡 logs only | 🟡 logs only | ✅ bilingual UI + Feishu bots |
+| Fully self-hosted | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-**What's unique in agents_debate:**
-
-- 🤖 **Debaters = full agents**: each debater is a Claude Code CLI session that can WebSearch, read papers, and verify citations before speaking — citations aren't invented
-- 📐 **Structured argumentation contract**: every statement is fixed as 「one-line conclusion → one reason per paragraph → `(Round | evidence: source)` tags → references」 — no "Here is my statement" filler
-- ⚡ **Instant interrupts**: an @mention **kills the in-flight process group**; the half-finished speech is silently discarded (ghost mode) and the named agent takes over immediately — not after this round ends
-- 🧭 **Pluggable flow-control LLM**: early-stop judgment and the final summary come from any model you configure (OpenRouter / Anthropic / OpenAI / MiniMax); debaters never need API keys
-- 💾 **Cross-debate memory**: connect [agents_memory](https://github.com/yalotein/agents_memory) — each debate becomes an investigation whose findings and evidence chains are recallable across sessions
+> 🟡 = partial / requires extra work. AutoGen, CAMEL, ChatDev and MetaGPT are all excellent
+> frameworks. The positioning difference: **they give you the parts to assemble a
+> conversation; agents_debate gives you the debate** — structured, judgeable, interruptible,
+> and integrated with memory, ready to run.
 
 ## 🎁 What you get
 

@@ -50,32 +50,26 @@
 
 ## ✨ Why agents_debate?
 
-市面上的"多智能体框架"给你的是编排积木；agents_debate 给你的是**开箱即用的辩论产品**，
-并且在两件最难的事上做到了认真：**辩手是完整的智能体**（不是裸 LLM 调用），
-**人的介入是即时的**（打断秒级生效，而不是等这轮说完）。
+市面上的"多智能体框架"各有千秋，但它们大多给你的是**编排积木**——辩论本身还要你自己搭。
+agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、结构化的主持流程、带共识评分的裁决，
+以及秒级生效的人为打断——终端、浏览器、飞书群里都能直接跑。
 
-| 项目 | 定位 | 与 agents_debate 的差异 |
-|---|---|---|
-| [AutoGen](https://github.com/microsoft/autogen) | 多智能体编排框架 | 是 SDK 级积木；没有现成的辩论产品形态、UI 与打断体验 |
-| [CAMEL](https://github.com/camel-ai/camel) | 角色扮演式多智能体 | 侧重角色互动研究；无结构化论证契约、无共识裁决、无人类实时打断 |
-| [ChatDev](https://github.com/OpenBMB/ChatDev) | 虚拟软件公司模拟 | 面向软件开发流程模拟，不面向开放议题辩论与调研 |
-| [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | 多角色软件开发工作流 | 同上——角色流水线服务代码产出，而非观点交锋 |
-| **agents_debate** | **开箱辩论产品：完整智能体辩手 + 结构化论证 + 秒级人为打断 + 飞书/双端 UI** | —— |
+| 功能 | [AutoGen](https://github.com/microsoft/autogen) | [CAMEL](https://github.com/camel-ai/camel) | [ChatDev](https://github.com/OpenBMB/ChatDev) | [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | **agents_debate** |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 多智能体角色扮演 / 编排 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 开箱即用的辩论产品（无需写代码） | ❌ 自己搭 | 🟡 角色扮演脚本 | 🟡 仅开发流水线 | 🟡 仅开发流水线 | ✅ 辩题进、结论出 |
+| 完整智能体辩手（真实联网调研 + 引用核验） | 🟡 工具可选 | ❌ | 🟡 仅代码工具 | 🟡 仅代码工具 | ✅ Claude Code CLI 会话 |
+| 结构化论证契约（总结论 → 分点理由 → 轮数+证据标注） | ❌ | ❌ | ❌ | ❌ | ✅ 强制契约 |
+| 实时人为打断（即时 kill + ghost mode） | ❌ | ❌ | ❌ | ❌ | ✅ |
+| 裁决结论 + 共识评分 | ❌ | ❌ | 🟡 仅代码评审 | 🟡 仅代码评审 | ✅ |
+| 可配置流控 LLM（提前终止 + 总结） | ❌ | ❌ | ❌ | ❌ | ✅ 任意供应商，辩手免 Key |
+| 跨场记忆集成 | ❌ | ❌ | ❌ | ❌ | ✅ [agents_memory](https://github.com/yalotein/agents_memory) |
+| 开箱 Web UI + IM（飞书）集成 | ❌ | ❌ | 🟡 仅日志 | 🟡 仅日志 | ✅ 双语 UI + 飞书机器人 |
+| 完全自托管 | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-**agents_debate 的独特点：**
-
-- 🤖 **辩手 = 完整智能体**：每个辩手是一个 Claude Code CLI 会话，能 WebSearch、读论文、
-  发言前验证引用真实存在——引用不是编的
-- 📐 **结构化论证契约**：每段发言固定为「一句话总结论 → 每段一个理由 →
-  `(R轮数 | evidence: 来源)` 标注 → 参考文献」，拒绝"以下是我的发言"式空话
-- ⚡ **秒级打断**：@某人时在飞进程被**进程组 kill**，半截发言静默丢弃（ghost mode），
-  被点名者立即接棒——不是等这轮说完
-- 🧭 **可插拔的流控 LLM**：提前终止判断与最终总结由你配置的任意模型完成
-  （OpenRouter / Anthropic / OpenAI / MiniMax），辩手永远不需要 API Key
-- 💾 **跨场记忆**：接 [agents_memory](https://github.com/yalotein/agents_memory)，
-  每场辩论 = 一个 investigation，论点与证据链跨会话可召回
-
-## 🎁 What you get
+> 🟡 = 部分 / 需要额外开发。AutoGen、CAMEL、ChatDev、MetaGPT 都是非常优秀的框架。
+> 定位差异在于：**它们给你组装对话的零件；agents_debate 给你的是辩论本身**——
+> 结构化、可裁决、可打断，并集成记忆与双端 UI，开箱即跑。
 
 ### 1. 辩论引擎
 - LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
