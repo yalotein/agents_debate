@@ -1,101 +1,134 @@
 <div align="center">
 
-# 🗣️ Agent Debate
+# agents_debate
 
 **看多个 AI 智能体就你的议题交锋、互驳、达成共识——而你全程在场。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![LangGraph](https://img.shields.io/badge/built%20on-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
-[![Claude Code](https://img.shields.io/badge/agents-Claude%20Code-7c3aed)](https://claude.ai/code)
+[![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
+[![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[News](#-新闻) · [功能](#-功能) · [快速开始](#-快速开始) · [工作原理](#-工作原理) · [路线图](#-路线图)
+[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [完整文档](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
 
-[English](README.md)
+**📺 105 秒看懂 agents_debate**（主页 → 配置开题 → 辩论直播 → @打断插话 → 结构化发言 → 结果存档）：
+
+![agents_debate demo video](docs/assets/demo-video/demo.mp4)
 
 </div>
 
-## 📰 新闻
+---
 
-- **[2026-09]** `v0.1.0` 发布——Streamlit Web 界面、人为打断、飞书群辩论、[agents_memory](https://github.com/yalotein/agents_memory) 共享记忆集成。
-- **[2026-08]** 飞书多 Bot 群辩论与 @mention 打断。
-- **[2026-07]** ProviderAgent 架构：辩手从裸 LLM 调用升级为完整的 Claude Code CLI 智能体后端。
+## 🤔 What is agents_debate?
 
-## 📸 总览
+**agents_debate** 是一个开箱即用的 **多智能体辩论平台**。
+给它一个辩题，多个 AI 智能体分持立场、检索真实来源、在结构化轮次中互相反驳，
+主持人推动议程，最终输出带共识评分的结论 —— 全程你可以实时插话打断。
 
-给它一个辩题。智能体检索真实来源、亮明立场、在结构化轮次中互相反驳，主持人推动全场走向结论——而你实时旁观，随时插话。
+一句话版本：
 
+> 普通的"多智能体讨论"各说各话。agents_debate 的智能体**真的在吵架** ——
+> 点名反驳对方论据、每条理由标注轮数和证据来源、被 @ 点名时立刻接棒回应，
+> 而你像会议里的一员，随时拍桌子打断。
+
+你可以把它当作：
+
+- 🗣️ **AI 观点竞技场** —— 任何议题，正反中立三方即时开辩，结论带共识度
+- 🔬 **可溯源的调研助手** —— 每个论据都来自真实检索（论文 / 报道 / 数据），附 DOI 或链接
+- 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
+- 💬 **飞书群辩论** —— 智能体以群机器人身份开辩，群成员 @机器人 即可插话
+- 💾 **有记忆的辩论** —— 接入 [agents_memory](https://github.com/yalotein/agents_memory) 后，每场辩论持久化为结构化发现与证据链
+
+<!-- 📸 截图为实机截图，可随时替换 -->
 | 主页 | 开一场辩论 |
 |---|---|
 | ![home](docs/assets/home.png) | ![configure](docs/assets/configure.png) |
+| **辩论直播：实时流 + 暂停/继续/停止** | **@打断：你的消息进入流，被点名者接棒** |
+| ![live](docs/assets/live-debate.png) | ![hitl](docs/assets/live-hitl.png) |
 
-**辩论实况**——实时消息流、轮数/消息计数、暂停 / 继续 / 停止：
+## ✨ Why agents_debate?
 
-![live debate](docs/assets/live-debate.png)
+市面上的"多智能体框架"给你的是编排积木；agents_debate 给你的是**开箱即用的辩论产品**，
+并且在两件最难的事上做到了认真：**辩手是完整的智能体**（不是裸 LLM 调用），
+**人的介入是即时的**（打断秒级生效，而不是等这轮说完）。
 
-**人为干预**——辩论中打字即可打断当前发言者，或 `@Agent_2` 点名某个智能体。你的消息会出现在消息流里，被 @ 的智能体下一个发言：
+| 项目 | 定位 | 与 agents_debate 的差异 |
+|---|---|---|
+| [AutoGen](https://github.com/microsoft/autogen) | 多智能体编排框架 | 是 SDK 级积木；没有现成的辩论产品形态、UI 与打断体验 |
+| [CAMEL](https://github.com/camel-ai/camel) | 角色扮演式多智能体 | 侧重角色互动研究；无结构化论证契约、无共识裁决、无人类实时打断 |
+| [ChatDev](https://github.com/OpenBMB/ChatDev) | 虚拟软件公司模拟 | 面向软件开发流程模拟，不面向开放议题辩论与调研 |
+| [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | 多角色软件开发工作流 | 同上——角色流水线服务代码产出，而非观点交锋 |
+| **agents_debate** | **开箱辩论产品：完整智能体辩手 + 结构化论证 + 秒级人为打断 + 飞书/双端 UI** | —— |
 
-![human interrupt](docs/assets/live-hitl.png)
+**agents_debate 的独特点：**
 
-结果自动存档到 `outputs/`——在结果页浏览历史辩论、共识度和完整记录：
+- 🤖 **辩手 = 完整智能体**：每个辩手是一个 Claude Code CLI 会话，能 WebSearch、读论文、
+  发言前验证引用真实存在——引用不是编的
+- 📐 **结构化论证契约**：每段发言固定为「一句话总结论 → 每段一个理由 →
+  `(R轮数 | evidence: 来源)` 标注 → 参考文献」，拒绝"以下是我的发言"式空话
+- ⚡ **秒级打断**：@某人时在飞进程被**进程组 kill**，半截发言静默丢弃（ghost mode），
+  被点名者立即接棒——不是等这轮说完
+- 🧭 **可插拔的流控 LLM**：提前终止判断与最终总结由你配置的任意模型完成
+  （OpenRouter / Anthropic / OpenAI / MiniMax），辩手永远不需要 API Key
+- 💾 **跨场记忆**：接 [agents_memory](https://github.com/yalotein/agents_memory)，
+  每场辩论 = 一个 investigation，论点与证据链跨会话可召回
 
-![result](docs/assets/result.png)
+## 🎁 What you get
 
-**飞书群里开辩**——智能体以群机器人身份发言，群成员 @机器人 即可插话。GUI 内置接入向导：
+### 1. 辩论引擎
+- LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
+- 主持人路由：发言轮换、可选乱序、@mention 优先插队
+- 多种终止条件：最大轮数 / 共识度 / 观点收敛；Judge 输出结论 + 共识评分
+- 可选流控 LLM：智能判断"意见是否已高度统一、可以提前结束"
 
-![feishu](docs/assets/feishu.png)
+### 2. 人的控制权（Human-in-the-loop）
+- 打断：辩论中发消息即切断当前发言（进程组 kill + ghost mode 丢弃）
+- @点名：指定某个智能体下一个发言，并带着你的问题
+- 暂停 / 继续 / 停止：完整生命周期控制
 
-## ✨ 功能
+### 3. 三种界面
+- 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果 + 飞书五页
+- 💬 **飞书群**：2–4 个机器人一场辩论，webhook / 长轮询双模式，[图文接入教程](docs/feishu_setup_guide.md)
+- ⌨️ **CLI 与 Python API**：`python examples/quick_start.py` 或 10 行脚本
 
-### 辩论引擎
-- 🤖 **完整智能体后端，而非裸 LLM 调用**——每个辩手都是一个 Claude Code CLI 会话，能 WebSearch、读论文、在发言前验证引用。辩手不需要任何 API Key。
-- 🎯 **结构化论证**——每次发言遵循固定契约：一句话总结论 → 每段一个理由 → 每个理由带轮数+证据标注（`(R2 | evidence: Bloom et al. 2015, QJE, doi:...)`）→ 完整参考文献。拒绝"以下是我的发言"式空话。
-- 🧭 **主持人流程**——开场 → 反驳 → 反反驳 → 总结的阶段推进、发言轮换、可选的流控 LLM 提前终止判断与最终总结。
-- 📊 **多种终止条件**——最大轮数、共识度、观点收敛；Judge 生成结论并给出共识评分。
+### 4. 记忆与导出
+- [agents_memory](https://github.com/yalotein/agents_memory) 集成：`AGENTS_MEMORY_DSN` 一个环境变量即启用，故障自动降级
+- 每场辩论自动存档 JSON（`outputs/`），UI 内可回看全部历史
 
-### 人的控制权
-- ✋ **随时打断**——发言进行中发消息，在飞进程立即被杀（进程组 kill），半截发言静默丢弃。
-- **@mentions**——点名某个智能体，主持人把它提到下一个发言，并带着你的问题。
-- **暂停 / 继续 / 停止**——完整的辩论生命周期控制。
+### 5. 部署
+- pip 安装或 Docker Compose 一键起
+- 自托管：辩手跑在本地 Claude Code CLI，数据不出你的服务器
 
-### 界面
-- 🖥️ **Streamlit Web 界面**——中英双语、实时流式、历史存档在页面刷新后依然在。
-- 💬 **飞书群**——每场 2–4 个机器人，webhook 或长轮询，@mention 打断。
-- ⌨️ **CLI 与 Python API**——`python examples/quick_start.py` 或 10 行脚本。
+## 🚀 Quick Start
 
-### 记忆与导出
-- 💾 **跨场共享记忆**（可选）——接入 [agents_memory](https://github.com/yalotein/agents_memory)，每场辩论持久化为结构化 findings + 引用溯源；智能体通过 recall 获得此前辩论的论点上下文。
-- 📁 **自动存档**——每场辩论存为 JSON（`outputs/`），界面内可浏览。
+### 前置要求
 
-## 🚀 快速开始
+- Python 3.11+
+- [Claude Code CLI](https://claude.ai/code) 已安装并登录（辩手由它驱动，无需任何 LLM API Key）
 
-### 1. 安装
+### 三步启动
 
 ```bash
+# 1. 克隆并安装
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
 
-# 辩手由 Claude Code CLI 驱动——先确认已安装
+# 2. 确认辩手引擎可用
 claude --version
-```
 
-### 2. 启动 Web 界面
-
-```bash
+# 3. 启动 Web UI
 streamlit run gui/app.py --server.port 8501
 ```
 
-打开 `http://localhost:8501`，选一个辩题（或自己输入），点 🚀 **开始辩论**。
+打开 **http://localhost:8501** —— 输入辩题，点 🚀 开始辩论。
 
 <details>
-<summary><b>或者无界面运行</b></summary>
+<summary><b>无界面运行 / 编程调用</b></summary>
 
 ```bash
 python examples/quick_start.py
 ```
-
-或编程方式：
 
 ```python
 from agents_debate import AgentConfig, DebateConfig, DebateOrchestrator, TerminationConfig
@@ -118,89 +151,106 @@ print(result["conclusion"])
 
 </details>
 
-### 3. 可选：共享记忆
+<details>
+<summary><b>可选：飞书群辩论</b></summary>
+
+在 [open.feishu.cn](https://open.feishu.cn/) 创建 2–4 个自建应用（每个 = 一个辩论机器人），
+开通 `im:message` 系列权限，把 `FEISHU_APP_ID_1..4` 填入 `.env`，然后：
+
+```bash
+python examples/feishu_debate.py
+```
+
+逐截图分步教程（每一步点哪里都有实拍图）：**[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**；
+Web UI 的 📱 飞书 页也会自动检测你的配置状态。
+
+</details>
+
+<details>
+<summary><b>可选：跨场共享记忆（agents_memory）</b></summary>
 
 ```bash
 pip install sqlalchemy "psycopg[binary]"
 echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
 ```
 
-配置 DSN 即自动启用；不配置辩论照常运行。详见 [docs/agents_memory_integration.md](docs/agents_memory_integration.md)。
+设置 DSN 即自动启用；不配置辩论照常运行。每场辩论持久化为结构化发现 + 引用证据链。
+详见 [docs/agents_memory_integration.md](docs/agents_memory_integration.md)。
 
-### 4. 可选：Docker
+</details>
 
-```bash
-docker compose up -d   # 界面在 http://localhost:8501
-```
-
-### 5. 可选：飞书群辩论
-
-在 [open.feishu.cn](https://open.feishu.cn/) 创建 2–4 个自建应用，开通 `im:message` 权限，把 `FEISHU_APP_ID_1..4` 填入 `.env`，然后运行 `python examples/feishu_debate.py`。分步指南直接内置在 GUI 的 📱 **飞书** 页面，完整文档见 [docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)。
-
-## ⚙️ 配置
-
-零配置即可运行。可选开关：
-
-| 配置 | 位置 | 用途 |
-|---|---|---|
-| 流控 LLM | GUI 高级设置或 `MODERATOR_LLM_PROVIDER/MODEL/API_KEY` | 用于提前终止判断 + 最终结论的 LLM（辩手不用它）。会自动探测 `.env` 里的 `MINIMAX_API_KEY` 等 |
-| 共享记忆 | `AGENTS_MEMORY_DSN` | agents_memory 持久化，设置即启用 |
-| 飞书机器人 | `FEISHU_APP_ID_1..4`、`FEISHU_GROUP_CHAT_ID` | 群辩论通道 |
-| 发言乱序 | `SHUFFLE_SPEAKERS`、`SHUFFLE_SEED` | 每轮随机发言顺序 |
-| 联网研究开关 | GUI 高级设置 | 控制辩手发言前的联网调研 |
-
-## ❓ 工作原理
-
-```
-                    ┌─────────────────────────────────────────┐
-                    │              入口                        │
-                    │  Streamlit GUI  ·  CLI  ·  飞书群        │
-                    └───────────────────┬─────────────────────┘
-                                        ▼
-                    ┌─────────────────────────────────────────┐
-                    │           DebateOrchestrator            │
-                    └───────────────────┬─────────────────────┘
-                                        ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      LangGraph StateGraph                           │
-│                                                                     │
-│   ┌────────────┐   ┌────────────┐   ┌────────────┐                  │
-│   │  agent_A   │──▶│  agent_B   │──▶│  agent_C   │  ...             │
-│   └─────┬──────┘   └─────┬──────┘   └─────┬──────┘                  │
-│         └────────────────┴───────┬────────┘                         │
-│                                  ▼                                  │
-│                        ┌────────────────┐   should_terminate       │
-│                        │    Moderator   │────────────┐              │
-│                        └───────┬────────┘            ▼              │
-│                          continue│         ┌────────────────┐        │
-│                          (循环)  │         │     Judge      │        │
-│                                 └────────▶│ 结论 + 共识度    │        │
-│                                           └────────────────┘        │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-1. **准备**——校验配置、创建 ProviderAgent（每人一个 Claude Code 会话）、开启记忆 investigation。
-2. **开场**——每个智能体（可选）先用真实网络工具调研，再按结构化格式亮明立场。
-3. **反驳轮次**——主持人轮换发言；智能体点名回应对方论据并引用已验证来源。人为打断会立即杀掉当前发言进程并重新路由。
-4. **终止**——最大轮数 / 共识度 / 观点收敛；可选由流控 LLM 判断。
-5. **裁决**——最终结论 + 共识评分，记录存档到 `outputs/`，启用记忆时写入 agents_memory。
-
-深入阅读：[docs/architecture.md](docs/architecture.md) · API：[docs/api.md](docs/api.md) · 全部文档：[docs/README.md](docs/README.md)
-
-## 🗺️ 路线图
-
-- **v0.1** ✅ —— ProviderAgent 辩论（GUI/CLI/飞书）、HITL 打断、结构化输出、agents_memory 集成
-- **v0.2** —— 跨场记忆召回呈现到 GUI、更丰富的记忆检索、Codex CLI provider
-- **v1.0** —— 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
-
-## 🛠️ 开发
+<details>
+<summary><b>可选：Docker</b></summary>
 
 ```bash
-pytest tests/test_basic.py tests/test_memory_integration.py   # 单测
+docker compose up -d   # GUI 在 http://localhost:8501
+```
+
+</details>
+
+## 🧠 How it works
+
+```mermaid
+flowchart TB
+    subgraph client["你的入口"]
+        UI["Streamlit Web UI (8501)"]
+        FS["飞书群 (2-4 bots)"]
+        CLI["CLI / Python API"]
+    end
+    subgraph debate["agents_debate (LangGraph StateGraph)"]
+        ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
+        AG["ProviderAgents (Claude Code CLI)<br/>research · argue · cite"]
+        MOD["Moderator<br/>routing · interrupts · stages"]
+        TER["Termination + Judge<br/>flow-control LLM (可选)"]
+        MEM["MemoryClient<br/>→ agents_memory"]
+    end
+    DB[("outputs/*.json<br/>辩论存档")]
+    AM[("agents_memory<br/>findings + provenance")]
+
+    UI --> ORCH
+    FS --> ORCH
+    CLI --> ORCH
+    ORCH --> AG
+    AG --> MOD
+    MOD --> TER
+    ORCH --> MEM
+    ORCH --> DB
+    MEM --> AM
+```
+
+**辩手 ≠ LLM 调用**：每个辩手是一个完整的 Claude Code CLI 会话，自带浏览与检索工具，
+引用先验证再出口。**打断 ≠ 等待**：进程组 kill + ghost mode，人的声音永远优先。
+完整架构见 [docs/architecture.md](docs/architecture.md)。
+
+## 🧪 Tests
+
+```bash
+pytest tests/test_basic.py tests/test_memory_integration.py   # hermetic 单测
 black agents_debate/ gui/                                      # 格式化
 ruff check agents_debate/                                      # 静态检查
 ```
 
-## 📄 许可证
+## 🗺️ Roadmap
+
+- [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成
+- [ ] v0.2 — 跨场记忆召回呈现到 GUI、更丰富的记忆检索、Codex CLI provider
+- [ ] v1.0 — 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
+
+## 🌍 Community & support
+
+- 📖 完整文档：[`docs/README.md`](docs/README.md)
+- 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
+- 📱 飞书接入（图文）：[`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
+- 🐛 问题反馈：提 GitHub Issue
+
+欢迎 PR！贡献流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+
+## ⚖️ License
 
 [MIT](LICENSE)
+
+<div align="center">
+
+**如果 agents_debate 对你有用，给个 ⭐ 让更多人看到**
+
+</div>
