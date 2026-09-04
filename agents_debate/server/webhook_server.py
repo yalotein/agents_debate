@@ -5,11 +5,12 @@ Provides HTTP endpoints for Feishu webhooks and debate control.
 
 import os
 from datetime import datetime
+from hmac import compare_digest
 from typing import Any, Dict, Optional
 
 try:
     import uvicorn
-    from fastapi import FastAPI, HTTPException, Request
+    from fastapi import Depends, FastAPI, Header, HTTPException, Request
     from pydantic import BaseModel
 
     FASTAPI_AVAILABLE = True
@@ -29,10 +30,36 @@ class FeishuWebhookEvent(BaseModel):
     event: Optional[Dict[str, Any]] = None
 
 
+def expected_token_for(app: "FastAPI", bot_id: str) -> Optional[str]:
+    """Verification token configured for a bot, or None when unset.
+
+    Looks in the explicit map, then the bot object loaded by
+    ``MultiFeishuBotManager.from_env`` (``FEISHU_VERIFICATION_TOKEN_{i}``),
+    then a matching environment variable.
+    """
+    token = app.verification_tokens.get(bot_id)
+    if token:
+        return token
+
+    bot = app.bot_manager.get_bot(bot_id)
+    token = getattr(bot, "verification_token", None) if bot else None
+    if token:
+        return token
+
+    # bot_0 is configured as FEISHU_VERIFICATION_TOKEN_1
+    if bot_id.startswith("bot_"):
+        try:
+            return os.getenv(f"FEISHU_VERIFICATION_TOKEN_{int(bot_id[4:]) + 1}") or None
+        except ValueError:
+            return None
+    return None
+
+
 def create_app(
     bot_manager: Optional[MultiFeishuBotManager] = None,
     verification_tokens: Optional[Dict[str, str]] = None,
     bot_name_mapping: Optional[Dict[str, str]] = None,
+    control_token: Optional[str] = None,
 ) -> "FastAPI":
     """Create FastAPI application for Feishu webhooks
 
@@ -41,6 +68,9 @@ def create_app(
         verification_tokens: Dict of bot_id -> verification_token
         bot_name_mapping: Dict mapping internal bot names to display names
                          e.g., {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
+        control_token: Shared secret for /api/* routes. Falls back to
+                       DEBATE_CONTROL_TOKEN. When unset the control API is
+                       disabled rather than left open.
 
     Returns:
         FastAPI application
@@ -52,6 +82,22 @@ def create_app(
     app.bot_manager = bot_manager or MultiFeishuBotManager.from_env()
     app.verification_tokens = verification_tokens or {}
     app.bot_name_mapping = bot_name_mapping or {}
+    app.control_token = (control_token or os.getenv("DEBATE_CONTROL_TOKEN", "")).strip()
+
+    def require_control_token(x_debate_token: str = Header(default="")) -> None:
+        """Guard every /api/* route.
+
+        These endpoints stop a debate and inject text that the next
+        tool-enabled agent reads, so an unset secret closes the door instead
+        of opening it.
+        """
+        if not app.control_token:
+            raise HTTPException(
+                status_code=503,
+                detail="Control API disabled: set DEBATE_CONTROL_TOKEN to enable it",
+            )
+        if not compare_digest(x_debate_token, app.control_token):
+            raise HTTPException(status_code=401, detail="Invalid control token")
 
     @app.get("/")
     async def root():
@@ -83,13 +129,12 @@ def create_app(
         if not bot:
             raise HTTPException(status_code=404, detail=f"Bot {bot_id} not found")
 
-        # Verify token if configured
-        if event.token:
-            expected_token = app.verification_tokens.get(
-                bot_id, os.getenv(f"FEISHU_VERIFICATION_TOKEN_{bot_id}")
-            )
-            if expected_token and event.token != expected_token:
-                raise HTTPException(status_code=401, detail="Invalid token")
+        # Verify the token whenever one is configured. Gating this on
+        # `if event.token:` meant a caller could skip verification entirely by
+        # omitting the field.
+        expected_token = expected_token_for(app, bot_id)
+        if expected_token and not compare_digest(event.token or "", expected_token):
+            raise HTTPException(status_code=401, detail="Invalid token")
 
         # Handle URL verification challenge
         if event.type == "url_verification":
@@ -211,32 +256,34 @@ def create_app(
 
         return {"code": 0, "msg": "success"}
 
-    @app.post("/api/control/pause")
+    @app.post("/api/control/pause", dependencies=[Depends(require_control_token)])
     async def control_pause():
         """Pause the debate"""
         gateway = get_message_gateway()
         gateway.request_pause()
         return {"status": "pause_requested"}
 
-    @app.post("/api/control/resume")
+    @app.post("/api/control/resume", dependencies=[Depends(require_control_token)])
     async def control_resume(request: Request):
         """Resume debate with message"""
         data = await request.json()
         message = data.get("message", "")
 
         gateway = get_message_gateway()
-        gateway.request_interrupt(message)
+        gateway.resume()
+        if message:
+            gateway.request_interrupt(message)
 
         return {"status": "resume_requested", "message": message}
 
-    @app.post("/api/control/stop")
+    @app.post("/api/control/stop", dependencies=[Depends(require_control_token)])
     async def control_stop():
         """Stop the debate"""
         gateway = get_message_gateway()
         gateway.request_stop()
         return {"status": "stop_requested"}
 
-    @app.get("/api/status")
+    @app.get("/api/status", dependencies=[Depends(require_control_token)])
     async def api_status():
         """Get current status"""
         gateway = get_message_gateway()
@@ -246,7 +293,7 @@ def create_app(
 
 
 def run_server(
-    host: str = "0.0.0.0",
+    host: Optional[str] = None,
     port: int = 8080,
     bot_manager: Optional[MultiFeishuBotManager] = None,
     verification_tokens: Optional[Dict[str, str]] = None,
@@ -255,7 +302,9 @@ def run_server(
     """Run webhook server
 
     Args:
-        host: Server host
+        host: Bind address. Defaults to WEBHOOK_HOST, else 127.0.0.1. Feishu
+              needs a public URL, so put a tunnel or reverse proxy in front
+              rather than binding 0.0.0.0 by default.
         port: Server port
         bot_manager: MultiFeishuBotManager instance
         verification_tokens: Dict of bot_id -> verification_token
@@ -265,11 +314,16 @@ def run_server(
         print("Error: FastAPI not available. Please install: pip install fastapi uvicorn")
         return
 
+    host = host or os.getenv("WEBHOOK_HOST", "127.0.0.1")
     app = create_app(bot_manager, verification_tokens, bot_name_mapping)
 
     print(f"Starting webhook server on {host}:{port}")
     print(f"Webhook endpoint: http://{host}:{port}/webhook/feishu/<bot_id>")
     print(f"Control API: http://{host}:{port}/api/control/")
+    if not app.control_token:
+        print("Control API disabled: set DEBATE_CONTROL_TOKEN to enable /api/* routes")
+    if host == "0.0.0.0":  # noqa: S104 - explicit operator choice
+        print("WARNING: bound to all interfaces; ensure a proxy authenticates traffic")
 
     uvicorn.run(app, host=host, port=port)
 
@@ -283,7 +337,6 @@ if __name__ == "__main__":
             verification_tokens[f"bot_{i-1}"] = token
 
     run_server(
-        host="0.0.0.0",
         port=int(os.getenv("WEBHOOK_PORT", "8080")),
         verification_tokens=verification_tokens,
     )

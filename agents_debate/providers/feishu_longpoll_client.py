@@ -193,6 +193,15 @@ class FeishuLongPollClient:
                 if len(self.processed_message_ids) > 1000:
                     self.processed_message_ids = set(list(self.processed_message_ids)[-500:])
 
+            # Ignore anything a bot said. The webhook path already does this;
+            # without it here the debaters' own replies come back through the
+            # poll and interrupt the debate they are having.
+            sender = message.get("sender") or {}
+            sender_type = sender.get("sender_type") or sender.get("id_type") or ""
+            if sender_type == "app":
+                print("[LongPoll] Ignoring message from bot/app")
+                return
+
             # DEBUG: Log raw message structure
             print(f"[LongPoll DEBUG] Raw message keys: {message.keys()}")
             print(f"[LongPoll DEBUG] msg_type: {message.get('msg_type')}")

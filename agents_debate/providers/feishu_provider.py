@@ -423,9 +423,13 @@ class MultiFeishuBotManager:
         """Create manager from environment variables
 
         Expects environment variables:
-        - FEISHU_APP_ID_1, FEISHU_APP_SECRET_1, FEISHU_ENCRYPT_KEY_1
-        - FEISHU_APP_ID_2, FEISHU_APP_SECRET_2, FEISHU_ENCRYPT_KEY_2
-        - ... (for bots 3, 4)
+        - FEISHU_APP_ID_1, FEISHU_APP_SECRET_1, FEISHU_ENCRYPT_KEY_1,
+          FEISHU_VERIFICATION_TOKEN_1
+        - ... (for bots 2, 3, 4)
+
+        The verification token is loaded here so the webhook server can
+        require it; without this the server had no token to compare against
+        and every event passed.
 
         Returns:
             MultiFeishuBotManager instance
@@ -438,11 +442,14 @@ class MultiFeishuBotManager:
             app_id = os.getenv(f"FEISHU_APP_ID_{i}")
             app_secret = os.getenv(f"FEISHU_APP_SECRET_{i}")
             encrypt_key = os.getenv(f"FEISHU_ENCRYPT_KEY_{i}")
+            verification_token = os.getenv(f"FEISHU_VERIFICATION_TOKEN_{i}")
 
             if app_id and app_secret:
                 config = {"app_id": app_id, "app_secret": app_secret}
                 if encrypt_key:
                     config["encrypt_key"] = encrypt_key
+                if verification_token:
+                    config["verification_token"] = verification_token
 
                 bot_configs.append(config)
 

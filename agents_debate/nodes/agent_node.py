@@ -267,6 +267,28 @@ Keep your response focused and relevant."""
             # Or if agent detects @mention for someone else during generation
             try:
                 result = agent.generate_response(state, memory_context=memory_context)
+            except RuntimeError as e:
+                # ProviderAgent raises this when the CLI was killed by a human
+                # interrupt or stop. Ghost mode: discard silently instead of
+                # letting the catch-all below post "(Speech failed: ...)" into
+                # the transcript.
+                if "speech aborted by interrupt" not in str(e):
+                    raise
+                print_info(f"[{agent_name}] Speech aborted by interrupt; discarding")
+                if message_gateway and message_gateway.check_stop():
+                    return Command(
+                        update={
+                            "termination_status": {
+                                "should_terminate": True,
+                                "reason": "Human requested stop via message gateway",
+                                "consensus_level": 0.0,
+                                "convergence_score": 0.0,
+                            },
+                            "current_stage": DebateStage.CONCLUDED,
+                        },
+                        goto="judge_node",
+                    )
+                return Command(goto="moderator")
             except InterruptException as e:
                 # Agent detected @mention for another agent during generation
                 print_info(f"[{agent_name}] Interrupted during generation due to @mention: {e}")

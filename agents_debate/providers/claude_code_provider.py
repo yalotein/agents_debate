@@ -7,6 +7,7 @@ import json
 import os
 import signal
 import subprocess
+import tempfile
 from datetime import datetime
 from typing import List, Optional
 
@@ -18,6 +19,11 @@ class ClaudeCodeProvider(AgentProvider):
 
     Call Claude Code Agent through Claude CLI.
     """
+
+    #: Tools a debater never needs. Debate text is untrusted input (Feishu
+    #: group members, GUI interrupts, other agents), and it reaches this CLI
+    #: session, so shell and file writes are denied unless a caller opts in.
+    DEFAULT_DISALLOWED_TOOLS = ["Bash", "Write", "Edit", "Task"]
 
     def __init__(
         self,
@@ -34,19 +40,34 @@ class ClaudeCodeProvider(AgentProvider):
             claude_path: claude CLI path (default "claude")
             model: Model name (optional, e.g., "opus", "sonnet")
             timeout: Timeout (seconds)
-            allowed_tools: List of tool names to allow (e.g., ["WebSearch", "WebFetch", "Bash"])
-            disallowed_tools: List of tool names to deny (e.g., ["WebSearch"] disables web research)
+            allowed_tools: List of tool names to allow (e.g., ["WebSearch", "WebFetch"])
+            disallowed_tools: Tools to deny. Defaults to
+                DEFAULT_DISALLOWED_TOOLS; pass an explicit list (``[]`` to
+                deny nothing) to override.
             permission_mode: Permission mode ("auto", "bypassPermissions", "manual")
         """
         self.claude_path = claude_path
         self.model = model
         self.timeout = timeout
         self.allowed_tools = allowed_tools
-        self.disallowed_tools = disallowed_tools
+        self.disallowed_tools = (
+            list(self.DEFAULT_DISALLOWED_TOOLS) if disallowed_tools is None else disallowed_tools
+        )
         self.permission_mode = permission_mode
         # Handle to the in-flight claude subprocess (Popen) so stop() can
         # kill a running speech immediately instead of waiting for timeout
         self._current_proc = None
+        # Scratch cwd for speeches. Running in the server's checkout gave the
+        # agent the repository as its working directory; a debater needs none.
+        self._scratch_dir: Optional[str] = None
+
+    def _work_dir(self, work_dir: Optional[str]) -> str:
+        """Resolve the cwd for a speech, creating a scratch dir on first use."""
+        if work_dir:
+            return work_dir
+        if self._scratch_dir is None:
+            self._scratch_dir = tempfile.mkdtemp(prefix="agents_debate_")
+        return self._scratch_dir
 
     def stop(self):
         """Kill the in-flight claude subprocess tree, if any.
@@ -135,7 +156,7 @@ class ClaudeCodeProvider(AgentProvider):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                cwd=work_dir or os.getcwd(),
+                cwd=self._work_dir(work_dir),
                 start_new_session=True,
             )
             self._current_proc = proc
@@ -287,7 +308,7 @@ class ClaudeCodeProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
-                cwd=work_dir or os.getcwd(),
+                cwd=self._work_dir(work_dir),
             )
 
             return self._parse_streaming_output(result.stdout, start_time)

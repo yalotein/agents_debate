@@ -7,7 +7,10 @@ services:
       dockerfile: Dockerfile
     container_name: agents-debate-gui
     ports:
-      - "8501:8501"
+      # Loopback only: the GUI has no authentication and can start debates
+      # that spend your Claude quota. Put a reverse proxy with auth in front
+      # before exposing it.
+      - "127.0.0.1:8501:8501"
     volumes:
       # Mount output directory
       - ./outputs:/app/outputs

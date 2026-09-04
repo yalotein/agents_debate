@@ -839,10 +839,17 @@ def page_configure():
             api_key=fc_key.strip() or None,
         )
 
+    # Keep the provider's shell/file denials and add the web tools when the
+    # user turns research off. Passing a bare list here used to replace the
+    # defaults, handing debaters Bash and Write.
+    denied = list(ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS)
+    if not enable_research:
+        denied += ["WebSearch", "WebFetch"]
+
     provider_config = {
         "model": cli_model,
         "timeout": speech_timeout,
-        "disallowed_tools": [] if enable_research else ["WebSearch", "WebFetch"],
+        "disallowed_tools": denied,
     }
 
     st.divider()
