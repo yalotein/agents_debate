@@ -1,8 +1,25 @@
 # Harden and fix agents_debate from the 2026-09-04 review
 
 Date: 2026-09-04
-Status: in progress (goal set 2026-09-04; M1 started)
-Branch: `final-version` @ `995ce76` (work lands here, then fast-forwards to `main`)
+Status: M1 through M6 complete (2026-09-04, commits `597a07b`..`5cb3ac3`);
+M0 open and Frank's
+
+| Milestone | Status | Record |
+|---|---|---|
+| M0 secrets, branch, ownership | open, Frank | [I-001, I-002](../../issues/README.md) |
+| M1 one-line correctness | done `597a07b` | [changelog](../../changelogs/2026-09-04-hardening-m1-m4.md) |
+| M2 round advance and stages | done `52e1b52` | [changelog](../../changelogs/2026-09-04-hardening-m1-m4.md) |
+| M3 control plane and tool policy | done `05e9daa` | [changelog](../../changelogs/2026-09-04-hardening-m1-m4.md) |
+| M4 tests and CI | done `6ebeb01`, `772af9f`, `1fe66f6` | [changelog](../../changelogs/2026-09-04-hardening-m1-m4.md) |
+| M5 Docker and checkpoints | done `8efde24`, durable store deferred as [I-016](../../issues/2026-09-04-durable-checkpoint-store.md) | [changelog](../../changelogs/2026-09-04-hardening-m5-m6.md) |
+| M6 docs truth and cleanup | done `5cb3ac3`, module split deferred as [I-014](../../issues/2026-09-04-split-oversized-modules.md) | [changelog](../../changelogs/2026-09-04-hardening-m5-m6.md) |
+
+Three items were deferred with a written reason rather than dropped: the
+Docker image ([I-015](../../issues/2026-09-04-docker-image-cannot-run-debates.md),
+removed from the README instead), the durable checkpoint store (I-016, adds a
+dependency for a resume path nobody asked for) and the oversized-module split
+(I-014, no GUI test exists to catch a regression).
+Branch: `final-version` @ `5cb3ac3` (work lands here, then fast-forwards to `main`)
 Owner: Frank (P0 decisions and credential rotation); dev worker for code milestones
 Source: [2026-09-04 multi-role review](../../review/2026-09-04-multi-role-repo-review/README.md),
 [finding register](../../review/2026-09-04-multi-role-repo-review/01-findings-register.md),

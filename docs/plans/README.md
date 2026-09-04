@@ -23,7 +23,7 @@ plans follow the dated-hyphen form and the repo's English-only docs rule.
 
 | Plan | Status | Owner | Next action |
 |---|---|---|---|
-| [2026-09-04 Harden and fix from review](2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) | pending | Frank (M0), dev (M1–M6) | Rotate the Firecrawl key and both Feishu secrets; choose a license; then M1 as one commit |
+| [2026-09-04 Harden and fix from review](2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) | M1–M6 done `597a07b`..`5cb3ac3`; M0 open | Frank (M0) | Rotate the Firecrawl key and both Feishu secrets at their providers, then push `final-version` to `main` and tag `v0.1.0` |
 | [2026-09-01 Plan completion and docs](20260901_plan_completion_and_docs.md) | Phases 1–6 done; Phase 4.4 release superseded by the plan above | Frank | none; see the 2026-09-04 plan |
 
 ## Older records

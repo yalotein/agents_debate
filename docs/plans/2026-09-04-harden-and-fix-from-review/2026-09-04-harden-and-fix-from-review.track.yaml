@@ -8,21 +8,23 @@ main:
     recursion at 20 rounds does not raise; webhook and control routes require tokens;
     pytest tests/ green with claude absent; no secret-shaped strings tracked; main
     equals final-version and v0.1.0 is tagged
-  owner: Claude (M1-M6, in-session) / Frank (M0)
+  owner: Frank (M0 only; M1-M6 done by Claude)
   status: active
-  next_evidence: 'M6: every README/CLAUDE.md link resolves, one license across 6 files,
-    no file over 500 lines, ProviderAgent is the default, dead V2 stack gone'
+  next_evidence: 'M0, Frank only: the three credentials rotated at their providers,
+    then final-version pushed to main and tagged v0.1.0. Every milestone Claude owns
+    is complete and verified.'
 side_tracks:
 - id: license-and-ownership
-  status: pending
+  status: complete
   outcome: One license across LICENSE, README, README_zh, pyproject, CONTRIBUTING,
     DEPLOYMENT (MPL-2.0 decided); pyproject authors/URLs to Yalotein
   owner: Claude
-  rejoin_when: Folded into M6 docs-truth pass
-updated_at: '2026-09-04T05:37:07Z'
+  rejoin_when: 'Done in M6 (5cb3ac3): MPL-2.0 across LICENSE, README, README_zh, pyproject,
+    CONTRIBUTING, DEPLOYMENT; authors and URLs to Yalotein'
+updated_at: '2026-09-04T05:53:06Z'
 plan:
-- step: 'M0 rotate secrets at providers (code half done: literals replaced), license
-    folded into M6'
+- step: 'M0 rotate the three credentials at their providers (code half done: literals
+    replaced)'
   owner: Frank
   status: in_progress
 - step: M1 one-line correctness commit (pause, recursion, wheel, exports, streamlit,
@@ -41,13 +43,13 @@ plan:
   owner: Claude
   status: completed
 - step: M5 Docker removed from README with issue; per-debate checkpoint thread; durable
-    store deferred
+    store deferred (I-016)
   owner: Claude
   status: completed
-- step: M6 docs truth, license alignment, ProviderAgent default, stance passthrough,
-    dead-stack removal, gui split
+- step: M6 docs truth, MPL-2.0 across 6 files, ProviderAgent default, stance passthrough,
+    dead-stack removal; gui split deferred (I-014)
   owner: Claude
-  status: in_progress
+  status: completed
 - step: M0.5 push final-version to main and tag v0.1.0
   owner: Frank
   status: pending

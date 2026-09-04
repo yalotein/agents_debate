@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-09-04 | [Hardening milestones M5 and M6](2026-09-04-hardening-m5-m6.md) | fix, docs |
 | 2026-09-04 | [Hardening milestones M1 to M4](2026-09-04-hardening-m1-m4.md) | fix, test, ci |
 | 2026-09-04 | [Hardening plan written from the review](2026-09-04-hardening-plan.md) | docs, plan |
 | 2026-09-04 | [Multi-role repository review written](2026-09-04-multi-role-repo-review.md) | docs, review |
