@@ -107,11 +107,16 @@ def scan_repo(repo_root: Path) -> list[tuple[str, int, str, str]]:
 
 
 def self_test() -> None:
-    real = 'FIRECRAWL_API_KEY: "fc-37faea4bee544d80b092d54f0ac60bc6"'
-    assert scan_text(real), "a real Firecrawl key must be caught"
+    # Fixtures are fabricated, never a value this repo has actually held: a
+    # scanner that hardcodes real credentials is the leak it exists to stop.
+    # Built at runtime so the literal never appears in the file either.
+    firecrawl_shaped = "fc-" + "0a1b2c3d4e5f" * 3
+    assert scan_text(
+        f'FIRECRAWL_API_KEY: "{firecrawl_shaped}"'
+    ), "a Firecrawl-shaped key must be caught"
 
-    secret = "FEISHU_APP_SECRET_1=p1a5zf18ZkZKZQIJhxe8Rfeihqevmdpp"
-    assert scan_text(secret), "a real mixed-case secret must be caught"
+    secret_shaped = "Kq7" + "zR4mWp9xTn2vLb8" * 2
+    assert scan_text(f"FEISHU_APP_SECRET_1={secret_shaped}"), "a mixed-case secret must be caught"
 
     for placeholder in (
         "FEISHU_APP_SECRET_1=xxxxxxxxxxxxxxxxxxxxxxxx",
