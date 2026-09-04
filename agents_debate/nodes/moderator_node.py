@@ -1,5 +1,6 @@
 """Moderator Node - Control Debate Flow"""
 
+import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -149,10 +150,12 @@ class ModeratorNode:
                 goto="judge_node",
             )
 
-        # Check round limit
+        # Check round limit. The final round has to FINISH first: testing
+        # `current_round >= max_rounds` on entry cut the last round short, so a
+        # 3-agent 5-round debate delivered 13 speeches instead of 15.
         # max_rounds lives under termination config (e.g. config["termination"]["max_rounds"])
         max_rounds = config.get("termination", {}).get("max_rounds", config.get("max_rounds", 5))
-        if current_round >= max_rounds:
+        if current_round >= max_rounds and self._round_complete(state):
             return Command(
                 update={
                     "termination_status": {
@@ -277,13 +280,7 @@ class ModeratorNode:
                 update.update(shuffle_update)
             return Command(update=update, goto="judge_node")
 
-        # Check if everyone has spoken (advance to next round or stage)
-        recent_messages = state["messages"][-len(agent_order) :]
-        speakers_this_round = set(
-            msg["agent_name"] for msg in recent_messages if msg["role"] == MessageRole.AGENT
-        )
-
-        if len(speakers_this_round) >= len(agent_order):
+        if self._round_complete(state):
             # Everyone in this round has spoken
             new_stage = self._advance_stage(current_stage, current_round, state)
             update = {
@@ -300,6 +297,29 @@ class ModeratorNode:
         if shuffle_update:
             update.update(shuffle_update)
         return Command(update=update, goto=f"agent_{next_speaker}")
+
+    @staticmethod
+    def _round_complete(state: DebateState) -> bool:
+        """Has every active debater spoken in the current round?
+
+        Counting distinct senders among the last N messages instead straddled
+        the previous round's tail, so the round advanced after every single
+        speech and a 3-agent 5-round debate delivered 8 speeches.
+        """
+        agents = state["agents"]
+        current_round = state["current_round"]
+        active = [name for name in state["agent_order"] if agents[name]["is_active"]]
+        if not active:
+            return False
+
+        spoke = {
+            msg["agent_name"]
+            for msg in state["messages"]
+            if msg["role"] == MessageRole.AGENT
+            and msg.get("round_number") == current_round
+            and msg["agent_name"] in agents  # excludes Human interrupts and System
+        }
+        return all(name in spoke for name in active)
 
     def _get_priority_speaker(self, agent_order: list, agents: dict) -> str:
         """Get speaker with pending @mention messages (priority)
@@ -327,22 +347,32 @@ class ModeratorNode:
 
         return None
 
+    @staticmethod
+    def stage_for_round(round_number: int, max_rounds: int) -> DebateStage:
+        """Stage for a round, derived rather than walked.
+
+        A fixed five-stage ladder ended the debate on round 5 no matter what
+        ``max_rounds`` said. Round 1 opens, the last round closes, and the
+        middle rounds cycle rebuttal -> counter -> additional.
+        """
+        if round_number <= 1:
+            return DebateStage.OPENING
+        if round_number >= max_rounds:
+            return DebateStage.CLOSING
+        middle = (DebateStage.REBUTTAL, DebateStage.COUNTER, DebateStage.ADDITIONAL)
+        return middle[(round_number - 2) % len(middle)]
+
     def _advance_stage(
         self, current_stage: DebateStage, current_round: int, state: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """Advance to next stage"""
-        stage_transitions = {
-            DebateStage.OPENING: DebateStage.REBUTTAL,
-            DebateStage.REBUTTAL: DebateStage.COUNTER,
-            DebateStage.COUNTER: DebateStage.ADDITIONAL,
-            DebateStage.ADDITIONAL: DebateStage.CLOSING,
-            DebateStage.CLOSING: DebateStage.CONCLUDED,
-        }
+        """Advance to the next round and derive its stage."""
+        termination_config = state["config"].get("termination", {})
+        max_rounds = termination_config.get("max_rounds", state["config"].get("max_rounds", 5))
 
-        new_stage = stage_transitions.get(current_stage, DebateStage.CONCLUDED)
-        new_round = current_round + 1 if new_stage != DebateStage.CLOSING else current_round
+        new_round = current_round + 1
+        new_stage = self.stage_for_round(new_round, max_rounds)
 
-        if new_stage == DebateStage.CONCLUDED:
+        if new_stage == DebateStage.CLOSING and current_stage != DebateStage.CLOSING:
             print_info("Debate enters final stage: Closing statements")
 
         return {"stage": new_stage, "round": new_round}
@@ -455,30 +485,85 @@ class ModeratorNode:
             # Default continue
             return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
+    @staticmethod
+    def _round_vocabulary(state: DebateState, round_number: int) -> set:
+        """Word set spoken by debaters in one round."""
+        words = set()
+        for msg in state["messages"]:
+            if (
+                msg["role"] == MessageRole.AGENT
+                and msg.get("round_number") == round_number
+                and msg["agent_name"] in state["agents"]
+            ):
+                words.update(re.findall(r"\w+", msg["content"].lower()))
+        return words
+
+    @classmethod
+    def _round_overlap(cls, state: DebateState, round_number: int) -> float:
+        """Jaccard overlap between this round and the one before it.
+
+        A high value means the room is repeating itself, which is the signal
+        behind ``convergence_threshold``. Returns 0.0 before round 2.
+        """
+        if round_number < 2:
+            return 0.0
+        current = cls._round_vocabulary(state, round_number)
+        previous = cls._round_vocabulary(state, round_number - 1)
+        if not current or not previous:
+            return 0.0
+        return len(current & previous) / len(current | previous)
+
     def _heuristic_termination_check(self, state: DebateState) -> Dict[str, Any]:
-        """Heuristic termination check"""
+        """Heuristic termination check.
+
+        Reads ``max_rounds``, ``convergence_threshold`` and ``idle_rounds``
+        from the termination config instead of returning constants; the
+        reported ``consensus_level`` is a measured overlap, not 0.5.
+        """
         current_round = state["current_round"]
         config = state["config"]
         termination_config = config.get("termination", {})
 
-        # Check rounds
+        overlap = self._round_overlap(state, current_round)
+
+        # Max rounds: only once the final round has actually finished, so the
+        # last speakers are not cut off.
         max_rounds = termination_config.get("max_rounds", 5)
-        if current_round >= max_rounds:
+        if current_round >= max_rounds and self._round_complete(state):
             return {
                 "should_terminate": True,
-                "consensus_level": 0.5,
-                "convergence_score": 0.7,
+                "consensus_level": overlap,
+                "convergence_score": overlap,
                 "reason": f"Reached maximum rounds {max_rounds}",
             }
 
-        # Check message count
+        # Need some history before convergence means anything.
         if len(state["messages"]) < len(state["agents"]) * 2:
             return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
-        # Simple convergence check (last N messages' length variation)
+        # Converged when the last `idle_rounds` rounds each repeated the round
+        # before them beyond `convergence_threshold`.
+        threshold = termination_config.get("convergence_threshold", 0.85)
+        idle_rounds = termination_config.get("idle_rounds", 2)
+        recent = [
+            self._round_overlap(state, r)
+            for r in range(current_round, current_round - idle_rounds, -1)
+            if r >= 2
+        ]
+        if len(recent) == idle_rounds and all(value >= threshold for value in recent):
+            return {
+                "should_terminate": True,
+                "consensus_level": overlap,
+                "convergence_score": overlap,
+                "reason": (
+                    f"Viewpoints converged: {idle_rounds} consecutive rounds "
+                    f"above {threshold:.0%} overlap"
+                ),
+            }
+
         return {
             "should_terminate": False,
-            "consensus_level": 0.3,
-            "convergence_score": 0.5,
+            "consensus_level": overlap,
+            "convergence_score": overlap,
             "reason": "Continue discussion to reach clearer conclusion",
         }
