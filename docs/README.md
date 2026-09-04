@@ -23,7 +23,13 @@ Documentation for the agents_debate multi-agent debate platform.
 
 ## Design & process
 
-- [architecture/overview.md](architecture/overview.md) — original architecture overview (superseded by [architecture.md](architecture.md))
-- [review/code_quality_report_20260901.md](review/code_quality_report_20260901.md) — lint/format cleanup report
-- [plans/](plans/) — development plans and progress notes
+- [review/](review/README.md) — code and repository reviews
+  - [2026-09-04 multi-role repository review](review/2026-09-04-multi-role-repo-review/README.md) — five roles, ten dimensions, verified findings, remediation plan
+  - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
+- [plans/](plans/README.md) — plans board; active: [2026-09-04 harden and fix from review](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
 - [learning/](learning/) — post-mortems and debugging notes
+  - [2026-09-04 review lessons](learning/2026-09-04-review-lessons.md)
+  - [2026-09-04 A scanner that carries the secret](learning/2026-09-04-a-scanner-that-carries-the-secret.md)
+- [changelogs/](changelogs/README.md) — dated change entries
+- [issues/](issues/README.md) — open follow-ups with owners
+- [HANDOFF.md](HANDOFF.md) — current state for the next person

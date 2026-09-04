@@ -31,6 +31,7 @@ class ProviderAgent(BaseAgent):
         background: Optional[str] = None,
         values: Optional[str] = None,
         perspective: Optional[str] = None,
+        stance: str = "neutral",
     ):
         """Initialize Provider Agent
 
@@ -41,6 +42,10 @@ class ProviderAgent(BaseAgent):
             background: Background description
             values: Values description
             perspective: Perspective description
+            stance: support / oppose / neutral. The GUI and the README both
+                ask for one; it used to be hardcoded to "neutral" here, so the
+                choice was collected, displayed, stored in memory, and never
+                reached the agent.
         """
         # Save basic information
         self.name = name
@@ -53,12 +58,11 @@ class ProviderAgent(BaseAgent):
         # Build full persona
         self.full_persona = self._build_full_persona()
 
-        # For compatibility with BaseAgent, set some placeholder values
         super().__init__(
             name=name,
-            stance="neutral",  # Placeholder
-            role=persona,  # Placeholder
-            llm_client=None,  # Not used
+            stance=stance,
+            role=persona,
+            llm_client=None,  # Not used: the provider owns generation
             temperature=0.0,
         )
 
@@ -177,12 +181,21 @@ Please output your statement directly (150-300 words), followed by the structure
 """
         return instruction
 
+    #: How a configured stance is described to the agent. "neutral" adds
+    #: nothing: it is the default and needs no instruction.
+    _STANCE_INSTRUCTIONS = {
+        "support": "You argue IN FAVOUR of the topic. Make the strongest honest case for it.",
+        "oppose": "You argue AGAINST the topic. Make the strongest honest case against it.",
+    }
+
     def _build_system_prompt(self) -> str:
         """Build system prompt (for reinforcing persona)"""
+        stance_line = self._STANCE_INSTRUCTIONS.get(self.stance, "")
+        stance_block = f"\n{stance_line}\n" if stance_line else ""
         return f"""You are {self.name}.
 
 {self.full_persona}
-
+{stance_block}
 [IMPORTANT RULES]:
 1. Always maintain the above identity setting; speak from {self.name}'s perspective.
 2. NEVER invent citations - every source must be real and verifiable.
@@ -199,6 +212,7 @@ Please output your statement directly (150-300 words), followed by the structure
         return {
             "name": self.name,
             "persona": self.persona,
+            "stance": self.stance,
             "background": self.background,
             "values": self.values,
             "perspective": self.perspective,

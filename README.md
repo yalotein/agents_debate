@@ -4,7 +4,7 @@
 
 **Watch multiple AI agents argue, rebut, and converge — with you in the room.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
@@ -59,7 +59,7 @@ or your Feishu group.
 | Multi-agent role-play / orchestration | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ready-to-run debate product (no custom code) | ❌ bring your own | 🟡 role-play scripts | 🟡 dev-pipeline only | 🟡 dev-pipeline only | ✅ topic in, conclusion out |
 | Full agent debaters (real web research + citation verification) | 🟡 tools optional | ❌ | 🟡 code tools only | 🟡 code tools only | ✅ Claude Code CLI sessions |
-| Structured argumentation contract (conclusion → reasons → round+evidence tags) | ❌ | ❌ | ❌ | ❌ | ✅ enforced |
+| Structured argumentation contract (conclusion → reasons → round+evidence tags) | ❌ | ❌ | ❌ | ❌ | ✅ required by prompt |
 | Real-time human interrupts (instant kill + ghost mode) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Judged conclusion + consensus score | ❌ | ❌ | 🟡 code review only | 🟡 code review only | ✅ |
 | Configurable flow-control LLM (early-stop + summary) | ❌ | ❌ | ❌ | ❌ | ✅ any provider, no debater keys |
@@ -96,7 +96,7 @@ or your Feishu group.
 
 ### 5. Deployment
 - pip install, one command; self-hosted
-- Self-hosted: debaters run on your local Claude Code CLI — data never leaves your server
+- Self-hosted: the app, transcripts and memory stay on your machine. Debaters are Claude Code CLI sessions, so debate text does reach Anthropic; an optional flow-control LLM reaches whichever provider you configure.
 
 ## 🚀 Quick Start
 
@@ -242,7 +242,7 @@ PRs welcome! See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## ⚖️ License
 
-[MIT](LICENSE)
+[MPL-2.0](LICENSE)
 
 <div align="center">
 

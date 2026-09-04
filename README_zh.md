@@ -4,7 +4,7 @@
 
 **看多个 AI 智能体就你的议题交锋、互驳、达成共识——而你全程在场。**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
@@ -59,7 +59,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 | 多智能体角色扮演 / 编排 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 开箱即用的辩论产品（无需写代码） | ❌ 自己搭 | 🟡 角色扮演脚本 | 🟡 仅开发流水线 | 🟡 仅开发流水线 | ✅ 辩题进、结论出 |
 | 完整智能体辩手（真实联网调研 + 引用核验） | 🟡 工具可选 | ❌ | 🟡 仅代码工具 | 🟡 仅代码工具 | ✅ Claude Code CLI 会话 |
-| 结构化论证契约（总结论 → 分点理由 → 轮数+证据标注） | ❌ | ❌ | ❌ | ❌ | ✅ 强制契约 |
+| 结构化论证契约（总结论 → 分点理由 → 轮数+证据标注） | ❌ | ❌ | ❌ | ❌ | ✅ 提示词约定 |
 | 实时人为打断（即时 kill + ghost mode） | ❌ | ❌ | ❌ | ❌ | ✅ |
 | 裁决结论 + 共识评分 | ❌ | ❌ | 🟡 仅代码评审 | 🟡 仅代码评审 | ✅ |
 | 可配置流控 LLM（提前终止 + 总结） | ❌ | ❌ | ❌ | ❌ | ✅ 任意供应商，辩手免 Key |
@@ -93,7 +93,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 
 ### 5. 部署
 - pip 一键安装，完全自托管
-- 自托管：辩手跑在本地 Claude Code CLI，数据不出你的服务器
+- 自托管：应用、存档与记忆都留在你的机器上。辩手是 Claude Code CLI 会话，辩论文本会送达 Anthropic；可选的流控 LLM 会送达你配置的供应商。
 
 ## 🚀 Quick Start
 
@@ -243,7 +243,7 @@ ruff check agents_debate/                                      # 静态检查
 
 ## ⚖️ License
 
-[MIT](LICENSE)
+[MPL-2.0](LICENSE)
 
 <div align="center">
 

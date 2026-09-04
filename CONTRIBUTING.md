@@ -7,7 +7,7 @@ the rules in [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md).
 ## Development setup
 
 ```bash
-# Python 3.10+. Editable install with dev extras (tests, lint).
+# Python 3.11+. Editable install with dev extras (tests, lint).
 pip install -e ".[dev]"
 
 # Or using requirements.txt
@@ -59,4 +59,4 @@ mypy agents_debate/
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the Mozilla Public License 2.0. See [LICENSE](LICENSE).

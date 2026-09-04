@@ -105,6 +105,18 @@
 
 ---
 
+## Review outcome (2026-09-04, appended)
+
+A full multi-role review of this branch was written to
+[`docs/review/2026-09-04-multi-role-repo-review/`](../review/2026-09-04-multi-role-repo-review/README.md).
+Phase 4.4 (push / PR / merge main / tag) remains open and is now blocked on three
+P0 issues: rotate committed secrets, choose one license, push `final-version` to
+the empty `main`. Verified bugs that should land before the tag: Pause no-op,
+missing `recursion_limit`, round advance on every speech, wheel omitting
+subpackages. Tracked in [`docs/issues/README.md`](../issues/README.md).
+
+---
+
 ## 三、依赖与风险
 1. **Phase 6 依赖 Phase 5**：截图必须基于修好的前端，所以 README 完整重写放在前端联调后。
 2. **sqlalchemy 安装**到 agents_debate env：低风险（纯依赖库）。

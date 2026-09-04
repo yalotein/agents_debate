@@ -10,7 +10,7 @@
 
 #### 前置要求
 
-- Python 3.9+
+- Python 3.11+
 - pip
 
 #### 安装步骤
@@ -38,7 +38,7 @@
 
 #### Prerequisites
 
-- Python 3.9+
+- Python 3.11+
 - pip
 
 #### Installation Steps
@@ -373,6 +373,6 @@ About 500MB - 1GB, depending on base image and dependencies.
 
 ## 许可证 / License
 
-本项目采用 Apache License 2.0 许可证。
+本项目采用 Mozilla Public License 2.0 许可证。
 
-This project is licensed under Apache License 2.0.
+This project is licensed under the Mozilla Public License 2.0.

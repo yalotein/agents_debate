@@ -7,18 +7,17 @@ name = "agents-debate"
 version = "0.1.0"
 description = "Multi-Agent Debate Platform - A LangGraph-based multi-agent discussion and decision system"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
-    {name = "xiaozhou", email = "xiaozhou@example.com"}
+    {name = "Yalotein"}
 ]
-license = {text = "MIT"}
+license = {text = "MPL-2.0"}
 keywords = ["ai", "agents", "debate", "langgraph", "multi-agent"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
@@ -47,19 +46,19 @@ dev = [
 agents-debate = "agents_debate.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/xiaozhou/agents_debate"
-Repository = "https://github.com/xiaozhou/agents_debate"
-Issues = "https://github.com/xiaozhou/agents_debate/issues"
+Homepage = "https://github.com/yalotein/agents_debate"
+Repository = "https://github.com/yalotein/agents_debate"
+Issues = "https://github.com/yalotein/agents_debate/issues"
 
 [tool.setuptools.packages.find]
 include = ["agents_debate*"]
 
 [tool.black]
 line-length = 100
-target-version = ['py310', 'py311', 'py312']
+target-version = ['py311', 'py312']
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

@@ -1,6 +1,7 @@
 """Command Line Interface"""
 
 import os
+import shutil
 import sys
 
 from dotenv import load_dotenv
@@ -44,29 +45,27 @@ def print_banner():
 
 
 def check_environment() -> bool:
-    """Check environment configuration"""
-    errors = []
+    """Check that a debater backend is available.
 
-    # Check AI Provider
-    provider = os.getenv("AI_PROVIDER", "openrouter")
-    if provider == "openrouter":
-        if not os.getenv("OPENROUTER_API_KEY"):
-            errors.append("OPENROUTER_API_KEY not set")
-    elif provider == "anthropic":
-        if not os.getenv("ANTHROPIC_API_KEY"):
-            errors.append("ANTHROPIC_API_KEY not set")
-    elif provider == "openai":
-        if not os.getenv("OPENAI_API_KEY"):
-            errors.append("OPENAI_API_KEY not set")
-
-    if errors:
-        print_error("Environment configuration incomplete:")
-        for error in errors:
-            console.print(f"  [red]✗[/red] {error}")
+    Debaters are agent CLI sessions, not LLM API calls, so the requirement is
+    the `claude` binary. This used to demand OPENROUTER_API_KEY and refuse to
+    start on a deployment that intentionally has no LLM keys at all.
+    """
+    if shutil.which("claude") is None:
+        print_error("Claude Code CLI not found on PATH")
+        console.print("  [red]✗[/red] `claude` is required: debaters are Claude Code sessions")
         console.print()
-        console.print("[dim]Hint: Please set .env file or environment variables[/dim]")
-        console.print("[dim]You can refer to .env.example to create configuration file[/dim]")
+        console.print(
+            "[dim]Install it from https://claude.ai/code, then run `claude --version`[/dim]"
+        )
         return False
+
+    # The flow-control LLM (early-stop judgment and the final summary) is
+    # optional; without it the moderator and judge fall back to heuristics.
+    if not os.getenv("MODERATOR_LLM_PROVIDER") and not any(
+        os.getenv(f"{name}_API_KEY") for name in ("OPENROUTER", "ANTHROPIC", "OPENAI", "MINIMAX")
+    ):
+        print_warning("No flow-control LLM configured; using heuristic termination and summary")
 
     return True
 
@@ -76,7 +75,7 @@ def interactive_mode():
     print_banner()
 
     if not check_environment():
-        console.print("\n[yellow]Will use degraded mode (simulated responses)[/yellow]\n")
+        console.print("\n[yellow]Install the Claude Code CLI, then run this again.[/yellow]\n")
         return
 
     # Input topic

@@ -56,7 +56,7 @@ class DebateOrchestrator:
     def __init__(
         self,
         config: Optional[DebateConfig] = None,
-        use_provider_agent: bool = False,
+        use_provider_agent: bool = True,
         provider_type: str = "claude_code",
         message_gateway: Optional[MessageGateway] = None,
         feishu_chat_id: str = None,
@@ -68,7 +68,9 @@ class DebateOrchestrator:
 
         Args:
             config: Debate configuration, if None use default configuration
-            use_provider_agent: Whether to use ProviderAgent (Claude Code CLI)
+            use_provider_agent: Drive debaters through an agent CLI (default).
+                Set False only for the legacy DebateAgent path, which needs an
+                LLM API key and is not the architecture of record.
             provider_type: Provider type ("claude_code" or "codex")
             message_gateway: Optional message gateway for human-in-the-loop
             feishu_chat_id: Optional Feishu group chat ID for sending messages
@@ -252,6 +254,7 @@ class DebateOrchestrator:
                     agent = create_provider_agent(
                         name=agent_config.name,
                         persona=agent_config.role,  # role as persona
+                        stance=agent_config.stance,
                         provider_type=self.provider_type,
                         provider_config=config.provider_config or {},
                     )
