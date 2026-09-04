@@ -51,8 +51,8 @@ def looks_like_placeholder(value: str) -> bool:
     lowered = value.lower()
     if any(word in lowered for word in ("your", "example", "changeme", "placeholder", "redacted")):
         return True
-    # Real tokens mix cases and digits; `p1a5zf18ZkZKZQIJhxe8Rfeihqevmdpp` does,
-    # `sk-or-your-openrouter-key` does not.
+    # Real tokens mix cases and digits; a value like `sk-or-your-openrouter-key`
+    # or a run of one letter does not.
     classes = sum(
         (
             any(c.islower() for c in value),
