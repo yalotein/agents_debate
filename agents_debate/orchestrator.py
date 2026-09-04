@@ -168,18 +168,14 @@ class DebateOrchestrator:
                 )
             else:
                 # Legacy path: fall back to the debate-wide provider settings.
-                api_key = config.api_key or os.getenv(
-                    f"{config.ai_provider.value.upper()}_API_KEY"
-                )
+                api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
                 self.llm_client = create_llm_client(
                     provider=provider_map[config.ai_provider],
                     api_key=api_key,
                     model=config.model,
                 )
                 if self.use_provider_agent:
-                    print_info(
-                        f"Initialized LLM client (for flow control, model: {config.model})"
-                    )
+                    print_info(f"Initialized LLM client (for flow control, model: {config.model})")
                 else:
                     print_info(
                         f"Initialized {config.ai_provider.value} client (model: {config.model})"
@@ -309,7 +305,7 @@ class DebateOrchestrator:
                 nodes = list(workflow.nodes.keys())
                 for node in nodes:
                     print_info(f"  - {node}")
-            except:
+            except AttributeError:
                 print_warning("Unable to get node list")
             raise
 

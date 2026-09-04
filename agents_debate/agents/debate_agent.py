@@ -279,7 +279,7 @@ Format your response as:
                     conf_str = line.replace("*Confidence:*", "").strip().rstrip("%")
                     try:
                         current_finding.confidence = float(conf_str) / 100
-                    except:
+                    except ValueError:
                         current_finding.confidence = 0.7
 
             # Add last finding

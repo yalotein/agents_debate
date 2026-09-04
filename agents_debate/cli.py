@@ -4,10 +4,6 @@ import os
 import sys
 
 from dotenv import load_dotenv
-
-# Load environment variables
-load_dotenv()
-
 from rich.console import Console
 from rich.panel import Panel
 
@@ -23,6 +19,11 @@ from agents_debate.utils.display import (
     print_success,
     print_warning,
 )
+
+# Load environment variables. Importing this module should not have side
+# effects, but the CLI is the process entry point, so reading .env here keeps
+# every command path consistent.
+load_dotenv()
 
 console = Console()
 

@@ -13,7 +13,7 @@ from rich.panel import Panel
 console = Console()
 
 
-def test_orchestrator_with_provider():
+def run_provider_debate():
     """Test orchestrator using Provider Agent"""
 
     from agents_debate.orchestrator import DebateOrchestrator
@@ -107,7 +107,7 @@ def test_orchestrator_with_provider():
 
 if __name__ == "__main__":
     try:
-        test_orchestrator_with_provider()
+        run_provider_debate()
     except KeyboardInterrupt:
         console.print("\n[yellow]Test interrupted[/yellow]")
     except Exception as e:

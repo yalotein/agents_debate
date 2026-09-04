@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, final-version]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff black
+
+      # The suite must pass without the Claude CLI: a debater backend is not a
+      # test dependency, and the tests drive the graph with fakes.
+      - name: Tests
+        run: pytest tests/ -q
+
+      - name: Lint
+        run: |
+          ruff check agents_debate/
+          black --check agents_debate/ gui/
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # A built wheel once shipped five top-level modules and could not be
+      # imported. Build it, install it somewhere else, and import the
+      # subpackages.
+      - name: Build and import the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/venv/bin/python -c "
+          import agents_debate
+          import agents_debate.core.config
+          import agents_debate.nodes.moderator_node
+          import agents_debate.providers.claude_code_provider
+          from agents_debate import DebateConfig, TerminationConfig, FlowControlConfig, MemoryConfig
+          print('wheel imports cleanly:', agents_debate.__version__)
+          "
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # This repo has shipped a Firecrawl key in .mcp.json and Feishu app
+      # secrets in a deployment guide. Run the same scan developers run.
+      - name: Scan tracked files for credential shapes
+        run: |
+          python3 scripts/scan_secrets.py --self-test
+          python3 scripts/scan_secrets.py

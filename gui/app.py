@@ -503,9 +503,7 @@ def run_debate_thread(config: DebateConfig):
     orchestrator = st.session_state.orchestrator
     thread_cfg = {
         "configurable": {"thread_id": "debate_session_1"},
-        "recursion_limit": graph_recursion_limit(
-            len(config.agents), config.termination.max_rounds
-        ),
+        "recursion_limit": graph_recursion_limit(len(config.agents), config.termination.max_rounds),
     }
     # Mirror into the server-level store so a browser refresh can reattach.
     get_runtime_store().update(
@@ -807,9 +805,11 @@ def page_configure():
             fc_provider = st.selectbox(
                 t("flow_llm_provider"),
                 options=["(none)", "openrouter", "anthropic", "openai", "minimax"],
-                index=(_FLOW_LLM_PROVIDERS.index(_env_flow_provider()) + 1)
-                if _env_flow_provider() in _FLOW_LLM_PROVIDERS
-                else 0,
+                index=(
+                    (_FLOW_LLM_PROVIDERS.index(_env_flow_provider()) + 1)
+                    if _env_flow_provider() in _FLOW_LLM_PROVIDERS
+                    else 0
+                ),
                 key="flow_llm_provider_input",
             )
         with fc_col2:
@@ -1185,9 +1185,7 @@ def render_intervention_panel(lang_code: str):
                     "metadata": {"target": target_agent or "all"},
                     "resources": [],
                 }
-                st.session_state.debate_messages = (
-                    st.session_state.debate_messages + [human_msg]
-                )
+                st.session_state.debate_messages = st.session_state.debate_messages + [human_msg]
                 st.toast(
                     t("sent_toast").format(
                         target=(
@@ -1222,9 +1220,7 @@ def _list_archived_debates() -> list:
                     "time": meta.get("end_time", "") or meta.get("start_time", ""),
                     "rounds": meta.get("total_rounds", 0),
                     "messages": meta.get("total_messages", 0),
-                    "consensus": (data.get("termination", {}) or {}).get(
-                        "consensus_level", 0.0
-                    ),
+                    "consensus": (data.get("termination", {}) or {}).get("consensus_level", 0.0),
                 }
             )
         except Exception:
@@ -1373,9 +1369,7 @@ def page_home():
         live_now = st.session_state.debate_running or st.session_state.debate_paused
         with st.container(border=True):
             st.markdown(f"**📡 {t('nav_live')}**")
-            st.caption(
-                t("home_card_live_running") if live_now else t("home_card_live_idle")
-            )
+            st.caption(t("home_card_live_running") if live_now else t("home_card_live_idle"))
             if st.button(t("home_go"), key="go_live", use_container_width=True):
                 st.switch_page(st.session_state._pg_live)
     with c3:
@@ -1422,10 +1416,7 @@ def _feishu_env_status() -> dict:
     """Inspect the environment for Feishu bot configuration."""
     import os as _os
 
-    app_ids = [
-        v for k, v in _os.environ.items()
-        if k.startswith("FEISHU_APP_ID_") and v.strip()
-    ]
+    app_ids = [v for k, v in _os.environ.items() if k.startswith("FEISHU_APP_ID_") and v.strip()]
     return {
         "bots": len(app_ids),
         "chat_id": bool(_os.getenv("FEISHU_GROUP_CHAT_ID", "").strip()),
@@ -1516,9 +1507,7 @@ def main():
         st.markdown("### 🗣️ Agent Debate")
         st.caption(LANGUAGES[st.session_state.language]["app_title"])
 
-    page = st.navigation(
-        [pg_home, pg_configure, pg_live, pg_result, pg_feishu], position="sidebar"
-    )
+    page = st.navigation([pg_home, pg_configure, pg_live, pg_result, pg_feishu], position="sidebar")
 
     # Session status glance in sidebar (below nav)
     with st.sidebar:

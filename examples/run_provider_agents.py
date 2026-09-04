@@ -13,7 +13,7 @@ from rich.panel import Panel
 console = Console()
 
 
-def test_provider_agents():
+def run_provider_agents():
     """Test Provider Agent system"""
 
     from agents_debate.agents.provider_agent import create_provider_agent
@@ -130,7 +130,7 @@ def test_provider_agents():
 
 if __name__ == "__main__":
     try:
-        test_provider_agents()
+        run_provider_agents()
     except KeyboardInterrupt:
         console.print("\n[yellow]Test interrupted[/yellow]")
     except Exception as e:

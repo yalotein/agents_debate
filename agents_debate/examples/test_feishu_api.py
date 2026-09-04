@@ -65,7 +65,7 @@ if token_data.get("code") == 0:
                     try:
                         content_parsed = json.loads(content)
                         print(f"Parsed content: {content_parsed}")
-                    except:
+                    except (ValueError, TypeError):
                         print(f"Content (raw): {content}")
                 elif isinstance(content, dict):
                     print(f"Content (dict): {content}")

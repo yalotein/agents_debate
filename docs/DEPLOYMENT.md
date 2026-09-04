@@ -231,15 +231,15 @@ Agent Debate 支持接入飞书群，让 AI 智能体在飞书群中进行辩论
 
 ```bash
 # 飞书应用配置
-FEISHU_APP_ID_1=cli_aae370da8bf89d06
-FEISHU_APP_SECRET_1=p1a5zf18ZkZKZQIJhxe8Rfeihqevmdpp
+FEISHU_APP_ID_1=cli_<your-app-id>
+FEISHU_APP_SECRET_1=<your-app-secret>
 
 # 更多应用...
-FEISHU_APP_ID_2=cli_aae3710855fa5d2c
-FEISHU_APP_SECRET_2=PCC4nT4DkaXoY26QrO26aeNUM1UGaVBG
+FEISHU_APP_ID_2=cli_<your-app-id>
+FEISHU_APP_SECRET_2=<your-app-secret>
 
 # 群组配置
-FEISHU_GROUP_CHAT_ID=oc_4abb68c982bf7a487cec7bfe10d13128
+FEISHU_GROUP_CHAT_ID=oc_<your-chat-id>
 
 # Webhook 服务器配置
 WEBHOOK_PORT=8080
@@ -294,15 +294,15 @@ For detailed configuration steps, see: [Complete Feishu Setup Guide](./feishu_se
 
 ```bash
 # Feishu App Configuration
-FEISHU_APP_ID_1=cli_aae370da8bf89d06
-FEISHU_APP_SECRET_1=p1a5zf18ZkZKZQIJhxe8Rfeihqevmdpp
+FEISHU_APP_ID_1=cli_<your-app-id>
+FEISHU_APP_SECRET_1=<your-app-secret>
 
 # More apps...
-FEISHU_APP_ID_2=cli_aae3710855fa5d2c
-FEISHU_APP_SECRET_2=PCC4nT4DkaXoY26QrO26aeNUM1UGaVBG
+FEISHU_APP_ID_2=cli_<your-app-id>
+FEISHU_APP_SECRET_2=<your-app-secret>
 
 # Group Configuration
-FEISHU_GROUP_CHAT_ID=oc_4abb68c982bf7a487cec7bfe10d13128
+FEISHU_GROUP_CHAT_ID=oc_<your-chat-id>
 
 # Webhook Server Configuration
 WEBHOOK_PORT=8080
