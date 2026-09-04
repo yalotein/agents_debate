@@ -47,7 +47,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
-| 2026-09-04 | M1-M6 pushed to `fix/harden-from-review-2026-09-04` rather than `final-version`, to keep clear of rebeccaz4's live README work | [handoff](HANDOFF.md) · [board](plans/README.md) |
+| 2026-09-04 | M1-M6 pushed to `fix/harden-from-review-2026-09-04` rather than `final-version`, to keep clear of rebeccaz4's live README work | [lessons](learning/2026-09-04-check-the-ref-before-you-quote-it.md) · [I-017](issues/README.md) · [board](plans/README.md) |
 | 2026-09-04 | Hardening M5-M6: Docker removed, checkpoint threads, license, stance, docs truth | [changelog](changelogs/2026-09-04-hardening-m5-m6.md) · [lessons](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md) · [issues](issues/README.md) |
 | 2026-09-04 | Hardening M1-M4: pause, recursion, rounds, auth, tool sandbox, tests and CI | [changelog](changelogs/2026-09-04-hardening-m1-m4.md) · [lessons](learning/2026-09-04-a-scanner-that-carries-the-secret.md) · [plan](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) |
 | 2026-09-04 | Hardening plan written from the review; seven milestones, tracker, plans board | [plan](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) · [board](plans/README.md) · [changelog](changelogs/2026-09-04-hardening-plan.md) |

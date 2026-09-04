@@ -31,6 +31,7 @@ Documentation for the agents_debate multi-agent debate platform.
   - [2026-09-04 review lessons](learning/2026-09-04-review-lessons.md)
   - [2026-09-04 A scanner that carries the secret](learning/2026-09-04-a-scanner-that-carries-the-secret.md)
   - [2026-09-04 A docs-truth pass is a bug hunt](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md)
+  - [2026-09-04 Check the ref before you quote it](learning/2026-09-04-check-the-ref-before-you-quote-it.md)
 - [changelogs/](changelogs/README.md) — dated change entries
 - [issues/](issues/README.md) — open follow-ups with owners
 - [HANDOFF.md](HANDOFF.md) — current state for the next person
