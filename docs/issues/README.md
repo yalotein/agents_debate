@@ -7,6 +7,7 @@ Execution order and acceptance checks live in the
 [2026-09-04 hardening plan](../plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md).
 Issue-to-milestone map: I-001, I-002, I-003 = M0; I-005, I-006, I-008 = M1;
 I-007 = M2; I-004, I-009 = M3; I-011 = M4; I-015, I-016 = M5 (decided and deferred); I-003, I-012, I-013 = M6; I-014 deferred.
+M1 through M6 are complete; the open rows below are all that remain.
 
 ## Open
 
@@ -30,6 +31,6 @@ I-007 = M2; I-004, I-009 = M3; I-011 = M4; I-015, I-016 = M5 (decided and deferr
 | I-009 | Debaters deny Bash, Write, Edit and Task; speeches run in a scratch dir | `05e9daa` |
 | I-010 | Superseded by I-015 once the decision was taken to remove Docker from v0.1 | decision, 2026-09-04 |
 | I-011 | Script tests moved to `examples/`; gateway, graph and auth tests; CI | `6ebeb01` |
-| I-003 | License aligned to MPL-2.0 across README, README_zh, pyproject, CONTRIBUTING, DEPLOYMENT | M6 |
-| I-012 | `use_provider_agent=True` is the default; CLI probes `claude`; `overview.md` deleted; codex unregistered | M6 |
-| I-013 | Docs truth: dead links, `config/`, Python floor 3.11, "enforced", "data never leaves" | M6 |
+| I-003 | License aligned to MPL-2.0 across README, README_zh, pyproject, CONTRIBUTING, DEPLOYMENT | `5cb3ac3` |
+| I-012 | `use_provider_agent=True` is the default; CLI probes `claude`; `overview.md` deleted; codex unregistered; stance reaches the prompt | `5cb3ac3` |
+| I-013 | Docs truth: dead links, `config/`, Python floor 3.11, "enforced", "data never leaves" | `5cb3ac3` |
