@@ -51,8 +51,8 @@ Homepage = "https://github.com/xiaozhou/agents_debate"
 Repository = "https://github.com/xiaozhou/agents_debate"
 Issues = "https://github.com/xiaozhou/agents_debate/issues"
 
-[tool.setuptools]
-packages = ["agents_debate"]
+[tool.setuptools.packages.find]
+include = ["agents_debate*"]
 
 [tool.black]
 line-length = 100

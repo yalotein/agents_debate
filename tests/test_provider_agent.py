@@ -17,7 +17,7 @@ def test_provider_agents():
     """Test Provider Agent system"""
 
     from agents_debate.agents.provider_agent import create_provider_agent
-    from agents_debate.core.persona import PersonaConfig, DebateConfigV2, AgentType
+    from agents_debate.core.persona import AgentType, DebateConfigV2, PersonaConfig
     from agents_debate.providers import ClaudeCodeProvider
     from agents_debate.core.state import create_initial_state_v2
 

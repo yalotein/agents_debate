@@ -8,6 +8,7 @@ python-dotenv==1.1.0
 
 # UI and output
 rich==14.0.0
+streamlit>=1.40
 
 # HTTP client
 httpx==0.28.1

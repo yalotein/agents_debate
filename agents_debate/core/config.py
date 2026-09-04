@@ -182,6 +182,11 @@ class DebateConfig(BaseModel):
     )
 
     # Other configuration
+    enable_research: bool = Field(
+        default=True,
+        description="Let agents research before speaking (web tools for ProviderAgent, "
+        "a research prompt for DebateAgent)",
+    )
     timeout: int = Field(default=300, ge=30, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 

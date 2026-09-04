@@ -4,9 +4,17 @@ Debate configuration based on user-defined personas.
 All participants are configured by the user with no preset factions.
 """
 
+from enum import Enum
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
+
+
+class AgentType(str, Enum):
+    """Participant kind. ``create_initial_state_v2`` reads it as ``agent_type``."""
+
+    AI = "ai"
+    HUMAN = "human"
 
 
 class PersonaConfig(BaseModel):
@@ -18,6 +26,7 @@ class PersonaConfig(BaseModel):
 
     name: str = Field(default="", description="Participant name (empty for auto-generated)")
     persona: str = Field(default="辩论参与者", description="Persona description")
+    agent_type: AgentType = Field(default=AgentType.AI, description="AI or human participant")
 
     # Optional detailed dimensions
     background: Optional[str] = Field(

@@ -24,7 +24,7 @@ import streamlit as st
 from streamlit.components.v1 import html as _components_html
 
 from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
 
@@ -501,7 +501,12 @@ def run_debate_thread(config: DebateConfig):
     runner = DebateRunner()
     st.session_state.debate_runner = runner
     orchestrator = st.session_state.orchestrator
-    thread_cfg = {"configurable": {"thread_id": "debate_session_1"}}
+    thread_cfg = {
+        "configurable": {"thread_id": "debate_session_1"},
+        "recursion_limit": graph_recursion_limit(
+            len(config.agents), config.termination.max_rounds
+        ),
+    }
     # Mirror into the server-level store so a browser refresh can reattach.
     get_runtime_store().update(
         {"orchestrator": orchestrator, "runner": runner, "thread_cfg": thread_cfg}
@@ -926,8 +931,7 @@ def page_live():
             with btn_col2:
                 if st.button(t("resume_button"), disabled=not paused, use_container_width=True):
                     st.session_state.debate_paused = False
-                    # pause_event already set via request_pause semantics below
-                    st.session_state.message_gateway.pause_event.set()
+                    st.session_state.message_gateway.resume()
                     st.rerun()
             with btn_col3:
                 if st.button(t("stop_button"), disabled=not running, use_container_width=True):

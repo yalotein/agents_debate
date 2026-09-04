@@ -23,7 +23,6 @@ class MessageGateway:
         self.interrupt_message = None
         self.interrupt_source = None
         self.interrupt_target = None  # Track target agent for @mention interrupt
-        self.pause_requested = False
         self.stop_requested = False
         self.current_speaker = None  # Track current speaker for @trigger
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
@@ -149,15 +148,29 @@ class MessageGateway:
             return len(self.pending_messages.get(agent_name, [])) > 0
 
     def request_pause(self) -> bool:
-        """Request debate pause
+        """Request debate pause.
+
+        Clears ``pause_event`` so ``wait_if_paused`` blocks between speeches.
+        ``resume()`` or ``request_stop()`` release it.
 
         Returns:
             Whether request was registered successfully
         """
         with self._lock:
-            self.pause_requested = True
+            self.pause_event.clear()
             self._trigger_callbacks("pause", {})
             return True
+
+    def resume(self) -> bool:
+        """Release a paused debate.
+
+        Returns:
+            Whether the debate was paused before this call
+        """
+        with self._lock:
+            was_paused = not self.pause_event.is_set()
+            self.pause_event.set()
+            return was_paused
 
     def request_stop(self) -> bool:
         """Request debate stop/termination
@@ -219,18 +232,6 @@ class MessageGateway:
                 return result
             return None
 
-    def check_pause(self) -> bool:
-        """Check if pause is requested
-
-        Returns:
-            True if pause was requested
-        """
-        with self._lock:
-            if self.pause_requested:
-                self.pause_requested = False
-                return True
-            return False
-
     def wait_if_paused(self, poll_seconds: float = 0.5) -> bool:
         """Block while paused, until resumed or stopped.
 
@@ -247,7 +248,8 @@ class MessageGateway:
         while not self.pause_event.wait(timeout=poll_seconds):
             if self.check_stop():
                 return True
-        return False
+        # request_stop() also sets pause_event to wake us; report the stop.
+        return self.check_stop()
 
     def check_stop(self) -> bool:
         """Check if stop is requested
@@ -283,7 +285,6 @@ class MessageGateway:
             self.interrupt_message = None
             self.interrupt_source = None
             self.interrupt_target = None  # Reset target agent
-            self.pause_requested = False
             self.stop_requested = False
             self.current_speaker = None
             self.pending_messages.clear()
@@ -298,7 +299,7 @@ class MessageGateway:
         with self._lock:
             return {
                 "interrupt_requested": self.interrupt_requested,
-                "pause_requested": self.pause_requested,
+                "pause_requested": not self.pause_event.is_set(),
                 "stop_requested": self.stop_requested,
                 "current_speaker": self.current_speaker,
                 "has_pending_message": self.interrupt_requested,

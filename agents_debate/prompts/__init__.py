@@ -282,8 +282,8 @@ Please analyze:
 Please output in JSON format:
 {{
     "should_terminate": bool,
-    "agreement_level": float,
-    "exploration_score": float,
+    "consensus_level": float,
+    "convergence_score": float,
     "reason": "Reason for conclusion or suggestion to continue"
 }}
 """

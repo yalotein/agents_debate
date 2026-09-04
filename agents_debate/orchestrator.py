@@ -37,6 +37,15 @@ from agents_debate.utils.llm import create_llm_client
 from agents_debate.utils.memory import create_memory_client
 
 
+def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
+    """LangGraph step budget for one debate.
+
+    One round costs a moderator hop plus one hop per agent; @mention detours
+    and the judge add a few more. Doubling plus a constant keeps headroom.
+    """
+    return 2 * max(1, agent_count) * max(1, max_rounds) + 10
+
+
 class DebateOrchestrator:
     """Debate Orchestrator
 
@@ -200,7 +209,7 @@ class DebateOrchestrator:
 
         self.research_storage = create_research_storage(self.memory_client)
 
-        if config.model_dump().get("enable_research", True):
+        if config.enable_research:
             print_info("Research reports enabled - agents will research before speaking")
         else:
             print_info("Research reports disabled")
@@ -241,7 +250,7 @@ class DebateOrchestrator:
                         temperature=agent_config.temperature,
                         system_prompt=agent_config.system_prompt,
                         research_storage=self.research_storage,
-                        enable_research=config.model_dump().get("enable_research", True),
+                        enable_research=config.enable_research,
                     )
 
                 self.agents[agent_config.name] = agent
@@ -344,9 +353,18 @@ class DebateOrchestrator:
             return {"success": False, "error": "Stop requested via message gateway"}
 
         # Run workflow
+        export_path: Optional[str] = None
         try:
             final_state = self.graph.invoke(
-                initial_state, config={"configurable": {"thread_id": "debate_session_1"}}
+                initial_state,
+                config={
+                    "configurable": {"thread_id": "debate_session_1"},
+                    # Each round is one moderator hop plus one hop per agent;
+                    # LangGraph's default limit of 25 aborts past ~8 rounds.
+                    "recursion_limit": graph_recursion_limit(
+                        len(self.agents), self.config.termination.max_rounds
+                    ),
+                },
             )
 
             # Print summary
@@ -366,7 +384,7 @@ class DebateOrchestrator:
                 "state": final_state,
                 "conclusion": self._extract_conclusion(final_state),
                 "summary": self._create_summary(final_state),
-                "export_path": export_path if "export_path" in locals() else None,
+                "export_path": export_path,
             }
 
         except Exception as e:
