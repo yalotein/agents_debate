@@ -5,8 +5,12 @@ Current state of the repository for whoever picks it up next. Replace the
 
 ## State (as of 2026-09-04)
 
-- **Where the code is:** branch `final-version`, code through `5cb3ac3`. GitHub default `main`
-  is empty (two files). Check out `final-version` before doing anything.
+- **Where the code is:** branch `fix/harden-from-review-2026-09-04`, code through
+  `5cb3ac3`, pushed and awaiting review. It branches cleanly off
+  `final-version` @ `995ce76` and merges as a fast-forward. It was kept off
+  `final-version` because rebeccaz4 is actively editing `README.md`,
+  `README_zh.md` and `gui/app.py` there, which this work also touches. GitHub
+  default `main` is still empty (two files).
 - **What works:** Streamlit GUI (`streamlit run gui/app.py`) driving Claude Code
   CLI debaters, with Stop and @mention interrupts that kill the process group.
   Requires `claude` logged in and `streamlit` installed by hand.
@@ -31,8 +35,10 @@ Current state of the repository for whoever picks it up next. Replace the
   Frank's. The 2026-09-01 plan's release step is superseded by it.
 - **Work queue:** [`docs/plans/README.md`](plans/README.md) board; issues in
   [`docs/issues/README.md`](issues/README.md) map onto the plan's milestones.
-- **First actions, Frank only:** rotate the three credentials at their
-  providers, then push `final-version` to `main` and tag `v0.1.0`.
+- **First actions, Frank only:** review and merge `fix/harden-from-review-2026-09-04`
+  into `final-version` (coordinate with rebeccaz4 on the README overlap),
+  rotate the three credentials at their providers, then `final-version` →
+  `main` and tag `v0.1.0`.
 - **Environment that runs the hermetic tests and the fake-agent harness:** conda
   env `aiart` (Python 3.11, langgraph 1.0.5, pytest 8.3.4); the `agents_debate`
   conda env named in docs no longer exists.
@@ -41,6 +47,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-09-04 | M1-M6 pushed to `fix/harden-from-review-2026-09-04` rather than `final-version`, to keep clear of rebeccaz4's live README work | [handoff](HANDOFF.md) · [board](plans/README.md) |
 | 2026-09-04 | Hardening M5-M6: Docker removed, checkpoint threads, license, stance, docs truth | [changelog](changelogs/2026-09-04-hardening-m5-m6.md) · [lessons](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md) · [issues](issues/README.md) |
 | 2026-09-04 | Hardening M1-M4: pause, recursion, rounds, auth, tool sandbox, tests and CI | [changelog](changelogs/2026-09-04-hardening-m1-m4.md) · [lessons](learning/2026-09-04-a-scanner-that-carries-the-secret.md) · [plan](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) |
 | 2026-09-04 | Hardening plan written from the review; seven milestones, tracker, plans board | [plan](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) · [board](plans/README.md) · [changelog](changelogs/2026-09-04-hardening-plan.md) |

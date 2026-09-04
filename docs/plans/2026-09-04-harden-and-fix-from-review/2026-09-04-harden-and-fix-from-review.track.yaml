@@ -10,9 +10,9 @@ main:
     equals final-version and v0.1.0 is tagged
   owner: Frank (M0 only; M1-M6 done by Claude)
   status: active
-  next_evidence: 'M0, Frank only: the three credentials rotated at their providers,
-    then final-version pushed to main and tagged v0.1.0. Every milestone Claude owns
-    is complete and verified.'
+  next_evidence: 'M0, Frank only: merge fix/harden-from-review-2026-09-04 into final-version
+    (README overlap with rebeccaz4 to coordinate), rotate the three credentials at
+    their providers, then final-version to main and tag v0.1.0.'
 side_tracks:
 - id: license-and-ownership
   status: complete
@@ -21,7 +21,7 @@ side_tracks:
   owner: Claude
   rejoin_when: 'Done in M6 (5cb3ac3): MPL-2.0 across LICENSE, README, README_zh, pyproject,
     CONTRIBUTING, DEPLOYMENT; authors and URLs to Yalotein'
-updated_at: '2026-09-04T05:53:06Z'
+updated_at: '2026-09-04T06:17:59Z'
 plan:
 - step: 'M0 rotate the three credentials at their providers (code half done: literals
     replaced)'
@@ -50,6 +50,10 @@ plan:
     dead-stack removal; gui split deferred (I-014)
   owner: Claude
   status: completed
+- step: M0.4 review and merge fix/harden-from-review-2026-09-04 into final-version;
+    README/gui overlap with rebeccaz4
+  owner: Frank
+  status: pending
 - step: M0.5 push final-version to main and tag v0.1.0
   owner: Frank
   status: pending

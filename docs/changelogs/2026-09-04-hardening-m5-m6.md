@@ -1,6 +1,6 @@
 # 2026-09-04 · Hardening milestones M5 and M6
 
-Branch: `final-version` · Plan:
+Branch: `fix/harden-from-review-2026-09-04` (off `final-version`) · Plan:
 [2026-09-04-harden-and-fix-from-review](../plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
 · Two commits, `8efde24` and `5cb3ac3`
 

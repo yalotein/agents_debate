@@ -19,7 +19,8 @@ Docker image ([I-015](../../issues/2026-09-04-docker-image-cannot-run-debates.md
 removed from the README instead), the durable checkpoint store (I-016, adds a
 dependency for a resume path nobody asked for) and the oversized-module split
 (I-014, no GUI test exists to catch a regression).
-Branch: `final-version` @ `5cb3ac3` (work lands here, then fast-forwards to `main`)
+Branch: `fix/harden-from-review-2026-09-04` @ `5cb3ac3`, off `final-version` @ `995ce76`
+(merge order: this branch → `final-version` → `main` + tag)
 Owner: Frank (P0 decisions and credential rotation); dev worker for code milestones
 Source: [2026-09-04 multi-role review](../../review/2026-09-04-multi-role-repo-review/README.md),
 [finding register](../../review/2026-09-04-multi-role-repo-review/01-findings-register.md),
