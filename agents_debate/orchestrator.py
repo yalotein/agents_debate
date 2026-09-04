@@ -1,6 +1,7 @@
 """Debate Orchestrator - Main Execution Engine"""
 
 import os
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -88,6 +89,21 @@ class DebateOrchestrator:
         self.feishu_bot_manager = feishu_bot_manager
         self.bot_name_mapping = bot_name_mapping or {}
         self.post_speech_delay = post_speech_delay
+        # Replaced with a fresh id by setup(); see thread_config().
+        self.thread_id = f"debate-{uuid.uuid4()}"
+
+    def thread_config(self) -> Dict[str, Any]:
+        """LangGraph config for this debate.
+
+        The GUI reads live messages from the checkpoint, so it must use the
+        same thread id and recursion limit the run uses.
+        """
+        agent_count = len(self.agents) or len(getattr(self.config, "agents", []) or [])
+        max_rounds = self.config.termination.max_rounds if self.config else 5
+        return {
+            "configurable": {"thread_id": self.thread_id},
+            "recursion_limit": graph_recursion_limit(agent_count, max_rounds),
+        }
 
     def get_display_name(self, bot_name: str) -> str:
         """Get display name for bot (with Chinese alias mapping)
@@ -123,6 +139,9 @@ class DebateOrchestrator:
         self.llm_client = None
         self.agents = {}
         self.graph = None
+        # One checkpoint thread per debate. A constant id meant two debates in
+        # the same process shared a thread and read each other's state.
+        self.thread_id = f"debate-{uuid.uuid4()}"
 
         # Create LLM client for flow control (Moderator early-stop judgment +
         # Judge conclusion). Two sources, in priority order:
@@ -351,17 +370,9 @@ class DebateOrchestrator:
         # Run workflow
         export_path: Optional[str] = None
         try:
-            final_state = self.graph.invoke(
-                initial_state,
-                config={
-                    "configurable": {"thread_id": "debate_session_1"},
-                    # Each round is one moderator hop plus one hop per agent;
-                    # LangGraph's default limit of 25 aborts past ~8 rounds.
-                    "recursion_limit": graph_recursion_limit(
-                        len(self.agents), self.config.termination.max_rounds
-                    ),
-                },
-            )
+            # Each round is one moderator hop plus one hop per agent;
+            # LangGraph's default limit of 25 aborts past ~8 rounds.
+            final_state = self.graph.invoke(initial_state, config=self.thread_config())
 
             # Print summary
             print_debate_summary(final_state)

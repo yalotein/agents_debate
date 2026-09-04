@@ -1,8 +1,17 @@
+# GUI SHELL ONLY - this image cannot run a debate.
+#
+# Debaters are Claude Code CLI sessions and the CLI is not installed here, so
+# the GUI's Start button stays disabled inside the container. Use the pip path
+# in the README. Making this image real needs Node plus
+# @anthropic-ai/claude-code, a mounted credential volume, a healthcheck that
+# does not shell out to curl (absent from the slim base), and the FEISHU_*_1..4
+# variable names in docker-compose.yml. Tracked in docs/issues/.
+
 FROM python:3.11-slim
 
 LABEL maintainer="Agent Debate Team" \
       version="0.1.0" \
-      description="Agent Debate - Multi-Agent Debate Platform"
+      description="Agent Debate - GUI shell only; debaters need the Claude Code CLI"
 
 # Set working directory
 WORKDIR /app

@@ -46,14 +46,17 @@ GUI pages:
 - **Live** — real-time debate stream with pause/resume/stop and @mention human-in-the-loop
 - **Result** — full transcript, conclusion, consensus score, JSON export
 
-## Docker
+## Docker (not supported yet)
 
-```bash
-docker compose up -d
-# GUI at http://localhost:8501
-```
+`docker compose up` starts the Streamlit shell, but the image does not
+install the Claude Code CLI, so no debate can run: the GUI disables Start
+when `claude --version` fails. The healthcheck also calls `curl`, which the
+slim base image does not ship.
 
-The container mounts `outputs/` for debate transcripts and reads `config/` + `.env` for settings. See [DEPLOYMENT.md](DEPLOYMENT.md) for production notes.
+Use the pip path above. Making the image real means installing Node and
+`@anthropic-ai/claude-code`, mounting the CLI's credentials, replacing the
+healthcheck, and correcting the Feishu variable names in
+`docker-compose.yml`; tracked in [issues](issues/README.md).
 
 ## Optional: agents_memory (shared memory)
 

@@ -24,7 +24,7 @@ import streamlit as st
 from streamlit.components.v1 import html as _components_html
 
 from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
-from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
+from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
 
@@ -501,10 +501,9 @@ def run_debate_thread(config: DebateConfig):
     runner = DebateRunner()
     st.session_state.debate_runner = runner
     orchestrator = st.session_state.orchestrator
-    thread_cfg = {
-        "configurable": {"thread_id": "debate_session_1"},
-        "recursion_limit": graph_recursion_limit(len(config.agents), config.termination.max_rounds),
-    }
+    # The orchestrator owns the thread id, so the UI polls the checkpoint this
+    # run actually writes to.
+    thread_cfg = orchestrator.thread_config()
     # Mirror into the server-level store so a browser refresh can reattach.
     get_runtime_store().update(
         {"orchestrator": orchestrator, "runner": runner, "thread_cfg": thread_cfg}

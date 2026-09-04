@@ -92,7 +92,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 - 每场辩论自动存档 JSON（`outputs/`），UI 内可回看全部历史
 
 ### 5. 部署
-- pip 安装或 Docker Compose 一键起
+- pip 一键安装，完全自托管
 - 自托管：辩手跑在本地 Claude Code CLI，数据不出你的服务器
 
 ## 🚀 Quick Start
@@ -176,11 +176,11 @@ echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
 </details>
 
 <details>
-<summary><b>可选：Docker</b></summary>
+<summary><b>Docker：暂不支持</b></summary>
 
-```bash
-docker compose up -d   # GUI 在 http://localhost:8501
-```
+镜像中没有 Claude Code CLI，辩手无法在容器内运行，GUI 的「开始辩论」按钮会一直禁用。
+`Dockerfile` 与 `docker-compose.yml` 仅保留 GUI 外壳。请改用上面的 pip 方式；
+进展见 [issues](docs/issues/README.md)。
 
 </details>
 

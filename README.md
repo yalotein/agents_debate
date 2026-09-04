@@ -95,7 +95,7 @@ or your Feishu group.
 - Every debate auto-archived as JSON (`outputs/`), browsable in the UI
 
 ### 5. Deployment
-- pip install or Docker Compose, one command
+- pip install, one command; self-hosted
 - Self-hosted: debaters run on your local Claude Code CLI — data never leaves your server
 
 ## 🚀 Quick Start
@@ -176,11 +176,12 @@ Auto-enables when the DSN is set; debates run unchanged without it. Each debate 
 </details>
 
 <details>
-<summary><b>Optional: Docker</b></summary>
+<summary><b>Docker: not supported yet</b></summary>
 
-```bash
-docker compose up -d   # GUI at http://localhost:8501
-```
+The image does not ship the Claude Code CLI, so debaters cannot run inside
+it and the GUI's Start button stays disabled. `Dockerfile` and
+`docker-compose.yml` are kept for the GUI shell only. Run the pip path above
+instead; tracked in [issues](docs/issues/README.md).
 
 </details>
 
