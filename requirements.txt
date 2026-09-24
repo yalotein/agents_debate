@@ -1,5 +1,8 @@
 # Core dependencies
-langchain-core==0.3.49
+# langchain-anthropic 0.3.11 requires langchain-core>=0.3.52, so pinning
+# langchain-core==0.3.49 makes the requirement set unsatisfiable. Allow the
+# compatible 0.3.5x line (the code imports only langgraph, not langchain-core).
+langchain-core>=0.3.52,<0.4
 langchain-openai==0.3.11
 langchain-anthropic==0.3.11
 langgraph==0.3.21
