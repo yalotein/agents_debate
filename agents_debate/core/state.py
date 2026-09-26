@@ -10,7 +10,9 @@ Provides two state systems:
 import re
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Dict, List, Optional
+
+from typing_extensions import TypedDict
 
 
 class DebateStage(str, Enum):
