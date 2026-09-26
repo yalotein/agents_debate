@@ -4,7 +4,7 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 
 ## Requirements
 
-- **Python 3.11+**
+- **Python 3.13** — `psycopg2-binary` 2.9.9 has no 3.13 wheel; this repo pins 2.9.11. In the `agents_home` checkout, create the conda env from `environment.yml` instead of a virtualenv.
 - **Claude Code CLI** (`claude`) — debate agents are driven through the Claude Code CLI as full agent backends. No LLM API keys are required for debate participants. Install: https://claude.ai/code
 - Optional:
   - **Feishu (Lark) apps** — for running debates in Feishu groups
