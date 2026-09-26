@@ -18,8 +18,8 @@ streamlit>=1.40
 httpx==0.28.1
 requests==2.32.3
 
-# Database (for memory)
-psycopg2-binary==2.9.9
+# Database (for memory). 2.9.9 has no Python 3.13 wheel and fails to compile.
+psycopg2-binary==2.9.11
 
 # Feishu integration
 fastapi==0.115.0
