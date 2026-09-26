@@ -7,7 +7,7 @@ name = "agents-debate"
 version = "0.1.0"
 description = "Multi-Agent Debate Platform - A LangGraph-based multi-agent discussion and decision system"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [
     {name = "Yalotein"}
 ]
