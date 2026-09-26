@@ -5,6 +5,8 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-09-26 | [Docs indexes for app folders](2026-09-26-docs-folder-indexes.md) | docs |
+| 2026-09-26 | [Python 3.13](2026-09-26-python-3.13.md) | docs |
 | 2026-09-04 | [Hardening milestones M5 and M6](2026-09-04-hardening-m5-m6.md) | fix, docs |
 | 2026-09-04 | [Hardening milestones M1 to M4](2026-09-04-hardening-m1-m4.md) | fix, test, ci |
 | 2026-09-04 | [Hardening plan written from the review](2026-09-04-hardening-plan.md) | docs, plan |

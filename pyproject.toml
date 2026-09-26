@@ -7,7 +7,7 @@ name = "agents-debate"
 version = "0.1.0"
 description = "Multi-Agent Debate Platform - A LangGraph-based multi-agent discussion and decision system"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 authors = [
     {name = "Yalotein"}
 ]
@@ -19,7 +19,7 @@ classifiers = [
     "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
