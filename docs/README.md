@@ -27,7 +27,9 @@ Documentation for the agents_debate multi-agent debate platform.
   - [2026-09-04 multi-role repository review](review/2026-09-04-multi-role-repo-review/README.md) — five roles, ten dimensions, verified findings, remediation plan
   - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
 - [plans/](plans/README.md) — plans board; active: [2026-09-04 harden and fix from review](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
-- [learning/](learning/) — post-mortems and debugging notes
+- [learning/](learning/README.md) — post-mortems and debugging notes
+- [assets/](assets/README.md) — screenshots and the demo video
+- [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release
   - [2026-09-04 review lessons](learning/2026-09-04-review-lessons.md)
   - [2026-09-04 A scanner that carries the secret](learning/2026-09-04-a-scanner-that-carries-the-secret.md)
   - [2026-09-04 A docs-truth pass is a bug hunt](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md)
