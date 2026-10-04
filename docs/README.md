@@ -24,6 +24,7 @@ Documentation for the agents_debate multi-agent debate platform.
 ## Design & process
 
 - [review/](review/README.md) — code and repository reviews
+  - [2026-10-04 multi-role re-review](review/2026-10-04-multi-role-repo-review/README.md) — ten seats, re-checks the 2026-09-04 fixes, reproduced findings, remediation waves
   - [2026-09-04 multi-role repository review](review/2026-09-04-multi-role-repo-review/README.md) — five roles, ten dimensions, verified findings, remediation plan
   - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
 - [plans/](plans/README.md) — plans board; active: [2026-09-04 harden and fix from review](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
