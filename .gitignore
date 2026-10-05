@@ -219,3 +219,6 @@ __marimo__/
 
 # Debate transcript exports (local run artifacts)
 outputs/
+
+# zcode workflow drafts
+.zcode/
