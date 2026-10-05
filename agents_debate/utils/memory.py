@@ -94,10 +94,23 @@ class MemoryClient:
         if self.enabled:
             try:
                 self._repo = self._create_repo(self.dsn)
-                # Fail-fast reachability check so `enabled` reflects reality
-                # (SQLAlchemy engines connect lazily, which would otherwise
-                # defer the error to the first write mid-debate).
-                self._repo.list_investigations(tenant=self.tenant, user_id=self.user)
+            except ImportError:
+                # The README used to promise "one env var to enable": make the
+                # missing-prerequisite case loud instead of a silent no-op.
+                print_warning(
+                    "AGENTS_MEMORY_DSN is set but the agents_memory package is "
+                    "not importable — memory is DISABLED. Install the sibling "
+                    "package alongside agents_debate (see "
+                    "docs/agents_memory_integration.md)."
+                )
+                self._repo = None
+                self.enabled = False
+            try:
+                if self._repo is not None:
+                    # Fail-fast reachability check so `enabled` reflects reality
+                    # (SQLAlchemy engines connect lazily, which would otherwise
+                    # defer the error to the first write mid-debate).
+                    self._repo.list_investigations(tenant=self.tenant, user_id=self.user)
             except Exception as e:
                 print_warning(f"Failed to connect to agents_memory: {e}")
                 self._repo = None

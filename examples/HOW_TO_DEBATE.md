@@ -12,7 +12,7 @@ TOPIC = "Your topic here?"
 PARTICIPANTS = [
     AgentConfig(
         name="Participant Name",
-        stance="neutral",  # neutral - persona-based debate doesn't use preset stances
+        stance="neutral",  # support | oppose | neutral — reaches the debater prompt
         role="Detailed persona description: identity, background, values, perspective",
         temperature=0.7
     ),
@@ -23,10 +23,10 @@ PARTICIPANTS = [
 MAX_ROUNDS = 3
 ```
 
-Then run:
+Then run (Python 3.13 environment with `pip install -r requirements.txt`;
+debaters need the `claude` CLI logged in — no LLM API keys):
 
 ```bash
-conda activate agents_debate
 python examples/quick_start.py
 ```
 

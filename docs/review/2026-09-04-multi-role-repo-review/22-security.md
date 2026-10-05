@@ -61,7 +61,7 @@ Both guards are attacker-controlled or empty: `token: Optional[str] = None` (lin
 `ports: - "8501:8501"` publishes an unauthenticated Streamlit app on all interfaces; `start_debate` constructs `DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")`. Anyone reaching 8501 can start debates and inject prompt text, which per SEC-4 drives Bash/Write.
 
 **SEC-7 Medium, SSRF/egress. `agents_debate/utils/llm.py:212, 362`; `.env.example:17`**
-MiniMax traffic and the API key default to `https://pincc.ainnovapipe.com/openai/v1`, a proxy not documented anywhere in the repo. Default to the official endpoint or require the base URL to be set explicitly.
+MiniMax traffic and the API key default to `https://<private-gateway-host>/openai/v1`, a proxy not documented anywhere in the repo. Default to the official endpoint or require the base URL to be set explicitly.
 
 **SEC-8 Medium, Docker. `Dockerfile:11-15, 48`; `docker-compose.yml:14, 31-32`**
 The image installs only `gcc g++`, yet `HEALTHCHECK` runs `curl` and the GUI needs the `claude` CLI (`disabled=not cli_provider.is_available()`, gui/app.py:855). Compose exports `FEISHU_APP_ID` while the code reads `FEISHU_APP_ID_{i}`, and it mounts `./config` which does not exist. The container will be permanently unhealthy and the Start button permanently disabled.

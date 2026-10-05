@@ -60,8 +60,7 @@ Every method degrades to a no-op when memory is disabled — never raises mid-de
 
 ```bash
 python -m agents_debate.cli                    # interactive mode
-python examples/quick_start.py                 # scripted demo debate
-python examples/quick_start.py "Topic here"    # (see file for arg support)
+python examples/quick_start.py                 # scripted demo debate (topic is set in the file)
 ```
 
 ### GUI

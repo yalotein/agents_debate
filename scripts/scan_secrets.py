@@ -26,8 +26,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Files that exist to carry placeholder values.
-SKIP_PATHS = {".env.example"}
+# Files that exist to carry placeholder values or fabricated fixtures.
+SKIP_PATHS = {".env.example", "scripts/scan_secrets.py"}
 SKIP_PREFIXES = ("docs/review/",)
 SKIP_SUFFIXES = (".lock", ".png", ".jpg", ".mp4", ".pdf")
 
@@ -41,6 +41,26 @@ PATTERNS = {
         r"(?:SECRET|TOKEN|PASSWORD|API_KEY)[A-Z0-9_]*\s*[=:]\s*[\"']?([A-Za-z0-9/+_-]{16,})"
     ),
     "dsn password": re.compile(r"postgres(?:ql)?://[^:/\s]+:([^@\s]{8,})@"),
+    # Deployment identifiers: URL/endpoint-valued settings checked against an
+    # allowlist. A private gateway hostname once shipped as a default here and
+    # no key-shaped pattern could see it.
+    "non-allowlisted endpoint host": re.compile(
+        r"\b(?:[A-Z0-9_]*?(?:BASE_URL|_URL|ENDPOINT|_HOST)\s*[=:]\s*[\"']?https?://([^/\"'\s]+))"
+    ),
+}
+
+# Hosts a tracked file may legitimately reference.
+ALLOWED_HOSTS = {
+    "open.feishu.cn",
+    "api.openai.com",
+    "openrouter.ai",
+    "api.anthropic.com",
+    "claude.ai",
+    "localhost",
+    "127.0.0.1",
+    "pypi.org",
+    "github.com",
+    "www.python.org",
 }
 
 
@@ -50,6 +70,8 @@ def looks_like_placeholder(value: str) -> bool:
         return True
     lowered = value.lower()
     if any(word in lowered for word in ("your", "example", "changeme", "placeholder", "redacted")):
+        return True
+    if any(lowered.endswith(tld) for tld in (".example", ".local", ".test", ".invalid")):
         return True
     # Real tokens mix cases and digits; a value like `sk-or-your-openrouter-key`
     # or a run of one letter does not.
@@ -86,7 +108,10 @@ def scan_text(text: str) -> list[tuple[int, str, str]]:
         for name, pattern in PATTERNS.items():
             for match in pattern.finditer(line):
                 value = match.group(1)
-                if not looks_like_placeholder(value):
+                if name == "non-allowlisted endpoint host":
+                    if value.strip().lower() not in ALLOWED_HOSTS and not looks_like_placeholder(value):
+                        findings.append((number, name, value))
+                elif not looks_like_placeholder(value):
                     findings.append((number, name, value))
     return findings
 
@@ -126,6 +151,18 @@ def self_test() -> None:
         'FIRECRAWL_API_KEY: "${FIRECRAWL_API_KEY}"',
     ):
         assert not scan_text(placeholder), f"placeholder flagged: {placeholder}"
+
+    # Endpoint allowlist: a private gateway host must be caught, known vendor
+    # hosts and placeholders must pass. Fabricated host, never a real one.
+    assert scan_text("MINIMAX_BASE_URL=https://gateway.internal-vpce-08x.io/openai/v1"), (
+        "a non-allowlisted endpoint host must be caught"
+    )
+    for ok in (
+        "OPENROUTER_BASE_URL=https://openrouter.ai/api/v1",
+        "MINIMAX_BASE_URL=https://your-minimax-endpoint.example/openai/v1",
+        'callback = "https://open.feishu.cn/webhook"',
+    ):
+        assert not scan_text(ok), f"legitimate endpoint flagged: {ok}"
 
     assert should_skip(".env.example") and should_skip("docs/review/x/report.md")
     assert not should_skip("docs/DEPLOYMENT.md")

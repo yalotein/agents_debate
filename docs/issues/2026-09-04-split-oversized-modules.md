@@ -1,4 +1,4 @@
-# 2026-09-04 · Two modules exceed the 500-line rule
+# 2026-09-04 · Modules exceed the 500-line rule (five as of 2026-10-04)
 
 Status: open, deferred · Priority: P3 · Owner: unassigned
 Source: [review M-05](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#medium)
@@ -6,10 +6,16 @@ Source: [review M-05](../review/2026-09-04-multi-role-repo-review/01-findings-re
 
 ## Problem
 
+Updated 2026-10-05 (re-review M-F): three more files passed the limit while
+this was deferred. The full list, worst first:
+
 | File | Lines | Mixed responsibilities |
 |---|---:|---|
 | `gui/app.py` | ~1520 | two inline i18n dictionaries, session bootstrap, a threaded runner, five page functions, message rendering, CSS and JS injection |
-| `agents_debate/core/state.py` | ~580 | two state systems plus all citation parsing and formatting |
+| `agents_debate/core/state.py` | ~582 | two state systems plus all citation parsing and formatting |
+| `agents_debate/providers/feishu_longpoll_client.py` | ~581 | HTTP transport + pagination, dedup, message classification, interrupt routing — split first: pure logic, testable |
+| `agents_debate/nodes/moderator_node.py` | ~569 | routing, stage/round accounting, termination checks, flow-LLM structured calls |
+| `agents_debate/utils/memory.py` | ~510 | client factory, repo wiring, record/recall API |
 
 The project rule is 500 lines per file.
 

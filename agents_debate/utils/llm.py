@@ -203,14 +203,19 @@ Please output only JSON format result, do not include other content."""
 
 
 class MiniMaxClient(LLMClient):
-    """MiniMax Client (supports custom base_url)"""
+    """MiniMax Client (custom base_url required — no default endpoint)"""
 
     def __init__(
         self,
         api_key: str,
         model: str = "MiniMax-M3",
-        base_url: str = "https://pincc.ainnovapipe.com/openai/v1",
+        base_url: Optional[str] = None,
     ):
+        if not base_url:
+            raise ValueError(
+                "MiniMaxClient needs an explicit base_url: set MINIMAX_BASE_URL "
+                "to your provider's OpenAI-compatible endpoint"
+            )
         try:
             from openai import OpenAI
 
@@ -359,7 +364,9 @@ def create_llm_client(
     elif provider == AIProvider.OPENAI:
         return OpenAIClient(api_key, model)
     elif provider == AIProvider.MINIMAX:
-        base_url = os.getenv("MINIMAX_BASE_URL", "https://pincc.ainnovapipe.com/openai/v1")
+        # No default endpoint: the MiniMax-compatible base URL must be set
+        # explicitly, so traffic never silently routes to someone's gateway.
+        base_url = os.getenv("MINIMAX_BASE_URL")
         return MiniMaxClient(api_key, model, base_url)
     else:
         raise ValueError(f"Unsupported AI Provider: {provider}")

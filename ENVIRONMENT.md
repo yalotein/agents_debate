@@ -25,6 +25,6 @@ pydantic_core        2.46.4
 
 ## Notes
 
-- `requirements.txt` specifies `langgraph==0.3.21` but the actual installed version is `1.2.9`
-- Project code needs to be adapted for LangGraph 1.x API
-- Main changes: usage of `Command`, edge definitions, etc.
+- Dependency floors, caps (`langgraph <1.0`, `langchain-core <0.4`), and the
+  optional `server`/`gui`/`memory` extras live in `pyproject.toml`;
+  `requirements.txt` installs `-e .[server,gui,memory,dev]` from it.

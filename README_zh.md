@@ -71,6 +71,8 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 > 定位差异在于：**它们给你组装对话的零件；agents_debate 给你的是辩论本身**——
 > 结构化、可裁决、可打断，并集成记忆与双端 UI，开箱即跑。
 
+## 🎁 你将获得
+
 ### 1. 辩论引擎
 - LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
 - 主持人路由：发言轮换、可选乱序、@mention 优先插队
@@ -88,7 +90,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 - ⌨️ **CLI 与 Python API**：`python examples/quick_start.py` 或 10 行脚本
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory) 集成：`AGENTS_MEMORY_DSN` 一个环境变量即启用，故障自动降级
+- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`，故障自动降级；v0.1 仅写入，跨场回忆属 v0.2
 - 每场辩论自动存档 JSON（`outputs/`），UI 内可回看全部历史
 
 ### 5. 部署
@@ -167,6 +169,8 @@ Web UI 的 📱 飞书 页也会自动检测你的配置状态。
 
 ```bash
 pip install sqlalchemy "psycopg[binary]"
+# 前提：同环境安装 agents_memory 包（pip install -e /path/to/agents_memory），
+# 仅设置 DSN 不足以启用。
 echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
 ```
 

@@ -91,11 +91,11 @@ or your Feishu group.
 - ⌨️ **CLI & Python API**: `python examples/quick_start.py` or a 10-line script
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: one env var (`AGENTS_MEMORY_DSN`) to enable, auto-degrades on failure
+- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; auto-degrades on failure. v0.1 persists findings; recall into later debates is v0.2
 - Every debate auto-archived as JSON (`outputs/`), browsable in the UI
 
 ### 5. Deployment
-- pip install, one command; self-hosted
+- pip install from a clone, one command; self-hosted. The wheel ships the engine and webhook server (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
 - Self-hosted: the app, transcripts and memory stay on your machine. Debaters are Claude Code CLI sessions, so debate text does reach Anthropic; an optional flow-control LLM reaches whichever provider you configure.
 
 ## 🚀 Quick Start
@@ -167,11 +167,16 @@ Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_se
 <summary><b>Optional: cross-debate memory (agents_memory)</b></summary>
 
 ```bash
+# Prerequisite: the sibling agents_memory package, installed alongside
+# (pip install -e /path/to/agents_memory) — the DSN alone is not enough.
 pip install sqlalchemy "psycopg[binary]"
 echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
 ```
 
-Auto-enables when the DSN is set; debates run unchanged without it. Each debate persists as structured findings + citation provenance. See [docs/agents_memory_integration.md](docs/agents_memory_integration.md).
+Debates run unchanged without memory configured. When enabled, each debate
+persists as structured findings + citation provenance (write path; recall into
+later debates arrives in v0.2). See
+[docs/agents_memory_integration.md](docs/agents_memory_integration.md).
 
 </details>
 

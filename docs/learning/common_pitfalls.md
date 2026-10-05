@@ -281,5 +281,5 @@ For some tasks, completion verification requires user inspection:
 
 - `agents/feishu_provider_agent.py` - Correct agent implementation
 - `providers/claude_code_provider.py` - Provider with tool configuration
-- `examples/test_feishu_provider_agent.py` - Working example
+- `examples/demo_feishu_provider_agent.py` - Working example
 - `core/message_gateway.py` - Interrupt and message handling

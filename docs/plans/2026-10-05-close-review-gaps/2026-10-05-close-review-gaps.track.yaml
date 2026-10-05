@@ -18,7 +18,7 @@ dependencies:
   - M1 before M3/M4 verification (both verify through CI)
   - M3 before M5 (features build on the trust fixes)
   - M6 last
-updated_at: '2026-10-05T12:00:00Z'
+updated_at: '2026-10-05T13:00:00Z'
 plan:
 - step: 'M0 decisions and release ops: floor decided 3.13 (per plan recommendation, Frank can flip before tag); visibility + rotations still open; tag after M1-M2 land'
   owner: Frank
@@ -26,9 +26,9 @@ plan:
 - step: 'M1 perimeter: floor=3.13 aligned in 7 files; lint scope pinned via [tool.ruff.lint] + pinned CI tools; extras split + thin requirements.txt; wheel[server] import proven; mypy deferred to I-025'
   owner: dev worker
   status: completed
-- step: 'M2 records and doc truth: CHANGELOG corrections, memory-prerequisite wording, LONGPOLL/api.md/README_zh/HOW_TO_DEBATE/ENVIRONMENT fixes, hostname placeholder + scanner rule, example-tree fold, I-014 update'
+- step: 'M2 records and doc truth: CHANGELOG + release notes corrected with dated strikethroughs; examples folded and 18 probes renamed demo_*/check_*; LONGPOLL/api.md/README_zh/HOW_TO_DEBATE/ENVIRONMENT fixed; gateway hostname purged (tree + historical review record) with scanner hostname allowlist rule; pip-audit job (non-blocking); memory prerequisite warned in code and README/README_zh; I-014 names all five files'
   owner: dev worker
-  status: pending
+  status: completed
 - step: 'M3 trust fixes (TDD): citation flag honesty, mention-context wiring + resources, webhook fail-close + example bind, ingest timeouts, Feishu entrypoint migration, send-failure handling'
   owner: dev worker
   status: pending

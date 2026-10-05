@@ -69,6 +69,24 @@ jobs:
           print('wheel imports cleanly:', agents_debate.__version__)
           "
 
+  audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true # first control: visible, not yet a gate
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Dependency pins are app-level and move slowly; surface known CVEs
+      # instead of discovering them by hand. Non-blocking until triaged.
+      - name: Audit dependencies
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip install -r requirements.txt
+          pip-audit --skip-editable
+
   secrets:
     runs-on: ubuntu-latest
     steps:

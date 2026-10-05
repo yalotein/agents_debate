@@ -15,8 +15,8 @@
 
 3. **Utility Scripts**
    - `examples/check_feishu_setup.py` - Check Feishu app configuration
-   - `examples/test_longpoll.py` - Test long connection functionality
-   - `examples/test_feishu_api.py` - Test API calls
+   - `examples/demo_longpoll.py` - Test long connection functionality
+   - `examples/check_feishu_api.py` - Test API calls
 
 4. **Documentation**
    - `FEISHU_PERMISSIONS.md` - Permission configuration guide
@@ -40,7 +40,7 @@ To use long connection mode, you need to add permissions in the Feishu developer
 After adding permissions, run the check script to verify:
 
 ```bash
-python3 agents_debate/agents_debate/examples/check_feishu_setup.py
+python3 examples/check_feishu_setup.py
 ```
 
 Seeing ✅ indicates correct configuration.
@@ -50,7 +50,7 @@ Seeing ✅ indicates correct configuration.
 ### Long Connection Mode (Recommended for Testing/Development)
 
 ```bash
-python3 agents_debate/examples/feishu_debate.py longpoll
+python3 examples/feishu_debate.py longpoll
 ```
 
 **Features:**
@@ -61,7 +61,7 @@ python3 agents_debate/examples/feishu_debate.py longpoll
 ### Webhook Mode (Recommended for Production)
 
 ```bash
-python3 agents_debate/examples/feishu_debate.py webhook
+python3 examples/feishu_debate.py webhook
 ```
 
 **Features:**
@@ -95,4 +95,4 @@ python3 agents_debate/examples/feishu_debate.py webhook
 
 - `FEISHU_PERMISSIONS.md` - Complete permission guide
 - `agents_debate/providers/feishu_longpoll_client.py` - Long connection client
-- `agents_debate/examples/feishu_debate.py` - Main debate script
+- `examples/feishu_debate.py` - Main debate script

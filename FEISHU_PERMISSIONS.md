@@ -117,7 +117,7 @@ Find and enable the following permissions:
 - [ ] Add `im:message:group_msg` permission
 - [ ] Add `im:message` permission
 - [ ] Set `FEISHU_GROUP_CHAT_ID` in .env
-- [ ] Test with `python3 agents_debate/examples/test_longpoll.py`
+- [ ] Test with `python3 examples/demo_longpoll.py`
 
 ## Need Help?
 

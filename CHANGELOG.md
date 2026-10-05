@@ -4,9 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Release-level history lives here; dated entries for individual changes live in [docs/changelogs/](docs/changelogs/README.md).
+
 ## [0.1.0] - 2026-09-01
 
-First tagged release of the multi-agent debate platform.
+First release of the multi-agent debate platform. (Corrected 2026-10-05: the
+`v0.1.0` git tag was created after the fact, not on this date. The section
+below describes the tree at the 2026-09-26 hardening merge; two of its claims
+were wrong and are struck through in the corrections that follow.)
 
 ### Added
 
@@ -19,7 +24,10 @@ First tagged release of the multi-agent debate platform.
 - **Research reports** — agents optionally generate a research report before speaking.
 - **Structured output** — optional YAML/TOML/JSON "conclusion-first" debate format.
 - **Exports** — every debate saved as JSON under `outputs/`.
-- **Docker deployment** — `Dockerfile` + `docker-compose.yml`.
+- ~~**Docker deployment** — `Dockerfile` + `docker-compose.yml`.~~
+  Corrected 2026-10-05: Docker is **not supported** in v0.1 — the image has no
+  Claude Code CLI, so debates cannot run in it. The files ship as a GUI shell
+  only; tracked in [docs/issues](docs/issues/README.md) (I-015).
 
 ### Fixed
 
@@ -29,4 +37,12 @@ First tagged release of the multi-agent debate platform.
 ### Known limitations
 
 - Only the `claude` CLI provider is implemented; Codex support is a stub.
-- Cross-debate memory recall is available via the API/CLI; GUI surfacing is planned for v0.2.
+- ~~Cross-debate memory recall is available via the API/CLI; GUI surfacing is
+  planned for v0.2.~~ Corrected 2026-10-05: recall is **not** wired yet —
+  debates persist findings (write path), but nothing reads memory back into a
+  debate and the CLI has no memory commands. Recall end to end is v0.2 work.
+- Memory persistence requires the sibling `agents_memory` package installed
+  alongside (see docs/agents_memory_integration.md); setting
+  `AGENTS_MEMORY_DSN` alone is not enough.
+- "Citations" are requested in prompts and format-checked by regex; no code
+  fetches a link to verify it exists (see docs/resource_citations.md).
