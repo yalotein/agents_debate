@@ -13,7 +13,7 @@ from agents_debate.core.state import (
     get_debate_history,
 )
 from agents_debate.providers import create_provider
-from agents_debate.providers.base import AgentProvider
+from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 
 
 class ProviderAgent(BaseAgent):
@@ -116,8 +116,12 @@ class ProviderAgent(BaseAgent):
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt()
 
-        # Call Provider
-        result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
+        # Call Provider; a contract-violating result (empty success, errorless
+        # failure) is logged and degraded to a failure — never a crash
+        result = enforce_agent_result_contract(
+            self.provider.call_agent(instruction=instruction, system_prompt=system_prompt),
+            context=f"[{self.name}]",
+        )
 
         if not result.success:
             # The process tree was killed (human interrupt/stop) or the CLI

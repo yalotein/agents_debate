@@ -7,6 +7,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from agents_debate.utils.display import print_warning
+
 
 @dataclass
 class AgentResult:
@@ -72,3 +74,45 @@ class AgentProvider(ABC):
     def get_available_tools(self) -> List[str]:
         """Get available tools list (optional)"""
         return []
+
+
+def validate_agent_result(result: AgentResult) -> Optional[str]:
+    """Return why ``result`` violates the AgentResult contract, or None.
+
+    Contract: success carries a non-empty result string and no error;
+    failure carries an error message. Any provider — shipped or custom —
+    passes through here before its output reaches a debate speech.
+    """
+    if result.success:
+        if not isinstance(result.result, str) or not result.result.strip():
+            return "success must carry a non-empty result string"
+        if result.error is not None:
+            return "success must not set error"
+    elif not result.error:
+        return "failure must set error"
+    return None
+
+
+def enforce_agent_result_contract(result: AgentResult, context: str = "") -> AgentResult:
+    """Validate a provider result; log and degrade violations, never raise.
+
+    A provider that breaks the contract (success with an empty result,
+    failure with no error) must not crash the debate: the result becomes a
+    failure the speech path already knows how to handle (the circuit breaker
+    counts it like any failed speech). Plan M5.4.
+    """
+    violation = validate_agent_result(result)
+    if violation is None:
+        return result
+    prefix = f"{context}: " if context else ""
+    print_warning(
+        f"{prefix}provider broke the AgentResult contract ({violation}); "
+        "degrading this speech to a failure"
+    )
+    return AgentResult(
+        success=False,
+        result="",
+        trajectory=[],
+        metadata={},
+        error=f"AgentResult contract violation: {violation}",
+    )

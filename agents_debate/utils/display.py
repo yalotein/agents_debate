@@ -137,17 +137,25 @@ def print_debate_summary(state: DebateState):
     console.print()
 
 
-def print_conclusion(conclusion: str, consensus_level: float = 0.0):
-    """Print final conclusion"""
+def print_conclusion(conclusion: str, consensus_level: Optional[float] = None):
+    """Print final conclusion.
 
-    emoji = "✅" if consensus_level > 0.7 else "⚪" if consensus_level > 0.4 else "❌"
+    consensus_level is the measured round-vocabulary overlap; None means no
+    level was measured for this debate, and the header must say so instead
+    of printing a fabricated percentage (plan M5.3).
+    """
+    if consensus_level is None:
+        title = "⚪ Consensus: no measured consensus"
+    else:
+        emoji = "✅" if consensus_level > 0.7 else "⚪" if consensus_level > 0.4 else "❌"
+        title = f"{emoji} Consensus (round vocabulary overlap): {consensus_level:.1%}"
 
     console.print(Rule("🏁 Debate Conclusion", style="bright_green"))
 
     console.print(
         Panel(
             Text(conclusion, justify="left"),
-            title=f"{emoji} Consensus Level: {consensus_level:.1%}",
+            title=title,
             box=box.ROUNDED,
             border_style="bright_green",
             padding=(1, 2),

@@ -1,14 +1,79 @@
 """Judge Node - Generate final conclusion"""
 
-from typing import Literal
+from typing import Literal, Optional
 
 from langgraph.graph import END
 from langgraph.types import Command
 
 from agents_debate.core.state import DebateState, MessageRole, get_debate_history
+from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
 from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.llm import LLMClient
+
+
+def measured_consensus(state: DebateState) -> Optional[float]:
+    """Round-vocabulary overlap of the last round, or None when unmeasurable.
+
+    The overlap needs two consecutive rounds that both carry debater
+    vocabulary. Round 1, an empty final round, or an aborted debate has no
+    measured consensus to report — callers must say "no measured consensus"
+    instead of printing a fabricated 0% (plan M5.3; review H-04).
+    """
+    round_number = state["current_round"]
+    if round_number < 2:
+        return None
+    if not ModeratorNode.round_vocabulary(state, round_number):
+        return None
+    if not ModeratorNode.round_vocabulary(state, round_number - 1):
+        return None
+    return ModeratorNode.round_overlap(state, round_number)
+
+
+def _last_position_line(state: DebateState, agent_name: str) -> str:
+    """One-line version of an agent's last statement."""
+    for msg in reversed(state["messages"]):
+        if msg.get("agent_name") == agent_name and msg.get("role") == MessageRole.AGENT:
+            first_line = next(
+                (line.strip() for line in msg["content"].splitlines() if line.strip()), ""
+            )
+            if len(first_line) > 140:
+                first_line = first_line[:137] + "..."
+            return first_line or "(empty statement)"
+    return "(no statement recorded)"
+
+
+def build_fallback_conclusion(state: DebateState, consensus: Optional[float]) -> str:
+    """Derive a conclusion from the debate state when no judge LLM ran.
+
+    Every line is computed from the transcript — per-agent stance, speech
+    count, one-line last position, rounds, termination reason, measured
+    overlap — never a hard-coded recommendation sentence that no analysis
+    produced (plan M5.3).
+    """
+    termination = state.get("termination_status", {})
+    reason = termination.get("reason") or "unknown reason"
+    stance_words = {"support": "support", "oppose": "oppose", "neutral": "neutral"}
+    lines = [
+        "[Heuristic summary — no judge LLM was available; derived from the debate transcript]",
+        f'Topic: "{state["topic"]}" — {state["current_round"]} round(s), '
+        f"{len(state['messages'])} message(s).",
+        f"Termination: {reason}.",
+        "Final positions:",
+    ]
+    for name, agent_state in state["agents"].items():
+        stance = agent_state.get("stance")
+        stance_str = stance_words.get(getattr(stance, "value", stance), str(stance))
+        speaks = agent_state.get("speaks_count", 0)
+        lines.append(
+            f"- {name} ({stance_str}, {speaks} speech{'es' if speaks != 1 else ''}): "
+            f"{_last_position_line(state, name)}"
+        )
+    if consensus is None:
+        lines.append("Consensus: no measured consensus (round overlap needs two full rounds).")
+    else:
+        lines.append(f"Consensus (round vocabulary overlap): {consensus:.0%}")
+    return "\n".join(lines)
 
 
 class JudgeNode:
@@ -100,9 +165,9 @@ class JudgeNode:
 
             conclusion = conclusion.strip()
 
-            # Print conclusion
-            consensus_level = state["termination_status"].get("consensus_level", 0.0)
-            print_conclusion(conclusion, consensus_level)
+            # Print conclusion: a level only when the transcript measures one
+            consensus = measured_consensus(state)
+            print_conclusion(conclusion, consensus)
 
             # Add to messages
             from agents_debate.core.state import create_message
@@ -122,17 +187,12 @@ class JudgeNode:
         except Exception as e:
             print_info(f"Failed to generate conclusion: {e}")
 
-            # Simple conclusion
-            simple_conclusion = f"""The debate on the topic "{topic}" has been completed.
+            # No judge LLM output: derive the conclusion from state instead of
+            # posting a template no analysis produced
+            consensus = measured_consensus(state)
+            simple_conclusion = build_fallback_conclusion(state, consensus)
 
-{len(state['agents'])} participants participated in {state['current_round']} rounds of discussion.
-A total of {len(state['messages'])} statements were generated.
-
-Reason for debate termination: {state['termination_status'].get('reason', 'Unknown')}
-
-Recommendation: Based on the debate content, there are still differences on core issues. Further discussion or compromise solutions are recommended."""
-
-            print_conclusion(simple_conclusion, 0.3)
+            print_conclusion(simple_conclusion, consensus)
 
             self._close_memory_investigation(simple_conclusion)
 

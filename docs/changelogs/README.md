@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-10-05 | [M5 key features](2026-10-05-m5-features.md) | feature, test, docs |
 | 2026-09-26 | [Install guide requires Python 3.13](2026-09-26-install-python-313.md) | docs |
 | 2026-09-26 | [psycopg2 on Python 3.13](2026-09-26-psycopg2-python-313.md) | fix |
 | 2026-09-26 | [Docs indexes for app folders](2026-09-26-docs-folder-indexes.md) | docs |

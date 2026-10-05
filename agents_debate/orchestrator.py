@@ -26,8 +26,9 @@ from agents_debate.core.state import (
     create_initial_state,
 )
 from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.nodes.judge_node import JudgeNode
+from agents_debate.nodes.judge_node import JudgeNode, measured_consensus
 from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.providers import create_provider
 from agents_debate.utils import citation_check
 from agents_debate.utils.display import (
     print_debate_summary,
@@ -200,6 +201,25 @@ class DebateOrchestrator:
         # One checkpoint thread per debate. A constant id meant two debates in
         # the same process shared a thread and read each other's state.
         self.thread_id = f"debate-{uuid.uuid4()}"
+
+        # Fail fast on a debater stack that cannot speak: without this, a
+        # codex-configured debate started and then every speech failed
+        # per-turn (plan M5.4).
+        if self.use_provider_agent and self.provider_type == "codex":
+            unavailable_reason = None
+            try:
+                codex_probe = create_provider("codex", **(config.provider_config or {}))
+                if not codex_probe.is_available():
+                    unavailable_reason = "is_available() returned False (Codex CLI not installed)"
+            except ValueError as exc:
+                unavailable_reason = str(exc)
+            if unavailable_reason:
+                raise RuntimeError(
+                    f"provider_type='codex' cannot run this debate ({unavailable_reason}). "
+                    "Fix: start with provider_type='claude_code' (the implemented debater "
+                    "CLI), or install the Codex CLI and finish CodexProvider before "
+                    "selecting codex."
+                )
 
         # Create LLM client for flow control (Moderator early-stop judgment +
         # Judge conclusion). Two sources, in priority order:
@@ -549,13 +569,23 @@ class DebateOrchestrator:
                 "is_active": agent_state["is_active"],
             }
 
+        # Consensus honesty (plan M5.3): report the overlap only when the
+        # transcript actually measures one, so the GUI can label the rest
+        # "no measured consensus" instead of a fabricated 0%.
+        consensus = measured_consensus(state)
+
         return {
             "topic": state["topic"],
             "rounds": state["current_round"],
             "total_messages": len(messages),
             "stage": state["current_stage"].value,
             "termination_reason": state["termination_status"].get("reason"),
-            "consensus_level": state["termination_status"].get("consensus_level", 0.0),
+            "consensus_level": (
+                consensus
+                if consensus is not None
+                else state["termination_status"].get("consensus_level", 0.0)
+            ),
+            "consensus_measured": consensus is not None,
             "agent_stats": agent_stats,
             "start_time": state.get("start_time"),
             "end_time": datetime.utcnow().isoformat(),

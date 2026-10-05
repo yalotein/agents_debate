@@ -486,7 +486,7 @@ class ModeratorNode:
             return {"should_terminate": False, "consensus_level": 0.0, "convergence_score": 0.0}
 
     @staticmethod
-    def _round_vocabulary(state: DebateState, round_number: int) -> set:
+    def round_vocabulary(state: DebateState, round_number: int) -> set:
         """Word set spoken by debaters in one round."""
         words = set()
         for msg in state["messages"]:
@@ -499,16 +499,17 @@ class ModeratorNode:
         return words
 
     @classmethod
-    def _round_overlap(cls, state: DebateState, round_number: int) -> float:
+    def round_overlap(cls, state: DebateState, round_number: int) -> float:
         """Jaccard overlap between this round and the one before it.
 
         A high value means the room is repeating itself, which is the signal
-        behind ``convergence_threshold``. Returns 0.0 before round 2.
+        behind ``convergence_threshold``. Returns 0.0 before round 2. The
+        judge reuses this measure (public) to label consensus honestly.
         """
         if round_number < 2:
             return 0.0
-        current = cls._round_vocabulary(state, round_number)
-        previous = cls._round_vocabulary(state, round_number - 1)
+        current = cls.round_vocabulary(state, round_number)
+        previous = cls.round_vocabulary(state, round_number - 1)
         if not current or not previous:
             return 0.0
         return len(current & previous) / len(current | previous)
@@ -524,7 +525,7 @@ class ModeratorNode:
         config = state["config"]
         termination_config = config.get("termination", {})
 
-        overlap = self._round_overlap(state, current_round)
+        overlap = self.round_overlap(state, current_round)
 
         # Max rounds: only once the final round has actually finished, so the
         # last speakers are not cut off.
@@ -546,7 +547,7 @@ class ModeratorNode:
         threshold = termination_config.get("convergence_threshold", 0.85)
         idle_rounds = termination_config.get("idle_rounds", 2)
         recent = [
-            self._round_overlap(state, r)
+            self.round_overlap(state, r)
             for r in range(current_round, current_round - idle_rounds, -1)
             if r >= 2
         ]

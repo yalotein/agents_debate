@@ -13,13 +13,37 @@ from rich.panel import Panel
 console = Console()
 
 
+def build_debate_config(topic="Should we implement universal basic income?", participants=None, max_rounds=3):
+    """Build the debate config, honoring MODERATOR_LLM_* for flow control.
+
+    With MODERATOR_LLM_PROVIDER set, no provider/api_key is pinned and the
+    orchestrator reads the MODERATOR_LLM_* variables itself (so this script
+    runs without a MINIMAX key). Without them, the legacy MINIMAX default
+    applies — kept for existing .env setups.
+    """
+    from agents_debate.core.config import AIProvider, DebateConfig, TerminationConfig
+
+    flow_kwargs = {}
+    if not os.getenv("MODERATOR_LLM_PROVIDER", "").strip():
+        flow_kwargs = {
+            "ai_provider": AIProvider.MINIMAX,
+            "api_key": os.getenv("MINIMAX_API_KEY"),
+        }
+
+    return DebateConfig(
+        topic=topic,
+        description="Monthly unconditional cash payment to all citizens",
+        agents=participants or [],
+        termination=TerminationConfig(max_rounds=max_rounds),
+        **flow_kwargs,
+    )
+
+
 def quick_debate():
     """Quick start a new debate"""
 
     from agents_debate.orchestrator import DebateOrchestrator
-    from agents_debate.core.config import (
-        DebateConfig, AgentConfig, TerminationConfig, AIProvider
-    )
+    from agents_debate.core.config import AgentConfig
 
     # ==================== Configure Your Debate ====================
 
@@ -56,7 +80,6 @@ def quick_debate():
 
     # 3. Set debate parameters
     MAX_ROUNDS = 3  # Maximum rounds
-    AI_PROVIDER = AIProvider.MINIMAX  # API used by moderator/judge
 
     # ==================== Create and Run Debate ====================
 
@@ -74,14 +97,7 @@ def quick_debate():
     )
 
     # Create configuration
-    config = DebateConfig(
-        topic=TOPIC,
-        description="Monthly unconditional cash payment to all citizens",
-        agents=PARTICIPANTS,
-        ai_provider=AI_PROVIDER,
-        api_key=os.getenv("MINIMAX_API_KEY"),
-        termination=TerminationConfig(max_rounds=MAX_ROUNDS)
-    )
+    config = build_debate_config(topic=TOPIC, participants=PARTICIPANTS, max_rounds=MAX_ROUNDS)
 
     # Run debate
     orchestrator.setup(config)

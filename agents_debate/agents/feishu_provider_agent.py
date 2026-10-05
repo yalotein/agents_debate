@@ -14,6 +14,7 @@ from agents_debate.core.state import (
     get_debate_history,
 )
 from agents_debate.providers import create_provider
+from agents_debate.providers.base import enforce_agent_result_contract
 
 
 class FeishuProviderAgent(BaseAgent):
@@ -125,8 +126,12 @@ class FeishuProviderAgent(BaseAgent):
         system_prompt = self._build_system_prompt()
 
         # Call Provider (supports tool calling + Firecrawl)
-        # This may take 30-40 seconds
-        result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
+        # This may take 30-40 seconds; a contract-violating result is logged
+        # and degraded to a failure — never a crash
+        result = enforce_agent_result_contract(
+            self.provider.call_agent(instruction=instruction, system_prompt=system_prompt),
+            context=f"[{self.name}]",
+        )
 
         if not result.success:
             # Ghost-mode parity with ProviderAgent (claude path): a speech

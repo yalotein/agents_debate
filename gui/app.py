@@ -161,6 +161,9 @@ LANGUAGES = {
         "model_label": "CLI 模型",
         "timeout_label": "单次发言超时（秒）",
         "cli_unavailable": "Claude CLI 不可用，请确认服务器已安装并登录 claude",
+        "cli_available": "✓ Claude CLI 可用，可以开始辩论",
+        "timing_estimate": "⏱️ 时间预估：每次发言约 1–5 分钟，整场辩论通常需要 15–60 分钟。",
+        "consensus_unmeasured_help": "本场辩论没有可测量的共识度（词汇重合度需要至少两个完整轮次）。",
         "persona_hint": "角色描述将作为 persona 通过 system prompt 提供给 CLI Agent",
         "flow_llm_section": "流控 LLM（提前终止判断 + 最终总结）",
         "flow_llm_hint": "辩论 Agent 由 Claude Code CLI 驱动，不使用此配置。此处的 LLM 用于判断辩论是否已达成共识可提前结束，以及生成最终结论。不配置则使用内置规则与模板总结。",
@@ -282,6 +285,9 @@ LANGUAGES = {
         "model_label": "CLI Model",
         "timeout_label": "Speech Timeout (seconds)",
         "cli_unavailable": "Claude CLI is not available. Make sure it is installed and logged in on the server.",
+        "cli_available": "✓ Claude CLI is available — ready to debate",
+        "timing_estimate": "⏱️ Timing: each speech takes roughly 1-5 minutes; a full debate typically runs 15-60 minutes.",
+        "consensus_unmeasured_help": "No consensus level was measurable for this debate (round overlap needs at least two full rounds).",
         "persona_hint": "Role descriptions are passed to the CLI agent as its persona via system prompt",
         "flow_llm_section": "Flow-control LLM (early-stop judgment + final summary)",
         "flow_llm_hint": "Debate agents run on the Claude Code CLI and never use this. This LLM judges whether the debate has converged (early stop) and writes the final conclusion. Without it, built-in heuristics and a template conclusion are used.",
@@ -389,6 +395,34 @@ def _current_session_id() -> Optional[str]:
         return None
 
 
+def _browser_locale() -> Optional[str]:
+    """Locale the browser reports (Accept-Language derived), or None.
+
+    Never raises: outside a script run (tests, bare import) streamlit
+    refuses to serve st.context, and the language default must stay
+    derivable there too.
+    """
+    try:
+        return st.context.locale
+    except Exception:
+        return None
+
+
+def _default_language(locale: Optional[str]) -> str:
+    """Map a browser locale onto the GUI languages, defaulting to Chinese.
+
+    Chinese for zh*, English for en*, the old hard-coded default (Chinese)
+    for anything else or nothing — a first-visit default only; the sidebar
+    selector still wins afterwards.
+    """
+    normalized = (locale or "").lower()
+    if normalized.startswith("zh"):
+        return "中文"
+    if normalized.startswith("en"):
+        return "English"
+    return "中文"
+
+
 def resolve_session_role(
     owner_session_id: Optional[str],
     current_session_id: Optional[str],
@@ -411,7 +445,8 @@ def resolve_session_role(
 def initialize_session_state():
     """Initialize Streamlit session state"""
     defaults = {
-        "language": "中文",
+        # First visit: default from the browser locale (falls back to Chinese)
+        "language": _default_language(_browser_locale()),
         "debate_running": False,
         "debate_paused": False,
         "debate_finished": False,
@@ -927,10 +962,15 @@ def page_configure():
 
     st.header(t("config_section"))
 
-    # Backend availability
+    # Backend availability, checked once per render and reused by the start
+    # button; shown either way, with a rough timing expectation next to it
     cli_provider = ClaudeCodeProvider()
-    if not cli_provider.is_available():
+    cli_available = cli_provider.is_available()
+    if not cli_available:
         st.error(f"⚠️ {t('cli_unavailable')}")
+    else:
+        st.success(t("cli_available"))
+    st.caption(t("timing_estimate"))
 
     topic = st.text_input(t("topic_label"), placeholder=t("topic_help"), key="topic_input")
 
@@ -1040,7 +1080,7 @@ def page_configure():
             st.switch_page(st.session_state._pg_live)
         return
 
-    if st.button(t("start_button"), type="primary", disabled=not cli_provider.is_available()):
+    if st.button(t("start_button"), type="primary", disabled=not cli_available):
         if not topic:
             st.warning(t("topic_help"))
             st.stop()
@@ -1491,7 +1531,14 @@ def page_result():
     with col2:
         st.metric(t("messages_label"), summary.get("total_messages", 0))
     with col3:
-        st.metric("Consensus", f"{float(summary.get('consensus_level', 0)) * 100:.0f}%")
+        # Honest label (plan M5.3): a percentage only when the debate measured
+        # a round-vocabulary overlap; legacy archives without the flag keep
+        # the old display.
+        consensus_measured = summary.get("consensus_measured")
+        if consensus_measured is False:
+            st.metric("Consensus", "n/a", help=t("consensus_unmeasured_help"))
+        else:
+            st.metric("Consensus", f"{float(summary.get('consensus_level', 0)) * 100:.0f}%")
     with col4:
         st.metric("Stage", summary.get("stage", ""))
 
