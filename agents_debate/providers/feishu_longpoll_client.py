@@ -4,6 +4,7 @@ Implements long polling to receive Feishu events without needing a public webhoo
 """
 
 import json
+import logging
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -16,6 +17,8 @@ except ImportError:
     REQUESTS_AVAILABLE = False
 
 from agents_debate.core.message_gateway import get_message_gateway
+
+logger = logging.getLogger(__name__)
 
 # (connect, read) budget for every Feishu HTTP call. `requests` has no default
 # timeout: without this, one half-open socket wedges the poll thread forever
@@ -125,22 +128,23 @@ class FeishuLongPollClient:
             response = requests.get(url, headers=headers, params=params, timeout=REQUEST_TIMEOUT)
             data = response.json()
 
-            print(
-                f"[LongPoll] API response code: {data.get('code')}, items: {len(data.get('data', {}).get('items', []))}"
+            logger.debug(
+                "API response code: %s, items: %s",
+                data.get("code"),
+                len(data.get("data", {}).get("items", [])),
             )
 
             if start_time:
-                print(f"[LongPoll] Fetching messages with start_time={start_time}")
+                logger.debug("Fetching messages with start_time=%s", start_time)
 
             if data.get("code") != 0:
                 # Check for permission errors
                 if data.get("code") == 230027:
-                    print("[LongPoll] ❌ Permission Error: Missing required scope")
-                    print(
-                        "[LongPoll] Please add 'im:message:group_msg' permission to your Feishu app"
-                    )
-                    print(
-                        f"[LongPoll] Go to: https://open.feishu.cn/app/{self.app_id}/app/config/permission"
+                    logger.error("❌ Permission Error: Missing required scope")
+                    logger.error("Please add 'im:message:group_msg' permission to your Feishu app")
+                    logger.error(
+                        "Go to: https://open.feishu.cn/app/%s/app/config/permission",
+                        self.app_id,
                     )
                 break
 
@@ -210,17 +214,18 @@ class FeishuLongPollClient:
             sender = message.get("sender") or {}
             sender_type = sender.get("sender_type") or sender.get("id_type") or ""
             if sender_type == "app":
-                print("[LongPoll] Ignoring message from bot/app")
+                logger.info("Ignoring message from bot/app")
                 return
 
-            # DEBUG: Log raw message structure
-            print(f"[LongPoll DEBUG] Raw message keys: {message.keys()}")
-            print(f"[LongPoll DEBUG] msg_type: {message.get('msg_type')}")
+            # Raw message dumps live at DEBUG (DEBATE_DEBUG=1): they carry
+            # user content and full payloads.
+            logger.debug("Raw message keys: %s", message.keys())
+            logger.debug("msg_type: %s", message.get("msg_type"))
 
             # Check if this is a reply message
             parent_id = message.get("parent_id")
             if parent_id:
-                print(f"[LongPoll DEBUG] This is a REPLY message, parent_id: {parent_id}")
+                logger.debug("This is a REPLY message, parent_id: %s", parent_id)
 
             msg_type = message.get("msg_type", "")
             content = ""
@@ -228,10 +233,10 @@ class FeishuLongPollClient:
 
             if msg_type == "text":
                 body = message.get("body", {})
-                print(f"[LongPoll DEBUG] body keys: {body.keys()}")
+                logger.debug("body keys: %s", body.keys())
 
                 content_str = body.get("content", "")
-                print(f"[LongPoll DEBUG] content raw: {content_str[:200]}")
+                logger.debug("content raw: %s", content_str[:200])
 
                 # Parse content JSON
                 try:
@@ -241,7 +246,7 @@ class FeishuLongPollClient:
                         content_data = content_str
 
                     content = content_data.get("text", "")
-                    print(f"[LongPoll DEBUG] text content: {content[:200]}")
+                    logger.debug("text content: %s", content[:200])
 
                     # Check for mentions in content_data
                     if "mentions" in content_data:
@@ -253,7 +258,7 @@ class FeishuLongPollClient:
                                     "user_name": mention.get("name", ""),
                                 }
                             )
-                            print(f"[LongPoll DEBUG] Found mention: {mention}")
+                            logger.debug("Found mention: %s", mention)
 
                     # Also check for mention elements in rich text
                     if "elements" in content_data:
@@ -267,10 +272,10 @@ class FeishuLongPollClient:
                                         "user_name": user_name,
                                     }
                                 )
-                                print(f"[LongPoll DEBUG] Found element mention: {elem}")
+                                logger.debug("Found element mention: %s", elem)
 
                 except Exception as e:
-                    print(f"[LongPoll DEBUG] Error parsing content: {e}")
+                    logger.debug("Error parsing content: %s", e)
                     content = content_str
 
             # Check root level mentions
@@ -283,7 +288,7 @@ class FeishuLongPollClient:
                             "user_name": mention.get("name", ""),
                         }
                     )
-                print(f"[LongPoll DEBUG] Found root level mentions: {message.get('mentions')}")
+                logger.debug("Found root level mentions: %s", message.get("mentions"))
 
             # IMPORTANT: Fallback to text-based @ detection
             # This allows @mentions to work even for non-Feishu-members
@@ -308,21 +313,21 @@ class FeishuLongPollClient:
                             "internal_name": internal_name,
                         }
                     )
-                    print(
-                        f"[LongPoll DEBUG] Found text-based @mention: @{display_name} -> {internal_name}"
+                    logger.debug(
+                        "Found text-based @mention: @%s -> %s", display_name, internal_name
                     )
 
             # Fallback: parse @mentions from text (original regex)
             if not mentions:
                 mentions = self._parse_at_mentions(content, message)
 
-            print(f"[LongPoll] New message: {content[:100]}")
-            print(f"[LongPoll] Mentions: {[m.get('user_name') for m in mentions]}")
+            logger.debug("New message: %s", content[:100])
+            logger.debug("Mentions: %s", [m.get("user_name") for m in mentions])
 
             gateway = get_message_gateway()
             current_speaker = getattr(gateway, "current_speaker", None)
-            print(
-                f"[LongPoll] Current speaker from gateway: {current_speaker}, gateway ID: {id(gateway)}"
+            logger.debug(
+                "Current speaker from gateway: %s, gateway ID: %s", current_speaker, id(gateway)
             )
 
             reverse_mapping = {v: k for k, v in self.bot_name_mapping.items()}
@@ -346,18 +351,18 @@ class FeishuLongPollClient:
                 )
 
                 if current_speaker and was_mentioned:
-                    print(
-                        f"[LongPoll] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting"
+                    logger.info(
+                        "@%s (%s) was mentioned - interrupting",
+                        current_speaker,
+                        current_speaker_display,
                     )
-                    print(
-                        f"[LongPoll] Calling gateway.request_interrupt, gateway ID: {id(gateway)}"
-                    )
+                    logger.debug("Calling gateway.request_interrupt, gateway ID: %s", id(gateway))
                     result = gateway.request_interrupt(
                         message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
                         source="at_trigger",
                         target_agent=current_speaker,  # Pass target agent
                     )
-                    print(f"[LongPoll] gateway.request_interrupt returned: {result}")
+                    logger.debug("gateway.request_interrupt returned: %s", result)
                 else:
                     target_agent = (
                         mentioned_internal_names[0]
@@ -366,8 +371,8 @@ class FeishuLongPollClient:
                     )
                     target_display = mentioned_names[0]
 
-                    print(
-                        f"[LongPoll] Queuing message for {target_agent} (display: {target_display})"
+                    logger.info(
+                        "Queuing message for %s (display: %s)", target_agent, target_display
                     )
                     message_data = {
                         "content": content,
@@ -377,20 +382,18 @@ class FeishuLongPollClient:
                     }
                     gateway.queue_message_for_agent(target_agent, message_data)
 
-                    print(
-                        f"[LongPoll] Requesting interrupt for @{target_display} -> {target_agent}"
-                    )
+                    logger.info("Requesting interrupt for @%s -> %s", target_display, target_agent)
                     gateway.request_interrupt(
                         message=f"@{target_display} 被艾特，轮到他们发言",
                         source="at_trigger",
                         target_agent=target_agent,  # Pass target agent
                     )
             else:
-                print("[LongPoll] Regular message, requesting interrupt")
+                logger.info("Regular message, requesting interrupt")
                 gateway.request_interrupt(content)
 
         except Exception as e:
-            print(f"[LongPoll] Error handling message: {e}")
+            logger.error("Error handling message: %s", e)
 
     def start_polling(self, chat_id: str, poll_interval: int = 3, ignore_history: bool = True):
         """Start polling for new messages in a chat
@@ -400,13 +403,13 @@ class FeishuLongPollClient:
             poll_interval: Polling interval in seconds
             ignore_history: If True, ignore messages before polling starts
         """
-        print(f"[LongPoll] Starting polling for chat {chat_id}...")
+        logger.info("Starting polling for chat %s...", chat_id)
         self.running = True
 
         if ignore_history:
             # Get current timestamp in milliseconds to ignore historical messages
             self.start_timestamp = int(time.time() * 1000)
-            print(f"[LongPoll] Will ignore messages before {self.start_timestamp}")
+            logger.info("Will ignore messages before %s", self.start_timestamp)
         else:
             self.start_timestamp = None
 
@@ -415,16 +418,18 @@ class FeishuLongPollClient:
                 # Don't pass start_time to API, filter in code instead
                 messages = self._get_message_history(chat_id, None)
                 self.consecutive_poll_failures = 0  # a clean fetch clears the wedge counter
-                print(f"[LongPoll] Polling returned {len(messages)} messages")
+                logger.info("Polling returned %s messages", len(messages))
 
                 if messages:
-                    # Debug: print first message's create_time
+                    # Debug: log first message's create_time
                     if messages and self.start_timestamp:
                         first_msg_time = messages[0].get("create_time")
-                        print(
-                            f"[LongPoll DEBUG] First message create_time: {first_msg_time}, type: {type(first_msg_time)}"
+                        logger.debug(
+                            "First message create_time: %s, type: %s",
+                            first_msg_time,
+                            type(first_msg_time),
                         )
-                        print(f"[LongPoll DEBUG] Our start_timestamp: {self.start_timestamp}")
+                        logger.debug("Our start_timestamp: %s", self.start_timestamp)
 
                     # Filter messages by timestamp if ignore_history is enabled
                     if self.start_timestamp:
@@ -433,7 +438,7 @@ class FeishuLongPollClient:
                             for msg in messages
                             if int(msg.get("create_time", "0")) > self.start_timestamp
                         ]
-                        print(f"[LongPoll] After filtering: {len(new_messages)} new messages")
+                        logger.info("After filtering: %s new messages", len(new_messages))
                     else:
                         new_messages = messages
 
@@ -445,20 +450,17 @@ class FeishuLongPollClient:
 
             except Exception as e:
                 self.consecutive_poll_failures += 1
-                print(
-                    f"[LongPoll] Polling error ({self.consecutive_poll_failures} consecutive): {e}"
+                logger.exception(
+                    "Polling error (%s consecutive): %s", self.consecutive_poll_failures, e
                 )
-                import traceback
-
-                traceback.print_exc()
                 time.sleep(5)
 
-        print(f"[LongPoll] Stopped polling for chat {chat_id}")
+        logger.info("Stopped polling for chat %s", chat_id)
 
     def stop(self):
         """Stop polling"""
         self.running = False
-        print("[LongPoll] Stopping polling...")
+        logger.info("Stopping polling...")
 
 
 class MultiFeishuLongPollClient:
@@ -483,7 +485,7 @@ class MultiFeishuLongPollClient:
             verification_token = config.get("verification_token")
 
             if not app_id or not app_secret:
-                print("Warning: Invalid config, skipping")
+                logger.warning("Invalid config, skipping")
                 continue
 
             client = FeishuLongPollClient(
@@ -495,7 +497,7 @@ class MultiFeishuLongPollClient:
             )
             self.clients.append(client)
 
-        print(f"Initialized {len(self.clients)} Feishu long poll clients")
+        logger.info("Initialized %s Feishu long poll clients", len(self.clients))
 
     def start_polling_all(self, chat_id: str, poll_interval: int = 3, ignore_history: bool = True):
         """Start polling for all clients
@@ -515,7 +517,7 @@ class MultiFeishuLongPollClient:
             )
             thread.start()
             self.threads.append(thread)
-            print(f"Started poll thread for {client.app_id}")
+            logger.info("Started poll thread for %s", client.app_id)
 
     def stop_all(self):
         """Stop all polling clients"""
@@ -525,7 +527,7 @@ class MultiFeishuLongPollClient:
         for thread in self.threads:
             thread.join(timeout=2)
 
-        print("Stopped all long poll clients")
+        logger.info("Stopped all long poll clients")
 
     @classmethod
     def from_env(
@@ -559,7 +561,7 @@ class MultiFeishuLongPollClient:
                 bot_configs.append(config)
 
         if not bot_configs:
-            print("Warning: No Feishu bot configurations found in environment")
+            logger.warning("No Feishu bot configurations found in environment")
 
         return cls(bot_configs, bot_name_mapping)
 
@@ -570,21 +572,25 @@ if __name__ == "__main__":
 
     from dotenv import load_dotenv
 
+    # Script entry point: configure logging here (INFO; DEBUG with
+    # DEBATE_DEBUG=1 so the raw-payload dumps become visible).
+    logging.basicConfig(level=logging.DEBUG if os.getenv("DEBATE_DEBUG") == "1" else logging.INFO)
+
     load_dotenv()
 
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
 
     if not chat_id:
-        print("Error: FEISHU_GROUP_CHAT_ID not set")
+        logger.error("Error: FEISHU_GROUP_CHAT_ID not set")
         sys.exit(1)
 
     bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     manager = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
 
-    print("Starting long poll clients...")
-    print(f"Monitoring chat: {chat_id}")
-    print("Press Ctrl+C to stop")
+    logger.info("Starting long poll clients...")
+    logger.info("Monitoring chat: %s", chat_id)
+    logger.info("Press Ctrl+C to stop")
 
     manager.start_polling_all(chat_id)
 
@@ -592,5 +598,5 @@ if __name__ == "__main__":
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\nStopping...")
+        logger.info("Stopping...")
         manager.stop_all()

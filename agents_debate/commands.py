@@ -7,7 +7,11 @@ Provides command interface for:
 - /status - Show current status
 """
 
+import logging
+
 from agents_debate.core.message_gateway import get_message_gateway
+
+logger = logging.getLogger(__name__)
 
 
 def cmd_pause():
@@ -19,10 +23,10 @@ def cmd_pause():
     success = gateway.request_pause()
 
     if success:
-        print("✓ Pause requested. Debate will pause after current agent finishes.")
-        print("  Use /resume <message> to continue with your input.")
+        logger.info("✓ Pause requested. Debate will pause after current agent finishes.")
+        logger.info("  Use /resume <message> to continue with your input.")
     else:
-        print("✗ Failed to request pause")
+        logger.warning("✗ Failed to request pause")
 
 
 def cmd_resume(message: str):
@@ -34,18 +38,18 @@ def cmd_resume(message: str):
         message: Message to inject into debate
     """
     if not message:
-        print("Usage: /resume <message>")
-        print("Example: /resume I'd like to add a point about...")
+        logger.info("Usage: /resume <message>")
+        logger.info("Example: /resume I'd like to add a point about...")
         return
 
     gateway = get_message_gateway()
     success = gateway.request_interrupt(message)
 
     if success:
-        print(f"✓ Resume requested with message: {message}")
-        print("  Debate will continue with your input.")
+        logger.info("✓ Resume requested with message: %s", message)
+        logger.info("  Debate will continue with your input.")
     else:
-        print("✗ Failed to send resume message")
+        logger.warning("✗ Failed to send resume message")
 
 
 def cmd_stop():
@@ -57,9 +61,9 @@ def cmd_stop():
     success = gateway.request_stop()
 
     if success:
-        print("✓ Stop requested. Debate will terminate after current agent finishes.")
+        logger.info("✓ Stop requested. Debate will terminate after current agent finishes.")
     else:
-        print("✗ Failed to request stop")
+        logger.warning("✗ Failed to request stop")
 
 
 def cmd_status():
@@ -70,11 +74,11 @@ def cmd_status():
     gateway = get_message_gateway()
     status = gateway.get_status()
 
-    print("=== Message Gateway Status ===")
-    print(f"  Interrupt requested: {status['interrupt_requested']}")
-    print(f"  Pause requested: {status['pause_requested']}")
-    print(f"  Stop requested: {status['stop_requested']}")
-    print(f"  Pending message: {status['has_pending_message']}")
+    logger.info("=== Message Gateway Status ===")
+    logger.info("  Interrupt requested: %s", status["interrupt_requested"])
+    logger.info("  Pause requested: %s", status["pause_requested"])
+    logger.info("  Stop requested: %s", status["stop_requested"])
+    logger.info("  Pending message: %s", status["has_pending_message"])
 
 
 def cmd_help():
@@ -82,24 +86,18 @@ def cmd_help():
 
     Usage: /help or /?
     """
-    print("=== Debate Control Commands ===")
-    print()
-    print("/pause")
-    print("  Pause the debate after current agent finishes")
-    print()
-    print("/resume <message>")
-    print("  Resume debate with your message")
-    print("  Example: /resume I think we should consider...")
-    print()
-    print("/stop")
-    print("  Stop the debate immediately")
-    print()
-    print("/status")
-    print("  Show current gateway status")
-    print()
-    print("/help or /?")
-    print("  Show this help message")
-    print()
+    logger.info("=== Debate Control Commands ===")
+    logger.info("/pause")
+    logger.info("  Pause the debate after current agent finishes")
+    logger.info("/resume <message>")
+    logger.info("  Resume debate with your message")
+    logger.info("  Example: /resume I think we should consider...")
+    logger.info("/stop")
+    logger.info("  Stop the debate immediately")
+    logger.info("/status")
+    logger.info("  Show current gateway status")
+    logger.info("/help or /?")
+    logger.info("  Show this help message")
 
 
 def handle_command(command: str) -> bool:
@@ -122,7 +120,7 @@ def handle_command(command: str) -> bool:
         cmd_pause()
     elif cmd == "/resume":
         if not arg:
-            print("Usage: /resume <message>")
+            logger.info("Usage: /resume <message>")
             return True
         cmd_resume(arg)
     elif cmd == "/stop":
@@ -132,8 +130,8 @@ def handle_command(command: str) -> bool:
     elif cmd in ("/help", "/?"):
         cmd_help()
     else:
-        print(f"Unknown command: {cmd}")
-        print("Use /help for available commands")
+        logger.warning("Unknown command: %s", cmd)
+        logger.warning("Use /help for available commands")
         return True
 
     return True
@@ -144,10 +142,9 @@ def interactive_command_loop():
 
     This function provides a simple REPL for controlling debates.
     """
-    print("=== Debate Control Interface ===")
-    print("Type /help for available commands")
-    print("Type Ctrl+D or /stop to exit")
-    print()
+    logger.info("=== Debate Control Interface ===")
+    logger.info("Type /help for available commands")
+    logger.info("Type Ctrl+D or /stop to exit")
 
     try:
         while True:
@@ -162,13 +159,16 @@ def interactive_command_loop():
                 handle_command(cmd)
 
             except EOFError:
-                print()
-                print("Exiting...")
+                logger.info("Exiting...")
                 break
     except KeyboardInterrupt:
-        print()
-        print("Exiting...")
+        logger.info("Exiting...")
 
 
 if __name__ == "__main__":
+    import os
+
+    # Script entry point: configure logging here (INFO; DEBUG with
+    # DEBATE_DEBUG=1).
+    logging.basicConfig(level=logging.DEBUG if os.getenv("DEBATE_DEBUG") == "1" else logging.INFO)
     interactive_command_loop()

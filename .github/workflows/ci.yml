@@ -34,8 +34,8 @@ jobs:
 
       - name: Lint
         run: |
-          ruff check agents_debate/
-          black --check agents_debate/ gui/
+          ruff check agents_debate/ tests/
+          black --check agents_debate/ gui/ tests/
 
   wheel:
     runs-on: ubuntu-latest

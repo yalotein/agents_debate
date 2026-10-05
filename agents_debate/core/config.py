@@ -10,7 +10,7 @@ Configuration system:
 from enum import Enum
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AIProvider(str, Enum):
@@ -190,8 +190,7 @@ class DebateConfig(BaseModel):
     timeout: int = Field(default=300, ge=30, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 
-    class Config:
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
 def create_default_config(topic: str, agent_names: List[str]) -> DebateConfig:

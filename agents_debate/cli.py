@@ -1,5 +1,6 @@
 """Command Line Interface"""
 
+import logging
 import os
 import shutil
 import sys
@@ -26,7 +27,18 @@ from agents_debate.utils.display import (
 # every command path consistent.
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
 console = Console()
+
+
+def configure_logging() -> None:
+    """Entry-point logging setup: INFO, or DEBUG with DEBATE_DEBUG=1.
+
+    Verbose/PII-bearing output (raw message dumps, full payloads) lives at
+    DEBUG in the library modules; only this entry point turns it on.
+    """
+    logging.basicConfig(level=logging.DEBUG if os.getenv("DEBATE_DEBUG") == "1" else logging.INFO)
 
 
 def print_banner():
@@ -162,9 +174,7 @@ def interactive_mode():
 
     except Exception as e:
         print_error(f"Run failed: {e}")
-        import traceback
-
-        traceback.print_exc()
+        logger.exception("Interactive run failed")
 
 
 def quick_mode():
@@ -258,9 +268,7 @@ def quick_mode():
 
     except Exception as e:
         print_error(f"Run failed: {e}")
-        import traceback
-
-        traceback.print_exc()
+        logger.exception("Quick run failed")
         sys.exit(1)
 
 
@@ -319,6 +327,10 @@ def demo_mode():
 def main():
     """Main entry point"""
     import argparse
+
+    # The CLI is the process entry point: this is where logging gets its
+    # level (INFO, or DEBUG with DEBATE_DEBUG=1).
+    configure_logging()
 
     # Ctrl-C / SIGTERM must kill debater CLI subprocesses (review H-31).
     from agents_debate.orchestrator import install_signal_reapers

@@ -40,6 +40,45 @@ def format_interrupt_text(raw: str) -> str:
     )
 
 
+def stop_termination_command() -> Command:
+    """The one terminate Command every stop path returns.
+
+    Pause-abort, pre-speech stop, ghost-mode stop and post-speech stop all
+    end the debate at the judge with the same state; building it here keeps
+    the four call sites from drifting apart again.
+    """
+    return Command(
+        update={
+            "termination_status": {
+                "should_terminate": True,
+                "reason": "Human requested stop via message gateway",
+                "consensus_level": 0.0,
+                "convergence_score": 0.0,
+            },
+            "current_stage": DebateStage.CONCLUDED,
+        },
+        goto="judge_node",
+    )
+
+
+def precheck_speech(agent_name: str, message_gateway: Optional[Any]) -> Optional[Command]:
+    """Pause/stop pre-checks shared by the speech paths.
+
+    Returns the terminate Command when the debate must abort before the
+    agent speaks (stop requested while paused, or a stop already pending),
+    None when the agent may speak.
+    """
+    if not message_gateway:
+        return None
+    if message_gateway.wait_if_paused():
+        print_info("Stop requested while paused, terminating debate")
+        return stop_termination_command()
+    if message_gateway.check_stop():
+        print_info("Stop requested, terminating debate")
+        return stop_termination_command()
+    return None
+
+
 def create_agent_node(
     agent: Any, memory_client: Optional[Any] = None, message_gateway: Optional[Any] = None
 ) -> Callable:
@@ -168,37 +207,11 @@ Keep your response focused and relevant."""
             message_gateway.set_current_speaker(agent_name)
             print_info(f"[{agent_name}] Set current_speaker, gateway ID: {id(message_gateway)}")
 
-        # Block here while paused (released by resume, or aborted by stop)
-        if message_gateway and message_gateway.wait_if_paused():
-            print_info("Stop requested while paused, terminating debate")
-            return Command(
-                update={
-                    "termination_status": {
-                        "should_terminate": True,
-                        "reason": "Human requested stop via message gateway",
-                        "consensus_level": 0.0,
-                        "convergence_score": 0.0,
-                    },
-                    "current_stage": DebateStage.CONCLUDED,
-                },
-                goto="judge_node",
-            )
-
-        # Check for stop request
-        if message_gateway and message_gateway.check_stop():
-            print_info("Stop requested, terminating debate")
-            return Command(
-                update={
-                    "termination_status": {
-                        "should_terminate": True,
-                        "reason": "Human requested stop via message gateway",
-                        "consensus_level": 0.0,
-                        "convergence_score": 0.0,
-                    },
-                    "current_stage": DebateStage.CONCLUDED,
-                },
-                goto="judge_node",
-            )
+        # Block here while paused (released by resume, or aborted by stop);
+        # an already-pending stop also aborts before the speech starts
+        abort = precheck_speech(agent_name, message_gateway)
+        if abort is not None:
+            return abort
 
         # Check for interrupt (save it - don't clear yet)
         interrupt = None
@@ -302,18 +315,7 @@ Keep your response focused and relevant."""
                     raise
                 print_info(f"[{agent_name}] Speech aborted by interrupt; discarding")
                 if message_gateway and message_gateway.check_stop():
-                    return Command(
-                        update={
-                            "termination_status": {
-                                "should_terminate": True,
-                                "reason": "Human requested stop via message gateway",
-                                "consensus_level": 0.0,
-                                "convergence_score": 0.0,
-                            },
-                            "current_stage": DebateStage.CONCLUDED,
-                        },
-                        goto="judge_node",
-                    )
+                    return stop_termination_command()
                 return Command(goto="moderator")
             except InterruptException as e:
                 # Agent detected @mention for another agent during generation
@@ -339,18 +341,7 @@ Keep your response focused and relevant."""
                 print_info(
                     f"[{agent_name}] Stop requested during generation, discarding speech and terminating"
                 )
-                return Command(
-                    update={
-                        "termination_status": {
-                            "should_terminate": True,
-                            "reason": "Human requested stop via message gateway",
-                            "consensus_level": 0.0,
-                            "convergence_score": 0.0,
-                        },
-                        "current_stage": DebateStage.CONCLUDED,
-                    },
-                    goto="judge_node",
-                )
+                return stop_termination_command()
 
             # Check for interrupt AFTER generating (ghost mode check)
             post_interrupt = None

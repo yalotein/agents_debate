@@ -5,9 +5,10 @@ import pytest
 
 def test_imports():
     """Test basic imports"""
-    from agents_debate import DebateOrchestrator
-    from agents_debate.core import DebateState, DebateConfig
-    from agents_debate.agents import DebateAgent
+    # The imports are the assertion: each name must be importable.
+    from agents_debate import DebateOrchestrator  # noqa: F401
+    from agents_debate.core import DebateState, DebateConfig  # noqa: F401
+    from agents_debate.agents import DebateAgent  # noqa: F401
 
     assert True
 
@@ -74,12 +75,15 @@ def test_message_creation():
         create_message,
         create_initial_state,
         DebateStage,
-        DebateState,
+        DebateState,  # noqa: F401 - import smoke: the name must exist
         MessageRole,
     )
-    from agents_debate.core.config import AgentConfig, create_default_config
+    from agents_debate.core.config import (  # noqa: F401 - import smoke
+        AgentConfig,
+        create_default_config,
+    )
 
-    config = create_default_config("Test Topic", ["Alice"])
+    create_default_config("Test Topic", ["Alice"])
     state = create_initial_state(
         topic="Test Topic",
         agents=[{"name": "Alice", "stance": "support", "role": "Proponent"}],

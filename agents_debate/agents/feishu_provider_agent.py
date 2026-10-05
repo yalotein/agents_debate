@@ -129,6 +129,15 @@ class FeishuProviderAgent(BaseAgent):
         result = self.provider.call_agent(instruction=instruction, system_prompt=system_prompt)
 
         if not result.success:
+            # Ghost-mode parity with ProviderAgent (claude path): a speech
+            # killed by a human interrupt/stop must not become a "(failed to
+            # speak)" utterance — agent_node discards it silently on this
+            # exact message.
+            from agents_debate.core.message_gateway import get_message_gateway
+
+            gateway = get_message_gateway()
+            if gateway is not None and (gateway.interrupt_requested or gateway.stop_requested):
+                raise RuntimeError(f"speech aborted by interrupt: {result.error}")
             return f"({self.name} failed to speak: {result.error})", []
 
         response = result.result

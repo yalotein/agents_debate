@@ -7,7 +7,7 @@ All participants are configured by the user with no preset factions.
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AgentType(str, Enum):
@@ -48,8 +48,7 @@ class PersonaConfig(BaseModel):
         default=None, description="Custom system prompt (overrides default persona-driven)"
     )
 
-    class Config:
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
     def get_full_persona(self) -> str:
         """Get complete persona description"""

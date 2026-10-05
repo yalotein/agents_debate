@@ -5,7 +5,11 @@ the "last 500" were arbitrary and a just-processed message could be
 evicted and processed again (duplicate interrupt).
 """
 
+import logging
+
 from agents_debate.providers.feishu_longpoll_client import FeishuLongPollClient
+
+LONGPOLL_LOGGER = "agents_debate.providers.feishu_longpoll_client"
 
 
 def make_client():
@@ -29,13 +33,15 @@ def test_trim_keeps_the_most_recent_ids():
         assert f"m{i}" not in client.processed_message_ids
 
 
-def test_duplicate_arriving_twice_is_processed_once(capsys):
+def test_duplicate_arriving_twice_is_processed_once(caplog):
     client = make_client()
-    client._handle_message({"message_id": "dup"})
-    # Second delivery must be dropped before any handler side effects:
-    # after the first call the message was already marked, so the second
-    # returns at the dedup guard. We observe it via the debug print the
-    # first call produces (raw message keys) being absent the second time.
-    client._handle_message({"message_id": "dup"})
-    out = capsys.readouterr().out
-    assert out.count("Raw message keys") <= 1
+    # The raw-message debug line must come through logging at DEBUG (the
+    # old print went to stdout); observing it via caplog also proves the
+    # DEBATE_DEBUG=1 gate exposes the same output.
+    with caplog.at_level(logging.DEBUG, logger=LONGPOLL_LOGGER):
+        client._handle_message({"message_id": "dup"})
+        # Second delivery must be dropped before any handler side effects:
+        # after the first call the message was already marked, so the second
+        # returns at the dedup guard and must not log the raw dump again.
+        client._handle_message({"message_id": "dup"})
+    assert caplog.text.count("Raw message keys") == 1
