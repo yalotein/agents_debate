@@ -244,6 +244,10 @@ class DebateOrchestrator:
                 )
             else:
                 # Legacy path: fall back to the debate-wide provider settings.
+                # Kept deliberately: user-facing entry points (examples/
+                # quick_start.py, run_provider_debate.py, the feishu demos)
+                # still configure the Moderator/Judge LLM through these
+                # DebateConfig fields.
                 api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
                 self.llm_client = create_llm_client(
                     provider=provider_map[config.ai_provider],

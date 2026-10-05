@@ -3,11 +3,9 @@
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.nodes.judge_node import JudgeNode
 from agents_debate.nodes.moderator_node import ModeratorNode
-from agents_debate.nodes.termination_node import TerminationNode
 
 __all__ = [
     "JudgeNode",
     "ModeratorNode",
-    "TerminationNode",
     "create_agent_node",
 ]

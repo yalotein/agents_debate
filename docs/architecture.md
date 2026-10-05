@@ -17,28 +17,24 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
                     └───────────────────┬─────────────────────┘
                                         │ build
                                         ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      LangGraph StateGraph                           │
-│                                                                     │
-│   ┌────────────┐   ┌────────────┐   ┌────────────┐   ┌──────────┐  │
-│   │  agent_A   │──▶│  agent_B   │──▶│  agent_C   │──▶│   ...    │  │
-│   └─────┬──────┘   └─────┬──────┘   └─────┬──────┘   └────┬─────┘  │
-│         └────────────────┴───────┬────────┴───────────────┘        │
-│                                  ▼                                  │
-│                        ┌────────────────┐                           │
-│                        │    Moderator   │  speak-order / interrupt  │
-│                        └───────┬────────┘                           │
-│                                ▼                                    │
-│                        ┌────────────────┐   should_terminate       │
-│                        │  Termination   │────────────┐              │
-│                        └───────┬────────┘            │              │
-│                          continue│                   ▼              │
-│                          (loop) │         ┌────────────────┐        │
-│                                 │         │     Judge      │        │
-│                                 └────────▶│  (conclusion,  │        │
-│                                           │   consensus)   │        │
-│                                           └────────────────┘        │
-└─────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                 LangGraph StateGraph — Command-routed                 │
+│                                                                      │
+│                          ┌────────────────┐                          │
+│        entry ──────────▶ │   Moderator    │  routing hub:           │
+│                          │ (termination   │   · who speaks next     │
+│                          │  check inside) │   · stage ladder        │
+│                          └───┬────────┬───┘   · max-rounds /        │
+│              Command(goto=…)  │        │       consensus /          │
+│                    ┌─────────┘        │  Command(goto="judge_node") │
+│                    ▼                  └──────────┐                  │
+│        ┌─────────────────────…                   ▼                  │
+│        │ agent_A · agent_B · …         ┌────────────────┐           │
+│        │ (one node per participant)    │     Judge      │──▶ END    │
+│        └─────────┬─────────…           │ (conclusion,   │           │
+│                  │                     │  consensus)    │           │
+│                  │ Command(goto="moderator") after each speech      │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Components
@@ -48,7 +44,7 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 The single entry point. Responsibilities:
 
 - build agents from `DebateConfig` (ProviderAgent by default, per the golden rule in CLAUDE.md)
-- construct the LangGraph graph (one node per agent + moderator + termination + judge)
+- construct the LangGraph graph (one node per agent + moderator + judge; routing is `Command(goto=...)`, there are no declared edges)
 - own cross-cutting services: `MessageGateway` (HITL interrupts), memory client, research storage
 - expose `setup(config)` / `run_debate()` and export the transcript to `outputs/*.json`
 
@@ -67,8 +63,7 @@ The single entry point. Responsibilities:
 ### Nodes (`agents_debate/nodes/`)
 
 - **AgentNode** — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
-- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking.
-- **TerminationNode** — evaluates max-rounds / consensus / convergence signals.
+- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / consensus / convergence) at every hop — there is no separate termination node.
 - **JudgeNode** — produces the final conclusion and consensus score (optional LLM, heuristic fallback).
 
 ### Human-in-the-loop (`core/message_gateway.py`)
@@ -93,7 +88,7 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 1. **Setup** — config validated, agents created, memory investigation opened.
 2. **Opening** — each agent states its position (research report generated first if enabled).
 3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
-4. **Termination check** — every round: max rounds, consensus level, convergence.
+4. **Termination check** — inside the moderator, every round: max rounds, consensus level, convergence.
 5. **Judgment** — JudgeNode summarizes; conclusion + consensus score returned; transcript exported.
 
 ## State

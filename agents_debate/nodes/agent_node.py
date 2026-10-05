@@ -8,6 +8,7 @@ from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import (
     DebateStage,
     DebateState,
+    append_messages,
     create_message,
 )
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
@@ -194,7 +195,7 @@ Keep your response focused and relevant."""
 
         # Return to moderator with the response
         return Command(
-            update={"messages": state["messages"] + messages_to_add, "agents": updated_agents},
+            update={"messages": append_messages(state, *messages_to_add), "agents": updated_agents},
             goto="moderator",
         )
 
@@ -257,7 +258,7 @@ Keep your response focused and relevant."""
                     print_info(f"Interrupt targets {target_agent}, ghost mode - skipping entirely")
                     return Command(
                         update={
-                            "messages": state["messages"] + [interrupt_message],
+                            "messages": append_messages(state, interrupt_message),
                             "current_speaker": target_agent,  # Set new speaker
                         },
                         goto="moderator",
@@ -279,7 +280,7 @@ Keep your response focused and relevant."""
                 else:
                     # Regular interrupt - just add message and continue
                     return Command(
-                        update={"messages": state["messages"] + [interrupt_message]},
+                        update={"messages": append_messages(state, interrupt_message)},
                         goto="moderator",
                     )
 
@@ -382,7 +383,7 @@ Keep your response focused and relevant."""
                         # Just route to target agent immediately
                         return Command(
                             update={
-                                "messages": state["messages"] + [interrupt_message],
+                                "messages": append_messages(state, interrupt_message),
                                 "current_speaker": target_agent,
                             },
                             goto="moderator",
@@ -435,7 +436,7 @@ Keep your response focused and relevant."""
 
             # Return Command jumping back to moderator
             return Command(
-                update={"messages": state["messages"] + [message], "agents": updated_agents},
+                update={"messages": append_messages(state, message), "agents": updated_agents},
                 goto="moderator",
             )
 
@@ -459,7 +460,7 @@ Keep your response focused and relevant."""
                 if deactivate:
                     agent_state["is_active"] = False
 
-            new_messages = state["messages"] + [error_message]
+            new_messages = append_messages(state, error_message)
             if deactivate:
                 print_warning(
                     f"{agent_name} failed {MAX_CONSECUTIVE_FAILURES} times in a row; "

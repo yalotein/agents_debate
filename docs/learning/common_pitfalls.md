@@ -15,7 +15,7 @@ This document captures common mistakes made during development and their solutio
 
 **Controller Nodes:**
 - **Can use**: LLM API (via `LLMClient`)
-- **Nodes**: `ModeratorNode`, `JudgeNode`, `TerminationNode`
+- **Nodes**: `ModeratorNode`, `JudgeNode`
 - **Why**: Simple decision-making, no tool access needed
 
 ### ❌ Incorrect Usage

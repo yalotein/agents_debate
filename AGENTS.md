@@ -19,7 +19,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
   - `core/` - Core data structures and configuration
   - `agents/` - Agent implementations (DebateAgent, PersonaAgent, ProviderAgent)
   - `providers/` - Provider implementations for different AI services
-  - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, TerminationNode, JudgeNode)
+  - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, JudgeNode)
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts and usage demonstrations

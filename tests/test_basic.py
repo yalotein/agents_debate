@@ -103,6 +103,25 @@ def test_message_creation():
     assert message["role"] == MessageRole.AGENT
 
 
+def test_append_messages():
+    """append_messages returns transcript + new messages without mutating state"""
+    from agents_debate.core.state import append_messages, create_initial_state, create_message
+
+    state = create_initial_state(
+        topic="Test Topic",
+        agents=[{"name": "Alice", "stance": "support", "role": "Proponent"}],
+        config={},
+    )
+    first = create_message(agent_name="Alice", content="first", state=state)
+    second = create_message(agent_name="Alice", content="second", state=state)
+    state["messages"] = [first]
+
+    result = append_messages(state, second)
+
+    assert result == [first, second]
+    assert state["messages"] == [first]  # original list untouched
+
+
 @pytest.mark.skipif("not os.getenv('OPENROUTER_API_KEY')")
 def test_orchestrator_setup():
     """Test orchestrator setup (requires API key)"""

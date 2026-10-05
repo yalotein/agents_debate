@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `core/` - Core data structures and configuration
   - `agents/` - Agent implementations (DebateAgent, PersonaAgent, ProviderAgent)
   - `providers/` - Provider implementations for different AI services
-  - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, TerminationNode, JudgeNode)
+  - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, JudgeNode)
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts and usage demonstrations

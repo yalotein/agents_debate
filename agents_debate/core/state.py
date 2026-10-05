@@ -159,10 +159,6 @@ class DebateState(TypedDict):
     # Workspace
     workspace: Optional[Dict[str, Any]]  # Pre-debate background information
 
-    # Human-in-the-loop
-    human_interrupt_requested: bool  # Flag for pause request
-    human_interrupt_message: Optional[str]  # Message from human
-
     # Metadata
     start_time: str  # Start time
     config: Dict[str, Any]  # Configuration
@@ -174,11 +170,15 @@ def create_initial_state(
     """Create initial debate state (old version, stance-based)"""
     from datetime import datetime
 
-    # Build agent states
+    # Build agent states; speaking order is a stable partition of the
+    # declared list — supporters, then neutrals, then opposers, each keeping
+    # declaration order (insert(0, ...) used to reverse the supporters).
     agent_states: Dict[str, AgentState] = {}
-    agent_order: List[str] = []
+    supporters: List[str] = []
+    neutrals: List[str] = []
+    opposers: List[str] = []
 
-    for i, agent_info in enumerate(agents):
+    for agent_info in agents:
         name = agent_info["name"]
         agent_states[name] = AgentState(
             name=name,
@@ -190,13 +190,15 @@ def create_initial_state(
             is_active=True,
             consecutive_failures=0,
         )
-        # Sort by stance: supporters -> neutrals -> opposers
-        if agent_info.get("stance") == "support":
-            agent_order.insert(0, name)
-        elif agent_info.get("stance") == "oppose":
-            agent_order.append(name)
+        stance = agent_info.get("stance", "neutral")
+        if stance == "support":
+            supporters.append(name)
+        elif stance == "oppose":
+            opposers.append(name)
         else:
-            agent_order.insert(len(agent_order) // 2, name)
+            neutrals.append(name)
+
+    agent_order = supporters + neutrals + opposers
 
     return DebateState(
         topic=topic,
@@ -215,8 +217,6 @@ def create_initial_state(
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),
-        human_interrupt_requested=False,
-        human_interrupt_message=None,
         start_time=datetime.utcnow().isoformat(),
         config=config,
     )
@@ -277,8 +277,6 @@ def create_initial_state_v2(
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),
-        human_interrupt_requested=False,
-        human_interrupt_message=None,
         start_time=datetime.utcnow().isoformat(),
         config=config,
     )
@@ -309,6 +307,17 @@ def create_message(
         metadata={},
         resources=resources or [],
     )
+
+
+def append_messages(state: DebateState, *messages: DebateMessage) -> List[DebateMessage]:
+    """Return the transcript with messages appended.
+
+    LangGraph nodes replace the ``messages`` key wholesale in their Command
+    updates; every node used to spell ``state["messages"] + [...]`` by hand.
+    Routing appends through this one helper keeps the copy semantics uniform
+    (the incoming list is never mutated in place).
+    """
+    return list(state["messages"]) + list(messages)
 
 
 def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
