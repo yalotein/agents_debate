@@ -24,9 +24,9 @@ Current state of the repository for whoever picks it up next. Replace the
   `.venv313/bin/pytest tests/ -q`; `.venv313/bin/ruff check agents_debate/`;
   `.venv313/bin/black --check agents_debate/ gui/ tests/`;
   `python3 scripts/scan_secrets.py --self-test && python3 scripts/scan_secrets.py`.
-- **Frank-owned open items (M0):** (1) visibility decision public-vs-private —
-  the README still addresses a stranger while the repo is private (register
-  C-02); (2) confirm rotation of the Firecrawl key + both Feishu app secrets
+- **Frank-owned open items (M0):** (1) *resolved 2026-10-05* — the repo stays
+  private and the README now addresses the in-house dev worker ("Yalotein
+  fella") and collaborators (register C-02 closed); (2) confirm rotation of the Firecrawl key + both Feishu app secrets
   at the providers (I-001, unverifiable from the tree) — **the repo must stay
   private until this rotation is done: the old literals live in git history**.
   Push, tag `v0.1.0` and the GitHub release (I-002) are done.

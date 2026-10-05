@@ -9,7 +9,7 @@
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
+[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [English](README.md)
 
@@ -108,7 +108,8 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 
 ```bash
 # 1. 克隆并安装
-git clone https://github.com/yalotein/agents_debate.git
+# 本仓库为 Yalotein 私有仓库：开发 worker 通常已有检出，克隆仅限有权限的协作者
+cd /path/to/agents_debate            # 或: git clone git@github.com:yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
 
@@ -241,9 +242,9 @@ ruff check agents_debate/                                      # 静态检查
 - 📖 完整文档：[`docs/README.md`](docs/README.md)
 - 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
 - 📱 飞书接入（图文）：[`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
-- 🐛 问题反馈：提 GitHub Issue
+- 🐛 问题反馈：私有仓库，记录在 [`docs/issues/`](docs/issues/README.md)，不走 GitHub Issue
 
-欢迎 PR！贡献流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+贡献来自 Yalotein 的开发 worker 与协作者。流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## ⚖️ License
 

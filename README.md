@@ -9,7 +9,7 @@
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [📱 Feishu Guide](docs/feishu_setup_guide.md) · [Docs](docs/README.md) · [报告问题](https://github.com/yalotein/agents_debate/issues)
+[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [📱 Feishu Guide](docs/feishu_setup_guide.md) · [Docs](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [中文文档](README_zh.md)
 
@@ -108,9 +108,9 @@ or your Feishu group.
 ### Three steps
 
 ```bash
-# 1. Clone & install
-git clone https://github.com/yalotein/agents_debate.git
-cd agents_debate
+# 1. Install (this is a private Yalotein repo — the dev worker usually
+#    already has the checkout; clone is for collaborators with access)
+cd /path/to/agents_debate            # or: git clone git@github.com:yalotein/agents_debate.git
 pip install -r requirements.txt
 
 # 2. Verify the debater engine
@@ -246,9 +246,9 @@ ruff check agents_debate/                                      # lint
 - 📖 Full docs: [`docs/README.md`](docs/README.md)
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
 - 📱 Feishu setup (illustrated): [`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
-- 🐛 Issues: open a GitHub issue
+- 🐛 Issues: this is a private repo — record them in [`docs/issues/`](docs/issues/README.md), not GitHub Issues
 
-PRs welcome! See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Contributions come from the Yalotein dev worker and collaborators. Workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## ⚖️ License
 

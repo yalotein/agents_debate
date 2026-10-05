@@ -14,7 +14,7 @@ written reason. Rows the closure verification found only partly landed say so.
 | ID | Finding (file:line) | Reported by | Verdict | Fix size | Status |
 |---|---|---|---|---|---|
 | C-01 | v0.1.0 tag and GitHub release do not exist while CHANGELOG.md:7 says "First tagged release" and docs/release_notes_v0.1.0.md:4 declares `**Tag**: v0.1.0` | PM | CONFIRMED | 1 git command + release | deferred (I-002) — M0.4, Frank; release notes corrected and unblocked by `cd5941a` |
-| C-02 | Repo is private with no release/tarball; README.md:112's first quick-start command (`git clone`) fails for the README's stated audience (stranger, ⭐ ask at :249) | PM, USR | CONFIRMED | visibility decision + docs pass | open — M0.2 visibility decision (Frank); README audience rewrite commissioned if private |
+| C-02 | Repo is private with no release/tarball; README.md:112's first quick-start command (`git clone`) fails for the README's stated audience (stranger, ⭐ ask at :249) | PM, USR | CONFIRMED | visibility decision + docs pass | fixed 2026-10-05 — decision (Frank): repo stays private; the audience is the in-house dev worker ("Yalotein fella") and collaborators. README/README_zh re-addressed (issues → docs/issues/, clone → you-already-have-the-checkout); public flip still gated on I-001 rotations |
 
 ## High
 
