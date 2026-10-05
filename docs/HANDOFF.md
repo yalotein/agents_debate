@@ -3,11 +3,13 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-10-05, post-M6)
+## State (as of 2026-10-05, released)
 
-- **Where the code is:** local `main`, ahead of `origin/main` (`2fa5079`) by
-  the close-review-gaps commits `c720cab`..M6-closure — **not pushed**. All
-  dev-worker milestones M1-M6 of the
+- **Where the code is:** `main` pushed to `origin` (through the M6-closure and
+  plan-close commits); CI green on GitHub (run 37286077965: test/secrets/wheel
+  pass; the audit job's X is the deliberate non-blocking pip-audit). `v0.1.0`
+  is tagged and published as a GitHub release from the corrected notes. All
+  milestones M1-M6 of the
   [close-review-gaps plan](plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md)
   are done: perimeter (3.13 floor, lint scope, deps truth), records truth
   (gateway hostname purged + scanner rule), trust fixes, hardening, v0.2
@@ -25,10 +27,9 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Frank-owned open items (M0):** (1) visibility decision public-vs-private —
   the README still addresses a stranger while the repo is private (register
   C-02); (2) confirm rotation of the Firecrawl key + both Feishu app secrets
-  at the providers (I-001, unverifiable from the tree); (3) push `main`, tag
-  `v0.1.0`, create the GitHub release from the corrected
-  `docs/release_notes_v0.1.0.md` (I-002) — the green CI run lands with that
-  push (last GitHub run is red, 2026-09-26).
+  at the providers (I-001, unverifiable from the tree) — **the repo must stay
+  private until this rotation is done: the old literals live in git history**.
+  Push, tag `v0.1.0` and the GitHub release (I-002) are done.
 - **Next steps after M0:** the deferred board — mypy cleanup + CI job (I-025),
   residual polish verified unfixed at closure (I-027), module splits (I-014,
   re-test the deferral now that a GUI test exists), Docker (I-015), durable

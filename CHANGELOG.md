@@ -11,7 +11,10 @@ Release-level history lives here; dated entries for individual changes live in [
 First release of the multi-agent debate platform. (Corrected 2026-10-05: the
 `v0.1.0` git tag was created after the fact, not on this date. The section
 below describes the tree at the 2026-09-26 hardening merge; two of its claims
-were wrong and are struck through in the corrections that follow.)
+were wrong and are struck through in the corrections that follow. Tag cut
+2026-10-05 on the post-review tree: it also carries the 2026-10-04/05 review
+fixes and the memory-recall + code-verified-citation features originally
+earmarked for v0.2, so the tag is materially richer than this section.)
 
 ### Added
 

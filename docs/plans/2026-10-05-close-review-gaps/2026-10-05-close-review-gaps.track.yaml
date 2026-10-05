@@ -5,7 +5,7 @@ history_file: 2026-10-05-close-review-gaps.track.history.jsonl
 main:
   outcome: CI green on a single decided floor; v0.1.0 tagged and released on a repo whose visibility matches its README; every register row (2C/16H/45M/19L) fixed or deferred with a written issue; the two-debate memory-recall test passes; scan_secrets catches hostname-shaped values
   owner: Frank (M0 decisions and release ops) / dev worker (M1-M6)
-  status: complete for the dev-worker scope (M1-M6) — every register row fixed with a closing commit (65) or deferred with a written issue; the two-debate memory-recall test passes; scanner catches hostname-shaped values; the CI-green-on-main and tag/release/visibility halves are M0 (Frank), still open
+  status: complete — M1-M6 done and pushed to origin/main with CI green; v0.1.0 tagged and released on the corrected tree. Remaining (Frank-owned, outside this plan): repo visibility decision and the I-001 provider-side key rotations (rotation must precede any public flip — literals live in git history)
   next_evidence: 'M6 closure landed: register carries per-row statuses verified against
     the tree (65 fixed, 10 deferred to issues, 4 partial with remainder in I-027, M-A
     plan-deferred, M-31 documented, C-02 awaiting the visibility decision); I-018..I-024
