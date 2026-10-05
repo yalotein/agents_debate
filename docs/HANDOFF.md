@@ -26,12 +26,15 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Secrets: rotation still unconfirmed (I-001, Frank).** The Firecrawl key and
   both Feishu app secrets remain in git history; `scripts/scan_secrets.py`
   guards the working tree (but has no hostname rule — see I-023).
-- **Work queue:** the re-review's
-  [remediation plan](review/2026-10-04-multi-role-repo-review/40-remediation-plan.md)
-  waves 1-4; issues I-018..I-024 in [`docs/issues/README.md`](issues/README.md).
-- **First actions:** Frank — decide public-vs-private, tag `v0.1.0` + release
-  after wave 1, confirm the three rotations. Dev worker — wave 1.3-1.4 (floor
-  decision + `ruff --fix` + CI matrix), then wave 2 trust fixes (I-020).
+- **Work queue:** active plan
+  [`docs/plans/2026-10-05-close-review-gaps/`](plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md)
+  (M0-M6, carries the re-review's waves); issues I-018..I-024 map onto its
+  milestones in [`docs/issues/README.md`](issues/README.md).
+- **First actions:** Frank — record the Python-floor decision (recommendation
+  3.13) and the visibility decision, confirm the three rotations (M0); then
+  tag `v0.1.0` once M1 is green. Dev worker — plan-eng-review gate, then M1
+  (`ruff --fix`, floor alignment, CI matrix, pyproject optional-deps truth),
+  then M3 trust fixes (I-020).
 - **Environment that runs the hermetic tests and the fake-agent harness:** the
   repo `.venv` (Python 3.11.14, suite green in ~3-30s). Note it predates the
   3.13 floor — itself evidence for issue I-018.
@@ -40,6 +43,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-10-05 | Close-review-gaps plan written (M0-M6) from the re-review's register and waves; 2026-09-04 plan closed with its M0 remainder moved here | [plan](plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md) · [changelog](changelogs/2026-10-05-close-review-gaps-plan.md) · [board](plans/README.md) |
 | 2026-10-04 | Multi-role re-review on `main` @ `2fa5079`; no code changed; records updated (issues board truth pass, this handoff refresh) | [review](review/2026-10-04-multi-role-repo-review/README.md) · [changelog](changelogs/2026-10-04-multi-role-repo-review.md) · [issues](issues/README.md) |
 | 2026-09-26 | Harden branch landed on `main` (default branch, full tree); Python 3.13 enablement wave half-landed — CI red since | GitHub push 2026-09-26 · [I-018](issues/README.md) |
 | 2026-09-04 | M1-M6 pushed to `fix/harden-from-review-2026-09-04` rather than `final-version`, to keep clear of rebeccaz4's live README work | [lessons](learning/2026-09-04-check-the-ref-before-you-quote-it.md) · [I-017](issues/README.md) · [board](plans/README.md) |

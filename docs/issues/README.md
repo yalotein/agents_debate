@@ -4,9 +4,13 @@ Open follow-ups with an owner and a source. Close by moving the row to the
 Closed table with the commit that fixed it.
 
 Execution order now lives in the
-[2026-10-04 re-review remediation plan](../review/2026-10-04-multi-role-repo-review/40-remediation-plan.md)
-(waves 1-4); the 2026-09-04 milestone map below is historical.
-Issue-to-milestone map (2026-09-04 plan): I-001, I-002, I-003 = M0; I-005, I-006, I-008 = M1;
+[2026-10-05 close-review-gaps plan](../plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md)
+(M0-M6), which carries the re-review's remediation waves; the waves themselves stay in the
+[2026-10-04 re-review remediation plan](../review/2026-10-04-multi-role-repo-review/40-remediation-plan.md).
+Issue-to-milestone map (2026-10-05 plan): I-001, I-002 = M0; I-018, I-021 = M1;
+I-019, I-023 = M2; I-020 = M3; I-022, I-024 = M4; v0.2 features = M5; closure = M6.
+I-014, I-015, I-016 stay deferred with written reasons.
+Historical issue-to-milestone map (2026-09-04 plan): I-001, I-002, I-003 = M0; I-005, I-006, I-008 = M1;
 I-007 = M2; I-004, I-009 = M3; I-011 = M4; I-015, I-016 = M5 (decided and deferred); I-003, I-012, I-013 = M6; I-014 deferred.
 
 New rows I-018..I-024 come from the

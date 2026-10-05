@@ -1,0 +1,40 @@
+version: 2
+task: Close every gap from the 2026-10-04 re-review (green perimeter, honest claims, hardened runtime, v0.2 wired)
+coordinator: root
+history_file: 2026-10-05-close-review-gaps.track.history.jsonl
+main:
+  outcome: CI green on a single decided floor; v0.1.0 tagged and released on a repo whose visibility matches its README; every register row (2C/16H/45M/19L) fixed or deferred with a written issue; the two-debate memory-recall test passes; scan_secrets catches hostname-shaped values
+  owner: Frank (M0 decisions and release ops) / dev worker (M1-M6)
+  status: active
+  next_evidence: 'M0: Frank records the Python-floor decision (recommendation 3.13) and the
+    visibility decision, confirms the three rotations. Then plan-eng-review gate, then M1:
+    ruff --fix + floor alignment + CI matrix turns main green.'
+dependencies:
+  - M0.4 tag depends on M1 green (and on M2.1 correcting the release notes)
+  - M1 before M3/M4 verification (both verify through CI)
+  - M3 before M5 (features build on the trust fixes)
+  - M6 last
+updated_at: '2026-10-05T00:00:00Z'
+plan:
+- step: 'M0 decisions and release ops: floor (rec 3.13), visibility, rotation confirmation, tag v0.1.0 after M1'
+  owner: Frank
+  status: pending
+- step: 'M1 perimeter: floor alignment everywhere, ruff --fix + black, CI matrix, pyproject optional-deps truth, mypy job decision'
+  owner: dev worker
+  status: pending
+- step: 'M2 records and doc truth: CHANGELOG corrections, memory-prerequisite wording, LONGPOLL/api.md/README_zh/HOW_TO_DEBATE/ENVIRONMENT fixes, hostname placeholder + scanner rule, example-tree fold, I-014 update'
+  owner: dev worker
+  status: pending
+- step: 'M3 trust fixes (TDD): citation flag honesty, mention-context wiring + resources, webhook fail-close + example bind, ingest timeouts, Feishu entrypoint migration, send-failure handling'
+  owner: dev worker
+  status: pending
+- step: 'M4 hardening: fake-claude provider tests, circuit breaker, stop_all_providers + reaper, abort-path export, ordered dedup, sandbox egress, GUI stop-banner + outputs anchoring, print→logging + pydantic + precheck helper'
+  owner: dev worker
+  status: pending
+- step: 'M5 key features v0.2: memory recall end-to-end, code-verified citations, data-derived conclusion + honest consensus label, contract validator, codex fail-fast, user-path polish'
+  owner: dev worker
+  status: pending
+- step: 'M6 closure: register row statuses, issues closed with commits, HANDOFF + slice, learning note, changelog, indexes verified'
+  owner: dev worker + Frank
+  status: pending
+side_tracks: []
