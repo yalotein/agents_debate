@@ -360,6 +360,7 @@ class DebateOrchestrator:
             self.llm_client,
             feishu_chat_id=self.feishu_chat_id,
             feishu_bot_manager=self.feishu_bot_manager,
+            memory_client=self.memory_client,
         )
         workflow.add_node("judge_node", judge)
 

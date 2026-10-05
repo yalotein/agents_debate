@@ -89,6 +89,9 @@ class MemoryClient:
         self.investigation_id: Optional[str] = None
         self._topic: Optional[str] = None
         self._repo = None
+        # Last summary served to an agent; the GUI result page shows it so
+        # users can see what memory recall actually injected.
+        self.last_memory_summary: str = ""
         self.enabled = bool(self.dsn)
 
         if self.enabled:
@@ -411,11 +414,17 @@ class MemoryClient:
 
         return claims[:max_claims]
 
-    def get_debate_memory_summary(self) -> str:
+    def get_debate_memory_summary(self, topic: Optional[str] = None) -> str:
         """Get formatted summary of debate memory for agent context.
 
         Injected into every agent's prompt so they can reference earlier
-        arguments and provenance.
+        arguments and provenance. With ``topic``, the summary is widened to
+        cross-investigation recall: the tenant-wide semantic index spans every
+        investigation, so findings recorded by EARLIER debates reach this one
+        (plan M5.1).
+
+        Args:
+            topic: Debate topic; enables cross-investigation search when given.
 
         Returns:
             Formatted string of relevant claims, or "" when nothing recorded.
@@ -423,26 +432,41 @@ class MemoryClient:
         if not self.enabled or self._repo is None:
             return ""
 
+        parts: List[str] = []
+        idx = 1
         recalled = self.recall_investigation()
-        if recalled.get("error") or not any(
+        if not recalled.get("error") and any(
             recalled.get(k) for k in ("what_matters_now", "decided", "findings")
         ):
-            return ""
+            parts.append("=== Relevant Claims from Discussion ===")
+            for text in recalled.get("what_matters_now") or []:
+                parts.append(f"\n{idx}. {text}")
+                idx += 1
+            for text in recalled.get("decided") or []:
+                parts.append(f"\n{idx}. [Settled] {text}")
+                idx += 1
+            for row in recalled.get("why") or []:
+                if isinstance(row, dict) and row.get("claim"):
+                    src = row.get("source_ref") or "agent argument"
+                    parts.append(f"   - Evidence: {row['claim']} ({src})")
 
-        parts = ["=== Relevant Claims from Discussion ==="]
-        idx = 1
-        for text in recalled.get("what_matters_now") or []:
-            parts.append(f"\n{idx}. {text}")
-            idx += 1
-        for text in recalled.get("decided") or []:
-            parts.append(f"\n{idx}. [Settled] {text}")
-            idx += 1
-        for row in recalled.get("why") or []:
-            if isinstance(row, dict) and row.get("claim"):
-                src = row.get("source_ref") or "agent argument"
-                parts.append(f"   - Evidence: {row['claim']} ({src})")
+        if topic:
+            already = "\n".join(parts)
+            cross: List[str] = []
+            for claim in self.get_relevant_claims(topic):
+                text = (claim.get("claim") or "").strip()
+                if not text or text in already:
+                    continue
+                src = claim.get("source") or "agents_memory"
+                cross.append(f"\n{idx}. [Prior debate] {text} ({src})")
+                idx += 1
+            if cross:
+                parts.append("=== Findings from Earlier Investigations ===")
+                parts.extend(cross)
 
-        return "\n".join(parts)
+        summary = "\n".join(parts)
+        self.last_memory_summary = summary
+        return summary
 
     def close(self):
         """Release the database engine."""

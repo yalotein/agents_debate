@@ -196,6 +196,8 @@ LANGUAGES = {
         "failed_banner": "❌ 辩论失败",
         "summary_label": "📊 总结",
         "conclusion_label": "🎯 结论",
+        "memory_recall_label": "🧠 记忆回溯（agents_memory）",
+        "memory_recall_active": "记忆回溯已启用 — 调查编号 {inv}；下方为注入给智能体的记忆上下文。",
         "export_button": "💾 导出 JSON",
         "export_ok": "已导出到 {path}",
         "debate_error": "辩论出错：{error}",
@@ -315,6 +317,8 @@ LANGUAGES = {
         "failed_banner": "❌ Debate failed",
         "summary_label": "📊 Summary",
         "conclusion_label": "🎯 Conclusion",
+        "memory_recall_label": "🧠 Memory recall (agents_memory)",
+        "memory_recall_active": "Memory recall active — investigation {inv}; the memory-backed context injected into agents is shown below.",
         "export_button": "💾 Export JSON",
         "export_ok": "Exported to {path}",
         "debate_error": "Debate error: {error}",
@@ -571,6 +575,21 @@ def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -
         return False
 
 
+def memory_recall_info(orchestrator) -> Dict[str, Any]:
+    """Snapshot of the memory recall a debate used, for the result page.
+
+    Empty dict when memory was disabled (the result-page expander is hidden).
+    """
+    client = getattr(orchestrator, "memory_client", None)
+    if not (client and getattr(client, "enabled", False)):
+        return {}
+    return {
+        "enabled": True,
+        "investigation_id": getattr(client, "investigation_id", None),
+        "context_used": getattr(client, "last_memory_summary", "") or "",
+    }
+
+
 def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
     """Map a worker-thread exception onto the runner's terminal state.
 
@@ -616,6 +635,7 @@ def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
         "state": final_state,
         "conclusion": conclusion,
         "summary": summary,
+        "memory": memory_recall_info(orchestrator),
     }
     return "finished", result, None
 
@@ -666,6 +686,7 @@ def run_debate_thread(config: DebateConfig):
                 "state": final_state,
                 "conclusion": orchestrator._extract_conclusion(final_state),
                 "summary": orchestrator._create_summary(final_state),
+                "memory": memory_recall_info(orchestrator),
             }
             runner.status = "finished"
         except Exception as e:
@@ -1463,6 +1484,16 @@ def page_result():
 
     with st.expander(t("conclusion_label"), expanded=True):
         st.markdown(result.get("conclusion", ""))
+
+    # Memory recall: shown only when the debate actually used agents_memory
+    memory_info = result.get("memory") or {}
+    if memory_info.get("enabled"):
+        with st.expander(t("memory_recall_label"), expanded=False):
+            st.caption(
+                t("memory_recall_active").format(inv=memory_info.get("investigation_id") or "-")
+            )
+            if memory_info.get("context_used"):
+                st.text(memory_info["context_used"])
 
     # Full transcript for archived debates
     if result.get("messages"):

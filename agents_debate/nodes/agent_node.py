@@ -1,6 +1,6 @@
 """Agent Node - Handle single agent's speech"""
 
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from langgraph.types import Command
 
@@ -8,6 +8,7 @@ from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import (
     DebateStage,
     DebateState,
+    Resource,
     append_messages,
     create_message,
 )
@@ -22,6 +23,21 @@ class InterruptException(Exception):
 #: provider otherwise loops forever: the moderator keeps selecting it and
 #: the transcript fills with "(Speech failed: ...)" (review 2026-10-04 H-04).
 MAX_CONSECUTIVE_FAILURES = 3
+
+
+def citation_for_resource(resource: Resource) -> Optional[Tuple[str, str]]:
+    """Map an extracted Resource onto MemoryClient.record_citation args.
+
+    Returns (citation_source, citation_type) — the memory client only accepts
+    url / document / data / expert — or None for a resource with nothing to
+    cite (no url, doi or title).
+    """
+    citation_source = resource.get("url") or resource.get("doi") or resource.get("title") or ""
+    if not citation_source:
+        return None
+    # ResourceType is a str enum, so the raw value compares directly.
+    citation_type = {"url": "url", "data": "data"}.get(resource.get("type", ""), "document")
+    return citation_source, citation_type
 
 
 def format_interrupt_text(raw: str) -> str:
@@ -136,10 +152,11 @@ def create_agent_node(
         else:
             # AI agent - generate response
             try:
-                # Get memory context if available
+                # Get memory context if available (topic-scoped so the
+                # cross-investigation index can contribute earlier findings)
                 memory_context = None
                 if memory_client and memory_client.enabled:
-                    memory_context = memory_client.get_debate_memory_summary()
+                    memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
                 # Generate response with mention context
                 context_prompt = f"""You were mentioned by {sender_name} who said: "{mention_content}"
@@ -297,10 +314,11 @@ Keep your response focused and relevant."""
                     memory_client,
                 )
 
-            # Get memory context if available
+            # Get memory context if available (topic-scoped so the
+            # cross-investigation index can contribute earlier findings)
             memory_context = None
             if memory_client and memory_client.enabled:
-                memory_context = memory_client.get_debate_memory_summary()
+                memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
             # Generate response (always complete - LLM finishes internally)
             # But the response may be discarded if interrupt arrived during generation
@@ -425,6 +443,28 @@ Keep your response focused and relevant."""
                     )
                 except Exception as mem_err:
                     print(f"[dim]Warning: Failed to store to memory: {mem_err}[/dim]")
+                # Each cited resource becomes a structured citation, so later
+                # debates can trace this claim back to its sources (plan M5.1)
+                for resource in resources:
+                    mapped = citation_for_resource(resource)
+                    if mapped is None:
+                        continue
+                    citation_source, citation_type = mapped
+                    try:
+                        memory_client.record_citation(
+                            claim=response[:500],
+                            agent_name=agent_name,
+                            citation_source=citation_source,
+                            citation_type=citation_type,
+                            citation_details={
+                                "title": resource.get("title", ""),
+                                "doi": resource.get("doi"),
+                                "format_valid": resource.get("format_valid"),
+                                "verified": resource.get("verified"),
+                            },
+                        )
+                    except Exception as mem_err:
+                        print(f"[dim]Warning: Failed to record citation: {mem_err}[/dim]")
 
             # Update agent state
             updated_agents = state["agents"].copy()

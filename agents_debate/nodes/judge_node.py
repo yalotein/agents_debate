@@ -18,11 +18,31 @@ class JudgeNode:
     Send conclusion to Feishu if configured.
     """
 
-    def __init__(self, llm_client: LLMClient, feishu_chat_id: str = None, feishu_bot_manager=None):
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        feishu_chat_id: str = None,
+        feishu_bot_manager=None,
+        memory_client=None,
+    ):
         self.llm_client = llm_client
         self.feishu_chat_id = feishu_chat_id
         self.feishu_bot_manager = feishu_bot_manager
+        self.memory_client = memory_client
         self._current_bot_index = 0  # Round-robin through available bots
+
+    def _close_memory_investigation(self, conclusion: str) -> None:
+        """Persist the conclusion and close the agents_memory investigation.
+
+        Guarded: memory is optional, and a memory outage in the judge must
+        never lose the conclusion itself (plan M5.1).
+        """
+        if not (self.memory_client and getattr(self.memory_client, "enabled", False)):
+            return
+        try:
+            self.memory_client.close_investigation(conclusion)
+        except Exception as e:
+            print_info(f"[Judge] ⚠️ Failed to close memory investigation: {e}")
 
     def _send_to_feishu(self, content: str) -> None:
         """Send judge message to Feishu group
@@ -94,6 +114,8 @@ class JudgeNode:
             # Send to Feishu if configured
             self._send_to_feishu(conclusion)
 
+            self._close_memory_investigation(conclusion)
+
             # Return end
             return Command(update={"messages": state["messages"] + [conclusion_message]}, goto=END)
 
@@ -111,6 +133,8 @@ Reason for debate termination: {state['termination_status'].get('reason', 'Unkno
 Recommendation: Based on the debate content, there are still differences on core issues. Further discussion or compromise solutions are recommended."""
 
             print_conclusion(simple_conclusion, 0.3)
+
+            self._close_memory_investigation(simple_conclusion)
 
             # Add fallback conclusion to state so GUI/history can show it
             from agents_debate.core.state import create_message
