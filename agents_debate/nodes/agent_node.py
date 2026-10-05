@@ -13,6 +13,7 @@ from agents_debate.core.state import (
     create_message,
 )
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
+from agents_debate.utils.speech_compliance import speech_tag_compliance
 
 
 class InterruptException(Exception):
@@ -206,10 +207,15 @@ Keep your response focused and relevant."""
                 response = f"收到 {sender_name} 的艾特，谢谢你的评论！"
 
         print_info(f"[{agent.name}] Creating mention message...")
-        # Create message (carrying the resources the reply extracted)
+        # Create message (carrying the resources the reply extracted).
+        # Mention replies obey the same round+evidence tag contract.
         message = create_message(
             agent_name=agent.name, content=response, state=state, resources=_resources
         )
+        if not is_human_agent:
+            tag_meta = speech_tag_compliance(response, state.get("current_round"))
+            if tag_meta:
+                message["metadata"].update(tag_meta)
 
         # Print message
         print_debate_message(message, state)
@@ -448,10 +454,16 @@ Keep your response focused and relevant."""
             # transcript, memory citations and exports all see one truth
             resources = _verify_resources(resources)
 
-            # Create message with resources
+            # Create message with resources. The round+evidence tag check
+            # (plan M5.4) rides along as metadata — non-compliance shows as
+            # a GUI badge, never blocks the speech.
             message = create_message(
                 agent_name=agent_name, content=response, state=state, resources=resources
             )
+            if not is_human_agent:
+                tag_meta = speech_tag_compliance(response, state.get("current_round"))
+                if tag_meta:
+                    message["metadata"].update(tag_meta)
 
             # Print message
             print_debate_message(message, state)

@@ -819,6 +819,19 @@ def source_badge(resource: Dict[str, Any]) -> tuple:
     return "🔴", "malformed"
 
 
+def tag_badge(msg: Dict[str, Any]) -> str:
+    """Badge text for a speech that broke the round+evidence tag contract.
+
+    The speech prompt asks every reason to end with a
+    "(R<n> | evidence: ...)" tag; the transcript records non-compliance as
+    message metadata and this surfaces it as a visible badge.
+    """
+    meta = msg.get("metadata") or {}
+    if meta.get("tag_compliance") is False:
+        return "⚠️ missing (R<n> | evidence: …) tags"
+    return ""
+
+
 def render_message(msg: Dict[str, Any]) -> None:
     """Render a single debate message as a chat bubble"""
     agent_name = msg.get("agent_name", "Unknown")
@@ -861,6 +874,9 @@ def render_message(msg: Dict[str, Any]) -> None:
         stance_tag = f"`{stance}` " if stance else ""
         with st.chat_message("assistant", avatar=avatar):
             st.markdown(f"**{agent_name}** {stance_tag}`[{time_str}]`")
+            badge = tag_badge(msg)
+            if badge:
+                st.caption(badge)
             st.markdown(content)
             resources = msg.get("resources", [])
             if resources:
@@ -1565,7 +1581,9 @@ def page_result():
                 who = msg.get("agent", msg.get("agent_name", "?"))
                 rnd = msg.get("round", "")
                 round_tag = f" `R{rnd}`" if rnd else ""
-                st.markdown(f"**{who}**{round_tag}: {msg.get('content', '')}")
+                badge = tag_badge(msg)
+                badge_tag = f" {badge}" if badge else ""
+                st.markdown(f"**{who}**{round_tag}{badge_tag}: {msg.get('content', '')}")
 
     if st.button(t("export_button")):
         try:

@@ -71,6 +71,25 @@ streamlit run gui/app.py --server.port 8501
 
 Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause/resume/stop and @mentions map to `MessageGateway` calls.
 
+## Control webhook (co-hosted scope)
+
+The webhook server exposes control routes, guarded by a shared secret:
+set `DEBATE_CONTROL_TOKEN` and send it as the `X-Debate-Token` header
+(the control API returns 503 while the token is unset — it never fails
+open).
+
+| Route | Effect |
+|---|---|
+| `POST /api/control/pause` | pause after the current speech |
+| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` replays into the debate as a capped interrupt |
+| `POST /api/control/stop` | stop the debate |
+| `GET /api/status` | current gateway status |
+
+These routes act on the message gateway **co-hosted in the same process**
+— the one the GUI or CLI run registered. They cannot drive a gateway in
+another process or on another machine; there is no cross-process control
+plane (review 2026-10-04 M-31).
+
 ## Feishu integration API
 
 ```python

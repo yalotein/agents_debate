@@ -122,6 +122,11 @@ streamlit run gui/app.py --server.port 8501
 
 Open **http://localhost:8501** — type a topic, hit 🚀 开始辩论.
 
+**How long it takes:** every speech is a full Claude Code CLI turn —
+roughly 1–5 minutes each — so a typical debate (2–4 agents, 3–5 rounds)
+runs 15–60 minutes. The archive lands in `outputs/` when it finishes; a
+crash mid-debate still exports the transcript so far, tagged `aborted`.
+
 <details>
 <summary><b>Headless / programmatic</b></summary>
 

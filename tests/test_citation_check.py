@@ -175,6 +175,39 @@ def test_cache_hit_does_not_spend_the_cap():
     assert [r["verified"] for r in checked] == [True, True]
 
 
+class SlowOverlappingSession:
+    """Records how many head() calls are in flight at once."""
+
+    def __init__(self, delay=0.15):
+        self.delay = delay
+        self._lock = threading.Lock()
+        self.in_flight = 0
+        self.max_in_flight = 0
+
+    def head(self, url, **kwargs):
+        with self._lock:
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        time.sleep(self.delay)
+        with self._lock:
+            self.in_flight -= 1
+        return FakeResponse(200)
+
+    def get(self, url, **kwargs):
+        return FakeResponse(200)
+
+
+def test_probes_overlap_instead_of_serializing():
+    # "Bounded async" from plan M5.2 means one probe latency per speech, not
+    # the sum: a multi-citation speech must probe concurrently.
+    session = SlowOverlappingSession()
+    checked = CitationChecker(session=session).check_resources(
+        [resource(f"https://example.com/{i}") for i in range(3)]
+    )
+    assert [r["verified"] for r in checked] == [True, True, True]
+    assert session.max_in_flight > 1, "existence probes must overlap, not run one-by-one"
+
+
 # --- URL building ---
 
 

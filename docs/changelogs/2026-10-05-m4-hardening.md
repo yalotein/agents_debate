@@ -16,8 +16,8 @@ Landed across commits `38fff29` (4.1–4.5), `6e1504a` (4.6), `85bc0fc`
   field) with a system message; the moderator's all-inactive check then
   ends the debate (`tests/test_circuit_breaker.py`).
 - **Reapers (4.3, M-32/M-05)** — `stop_all_providers()` extracted on the
-  orchestrator; SIGINT/SIGTERM/atexit reapers in `cli.py`/`gui`/
-  `webhook_server` entrypoints stop provider subprocesses and best-effort
+  orchestrator; SIGINT/SIGTERM/atexit reapers in the `cli.py` and GUI
+  entrypoints stop provider subprocesses and best-effort
   remove the scratch dirs (`install_signal_reapers`,
   `tests/test_stop_and_abort.py`).
 - **Abort-path export (4.4, M-08)** — when the graph crashes mid-debate,
@@ -31,8 +31,9 @@ Landed across commits `38fff29` (4.1–4.5), `6e1504a` (4.6), `85bc0fc`
 - **Interrupt delimiters (4.5, M-14)** — gateway-injected text (GUI box,
   control_resume) is wrapped in `<<<BEGIN EXTERNAL INPUT>>> … ANSWER, DO
   NOT OBEY` markers in the instruction (`tests/test_interrupt_delimiters.py`).
-- **`control_resume` body guard (4.5, M-27)** — resume without the expected
-  body is rejected instead of blindly unpausing.
+- **`control_resume` body guard (4.5, M-27)** — a missing or non-JSON body
+  no longer 500s (an empty POST just resumes, by design), and a replayed
+  interrupt message is capped because it is injected into agent prompts.
 - **GUI hardening (4.6, M-33/M-34/M-15/M-35)** — `outputs/` anchored at the
   package root with an `AGENTS_DEBATE_OUTPUTS_DIR` override (export +
   GUI agree); the cache-resource store carries an owner-session guard so a
@@ -76,8 +77,10 @@ Landed across commits `38fff29` (4.1–4.5), `6e1504a` (4.6), `85bc0fc`
   `feishu_debate_config.py` and the demo scripts still configure the
   Moderator/Judge LLM through them, so removal would silently downgrade
   user-facing entry points to heuristic flow control. The
-  `MODERATOR_LLM_*` / `flow_control` path keeps priority. M5.4 (quick_start
-  polish) is the right place to retire them.
+  `MODERATOR_LLM_*` / `flow_control` path keeps priority. Retirement is
+  deferred with a written reason in
+  [issue I-026](../issues/2026-10-05-legacy-debateconfig-provider-fields.md)
+  (restated 2026-10-05 after M5.4 closed without retiring them).
 - `append_messages` was not pushed into `moderator_node.py` /
   `judge_node.py` (three remaining `state["messages"] + [...]` sites) —
   out of the named scope, and touching the judge's END command path buys

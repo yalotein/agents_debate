@@ -111,6 +111,28 @@ class TestAbortPathExport:
         contents = json.dumps(exported)
         assert "partial speech" in contents
 
+    def test_crash_export_is_tagged_aborted(self, tmp_path, monkeypatch):
+        # A crash-path export must be distinguishable from a completed
+        # debate's archive: filename and metadata both say aborted.
+        orchestrator = self.make_orchestrator(tmp_path, monkeypatch)
+        result = orchestrator.run_debate()
+
+        assert "aborted" in Path(result["export_path"]).name
+        exported = json.loads(Path(result["export_path"]).read_text())
+        assert exported["metadata"]["status"] == "aborted"
+
+    def test_normal_export_is_not_tagged_aborted(self, tmp_path):
+        from agents_debate.utils.export import DebateExporter
+
+        state = create_initial_state(
+            topic="clean debate", agents=[{"name": "A", "stance": "neutral"}], config={}
+        )
+        state["messages"] = [create_message(agent_name="A", content="done speech", state=state)]
+        path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "clean.json"))
+        assert "aborted" not in Path(path).name
+        exported = json.loads(Path(path).read_text())
+        assert exported["metadata"]["status"] == "completed"
+
     def test_providers_stopped_even_after_crash(self, tmp_path, monkeypatch):
         orchestrator = self.make_orchestrator(tmp_path, monkeypatch)
         provider = FakeProvider()

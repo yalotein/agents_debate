@@ -11,12 +11,19 @@ Related: orchestrator.setup() must refuse provider_type="codex" up front
 speech fail per-turn after the debate has started.
 """
 
+import importlib.util
+import json
+from pathlib import Path
+
 import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
+from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.base import AgentResult, validate_agent_result
+from agents_debate.utils.export import DebateExporter
+from agents_debate.utils.speech_compliance import speech_tag_compliance
 
 
 def valid_success(result_text="a real speech") -> AgentResult:
@@ -107,6 +114,98 @@ class TestCallPathDegrades:
         agent = make_agent(ContractBreakingProvider(valid_success("my honest speech")))
         response, _ = agent.generate_response(agent_state())
         assert response == "my honest speech"
+
+
+class TestSpeechTagCompliance:
+    """The other M5.4 contract: the (R{round} | evidence: ...) tag per speech."""
+
+    def test_speech_with_round_and_evidence_tag_passes(self):
+        assert (
+            speech_tag_compliance("Reason one. (R2 | evidence: Zhao 2024, https://x.y/1)", 2) == {}
+        )
+
+    def test_general_observation_tag_passes(self):
+        assert speech_tag_compliance("Reason one. (R3 | general observation)", 3) == {}
+
+    def test_speech_missing_tags_is_flagged(self):
+        meta = speech_tag_compliance("A speech with reasons but no tags at all.", 2)
+        assert meta["tag_compliance"] is False
+        assert "tag" in meta["reason"]
+
+    def test_speech_tagging_the_wrong_round_is_flagged(self):
+        meta = speech_tag_compliance("Reason one. (R1 | general observation)", 2)
+        assert meta["tag_compliance"] is False
+
+    def test_human_style_acknowledgement_without_tags_is_flagged(self):
+        # Mention replies and short acknowledgements obey the same contract.
+        meta = speech_tag_compliance("收到，谢谢你的评论！", 1)
+        assert meta["tag_compliance"] is False
+
+
+class TaglessAgent:
+    """Agent stub whose speeches carry no round+evidence tags."""
+
+    name = "Bot_1"
+    stance = "support"
+    role = "Proponent"
+
+    def __init__(self, speech):
+        self._speech = speech
+
+    def generate_response(self, state, memory_context=None, extra_context=None):
+        return self._speech, []
+
+
+def run_speech(agent):
+    state = create_initial_state(
+        "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
+    )
+    state["current_round"] = 1
+    node = create_agent_node(agent)
+    result = node(state)
+    return [m for m in result.update["messages"] if m["agent_name"] == "Bot_1"][-1]
+
+
+class TestTagComplianceWiring:
+    def test_untagged_speech_lands_with_non_compliance_metadata(self):
+        message = run_speech(TaglessAgent("my untagged opinion, stated plainly"))
+        assert message["content"] == "my untagged opinion, stated plainly"
+        assert message["metadata"]["tag_compliance"] is False
+        assert message["metadata"]["reason"]
+
+    def test_tagged_speech_lands_without_metadata_flag(self):
+        message = run_speech(TaglessAgent("Reason. (R1 | evidence: Zhao 2024, https://x.y/1)"))
+        assert message["metadata"].get("tag_compliance") is not False
+
+    def test_export_carries_the_metadata(self, tmp_path):
+        message = run_speech(TaglessAgent("no tags here"))
+        state = create_initial_state(
+            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
+        )
+        state["messages"] = [message]
+        path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "e.json"))
+        exported = json.loads(Path(path).read_text())
+        assert exported["messages"][0]["metadata"]["tag_compliance"] is False
+
+
+@pytest.fixture(scope="module")
+def gui():
+    app_path = Path(__file__).resolve().parents[1] / "gui" / "app.py"
+    spec = importlib.util.spec_from_file_location("agents_debate_gui_app_tag_test", app_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestGuiTagBadge:
+    def test_non_compliant_speech_gets_a_badge(self, gui):
+        badge = gui.tag_badge({"metadata": {"tag_compliance": False, "reason": "no tag"}})
+        assert badge, "a non-compliant speech must surface a visible badge"
+        assert "tag" in badge.lower()
+
+    def test_compliant_speech_gets_no_badge(self, gui):
+        assert gui.tag_badge({"metadata": {}}) == ""
+        assert gui.tag_badge({}) == ""
 
 
 class TestCodexFailFast:

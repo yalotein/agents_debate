@@ -306,10 +306,15 @@ class DebateOrchestrator:
 
         self.research_storage = create_research_storage(self.memory_client)
 
-        if config.enable_research:
-            print_info("Research reports enabled - agents will research before speaking")
-        else:
-            print_info("Research reports disabled")
+        # The research toggle only changes behavior for legacy LLM agents
+        # (the DebateAgent branch below); on the provider path the CLI's own
+        # tool list decides what gets searched, so announcing it there would
+        # be false (review 2026-10-04 L-16).
+        if not self.use_provider_agent:
+            if config.enable_research:
+                print_info("Research reports enabled - agents will research before speaking")
+            else:
+                print_info("Research reports disabled")
 
         # Create agents
         # Use prebuilt agents if provided, otherwise create from config
@@ -526,14 +531,15 @@ class DebateOrchestrator:
 
             # The graph crashed mid-run, but the checkpointer holds every
             # speech delivered so far. Export that partial transcript
-            # instead of losing it (review 2026-10-04 M-08).
+            # instead of losing it, tagged aborted so it cannot masquerade
+            # as a completed debate's archive (review 2026-10-04 M-08).
             try:
                 snapshot = self.graph.get_state(self.thread_config())
                 partial_state = getattr(snapshot, "values", None)
                 if partial_state and partial_state.get("messages"):
                     from agents_debate.utils.export import DebateExporter
 
-                    export_path = DebateExporter.export_to_json(partial_state)
+                    export_path = DebateExporter.export_to_json(partial_state, aborted=True)
                     print_info(f"Partial debate exported to: {export_path}")
             except Exception as export_err:
                 print_warning(f"Failed to export partial debate: {export_err}")

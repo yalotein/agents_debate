@@ -73,3 +73,53 @@ class TestGuiBrowserLocaleDefault:
         # Bare import context: no script run, so this must return None (or a
         # string), never raise — the default language must stay derivable.
         assert gui._browser_locale() is None or isinstance(gui._browser_locale(), str)
+
+
+class TestResearchReportsPrintGatedToLegacyPath:
+    """M5.4 (L-16): the research-reports print must only fire where it is true.
+
+    `enable_research` changes behavior only for legacy LLM agents; on the
+    provider path the CLI's own tool list decides what gets searched, so
+    announcing "agents will research before speaking" there was a lie.
+    """
+
+    class AvailableProvider:
+        def get_name(self):
+            return "fake"
+
+        def call_agent(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def is_available(self):
+            return True
+
+    def test_provider_path_does_not_announce_research(self, monkeypatch, capsys):
+        from agents_debate.core.config import AgentConfig, DebateConfig
+        from agents_debate.orchestrator import DebateOrchestrator
+
+        monkeypatch.setattr(
+            "agents_debate.orchestrator.create_provider",
+            lambda provider_type, **kwargs: self.AvailableProvider(),
+        )
+        config = DebateConfig(
+            topic="research gating", agents=[AgentConfig(name="A")], enable_research=True
+        )
+        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+        orchestrator.setup(config)
+
+        assert "Research reports enabled" not in capsys.readouterr().out
+
+    def test_legacy_path_still_announces_research(self, monkeypatch, capsys):
+        from agents_debate.core.config import AgentConfig, DebateConfig
+        from agents_debate.orchestrator import DebateOrchestrator
+
+        monkeypatch.setattr(
+            "agents_debate.orchestrator.create_llm_client", lambda **kwargs: object()
+        )
+        config = DebateConfig(
+            topic="research gating", agents=[AgentConfig(name="A")], enable_research=True
+        )
+        orchestrator = DebateOrchestrator(use_provider_agent=False)
+        orchestrator.setup(config)
+
+        assert "Research reports enabled" in capsys.readouterr().out

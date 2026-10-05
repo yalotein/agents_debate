@@ -273,7 +273,7 @@ def create_app(
 
     @app.post("/api/control/pause", dependencies=[Depends(require_control_token)])
     async def control_pause():
-        """Pause the debate"""
+        """Pause the debate (same co-hosted-gateway scope as /api/control/stop)."""
         gateway = get_message_gateway()
         gateway.request_pause()
         return {"status": "pause_requested"}
@@ -303,7 +303,14 @@ def create_app(
 
     @app.post("/api/control/stop", dependencies=[Depends(require_control_token)])
     async def control_stop():
-        """Stop the debate"""
+        """Stop the debate.
+
+        Scope (review 2026-10-04 M-31): every control route acts on the
+        message gateway co-hosted in this process — the one the GUI/CLI
+        run registered. They cannot reach a gateway in another process or
+        on another machine; this server hosts no cross-process control
+        plane.
+        """
         gateway = get_message_gateway()
         gateway.request_stop()
         return {"status": "stop_requested"}

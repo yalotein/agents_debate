@@ -109,7 +109,10 @@ class DebateExporter:
 
     @staticmethod
     def export_to_json(
-        state: DebateState, output_path: Optional[str] = None, pretty: bool = True
+        state: DebateState,
+        output_path: Optional[str] = None,
+        pretty: bool = True,
+        aborted: bool = False,
     ) -> str:
         """Export debate record to JSON
 
@@ -117,6 +120,9 @@ class DebateExporter:
             state: Debate state
             output_path: Output file path (default: anchored outputs/debate_{timestamp}.json)
             pretty: Whether to format JSON (default True)
+            aborted: Mark the export as a crash-path partial (status metadata
+                + ``_aborted`` filename suffix) so it cannot be mistaken for
+                a completed debate's archive
 
         Returns:
             Exported file path
@@ -124,7 +130,8 @@ class DebateExporter:
         # Determine output path
         if output_path is None:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_path = str(get_outputs_dir() / f"debate_{timestamp}.json")
+            suffix = "_aborted" if aborted else ""
+            output_path = str(get_outputs_dir() / f"debate_{timestamp}{suffix}.json")
 
         # Ensure output directory exists
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +147,7 @@ class DebateExporter:
                 "total_messages": len(state["messages"]),
                 "final_stage": state["current_stage"].value,
                 "shuffle_enabled": state["config"].get("shuffle_speakers", False),
+                "status": "aborted" if aborted else "completed",
             },
             "agents": [],
             "messages": [],
@@ -176,6 +184,7 @@ class DebateExporter:
                 "stage": (
                     msg["stage"].value if hasattr(msg["stage"], "value") else str(msg["stage"])
                 ),
+                "metadata": msg.get("metadata", {}),
                 "resources": _format_resources_for_export(msg.get("resources", [])),
             }
             export_data["messages"].append(message_dict)
