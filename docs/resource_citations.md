@@ -7,6 +7,7 @@ The resource citation system enables debate agents to provide explicit, structur
 ## Features
 
 - **Automatic Resource Extraction**: Parses citations from agent responses
+- **Bounded Existence Checks**: Shared per-debate HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 8 requests per debate) set `verified` when the URL resolves; `AGENTS_DEBATE_CITATION_CHECK=0` disables them
 - **DOI Validation**: Validates DOI format (10.xxxx/xxxxx)
 - **URL Validation**: Checks URL format
 - **Structured Export**: Resources are included in JSON exports with full metadata
@@ -66,7 +67,8 @@ See also arXiv:2401.12345 for additional evidence.
     "url": "https://...",         # URL link
     "doi": "10.xxx/xxx",          # DOI (for papers)
     "relevance": "How used",      # Relevance description
-    "verified": true,             # Format validation
+    "verified": false,            # True only when a fetch confirmed existence (HTTP < 400)
+    "format_valid": true,         # The URL/DOI/ID matches its expected shape
     "confidence": 0.8              # Source reliability (0-1)
 }
 ```
@@ -90,6 +92,7 @@ See also arXiv:2401.12345 for additional evidence.
           "year": 2024,
           "url": "https://...",
           "verified": true,
+          "format_valid": true,
           "confidence": 0.8
         }
       ]

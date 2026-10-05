@@ -28,6 +28,7 @@ from agents_debate.core.state import (
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.nodes.judge_node import JudgeNode
 from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.utils import citation_check
 from agents_debate.utils.display import (
     print_debate_summary,
     print_error,
@@ -364,9 +365,31 @@ class DebateOrchestrator:
         )
         workflow.add_node("judge_node", judge)
 
+        # One shared citation checker per debate: its request budget and URL
+        # cache bound the whole debate, not each agent (plan M5.2).
+        if not citation_check.REQUESTS_AVAILABLE:
+            print_warning(
+                "requests not installed — citation existence checks off; resources stay format_valid-only"
+            )
+            citation_checker = None
+        elif citation_check.citation_checking_enabled():
+            citation_checker = citation_check.CitationChecker()
+            print_info(
+                "Citation existence checks on "
+                f"(max {citation_check.DEFAULT_MAX_CHECKS} HEAD probes per debate)"
+            )
+        else:
+            citation_checker = None
+            print_info(
+                f"Citation existence checks off ({citation_check.DISABLE_ENV_VAR} disabled); "
+                "resources stay format_valid-only"
+            )
+
         # Add agent nodes
         for agent_name, agent in self.agents.items():
-            node_func = create_agent_node(agent, self.memory_client, self.message_gateway)
+            node_func = create_agent_node(
+                agent, self.memory_client, self.message_gateway, citation_checker
+            )
             node_name = f"agent_{agent_name}"
             workflow.add_node(node_name, node_func)
             print_info(f"Added node: {node_name}")

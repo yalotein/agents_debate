@@ -770,6 +770,20 @@ def sync_debate_messages() -> bool:
     return just_finished
 
 
+def source_badge(resource: Dict[str, Any]) -> tuple:
+    """(badge, label) for one cited resource.
+
+    Green means an HTTP fetch confirmed the link exists; amber means only
+    the regex shape was checked; red means even the shape is wrong. The
+    distinction keeps the Sources panel honest about what was verified.
+    """
+    if resource.get("verified"):
+        return "🟢", "existence-verified"
+    if resource.get("format_valid"):
+        return "🟡", "format-checked only"
+    return "🔴", "malformed"
+
+
 def render_message(msg: Dict[str, Any]) -> None:
     """Render a single debate message as a chat bubble"""
     agent_name = msg.get("agent_name", "Unknown")
@@ -815,12 +829,14 @@ def render_message(msg: Dict[str, Any]) -> None:
             st.markdown(content)
             resources = msg.get("resources", [])
             if resources:
+                verified_count = sum(1 for r in resources if r.get("verified"))
                 with st.expander(
-                    f"📚 Sources ({len(resources)}) — format-checked, not existence-verified"
+                    f"📚 Sources ({len(resources)}) — 🟢 existence-verified: {verified_count} ·"
+                    " 🟡 format-checked only · 🔴 malformed"
                 ):
                     for res in resources:
-                        mark = "✓" if res.get("format_valid") else "✗"
-                        st.caption(f"- {mark} {res.get('title', 'Untitled')}")
+                        badge, label = source_badge(res)
+                        st.caption(f"- {badge} {res.get('title', 'Untitled')} ({label})")
 
 
 # ===========================================================================

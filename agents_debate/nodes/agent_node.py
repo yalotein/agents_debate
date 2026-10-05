@@ -97,7 +97,10 @@ def precheck_speech(agent_name: str, message_gateway: Optional[Any]) -> Optional
 
 
 def create_agent_node(
-    agent: Any, memory_client: Optional[Any] = None, message_gateway: Optional[Any] = None
+    agent: Any,
+    memory_client: Optional[Any] = None,
+    message_gateway: Optional[Any] = None,
+    citation_checker: Optional[Any] = None,
 ) -> Callable:
     """Create agent node
 
@@ -105,6 +108,7 @@ def create_agent_node(
         agent: Debate agent instance (DebateAgent or HumanAgent)
         memory_client: agents_memory client (optional)
         message_gateway: Message gateway for human-in-the-loop (optional)
+        citation_checker: shared CitationChecker for existence checks (optional)
 
     Returns:
         Function usable as LangGraph node
@@ -112,6 +116,21 @@ def create_agent_node(
 
     # Detect if human agent
     is_human_agent = isinstance(agent, HumanAgent)
+
+    def _verify_resources(resources):
+        """Existence-check resources before they land in the transcript.
+
+        The checker is shared per debate, so its request budget bounds the
+        whole debate; any failure here leaves verified=False — a link check
+        must never block or break a speech.
+        """
+        if citation_checker is None or not resources:
+            return resources
+        try:
+            return citation_checker.check_resources(resources)
+        except Exception as e:
+            print_warning(f"Citation existence check failed (verified stays False): {e}")
+            return resources
 
     # Helper function to handle pending @mention messages
     def _handle_pending_mention(
@@ -177,6 +196,7 @@ Keep your response focused and relevant."""
                     response, _resources = result
                 else:
                     response, _resources = result, []
+                _resources = _verify_resources(_resources)
                 print_info(f"[{agent.name}] Generated mention response: {len(response)} chars")
             except Exception as e:
                 print_warning(f"Failed to generate response to mention: {e}")
@@ -424,6 +444,10 @@ Keep your response focused and relevant."""
                             )
 
             # No interrupt - process this agent's response normally
+            # Existence-check citations before the message lands, so the
+            # transcript, memory citations and exports all see one truth
+            resources = _verify_resources(resources)
+
             # Create message with resources
             message = create_message(
                 agent_name=agent_name, content=response, state=state, resources=resources

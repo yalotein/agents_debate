@@ -406,7 +406,7 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 title="Paper with DOI",
                 url=f"https://doi.org/{doi}",
                 doi=doi,
-                verified=False,  # nothing fetches yet; existence is unclaimed
+                verified=False,  # extraction claims no existence; the M5.2 checker may set it later
                 format_valid=validate_doi(doi),
                 confidence=0.8,
             )
