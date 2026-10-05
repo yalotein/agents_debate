@@ -18,16 +18,20 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
 dependencies = [
-    "langchain-core>=0.3.52",
+    # langchain-anthropic 0.3.11 requires langchain-core>=0.3.52, and 0.4
+    # changes APIs this code does not use; cap it. The code imports only
+    # langgraph, not langchain-core.
+    "langchain-core>=0.3.52,<0.4",
     "langchain-openai>=0.3.11",
     "langchain-anthropic>=0.3.11",
-    "langgraph>=0.3.21",
+    # 1.x changes graph APIs this code has not been adapted to; stay on the
+    # tested 0.3 line.
+    "langgraph>=0.3.21,<1.0",
     "pydantic>=2.11.1",
     "typing_extensions>=4.12",
     "python-dotenv>=1.1.0",
@@ -36,11 +40,24 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+server = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "requests>=2.32.3",
+]
+gui = [
+    "streamlit>=1.40",
+]
+memory = [
+    # 2.9.9 has no Python 3.13 wheel; keep the floor at the first 3.13-ready pin.
+    "psycopg2-binary>=2.9.11",
+]
 dev = [
     "pytest>=8.3.5",
     "pytest-asyncio>=0.25.2",
     "mypy>=1.14.1",
     "black>=25.1.0",
+    "ruff>=0.16",
 ]
 
 [project.scripts]
@@ -54,12 +71,22 @@ Issues = "https://github.com/yalotein/agents_debate/issues"
 [tool.setuptools.packages.find]
 include = ["agents_debate*"]
 
+# The enforced lint contract. ruff 0.16 expanded its default rule set beyond
+# this repo's original E4/E7/E9/F; pin the scope here so tool upgrades cannot
+# silently widen it. Adopting the wider set (418 findings, mostly pyupgrade)
+# is deliberate future work, not a CI regression.
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
 [tool.black]
 line-length = 100
-target-version = ['py311', 'py312']
+target-version = ['py313']
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.13"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

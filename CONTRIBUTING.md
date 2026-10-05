@@ -7,7 +7,7 @@ the rules in [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md).
 ## Development setup
 
 ```bash
-# Python 3.11+. Editable install with dev extras (tests, lint).
+# Python 3.13+. Editable install with dev extras (tests, lint).
 pip install -e ".[dev]"
 
 # Or using requirements.txt

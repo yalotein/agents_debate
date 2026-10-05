@@ -6,22 +6,26 @@ main:
   outcome: CI green on a single decided floor; v0.1.0 tagged and released on a repo whose visibility matches its README; every register row (2C/16H/45M/19L) fixed or deferred with a written issue; the two-debate memory-recall test passes; scan_secrets catches hostname-shaped values
   owner: Frank (M0 decisions and release ops) / dev worker (M1-M6)
   status: active
-  next_evidence: 'M0: Frank records the Python-floor decision (recommendation 3.13) and the
-    visibility decision, confirms the three rotations. Then plan-eng-review gate, then M1:
-    ruff --fix + floor alignment + CI matrix turns main green.'
+  next_evidence: 'M1 done in worktree (commit pending push): floor=3.13 aligned across
+    pyproject/README/README_zh/CONTRIBUTING/Dockerfile/installation/ci.yml; suite 62/1 on
+    Python 3.13.15; ruff+black green via [tool.ruff.lint] scope and pinned CI tools; extras
+    proven by a fresh-venv wheel[server] import incl. FASTAPI_AVAILABLE; langgraph capped
+    <1.0; webhook_server degrades cleanly without fastapi (NameError fixed). Eng-review
+    APPROVE-WITH-CHANGES applied to the plan. Remaining before M0.4 tag: push, CI green on
+    GitHub, M2 release-notes corrections. mypy clean-up filed as I-025 (120 errors).'
 dependencies:
   - M0.4 tag depends on M1 green (and on M2.1 correcting the release notes)
   - M1 before M3/M4 verification (both verify through CI)
   - M3 before M5 (features build on the trust fixes)
   - M6 last
-updated_at: '2026-10-05T00:00:00Z'
+updated_at: '2026-10-05T12:00:00Z'
 plan:
-- step: 'M0 decisions and release ops: floor (rec 3.13), visibility, rotation confirmation, tag v0.1.0 after M1'
+- step: 'M0 decisions and release ops: floor decided 3.13 (per plan recommendation, Frank can flip before tag); visibility + rotations still open; tag after M1-M2 land'
   owner: Frank
-  status: pending
-- step: 'M1 perimeter: floor alignment everywhere, ruff --fix + black, CI matrix, pyproject optional-deps truth, mypy job decision'
+  status: in_progress
+- step: 'M1 perimeter: floor=3.13 aligned in 7 files; lint scope pinned via [tool.ruff.lint] + pinned CI tools; extras split + thin requirements.txt; wheel[server] import proven; mypy deferred to I-025'
   owner: dev worker
-  status: pending
+  status: completed
 - step: 'M2 records and doc truth: CHANGELOG corrections, memory-prerequisite wording, LONGPOLL/api.md/README_zh/HOW_TO_DEBATE/ENVIRONMENT fixes, hostname placeholder + scanner rule, example-tree fold, I-014 update'
   owner: dev worker
   status: pending

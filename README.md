@@ -5,7 +5,7 @@
 **Watch multiple AI agents argue, rebut, and converge — with you in the room.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
@@ -102,7 +102,7 @@ or your Feishu group.
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) installed and logged in (drives the debaters; no LLM API keys needed)
 
 ### Three steps

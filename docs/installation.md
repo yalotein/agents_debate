@@ -78,5 +78,5 @@ Create Feishu apps (one per debate bot), then set `FEISHU_APP_ID_1` … `FEISHU_
 
 ## Environment notes
 
-- The historical conda environment (`agents_debate`) and package pins are described in [ENVIRONMENT.md](../ENVIRONMENT.md). Any Python 3.11+ environment with `requirements.txt` installed works.
+- The historical conda environment (`agents_debate`) and package pins are described in [ENVIRONMENT.md](../ENVIRONMENT.md). Any Python 3.13 environment with `requirements.txt` installed works.
 - `HOW_TO_DEBATE.md` in `examples/` walks through CLI usage interactively.

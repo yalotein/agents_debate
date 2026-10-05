@@ -14,14 +14,18 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           cache: pip
 
+      # requirements.txt installs the package editable with the server, gui,
+      # memory and dev extras; pyproject.toml is the single dependency source.
+      # Lint tools are pinned: an unpinned ruff upgrade once widened the
+      # default rule set from E4/E7/E9/F to 418 findings and broke main.
       - name: Install
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install ruff black
+          pip install ruff==0.16.10 black==25.1.0
 
       # The suite must pass without the Claude CLI: a debater backend is not a
       # test dependency, and the tests drive the graph with fakes.
@@ -40,23 +44,27 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       # A built wheel once shipped five top-level modules and could not be
-      # imported. Build it, install it somewhere else, and import the
-      # subpackages.
+      # imported, and the dependency list once omitted fastapi so an installed
+      # wheel silently disabled the webhook server. Build it, install it
+      # somewhere else with the server extra, and import the proof.
       - name: Build and import the wheel
         run: |
           python -m pip install --upgrade pip build
           python -m build --wheel
           python -m venv /tmp/venv
-          /tmp/venv/bin/pip install dist/*.whl
+          WHEEL=$(ls dist/*.whl)
+          /tmp/venv/bin/pip install "$WHEEL[server]"
           cd /tmp
           /tmp/venv/bin/python -c "
           import agents_debate
           import agents_debate.core.config
           import agents_debate.nodes.moderator_node
           import agents_debate.providers.claude_code_provider
+          from agents_debate.server import webhook_server
+          assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'
           from agents_debate import DebateConfig, TerminationConfig, FlowControlConfig, MemoryConfig
           print('wheel imports cleanly:', agents_debate.__version__)
           "

@@ -1,37 +1,6 @@
-# Core dependencies
-# langchain-anthropic 0.3.11 requires langchain-core>=0.3.52, so pinning
-# langchain-core==0.3.49 makes the requirement set unsatisfiable. Allow the
-# compatible 0.3.5x line (the code imports only langgraph, not langchain-core).
-langchain-core>=0.3.52,<0.4
-langchain-openai==0.3.11
-langchain-anthropic==0.3.11
-langgraph==0.3.21
-pydantic==2.11.1
-typing_extensions>=4.12
-python-dotenv==1.1.0
-
-# UI and output
-rich==14.0.0
-streamlit>=1.40
-
-# HTTP client
-httpx==0.28.1
-requests==2.32.3
-
-# Database (for memory). 2.9.9 has no Python 3.13 wheel and fails to compile.
-psycopg2-binary==2.9.11
-
-# Feishu integration
-fastapi==0.115.0
-uvicorn==0.34.0
-cryptography==44.0.2
-
-# Testing
-pytest==8.3.5
-pytest-asyncio==0.25.2
-
-# Type checking
-mypy==1.14.1
-
-# Code formatting
-black==25.1.0
+# Single source of truth for dependencies is pyproject.toml. This file is the
+# README quick-start path: the package editable, plus every optional
+# integration (Feishu webhook server, web GUI, memory) and the dev tools.
+# Version floors and the langchain-core <0.4 / langgraph <1.0 caps live in
+# pyproject.toml.
+-e .[server,gui,memory,dev]

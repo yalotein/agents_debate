@@ -5,7 +5,7 @@
 **看多个 AI 智能体就你的议题交锋、互驳、达成共识——而你全程在场。**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
@@ -99,7 +99,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 
 ### 前置要求
 
-- Python 3.11+
+- Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) 已安装并登录（辩手由它驱动，无需任何 LLM API Key）
 
 ### 三步启动

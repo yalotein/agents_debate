@@ -39,9 +39,8 @@ outputs
 *.log
 .env.local
 
-# Documentation (not needed in container)
+# Documentation (not needed in container; README.md IS copied for the build)
 docs/*.md
-README.md
 LICENSE
 CONTRIBUTING.md
 

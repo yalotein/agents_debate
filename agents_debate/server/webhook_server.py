@@ -8,10 +8,11 @@ from datetime import datetime
 from hmac import compare_digest
 from typing import Any, Dict, Optional
 
+from pydantic import BaseModel
+
 try:
     import uvicorn
     from fastapi import Depends, FastAPI, Header, HTTPException, Request
-    from pydantic import BaseModel
 
     FASTAPI_AVAILABLE = True
 except ImportError:

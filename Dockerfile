@@ -3,11 +3,10 @@
 # Debaters are Claude Code CLI sessions and the CLI is not installed here, so
 # the GUI's Start button stays disabled inside the container. Use the pip path
 # in the README. Making this image real needs Node plus
-# @anthropic-ai/claude-code, a mounted credential volume, a healthcheck that
-# does not shell out to curl (absent from the slim base), and the FEISHU_*_1..4
+# @anthropic-ai/claude-code, a mounted credential volume, and the FEISHU_*_1..4
 # variable names in docker-compose.yml. Tracked in docs/issues/.
 
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 LABEL maintainer="Agent Debate Team" \
       version="0.1.0" \
@@ -23,20 +22,12 @@ RUN apt-get update && \
         g++ \
         && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements first for caching
-COPY requirements.txt .
-
-# Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Install Streamlit separately (not in requirements.txt)
-RUN pip install --no-cache-dir streamlit
-
-# Copy application files
+# Copy application files, then install the package with the gui extra
+# (streamlit included; pyproject.toml is the single dependency source)
 COPY agents_debate/ ./agents_debate/
 COPY gui/ ./gui/
-COPY pyproject.toml .
-COPY README.md .
+COPY pyproject.toml README.md ./
+RUN pip install --no-cache-dir ".[gui]"
 
 # Create output directory
 RUN mkdir -p /app/outputs
@@ -52,9 +43,9 @@ USER appuser
 # Expose Streamlit default port
 EXPOSE 8501
 
-# Health check
+# Health check: python only; the slim base does not ship curl
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
 
 # Run Streamlit app
 ENTRYPOINT ["streamlit", "run"]

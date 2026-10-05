@@ -63,9 +63,9 @@ Issues: I-018, I-021. Register: H-01, H-02, H-03 (+ L-03, L-04, M-05 decision).
 
 | Step | Change |
 |---|---|
-| 1.1 | Align the floor everywhere per 0.1: pyproject (`requires-python`, classifiers, mypy `python_version`, black targets), README badge + prereq, CONTRIBUTING, Dockerfile base, `docs/installation.md:81`, ci.yml matrix (run both 3.11 and 3.13 while 3.11 stays supported, else 3.13 only) |
-| 1.2 | `ruff check --fix agents_debate/` (301 of 418 auto-fixable) + black; make `ruff check agents_debate/ && black --check` pass locally |
-| 1.3 | Complete dependency truth: move fastapi/uvicorn/streamlit/requests/cryptography/psycopg2-binary into pyproject as `[project.optional-dependencies]` (`server`, `gui`, `memory`) with the core set kept honest; make requirements.txt a derived lock referencing the same floors (or `-e .[gui,server,memory,dev]`); the wheel import smoke test in CI must fail if `FASTAPI_AVAILABLE` is False when the `server` extra is installed |
+| 1.1 | Align the floor everywhere per 0.1: pyproject (`requires-python`, classifiers, mypy `python_version`, black targets), README badge + prereq, CONTRIBUTING, Dockerfile base, `docs/installation.md:81`; ci.yml matrix is 3.13-only (a 3.11 job is incoherent with a `requires-python >= 3.13` wheel) |
+| 1.2 | Lint scope is config, not churn: add `[tool.ruff.lint] select = ["E4","E7","E9","F"]` (ruff 0.16 widened defaults to 418 findings, mostly pyupgrade — adopting the wider set is deliberate future work), pin `ruff`/`black` versions in CI and `ruff>=0.16` in dev extras so local and CI agree; `black --check` stays green |
+| 1.3 | Complete dependency truth: `server`/`gui`/`memory` extras in pyproject (fastapi, uvicorn, requests / streamlit / psycopg2-binary; `cryptography` is imported nowhere — dropped), requirements.txt becomes `-e .[server,gui,memory,dev]` (verified in a fresh venv); the CI wheel job installs `dist/*.whl[server]` and asserts `webhook_server.FASTAPI_AVAILABLE` |
 | 1.4 | Add the mypy job (or delete mypy from dev extras — decided in eng-review) |
 
 Acceptance: `gh run list` shows green on `main` for a commit containing these
@@ -79,11 +79,12 @@ Issues: I-019, I-023. Register: H-13, H-16, M-16, M-36, M-37, M-20, M-29, L-05, 
 
 | Step | Change |
 |---|---|
-| 2.1 | CHANGELOG.md: correct line 22 (Docker not shipped) and line 32 (recall not available via API/CLI); add a `### Changed` note that v0.1.0 is tagged after the fact |
-| 2.2 | README.md:94,174: state the agents_memory prerequisite honestly ("requires the sibling agents_memory package and `AGENTS_MEMORY_DSN`"); warn visibly in `utils/memory.py` when the DSN is set but the package is missing |
-| 2.3 | LONGPOLL_STATUS.md:17,19,43 point at real files; delete or fix `docs/api.md:60` argv claim; README_zh.md adds the missing `## 🎁 What you get` header; ENVIRONMENT.md drops the personal version note; HOW_TO_DEBATE.md rewritten around provider agents |
-| 2.4 | Replace the private gateway hostname with a placeholder in `.env.example:17` and `utils/llm.py:212`; add a hostname/URL allowlist rule to `scripts/scan_secrets.py` with a self-test fixture |
-| 2.5 | Fold `agents_debate/examples/` into root `examples/`; update I-014 to name all five over-500-line files (records only) |
+| 2.1 | CHANGELOG.md: correct line 22 (Docker not shipped) and line 32 (recall not available via API/CLI); same for `docs/release_notes_v0.1.0.md` (recall claim at :13, "or Docker" at :15); add a `### Changed` note that v0.1.0 is tagged after the fact; make the root CHANGELOG and `docs/changelogs/` one story (pointer or merged, M-04) |
+| 2.2 | Fold `agents_debate/examples/` into root `examples/` first, so the path fixes below point at files that exist; rename the 15+ live-API `test_*.py` probes to `check_*`/`demo_*` (L-15) |
+| 2.3 | LONGPOLL_STATUS.md:17,19,43 point at real files (post-2.2); delete or fix `docs/api.md:60` argv claim; README_zh.md adds the missing `## 🎁 What you get` header; ENVIRONMENT.md drops the personal version note; HOW_TO_DEBATE.md rewritten around provider agents |
+| 2.4 | Replace the private gateway hostname with a placeholder in `.env.example:17` and `utils/llm.py:212`; add a hostname/URL allowlist rule to `scripts/scan_secrets.py` with a self-test fixture; add a `pip-audit` step to CI (L-09) |
+| 2.5 | README.md:94,174: state the agents_memory prerequisite honestly ("requires the sibling agents_memory package and `AGENTS_MEMORY_DSN`"); warn visibly in `utils/memory.py` when the DSN is set but the package is missing; record the M-05 decision in the README Deployment section: the GUI runs from a source checkout (`gui/` is not in the wheel), the wheel ships engine + server |
+| 2.6 | Update I-014 to name all five over-500-line files (records only) |
 
 Acceptance: `python3 scripts/scan_secrets.py` green AND its new fixture
 (a hostname-shaped value) is caught in the self-test; doc link check over
@@ -96,10 +97,10 @@ Issues: I-020, half of I-024. Register: H-04 (honesty half), H-05, M-38, H-06, H
 
 | Step | Failing test first, then the change |
 |---|---|
-| 3.1 | Test: `extract_resources_from_text` fixtures return `verified=False, format_valid=True` for bare regex matches. Then rename the semantics in `state.py` (:409, :423, :437), update `export.py:35` and the GUI Sources expander; README:61,218 reworded to "format-checked" (the fetch check is M5) |
+| 3.1 | Test: `extract_resources_from_text` fixtures return `verified=False, format_valid=True` for bare regex matches. Then rename the semantics in `state.py` (:409, :423, :437), update `export.py:35` and the GUI Sources expander; align the prompt contract with the parser (M-07): drop the structured References block the parser ignores (or parse it — decided in review of the diff) and fix the `feishu_provider_agent.py:209` unclosed-bold typo; README:61,218 reworded to "format-checked" (the fetch check is M5) |
 | 3.2 | Test: a fake agent in the @mention branch receives the mention text and its reply message carries `resources`. Then add `extra_context` to `generate_response` (provider_agent, feishu_provider_agent), pass `context_prompt` from `agent_node.py:92`, pass `resources=_resources` at `:109` |
-| 3.3 | Test: a token-less bot's webhook returns 503 off-loopback; url_verification still passes. Then flip the guard at `webhook_server.py:135-137`, change `examples/feishu_debate.py:221` to `os.getenv("WEBHOOK_HOST", "127.0.0.1")`, update the pinned test's intent |
-| 3.4 | Test: a fake transport with a hanging socket times out and the poll loop logs a consecutive-failure count. Then `timeout=(5, 30)` on `feishu_provider.py:72`, `feishu_longpoll_client.py:72,118`; `timeout=30, max_retries=1` on the flow-LLM clients in `utils/llm.py` |
+| 3.3 | Test: a token-less bot's webhook returns 503 off-loopback; url_verification still passes; a realistic event fixture lands in the gateway (L-14). Then flip the guard at `webhook_server.py:135-137`, change `examples/feishu_debate.py:221` to `os.getenv("WEBHOOK_HOST", "127.0.0.1")`, update the pinned test's intent |
+| 3.4 | Test: a fake transport with a hanging socket times out and the poll loop logs a consecutive-failure count — under a watchdog (thread-join timeout or pytest-timeout) so the pre-fix run fails fast instead of hanging, and with an injectable short timeout so the test is quick. Then `timeout=(5, 30)` on `feishu_provider.py:72`, `feishu_longpoll_client.py:72,118`; `timeout=30, max_retries=1` on the flow-LLM clients in `utils/llm.py` |
 | 3.5 | Test: `examples/feishu_debate.py` constructs provider agents (no minimax default). Then migrate it to `create_feishu_provider_agent`; gate `FeishuDebateAgent` docstring as legacy |
 | 3.6 | Test: a send failure after retries marks the message unsent (or raises). Then fix `feishu_agent.py:261` / `feishu_provider_agent.py:177` and extend `send_message`'s retry to non-RequestException error bodies |
 
@@ -115,11 +116,12 @@ Issues: I-022, rest of I-024. Register: H-14, H-15, M-30, M-32, M-11, M-06, M-08
 |---|---|
 | 4.1 | Fake-claude provider test (script on PATH via monkeypatch): stop() killpg kills the tree, timeout fires, stream-json parses. Port the Popen pattern into `call_agent_streaming` (or delete it if eng-review agrees it is dead) |
 | 4.2 | Circuit breaker: 3 consecutive failures → `is_active=False` + warning (`agent_node.py`, one state field); the moderator's all-inactive exit ends the debate |
-| 4.3 | `DebateOrchestrator.stop_all_providers()` extracted from the GUI loop; SIGTERM/SIGINT + atexit reaper in `gui/app.py` and `cli.py`; best-effort scratch-dir cleanup in the same helper |
+| 4.3 | `DebateOrchestrator.stop_all_providers()` extracted from the GUI loop; SIGTERM/SIGINT + atexit reaper in `gui/app.py` and `cli.py`; best-effort scratch-dir cleanup in the same helper; note in `/api/control/stop` docs that control routes act on a co-hosted gateway (M-31) |
 | 4.4 | Abort-path export: `run_debate`'s except branch best-effort `get_state` + export tagged `aborted` (`orchestrator.py:400-406`) |
 | 4.5 | Ordered dedup (`feishu_longpoll_client.py:193-194`); sandbox egress deny (`Read`, `WebFetch`, `Skill` added to `DEFAULT_DISALLOWED_TOOLS`) + BEGIN/END EXTERNAL INPUT delimiters around gateway-injected text; `control_resume` body guard |
-| 4.6 | GUI: stop-KILL synthesizes finished-on-stop (worker except checks `check_stop()`); anchor `outputs/` at a package-rooted or `AGENTS_DEBATE_OUTPUTS_DIR` path in `export.py:109` + `gui/app.py:1206` |
+| 4.6 | GUI: stop-KILL synthesizes finished-on-stop (worker except checks `check_stop()`); owner-session guard on the cache_resource store so a second browser does not silently drive another user's debate (M-15); anchor `outputs/` at a package-rooted or `AGENTS_DEBATE_OUTPUTS_DIR` path in `export.py:109` + `gui/app.py:1206` |
 | 4.7 | Mechanical commits: print→logging in `feishu_longpoll_client.py`, `commands.py`, `cli.py` + basicConfig; PII debug prints behind `DEBATE_DEBUG=1`; pydantic `model_config = ConfigDict(...)` in `core/persona.py:51`, `core/config.py:193`; FeishuProviderAgent ghost-mode raise + shared `precheck_speech(agent, roster)` helper replacing both copies; ruff/black extended to `tests/` |
+| 4.8 | State and dead-code hygiene (M-01, M-02, M-03, L-01): delete TerminationNode and its export, fix the architecture.md topology section to the Command-routed graph; drop the legacy `ai_provider`/`model`/`api_key` fields from DebateConfig (grep first for readers); add a message reducer or shared append helper and drop the unread `human_interrupt_requested`/`_message` fields; fix `create_initial_state`'s `insert(0)` supporter-order reversal with a test |
 
 Acceptance: `pytest tests/` green with the fake-claude file; a
 `kill -TERM` during a fake debate leaves no `claude` process after 5s;
@@ -139,13 +141,17 @@ Register: M-C, M-24, H-04 (real fix), M-23, M-B, M-25, M-26, L-16, M-19, M-21, M
 
 ### M6 · Closure (dev worker + Frank)
 
-Update the register with per-row closure status (fixed commit / deferred issue
-/ refuted-n.a.); close I-018..I-024 rows with commits; update I-014/I-015/I-016
-deferral notes if scope shifted; HANDOFF State block + slice; learning note
-for whatever cost time; `docs/changelogs/` entry; verify both nearest indexes
-(`docs/README.md`, `docs/review/README.md`) link the closure; Frank re-runs
-the release gate sentence: stranger clones the tagged commit, installs on the
-documented floor, CI is green on that exact path.
+Triage any register row still without a home into a deferral issue with a
+written reason (eng-review flagged M-01..M-04, M-07, M-15, M-17, M-31, L-01,
+L-09 as under-covered — all now folded into steps above; re-check the full
+Medium/Low list against steps at closure). Update the register with per-row
+closure status (fixed commit / deferred issue / refuted-n.a.); close
+I-018..I-024 rows with commits; update I-014/I-015/I-016 deferral notes if
+scope shifted; HANDOFF State block + slice; learning note for whatever cost
+time; `docs/changelogs/` entry; verify both nearest indexes (`docs/README.md`,
+`docs/review/README.md`) link the closure; Frank re-runs the release gate
+sentence: stranger clones the tagged commit, installs on the documented
+floor, CI is green on that exact path.
 
 ## Out of scope (unchanged from the review)
 
