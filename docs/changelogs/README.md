@@ -5,8 +5,15 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-10-05 | [M6 closure](2026-10-05-m6-closure.md) | docs, plan |
 | 2026-10-05 | [M4/M5 review fixes](2026-10-05-m4-m5-review-fixes.md) | fix, test, docs |
 | 2026-10-05 | [M5 key features](2026-10-05-m5-features.md) | feature, test, docs |
+| 2026-10-05 | [M4 hardening](2026-10-05-m4-hardening.md) | fix, test, docs |
+| 2026-10-05 | [M3 trust fixes](2026-10-05-m3-trust-fixes.md) | fix, test |
+| 2026-10-05 | [M2 records and doc truth](2026-10-05-m2-records-truth.md) | fix, docs, ci |
+| 2026-10-05 | [M1 perimeter](2026-10-05-m1-perimeter.md) | fix, ci, docs |
+| 2026-10-05 | [Close-review-gaps plan written](2026-10-05-close-review-gaps-plan.md) | docs, plan |
+| 2026-10-04 | [Multi-role re-review](2026-10-04-multi-role-repo-review.md) | docs, review |
 | 2026-09-26 | [Install guide requires Python 3.13](2026-09-26-install-python-313.md) | docs |
 | 2026-09-26 | [psycopg2 on Python 3.13](2026-09-26-psycopg2-python-313.md) | fix |
 | 2026-09-26 | [Docs indexes for app folders](2026-09-26-docs-folder-indexes.md) | docs |

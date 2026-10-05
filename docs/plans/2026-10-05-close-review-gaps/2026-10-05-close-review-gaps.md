@@ -1,7 +1,7 @@
 # Close the 2026-10-04 review gaps: green perimeter, honest claims, v0.2 wired
 
 Date: 2026-10-05
-Status: active — awaiting M0 decisions and the plan eng-review gate
+Status: complete for the dev-worker scope — M1-M6 landed 2026-10-05 (register: 65 rows fixed with commits, the rest deferred with written reasons in `docs/issues/`); the M0 release operations (visibility decision, rotations, push + `v0.1.0` tag + GitHub release) remain Frank-owned
 Source: [2026-10-04 multi-role re-review](../../review/2026-10-04-multi-role-repo-review/README.md) ·
 [findings register](../../review/2026-10-04-multi-role-repo-review/01-findings-register.md) ·
 [remediation waves](../../review/2026-10-04-multi-role-repo-review/40-remediation-plan.md) ·

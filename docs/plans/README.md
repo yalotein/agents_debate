@@ -23,7 +23,7 @@ plans follow the dated-hyphen form and the repo's English-only docs rule.
 
 | Plan | Status | Owner | Next action |
 |---|---|---|---|
-| [2026-10-05 Close the review gaps](2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md) | active — M0 decisions open, M1 next | Frank (M0) / dev worker (M1-M6) | Frank records the Python-floor and visibility decisions and confirms the three rotations; plan-eng-review gate; then M1: `ruff --fix`, floor alignment, CI matrix, pyproject optional-deps truth |
+| [2026-10-05 Close the review gaps](2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md) | closed 2026-10-05 for the dev-worker scope — M1-M6 done `c720cab`..M6 closure; register 65 rows fixed / rest deferred with reasons | Frank (M0 remainder) | Frank's M0: visibility decision (C-02), rotation confirmations (I-001), push + `v0.1.0` tag + GitHub release (I-002); deferred board: I-025, I-027, I-014, I-015, I-016, I-026 |
 | [2026-09-04 Harden and fix from review](2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md) | closed 2026-10-05 — M1-M6 done `597a07b`..`5cb3ac3`; the work landed on `main` 2026-09-26; the M0 remainder (rotations, `v0.1.0` tag) moved to the 2026-10-05 plan | Frank | none; see the 2026-10-05 plan |
 | [2026-09-01 Plan completion and docs](20260901_plan_completion_and_docs.md) | Phases 1–6 done; Phase 4.4 release superseded by the plan above | Frank | none; see the 2026-09-04 plan |
 

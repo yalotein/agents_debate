@@ -5,23 +5,22 @@ history_file: 2026-10-05-close-review-gaps.track.history.jsonl
 main:
   outcome: CI green on a single decided floor; v0.1.0 tagged and released on a repo whose visibility matches its README; every register row (2C/16H/45M/19L) fixed or deferred with a written issue; the two-debate memory-recall test passes; scan_secrets catches hostname-shaped values
   owner: Frank (M0 decisions and release ops) / dev worker (M1-M6)
-  status: active
-  next_evidence: 'M1-M5 complete on local main (M0.4 tag still pending push + CI): floor=3.13
-    everywhere; hostname purged with scanner rule; M3 trust fixes and M4 hardening landed;
-    M5 key features complete across 3eb19e1 (memory recall end-to-end + two-debate test),
-    40d6bd9 (code-verified citations) and the M5.3 commit (data-derived heuristic conclusion
-    from state, consensus printed only when the round overlap was measurable else "no
-    measured consensus" incl. GUI n/a metric, AgentResult contract validator log-and-degrade
-    in both provider-agent paths, codex fail-fast in setup(), quick_start honors
-    MODERATOR_LLM_*, GUI locale-derived default language + is_available shown once with a
-    timing estimate). Suite 197/1 on Python 3.13.15; ruff+black green incl. tests/; scanner
-    green. Next: M6 closure.'
+  status: complete for the dev-worker scope (M1-M6) — every register row fixed with a closing commit (65) or deferred with a written issue; the two-debate memory-recall test passes; scanner catches hostname-shaped values; the CI-green-on-main and tag/release/visibility halves are M0 (Frank), still open
+  next_evidence: 'M6 closure landed: register carries per-row statuses verified against
+    the tree (65 fixed, 10 deferred to issues, 4 partial with remainder in I-027, M-A
+    plan-deferred, M-31 documented, C-02 awaiting the visibility decision); I-018..I-024
+    closed with commits; I-025 stays open (mypy cleanup never ran); I-027 opened for
+    verified residues (L-06/L-07/L-08/L-11 whole, M-E/M-09/M-17/L-05 remainders — M4''s
+    changelog header had overclaimed them); HANDOFF rewritten as a pickup brief; learning
+    note + changelog + indexes verified. Suite 212/1 on Python 3.13.15; ruff+black+scanner
+    green. Remaining: Frank''s M0 — visibility decision, rotation confirmations (I-001),
+    push + v0.1.0 tag + GitHub release (I-002; green CI run lands with the push).'
 dependencies:
   - M0.4 tag depends on M1 green (and on M2.1 correcting the release notes)
   - M1 before M3/M4 verification (both verify through CI)
   - M3 before M5 (features build on the trust fixes)
   - M6 last
-updated_at: '2026-10-05T16:30:00Z'
+updated_at: '2026-10-05T19:40:00Z'
 plan:
 - step: 'M0 decisions and release ops: floor decided 3.13 (per plan recommendation, Frank can flip before tag); visibility + rotations still open; tag after M1-M2 land'
   owner: Frank
@@ -41,7 +40,7 @@ plan:
 - step: 'M5 key features v0.2: memory recall end-to-end, code-verified citations, data-derived conclusion + honest consensus label, contract validator, codex fail-fast, user-path polish'
   owner: dev worker
   status: completed
-- step: 'M6 closure: register row statuses, issues closed with commits, HANDOFF + slice, learning note, changelog, indexes verified'
+- step: 'M6 closure: register row statuses (verified against the tree; M4 header overclaim on L-06/L-07/L-08/L-11 corrected to deferred), I-018..I-024 closed with commits (I-025 survives — cleanup never ran), I-027 residual deferral opened, HANDOFF pickup brief, learning note, changelog, indexes verified'
   owner: dev worker + Frank
-  status: pending
+  status: completed (dev-worker half; Frank''s release-gate re-run pending M0)
 side_tracks: []
