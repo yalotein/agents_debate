@@ -151,6 +151,7 @@ LANGUAGES = {
         "stopping": "正在停止…",
         "paused_hint": "辩论已暂停：当前 agent 完成本次发言后，下一位将不再开始，直到你点「继续」。",
         "stopping_hint": "正在停止：已终止当前 agent 的发言，稍候状态会变为已完成。",
+        "spectator_hint": "👀 仅围观：这场辩论由另一个浏览器会话控制，你只能查看进展，不能停止、暂停或插话。",
         "speaking_ellipsis": "正在思考…",
         "interrupt_switch": "⛔ {cut} 的发言被打断，{next} 正在回应你的消息…",
         "interrupt_next": "⛔ 已打断，{next} 正在回应你的消息…",
@@ -269,6 +270,7 @@ LANGUAGES = {
         "stopping": "Stopping…",
         "paused_hint": "Debate paused: the current agent finishes this speech, then no one starts again until you click Resume.",
         "stopping_hint": "Stopping: the in-flight speech has been aborted; status will flip to Finished shortly.",
+        "spectator_hint": "👀 Spectator view: another browser session controls this debate — you can watch, but not stop, pause, or interrupt it.",
         "speaking_ellipsis": "is thinking…",
         "interrupt_switch": "⛔ {cut}'s speech was interrupted; {next} is responding to your message...",
         "interrupt_next": "⛔ Interrupted; {next} is responding to your message...",
@@ -366,6 +368,42 @@ def get_text(lang_code: str, key: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _current_session_id() -> Optional[str]:
+    """Stable id of this browser session.
+
+    Survives a same-tab refresh (Streamlit session resumption passes the old
+    session id on reconnect); differs between browsers, devices, and tabs.
+    Returns None outside a script run (tests, bare import).
+    """
+    try:
+        from streamlit.runtime.scriptrunner_utils.script_run_context import (
+            get_script_run_ctx,
+        )
+
+        return getattr(get_script_run_ctx(), "session_id", None)
+    except Exception:
+        return None
+
+
+def resolve_session_role(
+    owner_session_id: Optional[str],
+    current_session_id: Optional[str],
+    debate_running: bool,
+) -> str:
+    """Decide control over a running debate: "owner" or "spectator".
+
+    A recorded owner plus a readable, different session id => spectator
+    (read-only). Everything else — the owner refreshing their tab, no owner
+    recorded, or an unreadable session id — stays owner, so refresh
+    reattachment keeps working even in degraded contexts (fail open).
+    """
+    if not debate_running:
+        return "owner"
+    if owner_session_id and current_session_id and owner_session_id != current_session_id:
+        return "spectator"
+    return "owner"
+
+
 def initialize_session_state():
     """Initialize Streamlit session state"""
     defaults = {
@@ -381,10 +419,12 @@ def initialize_session_state():
         "debate_thread_cfg": None,
         "debate_stopping": False,
         "current_speaker": None,
+        "is_spectator": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    st.session_state.gui_session_id = _current_session_id()
 
     # Runtime objects (orchestrator / runner / gateway) live in a SERVER-level
     # store, not session_state: st.session_state dies when the browser tab
@@ -399,10 +439,22 @@ def initialize_session_state():
         runner = store["runner"]
         still_running = runner is not None and runner.status == "running"
         if still_running:
-            # A debate is alive server-side: reattach the UI to it.
+            # A debate is alive server-side: reattach the UI to it. Only the
+            # session that started it keeps control; anyone else spectates
+            # read-only (review M-15: a second browser used to get full
+            # stop/interrupt/pause over someone else's debate).
             st.session_state.debate_running = True
+            st.session_state.is_spectator = (
+                resolve_session_role(
+                    store.get("owner_session_id"),
+                    st.session_state.gui_session_id,
+                    debate_running=True,
+                )
+                == "spectator"
+            )
         elif runner is not None and runner.status in ("finished", "error"):
             # Finished while the tab was away: surface the result once.
+            st.session_state.is_spectator = False
             if not st.session_state.debate_finished:
                 st.session_state.debate_running = False
                 st.session_state.debate_finished = True
@@ -418,8 +470,15 @@ def get_runtime_store():
 
     Survives browser refreshes and is shared by all tabs of this Streamlit
     process. Only one debate runs at a time, so a plain dict is enough.
+    owner_session_id records which browser session started the running
+    debate (the only one allowed to control it; see resolve_session_role).
     """
-    return {"orchestrator": None, "runner": None, "thread_cfg": None}
+    return {
+        "orchestrator": None,
+        "runner": None,
+        "thread_cfg": None,
+        "owner_session_id": None,
+    }
 
 
 class DebateRunner:
@@ -452,10 +511,13 @@ def reset_debate_state():
     st.session_state._finish_rerun_sent = False
     st.session_state.debate_stopping = False
     st.session_state.current_speaker = None
+    st.session_state.is_spectator = False
     st.session_state.orchestrator = None
 
     # Clear the server-level runtime store (old debate objects are stale).
-    get_runtime_store().update({"orchestrator": None, "runner": None, "thread_cfg": None})
+    get_runtime_store().update(
+        {"orchestrator": None, "runner": None, "thread_cfg": None, "owner_session_id": None}
+    )
 
     # Reset message gateway
     reset_message_gateway()
@@ -469,6 +531,21 @@ def reset_debate_state():
 
 def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -> bool:
     """Start debate with given configuration using ProviderAgent (Claude Code CLI)"""
+    # One debate at a time per server: starting here would reset the store
+    # and orphan a debate another session is still running.
+    store = get_runtime_store()
+    runner = store.get("runner")
+    if runner is not None and runner.status == "running":
+        lang = st.session_state.get("language", "中文")
+        role = resolve_session_role(
+            store.get("owner_session_id"), _current_session_id(), debate_running=True
+        )
+        if role == "spectator":
+            st.error(get_text(lang, "spectator_hint"))
+        else:
+            st.info(get_text(lang, "backend_running"))
+        return False
+
     reset_debate_state()
 
     config.provider_config = provider_config or {}
@@ -479,7 +556,12 @@ def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -
         orchestrator.setup(config)
         st.session_state.orchestrator = orchestrator
         get_runtime_store().update(
-            {"orchestrator": orchestrator, "runner": None, "thread_cfg": None}
+            {
+                "orchestrator": orchestrator,
+                "runner": None,
+                "thread_cfg": None,
+                "owner_session_id": None,
+            }
         )
         st.session_state.debate_running = True
         st.session_state.max_rounds = config.termination.max_rounds
@@ -487,6 +569,55 @@ def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -
     except Exception as e:
         st.error(f"Failed to setup debate: {e}")
         return False
+
+
+def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
+    """Map a worker-thread exception onto the runner's terminal state.
+
+    The stop button kills the in-flight CLI subprocess, and the graph can
+    unwind with an exception even though the user asked for a normal stop
+    (e.g. the kill races a node that was not checking stop). A
+    stop-requested exception is finished-on-stop — partial state from the
+    checkpoint, success=True, so the UI shows the finished banner — while
+    anything else is a real crash.
+
+    Returns (status, result, error): status "finished" or "error"; result is
+    the debate_result dict for finished, else None; error is None for
+    finished, else the exception text.
+    """
+    gateway = getattr(orchestrator, "message_gateway", None)
+    try:
+        stop_requested = bool(gateway.check_stop())
+    except Exception:
+        stop_requested = False
+
+    if not stop_requested:
+        return "error", None, error
+
+    final_state = {}
+    try:
+        snap = orchestrator.graph.get_state(thread_cfg)
+        final_state = getattr(snap, "values", None) or {}
+    except Exception:
+        final_state = {}
+    # These read state["agents"]/state["topic"] and raise on the empty
+    # fallback state; finalize itself must never raise, or the worker thread
+    # dies with the runner stuck on "running".
+    try:
+        conclusion = orchestrator._extract_conclusion(final_state)
+    except Exception:
+        conclusion = "(Failed to generate conclusion)"
+    try:
+        summary = orchestrator._create_summary(final_state)
+    except Exception:
+        summary = {}
+    result = {
+        "success": True,
+        "state": final_state,
+        "conclusion": conclusion,
+        "summary": summary,
+    }
+    return "finished", result, None
 
 
 def run_debate_thread(config: DebateConfig):
@@ -505,8 +636,14 @@ def run_debate_thread(config: DebateConfig):
     # run actually writes to.
     thread_cfg = orchestrator.thread_config()
     # Mirror into the server-level store so a browser refresh can reattach.
+    # This session owns the debate: others that open mid-debate spectate.
     get_runtime_store().update(
-        {"orchestrator": orchestrator, "runner": runner, "thread_cfg": thread_cfg}
+        {
+            "orchestrator": orchestrator,
+            "runner": runner,
+            "thread_cfg": thread_cfg,
+            "owner_session_id": _current_session_id(),
+        }
     )
 
     def debate_worker():
@@ -532,8 +669,11 @@ def run_debate_thread(config: DebateConfig):
             }
             runner.status = "finished"
         except Exception as e:
-            runner.error = str(e)
-            runner.status = "error"
+            status, result, err = finalize_worker_after_exception(orchestrator, thread_cfg, str(e))
+            runner.status = status
+            if result is not None:
+                runner.result = result
+            runner.error = err
 
     st.session_state.debate_thread_cfg = thread_cfg
     thread = threading.Thread(target=debate_worker, daemon=True)
@@ -918,6 +1058,7 @@ def page_live():
 
     running = st.session_state.debate_running
     paused = st.session_state.debate_paused
+    spectator = st.session_state.get("is_spectator", False)
 
     # Header row: live metrics fragment + controls. The metrics live inside the
     # self-refreshing fragment so round/message counts update during the debate
@@ -926,7 +1067,10 @@ def page_live():
 
     col4 = st.columns([1])[0]
     with col4:
-        if running or paused:
+        if spectator and (running or paused):
+            # Read-only: another browser session owns this debate (M-15).
+            st.info(t("spectator_hint"))
+        elif running or paused:
             btn_col1, btn_col2, btn_col3 = st.columns(3)
             with btn_col1:
                 if st.button(
@@ -1118,6 +1262,10 @@ def render_intervention_panel(lang_code: str):
             # "disappear" between debates.
             st.caption(t("intervention_inactive"))
             return
+        if st.session_state.get("is_spectator", False):
+            # Interrupting someone else's debate is not offered (M-15).
+            st.caption(t("spectator_hint"))
+            return
 
         agent_names = []
         if st.session_state.orchestrator and st.session_state.orchestrator.agents:
@@ -1203,10 +1351,12 @@ def render_intervention_panel(lang_code: str):
 
 
 def _list_archived_debates() -> list:
-    """Scan outputs/ for archived debate JSON files, newest first."""
+    """Scan the anchored outputs dir for archived debate JSONs, newest first."""
     from pathlib import Path
 
-    out_dir = Path("outputs")
+    from agents_debate.utils.export import get_outputs_dir
+
+    out_dir = get_outputs_dir()
     if not out_dir.exists():
         return []
     archives = []

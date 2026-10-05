@@ -14,6 +14,7 @@ behaviors the GUI's stop button depends on:
 import json
 import os
 import stat
+import subprocess
 import threading
 import time
 from datetime import datetime
@@ -53,11 +54,49 @@ def fake_claude(tmp_path, monkeypatch):
 
 
 def pid_alive(pid: int) -> bool:
+    """True only while the process is actually running.
+
+    A killed-but-unreaped zombie counts as dead: bare os.kill(pid, 0)
+    reports zombies as alive, and under a loaded host the reparented orphan
+    can linger as a zombie past a short wait window (that was a flake).
+    """
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
+    try:  # Linux: read the state from procfs
+        with open(f"/proc/{pid}/stat") as f:
+            state = f.read().rsplit(")", 1)[1].split()[0]
+        return state != "Z"
+    except OSError:
+        pass
+    # macOS: ask ps for the state letter (empty output = process gone)
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    state = out.stdout.strip()
+    return bool(state) and not state.startswith("Z")
+
+
+def wait_for_marker(marker, seconds: float = 30.0):
+    """Wait for the fake CLI to publish its child PID.
+
+    First-exec latency of a freshly written script varies wildly with host
+    load (observed 0.5s to >5s on a busy macOS box), so the budget is
+    generous; the fast path returns immediately.
+    """
+    for _ in range(int(seconds / 0.1)):
+        if marker.exists():
+            break
+        time.sleep(0.1)
+    return marker.exists()
+
+
+def wait_for_death(pid: int, seconds: float = 20.0):
+    """Wait until pid is dead (killpg delivery + reaping are not synchronous)."""
+    for _ in range(int(seconds / 0.1)):
+        if not pid_alive(pid):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 class TestStopKillsProcessTree:
@@ -74,26 +113,18 @@ class TestStopKillsProcessTree:
         thread = threading.Thread(target=run_debate)
         thread.start()
         try:
-            for _ in range(100):  # wait for the spawner to publish the child PID
-                if marker.exists():
-                    break
-                time.sleep(0.05)
-            assert marker.exists(), "fake CLI never started"
+            assert wait_for_marker(marker), "fake CLI never started"
             child_pid = int(marker.read_text().strip())
             assert pid_alive(child_pid)
 
             provider.stop()
-            thread.join(timeout=5)
+            thread.join(timeout=15)
             assert not thread.is_alive(), "call_agent did not return after stop()"
         finally:
             provider.stop()
-            thread.join(timeout=5)
+            thread.join(timeout=15)
 
-        for _ in range(20):  # killpg delivery is near-instant but not synchronous
-            if not pid_alive(child_pid):
-                break
-            time.sleep(0.05)
-        assert not pid_alive(child_pid), "orphan child survived stop()"
+        assert wait_for_death(child_pid), "orphan child survived stop()"
         assert outcome["result"].success is False
 
 
@@ -127,25 +158,17 @@ class TestStreamingStop:
         thread = threading.Thread(target=run_debate)
         thread.start()
         try:
-            for _ in range(100):
-                if marker.exists():
-                    break
-                time.sleep(0.05)
-            assert marker.exists(), "fake CLI never started"
+            assert wait_for_marker(marker), "fake CLI never started"
             child_pid = int(marker.read_text().strip())
 
             provider.stop()
-            thread.join(timeout=5)
+            thread.join(timeout=15)
             assert not thread.is_alive(), "streaming call did not return after stop()"
         finally:
             provider.stop()
-            thread.join(timeout=5)
+            thread.join(timeout=15)
 
-        for _ in range(20):
-            if not pid_alive(child_pid):
-                break
-            time.sleep(0.05)
-        assert not pid_alive(child_pid), "orphan child survived stop()"
+        assert wait_for_death(child_pid), "orphan child survived stop()"
         assert outcome["result"].success is False
 
 

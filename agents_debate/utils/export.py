@@ -4,11 +4,28 @@ Provides functions to export debate results to various formats (JSON, etc.)
 """
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from agents_debate.core.state import DebateState
+
+OUTPUTS_DIR_ENV = "AGENTS_DEBATE_OUTPUTS_DIR"
+
+
+def get_outputs_dir() -> Path:
+    """Resolve the exports directory.
+
+    AGENTS_DEBATE_OUTPUTS_DIR wins when set. The default is anchored at the
+    repository root derived from this file — never the process cwd: the GUI
+    is launched from arbitrary working directories and used to scatter a new
+    outputs/ into each of them.
+    """
+    override = os.environ.get(OUTPUTS_DIR_ENV)
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parents[2] / "outputs"
 
 
 def _format_resources_for_export(resources: list) -> list:
@@ -98,7 +115,7 @@ class DebateExporter:
 
         Args:
             state: Debate state
-            output_path: Output file path (default: outputs/debate_{timestamp}.json)
+            output_path: Output file path (default: anchored outputs/debate_{timestamp}.json)
             pretty: Whether to format JSON (default True)
 
         Returns:
@@ -107,7 +124,7 @@ class DebateExporter:
         # Determine output path
         if output_path is None:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_path = f"outputs/debate_{timestamp}.json"
+            output_path = str(get_outputs_dir() / f"debate_{timestamp}.json")
 
         # Ensure output directory exists
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -234,7 +251,7 @@ class DebateExporter:
         """
         if output_path is None:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_path = f"outputs/messages_{timestamp}.json"
+            output_path = str(get_outputs_dir() / f"messages_{timestamp}.json")
 
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
 

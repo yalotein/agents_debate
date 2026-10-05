@@ -85,7 +85,9 @@ class CrashGraph:
 
 class TestAbortPathExport:
     def make_orchestrator(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)  # exports land in ./outputs
+        # Exports are anchored at the repo root by default; point them at a
+        # tmp dir via the env override instead of chdir.
+        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
         orchestrator = DebateOrchestrator(config=DebateConfig(topic="abort export"))
         partial = create_initial_state(
             topic="abort export",
