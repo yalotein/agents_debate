@@ -60,15 +60,17 @@ def test_mention_reply_prompt_contains_the_mention_text():
     gateway = get_message_gateway()
     agent, provider, state = _agent_and_state()
 
-    gateway.queue_message_for_agent("Bot_1", {"content": "What about the cost?", "sender_id": "Alice"})
+    gateway.queue_message_for_agent(
+        "Bot_1", {"content": "What about the cost?", "sender_id": "Alice"}
+    )
 
     node = create_agent_node(agent, memory_client=None, message_gateway=gateway)
     result = node(state)
 
     assert provider.instructions, "the mentioned agent must have been called"
-    assert any("What about the cost?" in i for i in provider.instructions), (
-        "the mention text must reach the generating prompt"
-    )
+    assert any(
+        "What about the cost?" in i for i in provider.instructions
+    ), "the mention text must reach the generating prompt"
     assert any("Alice" in i for i in provider.instructions), "the sender must reach the prompt"
 
     new_messages = result.update["messages"]

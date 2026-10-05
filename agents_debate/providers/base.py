@@ -54,6 +54,21 @@ class AgentProvider(ABC):
     def is_available(self) -> bool:
         """Check if Provider is available"""
 
+    def stop(self) -> None:
+        """Interrupt an in-flight call_agent (no-op by default).
+
+        Hosts call this from stop buttons and signal handlers; providers
+        that run subprocesses override it to kill the process tree.
+        """
+
+    def cleanup(self) -> None:
+        """Release resources (subprocess handles, scratch dirs).
+
+        Called once when the debate ends or the host shuts down. Default:
+        just stop an in-flight call.
+        """
+        self.stop()
+
     def get_available_tools(self) -> List[str]:
         """Get available tools list (optional)"""
         return []

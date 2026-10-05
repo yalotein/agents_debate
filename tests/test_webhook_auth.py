@@ -87,7 +87,9 @@ class TestControlPlane:
     def test_status_route_is_guarded(self):
         client = make_client()
         assert client.get("/api/status").status_code == 401
-        assert client.get("/api/status", headers={"X-Debate-Token": CONTROL_TOKEN}).status_code == 200
+        assert (
+            client.get("/api/status", headers={"X-Debate-Token": CONTROL_TOKEN}).status_code == 200
+        )
 
     def test_unset_secret_disables_rather_than_opens(self):
         """Fail closed: no DEBATE_CONTROL_TOKEN means 503, not an open door."""
@@ -122,7 +124,9 @@ class TestTokenlessBotsFailClosedWhenExposed:
         if bot_token:
             config["verification_token"] = bot_token
         manager = MultiFeishuBotManager([config])
-        return TestClient(create_app(bot_manager=manager, control_token="c", strict_bot_tokens=True))
+        return TestClient(
+            create_app(bot_manager=manager, control_token="c", strict_bot_tokens=True)
+        )
 
     def test_event_is_503_for_a_tokenless_bot(self):
         client = self.make_strict_client()
@@ -169,3 +173,34 @@ class TestEventDelivery:
         interrupt = gateway.check_interrupt()
         assert interrupt is not None
         assert "cost question" in interrupt.get("message", "")
+
+
+class TestControlResumeBodyGuard:
+    """Review 2026-10-04: /api/control/resume crashed with a 500 on any
+    request whose body was not a JSON object; callers legitimately send an
+    empty body when they just want to resume."""
+
+    def test_resume_without_body_resumes(self):
+        client = make_client()
+        response = client.post("/api/control/resume", headers={"X-Debate-Token": CONTROL_TOKEN})
+        assert response.status_code == 200
+        assert response.json()["status"] == "resume_requested"
+
+    def test_resume_with_non_object_body_resumes(self):
+        client = make_client()
+        response = client.post(
+            "/api/control/resume",
+            content="[1, 2]",
+            headers={"X-Debate-Token": CONTROL_TOKEN},
+        )
+        assert response.status_code == 200
+
+    def test_resume_passes_message_through(self):
+        client = make_client()
+        response = client.post(
+            "/api/control/resume",
+            json={"message": "please continue"},
+            headers={"X-Debate-Token": CONTROL_TOKEN},
+        )
+        assert response.status_code == 200
+        assert response.json()["message"] == "please continue"

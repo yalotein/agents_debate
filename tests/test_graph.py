@@ -22,9 +22,24 @@ from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
 
 VOCABULARY = [
-    "policy", "budget", "risk", "evidence", "timeline", "market",
-    "ethics", "safety", "cost", "growth", "data", "trial",
-    "patient", "model", "scale", "team", "proof", "signal",
+    "policy",
+    "budget",
+    "risk",
+    "evidence",
+    "timeline",
+    "market",
+    "ethics",
+    "safety",
+    "cost",
+    "growth",
+    "data",
+    "trial",
+    "patient",
+    "model",
+    "scale",
+    "team",
+    "proof",
+    "signal",
 ]
 
 
@@ -40,7 +55,9 @@ class VariedAgent:
 
     def generate_response(self, state, memory_context=None):
         round_number = state["current_round"]
-        words = [VOCABULARY[(self.seed * 7 + round_number * 5 + i) % len(VOCABULARY)] for i in range(6)]
+        words = [
+            VOCABULARY[(self.seed * 7 + round_number * 5 + i) % len(VOCABULARY)] for i in range(6)
+        ]
         return (f"{self.name} round {round_number}: " + " ".join(words), [])
 
 
@@ -68,7 +85,9 @@ def run_debate(agent_count: int, max_rounds: int, *, early_stop=False, agent_cls
     )
     orchestrator = DebateOrchestrator(use_provider_agent=True)
     with contextlib.redirect_stdout(io.StringIO()):
-        orchestrator.setup(config, prebuilt_agents={n: agent_cls(n, i) for i, n in enumerate(names)})
+        orchestrator.setup(
+            config, prebuilt_agents={n: agent_cls(n, i) for i, n in enumerate(names)}
+        )
         result = orchestrator.run_debate()
     return result, names
 
@@ -81,9 +100,7 @@ class TestGraphShape:
     def test_nodes_are_moderator_judge_and_one_per_agent(self):
         reset_message_gateway()
         names = ["Alice", "Bob"]
-        config = DebateConfig(
-            topic="t", agents=[AgentConfig(name=n, role="r") for n in names]
-        )
+        config = DebateConfig(topic="t", agents=[AgentConfig(name=n, role="r") for n in names])
         orchestrator = DebateOrchestrator(use_provider_agent=True)
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
@@ -94,9 +111,7 @@ class TestGraphShape:
 
 
 class TestRoundAccounting:
-    @pytest.mark.parametrize(
-        "agent_count,max_rounds", [(3, 5), (2, 3), (4, 2), (2, 1), (3, 10)]
-    )
+    @pytest.mark.parametrize("agent_count,max_rounds", [(3, 5), (2, 3), (4, 2), (2, 1), (3, 10)])
     def test_every_agent_speaks_in_every_round(self, agent_count, max_rounds):
         result, names = run_debate(agent_count, max_rounds)
         assert result["success"], result.get("error")

@@ -1,7 +1,10 @@
 """Debate Orchestrator - Main Execution Engine"""
 
+import atexit
 import os
+import signal
 import uuid
+import weakref
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -45,6 +48,56 @@ def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
     and the judge add a few more. Doubling plus a constant keeps headroom.
     """
     return 2 * max(1, agent_count) * max(1, max_rounds) + 10
+
+
+#: Live orchestrators, weakly held. The signal/atexit reaper stops their
+#: provider subprocesses when the host process dies (review H-31/M-05).
+_LIVE_ORCHESTRATORS: "weakref.WeakSet[Any]" = weakref.WeakSet()
+_REAPERS_INSTALLED = False
+
+
+def _cleanup_all_providers() -> None:
+    """Stop provider subprocesses of every live orchestrator."""
+    for orchestrator in list(_LIVE_ORCHESTRATORS):
+        try:
+            orchestrator.stop_all_providers()
+        except Exception:
+            pass
+
+
+def _reap_providers(signum, frame) -> None:
+    """Signal handler: stop all provider subprocesses, then die by the signal."""
+    _cleanup_all_providers()
+    # Restore the default disposition and re-raise so exit codes and
+    # downstream supervisors (docker restart policies, systemd) still see
+    # the real signal, not a clean exit.
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
+def install_signal_reapers() -> None:
+    """Kill debater CLI subprocesses on SIGINT/SIGTERM/interpreter exit.
+
+    Entry points (cli.main, the GUI, the webhook server) call this once.
+    Signal registration is skipped off the main thread (Streamlit scripts
+    run in worker threads) and in interpreters without full signal
+    support; the atexit hook still covers normal interpreter shutdown.
+    """
+    global _REAPERS_INSTALLED
+    if _REAPERS_INSTALLED:
+        return
+    _REAPERS_INSTALLED = True
+    atexit.register(_reap_all_on_exit)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, _reap_providers)
+        except (ValueError, OSError):
+            # Not the main thread / unsupported platform: atexit still runs.
+            pass
+
+
+def _reap_all_on_exit() -> None:
+    _cleanup_all_providers()
 
 
 class DebateOrchestrator:
@@ -93,6 +146,8 @@ class DebateOrchestrator:
         self.post_speech_delay = post_speech_delay
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
+        # Weak registry so signal/atexit reapers can find live debates.
+        _LIVE_ORCHESTRATORS.add(self)
 
     def thread_config(self) -> Dict[str, Any]:
         """LangGraph config for this debate.
@@ -331,6 +386,24 @@ class DebateOrchestrator:
                 print_warning("Unable to get node list")
             raise
 
+    def stop_all_providers(self) -> None:
+        """Stop in-flight provider calls and release provider resources.
+
+        Safe to call at any time (idempotent, skips agents without a
+        provider). Signal handlers and run_debate's finally block call
+        this so debater CLI subprocesses and scratch dirs do not outlive
+        the host process (review 2026-10-04 H-31/M-05).
+        """
+        for agent in self.agents.values():
+            provider = getattr(agent, "provider", None)
+            if provider is not None and hasattr(provider, "cleanup"):
+                try:
+                    provider.cleanup()
+                except Exception as e:
+                    print_warning(
+                        f"Failed to clean up provider for {getattr(agent, 'name', agent)}: {e}"
+                    )
+
     def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
         """Run debate
 
@@ -403,7 +476,26 @@ class DebateOrchestrator:
 
             traceback.print_exc()
 
-            return {"success": False, "error": str(e)}
+            # The graph crashed mid-run, but the checkpointer holds every
+            # speech delivered so far. Export that partial transcript
+            # instead of losing it (review 2026-10-04 M-08).
+            try:
+                snapshot = self.graph.get_state(self.thread_config())
+                partial_state = getattr(snapshot, "values", None)
+                if partial_state and partial_state.get("messages"):
+                    from agents_debate.utils.export import DebateExporter
+
+                    export_path = DebateExporter.export_to_json(partial_state)
+                    print_info(f"Partial debate exported to: {export_path}")
+            except Exception as export_err:
+                print_warning(f"Failed to export partial debate: {export_err}")
+
+            return {"success": False, "error": str(e), "export_path": export_path}
+
+        finally:
+            # Both success and crash paths must release provider subprocesses
+            # and scratch dirs; nothing else owns them.
+            self.stop_all_providers()
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""

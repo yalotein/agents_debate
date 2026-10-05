@@ -51,9 +51,7 @@ class TestHumanInState:
 
     def test_human_participants_keep_their_stance_and_role(self):
         roster = _mixed_roster()
-        state = create_initial_state(
-            topic="t", agents=[a.model_dump() for a in roster], config={}
-        )
+        state = create_initial_state(topic="t", agents=[a.model_dump() for a in roster], config={})
         alice = state["agents"]["Alice"]
         assert alice["role"] == "Proponent"
         assert alice["stance"].value == "support"

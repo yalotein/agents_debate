@@ -18,7 +18,7 @@ dependencies:
   - M1 before M3/M4 verification (both verify through CI)
   - M3 before M5 (features build on the trust fixes)
   - M6 last
-updated_at: '2026-10-05T14:00:00Z'
+updated_at: '2026-10-05T15:00:00Z'
 plan:
 - step: 'M0 decisions and release ops: floor decided 3.13 (per plan recommendation, Frank can flip before tag); visibility + rotations still open; tag after M1-M2 land'
   owner: Frank
@@ -31,10 +31,10 @@ plan:
   status: completed
 - step: 'M3 trust fixes (TDD): citation flag honesty, mention-context wiring + resources, webhook fail-close + example bind, ingest timeouts, Feishu entrypoint migration, send-failure handling'
   owner: dev worker
-  status: pending
+  status: completed
 - step: 'M4 hardening: fake-claude provider tests, circuit breaker, stop_all_providers + reaper, abort-path export, ordered dedup, sandbox egress, GUI stop-banner + outputs anchoring, print→logging + pydantic + precheck helper'
   owner: dev worker
-  status: pending
+  status: in_progress
 - step: 'M5 key features v0.2: memory recall end-to-end, code-verified citations, data-derived conclusion + honest consensus label, contract validator, codex fail-fast, user-path polish'
   owner: dev worker
   status: pending

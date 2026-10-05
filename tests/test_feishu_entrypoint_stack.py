@@ -64,15 +64,21 @@ def test_run_feishu_debate_builds_provider_agents(monkeypatch):
         created.append((kwargs["name"], kwargs))
         return _FakeAgent(kwargs["name"], kwargs)
 
-    monkeypatch.setattr(script, "MultiFeishuBotManager", type("M", (), {"from_env": staticmethod(lambda: _FakeManager(3))}))
+    monkeypatch.setattr(
+        script,
+        "MultiFeishuBotManager",
+        type("M", (), {"from_env": staticmethod(lambda: _FakeManager(3))}),
+    )
     monkeypatch.setattr(script, "create_feishu_provider_agent", fake_factory)
     monkeypatch.setattr(script, "DebateOrchestrator", _FakeOrchestrator)
 
     script.run_feishu_debate()
 
-    assert [name for name, _ in created] == ["Bot_1", "Bot_2", "Bot_3"], (
-        "every debater must be a provider agent"
-    )
+    assert [name for name, _ in created] == [
+        "Bot_1",
+        "Bot_2",
+        "Bot_3",
+    ], "every debater must be a provider agent"
     stances = {name: kwargs.get("stance") for name, kwargs in created}
     assert stances == {"Bot_1": "support", "Bot_2": "oppose", "Bot_3": "neutral"}
     assert all(kwargs.get("chat_id") == "oc_test" for _, kwargs in created)
@@ -83,7 +89,9 @@ def test_run_feishu_debate_builds_provider_agents(monkeypatch):
 
 def test_the_script_has_no_llm_api_key_path():
     """No minimax default, no create_llm_client: debaters are CLI sessions."""
-    source = (pathlib.Path(__file__).resolve().parents[1] / "examples" / "feishu_debate.py").read_text()
+    source = (
+        pathlib.Path(__file__).resolve().parents[1] / "examples" / "feishu_debate.py"
+    ).read_text()
     assert "minimax" not in source.lower()
     assert "create_llm_client" not in source
     assert "FeishuDebateAgent" not in source

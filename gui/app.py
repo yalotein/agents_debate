@@ -1477,6 +1477,14 @@ def page_feishu():
 def main():
     initialize_session_state()
 
+    # Interpreter-exit reaper: debater CLI subprocesses and their scratch
+    # dirs must not outlive this process. Signal hooks are skipped off the
+    # main thread (Streamlit script threads), but run_debate's finally
+    # block plus this atexit hook cover normal and crash shutdowns.
+    from agents_debate.orchestrator import install_signal_reapers
+
+    install_signal_reapers()
+
     # Page definitions (function-based; st.Page wraps them for navigation).
     # Stored in session_state so other pages can st.switch_page(pg_live):
     # for callable pages the string form of switch_page is a file path, not

@@ -102,7 +102,8 @@ class AgentState(TypedDict):
     is_human: bool  # Whether human participant
     speaks_count: int  # Speaking count
     last_speak_time: Optional[str]  # Last speak time
-    is_active: bool  # Whether active (not muted)
+    is_active: bool  # Whether active
+    consecutive_failures: int  # Consecutive speech failures (circuit breaker)
 
 
 # ==================== New version: Persona-based state ====================
@@ -117,6 +118,7 @@ class AgentStateV2(TypedDict):
     speaks_count: int  # Speaking count
     last_speak_time: Optional[str]  # Last speak time
     is_active: bool  # Whether active
+    consecutive_failures: int  # Consecutive speech failures (circuit breaker)
 
 
 class TerminationStatus(TypedDict):
@@ -186,6 +188,7 @@ def create_initial_state(
             speaks_count=0,
             last_speak_time=None,
             is_active=True,
+            consecutive_failures=0,
         )
         # Sort by stance: supporters -> neutrals -> opposers
         if agent_info.get("stance") == "support":
@@ -251,6 +254,7 @@ def create_initial_state_v2(
             speaks_count=0,
             last_speak_time=None,
             is_active=True,
+            consecutive_failures=0,
         )
 
         # Simple sequential order (no longer sort by stance)

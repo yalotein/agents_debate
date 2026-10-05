@@ -5,6 +5,7 @@ Call Claude Code Agent through CLI.
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -22,8 +23,11 @@ class ClaudeCodeProvider(AgentProvider):
 
     #: Tools a debater never needs. Debate text is untrusted input (Feishu
     #: group members, GUI interrupts, other agents), and it reaches this CLI
-    #: session, so shell and file writes are denied unless a caller opts in.
-    DEFAULT_DISALLOWED_TOOLS = ["Bash", "Write", "Edit", "Task"]
+    #: session, so shell, file access (Read/Write/Edit), raw network egress
+    #: (WebFetch) and Skill execution are denied unless a caller opts in
+    #: (review 2026-10-04 H-06). WebSearch stays available: it is mediated
+    #: and read-only.
+    DEFAULT_DISALLOWED_TOOLS = ["Bash", "Read", "Write", "Edit", "Task", "WebFetch", "Skill"]
 
     def __init__(
         self,
@@ -87,6 +91,17 @@ class ClaudeCodeProvider(AgentProvider):
                 except Exception:
                     pass
 
+    def cleanup(self):
+        """Stop any in-flight call and remove the scratch directory.
+
+        Without this, every debate leaked an empty agents_debate_* dir in
+        the system temp dir (review 2026-10-04 H-31).
+        """
+        self.stop()
+        if self._scratch_dir is not None:
+            shutil.rmtree(self._scratch_dir, ignore_errors=True)
+            self._scratch_dir = None
+
     def get_name(self) -> str:
         return "Claude Code"
 
@@ -97,6 +112,35 @@ class ClaudeCodeProvider(AgentProvider):
             return result.returncode == 0
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return False
+
+    def _run_cli(
+        self, cmd: List[str], instruction: str, work_dir: Optional[str]
+    ) -> "tuple[Optional[str], Optional[str]]":
+        """Run the CLI as its own session so stop() can kill the tree.
+
+        Returns (stdout, None) on completion, or (None, error) when the
+        timeout fired (the process group is killed first, so orphaned
+        children cannot hold the stdout pipe open).
+        """
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=self._work_dir(work_dir),
+            start_new_session=True,
+        )
+        self._current_proc = proc
+        try:
+            stdout, _ = proc.communicate(input=instruction, timeout=self.timeout)
+            return stdout, None
+        except subprocess.TimeoutExpired:
+            self.stop()
+            return None, f"Execution timeout (exceeded {self.timeout} seconds)"
+        finally:
+            if self._current_proc is proc:
+                self._current_proc = None
 
     def call_agent(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
@@ -124,69 +168,32 @@ class ClaudeCodeProvider(AgentProvider):
                 self.permission_mode,  # Permission mode
             ]
 
-            # Add model option
             if self.model:
                 cmd.extend(["--model", self.model])
 
-            # Add allowed tools if specified
             if self.allowed_tools:
                 cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
 
-            # Add denied tools if specified (e.g. disable web research)
             if self.disallowed_tools:
                 cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
 
-            # Add system prompt
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])
 
-            # Add working directory
             if work_dir:
                 cmd.extend(["--add-dir", work_dir])
 
-            # Execute command (Popen so stop() can kill an in-flight speech).
-            # start_new_session puts the CLI and its children in their own
-            # process group: killing the whole group closes the stdout pipe
-            # immediately, whereas killing only the parent leaves orphaned
-            # children holding the pipe and communicate() blocks until they
-            # exit — the interrupt would appear to "do nothing".
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                cwd=self._work_dir(work_dir),
-                start_new_session=True,
-            )
-            self._current_proc = proc
-            try:
-                stdout, stderr = proc.communicate(input=instruction, timeout=self.timeout)
-            except subprocess.TimeoutExpired:
-                self.stop()
-                self._current_proc = None
+            # Popen + own session: the GUI's stop button must be able to
+            # kill an in-flight speech immediately (see _run_cli).
+            stdout, error = self._run_cli(cmd, instruction, work_dir)
+            if error is not None:
                 return AgentResult(
-                    success=False,
-                    result="",
-                    trajectory=[],
-                    metadata={},
-                    error=f"Execution timeout (exceeded {self.timeout} seconds)",
+                    success=False, result="", trajectory=[], metadata={}, error=error
                 )
-            finally:
-                if self._current_proc is proc:
-                    self._current_proc = None
 
             # Parse output
             return self._parse_output(stdout, start_time)
 
-        except subprocess.TimeoutExpired:
-            return AgentResult(
-                success=False,
-                result="",
-                trajectory=[],
-                metadata={},
-                error=f"Execution timeout (exceeded {self.timeout} seconds)",
-            )
         except Exception as e:
             return AgentResult(
                 success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
@@ -268,7 +275,8 @@ class ClaudeCodeProvider(AgentProvider):
     ) -> AgentResult:
         """Call Claude Code Agent (streaming output)
 
-        Use stream-json format to get complete trajectory.
+        Use stream-json format to get complete trajectory. Runs through the
+        same Popen/own-session path as call_agent so stop() can interrupt it.
         """
         start_time = datetime.now()
 
@@ -287,11 +295,9 @@ class ClaudeCodeProvider(AgentProvider):
             if self.model:
                 cmd.extend(["--model", self.model])
 
-            # Add allowed tools if specified
             if self.allowed_tools:
                 cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
 
-            # Add denied tools if specified (e.g. disable web research)
             if self.disallowed_tools:
                 cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
 
@@ -301,22 +307,14 @@ class ClaudeCodeProvider(AgentProvider):
             if work_dir:
                 cmd.extend(["--add-dir", work_dir])
 
-            # Execute command
-            result = subprocess.run(
-                cmd,
-                input=instruction,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-                cwd=self._work_dir(work_dir),
-            )
+            stdout, error = self._run_cli(cmd, instruction, work_dir)
+            if error is not None:
+                return AgentResult(
+                    success=False, result="", trajectory=[], metadata={}, error=error
+                )
 
-            return self._parse_streaming_output(result.stdout, start_time)
+            return self._parse_streaming_output(stdout, start_time)
 
-        except subprocess.TimeoutExpired:
-            return AgentResult(
-                success=False, result="", trajectory=[], metadata={}, error="Execution timeout"
-            )
         except Exception as e:
             return AgentResult(
                 success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"

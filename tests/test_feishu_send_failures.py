@@ -37,9 +37,7 @@ def test_send_message_retries_api_error_codes(monkeypatch):
     def fake_post(url, **kwargs):
         attempts.append(url)
         if "tenant_access_token" in url:
-            return _FakeResponse(
-                {"code": 0, "tenant_access_token": "tok", "expire": "3600"}
-            )
+            return _FakeResponse({"code": 0, "tenant_access_token": "tok", "expire": "3600"})
         if len([u for u in attempts if "message/v4/send" in u]) <= 2:
             return _FakeResponse({"code": 230002, "msg": "rate limited"})
         return _FakeResponse({"code": 0})
@@ -78,9 +76,7 @@ def _agent_with_broken_feishu():
 
     class _Cli:
         def call_agent(self, instruction, system_prompt=None, **kwargs):
-            return AgentResult(
-                success=True, result="My speech", trajectory=[], metadata={}
-            )
+            return AgentResult(success=True, result="My speech", trajectory=[], metadata={})
 
     class _BrokenFeishu:
         def send_message(self, chat_id, content, msg_type="text", **kwargs):
@@ -93,6 +89,8 @@ def _agent_with_broken_feishu():
 
 def test_provider_agent_raises_when_the_group_never_heard_the_speech():
     agent = _agent_with_broken_feishu()
-    state = create_initial_state("topic", [{"name": "Bot_1", "stance": "support", "role": "r", "description": ""}], {})
+    state = create_initial_state(
+        "topic", [{"name": "Bot_1", "stance": "support", "role": "r", "description": ""}], {}
+    )
     with pytest.raises(RuntimeError, match="(?i)failed to send"):
         agent.generate_response(state)

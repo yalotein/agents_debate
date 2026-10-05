@@ -62,7 +62,8 @@ class FeishuLongPollClient:
         self.message_gateway = get_message_gateway()
 
         # 去重：记录已处理的消息ID
-        self.processed_message_ids = set()
+        # insertion-ordered (OrderedDict semantics) for oldest-first eviction
+        self.processed_message_ids: Dict[str, bool] = {}
         self.consecutive_poll_failures = 0
 
     def _get_access_token(self) -> str:
@@ -194,10 +195,14 @@ class FeishuLongPollClient:
 
             # 标记消息为已处理
             if message_id:
-                self.processed_message_ids.add(message_id)
-                # 限制集合大小，避免内存无限增长
+                self.processed_message_ids[message_id] = True
+                # 限制大小，避免内存无限增长。必须按插入顺序淘汰最旧的：
+                # 之前用 set(list(...)[]) 淘汰的是哈希序的任意元素，刚处理
+                # 过的消息可能被误删，导致重复投递（重复打断）。
                 if len(self.processed_message_ids) > 1000:
-                    self.processed_message_ids = set(list(self.processed_message_ids)[-500:])
+                    while len(self.processed_message_ids) > 500:
+                        oldest = next(iter(self.processed_message_ids))
+                        del self.processed_message_ids[oldest]
 
             # Ignore anything a bot said. The webhook path already does this;
             # without it here the debaters' own replies come back through the

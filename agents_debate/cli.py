@@ -320,6 +320,11 @@ def main():
     """Main entry point"""
     import argparse
 
+    # Ctrl-C / SIGTERM must kill debater CLI subprocesses (review H-31).
+    from agents_debate.orchestrator import install_signal_reapers
+
+    install_signal_reapers()
+
     parser = argparse.ArgumentParser(description="agents_debate - Multi-Agent Debate Platform")
     parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
     parser.add_argument("--quick", "-q", action="store_true", help="Quick mode")

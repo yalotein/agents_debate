@@ -280,9 +280,19 @@ def create_app(
 
     @app.post("/api/control/resume", dependencies=[Depends(require_control_token)])
     async def control_resume(request: Request):
-        """Resume debate with message"""
-        data = await request.json()
-        message = data.get("message", "")
+        """Resume debate with an optional message.
+
+        The body is optional: an empty POST just resumes. Non-object JSON
+        is ignored rather than crashing with a 500, and the message is
+        capped because it is replayed into agent prompts as an interrupt.
+        """
+        try:
+            data = await request.json()
+        except Exception:
+            data = None
+        if not isinstance(data, dict):
+            data = {}
+        message = str(data.get("message") or "")[:2000]
 
         gateway = get_message_gateway()
         gateway.resume()

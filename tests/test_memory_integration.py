@@ -82,11 +82,7 @@ class TestDisabledClient:
         assert self._client().record_claim_provenance(claim="c", source="s") is False
 
     def test_record_citation_noop(self):
-        assert (
-            self._client()
-            .record_citation("c", "a", "src", "url", {"k": "v"})
-            is False
-        )
+        assert self._client().record_citation("c", "a", "src", "url", {"k": "v"}) is False
 
     def test_recall_noop(self):
         assert self._client().recall_investigation() == {}
