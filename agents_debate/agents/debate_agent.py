@@ -69,7 +69,10 @@ class DebateAgent(BaseAgent):
             self.system_prompt = get_system_prompt(stance)
 
     def generate_response(
-        self, state: DebateState, memory_context: Optional[str] = None
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
     ) -> Tuple[str, List[Resource]]:
         """Generate response
 
@@ -349,7 +352,10 @@ Format your response as:
         return resources
 
     def generate_response_legacy(
-        self, state: DebateState, memory_context: Optional[str] = None
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
     ) -> str:
         """Generate response (legacy method for backward compatibility)
 

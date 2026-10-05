@@ -50,7 +50,12 @@ class FeishuAgent(BaseAgent):
         self.chat_id = chat_id
         self.last_message: Optional[str] = None
 
-    def generate_response(self, state: DebateState, memory_context: Optional[str] = None) -> str:
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
+    ) -> str:
         """Generate response and send via Feishu
 
         Args:
@@ -192,7 +197,12 @@ class FeishuDebateAgent(FeishuAgent):
 
             self.system_prompt = get_system_prompt(stance)
 
-    def generate_response(self, state: DebateState, memory_context: Optional[str] = None) -> str:
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
+    ) -> str:
         """Generate debate response and send to Feishu
 
         Args:

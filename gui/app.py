@@ -654,9 +654,12 @@ def render_message(msg: Dict[str, Any]) -> None:
             st.markdown(content)
             resources = msg.get("resources", [])
             if resources:
-                with st.expander(f"📚 Sources ({len(resources)})"):
+                with st.expander(
+                    f"📚 Sources ({len(resources)}) — format-checked, not existence-verified"
+                ):
                     for res in resources:
-                        st.caption(f"- {res.get('title', 'Untitled')}")
+                        mark = "✓" if res.get("format_valid") else "✗"
+                        st.caption(f"- {mark} {res.get('title', 'Untitled')}")
 
 
 # ===========================================================================

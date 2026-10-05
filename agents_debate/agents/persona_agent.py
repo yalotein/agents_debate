@@ -81,7 +81,10 @@ class PersonaAgent(BaseAgent):
             self.system_prompt = get_persona_system_prompt(full_persona)
 
     def generate_response(
-        self, state: DebateState, memory_context: Optional[str] = None
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
     ) -> Tuple[str, List[Resource]]:
         """Generate response - based on persona rather than stance
 

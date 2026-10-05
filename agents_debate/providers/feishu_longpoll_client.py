@@ -17,6 +17,11 @@ except ImportError:
 
 from agents_debate.core.message_gateway import get_message_gateway
 
+# (connect, read) budget for every Feishu HTTP call. `requests` has no default
+# timeout: without this, one half-open socket wedges the poll thread forever
+# and interrupts die silently (review 2026-10-04 H-08).
+REQUEST_TIMEOUT = (5, 30)
+
 
 class FeishuLongPollClient:
     """Feishu long poll client for receiving events
@@ -58,6 +63,7 @@ class FeishuLongPollClient:
 
         # 去重：记录已处理的消息ID
         self.processed_message_ids = set()
+        self.consecutive_poll_failures = 0
 
     def _get_access_token(self) -> str:
         """Get or refresh access token"""
@@ -69,7 +75,7 @@ class FeishuLongPollClient:
         url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
         payload = {"app_id": self.app_id, "app_secret": self.app_secret}
 
-        response = requests.post(url, json=payload)
+        response = requests.post(url, json=payload, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
 
         data = response.json()
@@ -115,7 +121,7 @@ class FeishuLongPollClient:
             if page_token:
                 params["page_token"] = page_token
 
-            response = requests.get(url, headers=headers, params=params)
+            response = requests.get(url, headers=headers, params=params, timeout=REQUEST_TIMEOUT)
             data = response.json()
 
             print(
@@ -403,6 +409,7 @@ class FeishuLongPollClient:
             try:
                 # Don't pass start_time to API, filter in code instead
                 messages = self._get_message_history(chat_id, None)
+                self.consecutive_poll_failures = 0  # a clean fetch clears the wedge counter
                 print(f"[LongPoll] Polling returned {len(messages)} messages")
 
                 if messages:
@@ -432,7 +439,10 @@ class FeishuLongPollClient:
                 time.sleep(poll_interval)
 
             except Exception as e:
-                print(f"[LongPoll] Polling error: {e}")
+                self.consecutive_poll_failures += 1
+                print(
+                    f"[LongPoll] Polling error ({self.consecutive_poll_failures} consecutive): {e}"
+                )
                 import traceback
 
                 traceback.print_exc()

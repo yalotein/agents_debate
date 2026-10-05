@@ -61,6 +61,7 @@ def create_app(
     verification_tokens: Optional[Dict[str, str]] = None,
     bot_name_mapping: Optional[Dict[str, str]] = None,
     control_token: Optional[str] = None,
+    strict_bot_tokens: bool = False,
 ) -> "FastAPI":
     """Create FastAPI application for Feishu webhooks
 
@@ -72,6 +73,10 @@ def create_app(
         control_token: Shared secret for /api/* routes. Falls back to
                        DEBATE_CONTROL_TOKEN. When unset the control API is
                        disabled rather than left open.
+        strict_bot_tokens: Fail closed for bots without a verification token
+                       (events get 503; url_verification still answers).
+                       run_server sets this automatically off-loopback; the
+                       loopback default stays permissive for local dev.
 
     Returns:
         FastAPI application
@@ -83,6 +88,7 @@ def create_app(
     app.bot_manager = bot_manager or MultiFeishuBotManager.from_env()
     app.verification_tokens = verification_tokens or {}
     app.bot_name_mapping = bot_name_mapping or {}
+    app.strict_bot_tokens = strict_bot_tokens
     app.control_token = (control_token or os.getenv("DEBATE_CONTROL_TOKEN", "")).strip()
 
     def require_control_token(x_debate_token: str = Header(default="")) -> None:
@@ -136,6 +142,14 @@ def create_app(
         expected_token = expected_token_for(app, bot_id)
         if expected_token and not compare_digest(event.token or "", expected_token):
             raise HTTPException(status_code=401, detail="Invalid token")
+        if expected_token is None and app.strict_bot_tokens and event.type != "url_verification":
+            # Mirrors the control plane: exposed without a secret means
+            # disabled, not open (review 2026-10-04 H-06).
+            raise HTTPException(
+                status_code=503,
+                detail="webhook disabled: this bot has no verification token "
+                "(set FEISHU_VERIFICATION_TOKEN_n; loopback is permissive)",
+            )
 
         # Handle URL verification challenge
         if event.type == "url_verification":
@@ -316,7 +330,15 @@ def run_server(
         return
 
     host = host or os.getenv("WEBHOOK_HOST", "127.0.0.1")
-    app = create_app(bot_manager, verification_tokens, bot_name_mapping)
+    loopback = host in ("127.0.0.1", "localhost", "::1")
+    # Off-loopback, bots without verification tokens fail closed instead of
+    # accepting unauthenticated events (review 2026-10-04 H-06).
+    app = create_app(
+        bot_manager,
+        verification_tokens,
+        bot_name_mapping,
+        strict_bot_tokens=not loopback,
+    )
 
     print(f"Starting webhook server on {host}:{port}")
     print(f"Webhook endpoint: http://{host}:{port}/webhook/feishu/<bot_id>")

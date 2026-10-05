@@ -58,7 +58,12 @@ class StructuredDebateAgent(DebateAgent):
         self.structured_format = structured_format
         self.parse_output = parse_output
 
-    def generate_response(self, state: DebateState, memory_context: Optional[str] = None) -> str:
+    def generate_response(
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
+    ) -> str:
         """Generate structured debate response
 
         Args:

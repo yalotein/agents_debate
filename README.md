@@ -58,7 +58,7 @@ or your Feishu group.
 |---|:---:|:---:|:---:|:---:|:---:|
 | Multi-agent role-play / orchestration | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ready-to-run debate product (no custom code) | ❌ bring your own | 🟡 role-play scripts | 🟡 dev-pipeline only | 🟡 dev-pipeline only | ✅ topic in, conclusion out |
-| Full agent debaters (real web research + citation verification) | 🟡 tools optional | ❌ | 🟡 code tools only | 🟡 code tools only | ✅ Claude Code CLI sessions |
+| Full agent debaters (real web research + format-checked citations) | 🟡 tools optional | ❌ | 🟡 code tools only | 🟡 code tools only | ✅ Claude Code CLI sessions |
 | Structured argumentation contract (conclusion → reasons → round+evidence tags) | ❌ | ❌ | ❌ | ❌ | ✅ required by prompt |
 | Real-time human interrupts (instant kill + ghost mode) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Judged conclusion + consensus score | ❌ | ❌ | 🟡 code review only | 🟡 code review only | ✅ |
@@ -220,7 +220,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater is a full Claude Code CLI session with browsing and retrieval tools — citations are verified before they're spoken. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater is a full Claude Code CLI session with browsing and retrieval tools — agents are instructed to verify sources via search, and extracted citations are format-checked (existence checks arrive in v0.2). **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 

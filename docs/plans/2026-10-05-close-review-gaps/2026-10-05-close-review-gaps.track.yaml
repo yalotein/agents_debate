@@ -18,7 +18,7 @@ dependencies:
   - M1 before M3/M4 verification (both verify through CI)
   - M3 before M5 (features build on the trust fixes)
   - M6 last
-updated_at: '2026-10-05T13:00:00Z'
+updated_at: '2026-10-05T14:00:00Z'
 plan:
 - step: 'M0 decisions and release ops: floor decided 3.13 (per plan recommendation, Frank can flip before tag); visibility + rotations still open; tag after M1-M2 land'
   owner: Frank

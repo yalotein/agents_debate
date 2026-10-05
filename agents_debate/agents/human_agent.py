@@ -60,7 +60,10 @@ class HumanAgent:
         self.temperature = 0.0
 
     def generate_response(
-        self, state: DebateState, memory_context: Optional[str] = None
+        self,
+        state: DebateState,
+        memory_context: Optional[str] = None,
+        extra_context: Optional[str] = None,
     ) -> Tuple[str, List[Resource]]:
         """Get human input
 

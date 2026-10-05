@@ -65,11 +65,11 @@ class FeishuBotProvider:
         if self.access_token and current_time < self.token_expires_at:
             return self.access_token
 
-        # Request new token
+        # Request new token (with a timeout: no default exists in requests)
         url = f"{self.base_url}/auth/v3/tenant_access_token/internal"
         payload = {"app_id": self.app_id, "app_secret": self.app_secret}
 
-        response = requests.post(url, json=payload)
+        response = requests.post(url, json=payload, timeout=(5, 30))
         response.raise_for_status()
 
         data = response.json()
@@ -123,9 +123,11 @@ class FeishuBotProvider:
 
                 return data
 
-            except requests.exceptions.RequestException as e:
+            except Exception as e:
+                # RequestException (network) and API error codes (HTTP 200
+                # with code != 0) are both transient Feishu behavior: retry
+                # both with backoff instead of letting the latter escape.
                 if attempt < max_retries - 1:
-                    # Exponential backoff
                     wait_time = 2**attempt
                     print(
                         f"Send message failed (attempt {attempt + 1}), retrying in {wait_time}s... Error: {e}"

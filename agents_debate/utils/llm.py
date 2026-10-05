@@ -43,7 +43,7 @@ class AnthropicClient(LLMClient):
         try:
             from anthropic import Anthropic
 
-            self.client = Anthropic(api_key=api_key)
+            self.client = Anthropic(api_key=api_key, timeout=30, max_retries=1)
             self.model = model
         except ImportError:
             raise ImportError("Please install anthropic: pip install anthropic")
@@ -102,7 +102,7 @@ class OpenAIClient(LLMClient):
         try:
             from openai import OpenAI
 
-            self.client = OpenAI(api_key=api_key)
+            self.client = OpenAI(api_key=api_key, timeout=30, max_retries=1)
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
@@ -156,7 +156,12 @@ class OpenRouterClient(LLMClient):
             from openai import OpenAI
 
             # OpenRouter uses OpenAI-compatible API
-            self.client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
+            self.client = OpenAI(
+                api_key=api_key,
+                base_url="https://openrouter.ai/api/v1",
+                timeout=30,
+                max_retries=1,
+            )
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
@@ -220,7 +225,7 @@ class MiniMaxClient(LLMClient):
             from openai import OpenAI
 
             # MiniMax uses OpenAI-compatible API
-            self.client = OpenAI(api_key=api_key, base_url=base_url)
+            self.client = OpenAI(api_key=api_key, base_url=base_url, timeout=30, max_retries=1)
             self.model = model
         except ImportError:
             raise ImportError("Please install openai: pip install openai")

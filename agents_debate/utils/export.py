@@ -33,6 +33,7 @@ def _format_resources_for_export(resources: list) -> list:
                 "doi": r.get("doi"),
                 "relevance": r.get("relevance"),
                 "verified": r.get("verified", False),
+                "format_valid": r.get("format_valid", False),
                 "confidence": r.get("confidence"),
             }
         )

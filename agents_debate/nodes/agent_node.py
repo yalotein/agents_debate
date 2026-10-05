@@ -87,11 +87,12 @@ Your role: {agent.role}
 
 Keep your response focused and relevant."""
 
-                # Create temporary state with context
-                temp_state = state.copy()
-                temp_state["context"] = context_prompt
-
-                result = agent.generate_response(temp_state, memory_context=memory_context)
+                # The mention text travels as delimited external input in the
+                # instruction (it used to be written to state["context"],
+                # which no agent class ever read - review 2026-10-04 H-05).
+                result = agent.generate_response(
+                    state, memory_context=memory_context, extra_context=context_prompt
+                )
                 if isinstance(result, tuple):
                     response, _resources = result
                 else:
@@ -105,8 +106,10 @@ Keep your response focused and relevant."""
                 response = f"收到 {sender_name} 的艾特，谢谢你的评论！"
 
         print_info(f"[{agent.name}] Creating mention message...")
-        # Create message
-        message = create_message(agent_name=agent.name, content=response, state=state)
+        # Create message (carrying the resources the reply extracted)
+        message = create_message(
+            agent_name=agent.name, content=response, state=state, resources=_resources
+        )
 
         # Print message
         print_debate_message(message, state)

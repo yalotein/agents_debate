@@ -11,16 +11,22 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
+from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.server.webhook_server import run_server
 
 
 def run_feishu_debate():
-    """Run debate with Feishu integration"""
+    """Run a Feishu group debate on the architecture of record.
 
-    # Get configuration from environment
+    Debaters are FeishuProviderAgents: full Claude Code CLI sessions that
+    speak into the group (no LLM API keys). The optional flow-control LLM
+    (moderator/judge) honors MODERATOR_LLM_PROVIDER and degrades to
+    heuristics without a key.
+    """
+
     topic = os.getenv("DEBATE_TOPIC", "AI will surpass human intelligence within 10 years")
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
 
@@ -28,7 +34,6 @@ def run_feishu_debate():
         print("Error: FEISHU_GROUP_CHAT_ID not set")
         return
 
-    # Initialize Feishu bot manager
     bot_manager = MultiFeishuBotManager.from_env()
 
     if not bot_manager.get_all_bots():
@@ -41,109 +46,48 @@ def run_feishu_debate():
     if len(bot_ids) < 2:
         print("Warning: Need at least 2 bots for debate")
 
-    # Create agents from Feishu bots
-    from agents_debate.agents.feishu_agent import FeishuDebateAgent
-    from agents_debate.utils.llm import create_llm_client, AIProvider
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
+    stance_mapping = {"Bot_1": "support", "Bot_2": "oppose", "Bot_3": "neutral"}
 
-    # Create LLM client - read from env config
-    provider_name = os.getenv("AI_PROVIDER", "minimax")
-    if provider_name == "minimax":
-        provider = AIProvider.MINIMAX
-        llm_client = create_llm_client(provider=provider)
-    else:
-        # Fallback to other providers
-        provider = AIProvider.OPENROUTER
-        llm_client = None
-
-    # Bot 名称到中文别名的映射
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
-    
-    # Create agents based on bot_name_mapping stances
-    # Bot_1: 支持者, Bot_2: 反对者, Bot_3: 中立者
-    stance_mapping = {
-        "Bot_1": "support",
-        "Bot_2": "oppose", 
-        "Bot_3": "neutral"
-    }
-    
     agents = []
     for i, bot_id in enumerate(bot_ids):
-        bot = bots[bot_id]
-        bot_name = f"Bot_{i+1}"
-        stance = stance_mapping.get(bot_name, "neutral")
-        role_name = bot_name_mapping.get(bot_name, bot_name)
-
-        agent = bot.create_agent_bot(
-            agent_name=bot_name,
-            chat_id=chat_id
-        )
-
-        # Add LLM capability if available
-        if llm_client:
-            from agents_debate.agents.feishu_agent import FeishuDebateAgent
-            agent = FeishuDebateAgent(
+        bot_name = f"Bot_{i + 1}"
+        agents.append(
+            create_feishu_provider_agent(
                 name=bot_name,
-                feishu_provider=bot,
+                feishu_provider=bots[bot_id],
                 chat_id=chat_id,
-                llm_client=llm_client,
-                stance=stance,
-                role=f"{role_name} expert",
-                post_speech_delay=3.0  # 每次发言后停顿 3 秒
+                stance=stance_mapping.get(bot_name, "neutral"),
+                role=f"{bot_name_mapping.get(bot_name, bot_name)} expert",
+                post_speech_delay=3.0,
             )
-
-        agents.append(agent)
-
-    # Create configuration
-    agent_configs = [
-        AgentConfig(
-            name=agent.name,
-            stance=agent.stance,
-            role=agent.role
         )
-        for agent in agents
-    ]
 
-    # Read AI provider from env
-    provider_name = os.getenv("AI_PROVIDER", "minimax")
-    provider_map = {
-        "openrouter": AIProvider.OPENROUTER,
-        "anthropic": AIProvider.ANTHROPIC,
-        "openai": AIProvider.OPENAI,
-        "minimax": AIProvider.MINIMAX
-    }
-    ai_provider = provider_map.get(provider_name, AIProvider.MINIMAX)
+    agent_configs = [
+        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role) for agent in agents
+    ]
 
     config = DebateConfig(
         topic=topic,
         agents=agent_configs,
-        termination=TerminationConfig(max_rounds=20),  # 增加到 20 轮
-        shuffle_speakers=True,  # Enable shuffle
-        ai_provider=ai_provider  # Set AI provider from env
+        termination=TerminationConfig(max_rounds=20),
+        shuffle_speakers=True,
     )
 
-    # Create and run orchestrator
     orchestrator = DebateOrchestrator(
         feishu_chat_id=chat_id,
         feishu_bot_manager=bot_manager,
-        bot_name_mapping=bot_name_mapping,  # 传入名称映射
-        post_speech_delay=3.0  # 每次发言后停顿 3 秒
+        bot_name_mapping=bot_name_mapping,
+        post_speech_delay=3.0,
     )
 
-    # Create prebuilt agents dict for FeishuDebateAgent
-    prebuilt_agents = {agent.name: agent for agent in agents}
-
-    # Setup with prebuilt FeishuDebateAgent instances
-    orchestrator.setup(config, prebuilt_agents=prebuilt_agents)
+    orchestrator.setup(config, prebuilt_agents={agent.name: agent for agent in agents})
 
     print(f"Starting debate on: {topic}")
-    print(f"Agents: {', '.join([a.name for a in agents])}")
+    print(f"Agents: {', '.join(a.name for a in agents)}")
     print(f"Feishu group: {chat_id}")
+    print("Debaters are Claude Code CLI sessions (no LLM API keys needed).")
 
-    # Run debate
     result = orchestrator.run_debate()
 
     print("\n=== Debate Results ===")
@@ -166,11 +110,7 @@ def run_with_longpoll():
         return
 
     # Bot 名称映射
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     # Start long poll client in background thread
     longpoll_client = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
@@ -183,11 +123,10 @@ def run_with_longpoll():
     print(f"Monitoring chat: {chat_id}")
 
     # Start polling in background thread
-    import threading
     poll_thread = threading.Thread(
         target=longpoll_client.start_polling_all,
         args=(chat_id, 3),  # 3 second polling interval
-        daemon=True
+        daemon=True,
     )
     poll_thread.start()
 
@@ -211,17 +150,13 @@ def run_webhook_only():
             verification_tokens[f"bot_{i-1}"] = token
 
     # Bot 名称到中文别名的映射
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     run_server(
-        host="0.0.0.0",
+        host=os.getenv("WEBHOOK_HOST", "127.0.0.1"),
         port=int(os.getenv("WEBHOOK_PORT", "8080")),
         verification_tokens=verification_tokens,
-        bot_name_mapping=bot_name_mapping
+        bot_name_mapping=bot_name_mapping,
     )
 
 

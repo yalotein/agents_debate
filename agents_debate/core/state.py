@@ -73,7 +73,8 @@ class Resource(TypedDict):
     url: Optional[str]  # URL/DOI link
     doi: Optional[str]  # DOI (for papers)
     relevance: Optional[str]  # How this resource is relevant
-    verified: bool  # Whether URL/DOI format is validated
+    verified: bool  # Existence checked (fetch-level); never implied by shape
+    format_valid: bool  # The URL/DOI/ID matches its expected regex shape
     confidence: Optional[float]  # Source reliability (0-1)
 
 
@@ -392,7 +393,8 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 title="Paper with DOI",
                 url=f"https://doi.org/{doi}",
                 doi=doi,
-                verified=validate_doi(doi),
+                verified=False,  # nothing fetches yet; existence is unclaimed
+                format_valid=validate_doi(doi),
                 confidence=0.8,
             )
         )
@@ -406,7 +408,8 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 type=ResourceType.PREPRINT,
                 title=f"arXiv preprint {arxiv_id}",
                 url=f"https://arxiv.org/abs/{arxiv_id}",
-                verified=True,
+                verified=False,
+                format_valid=True,
                 confidence=0.7,
             )
         )
@@ -420,7 +423,8 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 type=ResourceType.ARTICLE,
                 title=f"PubMed article {pmid}",
                 url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}",
-                verified=True,
+                verified=False,
+                format_valid=True,
                 confidence=0.8,
             )
         )
@@ -434,7 +438,8 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 type=ResourceType.CLINICAL_TRIAL,
                 title=f"Clinical Trial {nct_id}",
                 url=f"https://clinicaltrials.gov/ct2/show/{nct_id}",
-                verified=True,
+                verified=False,
+                format_valid=True,
                 confidence=0.8,
             )
         )
@@ -451,7 +456,8 @@ def extract_resources_from_text(text: str) -> List[Resource]:
                 type=ResourceType.URL,
                 title=url,
                 url=url,
-                verified=validate_url(url),
+                verified=False,
+                format_valid=validate_url(url),
                 confidence=0.6,
             )
         )
@@ -522,12 +528,15 @@ def parse_resource_block(block: str) -> Resource:
     if doi and not url:
         url = f"https://doi.org/{doi}"
 
-    # Verify
-    verified = True
+    # Shape-check only; existence is never claimed without a fetch. DOI is
+    # the stronger identifier: when present it decides, so a malformed DOI is
+    # not laundered by the fallback https://doi.org/ URL being well-formed.
     if doi:
-        verified = validate_doi(doi)
+        format_valid = validate_doi(doi)
     elif url:
-        verified = validate_url(url)
+        format_valid = validate_url(url)
+    else:
+        format_valid = False
 
     return Resource(
         type=resource_type,
@@ -538,7 +547,8 @@ def parse_resource_block(block: str) -> Resource:
         url=url,
         doi=doi,
         relevance=data.get("relevance") or data.get("description"),
-        verified=verified,
+        verified=False,
+        format_valid=format_valid,
         confidence=0.8,  # Default confidence for explicitly provided resources
     )
 
