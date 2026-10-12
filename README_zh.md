@@ -90,7 +90,7 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 - ⌨️ **CLI 与 Python API**：`python examples/quick_start.py` 或 10 行脚本
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`，故障自动降级；v0.1 仅写入，跨场回忆属 v0.2
+- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`，故障自动降级；v0.1 已支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2
 - 每场辩论自动存档 JSON（`outputs/`），UI 内可回看全部历史
 
 ### 5. 部署
@@ -233,8 +233,8 @@ ruff check agents_debate/                                      # 静态检查
 
 ## 🗺️ Roadmap
 
-- [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成
-- [ ] v0.2 — 跨场记忆召回呈现到 GUI、更丰富的记忆检索、Codex CLI provider
+- [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆召回
+- [ ] v0.2 — 更丰富的记忆检索、Codex CLI provider
 - [ ] v1.0 — 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
 
 ## 🌍 Community & support

@@ -41,9 +41,12 @@ earmarked for v0.2, so the tag is materially richer than this section.)
 
 - Only the `claude` CLI provider is implemented; Codex support is a stub.
 - ~~Cross-debate memory recall is available via the API/CLI; GUI surfacing is
-  planned for v0.2.~~ Corrected 2026-10-05: recall is **not** wired yet —
-  debates persist findings (write path), but nothing reads memory back into a
-  debate and the CLI has no memory commands. Recall end to end is v0.2 work.
+  planned for v0.2.~~ Corrected 2026-10-05 (M2): recall was not wired at that
+  point. Re-corrected 2026-10-12: M5.1 (`3eb19e1`) wired recall end to end
+  before the tag was cut — provider agents consume recalled findings, the GUI
+  shows a memory-recall expander, acceptance in `tests/test_memory_recall.py`
+  — so the `v0.1.0` tag ships cross-debate memory recall. The sibling-package
+  requirement below still applies.
 - Memory persistence requires the sibling `agents_memory` package installed
   alongside (see docs/agents_memory_integration.md); setting
   `AGENTS_MEMORY_DSN` alone is not enough.

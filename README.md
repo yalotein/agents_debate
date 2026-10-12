@@ -91,7 +91,7 @@ or your Feishu group.
 - ⌨️ **CLI & Python API**: `python examples/quick_start.py` or a 10-line script
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; auto-degrades on failure. v0.1 persists findings; recall into later debates is v0.2
+- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; auto-degrades on failure. v0.1 persists findings and recalls them into later debates (the GUI shows the recalled context); richer retrieval is v0.2
 - Every debate auto-archived as JSON (`outputs/`), browsable in the UI
 
 ### 5. Deployment
@@ -179,8 +179,8 @@ echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
 ```
 
 Debates run unchanged without memory configured. When enabled, each debate
-persists as structured findings + citation provenance (write path; recall into
-later debates arrives in v0.2). See
+persists as structured findings + citation provenance, and later debates
+recall those findings (the GUI shows what memory recalled). See
 [docs/agents_memory_integration.md](docs/agents_memory_integration.md).
 
 </details>
@@ -237,8 +237,8 @@ ruff check agents_debate/                                      # lint
 
 ## 🗺️ Roadmap
 
-- [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration
-- [ ] v0.2 — cross-debate memory recall surfaced in the GUI, richer memory retrieval, Codex CLI provider
+- [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration with cross-debate memory recall
+- [ ] v0.2 — richer memory retrieval, Codex CLI provider
 - [ ] v1.0 — plugin API for custom providers/nodes, one-command Docker deploy, packaged releases
 
 ## 🌍 Community & support

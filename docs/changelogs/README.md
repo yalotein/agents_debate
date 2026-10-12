@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-10-12 | [v0.1 records corrected: the tag ships cross-debate memory recall](2026-10-12-v0.1-recall-claims.md) | docs |
 | 2026-10-05 | [M6 closure](2026-10-05-m6-closure.md) | docs, plan |
 | 2026-10-05 | [M4/M5 review fixes](2026-10-05-m4-m5-review-fixes.md) | fix, test, docs |
 | 2026-10-05 | [M5 key features](2026-10-05-m5-features.md) | feature, test, docs |

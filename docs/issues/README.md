@@ -7,9 +7,10 @@ Execution order now lives in the
 [2026-10-05 close-review-gaps plan](../plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md)
 (M0-M6), which carries the re-review's remediation waves; the waves themselves stay in the
 [2026-10-04 re-review remediation plan](../review/2026-10-04-multi-role-repo-review/40-remediation-plan.md).
-Issue-to-milestone map (2026-10-05 plan): I-001, I-002 = M0 (open, Frank);
+Issue-to-milestone map (2026-10-05 plan): I-001 = M0 (open, Frank);
 I-018, I-021 = M1; I-019, I-023 = M2; I-020 = M3; I-022, I-024 = M4;
-v0.2 features = M5; closure = M6 — all closed 2026-10-05 except the M0 pair.
+v0.2 features = M5; closure = M6 — all closed 2026-10-05 except I-002
+(closed 2026-10-12, see the Closed table) and I-001 (rotation, Frank).
 I-014, I-015, I-016, I-025, I-026, I-027 stay deferred with written reasons.
 Historical issue-to-milestone map (2026-09-04 plan): I-001, I-002, I-003 = M0; I-005, I-006, I-008 = M1;
 I-007 = M2; I-004, I-009 = M3; I-011 = M4; I-015, I-016 = M5 (decided and deferred); I-003, I-012, I-013 = M6; I-014 deferred.
@@ -25,7 +26,6 @@ the register).
 | ID | Priority | Issue | Source | Owner | Status |
 |---|---|---|---|---|---|
 | I-001 | P0 | **Rotate** the Firecrawl key and both Feishu app secrets at their providers. The literals are already replaced with environment references, but the values remain in git history | [review C-02, C-03](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#critical) | Frank | open; code half done in `6ebeb01`; rotation confirmable only at the providers (M0.3) |
-| I-002 | P0 | Tag `v0.1.0` and create the GitHub release (push-to-main half completed 2026-09-26). CHANGELOG.md:7 says "First tagged release"; no tag exists. M2 (`cd5941a`) corrected the release notes; the tag itself is M0.4 | [C-01](../review/2026-10-04-multi-role-repo-review/01-findings-register.md#critical) | Frank | open, shrunk to push + tag + release; local `main` carries M1-M6 unpushed |
 | I-025 | P3 | Make mypy clean and add the CI job: 120 errors in 24 files at the 3.13 target (orchestrator typing first). mypy stays configured in pyproject as documented intent; adding the job before the cleanup would keep main red. Not closed at M6: the cleanup itself never ran | [M-34](../review/2026-10-04-multi-role-repo-review/01-findings-register.md#medium-as-filed), M1 decision 2026-10-05 | dev worker | open; deferred from M1, survives plan closure |
 | I-027 | P3 | Residual polish verified unfixed at M6 closure (register rows L-06, L-07, L-08, L-11 whole; M-E, M-09, M-17, L-05 remainders): `parse_structured_response` still slices the first-to-last fence; silent `except: pass` blocks remain in `utils/memory.py` + `gui/app.py`; Chinese default strings at `core/config.py` / `core/persona.py`; ghost-mode raise still keys off gateway flags at kill-instant; `webhook_server.py` keeps 22 prints with no logging; `FeishuProviderAgent` mention loop hardcodes `Bot_1..3`; CONTRIBUTING's "Before you push" has no branch/PR model and its conda name (`agents_debate`) drifts from `environment.yml` (`agents-debate`); README-vs-installation `.env` step-count drift | M6 closure verification of [the register](../review/2026-10-04-multi-role-repo-review/01-findings-register.md) | dev worker | open, deferred with written reason (none block v0.1.0) |
 | I-014 | P3 | [Split `gui/app.py` and `core/state.py`](2026-09-04-split-oversized-modules.md) under the 500-line rule. Deferred: no GUI test exists to catch a regression. Re-review: three more files now exceed 500 (feishu_longpoll_client.py, moderator_node.py, memory.py) — update the issue to name all five | [review M-05](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#medium) + [M-F](../review/2026-10-04-multi-role-repo-review/01-findings-register.md#medium-downgraded-from-high-by-skeptics) | unassigned | open, deferred; five files named since `cd5941a`; tests/test_gui_hardening.py (`6e1504a`) now exists, re-test the deferral before splitting |
@@ -37,6 +37,7 @@ the register).
 
 | ID | Issue | Closed by |
 |---|---|---|
+| I-002 | Tag `v0.1.0` and create the GitHub release. Done 2026-10-05: main pushed with CI green, tag `v0.1.0` (`f824c9e`) cut, GitHub release published on the corrected tree; origin/main == main (verified 2026-10-12 when this row moved here). The old row's "local main carries M1-M6 unpushed" was stale | push + tag + release, 2026-10-05 (`f824c9e`); row moved to Closed 2026-10-12 by the parent docs-consistency pass |
 | I-018 | CI red + 5-way floor inconsistency: floor decided 3.13 and aligned everywhere; lint scope pinned (the 418 errors were ruff 0.16's widened defaults); matrix 3.13-only; wheel job installs `whl[server]` and asserts `FASTAPI_AVAILABLE`. The green GitHub run lands with Frank's push | `c720cab` (M1) |
 | I-021 | Wheel deps incomplete: `server`/`gui`/`memory` extras in pyproject, requirements.txt is `-e .[...]`, `cryptography` dropped (imported nowhere) | `c720cab` (M1) |
 | I-019 | Release-adjacent doc lies: CHANGELOG/release notes corrected with dated strikethroughs; LONGPOLL paths, api.md argv claim, README_zh header, memory-prerequisite truth | `cd5941a` (M2) |
