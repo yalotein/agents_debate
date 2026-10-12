@@ -598,3 +598,5 @@ pydantic>=2.0
 - [Feishu Bot Development Guide](https://open.feishu.cn/document/ukTMukTMukTM/uUTNz4SN1MjLU1zM)
 - [LangGraph Documentation](https://langchain-ai.github.io/langgraph/)
 - [agents_memory Schema](https://github.com/your-org/agents_memory)
+
+Related: [[apps/agents_debate/docs/plans/implementation_summary|same-day implementation summary]], [[apps/agents_debate/docs/plans/meeting_requirements_completion_report|2026-08-05 requirements report]], [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|HITL Feishu optimization plan]]

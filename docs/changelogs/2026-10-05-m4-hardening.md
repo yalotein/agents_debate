@@ -85,3 +85,5 @@ Landed across commits `38fff29` (4.1–4.5), `6e1504a` (4.6), `85bc0fc`
   `judge_node.py` (three remaining `state["messages"] + [...]` sites) —
   out of the named scope, and touching the judge's END command path buys
   little this pass.
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/changelogs/2026-10-05-m3-trust-fixes|M3 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m4-m5-review-fixes|M4/M5 review fixes changelog]], [[apps/agents_debate/docs/issues/2026-10-05-legacy-debateconfig-provider-fields|legacy DebateConfig fields issue]]

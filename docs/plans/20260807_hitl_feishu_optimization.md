@@ -403,3 +403,5 @@ python examples/test_mention_interrupt_live.py
 **Completed By:** Zhou Xiao
 **Reviewed By:** Ji Ding
 **Status:** ✅ COMPLETED & VALIDATED
+
+Related: [[apps/agents_debate/docs/learning/common_pitfalls|common pitfalls]], [[apps/agents_debate/docs/learning/feishu_bot_message_issue_fix|feishu bot message fix]], [[apps/agents_debate/docs/plans/20260818_weekly_plan_frontend_rag_open_source|2026-08-18 weekly plan]]

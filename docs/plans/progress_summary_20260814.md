@@ -193,3 +193,5 @@ python examples/test_feishu_provider_agent.py
 - `docs/learning/common_pitfalls.md` - Common mistakes and solutions
 - `CLAUDE.md` - Project overview
 - `README.md` - General project information
+
+Related: [[apps/agents_debate/docs/learning/common_pitfalls|common pitfalls]], [[apps/agents_debate/docs/plans/progress_summary_20260817|2026-08-17 progress summary]]

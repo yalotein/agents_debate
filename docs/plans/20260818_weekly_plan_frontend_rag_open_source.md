@@ -197,3 +197,5 @@
 
 **文档创建时间**: 2026-08-17
 **计划执行周期**: 2026-08-18 ~ 2026-08-22
+
+Related: [[apps/agents_debate/docs/plans/20260817_frontend_tech_selection|frontend tech-selection report]], [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|HITL Feishu optimization plan]], [[apps/agents_debate/docs/plans/20260901_plan_completion_and_docs|2026-09-01 leftover-completion plan]]

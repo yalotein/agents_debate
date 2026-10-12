@@ -99,3 +99,5 @@ in the two READMEs, the docs index and the routers resolves.
 The literals are out of the working tree but remain in git history. Then push
 `final-version` to `main` and tag `v0.1.0`; the default branch is still two
 files, so nobody can clone this yet.
+
+Related: [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix plan]], [[apps/agents_debate/docs/issues/2026-09-04-docker-image-cannot-run-debates|Docker debates issue]], [[apps/agents_debate/docs/issues/2026-09-04-durable-checkpoint-store|durable checkpoint store issue]], [[apps/agents_debate/docs/issues/2026-09-04-split-oversized-modules|split oversized modules issue]]

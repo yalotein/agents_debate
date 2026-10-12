@@ -15,3 +15,5 @@ Python 3.13 wheel. A 3.11 virtualenv cannot install the current
 
 The requirements line is `psycopg2-binary==2.9.11`, and `environment.yml`
 requests `python=3.13`.
+
+Related: [[apps/agents_debate/docs/installation|installation guide]], [[apps/agents_debate/docs/changelogs/2026-09-26-psycopg2-python-313|psycopg2 pin changelog]], [[apps/agents_debate/docs/changelogs/2026-09-26-python-3.13|Python 3.13 floor changelog]]

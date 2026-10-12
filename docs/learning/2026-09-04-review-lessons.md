@@ -41,3 +41,5 @@ and plan on this repo assumed `final-version` was what the world sees.
 `.gitignore` covers `.env`, so nobody looked at `.mcp.json` or a deployment
 guide's example block. Scan all tracked files for key-shaped strings, not just
 env files.
+
+Related: [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/01-findings-register|2026-09-04 findings register]], [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]], [[apps/agents_debate/docs/learning/2026-09-04-docs-truth-pass-finds-code-bugs|docs-truth-pass lesson]]

@@ -93,3 +93,5 @@ resume; a token-less webhook is 401 and an unconfigured control API is 503.
 The literals are out of the working tree but remain in git history. Also
 pending: the license alignment, the Docker decision applied (M5), the docs
 truth pass (M6), and pushing `final-version` to `main` with a `v0.1.0` tag.
+
+Related: [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix plan]], [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-plan|hardening plan changelog]], [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m5-m6|M5-M6 changelog]], [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/01-findings-register|2026-09-04 findings register]]

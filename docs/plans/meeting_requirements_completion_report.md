@@ -330,3 +330,5 @@ cat outputs/debate_*.json | grep -A 5 '"resources"'
 **Total Completion**: Approximately 95%
 **Blocking Items**: None (all code complete)
 **Pending Verification**: Feishu integration actual operation, PostgreSQL connection
+
+Related: [[apps/agents_debate/docs/resource_citations|resource-citations reference]], [[apps/agents_debate/docs/plans/feat_hitl_feishu_integration|HITL and Feishu integration plan]], [[apps/agents_debate/docs/plans/implementation_summary|implementation summary]], [[apps/agents_debate/docs/plans/post_meeting_completion_report|post-meeting completion report]]

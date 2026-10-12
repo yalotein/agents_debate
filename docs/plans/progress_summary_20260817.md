@@ -189,3 +189,5 @@ docs/plans/20260818_weekly_plan_frontend_rag_open_source.md  - 周计划进度�
 **记录人**: Claude
 **记录时间**: 2026-08-17 20:30
 **下次更新**: 2026-08-18 完成代码清理后
+
+Related: [[apps/agents_debate/docs/plans/20260817_frontend_tech_selection|frontend tech-selection report]], [[apps/agents_debate/docs/plans/20260818_weekly_plan_frontend_rag_open_source|2026-08-18 weekly plan]], [[apps/agents_debate/docs/plans/progress_summary_20260814|2026-08-14 provider-migration summary]]

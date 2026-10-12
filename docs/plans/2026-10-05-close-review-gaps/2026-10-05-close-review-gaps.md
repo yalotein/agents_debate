@@ -168,3 +168,5 @@ floor, CI is green on that exact path.
 - CI green on `main` at the decided floor matrix.
 - `pip install .[...]` + `agents-debate --help` in a clean venv at the documented floor.
 - `python3 scripts/scan_secrets.py` green, including the hostname fixture.
+
+Related: [[apps/agents_debate/docs/review/2026-10-04-multi-role-repo-review/01-findings-register|2026-10-04 findings register]], [[apps/agents_debate/docs/learning/2026-10-05-close-review-gaps-lessons|close-review-gaps lessons]], [[apps/agents_debate/docs/changelogs/2026-10-05-m6-closure|M6 closure changelog]], [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|September harden-and-fix plan]]

@@ -127,3 +127,5 @@ subpackages. Tracked in [`docs/issues/README.md`](../issues/README.md).
 
 **文档创建时间**: 2026-09-01
 **执行方式**: Claude 自主执行 1→4，Phase 5 停下等用户，Phase 6 在前端确认后执行
+
+Related: [[apps/agents_debate/docs/plans/20260818_weekly_plan_frontend_rag_open_source|2026-08-18 weekly plan]], [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/README|2026-09-04 multi-role review]], [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]]

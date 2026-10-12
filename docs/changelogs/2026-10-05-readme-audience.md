@@ -12,3 +12,5 @@ outside reader.
   actual contributors.
 - A public flip remains gated on the I-001 provider-side rotations (old
   literals live in git history).
+
+Related: [[apps/agents_debate/docs/review/2026-10-04-multi-role-repo-review/01-findings-register|2026-10-04 findings register]], [[apps/agents_debate/docs/changelogs/2026-10-04-multi-role-repo-review|2026-10-04 re-review changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m6-closure|M6 closure changelog]]

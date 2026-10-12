@@ -48,3 +48,5 @@ debate-wide fields as the zero-config default.
 
 - [M4 hardening changelog](../changelogs/2026-10-05-m4-hardening.md)
 - [M5 features changelog](../changelogs/2026-10-05-m5-features.md)
+- [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]]
+- [[apps/agents_debate/docs/changelogs/2026-10-05-m4-m5-review-fixes|M4/M5 review-fixes changelog]]

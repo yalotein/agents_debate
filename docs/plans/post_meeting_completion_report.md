@@ -214,3 +214,5 @@ cat outputs/debate_*.json
 **Implementation Completion Time**: 2026-07-31
 **Total Time**: ~3 hours (P0: 0.5h, P1: 1.5h, P2: 1h)
 **Code Quality**: Passed basic functionality tests
+
+Related: [[apps/agents_debate/docs/plans/post_meeting_implementation_plan|post-meeting implementation plan]], [[apps/agents_debate/docs/plans/meeting_requirements_completion_report|2026-08-05 requirements report]]

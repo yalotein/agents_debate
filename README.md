@@ -245,7 +245,8 @@ ruff check agents_debate/                                      # lint
 
 - 📖 Full docs: [`docs/README.md`](docs/README.md)
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
-- 📱 Feishu setup (illustrated): [`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
+- 📱 Feishu setup (illustrated): [`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md) · permissions: [`FEISHU_PERMISSIONS.md`](FEISHU_PERMISSIONS.md) · long-polling status: [`LONGPOLL_STATUS.md`](LONGPOLL_STATUS.md)
+- 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web UI [`gui/`](gui/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
 - 🐛 Issues: this is a private repo — record them in [`docs/issues/`](docs/issues/README.md), not GitHub Issues
 
 Contributions come from the Yalotein dev worker and collaborators. Workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).

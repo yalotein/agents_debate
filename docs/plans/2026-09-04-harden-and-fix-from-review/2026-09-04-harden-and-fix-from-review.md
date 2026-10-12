@@ -231,3 +231,5 @@ repo is private.
   map onto the milestones above
 - Changelog on acceptance of each milestone: `docs/changelogs/YYYY-MM-DD-<milestone>.md`
 - Handoff: [`docs/HANDOFF.md`](../../HANDOFF.md) points here
+
+Related: [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/01-findings-register|2026-09-04 findings register]], [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m1-m4|hardening M1-M4 changelog]], [[apps/agents_debate/docs/learning/2026-09-04-review-lessons|2026-09-04 review lessons]], [[apps/agents_debate/docs/plans/20260901_plan_completion_and_docs|2026-09-01 completion-and-docs plan]]

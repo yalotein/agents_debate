@@ -39,3 +39,5 @@ Full order: [`40-remediation-plan.md`](../review/2026-09-04-multi-role-repo-revi
 ## Not done
 
 No code was changed. No secrets were rotated. Nothing was committed or pushed.
+
+Related: [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/01-findings-register|findings register]], [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/40-remediation-plan|remediation plan]], [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-plan|hardening plan changelog]]

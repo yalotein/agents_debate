@@ -51,3 +51,5 @@ One commit addressing every gap the independent review confirmed after
 `pytest tests/ -q` → 212 passed, 1 skipped; `ruff check agents_debate/`
 clean; `black --check agents_debate/ gui/ tests/` clean;
 `python3 scripts/scan_secrets.py --self-test` and the scan itself green.
+
+Related: [[apps/agents_debate/docs/changelogs/2026-10-05-m4-hardening|M4 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m5-features|M5 changelog]], [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/issues/2026-10-05-legacy-debateconfig-provider-fields|legacy DebateConfig fields issue]]

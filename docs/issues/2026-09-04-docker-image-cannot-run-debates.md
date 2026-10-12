@@ -46,3 +46,5 @@ asserts `claude --version` inside it.
 
 - [Durable checkpoint issue](2026-09-04-durable-checkpoint-store.md)
 - [Hardening changelog](../changelogs/2026-09-04-hardening-m1-m4.md)
+- [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m5-m6|harden-and-fix M5-M6 changelog]]
+- [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]]

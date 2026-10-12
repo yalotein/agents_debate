@@ -404,3 +404,5 @@ st.markdown("""
 
 **调研人**: Claude
 **审核状态**: 待审核
+
+Related: [[apps/agents_debate/docs/plans/progress_summary_20260817|2026-08-17 GUI progress summary]], [[apps/agents_debate/docs/plans/20260818_weekly_plan_frontend_rag_open_source|2026-08-18 weekly plan]]

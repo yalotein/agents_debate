@@ -188,7 +188,7 @@ class ResearchReport(BaseModel):
 STRUCTURED_DEBATE_PROMPT = """
 Please debate in the following structured format:
 
-```toml
+~~~toml
 [[conclusion]]
 statement = "Your core point (1-2 sentences)"
 confidence = 0.8  # Confidence 0-1
@@ -210,7 +210,7 @@ response = "Your response"
 [[summary]]
 key_takeaways = ["Key point 1", "Key point 2"]
 next_focus = "Next round focus area"
-```
+~~~
 
 Requirements:
 1. **Conclusion First** - Give clear position first
@@ -501,3 +501,5 @@ BACKGROUND_DOCS = [
 ---
 
 **Next Step:** Please confirm if this plan meets expectations, then begin item-by-item implementation after confirmation.
+
+Related: [[apps/agents_debate/docs/plans/post_meeting_completion_report|post-meeting completion report]], [[apps/agents_debate/docs/plans/feat_hitl_feishu_integration|HITL and Feishu integration plan]]

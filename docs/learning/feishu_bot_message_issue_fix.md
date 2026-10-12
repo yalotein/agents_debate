@@ -283,3 +283,5 @@ python3 examples/check_messages.py
 ```
 
 Should be able to see today's messages and correctly detect @bot messages.
+
+Related: [[apps/agents_debate/docs/learning/common_pitfalls|common pitfalls]], [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|hitl-feishu optimization plan]], [[apps/agents_debate/docs/FEISHU_MENTION_GUIDE|Feishu @mention guide]]

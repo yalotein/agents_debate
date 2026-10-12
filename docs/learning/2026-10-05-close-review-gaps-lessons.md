@@ -61,3 +61,5 @@ The fake-claude test (a script on PATH via monkeypatch) is what keeps this
 true — the highest-blast-radius code was the least tested code before this
 plan. **Rule: any subprocess with children needs group-kill verified by a
 test, and every entrypoint needs a reaper.**
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/review/2026-10-04-multi-role-repo-review/01-findings-register|2026-10-04 findings register]], [[apps/agents_debate/docs/changelogs/2026-10-05-m6-closure|M6 closure changelog]], [[apps/agents_debate/docs/issues/README|issue register]]

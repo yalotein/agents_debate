@@ -49,3 +49,5 @@
   documented intent.
 - The 418 wider-ruff findings deferred (style modernization, separate commit).
 - CI green on GitHub itself lands with the push (local equivalents above).
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/changelogs/2026-10-05-close-review-gaps-plan|plan changelog]], [[apps/agents_debate/docs/changelogs/2026-09-26-python-3.13|Python 3.13 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m2-records-truth|M2 changelog]]

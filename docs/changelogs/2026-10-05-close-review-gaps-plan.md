@@ -38,3 +38,5 @@
 - The review's "not in scope yet" list (Codex, plugin API, Docker debates,
   durable checkpoints, gateway scoping, module splits) stays out of scope,
   each with its existing issue and a written reason.
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/review/2026-10-04-multi-role-repo-review/01-findings-register|2026-10-04 findings register]], [[apps/agents_debate/docs/changelogs/2026-10-04-multi-role-repo-review|2026-10-04 re-review changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m6-closure|M6 closure changelog]]

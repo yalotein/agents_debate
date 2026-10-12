@@ -36,3 +36,5 @@ most common path. The default was correct and useless.
 
 Rule adopted: when a default matters for safety, check every caller that
 passes the parameter, and have callers extend rather than replace.
+
+Related: [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m1-m4|2026-09-04 hardening M1-M4 changelog]], [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]], [[apps/agents_debate/docs/learning/2026-09-04-check-the-ref-before-you-quote-it|check-the-ref-before-you-quote-it lesson]], [[apps/agents_debate/docs/learning/2026-09-04-docs-truth-pass-finds-code-bugs|docs-truth-pass lesson]]

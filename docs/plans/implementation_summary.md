@@ -312,3 +312,5 @@ To use Feishu integration, the user needs to:
 - ✅ Phase 2: Feishu Integration
 - ✅ Phase 3: Documentation
 - ⏳ Pending: User acceptance testing
+
+Related: [[apps/agents_debate/docs/plans/feat_hitl_feishu_integration|HITL and Feishu integration plan]], [[apps/agents_debate/docs/plans/post_meeting_completion_report|2026-07-31 post-meeting completion report]], [[apps/agents_debate/docs/plans/meeting_requirements_completion_report|2026-08-05 requirements report]]

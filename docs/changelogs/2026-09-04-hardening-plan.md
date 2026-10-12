@@ -24,3 +24,5 @@ Type: docs only, no code changed · Branch: `final-version` @ `995ce76`
 ## Not done
 
 No code was changed. No secrets were rotated. Nothing committed.
+
+Related: [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix plan]], [[apps/agents_debate/docs/review/2026-09-04-multi-role-repo-review/01-findings-register|2026-09-04 findings register]], [[apps/agents_debate/docs/changelogs/2026-09-04-multi-role-repo-review|multi-role review changelog]], [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m1-m4|M1-M4 changelog]]

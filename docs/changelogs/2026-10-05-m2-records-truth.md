@@ -53,3 +53,5 @@
 - The 418 wider-ruff findings and the mypy cleanup remain deferred (style
   pass / I-025). The tag itself remains M0.4 (Frank), now unblocked by these
   release-note corrections.
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/changelogs/2026-10-05-m1-perimeter|M1 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m3-trust-fixes|M3 changelog]]

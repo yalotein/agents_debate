@@ -38,3 +38,5 @@ Fleet mean 5.85/10 (critic-adjusted 5.45), up from 4.4 on 2026-09-04. The
 September code fixes hold; the perimeter (release, CI, install floor) broke
 while nobody watched, and the four product differentiators are each one wiring
 step short of true. Start at remediation wave 1.
+
+Related: [[apps/agents_debate/docs/review/2026-10-04-multi-role-repo-review/01-findings-register|findings register]], [[apps/agents_debate/docs/changelogs/2026-10-05-close-review-gaps-plan|close-review-gaps plan changelog]], [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/changelogs/2026-09-04-multi-role-repo-review|2026-09-04 review changelog]]

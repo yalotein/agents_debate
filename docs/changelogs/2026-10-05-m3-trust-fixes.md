@@ -61,3 +61,5 @@ the fix made it green. Suite grew 62 → 84 passed (1 skipped unchanged).
 
 - The fetch-based existence check is M5 (code-verified citations); this
   milestone only stopped the flags from lying.
+
+Related: [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]], [[apps/agents_debate/docs/changelogs/2026-10-05-m2-records-truth|M2 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m4-hardening|M4 changelog]], [[apps/agents_debate/docs/changelogs/2026-10-05-m5-features|M5 changelog]]
