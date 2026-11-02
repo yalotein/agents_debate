@@ -3,17 +3,20 @@
 This is a simplified entry point to quickly start a new debate.
 """
 
+import argparse
 import os
+import sys
+
 from dotenv import load_dotenv
-load_dotenv()
 
 from rich.console import Console
-from rich.panel import Panel
 
 console = Console()
 
 
-def build_debate_config(topic="Should we implement universal basic income?", participants=None, max_rounds=3):
+def build_debate_config(
+    topic="Should we implement universal basic income?", participants=None, max_rounds=3
+):
     """Build the debate config, honoring MODERATOR_LLM_* for flow control.
 
     With MODERATOR_LLM_PROVIDER set, no provider/api_key is pinned and the
@@ -27,7 +30,6 @@ def build_debate_config(topic="Should we implement universal basic income?", par
     if not os.getenv("MODERATOR_LLM_PROVIDER", "").strip():
         flow_kwargs = {
             "ai_provider": AIProvider.MINIMAX,
-            "api_key": os.getenv("MINIMAX_API_KEY"),
         }
 
     return DebateConfig(
@@ -39,8 +41,20 @@ def build_debate_config(topic="Should we implement universal basic income?", par
     )
 
 
-def quick_debate():
+def quick_debate(*, confirmed: bool = False) -> int:
     """Quick start a new debate"""
+
+    if not confirmed:
+        console.print(
+            "No debate started. Pass --confirm-live to authorize model/provider activity."
+        )
+        return 2
+
+    # Loading a repository-local .env is an entry-point concern.  Keeping it
+    # out of module import makes build_debate_config() deterministic for API
+    # users and prevents an imported example from mutating the caller's
+    # process environment.
+    load_dotenv()
 
     from agents_debate.orchestrator import DebateOrchestrator
     from agents_debate.core.config import AgentConfig
@@ -56,25 +70,25 @@ def quick_debate():
             name="Dr. Sociologist",
             stance="neutral",
             role="A sociologist researching social inequality and welfare systems, concerned with social justice and vulnerable group rights",
-            temperature=0.7
+            temperature=0.7,
         ),
         AgentConfig(
             name="Prof. Economist",
             stance="neutral",
             role="An economist valuing market efficiency, fiscal sustainability, and incentive mechanisms",
-            temperature=0.7
+            temperature=0.7,
         ),
         AgentConfig(
             name="Tech Founder",
             stance="neutral",
             role="A tech company founder focused on innovation, competition, and economic development",
-            temperature=0.7
+            temperature=0.7,
         ),
         AgentConfig(
             name="Union Representative",
             stance="neutral",
             role="A union representative protecting worker rights, concerned with working conditions and income security",
-            temperature=0.7
+            temperature=0.7,
         ),
     ]
 
@@ -92,30 +106,48 @@ def quick_debate():
 
     # Create orchestrator (using Provider Agent)
     orchestrator = DebateOrchestrator(
-        use_provider_agent=True,  # Participants use Claude Code CLI
-        provider_type="claude_code"
+        use_provider_agent=True, provider_type="claude_code"  # Participants use Claude Code CLI
     )
 
     # Create configuration
     config = build_debate_config(topic=TOPIC, participants=PARTICIPANTS, max_rounds=MAX_ROUNDS)
 
     # Run debate
-    orchestrator.setup(config)
+    try:
+        orchestrator.setup(config)
+    except RuntimeError as exc:
+        console.print("[red]Provider preflight failed; no debate was started.[/red]")
+        console.print(f"[dim]{exc}[/dim]")
+        return 1
     result = orchestrator.run_debate()
 
     # Display results
     if result.get("success"):
-        console.print(f"\n[bold green]✓ Debate completed![/bold green]\n")
+        console.print("\n[bold green]✓ Debate completed![/bold green]\n")
     else:
         console.print(f"\n[red]Debate failed: {result.get('error')}[/red]\n")
+        return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live", action="store_true", help="Authorize live provider/model activity"
+    )
+    if not parser.parse_args([] if argv is None else argv).confirm_live:
+        console.print("No debate started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+    return quick_debate(confirmed=True)
 
 
 if __name__ == "__main__":
     try:
-        quick_debate()
+        raise SystemExit(main(sys.argv[1:]))
     except KeyboardInterrupt:
         console.print("\n[yellow]Debate interrupted[/yellow]")
     except Exception as e:
         console.print(f"\n[red]Error: {e}[/red]")
         import traceback
+
         traceback.print_exc()

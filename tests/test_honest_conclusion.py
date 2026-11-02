@@ -14,8 +14,12 @@ These tests pin:
   measurable; otherwise the label says "no measured consensus".
 """
 
+import json
+
 from agents_debate.core.state import create_initial_state, create_message
+from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.nodes.judge_node import JudgeNode, build_fallback_conclusion, measured_consensus
+from agents_debate.utils.export import DebateExporter
 from agents_debate.utils.display import print_conclusion
 
 OLD_TEMPLATE_FRAGMENT = "Further discussion or compromise solutions are recommended"
@@ -89,12 +93,12 @@ class TestFallbackConclusion:
 
     def test_measured_consensus_line(self):
         conclusion = build_fallback_conclusion(make_state(), consensus=0.5)
-        assert "Consensus (round vocabulary overlap): 50%" in conclusion
-        assert "no measured consensus" not in conclusion
+        assert "Round vocabulary overlap (not agreement): 50%" in conclusion
+        assert "not measured" not in conclusion
 
     def test_unmeasured_consensus_line(self):
         conclusion = build_fallback_conclusion(make_state(), consensus=None)
-        assert "no measured consensus" in conclusion
+        assert "Round vocabulary overlap: not measured" in conclusion
 
     def test_silent_agent_gets_explicit_marker(self):
         state = make_state()
@@ -145,14 +149,14 @@ class TestPrintConclusion:
     def test_unmeasured_shows_no_measured_consensus(self, capsys):
         print_conclusion("Some conclusion text.", None)
         out = capsys.readouterr().out
-        assert "no measured consensus" in out
+        assert "Round vocabulary overlap: not measured" in out
         assert "%" not in out
 
     def test_measured_shows_percentage_and_overlap_label(self, capsys):
         print_conclusion("Some conclusion text.", 0.75)
         out = capsys.readouterr().out
         assert "75.0%" in out
-        assert "round vocabulary overlap" in out
+        assert "Round vocabulary overlap (not agreement)" in out
 
 
 class TestJudgeNodeFallback:
@@ -166,7 +170,7 @@ class TestJudgeNodeFallback:
         content = new_messages[0]["content"]
         assert new_messages[0]["agent_name"] == "Judge"
         assert "Chocolate wins on flavor depth" in content
-        assert "no measured consensus" in content
+        assert "Round vocabulary overlap: not measured" in content
         assert OLD_TEMPLATE_FRAGMENT not in content
 
     def test_judge_without_llm_measured_overlap_in_conclusion(self):
@@ -176,4 +180,83 @@ class TestJudgeNodeFallback:
         command = judge(state)
 
         content = command.update["messages"][-1]["content"]
-        assert "Consensus (round vocabulary overlap)" in content
+        assert "Round vocabulary overlap (not agreement)" in content
+
+
+def test_judge_prompts_require_uncertainty_and_no_unsupported_facts():
+    for prompt in (JUDGE_SYSTEM_PROMPT, CONCLUSION_PROMPT_TEMPLATE):
+        lowered = prompt.lower()
+        assert "participant" in lowered
+        assert "claims" in lowered or "statements" in lowered
+        assert "do not" in lowered and "facts" in lowered
+        assert "insufficient" in lowered
+        assert "undetermined" in lowered or "cannot be determined" in lowered
+        assert "unstated populations" in lowered
+        assert "even when" in lowered and "plausible" in lowered
+        assert "hypothesis or proposal" in lowered
+
+
+def test_judge_prompts_reject_unstated_qualitative_inferences():
+    for prompt in (JUDGE_SYSTEM_PROMPT, CONCLUSION_PROMPT_TEMPLATE):
+        lowered = prompt.lower()
+        for category in (
+            "populations",
+            "circumstances",
+            "motivations",
+            "effects",
+            "causal links",
+        ):
+            assert category in lowered
+        assert "do not invent" in lowered
+        assert "hypothesis or proposal" in lowered
+        assert "do not infer a participant's support" in lowered
+        assert "stance is ambiguous" in lowered
+        assert "possible benefit alone is not an endorsement" in lowered
+        assert "only categories explicitly identified" in lowered
+        assert "do not infer a speaker's occupation, group membership, or affiliation" in lowered
+        assert "does not make the speaker a business owner" in lowered
+
+
+def test_export_keeps_flow_score_separate_from_measured_round_overlap(tmp_path):
+    state = make_state(stop_after_round=2)
+    state["current_round"] = 2
+    state["termination_status"]["consensus_level"] = 0.99
+    expected_overlap = measured_consensus(state)
+    assert expected_overlap is not None and expected_overlap != 0.99
+
+    archive_path = DebateExporter.export_to_json(state, str(tmp_path / "debate.json"))
+    archive = json.loads(open(archive_path, encoding="utf-8").read())
+
+    assert archive["termination"]["consensus_level"] == 0.99
+    assert archive["termination"]["round_vocabulary_overlap"] == expected_overlap
+    assert archive["termination"]["round_vocabulary_overlap_measured"] is True
+
+
+def test_judge_node_sends_evidence_boundaries_to_the_llm():
+    class PromptCaptureClient:
+        system_prompt = ""
+        prompt = ""
+
+        def generate(self, prompt, system_prompt=None, temperature=0.7):
+            self.prompt = prompt
+            self.system_prompt = system_prompt or ""
+            return "The discussion does not provide enough evidence to determine an outcome."
+
+        def generate_structured(self, prompt, schema, system_prompt=None):
+            raise AssertionError("Judge conclusion must use text generation")
+
+    client = PromptCaptureClient()
+    JudgeNode(llm_client=client)(make_state(stop_after_round=1))
+
+    assert "participant claims" in client.system_prompt.lower()
+    assert "insufficient" in client.system_prompt.lower()
+    assert "unstated populations" in client.system_prompt.lower()
+    assert "hypothesis or proposal" in client.system_prompt.lower()
+    assert "do not infer a participant's support" in client.system_prompt.lower()
+    assert "possible benefit alone is not an endorsement" in client.system_prompt.lower()
+    assert "do not introduce outside facts" in client.prompt.lower()
+    assert "unstated populations" in client.prompt.lower()
+    assert "hypothesis or proposal" in client.prompt.lower()
+    assert "stance is ambiguous" in client.prompt.lower()
+    assert "only categories explicitly identified" in client.prompt.lower()
+    assert "avoid a definitive factual conclusion" in client.prompt.lower()

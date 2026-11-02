@@ -8,7 +8,7 @@ Findings below were written by the security reviewer from the real tree at `995c
 
 ---
 
-Scope: authentication, subprocess handling, SSRF, secrets, webhook verification, control plane exposure, agent tool sandbox, Docker hardening, and .env.example. Every finding below cites the real file and line as read from the working tree at `/Users/frankji/Projects/Yalotein/agents_debate`.
+Scope: authentication, subprocess handling, SSRF, secrets, webhook verification, control plane exposure, agent tool sandbox, Docker hardening, and .env.example. Findings cite repository-relative paths and line numbers from the reviewed checkout; personal workstation paths are intentionally omitted.
 
 ### Score
 

@@ -6,7 +6,7 @@ Agents generate research reports before making arguments, ensuring traceability.
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -62,7 +62,8 @@ class ResearchReport(BaseModel):
     topic: str = Field(description="Research topic")
     researcher: str = Field(description="Research agent name")
     timestamp: str = Field(
-        default_factory=lambda: datetime.utcnow().isoformat(), description="Generation time"
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
+        description="Generation time",
     )
 
     # Research content
@@ -189,8 +190,8 @@ class ResearchStorage:
                     )
 
                 return True
-            except Exception as e:
-                print(f"Warning: Failed to store report to database: {e}")
+            except Exception:
+                print("Warning: Failed to store report to database")
 
         return True
 

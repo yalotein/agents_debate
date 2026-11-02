@@ -3,32 +3,34 @@
 This script tests the long polling functionality without running a full debate.
 """
 
+import argparse
 import os
-import sys
-import time
 from dotenv import load_dotenv
 
-load_dotenv()
 
-from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
-
-
-def test_longpoll():
+def test_longpoll(argv: list[str] | None = None) -> int:
     """Test long poll client by monitoring a chat"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live", action="store_true", help="Authorize polling the Feishu group"
+    )
+    if not parser.parse_args(argv).confirm_live:
+        print("No Feishu polling started. Re-run with --confirm-live to authorize group reads.")
+        return 2
+
+    load_dotenv()
+
+    from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
 
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
 
     if not chat_id:
         print("Error: FEISHU_GROUP_CHAT_ID not set")
         print("Please set it in your .env file")
-        return
+        return 2
 
     # Bot 名称映射
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     # Create long poll client
     longpoll_client = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
@@ -36,7 +38,7 @@ def test_longpoll():
     if not longpoll_client.clients:
         print("Error: No Feishu bots configured for long poll")
         print("Please check your .env file for FEISHU_APP_ID_1, FEISHU_APP_SECRET_1, etc.")
-        return
+        return 2
 
     print(f"✓ Initialized {len(longpoll_client.clients)} Feishu long poll clients")
     print(f"✓ Monitoring chat: {chat_id}")
@@ -54,7 +56,8 @@ def test_longpoll():
         print("\n\nStopping...")
         client.stop()
         print("Stopped.")
+        return 0
 
 
 if __name__ == "__main__":
-    test_longpoll()
+    raise SystemExit(test_longpoll())

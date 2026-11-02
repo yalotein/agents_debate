@@ -7,7 +7,7 @@
 
 agents_debate turns a topic into a structured multi-agent debate. Participants are not raw LLM calls — each one is a full agent backend (Claude Code CLI) that can research, cite, and argue, moderated into a virtual conference room until the group reaches a conclusion.
 
-- 🗣️ **Real debates, real agents** — staged discussion (opening → rebuttal → counter → closing) with a moderator, termination checks, and a judged conclusion with consensus score.
+- 🗣️ **Real debates, real agents** — staged discussion (opening → rebuttal → counter → closing) with a moderator, termination checks, and a judged conclusion. The adjacent-round vocabulary-overlap indicator is not an agreement score.
 - 🧑‍💻 **Human-in-the-loop** — interrupt any speaker mid-sentence, `@mention` an agent to bring it in next, or join as a full participant.
 - 🖥️ **Three ways to run** — Streamlit web GUI, interactive CLI, or directly inside a Feishu group with 2–4 bots.
 - 💾 **Shared memory (optional)** — connect agents_memory and every debate persists as structured findings + citation provenance, and later debates recall them. (Recall works in v0.1 once the sibling agents_memory package is installed — see docs/agents_memory_integration.md; richer retrieval arrives in v0.2.)
@@ -23,10 +23,12 @@ pip install -r requirements.txt
 streamlit run gui/app.py   # open http://localhost:8501
 ```
 
+The Streamlit GUI runs from a source checkout; `gui/` is not included in the wheel or sdist. The command above must be run from the cloned repository root.
+
 or headless:
 
 ```bash
-python examples/quick_start.py
+python examples/quick_start.py --confirm-live
 ```
 
 ## What's inside 0.1.0

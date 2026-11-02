@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "topic": "W10 error fixture",
+    "total_rounds": 1,
+    "total_messages": 1,
+    "final_stage": "opening",
+    "status": "error"
+  },
+  "messages": [
+    {
+      "agent": "Agent_1",
+      "role": "agent",
+      "content": "Error partial transcript marker",
+      "round": 1,
+      "stage": "opening",
+      "resources": []
+    }
+  ],
+  "resources": {"total_count": 0, "all_resources": []},
+  "conclusion": {"content": "Error summary marker"},
+  "termination": {"consensus_level": 0.0}
+}

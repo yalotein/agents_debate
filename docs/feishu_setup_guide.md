@@ -41,7 +41,7 @@ Click **Create Custom App**. In the dialog:
 
 Click **Create**. Repeat for each debate bot (2–4 total).
 
-> **Naming tip**: use short, distinctive names — group members type `@名字` to interrupt, and names must not collide with other bots in the group.
+> **Naming and slot mapping**: the documented `examples/feishu_debate.py` entrypoint assigns configured apps in numeric order to `Bot_1`…`Bot_4`. Its default mention aliases are `支持者` (Bot_1), `反对者` (Bot_2), `中立者` (Bot_3), and `研究员` (Bot_4). For the documented setup, name each Feishu app to match its alias and configure slots contiguously starting at `_1`; custom app names need a matching code-level `bot_name_mapping` change. Group members can then @mention the corresponding bot to route to that debate agent.
 
 ## Step 3 — Enable the bot capability
 
@@ -82,7 +82,7 @@ Then under **Events added**, click **Add Events** and subscribe to:
 
 - `im.message.receive_v1` — receive group messages (required for @mention interrupts)
 
-> **Webhook mode (alternative)**: if you prefer webhooks you need a public HTTPS endpoint; set the request URL in the **Callback Configuration** tab and run `agents_debate/server/webhook_server.py`. Long-polling avoids all of this — prefer it unless you have a reason.
+> **Webhook mode (alternative)**: if you prefer webhooks you need a public HTTPS endpoint; set the request URL in the **Callback Configuration** tab and run `python examples/feishu_debate.py webhook --confirm-live`. The embedded receiver and debate must run in the same process for @interrupt to stop the active Claude process. Do not run the standalone webhook module in a separate process for debate controls: gateway state is process-local. Long-polling avoids public ingress — prefer it unless you have a reason.
 
 ## Step 6 — Get the App ID and App Secret
 
@@ -125,7 +125,11 @@ FEISHU_APP_SECRET_3=zzzzzzzzzzzzzzzzzzzz
 FEISHU_GROUP_CHAT_ID=oc_xxxxxxxxxxxxxxxxx
 ```
 
-`FEISHU_ENCRYPT_KEY_*` / `FEISHU_VERIFICATION_TOKEN_*` are only needed for webhook mode — long-polling mode doesn't use them.
+`FEISHU_VERIFICATION_TOKEN_*` authenticates webhook events and URL verification; long-polling does not use it. When `FEISHU_ENCRYPT_KEY_*` is configured, the webhook receiver verifies Feishu's raw-body SHA-256 signature and decrypts AES-256-CBC event envelopes. Install the `server` extra, which includes the crypto implementation. Public webhook use still requires an authorized HTTPS callback route and a live handshake/event test; the local crypto and route tests alone do not qualify a deployment. Use long-polling when no callback ingress is available.
+
+## Restart and duplicate-delivery behavior
+
+Webhook replay detection, long-poll processed-message IDs, and pending gateway controls are process-local and reset on restart; the default long-poll mode ignores messages older than the new process's startup timestamp. Do not treat restarts as exactly-once delivery or debate resume. See the detailed [Feishu delivery/restart limitations](../FEISHU_PERMISSIONS.md#delivery-deduplication-and-restart-behavior) before deploying multiple workers.
 
 ## Step 9 — Add the bots to your group
 
@@ -149,7 +153,7 @@ The bots will debate in the group. Any member can **@ a bot** mid-debate — tha
 
 ## In-app guide
 
-The same steps are summarized inside the web UI: start `streamlit run gui/app.py`, open the **📱 飞书** page — it auto-detects your current `.env` state and links back to this document.
+The same steps are summarized inside the web UI: from an agents_debate source checkout, start `streamlit run gui/app.py` at the repository root and open the **📱 飞书** page — it auto-detects your current `.env` state and links back to this document. The GUI files are not included in the wheel or sdist.
 
 ---
 

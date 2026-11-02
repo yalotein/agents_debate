@@ -2,7 +2,6 @@
 
 from typing import Literal, Optional
 
-from langgraph.graph import END
 from langgraph.types import Command
 
 from agents_debate.core.state import DebateState, MessageRole, get_debate_history
@@ -10,6 +9,7 @@ from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
 from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.llm import LLMClient
+from agents_debate.utils.prompt_boundary import external_input_block
 
 
 def measured_consensus(state: DebateState) -> Optional[float]:
@@ -17,8 +17,8 @@ def measured_consensus(state: DebateState) -> Optional[float]:
 
     The overlap needs two consecutive rounds that both carry debater
     vocabulary. Round 1, an empty final round, or an aborted debate has no
-    measured consensus to report — callers must say "no measured consensus"
-    instead of printing a fabricated 0% (plan M5.3; review H-04).
+    round-overlap value to report — callers must say "not measured" instead
+    of printing a fabricated 0% (plan M5.3; review H-04).
     """
     round_number = state["current_round"]
     if round_number < 2:
@@ -70,9 +70,9 @@ def build_fallback_conclusion(state: DebateState, consensus: Optional[float]) ->
             f"{_last_position_line(state, name)}"
         )
     if consensus is None:
-        lines.append("Consensus: no measured consensus (round overlap needs two full rounds).")
+        lines.append("Round vocabulary overlap: not measured (requires two complete rounds).")
     else:
-        lines.append(f"Consensus (round vocabulary overlap): {consensus:.0%}")
+        lines.append(f"Round vocabulary overlap (not agreement): {consensus:.0%}")
     return "\n".join(lines)
 
 
@@ -85,8 +85,8 @@ class JudgeNode:
 
     def __init__(
         self,
-        llm_client: LLMClient,
-        feishu_chat_id: str = None,
+        llm_client: Optional[LLMClient],
+        feishu_chat_id: Optional[str] = None,
         feishu_bot_manager=None,
         memory_client=None,
     ):
@@ -106,8 +106,8 @@ class JudgeNode:
             return
         try:
             self.memory_client.close_investigation(conclusion)
-        except Exception as e:
-            print_info(f"[Judge] ⚠️ Failed to close memory investigation: {e}")
+        except Exception:
+            print_info("[Judge] Memory investigation close failed; exception details omitted")
 
     def _send_to_feishu(self, content: str) -> None:
         """Send judge message to Feishu group
@@ -134,8 +134,8 @@ class JudgeNode:
             # Send message
             bot.send_message(chat_id=self.feishu_chat_id, content=content, msg_type="text")
             print_info(f"[Judge] 📤 Sent to Feishu via {bot_id}")
-        except Exception as e:
-            print_info(f"[Judge] ⚠️ Failed to send to Feishu: {e}")
+        except Exception:
+            print_info("[Judge] Feishu send failed; exception details omitted")
 
     def __call__(self, state: DebateState) -> Command[Literal["__end__"]]:
         """Generate final conclusion"""
@@ -153,7 +153,9 @@ class JudgeNode:
             stances_summary.append(f"- {name}: {stance_desc} ({agent_state['role']})")
 
         prompt = CONCLUSION_PROMPT_TEMPLATE.format(
-            topic=topic, history=history, stances="\n".join(stances_summary)
+            topic=external_input_block(topic),
+            history=external_input_block(history),
+            stances=external_input_block("\n".join(stances_summary)),
         )
 
         try:
@@ -182,10 +184,12 @@ class JudgeNode:
             self._close_memory_investigation(conclusion)
 
             # Return end
-            return Command(update={"messages": state["messages"] + [conclusion_message]}, goto=END)
+            return Command(
+                update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
+            )
 
-        except Exception as e:
-            print_info(f"Failed to generate conclusion: {e}")
+        except Exception:
+            print_info("Failed to generate conclusion; using a state-derived fallback")
 
             # No judge LLM output: derive the conclusion from state instead of
             # posting a template no analysis produced
@@ -206,4 +210,6 @@ class JudgeNode:
                 role=MessageRole.MODERATOR,
             )
 
-            return Command(update={"messages": state["messages"] + [conclusion_message]}, goto=END)
+            return Command(
+                update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
+            )

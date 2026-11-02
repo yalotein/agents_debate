@@ -8,11 +8,11 @@ Provides two state systems:
 """
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, Required, TypedDict
 
 
 class DebateStage(str, Enum):
@@ -65,17 +65,17 @@ class ResourceType(str, Enum):
 class Resource(TypedDict):
     """Resource citation referenced in debate message"""
 
-    type: ResourceType  # Resource type
-    title: str  # Title
-    authors: Optional[List[str]]  # Authors
-    year: Optional[int]  # Publication year
-    journal: Optional[str]  # Journal name (for papers)
-    url: Optional[str]  # URL/DOI link
-    doi: Optional[str]  # DOI (for papers)
-    relevance: Optional[str]  # How this resource is relevant
-    verified: bool  # Existence checked (fetch-level); never implied by shape
-    format_valid: bool  # The URL/DOI/ID matches its expected regex shape
-    confidence: Optional[float]  # Source reliability (0-1)
+    type: Required[ResourceType]  # Resource type
+    title: Required[str]  # Title
+    authors: NotRequired[Optional[List[str]]]  # Authors
+    year: NotRequired[Optional[int]]  # Publication year
+    journal: NotRequired[Optional[str]]  # Journal name (for papers)
+    url: NotRequired[Optional[str]]  # URL/DOI link
+    doi: NotRequired[Optional[str]]  # DOI (for papers)
+    relevance: NotRequired[Optional[str]]  # How this resource is relevant
+    verified: Required[bool]  # Existence checked (fetch-level); never implied by shape
+    format_valid: Required[bool]  # The URL/DOI/ID matches its expected regex shape
+    confidence: Required[Optional[float]]  # Source reliability (0-1)
 
 
 class DebateMessage(TypedDict):
@@ -104,6 +104,8 @@ class AgentState(TypedDict):
     last_speak_time: Optional[str]  # Last speak time
     is_active: bool  # Whether active
     consecutive_failures: int  # Consecutive speech failures (circuit breaker)
+    circuit_state: Literal["closed", "open", "half_open"]
+    circuit_reopen_round: Optional[int]
 
 
 # ==================== New version: Persona-based state ====================
@@ -189,6 +191,8 @@ def create_initial_state(
             last_speak_time=None,
             is_active=True,
             consecutive_failures=0,
+            circuit_state="closed",
+            circuit_reopen_round=None,
         )
         stance = agent_info.get("stance", "neutral")
         if stance == "support":
@@ -217,7 +221,7 @@ def create_initial_state(
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),
-        start_time=datetime.utcnow().isoformat(),
+        start_time=datetime.now(timezone.utc).isoformat(),
         config=config,
     )
 
@@ -255,6 +259,8 @@ def create_initial_state_v2(
             last_speak_time=None,
             is_active=True,
             consecutive_failures=0,
+            circuit_state="closed",
+            circuit_reopen_round=None,
         )
 
         # Simple sequential order (no longer sort by stance)
@@ -277,7 +283,7 @@ def create_initial_state_v2(
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),
-        start_time=datetime.utcnow().isoformat(),
+        start_time=datetime.now(timezone.utc).isoformat(),
         config=config,
     )
 
@@ -291,16 +297,15 @@ def create_message(
 ) -> DebateMessage:
     """Create new message"""
     import uuid
-    from datetime import datetime
 
-    agent_state = state["agents"].get(agent_name, {})
+    agent_state = state["agents"].get(agent_name)
 
     return DebateMessage(
         id=str(uuid.uuid4()),
-        timestamp=datetime.utcnow().isoformat(),
+        timestamp=datetime.now(timezone.utc).isoformat(),
         role=role,
         agent_name=agent_name,
-        agent_stance=agent_state.get("stance"),
+        agent_stance=agent_state["stance"] if agent_state else None,
         content=content,
         stage=state["current_stage"],
         round_number=state["current_round"],
@@ -339,12 +344,13 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
         }.get(msg["role"], "💬")
 
         agent_info = f" [{msg['agent_name']}]"
-        if msg.get("agent_stance"):
+        stance = msg.get("agent_stance")
+        if stance is not None:
             stance_emoji = {
                 AgentStance.SUPPORT: "✅",
                 AgentStance.OPPOSE: "❌",
                 AgentStance.NEUTRAL: "⚪",
-            }.get(msg["agent_stance"], "")
+            }.get(stance, "")
             agent_info = f" {stance_emoji} [{msg['agent_name']}]"
 
         history_parts.append(f"{role_emoji}{agent_info}: {msg['content']}")
@@ -517,6 +523,8 @@ def parse_resource_block(block: str) -> Resource:
         "report": ResourceType.REPORT,
         "preprint": ResourceType.PREPRINT,
         "patent": ResourceType.PATENT,
+        "clinical_trial": ResourceType.CLINICAL_TRIAL,
+        "clinical trial": ResourceType.CLINICAL_TRIAL,
         "clinical": ResourceType.CLINICAL_TRIAL,
         "trial": ResourceType.CLINICAL_TRIAL,
     }
@@ -559,7 +567,7 @@ def parse_resource_block(block: str) -> Resource:
         journal=data.get("journal") or data.get("publication"),
         url=url,
         doi=doi,
-        relevance=data.get("relevance") or data.get("description"),
+        relevance=data.get("relevance") or data.get("description") or data.get("snippet"),
         verified=False,
         format_valid=format_valid,
         confidence=0.8,  # Default confidence for explicitly provided resources
@@ -578,9 +586,10 @@ def format_resource_citation(resource: Resource) -> str:
     parts = []
 
     # Authors
-    if resource.get("authors"):
-        authors_str = ", ".join(resource["authors"][:3])  # Limit to 3 authors
-        if len(resource["authors"]) > 3:
+    authors = resource.get("authors")
+    if authors:
+        authors_str = ", ".join(authors[:3])  # Limit to 3 authors
+        if len(authors) > 3:
             authors_str += " et al."
         parts.append(authors_str)
 
@@ -593,8 +602,9 @@ def format_resource_citation(resource: Resource) -> str:
         parts.append(f'"{resource["title"]}"')
 
     # Journal for papers
-    if resource.get("journal") and resource.get("type") == ResourceType.PAPER:
-        parts.append(resource["journal"])
+    journal = resource.get("journal")
+    if journal and resource.get("type") == ResourceType.PAPER:
+        parts.append(journal)
 
     # URL or DOI
     if resource.get("doi"):

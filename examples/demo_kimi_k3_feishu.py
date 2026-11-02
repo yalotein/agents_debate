@@ -4,29 +4,37 @@ Tests the multi-agent debate system with Feishu integration.
 Topic: Evaluating whether Kimi K3 represents a world-class AI architecture.
 """
 
+import argparse
 import os
 import sys
-sys.path.insert(0, '.')
-from dotenv import load_dotenv
-load_dotenv()
-
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.agents.feishu_agent import FeishuDebateAgent
-from agents_debate.agents.structured_agent import StructuredDebateAgent
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.utils.llm import create_llm_client, AIProvider
-from agents_debate.utils.research import create_research_storage
+from pathlib import Path
 
 
 def run_kimi_k3_debate_feishu():
     """Run Kimi K3 debate with Feishu integration"""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+    from agents_debate.core.config import (
+        AgentConfig,
+        AIProvider,
+        DebateConfig,
+        TerminationConfig,
+    )
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.agents.feishu_agent import FeishuDebateAgent
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.utils.llm import AIProvider as LLMProvider
+    from agents_debate.utils.llm import create_llm_client
+    from agents_debate.utils.research import create_research_storage
 
     # Get configuration
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
     if not chat_id:
         print("❌ Error: FEISHU_GROUP_CHAT_ID not set")
-        return
+        return 2
 
     # Initialize Feishu bot manager
     bot_manager = MultiFeishuBotManager.from_env()
@@ -35,7 +43,7 @@ def run_kimi_k3_debate_feishu():
 
     if len(bots) < 2:
         print("❌ Error: Need at least 2 Feishu bots")
-        return
+        return 2
 
     print(f"\n{'='*70}")
     print("🎯 Kimi K3 Architecture Evaluation - Feishu Debate")
@@ -44,10 +52,10 @@ def run_kimi_k3_debate_feishu():
     print(f"🤖 Available Bots: {len(bots)}")
 
     # Create LLM client
-    llm_client = create_llm_client(provider=AIProvider.MINIMAX)
+    llm_client = create_llm_client(provider=LLMProvider.MINIMAX)
 
     # Create research storage
-    research_storage = create_research_storage()
+    create_research_storage()
 
     # Kimi K3 topic
     TOPIC = "Is Kimi K3 a world-class AI model architecture"
@@ -88,13 +96,11 @@ Kimi K3 is a large language model launched by Moonshot AI with the following fea
             "name": "Opponent",
             "stance": "oppose",
             "role": "You hold an opposing stance, believing that Kimi K3 is not a world-class AI model architecture.",
-        }
+        },
     ]
 
     # Create FeishuDebateAgent with structured output
     agents = []
-    stances = ["support", "neutral", "neutral", "oppose"]
-
     for i, bot_id in enumerate(bot_ids[:3]):  # Use up to 3 bots
         bot = bots[bot_id]
         config = AGENT_CONFIGS[i] if i < len(AGENT_CONFIGS) else AGENT_CONFIGS[-1]
@@ -105,7 +111,7 @@ Kimi K3 is a large language model launched by Moonshot AI with the following fea
             chat_id=chat_id,
             llm_client=llm_client,
             stance=config["stance"],
-            role=config["role"]
+            role=config["role"],
         )
 
         agents.append(agent)
@@ -115,8 +121,7 @@ Kimi K3 is a large language model launched by Moonshot AI with the following fea
 
     # Create config
     agent_configs = [
-        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role)
-        for agent in agents
+        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role) for agent in agents
     ]
 
     config = DebateConfig(
@@ -125,28 +130,25 @@ Kimi K3 is a large language model launched by Moonshot AI with the following fea
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=3),
         shuffle_speakers=True,
-        ai_provider=AIProvider.MINIMAX
+        ai_provider=AIProvider.MINIMAX,
     )
 
     # Create orchestrator with Feishu support
-    orchestrator = DebateOrchestrator(
-        feishu_chat_id=chat_id,
-        feishu_bot_manager=bot_manager
-    )
+    orchestrator = DebateOrchestrator(feishu_chat_id=chat_id, feishu_bot_manager=bot_manager)
 
     prebuilt_agents = {agent.name: agent for agent in agents}
     orchestrator.setup(config, prebuilt_agents=prebuilt_agents)
 
     # Run debate
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("🚀 Starting Debate")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     result = orchestrator.run_debate()
 
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("📊 Debate Complete")
-    print("="*70)
+    print("=" * 70)
 
     if result.get("success"):
         print(f"✅ Success | Rounds: {result.get('state', {}).get('current_round')}")
@@ -158,5 +160,15 @@ Kimi K3 is a large language model launched by Moonshot AI with the following fea
     return result
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-live", action="store_true")
+    if not parser.parse_args(argv).confirm_live:
+        print("No debate started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+    result = run_kimi_k3_debate_feishu()
+    return result if isinstance(result, int) else 0
+
+
 if __name__ == "__main__":
-    run_kimi_k3_debate_feishu()
+    raise SystemExit(main())

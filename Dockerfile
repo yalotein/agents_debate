@@ -6,7 +6,7 @@
 # @anthropic-ai/claude-code, a mounted credential volume, and the FEISHU_*_1..4
 # variable names in docker-compose.yml. Tracked in docs/issues/.
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f
 
 LABEL maintainer="Agent Debate Team" \
       version="0.1.0" \
@@ -15,19 +15,21 @@ LABEL maintainer="Agent Debate Team" \
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        gcc \
-        g++ \
-        && rm -rf /var/lib/apt/lists/*
-
-# Copy application files, then install the package with the gui extra
-# (streamlit included; pyproject.toml is the single dependency source)
+# Copy application files and the lock manifest, then install the GUI extra
+# from the same committed dependency lock used by CI.
 COPY agents_debate/ ./agents_debate/
 COPY gui/ ./gui/
-COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir ".[gui]"
+COPY .streamlit/ ./.streamlit/
+COPY pyproject.toml uv.lock README.md ./
+# Sync the locked runtime dependencies. All packages for the supported Linux
+# target have wheels, and the project is pure Python, so no compiler or apt
+# mutation is needed. Mount uv only for the build so it is not shipped in the
+# GUI runtime image.
+RUN --mount=from=ghcr.io/astral-sh/uv:0.12.17@sha256:10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc,source=/uv,target=/bin/uv \
+    UV_LINK_MODE=copy UV_NO_CACHE=1 uv sync --locked --no-default-groups --extra gui
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 
 # Create output directory
 RUN mkdir -p /app/outputs

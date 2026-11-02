@@ -1,10 +1,12 @@
 """Base Agent Class"""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from agents_debate.core.state import DebateState, Resource
 from agents_debate.utils.llm import LLMClient
+
+AgentResponse = Union[str, Tuple[str, List[Resource]]]
 
 
 class BaseAgent(ABC):
@@ -15,7 +17,7 @@ class BaseAgent(ABC):
         name: str,
         stance: str,
         role: str,
-        llm_client: LLMClient,
+        llm_client: Optional[LLMClient],
         temperature: float = 0.7,
         system_prompt: Optional[str] = None,
     ):
@@ -32,11 +34,11 @@ class BaseAgent(ABC):
         state: DebateState,
         memory_context: Optional[str] = None,
         extra_context: Optional[str] = None,
-    ) -> Tuple[str, List[Resource]]:
+    ) -> AgentResponse:
         """Generate response
 
         Returns:
-            Tuple of (response_text, resources_list)
+            Either response text, or a (response_text, resources_list) pair.
         """
 
     def get_description(self) -> str:

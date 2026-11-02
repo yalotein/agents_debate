@@ -10,7 +10,7 @@ This document captures common mistakes made during development and their solutio
 
 **Debate Participants (Debating Agents):**
 - **Must use**: `FeishuProviderAgent` or `ProviderAgent`
-- **Provider**: Claude Code CLI or Codex CLI
+- **Provider**: Claude Code CLI only; Codex is reserved and unsupported
 - **Why**: Full tool access (WebSearch, WebFetch, Firecrawl MCP)
 
 **Controller Nodes:**

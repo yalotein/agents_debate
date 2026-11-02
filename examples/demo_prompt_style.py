@@ -9,13 +9,9 @@ from agents_debate.prompts import (
     SUPPORT_SYSTEM_PROMPT,
     OPPOSE_SYSTEM_PROMPT,
     OPENING_PROMPT_TEMPLATE,
-    RESPONDING_PROMPT_TEMPLATE
+    RESPONDING_PROMPT_TEMPLATE,
 )
-from agents_debate.prompts.persona_prompts import (
-    PERSONA_SYSTEM_PROMPT,
-    SPEAKING_PROMPT_TEMPLATE,
-    RESPONDING_PROMPT_TEMPLATE as PERSONA_RESPONDING_PROMPT
-)
+from agents_debate.prompts.persona_prompts import SPEAKING_PROMPT_TEMPLATE
 
 
 def test_prompts():
@@ -29,16 +25,6 @@ def test_prompts():
         "rebuttal",
         "立场",  # 这个可能还在，检查上下文
         "辩论",  # 检查是否过度使用
-    ]
-
-    # 应该包含的自然表达
-    natural_terms = [
-        "讨论",
-        "分享",
-        "观点",
-        "perspective",
-        "discuss",
-        "share",
     ]
 
     print("=" * 60)
@@ -82,10 +68,7 @@ def test_prompts():
     print("\n4. OPENING_PROMPT_TEMPLATE (带参数):")
     print("-" * 40)
     example = OPENING_PROMPT_TEMPLATE.format(
-        topic="AI 是否会超越人类",
-        description="",
-        stance="支持",
-        role="技术专家"
+        topic="AI 是否会超越人类", description="", stance="支持", role="技术专家"
     )
     print(example)
     print("\n检查辩论术语:")

@@ -1,163 +1,147 @@
 #!/usr/bin/env python3
-"""Simple Feishu Long Poll Client for @mention detection
+"""Poll a Feishu group for recent text and @mentions until interrupted."""
 
-Run this script to monitor Feishu group for @mentions.
-Press Ctrl+C to stop.
-"""
-
+import argparse
+import json
 import os
+import re
 import sys
 import time
-import json
-import re
 from pathlib import Path
 
-# Add project to path
-project_root = Path(__file__).parent.parent
-sys.path.insert(0, str(project_root))
+import requests
+from dotenv import load_dotenv
 
-# Load environment
-env_file = project_root / ".env"
-env_vars = {}
-if env_file.exists():
-    with open(env_file) as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith('#') and '=' in line:
-                key, value = line.split('=', 1)
-                env_vars[key] = value
-
-# Get configuration
-chat_id = env_vars.get('FEISHU_GROUP_CHAT_ID')
-if not chat_id:
-    print("❌ FEISHU_GROUP_CHAT_ID not found in .env")
-    sys.exit(1)
-
-bot_configs = []
-for i in range(1, 5):
-    app_id = env_vars.get(f'FEISHU_APP_ID_{i}')
-    app_secret = env_vars.get(f'FEISHU_APP_SECRET_{i}')
-    if app_id and app_secret:
-        bot_configs.append({'app_id': app_id, 'app_secret': app_secret})
-
-if not bot_configs:
-    print("❌ No Feishu bot configs found")
-    sys.exit(1)
-
-print(f"✅ Loaded {len(bot_configs)} bot(s)")
-print(f"📱 Monitoring chat: {chat_id}")
-
-try:
-    import requests
-except ImportError:
-    print("❌ requests not installed. Run: pip install requests")
-    sys.exit(1)
 
 class SimpleLongPollClient:
-    def __init__(self, app_id, app_secret):
+    """Small read-only Feishu message poller for local diagnostics."""
+
+    def __init__(self, app_id: str, app_secret: str, chat_id: str):
         self.app_id = app_id
         self.app_secret = app_secret
+        self.chat_id = chat_id
         self.access_token = None
-        self.token_expires_at = 0
+        self.token_expires_at = 0.0
 
-    def get_access_token(self):
-        current_time = time.time()
-        if self.access_token and current_time < self.token_expires_at:
+    def get_access_token(self) -> str:
+        now = time.time()
+        if self.access_token and now < self.token_expires_at:
             return self.access_token
 
-        url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-        response = requests.post(url, json={"app_id": self.app_id, "app_secret": self.app_secret}, timeout=10)
-        data = response.json()
+        response = requests.post(
+            "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+            json={"app_id": self.app_id, "app_secret": self.app_secret},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") != 0 or not payload.get("tenant_access_token"):
+            raise RuntimeError(f"token request failed (code={payload.get('code')})")
 
-        if data.get("code") != 0:
-            raise Exception(f"Token failed: {data.get('msg')}")
-
-        self.access_token = data.get("tenant_access_token")
-        self.token_expires_at = current_time + data.get("expires_in", 7200) - 60
+        self.access_token = payload["tenant_access_token"]
+        self.token_expires_at = now + payload.get("expires_in", 7200) - 60
         return self.access_token
 
-    def get_messages(self, last_time=None):
-        token = self.get_access_token()
-        url = "https://open.feishu.cn/open-apis/im/v1/messages"
-        headers = {"Authorization": f"Bearer {token}"}
+    def get_messages(self, start_time: str | None = None) -> list[dict]:
         params = {
             "container_id_type": "chat",
-            "container_id": chat_id,
-            "page_size": 20
+            "container_id": self.chat_id,
+            "page_size": 20,
         }
-        if last_time:
-            params["start_time"] = last_time
+        if start_time:
+            params["start_time"] = start_time
+        response = requests.get(
+            "https://open.feishu.cn/open-apis/im/v1/messages",
+            headers={"Authorization": f"Bearer {self.get_access_token()}"},
+            params=params,
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") != 0:
+            raise RuntimeError(f"message request failed (code={payload.get('code')})")
+        return payload.get("data", {}).get("items", [])
 
-        response = requests.get(url, headers=headers, params=params, timeout=10)
-        data = response.json()
+    @staticmethod
+    def parse_mentions(text: str) -> list[str]:
+        return re.findall(r"@(\w+|[一-鿿]+)", text)
 
-        if data.get("code") != 0:
-            print(f"❌ API error: {data.get('msg')}")
-            return []
 
-        return data.get("data", {}).get("items", [])
+def _message_text(message: dict) -> str:
+    content = message.get("body", {}).get("content", "")
+    try:
+        return json.loads(content).get("text", "")
+    except (json.JSONDecodeError, TypeError):
+        return str(content)
 
-    def parse_mentions(self, text):
-        # Match @支持者, @反对者, @中立者, etc.
-        pattern = r'@(\w+|[一-鿿]+)'
-        return re.findall(pattern, text)
 
-# Initialize clients
-clients = [SimpleLongPollClient(cfg['app_id'], cfg['app_secret']) for cfg in bot_configs]
+def main(argv: list[str] | None = None) -> int:
+    """Load local credentials and begin polling only when explicitly run."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live", action="store_true", help="Authorize polling the Feishu group"
+    )
+    if not parser.parse_args([] if argv is None else argv).confirm_live:
+        print("No Feishu polling started. Re-run with --confirm-live to authorize group reads.")
+        return 2
 
-print("🚀 Starting long poll...")
-print("⏸️  Press Ctrl+C to stop")
-print("─" * 50)
+    project_root = Path(__file__).resolve().parents[1]
+    load_dotenv(project_root / ".env")
+    chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
+    app_id = os.getenv("FEISHU_APP_ID_1")
+    app_secret = os.getenv("FEISHU_APP_SECRET_1")
+    missing = [
+        name
+        for name, value in (
+            ("FEISHU_GROUP_CHAT_ID", chat_id),
+            ("FEISHU_APP_ID_1", app_id),
+            ("FEISHU_APP_SECRET_1", app_secret),
+        )
+        if not value
+    ]
+    if missing:
+        print(f"Missing required environment variables: {', '.join(missing)}")
+        return 2
 
-last_message_time = None
-last_message_id = None
-processed_messages = set()
+    client = SimpleLongPollClient(app_id, app_secret, chat_id)
+    processed_ids: set[str] = set()
+    last_message_time = None
+    print("Feishu monitor started. Press Ctrl+C to stop; message text may be shown locally.")
+    try:
+        while True:
+            try:
+                messages = client.get_messages(last_message_time)
+                for message in reversed(messages):
+                    message_id = message.get("message_id")
+                    if not message_id or message_id in processed_ids:
+                        continue
+                    processed_ids.add(message_id)
+                    if len(processed_ids) > 5000:
+                        processed_ids.clear()
+                        processed_ids.add(message_id)
 
-try:
-    while True:
-        try:
-            messages = clients[0].get_messages(last_message_time)
+                    create_time = message.get("create_time")
+                    if create_time:
+                        last_message_time = create_time
+                    if message.get("msg_type") != "text":
+                        continue
 
-            if messages:
-                new_messages = []
-                for msg in messages:
-                    msg_id = msg.get('message_id')
-                    if msg_id and msg_id not in processed_messages:
-                        processed_messages.add(msg_id)
-                        new_messages.append(msg)
+                    text = _message_text(message)
+                    timestamp = (
+                        time.strftime("%H:%M:%S", time.localtime(int(create_time) / 1000))
+                        if create_time
+                        else "unknown time"
+                    )
+                    mentions = client.parse_mentions(text)
+                    prefix = f"Mentions {mentions}: " if mentions else ""
+                    print(f"[{timestamp}] {prefix}{text[:120]}")
+            except (requests.RequestException, ValueError, RuntimeError) as exc:
+                print(f"Feishu polling failed: {type(exc).__name__}")
+            time.sleep(3)
+    except KeyboardInterrupt:
+        print("Feishu monitor stopped.")
+        return 0
 
-                if new_messages:
-                    # Update last message time
-                    last_message_time = new_messages[-1].get('create_time')
 
-                    # Process new messages
-                    for msg in reversed(new_messages):  # Oldest first
-                        msg_type = msg.get('msg_type')
-                        sender = msg.get('sender', {}).get('sender_id', 'unknown')
-                        create_time = msg.get('create_time')
-
-                        if msg_type == 'text':
-                            body = msg.get('body', {})
-                            content_str = body.get('content', '')
-                            try:
-                                content_data = json.loads(content_str)
-                                text = content_data.get('text', '')
-                            except:
-                                text = content_str
-
-                            mentions = clients[0].parse_mentions(text)
-
-                            timestamp = time.strftime('%H:%M:%S', time.localtime(int(create_time)/1000))
-
-                            if mentions:
-                                print(f"🎯 [{timestamp}] @{mentions} | {text[:100]}")
-                            else:
-                                print(f"📨 [{timestamp}] {sender}: {text[:80]}")
-
-        except Exception as e:
-            print(f"❌ Error: {e}")
-
-        time.sleep(3)  # Poll every 3 seconds
-
-except KeyboardInterrupt:
-    print("\n⏹️  Stopped")
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

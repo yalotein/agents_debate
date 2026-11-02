@@ -10,7 +10,11 @@ Configuration system:
 from enum import Enum
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+MAX_AGENTS = 6
+MAX_TOPIC_CHARS = 2_000
+MAX_INTERRUPT_CHARS = 2_000
 
 
 class AIProvider(str, Enum):
@@ -36,10 +40,13 @@ class TerminationConfig(BaseModel):
 
     max_rounds: int = Field(default=5, ge=1, le=20, description="Maximum debate rounds")
     consensus_threshold: float = Field(
-        default=0.8,
+        default=0.95,
         ge=0.0,
         le=1.0,
-        description="Consensus threshold (0-1), above this value indicates consensus reached",
+        description=(
+            "High single-round overlap threshold (0-1); sustained lower overlap is "
+            "controlled separately by convergence_threshold and idle_rounds"
+        ),
     )
     convergence_threshold: float = Field(
         default=0.85,
@@ -66,35 +73,55 @@ class AgentConfig(BaseModel):
     """
 
     name: str = Field(
-        default="", description="Agent name (empty for auto-generated Agent_1, Agent_2...)"
+        default="",
+        max_length=80,
+        description="Agent name (empty for auto-generated Agent_1, Agent_2...)",
     )
     stance: Literal["support", "oppose", "neutral"] = Field(
         default="neutral", description="Stance: support, oppose, neutral (default: neutral)"
     )
     role: str = Field(
-        default="辩论参与者", description="Role description (default: generic participant)"
+        default="辩论参与者",
+        max_length=500,
+        description="Role description (default: generic participant)",
     )
     is_human: bool = Field(
         default=False,
         description="Whether this is a human participant (human inputs statements interactively)",
     )
     system_prompt: Optional[str] = Field(
-        default=None, description="Custom system prompt (overrides default)"
+        default=None,
+        max_length=12_000,
+        description="Custom system prompt (overrides default)",
     )
     temperature: float = Field(default=0.7, ge=0.0, le=1.0, description="Generation temperature")
     model: Optional[str] = Field(
-        default=None, description="Specify the model to use (overrides global configuration)"
+        default=None,
+        max_length=200,
+        description="Specify the model to use (overrides global configuration)",
     )
 
 
 class MemoryConfig(BaseModel):
     """agents_memory configuration"""
 
-    enabled: bool = Field(default=False, description="Enable shared memory")
-    dsn: Optional[str] = Field(default=None, description="Database connection string")
-    api_key: Optional[str] = Field(default=None, description="API key")
-    tenant: str = Field(default="agents_debate", description="Tenant name")
-    user: str = Field(default="debate_system", description="Username")
+    enabled: Optional[bool] = Field(
+        default=None,
+        description="Enable/disable shared memory; None auto-enables when AGENTS_MEMORY_DSN is set",
+    )
+    dsn: Optional[str] = Field(
+        default=None, max_length=4_096, description="Database connection string"
+    )
+    api_key: Optional[str] = Field(default=None, max_length=4_096, description="API key")
+    tenant: str = Field(default="agents_debate", max_length=128, description="Tenant name")
+    user: str = Field(default="debate_system", max_length=128, description="Username")
+    semantic_index_enabled: bool = Field(
+        default=True,
+        description=(
+            "Use the optional tenant-scoped semantic index. Disable in multi-user "
+            "deployments unless the index provides a verified user filter."
+        ),
+    )
     auto_store: bool = Field(default=True, description="Automatically store important arguments")
 
 
@@ -109,30 +136,62 @@ class FlowControlConfig(BaseModel):
 
     provider: str = Field(
         default="openrouter",
+        max_length=100,
         description="LLM provider: openrouter | anthropic | openai | minimax",
     )
-    model: Optional[str] = Field(default=None, description="Model name (provider-specific)")
-    api_key: Optional[str] = Field(default=None, description="API key (env var takes priority)")
+    model: Optional[str] = Field(
+        default=None, max_length=200, description="Model name (provider-specific)"
+    )
+    api_key: Optional[str] = Field(
+        default=None, max_length=4_096, description="API key (env var takes priority)"
+    )
 
 
 class WorkspaceConfig(BaseModel):
     """Workspace configuration for pre-debate background information"""
 
     background_docs: List[str] = Field(
-        default_factory=list, description="Background documents/text for context"
+        default_factory=list,
+        max_length=20,
+        description="Background documents/text for context",
     )
-    reference_links: List[str] = Field(default_factory=list, description="Reference links/URLs")
+    reference_links: List[str] = Field(
+        default_factory=list, max_length=50, description="Reference links/URLs"
+    )
     initial_facts: List[str] = Field(
-        default_factory=list, description="Initial facts or data points"
+        default_factory=list, max_length=50, description="Initial facts or data points"
     )
+
+    @field_validator("background_docs")
+    @classmethod
+    def validate_background_doc_sizes(cls, values: List[str]) -> List[str]:
+        if any(len(value) > 40_000 for value in values):
+            raise ValueError("each background document must be at most 40000 characters")
+        return values
+
+    @field_validator("reference_links")
+    @classmethod
+    def validate_reference_link_sizes(cls, values: List[str]) -> List[str]:
+        if any(len(value) > 2_048 for value in values):
+            raise ValueError("each reference link must be at most 2048 characters")
+        return values
+
+    @field_validator("initial_facts")
+    @classmethod
+    def validate_initial_fact_sizes(cls, values: List[str]) -> List[str]:
+        if any(len(value) > 4_000 for value in values):
+            raise ValueError("each initial fact must be at most 4000 characters")
+        return values
 
 
 class DebateConfig(BaseModel):
     """Complete debate configuration"""
 
     # Core configuration
-    topic: str = Field(description="Debate topic")
-    description: Optional[str] = Field(default=None, description="Detailed topic description")
+    topic: str = Field(max_length=MAX_TOPIC_CHARS, description="Debate topic")
+    description: Optional[str] = Field(
+        default=None, max_length=10_000, description="Detailed topic description"
+    )
 
     # Agent configuration
     agents: List[AgentConfig] = Field(
@@ -146,9 +205,13 @@ class DebateConfig(BaseModel):
 
     # AI Provider configuration
     ai_provider: AIProvider = Field(default=AIProvider.OPENROUTER, description="AI Provider")
-    model: str = Field(default="anthropic/claude-3-5-sonnet:beta", description="Model to use")
+    model: str = Field(
+        default="anthropic/claude-3-5-sonnet:beta", max_length=200, description="Model to use"
+    )
     api_key: Optional[str] = Field(
-        default=None, description="API key (environment variables take priority)"
+        default=None,
+        max_length=4_096,
+        description="API key (environment variables take priority)",
     )
     provider_config: Optional[dict] = Field(
         default=None,
@@ -187,10 +250,28 @@ class DebateConfig(BaseModel):
         description="Let agents research before speaking (web tools for ProviderAgent, "
         "a research prompt for DebateAgent)",
     )
-    timeout: int = Field(default=300, ge=30, description="Single round timeout (seconds)")
+    timeout: int = Field(default=300, ge=30, le=600, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    @model_validator(mode="after")
+    def validate_debate_identity(self) -> "DebateConfig":
+        """Normalize required identity fields before orchestration uses them as keys."""
+        self.topic = self.topic.strip()
+        if not self.topic:
+            raise ValueError("topic must not be empty")
+
+        if len(self.agents) > MAX_AGENTS:
+            raise ValueError(f"agents must contain at most {MAX_AGENTS} participants")
+
+        for index, agent in enumerate(self.agents, start=1):
+            agent.name = agent.name.strip() or f"Agent_{index}"
+
+        normalized_names = [agent.name.casefold() for agent in self.agents]
+        if len(normalized_names) != len(set(normalized_names)):
+            raise ValueError("agent names must be unique (case-insensitive)")
+        return self
 
 
 def create_default_config(topic: str, agent_names: List[str]) -> DebateConfig:
@@ -206,7 +287,7 @@ def create_default_config(topic: str, agent_names: List[str]) -> DebateConfig:
     for i, name in enumerate(agent_names):
         # Automatically assign stances: first supports, last opposes, others neutral
         if i == 0:
-            stance = "support"
+            stance: Literal["support", "oppose", "neutral"] = "support"
         elif i == n - 1:
             stance = "oppose"
         else:

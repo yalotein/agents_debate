@@ -2,7 +2,7 @@
 
 # agents_debate
 
-**Watch multiple AI agents argue, rebut, and converge — with you in the room.**
+**Watch multiple AI agents argue and rebut — with you in the room.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
@@ -13,9 +13,7 @@
 
 [中文文档](README_zh.md)
 
-**📺 Watch agents_debate in 3 minutes** (two full debates: IL11/IL6 drug design for immune aging, Kimi architecture — home → configure → live debate → @interrupt → structured speech → results):
-
-![agents_debate demo video](docs/assets/demo-video/demo.mp4)
+**📺 Demo media:** The historical video and screenshots have been temporarily removed because they no longer reflect the current UI. They will return after a verified refresh.
 
 </div>
 
@@ -24,7 +22,7 @@
 ## 🤔 What is agents_debate?
 
 **agents_debate** is an out-of-the-box **multi-agent debate platform**.
-Give it a topic: multiple AI agents take stances, research real sources, rebut each other in structured rounds, a moderator drives the agenda, and the room converges on a conclusion with a consensus score — while you can interrupt at any time.
+Give it a topic: multiple AI agents take stances, can use available research tools, rebut each other in structured rounds, and produce a conclusion with a round-vocabulary-overlap indicator — while you can interrupt at any time. Vocabulary overlap is not a measure of agreement.
 
 The one-line version:
 
@@ -33,70 +31,46 @@ The one-line version:
 
 You can use it as:
 
-- 🗣️ **An AI opinion arena** — any topic, pro/con/neutral agents debate instantly, conclusions carry a consensus score
-- 🔬 **A source-traceable research assistant** — every claim comes from real retrieval (papers / articles / data) with DOI or links
+- 🗣️ **An AI opinion arena** — any topic, pro/con/neutral agents debate, with a conclusion and an adjacent-round vocabulary-overlap indicator (not an agreement score)
+- 🔬 **Research with source citations** — debaters can use available search tools and are prompted to cite sources; URL checks report link reachability separately from citation format, not factual correctness ([status semantics](docs/resource_citations.md))
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 💬 **Feishu group debates** — agents run as group bots; members @ a bot to intervene
-- 💾 **Debates with memory** — connect [agents_memory](https://github.com/yalotein/agents_memory) and every debate persists as structured findings + evidence chains
-
-<!-- 📸 Screenshots are real; replace anytime -->
-| Home | New debate |
-|---|---|
-| ![home](docs/assets/home.png) | ![configure](docs/assets/configure.png) |
-| **Live debate: real-time stream + pause/resume/stop** | **@interrupt: your message enters the stream, the named agent takes over** |
-| ![live](docs/assets/live-debate.png) | ![hitl](docs/assets/live-hitl.png) |
+- 💾 **Debates with memory** — when [agents_memory](https://github.com/yalotein/agents_memory) is installed, configured, and reachable, debates are recorded as structured findings + evidence chains; write failures are non-fatal and may leave memory incomplete
 
 ## ✨ Why agents_debate?
 
-Multi-agent frameworks each have their strengths, but most of them give you **orchestration
-building blocks** — you still have to build the debate itself. agents_debate is a **finished
-debate product**: full agent debaters, a moderated structured argument, judged conclusions,
-and human interrupts that land in seconds — ready to run in your terminal, your browser,
-or your Feishu group.
-
-| Feature | [AutoGen](https://github.com/microsoft/autogen) | [CAMEL](https://github.com/camel-ai/camel) | [ChatDev](https://github.com/OpenBMB/ChatDev) | [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | **agents_debate** |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Multi-agent role-play / orchestration | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Ready-to-run debate product (no custom code) | ❌ bring your own | 🟡 role-play scripts | 🟡 dev-pipeline only | 🟡 dev-pipeline only | ✅ topic in, conclusion out |
-| Full agent debaters (real web research + existence-checked citations) | 🟡 tools optional | ❌ | 🟡 code tools only | 🟡 code tools only | ✅ Claude Code CLI sessions |
-| Structured argumentation contract (conclusion → reasons → round+evidence tags) | ❌ | ❌ | ❌ | ❌ | ✅ required by prompt |
-| Real-time human interrupts (instant kill + ghost mode) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Judged conclusion + consensus score | ❌ | ❌ | 🟡 code review only | 🟡 code review only | ✅ |
-| Configurable flow-control LLM (early-stop + summary) | ❌ | ❌ | ❌ | ❌ | ✅ any provider, no debater keys |
-| Cross-debate memory integration | ❌ | ❌ | ❌ | ❌ | ✅ [agents_memory](https://github.com/yalotein/agents_memory) |
-| Ready-to-use web UI + IM (Feishu) integration | ❌ | ❌ | 🟡 logs only | 🟡 logs only | ✅ bilingual UI + Feishu bots |
-| Fully self-hosted | ✅ | ✅ | ✅ | ✅ | ✅ |
-
-> 🟡 = partial / requires extra work. AutoGen, CAMEL, ChatDev and MetaGPT are all excellent
-> frameworks. The positioning difference: **they give you the parts to assemble a
-> conversation; agents_debate gives you the debate** — structured, judgeable, interruptible,
-> and integrated with memory, ready to run.
+agents_debate focuses on moderated, structured debates. Its repository includes a debate
+state machine, provider-backed agents, a Judge, human-in-the-loop controls, and optional
+integrations for Streamlit, Feishu, and [agents_memory](https://github.com/yalotein/agents_memory).
+The sections below describe the supported components and their setup boundaries; live
+provider and external-service behavior depends on the configuration you supply.
 
 ## 🎁 What you get
 
 ### 1. Debate engine
 - LangGraph state machine: full stage progression — opening → rebuttal → counter → additional → closing
 - Moderator routing: speaker rotation, optional shuffling, @mention priority jump
-- Multiple termination conditions: max rounds / consensus / convergence; Judge outputs a conclusion + consensus score
-- Optional flow-control LLM: intelligently judges "have opinions converged enough to stop early"
+- Multiple termination conditions: max rounds / round-overlap threshold / flow-control decision; Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
+- Optional flow-control LLM: assesses whether the discussion should stop early; its termination score is distinct from the transcript-derived vocabulary-overlap indicator
 
 ### 2. Human control (Human-in-the-loop)
 - Interrupt: send a message mid-debate to cut off the current speech (process-group kill + ghost-mode discard)
 - @mention: promote a specific agent to speak next, carrying your question
 - Pause / resume / stop: full debate lifecycle controls
+- Feishu commands: `/pause`, `/resume` to continue without extra input, `/resume <message>` to continue with input, and `/stop`
 
 ### 3. Three interfaces
 - 🖥️ **Streamlit web UI**: bilingual (EN/中文), live streaming, archive survives page refreshes; Home + Configure + Live + Results + Feishu pages
 - 💬 **Feishu groups**: 2–4 bots per debate, webhook / long-polling, [illustrated setup guide](docs/feishu_setup_guide.md)
-- ⌨️ **CLI & Python API**: `python examples/quick_start.py` or a 10-line script
+- ⌨️ **CLI & Python API**: install the package to use `agents-debate --quick "topic"`; the [confirmed example](examples/quick_start.py) and Python API are also available
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; auto-degrades on failure. v0.1 persists findings and recalls them into later debates (the GUI shows the recalled context); richer retrieval is v0.2
-- Every debate auto-archived as JSON (`outputs/`), browsable in the UI
+- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy (the GUI shows recalled context); richer retrieval is v0.2. For multi-user GUI deployments, configure a trusted authenticated proxy identity header and stable server-side HMAC secret; the GUI uses it for per-user memory, live-run ownership, and archive directories, fails closed if the identity is missing, and disables the tenant-only semantic index. Do not expose the GUI publicly until the authenticated HTTPS proxy is configured. CLI/Feishu use their configured `tenant`/`user` scope.
+- Completed debates are automatically archived as JSON (`outputs/`) when storage is writable, and browsable in the UI; if saving fails, Results warns and lets you retry export
 
 ### 5. Deployment
 - pip install from a clone, one command; self-hosted. The wheel ships the engine and webhook server (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
-- Self-hosted: the app, transcripts and memory stay on your machine. Debaters are Claude Code CLI sessions, so debate text does reach Anthropic; an optional flow-control LLM reaches whichever provider you configure.
+- Self-hosted: the app and local archives run on your machine. When enabled, the Claude Code CLI sends debate prompts/transcripts to Anthropic; agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. The optional flow-control LLM receives debate context through the provider you configure.
 
 ## 🚀 Quick Start
 
@@ -105,33 +79,41 @@ or your Feishu group.
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) installed and logged in (drives the debaters; no LLM API keys needed)
 
+The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks and a template conclusion; the Claude Code CLI login is still required for debater turns.
+
 ### Three steps
 
 ```bash
-# 1. Install (this is a private Yalotein repo — the dev worker usually
-#    already has the checkout; clone is for collaborators with access)
-cd /path/to/agents_debate            # or: git clone git@github.com:yalotein/agents_debate.git
+# 1. Clone and install
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
 pip install -r requirements.txt
 
 # 2. Verify the debater engine
 claude --version
+claude auth status
 
 # 3. Launch the web UI
-streamlit run gui/app.py --server.port 8501
+streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
-Open **http://localhost:8501** — type a topic, hit 🚀 开始辩论.
+Open **http://localhost:8501** — type a topic, hit 🚀 开始辩论. The self-hosted GUI opts out of Streamlit usage statistics by default.
+The GUI is available from this source checkout; `gui/` is not included in the wheel or sdist.
 
-**How long it takes:** every speech is a full Claude Code CLI turn —
-roughly 1–5 minutes each — so a typical debate (2–4 agents, 3–5 rounds)
-runs 15–60 minutes. The archive lands in `outputs/` when it finishes; a
+**Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 8 probes per debate (4 concurrent) with a maximum 30-second connect/read timeout.
+
+**How long it takes:** every speech is a full CLI-provider turn (the shipped
+integration uses Claude Code); runtime depends on the provider, model, and
+debate settings. The archive lands in `outputs/` when it finishes; a
 crash mid-debate still exports the transcript so far, tagged `aborted`.
 
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
+The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1`), and a live preset-topic demo (`agents-debate --demo`). Quick and demo modes run real CLI-backed turns; they are not offline simulations and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options. See `agents-debate --help` for the top-level options. The shipped Claude Code integration requires a ready Claude Code CLI.
+
 ```bash
-python examples/quick_start.py
+python examples/quick_start.py --confirm-live
 ```
 
 ```python
@@ -175,13 +157,17 @@ Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_se
 # Prerequisite: the sibling agents_memory package, installed alongside
 # (pip install -e /path/to/agents_memory) — the DSN alone is not enough.
 pip install sqlalchemy "psycopg[binary]"
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
+# Replace <password> with a password for your local agents_memory database.
+echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/postgres' >> .env
 ```
 
-Debates run unchanged without memory configured. When enabled, each debate
+Both the sibling package and a working DSN are required. Without either,
+debates run unchanged. When enabled, each debate
 persists as structured findings + citation provenance, and later debates
 recall those findings (the GUI shows what memory recalled). See
 [docs/agents_memory_integration.md](docs/agents_memory_integration.md).
+Important: optional semantic-index recall is tenant-scoped and shared by users
+in the same tenant; it does not enforce per-user privacy within that tenant.
 
 </details>
 
@@ -225,7 +211,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater is a full Claude Code CLI session with browsing and retrieval tools — agents are instructed to verify sources via search, and extracted citations get a bounded existence check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 existence-verified / 🟡 format-checked only / 🔴 malformed per source. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn uses a Claude Code CLI session with whatever browsing/retrieval tools are available in that setup — agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 
@@ -247,7 +233,7 @@ ruff check agents_debate/                                      # lint
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
 - 📱 Feishu setup (illustrated): [`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md) · permissions: [`FEISHU_PERMISSIONS.md`](FEISHU_PERMISSIONS.md) · long-polling status: [`LONGPOLL_STATUS.md`](LONGPOLL_STATUS.md)
 - 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web UI [`gui/`](gui/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
-- 🐛 Issues: this is a private repo — record them in [`docs/issues/`](docs/issues/README.md), not GitHub Issues
+- 🐛 Issues: search [GitHub Issues](https://github.com/yalotein/agents_debate/issues) first; security-sensitive reports must not contain credentials, private debate text, or raw authentication output
 
 Contributions come from the Yalotein dev worker and collaborators. Workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

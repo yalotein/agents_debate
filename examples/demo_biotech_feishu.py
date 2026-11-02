@@ -4,27 +4,36 @@ Tests the multi-agent debate system with Feishu integration.
 Topic: Can IL11 and IL6 pathway drug design solve human immune aging
 """
 
+import argparse
 import os
 import sys
-sys.path.insert(0, '.')
-from dotenv import load_dotenv
-load_dotenv()
-
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.agents.feishu_agent import FeishuDebateAgent
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.utils.llm import create_llm_client, AIProvider
+from pathlib import Path
 
 
 def run_biotech_debate_feishu():
     """Run biotech debate with Feishu integration"""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+    from agents_debate.core.config import (
+        AgentConfig,
+        AIProvider,
+        DebateConfig,
+        TerminationConfig,
+    )
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.agents.feishu_agent import FeishuDebateAgent
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.utils.llm import AIProvider as LLMProvider
+    from agents_debate.utils.llm import create_llm_client
 
     # Get configuration
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
     if not chat_id:
         print("❌ Error: FEISHU_GROUP_CHAT_ID not set")
-        return
+        return 2
 
     # Initialize Feishu bot manager
     bot_manager = MultiFeishuBotManager.from_env()
@@ -33,7 +42,7 @@ def run_biotech_debate_feishu():
 
     if len(bots) < 2:
         print("❌ Error: Need at least 2 Feishu bots")
-        return
+        return 2
 
     print(f"\n{'='*70}")
     print("🧬 Biomedical Debate - Feishu Group")
@@ -42,7 +51,7 @@ def run_biotech_debate_feishu():
     print(f"🤖 Available Bots: {len(bots)}")
 
     # Create LLM client
-    llm_client = create_llm_client(provider=AIProvider.MINIMAX)
+    llm_client = create_llm_client(provider=LLMProvider.MINIMAX)
 
     # Biomedical topic
     TOPIC = "Can IL11 and IL6 pathway drug design solve human immune aging"
@@ -98,7 +107,7 @@ IL6 (Interleukin-6) and IL11 (Interleukin-11) are key cytokines in inflammatory 
             "name": "Opponent",
             "stance": "oppose",
             "role": "You hold an opposing stance, believing that IL11 and IL6 pathway drug design cannot solve human immune aging.",
-        }
+        },
     ]
 
     # Create FeishuDebateAgent for each agent
@@ -114,7 +123,7 @@ IL6 (Interleukin-6) and IL11 (Interleukin-11) are key cytokines in inflammatory 
             chat_id=chat_id,
             llm_client=llm_client,
             stance=config["stance"],
-            role=config["role"]
+            role=config["role"],
         )
 
         agents.append(agent)
@@ -125,8 +134,7 @@ IL6 (Interleukin-6) and IL11 (Interleukin-11) are key cytokines in inflammatory 
 
     # Create config
     agent_configs = [
-        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role)
-        for agent in agents
+        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role) for agent in agents
     ]
 
     config = DebateConfig(
@@ -135,28 +143,25 @@ IL6 (Interleukin-6) and IL11 (Interleukin-11) are key cytokines in inflammatory 
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=3),
         shuffle_speakers=False,  # Don't shuffle for camp-based debate
-        ai_provider=AIProvider.MINIMAX
+        ai_provider=AIProvider.MINIMAX,
     )
 
     # Create orchestrator with Feishu support
-    orchestrator = DebateOrchestrator(
-        feishu_chat_id=chat_id,
-        feishu_bot_manager=bot_manager
-    )
+    orchestrator = DebateOrchestrator(feishu_chat_id=chat_id, feishu_bot_manager=bot_manager)
 
     prebuilt_agents = {agent.name: agent for agent in agents}
     orchestrator.setup(config, prebuilt_agents=prebuilt_agents)
 
     # Run debate
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("🚀 Starting Debate")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     result = orchestrator.run_debate()
 
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("📊 Debate Complete")
-    print("="*70)
+    print("=" * 70)
 
     if result.get("success"):
         print(f"✅ Success | Rounds: {result.get('state', {}).get('current_round')}")
@@ -168,5 +173,15 @@ IL6 (Interleukin-6) and IL11 (Interleukin-11) are key cytokines in inflammatory 
     return result
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-live", action="store_true")
+    if not parser.parse_args(argv).confirm_live:
+        print("No debate started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+    result = run_biotech_debate_feishu()
+    return result if isinstance(result, int) else 0
+
+
 if __name__ == "__main__":
-    run_biotech_debate_feishu()
+    raise SystemExit(main())

@@ -3,16 +3,25 @@
 Provides HTTP endpoints for Feishu webhooks and debate control.
 """
 
+from __future__ import annotations
+
+import ipaddress
+import hashlib
+import json
 import os
-from datetime import datetime
+import threading
+from collections import OrderedDict
+from datetime import datetime, timezone
 from hmac import compare_digest
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, cast
 
 from pydantic import BaseModel
 
 try:
     import uvicorn
     from fastapi import Depends, FastAPI, Header, HTTPException, Request
+    from starlette.responses import JSONResponse
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
     FASTAPI_AVAILABLE = True
 except ImportError:
@@ -28,7 +37,135 @@ class FeishuWebhookEvent(BaseModel):
     token: Optional[str] = None
     challenge: Optional[str] = None
     type: Optional[str] = None
+    header: Optional[Dict[str, Any]] = None
     event: Optional[Dict[str, Any]] = None
+
+
+DEFAULT_MAX_REQUEST_BODY_BYTES = 1_048_576
+
+
+def _normalize_mention_name(value: Any) -> str:
+    """Normalize whitespace and Latin case while retaining Unicode names."""
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split()).casefold()
+
+
+def _resolve_mentioned_agents(
+    mentioned_names: list[str], name_mapping: Dict[str, str]
+) -> list[str]:
+    """Resolve display/internal mention names to configured internal names.
+
+    Unknown names are deliberately omitted: routing an arbitrary Feishu user
+    name as a graph node can make the debate jump to a nonexistent agent.
+    """
+    display_to_internal = {
+        _normalize_mention_name(display): internal
+        for internal, display in name_mapping.items()
+        if _normalize_mention_name(display)
+    }
+    internal_names = {_normalize_mention_name(internal): internal for internal in name_mapping}
+    resolved = []
+    seen = set()
+    for mention in mentioned_names:
+        key = _normalize_mention_name(mention)
+        target = display_to_internal.get(key) or internal_names.get(key)
+        if target and target not in seen:
+            seen.add(target)
+            resolved.append(target)
+    return resolved
+
+
+class RequestBoundaryGuard:
+    """Enforce webhook media type and bounded request bodies."""
+
+    def __init__(self, app: ASGIApp, max_body_bytes: int) -> None:
+        if max_body_bytes <= 0:
+            raise ValueError("max_request_body_bytes must be greater than zero")
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        method = scope.get("method")
+        is_webhook = method == "POST" and path.startswith("/webhook/feishu/")
+        is_resume = method == "POST" and path == "/api/control/resume"
+        if scope["type"] != "http" or not (is_webhook or is_resume):
+            await self.app(scope, receive, send)
+            return
+
+        headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        if is_webhook:
+            content_type = headers.get(b"content-type", b"").decode("latin-1")
+            media_type = content_type.split(";", 1)[0].strip().lower()
+            if not (
+                media_type == "application/json"
+                or (media_type.startswith("application/") and media_type.endswith("+json"))
+            ):
+                response = JSONResponse(
+                    {"detail": "Content-Type must be a JSON media type"}, status_code=415
+                )
+                await response(scope, receive, send)
+                return
+
+        content_length = headers.get(b"content-length")
+        if content_length is not None:
+            try:
+                declared_length = int(content_length)
+            except ValueError:
+                response = JSONResponse({"detail": "Invalid Content-Length"}, status_code=400)
+                await response(scope, receive, send)
+                return
+            if declared_length < 0:
+                response = JSONResponse({"detail": "Invalid Content-Length"}, status_code=400)
+                await response(scope, receive, send)
+                return
+            if declared_length > self.max_body_bytes:
+                response = JSONResponse({"detail": "Request body too large"}, status_code=413)
+                await response(scope, receive, send)
+                return
+
+        received_bytes = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received_bytes
+            message = await receive()
+            if message["type"] == "http.request":
+                body = message.get("body", b"")
+                received_bytes += len(body)
+                if received_bytes > self.max_body_bytes:
+                    raise HTTPException(status_code=413, detail="Request body too large")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+def token_matches(provided: str, expected: str) -> bool:
+    """Constant-time comparison that treats arbitrary Unicode as invalid data.
+
+    ``hmac.compare_digest`` rejects non-ASCII ``str`` values with TypeError;
+    encoding both sides avoids turning an invalid credential into a 500.
+    """
+    provided_bytes = provided.encode("utf-8", errors="surrogatepass")
+    expected_bytes = expected.encode("utf-8", errors="surrogatepass")
+    return compare_digest(provided_bytes, expected_bytes)
+
+
+def _is_loopback_host(host: str) -> bool:
+    normalized = host.strip().lower().rstrip(".")
+    if normalized == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(normalized.split("%", 1)[0]).is_loopback
+    except ValueError:
+        return False
+
+
+def _is_wildcard_host(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host.strip().split("%", 1)[0]).is_unspecified
+    except ValueError:
+        return False
 
 
 def expected_token_for(app: "FastAPI", bot_id: str) -> Optional[str]:
@@ -38,14 +175,16 @@ def expected_token_for(app: "FastAPI", bot_id: str) -> Optional[str]:
     ``MultiFeishuBotManager.from_env`` (``FEISHU_VERIFICATION_TOKEN_{i}``),
     then a matching environment variable.
     """
-    token = app.verification_tokens.get(bot_id)
+    tokens = cast(Dict[str, str], app.state.verification_tokens)
+    token = tokens.get(bot_id)
     if token:
         return token
 
-    bot = app.bot_manager.get_bot(bot_id)
+    bot_manager = cast(MultiFeishuBotManager, app.state.bot_manager)
+    bot = bot_manager.get_bot(bot_id)
     token = getattr(bot, "verification_token", None) if bot else None
     if token:
-        return token
+        return cast(str, token)
 
     # bot_0 is configured as FEISHU_VERIFICATION_TOKEN_1
     if bot_id.startswith("bot_"):
@@ -61,7 +200,8 @@ def create_app(
     verification_tokens: Optional[Dict[str, str]] = None,
     bot_name_mapping: Optional[Dict[str, str]] = None,
     control_token: Optional[str] = None,
-    strict_bot_tokens: bool = False,
+    strict_bot_tokens: bool = True,
+    max_request_body_bytes: int = DEFAULT_MAX_REQUEST_BODY_BYTES,
 ) -> "FastAPI":
     """Create FastAPI application for Feishu webhooks
 
@@ -74,22 +214,36 @@ def create_app(
                        DEBATE_CONTROL_TOKEN. When unset the control API is
                        disabled rather than left open.
         strict_bot_tokens: Fail closed for bots without a verification token
-                       (events get 503; url_verification still answers).
-                       run_server sets this automatically off-loopback; the
-                       loopback default stays permissive for local dev.
+                       (all webhook event types get 503).
+                       defaults to fail-closed for directly hosted apps;
+                       run_server explicitly disables it only on loopback.
 
     Returns:
         FastAPI application
     """
     if not FASTAPI_AVAILABLE:
         raise ImportError("Please install fastapi and uvicorn: pip install fastapi uvicorn")
+    if max_request_body_bytes <= 0:
+        raise ValueError("max_request_body_bytes must be greater than zero")
 
-    app = FastAPI(title="Debate Bot Webhook Server")
-    app.bot_manager = bot_manager or MultiFeishuBotManager.from_env()
-    app.verification_tokens = verification_tokens or {}
-    app.bot_name_mapping = bot_name_mapping or {}
-    app.strict_bot_tokens = strict_bot_tokens
-    app.control_token = (control_token or os.getenv("DEBATE_CONTROL_TOKEN", "")).strip()
+    # This co-hosted receiver has a deliberately small documented surface.
+    # FastAPI's default Swagger/OpenAPI/Redoc endpoints would otherwise become
+    # additional public routes that are outside the auth and route inventory.
+    app = FastAPI(
+        title="Debate Bot Webhook Server",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.add_middleware(RequestBoundaryGuard, max_body_bytes=max_request_body_bytes)
+    app.state.bot_manager = bot_manager or MultiFeishuBotManager.from_env()
+    app.state.verification_tokens = verification_tokens or {}
+    app.state.bot_name_mapping = bot_name_mapping or {}
+    app.state.strict_bot_tokens = strict_bot_tokens
+    app.state.control_token = (control_token or os.getenv("DEBATE_CONTROL_TOKEN") or "").strip()
+    app.state.webhook_seen_lock = threading.Lock()
+    app.state.webhook_seen_events = OrderedDict()
+    app.state.webhook_seen_capacity = 1000
 
     def require_control_token(x_debate_token: str = Header(default="")) -> None:
         """Guard every /api/* route.
@@ -98,12 +252,13 @@ def create_app(
         tool-enabled agent reads, so an unset secret closes the door instead
         of opening it.
         """
-        if not app.control_token:
+        configured_control_token = cast(str, app.state.control_token)
+        if not configured_control_token:
             raise HTTPException(
                 status_code=503,
                 detail="Control API disabled: set DEBATE_CONTROL_TOKEN to enable it",
             )
-        if not compare_digest(x_debate_token, app.control_token):
+        if not token_matches(x_debate_token, configured_control_token):
             raise HTTPException(status_code=401, detail="Invalid control token")
 
     @app.get("/")
@@ -112,7 +267,7 @@ def create_app(
         return {
             "service": "agents_debate webhook server",
             "status": "running",
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
     @app.get("/health")
@@ -121,30 +276,74 @@ def create_app(
         return {"status": "healthy"}
 
     @app.post("/webhook/feishu/{bot_id}")
-    async def feishu_webhook(bot_id: str, event: FeishuWebhookEvent):
+    async def feishu_webhook(bot_id: str, request: Request):
         """Handle Feishu webhook event
 
         Args:
             bot_id: Bot identifier (e.g., "bot_0", "bot_1")
-            event: Feishu webhook event
+            request: Original Feishu request, retained for signature verification
 
         Returns:
             Response for Feishu
         """
         # Get bot
-        bot = app.bot_manager.get_bot(bot_id)
+        bot_manager = cast(MultiFeishuBotManager, app.state.bot_manager)
+        bot = bot_manager.get_bot(bot_id)
         if not bot:
             raise HTTPException(status_code=404, detail=f"Bot {bot_id} not found")
+
+        try:
+            raw_body = await request.body()
+            payload = json.loads(raw_body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="Invalid Feishu JSON payload") from None
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Feishu payload must be a JSON object")
+
+        encrypt_key = getattr(bot, "encrypt_key", None)
+        encrypted_payload = payload.get("encrypt")
+        if encrypted_payload is not None:
+            if not isinstance(encrypted_payload, str) or not encrypt_key:
+                raise HTTPException(status_code=401, detail="Invalid encrypted Feishu payload")
+            try:
+                payload = bot.decrypt_event(encrypted_payload)
+            except ValueError:
+                raise HTTPException(
+                    status_code=400, detail="Invalid encrypted Feishu payload"
+                ) from None
+
+        try:
+            event = FeishuWebhookEvent.model_validate(payload)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid Feishu event structure") from None
+        if not event.type and event.header:
+            event.type = event.header.get("event_type")
+
+        # Feishu's SDK handles URL verification after decrypting and token
+        # validation; other encrypted-key requests must pass raw-body signing.
+        if encrypt_key and event.type != "url_verification":
+            if not bot.verify_event_signature(
+                raw_body,
+                request.headers.get("X-Lark-Signature", ""),
+                request.headers.get("X-Lark-Request-Timestamp", ""),
+                request.headers.get("X-Lark-Request-Nonce", ""),
+            ):
+                raise HTTPException(status_code=401, detail="Invalid Feishu signature")
 
         # Verify the token whenever one is configured. Gating this on
         # `if event.token:` meant a caller could skip verification entirely by
         # omitting the field.
         expected_token = expected_token_for(app, bot_id)
-        if expected_token and not compare_digest(event.token or "", expected_token):
+        supplied_token = event.token or (event.header or {}).get("token")
+        if expected_token and (
+            not isinstance(supplied_token, str) or not token_matches(supplied_token, expected_token)
+        ):
             raise HTTPException(status_code=401, detail="Invalid token")
-        if expected_token is None and app.strict_bot_tokens and event.type != "url_verification":
+        if expected_token is None and cast(bool, app.state.strict_bot_tokens):
             # Mirrors the control plane: exposed without a secret means
-            # disabled, not open (review 2026-10-04 H-06).
+            # disabled, not open (review 2026-10-04 H-06). URL verification
+            # is not exempt: without a configured expected token it cannot be
+            # authenticated and must not establish a public webhook endpoint.
             raise HTTPException(
                 status_code=503,
                 detail="webhook disabled: this bot has no verification token "
@@ -157,23 +356,32 @@ def create_app(
 
         # Parse message event
         if event.type == "im.message.receive_v1" and event.event:
+            message = event.event.get("message")
+            message_id = message.get("message_id") if isinstance(message, dict) else None
+            event_id = (event.header or {}).get("event_id") or event.event.get("event_id")
+            replay_id = event_id or message_id
+            if replay_id:
+                # Keep only a fixed-size digest in process memory; atomically
+                # reserve before dispatch so simultaneous retries cannot race.
+                cache_key = hashlib.sha256(f"{bot_id}:{replay_id}".encode()).hexdigest()
+                seen = cast(OrderedDict[str, None], app.state.webhook_seen_events)
+                seen_lock = cast(threading.Lock, app.state.webhook_seen_lock)
+                with seen_lock:
+                    if cache_key in seen:
+                        return {"code": 0, "msg": "success"}
+                    seen[cache_key] = None
+                    while len(seen) > cast(int, app.state.webhook_seen_capacity):
+                        seen.popitem(last=False)
             try:
-                print(f"[@mention] Received message event for bot {bot_id}")
-                message_data = bot.receive_message(event.dict())
+                message_data = bot.receive_message(event.model_dump())
 
                 if message_data:
                     content = message_data.get("content", "")
                     mentions = message_data.get("mentions", [])
-                    reply_to = message_data.get("reply_to")
                     sender_type = message_data.get("sender_type", "")
-                    print(f"[@mention] Content: {content[:100]}")
-                    print(f"[@mention] Mentions: {mentions}")
-                    print(f"[@mention] Reply context: {reply_to}")
-                    print(f"[@mention] Sender type: {sender_type}")
 
                     # Ignore messages from bots (they shouldn't trigger interrupts)
                     if sender_type == "app":
-                        print("[@mention] Ignoring message from bot/app")
                         return {"code": 0, "msg": "success"}
 
                     if content.startswith("/"):
@@ -183,89 +391,71 @@ def create_app(
                         handle_command(content)
 
                         # Optionally send response back
-                        bot.send_message(
-                            chat_id=message_data.get("chat_id"), content="Command received"
-                        )
+                        chat_id = message_data.get("chat_id")
+                        if chat_id:
+                            bot.send_message(chat_id=chat_id, content="Command received")
                     else:
                         # Check for @ mentions
                         gateway = get_message_gateway()
 
                         # Get current speaker if debate is running
                         current_speaker = getattr(gateway, "current_speaker", None)
-                        print(f"[@mention] Current speaker: {current_speaker}")
 
                         # Get reverse mapping (display name -> internal name)
-                        reverse_mapping = {v: k for k, v in app.bot_name_mapping.items()}
-                        print(f"[@mention] Bot name mapping: {app.bot_name_mapping}")
-                        print(f"[@mention] Reverse mapping: {reverse_mapping}")
+                        name_mapping = cast(Dict[str, str], app.state.bot_name_mapping)
 
                         # Check if anyone was @mentioned
                         if mentions:
                             mentioned_names = [m.get("user_name", "") for m in mentions]
-                            print(f"[@mention] Mentioned names: {mentioned_names}")
 
-                            # Convert mentioned names to internal names using reverse mapping
-                            mentioned_internal_names = [
-                                reverse_mapping.get(name, name) for name in mentioned_names
-                            ]
+                            # Resolve only known participants. Normalize Latin case and
+                            # whitespace around configured names; preserve exact CJK names.
+                            mentioned_internal_names = _resolve_mentioned_agents(
+                                mentioned_names, name_mapping
+                            )
 
                             # Also convert current_speaker from internal to display for comparison
                             current_speaker_display = (
-                                app.bot_name_mapping.get(current_speaker, current_speaker)
+                                name_mapping.get(current_speaker, current_speaker)
                                 if current_speaker
                                 else None
                             )
 
                             # Check if current speaker was mentioned (either by internal or display name)
-                            was_mentioned = (
-                                current_speaker in mentioned_names
-                                or current_speaker in mentioned_internal_names
-                                or current_speaker_display in mentioned_names
-                            )
+                            was_mentioned = current_speaker in mentioned_internal_names
 
                             if current_speaker and was_mentioned:
-                                print(
-                                    f"[@mention] @{current_speaker} ({current_speaker_display}) was mentioned - interrupting"
-                                )
+                                # Keep any additional recognized targets queued so the
+                                # moderator can route them in configured speaker order.
+                                for target in mentioned_internal_names:
+                                    if target != current_speaker:
+                                        gateway.queue_message_for_agent(target, message_data)
                                 gateway.request_interrupt(
                                     message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
                                     source="at_trigger",
                                     target_agent=current_speaker,  # Pass target agent
                                 )
-                            else:
-                                # Someone else was mentioned, queue the message for them
-                                # Use internal name if found in mapping
-                                target_agent = (
-                                    mentioned_internal_names[0]
-                                    if mentioned_internal_names
-                                    else mentioned_names[0]
-                                )
-                                target_display = mentioned_names[0]
-
-                                print(
-                                    f"[@mention] Queuing message for {target_agent} (display: {target_display})"
-                                )
-                                gateway.queue_message_for_agent(target_agent, message_data)
-
-                                # Also interrupt to let the mentioned agent speak
-                                print(
-                                    f"[@mention] Requesting interrupt for @{target_display} -> {target_agent}"
-                                )
+                            elif mentioned_internal_names:
+                                for target_agent in mentioned_internal_names:
+                                    gateway.queue_message_for_agent(target_agent, message_data)
+                                target_agent = mentioned_internal_names[0]
+                                target_display = name_mapping.get(target_agent, target_agent)
                                 gateway.request_interrupt(
                                     message=f"@{target_display} 被艾特，轮到他们发言",
                                     source="at_trigger",
                                     target_agent=target_agent,  # Pass target agent
                                 )
+                            else:
+                                # Ignore unknown names as routing targets; retain the
+                                # content as a normal untargeted human interrupt.
+                                gateway.request_interrupt(content, source="at_trigger")
                         else:
                             # Regular message without @ - standard interrupt
-                            print("[@mention] Regular message, requesting interrupt")
                             gateway.request_interrupt(content)
 
-            except Exception as e:
-                import traceback
-
-                print(f"Error processing message: {e}")
-                print(f"Traceback: {traceback.format_exc()}")
+            except Exception:
+                # Exception text and traceback can include webhook payloads.
+                print("Error processing Feishu webhook message")
                 # Don't raise - ensure Feishu gets success response
                 # Log error for monitoring
 
@@ -275,7 +465,8 @@ def create_app(
     async def control_pause():
         """Pause the debate (same co-hosted-gateway scope as /api/control/stop)."""
         gateway = get_message_gateway()
-        gateway.request_pause()
+        if not gateway.request_pause():
+            raise HTTPException(status_code=409, detail="Debate has already been stopped")
         return {"status": "pause_requested"}
 
     @app.post("/api/control/resume", dependencies=[Depends(require_control_token)])
@@ -295,9 +486,8 @@ def create_app(
         message = str(data.get("message") or "")[:2000]
 
         gateway = get_message_gateway()
-        gateway.resume()
-        if message:
-            gateway.request_interrupt(message)
+        if not gateway.resume_with_message(message, source="control_resume"):
+            raise HTTPException(status_code=409, detail="Debate has already been stopped")
 
         return {"status": "resume_requested", "message": message}
 
@@ -346,8 +536,9 @@ def run_server(
         print("Error: FastAPI not available. Please install: pip install fastapi uvicorn")
         return
 
-    host = host or os.getenv("WEBHOOK_HOST", "127.0.0.1")
-    loopback = host in ("127.0.0.1", "localhost", "::1")
+    host = (host or os.getenv("WEBHOOK_HOST") or "127.0.0.1").strip()
+    host = host or "127.0.0.1"
+    loopback = _is_loopback_host(host)
     # Off-loopback, bots without verification tokens fail closed instead of
     # accepting unauthenticated events (review 2026-10-04 H-06).
     app = create_app(
@@ -357,12 +548,13 @@ def run_server(
         strict_bot_tokens=not loopback,
     )
 
+    display_host = f"[{host}]" if ":" in host else host
     print(f"Starting webhook server on {host}:{port}")
-    print(f"Webhook endpoint: http://{host}:{port}/webhook/feishu/<bot_id>")
-    print(f"Control API: http://{host}:{port}/api/control/")
-    if not app.control_token:
+    print(f"Webhook endpoint: http://{display_host}:{port}/webhook/feishu/<bot_id>")
+    print(f"Control API: http://{display_host}:{port}/api/control/")
+    if not cast(str, app.state.control_token):
         print("Control API disabled: set DEBATE_CONTROL_TOKEN to enable /api/* routes")
-    if host == "0.0.0.0":  # noqa: S104 - explicit operator choice
+    if _is_wildcard_host(host):
         print("WARNING: bound to all interfaces; ensure a proxy authenticates traffic")
 
     uvicorn.run(app, host=host, port=port)

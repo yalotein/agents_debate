@@ -54,7 +54,7 @@ round. The harness needs no CLI and runs in 0.2 s.
 |---|---|---|---|
 | 3.1 | C-05, H-13 | `webhook_server.py:87-92`; `feishu_provider.py:334-341, 437-445` | If a verification token is configured for the bot, reject requests that omit or mismatch it. Load `FEISHU_VERIFICATION_TOKEN_{i}` in `from_env`. Implement Lark's AES event decryption with the pinned `cryptography` package or delete `encrypt_key` from `.env.example` |
 | 3.2 | C-06 | `webhook_server.py:214-243` | Add a FastAPI dependency that checks `X-Debate-Token` against `DEBATE_CONTROL_TOKEN`; apply to every `/api/*` route |
-| 3.3 | C-06 | `webhook_server.py:249, 286` | Default `host="127.0.0.1"`; require `WEBHOOK_HOST=0.0.0.0` to be explicit |
+| 3.3 | C-06 | `webhook_server.py:249, 286` | Historical suggestion from the 2026-09-04 review; superseded by current fail-closed bind/auth behavior. Do not use `0.0.0.0` without authenticated ingress and per-bot verification tokens. |
 | 3.4 | H-21 | `feishu_longpoll_client.py:369-372` | Skip messages whose `sender.sender_type == "app"`; optionally allowlist `sender_id` |
 | 3.5 | H-05 | `claude_code_provider.py:29`; `gui/app.py:837-841`; `orchestrator.py:226-233` | Default `disallowed_tools=["Bash", "Write", "Edit", "Task"]` unless `provider_config` overrides. Run each speech in `tempfile.mkdtemp()` as `work_dir`. Move this policy into `DebateOrchestrator.setup` so the GUI is not the security boundary |
 | 3.6 | H-14 | `docker-compose.yml:9-10` | Publish as `127.0.0.1:8501:8501`; document a reverse proxy with auth for anything else |

@@ -6,7 +6,6 @@ Python package for the debate orchestrator, CLI, and commands.
 | --- | --- |
 | [agents/](agents/) | Folder |
 | [core/](core/) | Folder |
-| [examples/](examples/) | Folder |
 | [nodes/](nodes/) | Folder |
 | [prompts/](prompts/) | Folder |
 | [providers/](providers/) | Folder |

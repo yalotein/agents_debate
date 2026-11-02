@@ -2,20 +2,18 @@
 
 # agents_debate
 
-**看多个 AI 智能体就你的议题交锋、互驳、达成共识——而你全程在场。**
+**看多个 AI 智能体就你的议题交锋、互驳——而你全程在场。**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
 [![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 
-[快速开始](#-quick-start) · [功能总览](#-what-you-get) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
+[快速开始](#-quick-start) · [功能总览](#-你将获得) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [English](README.md)
 
-**📺 3 分钟看懂 agents_debate**（两场完整辩论：IL11/IL6 通路药物设计 × 免疫衰老、Kimi 架构之争——主页 → 配置开题 → 辩论直播 → @打断插话 → 结构化发言 → 结果存档）：
-
-![agents_debate demo video](docs/assets/demo-video/demo.mp4)
+**📺 演示媒体：** 旧版视频和截图已暂时从 README 移除，因为它们不能准确反映当前 UI；经核验更新后再重新加入。
 
 </div>
 
@@ -24,8 +22,8 @@
 ## 🤔 What is agents_debate?
 
 **agents_debate** 是一个开箱即用的 **多智能体辩论平台**。
-给它一个辩题，多个 AI 智能体分持立场、检索真实来源、在结构化轮次中互相反驳，
-主持人推动议程，最终输出带共识评分的结论 —— 全程你可以实时插话打断。
+给它一个辩题，多个 AI 智能体分持立场、可使用当前可用的检索工具、在结构化轮次中互相反驳，
+主持人推动议程，最终输出结论和相邻轮次词汇重合度指标 —— 该指标不代表观点一致，全程你可以实时插话打断。
 
 一句话版本：
 
@@ -35,67 +33,45 @@
 
 你可以把它当作：
 
-- 🗣️ **AI 观点竞技场** —— 任何议题，正反中立三方即时开辩，结论带共识度
-- 🔬 **可溯源的调研助手** —— 每个论据都来自真实检索（论文 / 报道 / 数据），附 DOI 或链接
+- 🗣️ **AI 观点竞技场** —— 任何议题，正反中立三方展开辩论并形成结论；界面显示轮间词汇重合度，不将其当作观点一致度
+- 🔬 **带来源引用的调研辩论** —— 辩手可使用当前可用的检索工具，并会被提示引用来源；URL 检查只报告链接可访问性，与引用格式分开显示，不代表事实正确性（[状态说明](docs/resource_citations_zh.md)）
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
 - 💬 **飞书群辩论** —— 智能体以群机器人身份开辩，群成员 @机器人 即可插话
-- 💾 **有记忆的辩论** —— 接入 [agents_memory](https://github.com/yalotein/agents_memory) 后，每场辩论持久化为结构化发现与证据链
-
-<!-- 📸 截图为实机截图，可随时替换 -->
-| 主页 | 开一场辩论 |
-|---|---|
-| ![home](docs/assets/home.png) | ![configure](docs/assets/configure.png) |
-| **辩论直播：实时流 + 暂停/继续/停止** | **@打断：你的消息进入流，被点名者接棒** |
-| ![live](docs/assets/live-debate.png) | ![hitl](docs/assets/live-hitl.png) |
+- 💾 **有记忆的辩论** —— 在 [agents_memory](https://github.com/yalotein/agents_memory) 已安装、配置且服务可用时，辩论记录为结构化发现与证据链；写入失败不会终止辩论，但记忆记录可能不完整
 
 ## ✨ Why agents_debate?
 
-市面上的"多智能体框架"各有千秋，但它们大多给你的是**编排积木**——辩论本身还要你自己搭。
-agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、结构化的主持流程、带共识评分的裁决，
-以及秒级生效的人为打断——终端、浏览器、飞书群里都能直接跑。
-
-| 功能 | [AutoGen](https://github.com/microsoft/autogen) | [CAMEL](https://github.com/camel-ai/camel) | [ChatDev](https://github.com/OpenBMB/ChatDev) | [MetaGPT](https://github.com/FoundationAgents/MetaGPT) | **agents_debate** |
-|---|:---:|:---:|:---:|:---:|:---:|
-| 多智能体角色扮演 / 编排 | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 开箱即用的辩论产品（无需写代码） | ❌ 自己搭 | 🟡 角色扮演脚本 | 🟡 仅开发流水线 | 🟡 仅开发流水线 | ✅ 辩题进、结论出 |
-| 完整智能体辩手（真实联网调研 + 引用核验） | 🟡 工具可选 | ❌ | 🟡 仅代码工具 | 🟡 仅代码工具 | ✅ Claude Code CLI 会话 |
-| 结构化论证契约（总结论 → 分点理由 → 轮数+证据标注） | ❌ | ❌ | ❌ | ❌ | ✅ 提示词约定 |
-| 实时人为打断（即时 kill + ghost mode） | ❌ | ❌ | ❌ | ❌ | ✅ |
-| 裁决结论 + 共识评分 | ❌ | ❌ | 🟡 仅代码评审 | 🟡 仅代码评审 | ✅ |
-| 可配置流控 LLM（提前终止 + 总结） | ❌ | ❌ | ❌ | ❌ | ✅ 任意供应商，辩手免 Key |
-| 跨场记忆集成 | ❌ | ❌ | ❌ | ❌ | ✅ [agents_memory](https://github.com/yalotein/agents_memory) |
-| 开箱 Web UI + IM（飞书）集成 | ❌ | ❌ | 🟡 仅日志 | 🟡 仅日志 | ✅ 双语 UI + 飞书机器人 |
-| 完全自托管 | ✅ | ✅ | ✅ | ✅ | ✅ |
-
-> 🟡 = 部分 / 需要额外开发。AutoGen、CAMEL、ChatDev、MetaGPT 都是非常优秀的框架。
-> 定位差异在于：**它们给你组装对话的零件；agents_debate 给你的是辩论本身**——
-> 结构化、可裁决、可打断，并集成记忆与双端 UI，开箱即跑。
+agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩论状态机、由 provider
+驱动的智能体、Judge、人机交互控制，以及可选的 Streamlit、飞书和
+[agents_memory](https://github.com/yalotein/agents_memory) 集成。下文说明各组件和配置边界；
+实际模型调用与外部服务行为取决于你提供的配置。
 
 ## 🎁 你将获得
 
 ### 1. 辩论引擎
 - LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
 - 主持人路由：发言轮换、可选乱序、@mention 优先插队
-- 多种终止条件：最大轮数 / 共识度 / 观点收敛；Judge 输出结论 + 共识评分
-- 可选流控 LLM：智能判断"意见是否已高度统一、可以提前结束"
+- 多种终止条件：最大轮数 / 轮间词汇重合阈值 / 流控判断；Judge 输出结论，界面另行显示轮间词汇重合度（不代表共识）
+- 可选流控 LLM：评估讨论是否适合提前结束；其终止分数与根据逐字稿计算的词汇重合指标分开
 
 ### 2. 人的控制权（Human-in-the-loop）
 - 打断：辩论中发消息即切断当前发言（进程组 kill + ghost mode 丢弃）
 - @点名：指定某个智能体下一个发言，并带着你的问题
 - 暂停 / 继续 / 停止：完整生命周期控制
+- 飞书命令：`/pause` 暂停，`/resume` 直接继续，`/resume <消息>` 继续并带入消息，`/stop` 停止
 
 ### 3. 三种界面
 - 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果 + 飞书五页
 - 💬 **飞书群**：2–4 个机器人一场辩论，webhook / 长轮询双模式，[图文接入教程](docs/feishu_setup_guide.md)
-- ⌨️ **CLI 与 Python API**：`python examples/quick_start.py` 或 10 行脚本
+- ⌨️ **CLI 与 Python API**：安装软件包后可用 `agents-debate --quick "辩题"`；也可运行[带确认的示例脚本](examples/quick_start.py)或调用 Python API
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`，故障自动降级；v0.1 已支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2
-- 每场辩论自动存档 JSON（`outputs/`），UI 内可回看全部历史
+- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`；故障不会中断辩论，但可能造成记录缺失。服务正常时 v0.1 支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2。多用户网页部署必须配置已认证代理提供的可信身份请求头和稳定的服务端 HMAC 密钥；GUI 用该身份隔离 memory、运行中的辩论和归档目录，缺失身份时 fail closed，并关闭仅按 tenant 检索的语义索引。公网开放前必须配置并验证 HTTPS 登录代理。CLI/飞书仍使用各自配置的 `tenant`/`user` 范围。
+- 完成的辩论会在存储可写时自动归档为 JSON（`outputs/`），并可在 UI 中回看；如果保存失败，结果页会警告并允许重试导出
 
 ### 5. 部署
-- pip 一键安装，完全自托管
-- 自托管：应用、存档与记忆都留在你的机器上。辩手是 Claude Code CLI 会话，辩论文本会送达 Anthropic；可选的流控 LLM 会送达你配置的供应商。
+- 从源码检出后可用 pip 安装；wheel 包含引擎与 webhook server，Streamlit GUI 仅在源码检出中提供
+- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，Claude Code CLI 会将辩论提示词/逐字稿发送给 Anthropic；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；可选流控 LLM 会通过你配置的供应商接收辩论上下文。
 
 ## 🚀 Quick Start
 
@@ -104,29 +80,38 @@ agents_debate 是一个**做完的辩论产品**：完整的智能体辩手、�
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) 已安装并登录（辩手由它驱动，无需任何 LLM API Key）
 
+主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断和模板结论；辩手发言仍需要已登录的 Claude Code CLI。
+
 ### 三步启动
 
 ```bash
 # 1. 克隆并安装
-# 本仓库为 Yalotein 私有仓库：开发 worker 通常已有检出，克隆仅限有权限的协作者
-cd /path/to/agents_debate            # 或: git clone git@github.com:yalotein/agents_debate.git
+git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
 
 # 2. 确认辩手引擎可用
 claude --version
+claude auth status
 
 # 3. 启动 Web UI
-streamlit run gui/app.py --server.port 8501
+streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
-打开 **http://localhost:8501** —— 输入辩题，点 🚀 开始辩论。
+打开 **http://localhost:8501** —— 输入辩题，点 🚀 开始辩论。自托管 GUI 默认关闭 Streamlit 使用统计，不会向 Streamlit 发送这类浏览器统计请求。
+GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist 安装包中。
+
+**资源上限：** 每场最多 6 个辩手、20 轮，辩题最多 2,000 个字符；每个进程最多同时运行 2 场辩论，超出时会拒绝启动。每场辩论最多探测 8 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
+
+**预计耗时：** 每次发言都会完整运行一轮 CLI 提供方（当前提供的集成是 Claude Code）；耗时取决于提供方、模型和辩论设置。完成后记录会写入 `outputs/`；若辩论中途崩溃，也会导出截至当时的记录并标记为 `aborted`。
 
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
+安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1`）和使用预设辩题的实时演示（`agents-debate --demo`）。快速模式和演示模式都会真实运行 CLI 提供方，并非离线模拟，可能消耗已登录提供方账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。顶层选项见 `agents-debate --help`。当前提供的 Claude Code 集成需要 Claude Code CLI 就绪。
+
 ```bash
-python examples/quick_start.py
+python examples/quick_start.py --confirm-live
 ```
 
 ```python
@@ -172,10 +157,13 @@ Web UI 的 📱 飞书 页也会自动检测你的配置状态。
 pip install sqlalchemy "psycopg[binary]"
 # 前提：同环境安装 agents_memory 包（pip install -e /path/to/agents_memory），
 # 仅设置 DSN 不足以启用。
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:pw@localhost:5432/postgres' >> .env
+# 将 <password> 替换为本地 agents_memory 数据库的密码。
+echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/postgres' >> .env
 ```
 
-设置 DSN 即自动启用；不配置辩论照常运行。每场辩论持久化为结构化发现 + 引用证据链。
+必须同时安装 sibling 包并配置可用 DSN 才会启用记忆；任一条件缺失时辩论仍可正常运行。
+启用后，每场辩论会持久化为结构化发现 + 引用证据链。
+注意：可选语义索引按 tenant 检索，同一 tenant 的用户会共享召回结果，不提供用户级隔离。
 详见 [docs/agents_memory_integration.md](docs/agents_memory_integration.md)。
 
 </details>
@@ -219,8 +207,8 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每个辩手是一个完整的 Claude Code CLI 会话，自带浏览与检索工具，
-引用先验证再出口。**打断 ≠ 等待**：进程组 kill + ghost mode，人的声音永远优先。
+**辩手 ≠ LLM 调用**：每次辩手发言都通过 Claude Code CLI 会话执行，可用的浏览/检索工具取决于具体配置；智能体会被提示搜索支持性来源，
+引用 URL 检查只报告链接是否响应，不代表引用内容或事实已核验；仅格式检查的链接不会被访问，格式无效的链接会单独标记。**打断 ≠ 等待**：进程组 kill + ghost mode，人的声音永远优先。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
 
 ## 🧪 Tests
@@ -242,7 +230,7 @@ ruff check agents_debate/                                      # 静态检查
 - 📖 完整文档：[`docs/README.md`](docs/README.md)
 - 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
 - 📱 飞书接入（图文）：[`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
-- 🐛 问题反馈：私有仓库，记录在 [`docs/issues/`](docs/issues/README.md)，不走 GitHub Issue
+- 🐛 问题反馈：先搜索 [GitHub Issues](https://github.com/yalotein/agents_debate/issues)；报告中不得包含凭据、私密辩论内容或原始认证输出
 
 贡献来自 Yalotein 的开发 worker 与协作者。流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 

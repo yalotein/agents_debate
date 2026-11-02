@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "topic": "W10 completed fixture",
+    "total_rounds": 1,
+    "total_messages": 1,
+    "final_stage": "concluded",
+    "status": "completed"
+  },
+  "messages": [
+    {
+      "agent": "Agent_1",
+      "role": "agent",
+      "content": "Completed transcript marker",
+      "round": 1,
+      "stage": "opening",
+      "resources": []
+    }
+  ],
+  "resources": {"total_count": 0, "all_resources": []},
+  "conclusion": {"content": "Completed conclusion marker"},
+  "termination": {"consensus_level": 0.25}
+}

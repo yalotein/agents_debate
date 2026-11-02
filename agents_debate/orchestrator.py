@@ -3,27 +3,30 @@
 import atexit
 import os
 import signal
+import threading
 import uuid
 import weakref
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Union, cast
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
+from langchain_core.runnables import RunnableLambda
 
 from agents_debate.agents.debate_agent import DebateAgent
+from agents_debate.agents.base import BaseAgent
 from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.agents.provider_agent import create_provider_agent
-from agents_debate.core.config import (
-    AgentConfig,
-    AIProvider,
-    DebateConfig,
-    TerminationConfig,
-)
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway
 from agents_debate.core.state import (
     DebateState,
     create_initial_state,
+)
+from agents_debate.debate_slots import (
+    MAX_CONCURRENT_DEBATES,
+    release_debate_slot as _release_debate_slot,
+    try_acquire_debate_slot as _try_acquire_debate_slot,
 )
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.nodes.judge_node import JudgeNode, measured_consensus
@@ -41,6 +44,8 @@ from agents_debate.utils.display import (
 from agents_debate.utils.llm import AIProvider as UtilsAIProvider
 from agents_debate.utils.llm import create_llm_client
 from agents_debate.utils.memory import create_memory_client
+from agents_debate.utils.llm import LLMClient
+from agents_debate.utils.memory import MemoryClient
 
 
 def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
@@ -56,6 +61,7 @@ def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
 #: provider subprocesses when the host process dies (review H-31/M-05).
 _LIVE_ORCHESTRATORS: "weakref.WeakSet[Any]" = weakref.WeakSet()
 _REAPERS_INSTALLED = False
+_SHUTDOWN_CLEANUP_TIMEOUT_SECONDS = 2.0
 
 
 def _cleanup_all_providers() -> None:
@@ -67,9 +73,19 @@ def _cleanup_all_providers() -> None:
             pass
 
 
+def _export_all_live_checkpoints() -> None:
+    """Best-effort save of committed debate messages before process exit."""
+    for orchestrator in list(_LIVE_ORCHESTRATORS):
+        try:
+            orchestrator.export_partial_checkpoint()
+        except Exception:
+            # A shutdown path must remain fail-safe and never mask the signal.
+            pass
+
+
 def _reap_providers(signum, frame) -> None:
-    """Signal handler: stop all provider subprocesses, then die by the signal."""
-    _cleanup_all_providers()
+    """Save committed debate state, stop providers, then die by the signal."""
+    _bounded_shutdown_cleanup()
     # Restore the default disposition and re-raise so exit codes and
     # downstream supervisors (docker restart policies, systemd) still see
     # the real signal, not a clean exit.
@@ -86,20 +102,55 @@ def install_signal_reapers() -> None:
     support; the atexit hook still covers normal interpreter shutdown.
     """
     global _REAPERS_INSTALLED
-    if _REAPERS_INSTALLED:
-        return
-    _REAPERS_INSTALLED = True
-    atexit.register(_reap_all_on_exit)
+    if not _REAPERS_INSTALLED:
+        atexit.register(_reap_all_on_exit)
+        _REAPERS_INSTALLED = True
+    # Do not use the atexit flag as proof that signal handlers are still
+    # installed: tests, embedders, and hosting frameworks may restore or
+    # replace process handlers after an earlier call. Reconcile actual state
+    # on every main-thread invocation; off-main calls safely fall through.
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
-            signal.signal(sig, _reap_providers)
+            if signal.getsignal(sig) is not _reap_providers:
+                signal.signal(sig, _reap_providers)
         except (ValueError, OSError):
             # Not the main thread / unsupported platform: atexit still runs.
             pass
 
 
 def _reap_all_on_exit() -> None:
-    _cleanup_all_providers()
+    _bounded_shutdown_cleanup()
+
+
+def _bounded_shutdown_cleanup() -> None:
+    """Best-effort export and cleanup without letting either block shutdown.
+
+    Filesystem operations and provider implementations can stall indefinitely.
+    Run them on a daemon thread and wait for a short shared deadline. The
+    interpreter can then exit even if the worker is still blocked; the OS
+    reclaims the process memory and remaining handles on process termination.
+    """
+    finished = threading.Event()
+
+    def cleanup() -> None:
+        try:
+            _export_all_live_checkpoints()
+            _cleanup_all_providers()
+        finally:
+            finished.set()
+
+    try:
+        worker = threading.Thread(
+            target=cleanup,
+            name="agents-debate-shutdown-cleanup",
+            daemon=True,
+        )
+        worker.start()
+        finished.wait(_SHUTDOWN_CLEANUP_TIMEOUT_SECONDS)
+    except Exception:
+        # Shutdown must preserve the original signal/exit status even if the
+        # runtime cannot create a worker thread.
+        pass
 
 
 class DebateOrchestrator:
@@ -114,7 +165,7 @@ class DebateOrchestrator:
         use_provider_agent: bool = True,
         provider_type: str = "claude_code",
         message_gateway: Optional[MessageGateway] = None,
-        feishu_chat_id: str = None,
+        feishu_chat_id: Optional[str] = None,
         feishu_bot_manager=None,
         bot_name_mapping: Optional[Dict[str, str]] = None,
         post_speech_delay: float = 3.0,
@@ -134,11 +185,11 @@ class DebateOrchestrator:
             post_speech_delay: Delay in seconds after each bot speech (default 3.0)
         """
         self.config = config
-        self.llm_client = None
-        self.agents: Dict[str, Any] = {}
-        self.graph = None
+        self.llm_client: Optional[LLMClient] = None
+        self.agents: Dict[str, Union[BaseAgent, HumanAgent]] = {}
+        self.graph: Any = None
         self.checkpointer = MemorySaver()
-        self.memory_client = None
+        self.memory_client: Optional[MemoryClient] = None
         self.use_provider_agent = use_provider_agent
         self.provider_type = provider_type
         self.message_gateway = message_gateway or get_message_gateway()
@@ -148,6 +199,7 @@ class DebateOrchestrator:
         self.post_speech_delay = post_speech_delay
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
+        self._debate_active = False
         # Weak registry so signal/atexit reapers can find live debates.
         _LIVE_ORCHESTRATORS.add(self)
 
@@ -163,6 +215,27 @@ class DebateOrchestrator:
             "configurable": {"thread_id": self.thread_id},
             "recursion_limit": graph_recursion_limit(agent_count, max_rounds),
         }
+
+    def export_partial_checkpoint(self) -> Optional[str]:
+        """Export the latest committed graph state during process shutdown.
+
+        This is intentionally best-effort: signal and interpreter-exit paths
+        must preserve the original exit behavior even if checkpoint reading or
+        archive writing fails.
+        """
+        if not self._debate_active or self.graph is None:
+            return None
+        try:
+            snapshot = self.graph.get_state(self.thread_config())
+            state = getattr(snapshot, "values", None)
+            if not isinstance(state, dict) or not state.get("messages"):
+                return None
+            from agents_debate.utils.export import DebateExporter
+
+            export_path = DebateExporter.export_to_json(cast(DebateState, state), aborted=True)
+            return export_path if isinstance(export_path, str) else None
+        except Exception:
+            return None
 
     def get_display_name(self, bot_name: str) -> str:
         """Get display name for bot (with Chinese alias mapping)
@@ -221,6 +294,25 @@ class DebateOrchestrator:
                     "selecting codex."
                 )
 
+        # A binary existing on PATH is not enough: a logged-out Claude CLI
+        # would let setup succeed and then fail every speech. Probe once per
+        # debate (not once per agent). Prebuilt agents are test/injection
+        # boundaries and deliberately bypass the external CLI requirement.
+        needs_provider = any(not getattr(agent, "is_human", False) for agent in config.agents)
+        if self.use_provider_agent and prebuilt_agents is None and needs_provider:
+            provider_probe = create_provider(self.provider_type, **(config.provider_config or {}))
+            try:
+                if not provider_probe.is_available():
+                    raise RuntimeError(
+                        f"provider_type={self.provider_type!r} is not ready. "
+                        "Install the Claude Code CLI and log in, then run "
+                        "`claude --version` and `claude auth status`."
+                    )
+            finally:
+                cleanup = getattr(provider_probe, "cleanup", None)
+                if callable(cleanup):
+                    cleanup()
+
         # Create LLM client for flow control (Moderator early-stop judgment +
         # Judge conclusion). Two sources, in priority order:
         #   1. config.flow_control  (explicit per-debate settings, e.g. from GUI)
@@ -228,10 +320,10 @@ class DebateOrchestrator:
         # Without either, the client stays None and Moderator/Judge fall back
         # to built-in heuristics.
         provider_map = {
-            AIProvider.OPENROUTER: UtilsAIProvider.OPENROUTER,
-            AIProvider.ANTHROPIC: UtilsAIProvider.ANTHROPIC,
-            AIProvider.OPENAI: UtilsAIProvider.OPENAI,
-            AIProvider.MINIMAX: UtilsAIProvider.MINIMAX,
+            "openrouter": UtilsAIProvider.OPENROUTER,
+            "anthropic": UtilsAIProvider.ANTHROPIC,
+            "openai": UtilsAIProvider.OPENAI,
+            "minimax": UtilsAIProvider.MINIMAX,
         }
 
         flow = config.flow_control
@@ -271,7 +363,7 @@ class DebateOrchestrator:
                 # DebateConfig fields.
                 api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
                 self.llm_client = create_llm_client(
-                    provider=provider_map[config.ai_provider],
+                    provider=provider_map[config.ai_provider.value],
                     api_key=api_key,
                     model=config.model,
                 )
@@ -282,15 +374,15 @@ class DebateOrchestrator:
                         f"Initialized {config.ai_provider.value} client (model: {config.model})"
                     )
 
-        except Exception as e:
+        except Exception:
             # If using ProviderAgent and LLM init fails, give warning but continue
             if self.use_provider_agent:
                 print_warning(
-                    f"Flow-control LLM disabled ({e}); using heuristic termination "
-                    "and template conclusion"
+                    "Flow-control LLM disabled; using heuristic termination and "
+                    "template conclusion (exception details omitted)"
                 )
             else:
-                print_error(f"Failed to initialize LLM client: {e}")
+                print_error("Failed to initialize LLM client; exception details omitted")
                 raise
 
         # Create memory client (before agents, so agents can use it)
@@ -326,6 +418,7 @@ class DebateOrchestrator:
                 # Create different agent types based on configuration
                 is_human = getattr(agent_config, "is_human", False)
 
+                agent: Union[BaseAgent, HumanAgent]
                 if is_human:
                     # Create human agent (no LLM client needed)
                     agent = HumanAgent(
@@ -343,6 +436,9 @@ class DebateOrchestrator:
                         provider_type=self.provider_type,
                         provider_config=config.provider_config or {},
                     )
+                    # ProviderAgent checks whether a failed CLI call was
+                    # interrupted or stopped; bind that check to this run.
+                    agent.message_gateway = self.message_gateway
                 else:
                     # Create AI agent (using LLM API)
                     agent = DebateAgent(
@@ -378,6 +474,7 @@ class DebateOrchestrator:
             self.llm_client,
             feishu_chat_id=self.feishu_chat_id,
             feishu_bot_manager=self.feishu_bot_manager,
+            message_gateway=self.message_gateway,
         )
         workflow.add_node("moderator", moderator)
 
@@ -416,7 +513,14 @@ class DebateOrchestrator:
                 agent, self.memory_client, self.message_gateway, citation_checker
             )
             node_name = f"agent_{agent_name}"
-            workflow.add_node(node_name, node_func)
+            destinations = tuple(
+                ["moderator", "judge_node"] + [f"agent_{name}" for name in self.agents]
+            )
+            workflow.add_node(
+                node_name,
+                RunnableLambda(node_func),
+                destinations=destinations,
+            )
             print_info(f"Added node: {node_name}")
 
         # Set entry point
@@ -426,9 +530,9 @@ class DebateOrchestrator:
         try:
             self.graph = workflow.compile(checkpointer=self.checkpointer)
             print_info("Workflow graph built")
-        except ValueError as e:
+        except ValueError:
             # Print all nodes in graph to help debug
-            print_warning(f"Graph validation failed: {e}")
+            print_warning("Graph validation failed; exception details omitted")
             print_info("Nodes in graph:")
             # Try to get node list
             try:
@@ -452,10 +556,8 @@ class DebateOrchestrator:
             if provider is not None and hasattr(provider, "cleanup"):
                 try:
                     provider.cleanup()
-                except Exception as e:
-                    print_warning(
-                        f"Failed to clean up provider for {getattr(agent, 'name', agent)}: {e}"
-                    )
+                except Exception:
+                    print_warning("Failed to clean up provider; exception details omitted")
 
     def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
         """Run debate
@@ -471,6 +573,8 @@ class DebateOrchestrator:
 
         if not self.graph:
             raise RuntimeError("Please call setup() first to set up debate")
+        if self.config is None:
+            raise RuntimeError("Debate configuration is missing; call setup(config) first")
 
         # Create initial state
         initial_state = create_initial_state(
@@ -483,7 +587,7 @@ class DebateOrchestrator:
         initial_state["config"]["termination"] = self.config.termination.model_dump()
 
         print()
-        print_stage_header("init", f"Topic: {self.config.topic}")
+        print_stage_header("init", "Starting debate")
 
         # Start memory investigation
         if self.memory_client and self.memory_client.enabled:
@@ -497,23 +601,36 @@ class DebateOrchestrator:
             return {"success": False, "error": "Stop requested via message gateway"}
 
         # Run workflow
+        if not _try_acquire_debate_slot():
+            self.stop_all_providers()
+            return {
+                "success": False,
+                "error": f"At most {MAX_CONCURRENT_DEBATES} debates may run concurrently in this process",
+                "export_path": None,
+            }
         export_path: Optional[str] = None
         try:
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
+            self._debate_active = True
             final_state = self.graph.invoke(initial_state, config=self.thread_config())
+            self._debate_active = False
 
             # Print summary
             print_debate_summary(final_state)
 
             # Export to JSON
             try:
-                from agents_debate.utils.export import DebateExporter
+                from agents_debate.utils.export import DebateExporter, debate_state_is_aborted
 
-                export_path = DebateExporter.export_to_json(final_state)
-                print_info(f"Debate result exported to: {export_path}")
-            except Exception as export_err:
-                print_warning(f"Failed to export debate result: {export_err}")
+                partial_run = debate_state_is_aborted(final_state)
+                export_path = DebateExporter.export_to_json(final_state, aborted=partial_run)
+                if partial_run:
+                    print_info(f"Partial debate exported to: {export_path}")
+                else:
+                    print_info(f"Debate result exported to: {export_path}")
+            except Exception:
+                print_warning("Failed to export debate result; exception details omitted")
 
             return {
                 "success": True,
@@ -523,11 +640,8 @@ class DebateOrchestrator:
                 "export_path": export_path,
             }
 
-        except Exception as e:
-            print_error(f"Debate run failed: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            print_error("Debate run failed; exception details omitted")
 
             # The graph crashed mid-run, but the checkpointer holds every
             # speech delivered so far. Export that partial transcript
@@ -541,15 +655,21 @@ class DebateOrchestrator:
 
                     export_path = DebateExporter.export_to_json(partial_state, aborted=True)
                     print_info(f"Partial debate exported to: {export_path}")
-            except Exception as export_err:
-                print_warning(f"Failed to export partial debate: {export_err}")
+            except Exception:
+                print_warning("Failed to export partial debate; exception details omitted")
 
-            return {"success": False, "error": str(e), "export_path": export_path}
+            self._debate_active = False
+            return {
+                "success": False,
+                "error": "Debate run failed; exception details omitted",
+                "export_path": export_path,
+            }
 
         finally:
             # Both success and crash paths must release provider subprocesses
             # and scratch dirs; nothing else owns them.
             self.stop_all_providers()
+            _release_debate_slot()
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""
@@ -558,7 +678,8 @@ class DebateOrchestrator:
         # Find last judge message
         for msg in reversed(messages):
             if msg.get("agent_name") == "Judge":
-                return msg.get("content", "")
+                content = msg.get("content", "")
+                return content if isinstance(content, str) else str(content)
 
         return "(Failed to generate conclusion)"
 
@@ -575,9 +696,8 @@ class DebateOrchestrator:
                 "is_active": agent_state["is_active"],
             }
 
-        # Consensus honesty (plan M5.3): report the overlap only when the
-        # transcript actually measures one, so the GUI can label the rest
-        # "no measured consensus" instead of a fabricated 0%.
+        # Keep transcript-derived round overlap separate from the flow-control
+        # score; the GUI labels the former as overlap, not agreement.
         consensus = measured_consensus(state)
 
         return {
@@ -594,7 +714,7 @@ class DebateOrchestrator:
             "consensus_measured": consensus is not None,
             "agent_stats": agent_stats,
             "start_time": state.get("start_time"),
-            "end_time": datetime.utcnow().isoformat(),
+            "end_time": datetime.now(timezone.utc).isoformat(),
         }
 
 

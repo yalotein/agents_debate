@@ -3,6 +3,8 @@
 For beautifying debate process output.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional
 
 from rich import box
@@ -21,6 +23,23 @@ from agents_debate.core.state import (
 )
 
 console = Console()
+_SUPPRESS_DEBATE_CONTENT = ContextVar("suppress_debate_content_output", default=False)
+
+
+@contextmanager
+def suppress_debate_content_output():
+    """Hide private transcript/conclusion text from service stdout.
+
+    GUI sessions render this content in the authenticated browser. Keeping it
+    out of shared server logs prevents one user's topic or transcript from
+    being exposed to service operators or other log readers. CLI hosts retain
+    the existing console output by default.
+    """
+    token = _SUPPRESS_DEBATE_CONTENT.set(True)
+    try:
+        yield
+    finally:
+        _SUPPRESS_DEBATE_CONTENT.reset(token)
 
 
 def print_stage_header(stage: str, title: Optional[str] = None):
@@ -48,6 +67,8 @@ def print_stage_header(stage: str, title: Optional[str] = None):
 
 def print_debate_message(message: DebateMessage, state: Optional[DebateState] = None):
     """Print single debate message"""
+    if _SUPPRESS_DEBATE_CONTENT.get():
+        return
     # Get agent information
     agent_name = message["agent_name"]
     stance = message.get("agent_stance")
@@ -101,6 +122,8 @@ def print_debate_message(message: DebateMessage, state: Optional[DebateState] = 
 
 def print_debate_summary(state: DebateState):
     """Print debate summary"""
+    if _SUPPRESS_DEBATE_CONTENT.get():
+        return
 
     console.print(Rule("📊 Debate Summary", style="bright_blue"))
 
@@ -131,7 +154,9 @@ def print_debate_summary(state: DebateState):
         reason = term_status["reason"] or "Unknown reason"
         console.print(f"\n[yellow]⚠️ Debate terminated: {reason}[/yellow]")
     else:
-        console.print(f"\n[dim]Consensus level: {term_status['consensus_level']:.1%}[/dim]")
+        console.print(
+            f"\n[dim]Flow-control consensus score: {term_status['consensus_level']:.1%}[/dim]"
+        )
         console.print(f"[dim]Convergence score: {term_status['convergence_score']:.1%}[/dim]")
 
     console.print()
@@ -144,11 +169,12 @@ def print_conclusion(conclusion: str, consensus_level: Optional[float] = None):
     level was measured for this debate, and the header must say so instead
     of printing a fabricated percentage (plan M5.3).
     """
+    if _SUPPRESS_DEBATE_CONTENT.get():
+        return
     if consensus_level is None:
-        title = "⚪ Consensus: no measured consensus"
+        title = "⚪ Round vocabulary overlap: not measured"
     else:
-        emoji = "✅" if consensus_level > 0.7 else "⚪" if consensus_level > 0.4 else "❌"
-        title = f"{emoji} Consensus (round vocabulary overlap): {consensus_level:.1%}"
+        title = f"Round vocabulary overlap (not agreement): {consensus_level:.1%}"
 
     console.print(Rule("🏁 Debate Conclusion", style="bright_green"))
 

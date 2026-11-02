@@ -69,7 +69,7 @@
 
 #### 任务清单
 1. **环境配置验证**
-   - [x] 检查 `agents_memory` 项目状态（独立 repo 位于 `/home/xiaozhou/Projects/agents_memory`）
+   - [x] 检查 `agents_memory` 项目状态（独立仓库；使用者本地路径不在文档中固定）
    - [x] 验证环境变量配置要求（`AGENTS_MEMORY_DSN` 环境变量总开关；API_KEY 仅 MCP 路径需要）
    - [x] 测试数据库连接（DSN 连通 + fail-fast 探活）
 

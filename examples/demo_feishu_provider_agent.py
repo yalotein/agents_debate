@@ -8,26 +8,40 @@ for content generation with full tool access.
 This is the CORRECT way to run debates - all debating agents use Claude Code CLI.
 """
 
+import argparse
 import os
 import sys
 import threading
 import time
 from dotenv import load_dotenv
 
-load_dotenv()
 
-# Add project to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
-from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
-
-
-def main():
+def main(argv=None):
     """Main entry point"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        help="authorize live model calls and Feishu group activity",
+    )
+    if not parser.parse_args(argv).confirm_live:
+        print("No debate started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+
+    load_dotenv()
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+    from agents_debate.core.config import (
+        AgentConfig,
+        AIProvider,
+        DebateConfig,
+        TerminationConfig,
+    )
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
+    from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
+
     print("=" * 70)
     print("Feishu Debate with ProviderAgent (Claude Code CLI)")
     print("=" * 70)
@@ -44,20 +58,12 @@ def main():
     print(f"💬 Chat ID: {chat_id}")
 
     # Bot name mapping
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
-    stance_mapping = {
-        "Bot_1": "support",
-        "Bot_2": "oppose",
-        "Bot_3": "neutral"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
+    stance_mapping = {"Bot_1": "support", "Bot_2": "oppose", "Bot_3": "neutral"}
     persona_mapping = {
         "Bot_1": "AI支持者 - 相信AI会超越人类智能",
         "Bot_2": "AI怀疑者 - 认为AI有根本性限制",
-        "Bot_3": "中立观察者 - 权衡双方论点"
+        "Bot_3": "中立观察者 - 权衡双方论点",
     }
 
     print(f"\n🤖 Bots: {list(bot_name_mapping.values())}")
@@ -92,9 +98,9 @@ def main():
                 "Read",
                 "Bash",
                 "mcp__firecrawl-mcp__*",
-                "mcp__web-search-prime__*"
+                "mcp__web-search-prime__*",
             ],
-            "permission_mode": "bypassPermissions"  # Bypass permission checks for debate
+            "permission_mode": "bypassPermissions",  # Bypass permission checks for debate
         }
 
         agent = create_feishu_provider_agent(
@@ -105,7 +111,7 @@ def main():
             role=persona,
             provider_type="claude_code",  # Using Claude Code CLI
             provider_config=provider_config,  # Pass provider config
-            post_speech_delay=3.0
+            post_speech_delay=3.0,
         )
         agents.append(agent)
         role_name = bot_name_mapping.get(bot_name, bot_name)
@@ -113,9 +119,7 @@ def main():
 
     # Create long poll client
     print("\n📡 Starting long poll client...")
-    longpoll_client = MultiFeishuLongPollClient.from_env(
-        bot_name_mapping=bot_name_mapping
-    )
+    longpoll_client = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
 
     if not longpoll_client.clients:
         print("⚠️  No long poll clients available (webhook mode only)")
@@ -126,7 +130,7 @@ def main():
         poll_thread = threading.Thread(
             target=longpoll_client.start_polling_all,
             args=(chat_id, 3),  # 3 second polling interval
-            daemon=True
+            daemon=True,
         )
         poll_thread.start()
         print("✅ Long poll thread started")
@@ -137,12 +141,7 @@ def main():
     # Create debate configuration
     print("\n⚙️  Configuring debate...")
     agent_configs = [
-        AgentConfig(
-            name=agent.name,
-            stance=agent.stance,
-            role=agent.role
-        )
-        for agent in agents
+        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role) for agent in agents
     ]
 
     config = DebateConfig(
@@ -150,7 +149,7 @@ def main():
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=5),
         shuffle_speakers=True,
-        ai_provider=AIProvider.MINIMAX  # Only for controller nodes (Moderator/Judge)
+        ai_provider=AIProvider.MINIMAX,  # Only for controller nodes (Moderator/Judge)
     )
 
     # Create orchestrator
@@ -158,7 +157,7 @@ def main():
         feishu_chat_id=chat_id,
         feishu_bot_manager=bot_manager,
         bot_name_mapping=bot_name_mapping,
-        post_speech_delay=3.0
+        post_speech_delay=3.0,
     )
 
     # Setup with prebuilt agents
@@ -185,10 +184,10 @@ def main():
         print("DEBATE FINISHED")
         print("=" * 70)
         print(f"Success: {result.get('success')}")
-        if result.get('export_path'):
+        if result.get("export_path"):
             print(f"Export: {result.get('export_path')}")
 
-        return 0 if result.get('success') else 1
+        return 0 if result.get("success") else 1
 
     except KeyboardInterrupt:
         print("\n\n⏹️  Debate stopped by user")
@@ -196,6 +195,7 @@ def main():
     except Exception as e:
         print(f"\n❌ Debate failed: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
 

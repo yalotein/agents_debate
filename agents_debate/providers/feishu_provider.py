@@ -4,11 +4,48 @@ Integrates with Feishu (Lark) platform for multi-agent bot functionality.
 """
 
 import json
+import base64
+import hashlib
+import hmac
 import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
     from agents_debate.agents.feishu_agent import FeishuAgent
+
+from agents_debate.providers.feishu_message_content import parse_post_content
+
+
+def _response_json_object(response: Any) -> Dict[str, Any]:
+    """Decode a Feishu response and reject non-object JSON payloads."""
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError("Feishu API returned a non-object JSON response")
+    return data
+
+
+_FEISHU_MESSAGE_SAFE_BYTES = 28_000
+
+
+def _split_text_by_utf8_bytes(text: str, max_bytes: int = _FEISHU_MESSAGE_SAFE_BYTES) -> List[str]:
+    """Split plain text on Unicode code-point boundaries under the API size limit."""
+    if not text:
+        return [""]
+    chunks: List[str] = []
+    chunk: List[str] = []
+    chunk_bytes = 0
+    for character in text:
+        character_bytes = len(character.encode("utf-8"))
+        if chunk and chunk_bytes + character_bytes > max_bytes:
+            chunks.append("".join(chunk))
+            chunk = []
+            chunk_bytes = 0
+        chunk.append(character)
+        chunk_bytes += character_bytes
+    if chunk:
+        chunks.append("".join(chunk))
+    return chunks
+
 
 try:
     import requests
@@ -72,16 +109,44 @@ class FeishuBotProvider:
         response = requests.post(url, json=payload, timeout=(5, 30))
         response.raise_for_status()
 
-        data = response.json()
+        data = _response_json_object(response)
 
         if data.get("code") != 0:
             raise Exception(f"Failed to get access token: {data.get('msg')}")
 
-        self.access_token = data.get("tenant_access_token")
+        access_token = data.get("tenant_access_token")
+        if not isinstance(access_token, str) or not access_token:
+            raise ValueError("Feishu API response did not include a tenant access token")
+        self.access_token = access_token
         # Cache token with some buffer time (expires_in - 60 seconds)
-        self.token_expires_at = current_time + data.get("expires_in", 7200) - 60
+        expires_in = data.get("expires_in", 7200)
+        if not isinstance(expires_in, (int, float)):
+            expires_in = 7200
+        self.token_expires_at = current_time + expires_in - 60
 
-        return self.access_token
+        return access_token
+
+    def get_bot_display_name(self) -> Optional[str]:
+        """Return the Feishu app's configured bot name, when available.
+
+        Debate roles and @mention routing must follow the actual app bound to
+        each credential pair. Environment variable order alone is not a safe
+        source of the display name.
+        """
+        response = requests.get(
+            f"{self.base_url}/bot/v3/info",
+            headers={"Authorization": f"Bearer {self._get_access_token()}"},
+            timeout=(5, 15),
+        )
+        response.raise_for_status()
+        data = _response_json_object(response)
+        if data.get("code") != 0:
+            raise RuntimeError(f"Feishu bot identity lookup failed (code {data.get('code')})")
+        bot = data.get("bot")
+        if not isinstance(bot, dict):
+            return None
+        name = bot.get("app_name") or bot.get("name")
+        return name.strip() if isinstance(name, str) and name.strip() else None
 
     def send_message(
         self, chat_id: str, content: str, msg_type: str = "text", max_retries: int = 3
@@ -97,48 +162,62 @@ class FeishuBotProvider:
         Returns:
             Response data
         """
-        for attempt in range(max_retries):
+        if max_retries < 1:
+            raise ValueError("max_retries must be at least 1")
+
+        if msg_type == "text":
+            message_contents = [
+                {"content": {"text": chunk}} for chunk in _split_text_by_utf8_bytes(content)
+            ]
+        elif msg_type == "interactive":
             try:
-                token = self._get_access_token()
+                card = json.loads(content)
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise ValueError("interactive message content must be valid card JSON") from exc
+            if not isinstance(card, dict):
+                raise ValueError("interactive message card must be a JSON object")
+            compact_card = json.dumps(card, ensure_ascii=False, separators=(",", ":"))
+            if len(compact_card.encode("utf-8")) > _FEISHU_MESSAGE_SAFE_BYTES:
+                raise ValueError("interactive message card exceeds the safe Feishu message size")
+            # The legacy /message/v4/send endpoint requires the `card` field.
+            message_contents = [{"card": card}]
+        else:
+            message_contents = [{"content": {"text": content}}]
 
-                url = f"{self.base_url}/message/v4/send"
-                headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        result: Dict[str, Any] = {}
+        for message_content in message_contents:
+            for attempt in range(max_retries):
+                try:
+                    token = self._get_access_token()
+                    url = f"{self.base_url}/message/v4/send"
+                    headers = {
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    }
+                    payload: Dict[str, Any] = {
+                        "msg_type": msg_type,
+                        "chat_id": chat_id,
+                        **message_content,
+                    }
+                    response = requests.post(url, headers=headers, json=payload, timeout=10)
+                    data = _response_json_object(response)
+                    if data.get("code") == 99991663:
+                        self.access_token = None
+                        self.token_expires_at = 0
+                    response.raise_for_status()
+                    if data.get("code") != 0:
+                        raise RuntimeError("Feishu rejected the message")
+                    result = data
+                    break
+                except Exception:
+                    if attempt < max_retries - 1:
+                        print(f"Feishu send failed; retrying (attempt {attempt + 1})")
+                        time.sleep(2**attempt)
+                    else:
+                        print("Feishu send failed after retries")
+                        raise RuntimeError("Feishu send failed after retries") from None
 
-                # Build message based on type
-                if msg_type == "text":
-                    msg_content = {"text": content}
-                else:
-                    # Default to text for now
-                    msg_content = {"text": content}
-
-                payload = {"msg_type": msg_type, "chat_id": chat_id, "content": msg_content}
-
-                response = requests.post(url, headers=headers, json=payload, timeout=10)
-                response.raise_for_status()
-
-                data = response.json()
-
-                if data.get("code") != 0:
-                    raise Exception(f"Failed to send message: {data.get('msg')}")
-
-                return data
-
-            except Exception as e:
-                # RequestException (network) and API error codes (HTTP 200
-                # with code != 0) are both transient Feishu behavior: retry
-                # both with backoff instead of letting the latter escape.
-                if attempt < max_retries - 1:
-                    wait_time = 2**attempt
-                    print(
-                        f"Send message failed (attempt {attempt + 1}), retrying in {wait_time}s... Error: {e}"
-                    )
-                    time.sleep(wait_time)
-                else:
-                    print(f"Send message failed after {max_retries} attempts: {e}")
-                    raise
-
-        # Should not reach here
-        raise Exception("Failed to send message after retries")
+        return result
 
     def receive_message(self, event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Receive and parse message from Feishu webhook
@@ -177,8 +256,8 @@ class FeishuBotProvider:
                 # Parse mentions from text content
                 # Feishu @ mentions format: @user_name or AT user_id in content
                 mentions = self._parse_at_mentions(content_data, message)
-            except json.JSONDecodeError as e:
-                print(f"Failed to parse content JSON: {e}, content: {content_str[:200]}")
+            except json.JSONDecodeError:
+                print("Failed to parse Feishu text message JSON")
                 content = content_str
 
         elif msg_type == "interactive":
@@ -199,9 +278,16 @@ class FeishuBotProvider:
                                 "user_name": elem.get("text", "").replace("@", ""),
                             }
                         )
-            except json.JSONDecodeError as e:
-                print(f"Failed to parse interactive content JSON: {e}")
+            except json.JSONDecodeError:
+                print("Failed to parse Feishu interactive message JSON")
                 content = content_str
+
+        elif msg_type == "post":
+            content_str = message.get("content", "{}")
+            content, post_mentions = parse_post_content(content_str, message.get("mentions", []))
+            mentions = self._parse_at_mentions({}, message)
+            if not mentions:
+                mentions = post_mentions
 
         return {
             "message_id": message.get("message_id"),
@@ -322,25 +408,38 @@ class FeishuBotProvider:
         mentions = parsed.get("mentions", [])
         return [m.get("user_name", "") for m in mentions if m.get("user_name")]
 
-    def verify_event(self, event: Dict[str, Any], signature: str, timestamp: str) -> bool:
-        """Verify webhook event signature
+    def verify_event_signature(
+        self, raw_body: bytes, signature: str, timestamp: str, nonce: str
+    ) -> bool:
+        """Verify Feishu's SHA-256 signature over the original request body."""
+        if not self.encrypt_key or not all((signature, timestamp, nonce)):
+            return False
+        signed = (timestamp + nonce + self.encrypt_key).encode("utf-8") + raw_body
+        expected = hashlib.sha256(signed).hexdigest()
+        return hmac.compare_digest(expected, signature)
 
-        Args:
-            event: Event data
-            signature: X-Lark-Request-Nonce header
-            timestamp: X-Lark-Request-Timestamp header
-
-        Returns:
-            True if signature is valid
-        """
+    def decrypt_event(self, ciphertext: str) -> Dict[str, Any]:
+        """Decrypt and parse an encrypted Feishu event envelope."""
         if not self.encrypt_key:
-            # No encryption key configured, skip verification
-            return True
+            raise ValueError("Feishu event encryption key is not configured")
+        try:
+            encrypted = base64.b64decode(ciphertext, validate=True)
+            if len(encrypted) < 32 or (len(encrypted) - 16) % 16:
+                raise ValueError("invalid encrypted event length")
+            from cryptography.hazmat.primitives import padding
+            from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-        # Build signature string
-        # In production, implement proper signature verification
-        # For now, return True (trust all events)
-        return True
+            key = hashlib.sha256(self.encrypt_key.encode("utf-8")).digest()
+            decryptor = Cipher(algorithms.AES(key), modes.CBC(encrypted[:16])).decryptor()
+            padded = decryptor.update(encrypted[16:]) + decryptor.finalize()
+            unpadder = padding.PKCS7(algorithms.AES.block_size).unpadder()
+            plaintext = unpadder.update(padded) + unpadder.finalize()
+            result = json.loads(plaintext)
+        except Exception as exc:
+            raise ValueError("invalid encrypted Feishu event") from exc
+        if not isinstance(result, dict):
+            raise ValueError("decrypted Feishu event must be a JSON object")
+        return result
 
     def create_agent_bot(self, agent_name: str, chat_id: str) -> "FeishuAgent":
         """Create a Feishu bot agent for debate

@@ -9,7 +9,6 @@
 - C5: 容错机制
 """
 
-import asyncio
 import sys
 import os
 
@@ -41,7 +40,7 @@ def test_prompt_style():
             if term.lower() in prompt.lower():
                 print(f"  ❌ 包含辩论术语: {term}")
                 return False
-        print(f"  ✅ 不包含辩论术语")
+        print("  ✅ 不包含辩论术语")
 
     print("\n✅ C1 通过")
     return True
@@ -56,10 +55,7 @@ def test_at_mentions():
     print("=" * 60)
 
     # Create mock provider
-    provider = FeishuBotProvider(
-        app_id="test_app",
-        app_secret="test_secret"
-    )
+    provider = FeishuBotProvider(app_id="test_app", app_secret="test_secret")
 
     # Mock event with @mention
     mock_event = {
@@ -71,14 +67,9 @@ def test_at_mentions():
                 "content": '{"text": "@Alice 请说说你的看法"}',
                 "parent_id": None,
             },
-            "sender": {
-                "sender_id": "user_123",
-                "sender_type": "user"
-            },
-            "chat": {
-                "chat_id": "chat_123"
-            }
-        }
+            "sender": {"sender_id": "user_123", "sender_type": "user"},
+            "chat": {"chat_id": "chat_123"},
+        },
     }
 
     # Parse message
@@ -89,8 +80,8 @@ def test_at_mentions():
         print(f"  解析的 @艾特: {result.get('mentions')}")
 
         # Check if @Alice was parsed
-        mentions = result.get('mentions', [])
-        if any(m.get('user_name') == 'Alice' for m in mentions):
+        mentions = result.get("mentions", [])
+        if any(m.get("user_name") == "Alice" for m in mentions):
             print("  ✅ @Alice 被正确解析")
             return True
         else:
@@ -111,10 +102,7 @@ def test_reply_context():
     print("C3: 测试回复上下文解析")
     print("=" * 60)
 
-    provider = FeishuBotProvider(
-        app_id="test_app",
-        app_secret="test_secret"
-    )
+    provider = FeishuBotProvider(app_id="test_app", app_secret="test_secret")
 
     # Mock reply event
     mock_event = {
@@ -126,21 +114,16 @@ def test_reply_context():
                 "content": '{"text": "我同意这个观点"}',
                 "parent_id": "original_msg_id",
             },
-            "sender": {
-                "sender_id": "user_123",
-                "sender_type": "user"
-            },
-            "chat": {
-                "chat_id": "chat_123"
-            }
-        }
+            "sender": {"sender_id": "user_123", "sender_type": "user"},
+            "chat": {"chat_id": "chat_123"},
+        },
     }
 
     result = provider.receive_message(mock_event)
 
     if result:
-        reply_to = result.get('reply_to')
-        parent_id = result.get('parent_id')
+        reply_to = result.get("reply_to")
+        parent_id = result.get("parent_id")
 
         print(f"  parent_id: {parent_id}")
         print(f"  reply_to: {reply_to}")
@@ -178,7 +161,7 @@ def test_message_gateway():
         print(f"  中断来源: {interrupt.get('source')}")
         print(f"  当前发言人: {gateway.current_speaker}")
 
-        if interrupt.get('source') == 'at_trigger':
+        if interrupt.get("source") == "at_trigger":
             print("  ✅ 中断来源正确记录")
             return True
         else:
@@ -232,7 +215,7 @@ def test_retry_mechanism():
 
     # Check if send_message has max_retries parameter
     sig = inspect.signature(provider.send_message)
-    if 'max_retries' in sig.parameters:
+    if "max_retries" in sig.parameters:
         print("  ✅ send_message 支持 max_retries 参数")
         return True
     else:

@@ -11,6 +11,7 @@ CLI, no API key and no network. Two defects these tests pin:
 
 import contextlib
 import io
+import json
 from collections import Counter
 
 import pytest
@@ -74,7 +75,15 @@ class RepetitiveAgent:
         return ("we agree on the budget and the timeline", [])
 
 
-def run_debate(agent_count: int, max_rounds: int, *, early_stop=False, agent_cls=VariedAgent):
+def run_debate(
+    agent_count: int,
+    max_rounds: int,
+    *,
+    early_stop=False,
+    shuffle_speakers=False,
+    shuffle_seed=None,
+    agent_cls=VariedAgent,
+):
     """Drive the real graph with fakes; return (result, agent names)."""
     reset_message_gateway()
     names = [f"A{i}" for i in range(agent_count)]
@@ -82,6 +91,8 @@ def run_debate(agent_count: int, max_rounds: int, *, early_stop=False, agent_cls
         topic="test topic",
         agents=[AgentConfig(name=n, role="participant") for n in names],
         termination=TerminationConfig(max_rounds=max_rounds, enable_early_termination=early_stop),
+        shuffle_speakers=shuffle_speakers,
+        shuffle_seed=shuffle_seed,
     )
     orchestrator = DebateOrchestrator(use_provider_agent=True)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -126,6 +137,19 @@ class TestRoundAccounting:
         per_agent = Counter(m["agent_name"] for m in spoken)
         assert set(per_agent.values()) == {max_rounds}
 
+    def test_fixed_order_is_preserved_in_each_round(self):
+        result, names = run_debate(4, 3, shuffle_speakers=False)
+
+        assert result["success"], result.get("error")
+        spoken = speeches(result, names)
+        assert len(spoken) == len(names) * 3
+        for round_number in (1, 2, 3):
+            assert [
+                message["agent_name"]
+                for message in spoken
+                if message["round_number"] == round_number
+            ] == names
+
     def test_human_interrupts_do_not_advance_the_round(self):
         """A Human message must not count toward "everyone has spoken"."""
         state = {
@@ -143,6 +167,45 @@ class TestRoundAccounting:
             {"agent_name": "B", "role": "agent", "round_number": 1, "content": "y"}
         )
         assert ModeratorNode._round_complete(state) is True
+
+    def test_configured_shuffle_changes_round_order_and_keeps_speaker_accounting(self):
+        result, names = run_debate(
+            4,
+            2,
+            shuffle_speakers=True,
+            shuffle_seed=0,
+        )
+
+        assert result["success"], result.get("error")
+        spoken = speeches(result, names)
+        round_orders = [
+            [message["agent_name"] for message in spoken if message["round_number"] == round_number]
+            for round_number in (1, 2)
+        ]
+        assert round_orders[0] == ["A3", "A0", "A2", "A1"]
+        assert round_orders[1] == ["A0", "A2", "A1", "A3"]
+        assert all(sorted(order) == sorted(names) for order in round_orders)
+        assert [record["round"] for record in result["state"]["shuffle_history"]] == [1, 2]
+        assert [record["order"] for record in result["state"]["shuffle_history"]] == round_orders
+
+    def test_unseeded_shuffle_records_the_actual_order_for_every_round(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+        result, names = run_debate(4, 3, shuffle_speakers=True)
+
+        assert result["success"], result.get("error")
+        spoken = speeches(result, names)
+        round_orders = [
+            [message["agent_name"] for message in spoken if message["round_number"] == round_number]
+            for round_number in (1, 2, 3)
+        ]
+        history = result["state"]["shuffle_history"]
+        assert [record["round"] for record in history] == [1, 2, 3]
+        assert [record["order"] for record in history] == round_orders
+        assert all(len(order) == len(names) and set(order) == set(names) for order in round_orders)
+        assert len(spoken) == len(names) * 3
+        with open(result["export_path"], encoding="utf-8") as archive_file:
+            archive = json.load(archive_file)
+        assert archive["shuffle_history"] == history
 
 
 class TestStageLadder:

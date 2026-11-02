@@ -1,0 +1,2 @@
+# Release source archives contain installable package sources, not test suites.
+prune tests

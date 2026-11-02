@@ -7,43 +7,76 @@ Supports:
 """
 
 import os
-import sys
+import argparse
 import yaml
 import random
 from pathlib import Path
 from dotenv import load_dotenv
 from typing import List, Dict, Any, Optional
 
-sys.path.insert(0, '.')
-load_dotenv()
-
 from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.agents.feishu_agent import FeishuDebateAgent
+from agents_debate.utils.llm import AIProvider as LLMProvider
 from agents_debate.utils.llm import create_llm_client
-
 
 # Preset agent personas for random generation
 AGENT_PERSONAS = {
     "support": [
-        {"name": "Tech Optimist", "role": "You are a technology optimist who believes technological progress will drive human civilization development"},
-        {"name": "Futurist", "role": "You are a futurist focused on predicting and analyzing technology trends"},
-        {"name": "Innovation Expert", "role": "You are an innovation expert concerned with the positive impact of technological breakthroughs"},
-        {"name": "Digital Transformation Advisor", "role": "You are a digital transformation advisor helping enterprises and governments embrace new technologies"},
+        {
+            "name": "Tech Optimist",
+            "role": "You are a technology optimist who believes technological progress will drive human civilization development",
+        },
+        {
+            "name": "Futurist",
+            "role": "You are a futurist focused on predicting and analyzing technology trends",
+        },
+        {
+            "name": "Innovation Expert",
+            "role": "You are an innovation expert concerned with the positive impact of technological breakthroughs",
+        },
+        {
+            "name": "Digital Transformation Advisor",
+            "role": "You are a digital transformation advisor helping enterprises and governments embrace new technologies",
+        },
     ],
     "oppose": [
-        {"name": "Ethics Scholar", "role": "You are an AI ethics researcher concerned with potential risks and moral issues of technological development"},
-        {"name": "Sociologist", "role": "You are a sociologist concerned with the impact of technology on social structure and interpersonal relationships"},
-        {"name": "Conservative Expert", "role": "You are a conservative expert advocating caution with new technologies"},
-        {"name": "Risk Analyst", "role": "You are a risk analyst focused on assessing potential risks brought by new technologies"},
+        {
+            "name": "Ethics Scholar",
+            "role": "You are an AI ethics researcher concerned with potential risks and moral issues of technological development",
+        },
+        {
+            "name": "Sociologist",
+            "role": "You are a sociologist concerned with the impact of technology on social structure and interpersonal relationships",
+        },
+        {
+            "name": "Conservative Expert",
+            "role": "You are a conservative expert advocating caution with new technologies",
+        },
+        {
+            "name": "Risk Analyst",
+            "role": "You are a risk analyst focused on assessing potential risks brought by new technologies",
+        },
     ],
     "neutral": [
-        {"name": "Economist", "role": "You are an economist analyzing issues from an economic perspective"},
-        {"name": "Data Scientist", "role": "You are a data scientist focused on data-driven objective analysis"},
-        {"name": "Policy Researcher", "role": "You are a policy researcher analyzing issues from policy and regulatory perspectives"},
-        {"name": "Neutral Observer", "role": "You are a neutral observer dedicated to comprehensive analysis of all aspects of issues"},
-    ]
+        {
+            "name": "Economist",
+            "role": "You are an economist analyzing issues from an economic perspective",
+        },
+        {
+            "name": "Data Scientist",
+            "role": "You are a data scientist focused on data-driven objective analysis",
+        },
+        {
+            "name": "Policy Researcher",
+            "role": "You are a policy researcher analyzing issues from policy and regulatory perspectives",
+        },
+        {
+            "name": "Neutral Observer",
+            "role": "You are a neutral observer dedicated to comprehensive analysis of all aspects of issues",
+        },
+    ],
 }
 
 
@@ -62,7 +95,7 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
             "config/debate_config.yaml",
             "config/debate_config.yml",
             "debate_config.yaml",
-            ".debate_config.yaml"
+            ".debate_config.yaml",
         ]
         for path in default_paths:
             if Path(path).exists():
@@ -70,7 +103,7 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
                 break
 
     if config_path and Path(config_path).exists():
-        with open(config_path, 'r', encoding='utf-8') as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             config = yaml.safe_load(f)
         print(f"✅ Loaded config from: {config_path}")
         return config
@@ -107,18 +140,13 @@ def generate_random_agents(num_agents: int, topic: str = None) -> List[AgentConf
         persona_pool = AGENT_PERSONAS[stance]
         selected = random.choice(persona_pool)
 
-        agents.append(AgentConfig(
-            name=selected["name"],
-            stance=stance,
-            role=selected["role"]
-        ))
+        agents.append(AgentConfig(name=selected["name"], stance=stance, role=selected["role"]))
 
     return agents
 
 
 def create_debate_config(
-    config_dict: Dict[str, Any],
-    env_overrides: bool = True
+    config_dict: Dict[str, Any], env_overrides: bool = True
 ) -> tuple[DebateConfig, str]:
     """Create DebateConfig from dict and environment variables
 
@@ -167,18 +195,24 @@ def create_debate_config(
     term_dict = config_dict.get("termination", {})
     termination = TerminationConfig(
         max_rounds=term_dict.get("max_rounds", 3),
-        enable_early_termination=term_dict.get("enable_early_termination", True)
+        enable_early_termination=term_dict.get("enable_early_termination", True),
     )
 
     # AI Provider
     provider_name = os.getenv("AI_PROVIDER", config_dict.get("ai_provider", "minimax"))
+    provider_name = str(provider_name).strip().lower()
     provider_map = {
         "openrouter": AIProvider.OPENROUTER,
         "anthropic": AIProvider.ANTHROPIC,
         "openai": AIProvider.OPENAI,
-        "minimax": AIProvider.MINIMAX
+        "minimax": AIProvider.MINIMAX,
     }
-    ai_provider = provider_map.get(provider_name, AIProvider.MINIMAX)
+    if provider_name not in provider_map:
+        raise ValueError(
+            f"Unsupported AI_PROVIDER {provider_name!r}; expected one of "
+            f"{', '.join(provider_map)}"
+        )
+    ai_provider = provider_map[provider_name]
 
     # Other settings
     debate_config = DebateConfig(
@@ -187,10 +221,15 @@ def create_debate_config(
         agents=agents,
         termination=termination,
         shuffle_speakers=config_dict.get("shuffle_speakers", True),
-        ai_provider=ai_provider
+        ai_provider=ai_provider,
     )
 
     return debate_config, chat_id
+
+
+def create_agent_llm_client(debate_config: DebateConfig):
+    """Create the legacy participant client from the resolved debate provider."""
+    return create_llm_client(provider=LLMProvider(debate_config.ai_provider.value))
 
 
 def run_feishu_debate(config_path: Optional[str] = None):
@@ -214,16 +253,15 @@ def run_feishu_debate(config_path: Optional[str] = None):
     bot_ids = list(bots.keys())
 
     if not bots:
-        raise ValueError("No Feishu bots configured. Please set FEISHU_APP_ID_* and FEISHU_APP_SECRET_*")
+        raise ValueError(
+            "No Feishu bots configured. Please set FEISHU_APP_ID_* and FEISHU_APP_SECRET_*"
+        )
 
     print(f"🤖 Available Feishu bots: {len(bots)}")
 
-    # Create LLM client
-    provider_name = os.getenv("AI_PROVIDER", "minimax")
-    if provider_name == "minimax":
-        llm_client = create_llm_client(provider=AIProvider.MINIMAX)
-    else:
-        llm_client = None
+    # Use the provider resolved from AI_PROVIDER/YAML so participant and
+    # moderator/judge clients cannot silently disagree.
+    llm_client = create_agent_llm_client(debate_config)
 
     # Create agents
     # If config has predefined agents, use those
@@ -247,7 +285,7 @@ def run_feishu_debate(config_path: Optional[str] = None):
             chat_id=chat_id,
             llm_client=llm_client,
             stance=agent_config.stance,
-            role=agent_config.role
+            role=agent_config.role,
         )
         agents.append(agent)
         print(f"  ✅ {agent_config.name} ({agent_config.stance}) -> {bot_id}")
@@ -255,77 +293,74 @@ def run_feishu_debate(config_path: Optional[str] = None):
     print()
 
     # Update config with actual agents
-    debate_config.agents = [
-        AgentConfig(name=a.name, stance=a.stance, role=a.role)
-        for a in agents
-    ]
+    debate_config.agents = [AgentConfig(name=a.name, stance=a.stance, role=a.role) for a in agents]
 
     # Create orchestrator
-    orchestrator = DebateOrchestrator(
-        feishu_chat_id=chat_id,
-        feishu_bot_manager=bot_manager
-    )
+    orchestrator = DebateOrchestrator(feishu_chat_id=chat_id, feishu_bot_manager=bot_manager)
 
     prebuilt_agents = {agent.name: agent for agent in agents}
     orchestrator.setup(debate_config, prebuilt_agents=prebuilt_agents)
 
     # Run debate
-    print(f"🚀 Starting debate...\n")
+    print("🚀 Starting debate...\n")
     result = orchestrator.run_debate()
 
     print(f"\n{'='*60}")
-    print(f"📊 Debate Complete")
+    print("📊 Debate Complete")
     print(f"{'='*60}\n")
 
     return result
 
 
-def main():
+def main(argv=None):
     """Main entry point"""
-    import argparse
-
     parser = argparse.ArgumentParser(description="Run Feishu debate with flexible configuration")
+    parser.add_argument("mode", nargs="?", choices=("debate", "webhook"), default="debate")
     parser.add_argument(
-        "--config", "-c",
+        "--config",
+        "-c",
         type=str,
         default=None,
-        help="Path to YAML config file (default: config/debate_config.yaml)"
+        help="Path to YAML config file (default: config/debate_config.yaml)",
     )
     parser.add_argument(
-        "--random", "-r",
-        action="store_true",
-        help="Use random agent generation (overrides config)"
+        "--random", "-r", action="store_true", help="Use random agent generation (overrides config)"
     )
-    parser.add_argument(
-        "--topic", "-t",
-        type=str,
-        default=None,
-        help="Override debate topic"
-    )
+    parser.add_argument("--topic", "-t", type=str, default=None, help="Override debate topic")
+    parser.add_argument("--confirm-live", action="store_true")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
+        print("No Feishu activity started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+
+    load_dotenv()
+
+    if args.mode == "webhook":
+        from agents_debate.server.webhook_server import run_server
+
+        run_server()
+        return 0
 
     # Handle overrides
     if args.topic:
         os.environ["DEBATE_TOPIC"] = args.topic
 
-    if args.random:
-        # Force random generation
-        config = {"agents": {"use_random": True, "count": 3}}
-        # Create a temporary config path to trigger random mode
-        result = run_feishu_debate(config_path=None)
-        # We need to modify the function to accept direct config dict
-        # For now, this is a placeholder
-    else:
-        result = run_feishu_debate(config_path=args.config)
+    try:
+        if args.random:
+            # Force random generation
+            # Create a temporary config path to trigger random mode
+            result = run_feishu_debate(config_path=None)
+            # We need to modify the function to accept direct config dict
+            # For now, this is a placeholder
+        else:
+            result = run_feishu_debate(config_path=args.config)
+    except (FileNotFoundError, ValueError, yaml.YAMLError) as exc:
+        print(f"Invalid Feishu debate configuration: {exc}")
+        return 2
 
     return result
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "webhook":
-        from agents_debate.server.webhook_server import run_server
-        print("Starting webhook server only...")
-        run_server()
-    else:
-        main()
+    raise SystemExit(main())

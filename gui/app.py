@@ -13,20 +13,33 @@ soon as the script finishes rendering, which is why auto-refresh never fired).
 import os
 import sys
 import json
+import hmac
 import threading
-from typing import Dict, Any, List, Optional
+import time
+import uuid
+from typing import Dict, Any, List, Literal, Optional, cast
 from datetime import datetime
 
 # Add parent directory to path to import agents_debate
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import streamlit as st
-from streamlit.components.v1 import html as _components_html
 
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
+from agents_debate.core.config import (
+    MAX_INTERRUPT_CHARS,
+    MAX_TOPIC_CHARS,
+    AgentConfig,
+    DebateConfig,
+    TerminationConfig,
+)
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
-from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
+from agents_debate.core.message_gateway import MessageGateway
+from gui.interventions import submit_gui_intervention
+from gui.auth_identity import (
+    bind_authenticated_memory_scope,
+    memory_user_id_from_headers,
+)
 
 # Page configuration
 st.set_page_config(
@@ -52,7 +65,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-_components_html(
+st.html(
     """
     <script>
       const doc = window.parent.document;
@@ -77,7 +90,8 @@ _components_html(
       }, true);
     </script>
     """,
-    height=0,
+    width=1,
+    unsafe_allow_javascript=True,
 )
 
 
@@ -86,12 +100,15 @@ LANGUAGES = {
     "中文": {
         "app_title": "Agent Debate - 多智能体辩论平台",
         "home_welcome": "欢迎使用",
-        "home_tagline": "让多个 AI 智能体在你的议题上正面交锋——开题、交锋、共识，全程可干预。",
+        "home_tagline": "让多个 AI 智能体围绕你的议题开题、交锋、形成结论——全程可干预。",
         "nav_configure": "开一场辩论",
         "nav_live": "辩论实况",
         "nav_result": "辩论结果",
         "nav_feishu": "飞书接入",
-        "home_go": "前往 →",
+        "home_go_configure": "开始配置 →",
+        "home_go_live": "查看实况 →",
+        "home_go_result": "查看结果 →",
+        "home_go_feishu": "查看飞书接入 →",
         "home_card_setup": "输入辩题、挑选智能体、设置轮数",
         "home_card_live_running": "辩论进行中，点击围观或插话",
         "home_card_live_idle": "当前没有进行中的辩论",
@@ -99,7 +116,10 @@ LANGUAGES = {
         "home_card_feishu": "把辩论搬进飞书群，@机器人即插话",
         "home_recent": "最近的辩论",
         "home_msgs": "条发言",
-        "home_consensus": "共识",
+        "home_consensus": "轮间词汇重合",
+        "round_overlap_label": "轮间词汇重合度",
+        "round_overlap_help": "相邻完整轮次间辩手用词的 Jaccard 重合度，反映词汇重复/话题重叠，不代表观点一致或达成共识。",
+        "round_overlap_unmeasured_help": "本场没有可测量的轮间词汇重合度（至少需要两个都有辩手发言的完整轮次）。",
         "feishu_title": "飞书群辩论接入",
         "feishu_subtitle": "让辩论智能体以多个飞书机器人的身份在群里开辩，群成员 @机器人 即可插话打断。",
         "feishu_status_header": "当前环境状态",
@@ -112,7 +132,7 @@ LANGUAGES = {
         "feishu_ready_yes": "✓ 就绪",
         "feishu_ready_no": "未就绪",
         "feishu_steps_header": "五步接入",
-        "feishu_steps_body": """1. **创建应用** — 到 [open.feishu.cn](https://open.feishu.cn/) 创建**自建应用**。每个辩论机器人需要一个独立应用（建议 2-4 个：正方 / 反方 / 中立 / 主持人）。
+        "feishu_steps_body": """1. **创建应用** — 到 [open.feishu.cn](https://open.feishu.cn/) 创建**自建应用**。每个辩论机器人需要一个独立应用（建议 2-4 个：正方 / 反方 / 中立 / 研究员）。
 2. **开通权限** — 在应用的「权限管理」中开通 `im:message`（接收群消息）与 `im:message:send_as_bot`（以机器人身份发送）。若用长轮询模式还需 `im:message:group_msg`。
 3. **发布应用** — 创建应用版本并发布，管理员审核通过后机器人才能进群。
 4. **填写配置** — 把每个应用的 `App ID` / `App Secret` 写入项目根目录的 `.env`（`FEISHU_APP_ID_1` / `FEISHU_APP_SECRET_1`、`FEISHU_APP_ID_2` …），并填入 `FEISHU_GROUP_CHAT_ID`（群的 chat_id，可用 `examples/get_chat_id.py` 获取）。改完重启本应用。
@@ -129,8 +149,14 @@ LANGUAGES = {
         "config_section": "⚙️ 辩论配置",
         "topic_label": "辩题",
         "topic_help": "输入要辩论的话题",
+        "topic_too_long": "辩题不能超过 {max_chars} 个字符",
+        "duplicate_agent_names": "智能体名称必须唯一（不区分大小写）",
         "max_rounds_label": "最大轮数",
         "max_rounds_help": "辩论的最大轮数（1-20）",
+        "shuffle_speakers_label": "每轮随机发言顺序",
+        "shuffle_speakers_help": "随机调整每轮智能体发言顺序，减少顺序偏差",
+        "early_termination_label": "允许提前终止",
+        "early_termination_help": "达到轮间词汇重合阈值，或流控模型判断适合结束时，提前终止辩论。词汇重合不等于观点一致。",
         "agent_mode_label": "智能体设置",
         "agent_mode_default": "默认（3 个：支持 / 反对 / 中立）",
         "agent_mode_custom": "自定义",
@@ -151,7 +177,6 @@ LANGUAGES = {
         "stopping": "正在停止…",
         "paused_hint": "辩论已暂停：当前 agent 完成本次发言后，下一位将不再开始，直到你点「继续」。",
         "stopping_hint": "正在停止：已终止当前 agent 的发言，稍候状态会变为已完成。",
-        "spectator_hint": "👀 仅围观：这场辩论由另一个浏览器会话控制，你只能查看进展，不能停止、暂停或插话。",
         "speaking_ellipsis": "正在思考…",
         "interrupt_switch": "⛔ {cut} 的发言被打断，{next} 正在回应你的消息…",
         "interrupt_next": "⛔ 已打断，{next} 正在回应你的消息…",
@@ -163,10 +188,10 @@ LANGUAGES = {
         "cli_unavailable": "Claude CLI 不可用，请确认服务器已安装并登录 claude",
         "cli_available": "✓ Claude CLI 可用，可以开始辩论",
         "timing_estimate": "⏱️ 时间预估：每次发言约 1–5 分钟，整场辩论通常需要 15–60 分钟。",
-        "consensus_unmeasured_help": "本场辩论没有可测量的共识度（词汇重合度需要至少两个完整轮次）。",
+        "memory_semantic_scope_warning": "已配置 agents_memory。网页端将按受信任登录代理提供的用户身份隔离记忆，并关闭目前仅支持 tenant 范围的语义索引。必须配置可信身份请求头和服务端身份密钥；身份缺失时不会启动带记忆的辩论。",
         "persona_hint": "角色描述将作为 persona 通过 system prompt 提供给 CLI Agent",
         "flow_llm_section": "流控 LLM（提前终止判断 + 最终总结）",
-        "flow_llm_hint": "辩论 Agent 由 Claude Code CLI 驱动，不使用此配置。此处的 LLM 用于判断辩论是否已达成共识可提前结束，以及生成最终结论。不配置则使用内置规则与模板总结。",
+        "flow_llm_hint": "辩论 Agent 由 Claude Code CLI 驱动，不使用此配置。此处的 LLM 用于评估讨论是否适合提前结束，以及生成最终结论；其终止判断与界面显示的轮间词汇重合度是不同指标。不配置则使用内置规则与模板总结。",
         "flow_llm_provider": "供应商",
         "flow_llm_model": "模型",
         "flow_llm_key": "API Key",
@@ -176,6 +201,15 @@ LANGUAGES = {
         "live_title": "实况",
         "status_label": "状态",
         "current_round_label": "当前轮数",
+        "current_stage_label": "当前阶段",
+        "message_stage_round": "阶段：{stage} · 第 {round} 轮",
+        "stage_init": "初始化",
+        "stage_opening": "开篇陈述",
+        "stage_rebuttal": "反驳",
+        "stage_counter": "回应",
+        "stage_additional": "补充论证",
+        "stage_closing": "总结陈词",
+        "stage_concluded": "已结束",
         "messages_label": "辩论消息",
         "no_messages_running": "🔄 辩论进行中，等待第一个发言……",
         "no_messages": "💭 暂无消息。回到「配置」页开始一场辩论。",
@@ -183,6 +217,7 @@ LANGUAGES = {
         "intervention_inactive": "💬 人为干预：辩论未在运行。开始一场辩论后即可在此插话或打断。",
         "intervention_input": "输入 @Agent名 或直接输入消息打断辩论：",
         "intervention_send": "发送",
+        "intervention_rejected": "消息过长或辩论已停止，未发送。",
         "intervention_tip": "以 @Agent名 开头可指定某个 Agent 回应，否则广播给所有 Agent。",
         "agent_not_found": "未找到 Agent '{name}'。可用：{available}",
         "sent_toast": "✅ 已发送！{target}",
@@ -190,12 +225,24 @@ LANGUAGES = {
         "to_agent": "→ @{name}",
         "result_title": "结果",
         "no_history": "还没有已完成的辩论。开始一场辩论后，结果会显示在这里。",
+        "archive_select_hint": "上方有已保存的辩论记录。请展开“历史辩论”，选择一场并点击“查看”恢复结果。",
         "archive_label": "历史辩论",
         "archive_pick": "选择一场历史辩论",
         "archive_load": "查看",
         "archive_empty": "outputs/ 目录下暂无历史辩论记录。",
+        "archive_skipped": "有 {n} 条归档无法读取（格式损坏或不受支持）；其他归档仍可查看。",
         "transcript_label": "📝 完整记录",
+        "result_sources_label": "📚 引用来源",
+        "result_sources_empty": "本场辩论没有提取到引用来源。",
+        "source_url_responded": "URL 响应正常（非事实核验）",
+        "source_format_only": "仅格式检查（未访问）",
+        "source_malformed": "格式无效",
+        "source_panel_header": "📚 来源（{count}）— 🟢 URL 响应正常（非事实核验）：{verified_count} · 🟡 仅格式检查（未访问）· 🔴 格式无效",
         "success_banner": "✅ 辩论已完成",
+        "archive_completed_status": "已完成",
+        "archive_aborted_status": "已中止（部分记录）",
+        "archive_error_status": "运行失败（部分记录）",
+        "archive_unknown_status": "状态未知",
         "failed_banner": "❌ 辩论失败",
         "summary_label": "📊 总结",
         "conclusion_label": "🎯 结论",
@@ -203,19 +250,26 @@ LANGUAGES = {
         "memory_recall_active": "记忆回溯已启用 — 调查编号 {inv}；下方为注入给智能体的记忆上下文。",
         "export_button": "💾 导出 JSON",
         "export_ok": "已导出到 {path}",
-        "debate_error": "辩论出错：{error}",
+        "archive_save_failed": "辩论已完成，但结果归档失败。请检查磁盘空间和 outputs 目录权限，修复后可在结果页重试导出。",
+        "debate_setup_failed": "无法启动辩论。请检查配置、CLI 登录状态和流控模型配置后重试。",
+        "debate_error": "辩论失败，敏感异常详情已省略。请检查配置、供应商状态后重试。",
+        "archive_load_failed": "无法读取这条归档；它可能已损坏或格式不受支持。",
+        "archive_export_failed": "无法导出辩论归档。请检查磁盘空间和 outputs 目录权限。",
         "backend_running": "后台辩论进行中，已自动跳到实况页……",
-        "stale_session": "当前会话没有正在进行的辩论。",
+        "runtime_unavailable": "此辩论不属于当前浏览器会话，无法查看或控制。请返回主页或配置页面。",
     },
     "English": {
         "app_title": "Agent Debate - Multi-Agent Debate Platform",
         "home_welcome": "Welcome to",
-        "home_tagline": "Watch multiple AI agents clash over your topic — argue, rebut, and converge, with human interrupts all the way.",
+        "home_tagline": "Watch multiple AI agents argue and rebut over your topic, with human interrupts all the way.",
         "nav_configure": "New debate",
         "nav_live": "Live",
         "nav_result": "Results",
         "nav_feishu": "Feishu",
-        "home_go": "Open →",
+        "home_go_configure": "Configure debate →",
+        "home_go_live": "Open live debate →",
+        "home_go_result": "View results →",
+        "home_go_feishu": "Set up Feishu →",
         "home_card_setup": "Pick a topic, agents, and rounds",
         "home_card_live_running": "Debate in progress — watch or jump in",
         "home_card_live_idle": "No debate running right now",
@@ -223,7 +277,10 @@ LANGUAGES = {
         "home_card_feishu": "Run debates in a Feishu group; @bot to intervene",
         "home_recent": "Recent debates",
         "home_msgs": "msgs",
-        "home_consensus": "consensus",
+        "home_consensus": "round overlap",
+        "round_overlap_label": "Round vocabulary overlap",
+        "round_overlap_help": "Jaccard overlap of debater vocabulary across adjacent complete rounds. It reflects repeated wording/topic overlap, not agreement or consensus.",
+        "round_overlap_unmeasured_help": "No round-vocabulary overlap could be measured (at least two complete rounds with debater speech are required).",
         "feishu_title": "Feishu Group Integration",
         "feishu_subtitle": "Debate agents run as multiple Feishu bots in a group chat; members @ a bot to make that agent respond.",
         "feishu_status_header": "Current environment",
@@ -236,7 +293,7 @@ LANGUAGES = {
         "feishu_ready_yes": "✓ Ready",
         "feishu_ready_no": "Not ready",
         "feishu_steps_header": "Five-step setup",
-        "feishu_steps_body": """1. **Create apps** — On [open.feishu.cn](https://open.feishu.cn/) create **custom apps**. Each debate bot needs its own app (2-4 recommended: pro / con / neutral / moderator).
+        "feishu_steps_body": """1. **Create apps** — On [open.feishu.cn](https://open.feishu.cn/) create **custom apps**. Each debate bot needs its own app (2-4 recommended: pro / con / neutral / researcher).
 2. **Grant scopes** — In each app's Permissions page enable `im:message` (receive group messages) and `im:message:send_as_bot` (send as bot). Long-polling mode also needs `im:message:group_msg`.
 3. **Publish** — Create a version and publish; the bot can join groups after admin approval.
 4. **Fill config** — Put each app's `App ID` / `App Secret` into `.env` (`FEISHU_APP_ID_1` / `FEISHU_APP_SECRET_1`, `FEISHU_APP_ID_2` ...), plus `FEISHU_GROUP_CHAT_ID` (get it via `examples/get_chat_id.py`). Restart this app afterwards.
@@ -253,8 +310,14 @@ LANGUAGES = {
         "config_section": "⚙️ Debate Configuration",
         "topic_label": "Topic",
         "topic_help": "Enter the debate topic",
+        "topic_too_long": "Topic must be no longer than {max_chars} characters",
+        "duplicate_agent_names": "Agent names must be unique (case-insensitive)",
         "max_rounds_label": "Max Rounds",
         "max_rounds_help": "Maximum number of debate rounds (1-20)",
+        "shuffle_speakers_label": "Shuffle speaker order each round",
+        "shuffle_speakers_help": "Randomize the speaker order each round to reduce order bias",
+        "early_termination_label": "Allow early termination",
+        "early_termination_help": "End early when the round-overlap threshold is reached or the flow-control model judges discussion should stop. Vocabulary overlap is not agreement.",
         "agent_mode_label": "Agent Setup",
         "agent_mode_default": "Default (3 agents: Support / Oppose / Neutral)",
         "agent_mode_custom": "Custom",
@@ -275,7 +338,6 @@ LANGUAGES = {
         "stopping": "Stopping…",
         "paused_hint": "Debate paused: the current agent finishes this speech, then no one starts again until you click Resume.",
         "stopping_hint": "Stopping: the in-flight speech has been aborted; status will flip to Finished shortly.",
-        "spectator_hint": "👀 Spectator view: another browser session controls this debate — you can watch, but not stop, pause, or interrupt it.",
         "speaking_ellipsis": "is thinking…",
         "interrupt_switch": "⛔ {cut}'s speech was interrupted; {next} is responding to your message...",
         "interrupt_next": "⛔ Interrupted; {next} is responding to your message...",
@@ -287,10 +349,10 @@ LANGUAGES = {
         "cli_unavailable": "Claude CLI is not available. Make sure it is installed and logged in on the server.",
         "cli_available": "✓ Claude CLI is available — ready to debate",
         "timing_estimate": "⏱️ Timing: each speech takes roughly 1-5 minutes; a full debate typically runs 15-60 minutes.",
-        "consensus_unmeasured_help": "No consensus level was measurable for this debate (round overlap needs at least two full rounds).",
+        "memory_semantic_scope_warning": "agents_memory is configured. The web app scopes memory by the authenticated identity supplied by a trusted login proxy and disables the current tenant-only semantic index. Configure the trusted identity header and server-side identity secret; debates that request memory will not start if identity is missing.",
         "persona_hint": "Role descriptions are passed to the CLI agent as its persona via system prompt",
         "flow_llm_section": "Flow-control LLM (early-stop judgment + final summary)",
-        "flow_llm_hint": "Debate agents run on the Claude Code CLI and never use this. This LLM judges whether the debate has converged (early stop) and writes the final conclusion. Without it, built-in heuristics and a template conclusion are used.",
+        "flow_llm_hint": "Debate agents run on the Claude Code CLI and never use this. This LLM assesses whether discussion should stop early and writes the final conclusion; its termination judgment is separate from the displayed round-vocabulary-overlap metric. Without it, built-in heuristics and a template conclusion are used.",
         "flow_llm_provider": "Provider",
         "flow_llm_model": "Model",
         "flow_llm_key": "API Key",
@@ -300,6 +362,15 @@ LANGUAGES = {
         "live_title": "Live",
         "status_label": "Status",
         "current_round_label": "Current Round",
+        "current_stage_label": "Current Stage",
+        "message_stage_round": "{stage} · Round {round}",
+        "stage_init": "Initializing",
+        "stage_opening": "Opening",
+        "stage_rebuttal": "Rebuttal",
+        "stage_counter": "Counterargument",
+        "stage_additional": "Additional arguments",
+        "stage_closing": "Closing",
+        "stage_concluded": "Concluded",
         "messages_label": "Debate Messages",
         "no_messages_running": "🔄 Debate in progress, waiting for the first speech...",
         "no_messages": "💭 No messages yet. Start a debate from the Configure page.",
@@ -307,6 +378,7 @@ LANGUAGES = {
         "intervention_inactive": "💬 Human intervention: no debate is running. Start one to chat in or interrupt.",
         "intervention_input": "Type @AgentName or a message to interrupt the debate:",
         "intervention_send": "Send",
+        "intervention_rejected": "Message is too long or the debate has stopped; it was not sent.",
         "intervention_tip": "Start with @AgentName to target one agent, or send a broadcast to all.",
         "agent_not_found": "Agent '{name}' not found. Available: {available}",
         "sent_toast": "✅ Sent! {target}",
@@ -314,12 +386,24 @@ LANGUAGES = {
         "to_agent": "→ @{name}",
         "result_title": "Result",
         "no_history": "No finished debate yet. Start one from the Configure page.",
+        "archive_select_hint": "A saved debate is available above. Expand Past debates, select it, and choose Load to restore its result.",
         "archive_label": "Past debates",
         "archive_pick": "Pick a past debate",
         "archive_load": "Load",
         "archive_empty": "No archived debates in outputs/ yet.",
+        "archive_skipped": "Skipped {n} unreadable or unsupported archive(s); other archives remain available.",
         "transcript_label": "📝 Full transcript",
+        "result_sources_label": "📚 Cited sources",
+        "result_sources_empty": "No cited sources were extracted for this debate.",
+        "source_url_responded": "URL responded (not fact-checked)",
+        "source_format_only": "Format checked only (not fetched)",
+        "source_malformed": "Malformed locator",
+        "source_panel_header": "📚 Sources ({count}) — 🟢 URL responded (not fact-checked): {verified_count} · 🟡 format checked only (not fetched) · 🔴 malformed locator",
         "success_banner": "✅ Debate finished",
+        "archive_completed_status": "Completed",
+        "archive_aborted_status": "Aborted (partial record)",
+        "archive_error_status": "Failed (partial record)",
+        "archive_unknown_status": "Unknown status",
         "failed_banner": "❌ Debate failed",
         "summary_label": "📊 Summary",
         "conclusion_label": "🎯 Conclusion",
@@ -327,13 +411,19 @@ LANGUAGES = {
         "memory_recall_active": "Memory recall active — investigation {inv}; the memory-backed context injected into agents is shown below.",
         "export_button": "💾 Export JSON",
         "export_ok": "Exported to {path}",
-        "debate_error": "Debate error: {error}",
+        "archive_save_failed": "Debate finished, but its archive could not be saved. Check disk space and outputs-directory permissions, then retry export from Results.",
+        "debate_setup_failed": "Unable to start the debate. Check configuration, CLI login status, and flow-control model settings, then retry.",
+        "debate_error": "Debate failed; sensitive exception details were omitted. Check configuration and provider status, then retry.",
+        "archive_load_failed": "This archive could not be loaded; it may be corrupt or use an unsupported format.",
+        "archive_export_failed": "Could not export the debate archive. Check disk space and outputs-directory permissions.",
         "backend_running": "Debate running in background — jumping to Live page...",
-        "stale_session": "No debate is running in this session.",
+        "runtime_unavailable": "This debate is not available to the current browser session. Return to Home or Configure to continue.",
     },
 }
 
 # Default agent presets (used in default mode)
+AgentStance = Literal["support", "oppose", "neutral"]
+
 DEFAULT_AGENTS = {
     "中文": [
         {"name": "Agent_1", "stance": "support", "role": "倾向支持：从认可的视角分享观点和依据"},
@@ -379,11 +469,11 @@ def get_text(lang_code: str, key: str) -> str:
 
 
 def _current_session_id() -> Optional[str]:
-    """Stable id of this browser session.
+    """Current Streamlit server session id.
 
-    Survives a same-tab refresh (Streamlit session resumption passes the old
-    session id on reconnect); differs between browsers, devices, and tabs.
-    Returns None outside a script run (tests, bare import).
+    A full browser refresh may create a new Streamlit session id. It is useful
+    for distinguishing concurrently connected sessions, but is not a durable
+    browser identity. Returns None outside a script run (tests, bare import).
     """
     try:
         from streamlit.runtime.scriptrunner_utils.script_run_context import (
@@ -403,9 +493,30 @@ def _browser_locale() -> Optional[str]:
     derivable there too.
     """
     try:
-        return st.context.locale
+        locale = st.context.locale
+        return locale if isinstance(locale, str) else None
     except Exception:
         return None
+
+
+def _gui_archive_dir():
+    """Return the archive directory for the authenticated GUI principal."""
+    from agents_debate.utils.export import get_outputs_dir
+
+    root = get_outputs_dir()
+    proxy_identity_configured = bool(
+        os.getenv("AGENTS_DEBATE_TRUSTED_USER_HEADER", "").strip()
+        or os.getenv("AGENTS_DEBATE_USER_ID_SECRET", "").strip()
+    )
+    if not proxy_identity_configured:
+        return root
+
+    principal_id = st.session_state.get("authenticated_principal_id")
+    if not principal_id:
+        return None
+    scoped = root / "users" / principal_id
+    scoped.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return scoped
 
 
 def _default_language(locale: Optional[str]) -> str:
@@ -423,23 +534,111 @@ def _default_language(locale: Optional[str]) -> str:
     return "中文"
 
 
-def resolve_session_role(
-    owner_session_id: Optional[str],
-    current_session_id: Optional[str],
-    debate_running: bool,
-) -> str:
-    """Decide control over a running debate: "owner" or "spectator".
+def restored_max_rounds(runtime_store: Dict[str, Any], fallback: int) -> int:
+    """Return the configured round limit retained with a live server run."""
+    value = runtime_store.get("max_rounds", fallback)
+    return value if isinstance(value, int) and value > 0 else fallback
 
-    A recorded owner plus a readable, different session id => spectator
-    (read-only). Everything else — the owner refreshing their tab, no owner
-    recorded, or an unreadable session id — stays owner, so refresh
-    reattachment keeps working even in degraded contexts (fail open).
+
+def restore_completed_runtime_session(session_state, runtime: Dict[str, Any]) -> bool:
+    """Restore a finished server-side run into a fresh Streamlit session."""
+    runner = runtime.get("runner")
+    if runner is None or runner.status not in ("finished", "error"):
+        return False
+
+    session_state.debate_running = False
+    session_state.debate_paused = False
+    session_state.debate_finished = True
+    session_state.debate_result = runner.result
+
+    if runner.status == "finished":
+        result = runner.result or {}
+        final_state = result.get("state") or {}
+        gateway = getattr(runtime.get("orchestrator"), "message_gateway", None)
+        archive_path, archive_error = persist_runtime_archive(runtime, final_state, gateway)
+        if archive_path:
+            session_state.last_export_path = archive_path
+        session_state.archive_save_error = archive_error
+        session_state.max_rounds = restored_max_rounds(runtime, session_state.max_rounds)
+        session_state.debate_messages = (
+            final_state.get("messages", []) or session_state.debate_messages
+        )
+        session_state.current_round = final_state.get("current_round", session_state.current_round)
+        stage = final_state.get("current_stage", session_state.current_stage)
+        session_state.current_stage = getattr(stage, "value", stage)
+
+    return True
+
+
+def persist_runtime_archive(runtime: Dict[str, Any], final_state: Dict[str, Any], gateway=None):
+    """Persist a finished run once, including when a refreshed session restores it."""
+    lock = get_runtime_store()["lock"]
+    with lock:
+        if runtime.get("archive_save_attempted"):
+            return runtime.get("archive_path"), bool(runtime.get("archive_save_error"))
+        runtime["archive_save_attempted"] = True
+        try:
+            from agents_debate.utils.export import DebateExporter, debate_state_is_aborted
+
+            aborted = debate_state_is_aborted(final_state) or bool(gateway and gateway.check_stop())
+            runtime["archive_path"] = DebateExporter.export_to_json(
+                final_state,
+                aborted=aborted,
+                output_dir=runtime.get("archive_output_dir"),
+            )
+            runtime["archive_save_error"] = False
+        except Exception:
+            runtime["archive_save_error"] = True
+        return runtime.get("archive_path"), bool(runtime.get("archive_save_error"))
+
+
+def select_runtime_for_session(
+    runs: Dict[str, Dict[str, Any]],
+    current_session_id: Optional[str],
+    preferred_key: Optional[str] = None,
+    run_id: Optional[str] = None,
+    authenticated_principal_id: Optional[str] = None,
+) -> tuple[Optional[str], Optional[Dict[str, Any]]]:
+    """Select a runtime owned by this session or trusted authenticated user.
+
+    A run id is only a locator. When a runtime has a trusted proxy principal,
+    the current request must have the same principal; otherwise legacy local
+    runs remain bound to their originating Streamlit session.
     """
-    if not debate_running:
-        return "owner"
-    if owner_session_id and current_session_id and owner_session_id != current_session_id:
-        return "spectator"
-    return "owner"
+
+    def owned_by_current_request(runtime: Dict[str, Any]) -> bool:
+        owner_principal = runtime.get("owner_principal_id")
+        if owner_principal:
+            return bool(
+                authenticated_principal_id
+                and hmac.compare_digest(owner_principal, authenticated_principal_id)
+            )
+        return bool(current_session_id and runtime.get("owner_session_id") == current_session_id)
+
+    if run_id:
+        for run_key, runtime in runs.items():
+            if runtime.get("run_id") == run_id and owned_by_current_request(runtime):
+                return run_key, runtime
+    key = preferred_key or current_session_id
+    if key and key in runs:
+        runtime = runs[key]
+        if owned_by_current_request(runtime):
+            return key, runtime
+    return None, None
+
+
+def prune_completed_runtimes(runs: Dict[str, Dict[str, Any]], keep: int = 20) -> None:
+    """Bound retained graph/provider objects while preserving recent refreshes."""
+    completed = sorted(
+        (
+            (key, runtime)
+            for key, runtime in runs.items()
+            if runtime.get("runner") is not None and runtime["runner"].status != "running"
+        ),
+        key=lambda item: item[1].get("started_at", 0),
+    )
+    for key, _runtime in completed[: max(0, len(completed) - keep)]:
+        runs.pop(key, None)
 
 
 def initialize_session_state():
@@ -450,74 +649,89 @@ def initialize_session_state():
         "debate_running": False,
         "debate_paused": False,
         "debate_finished": False,
+        "archive_save_error": False,
         "debate_messages": [],
         "current_round": 0,
+        "current_stage": "init",
         "max_rounds": 5,
         "debate_result": None,
         "debate_runner": None,
         "debate_thread_cfg": None,
         "debate_stopping": False,
         "current_speaker": None,
-        "is_spectator": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
-    st.session_state.gui_session_id = _current_session_id()
+    st.session_state.gui_session_id = (
+        _current_session_id() or st.session_state.get("gui_session_id") or str(uuid.uuid4())
+    )
+    try:
+        request_headers = st.context.headers
+    except Exception:
+        request_headers = {}
+    had_previous_principal = "authenticated_principal_id" in st.session_state
+    previous_principal = st.session_state.get("authenticated_principal_id")
+    authenticated_principal_id = memory_user_id_from_headers(
+        request_headers,
+        header_name=os.getenv("AGENTS_DEBATE_TRUSTED_USER_HEADER", ""),
+        secret=os.getenv("AGENTS_DEBATE_USER_ID_SECRET", ""),
+    )
+    if had_previous_principal and previous_principal != authenticated_principal_id:
+        reset_debate_state()
+        st.session_state._runtime_key = None
+        st.session_state._debate_run_id = None
+    st.session_state.authenticated_principal_id = authenticated_principal_id
 
     # Runtime objects (orchestrator / runner / gateway) live in a SERVER-level
     # store, not session_state: st.session_state dies when the browser tab
     # refreshes, but the debate thread keeps running server-side. Without
     # this, a refresh mid-debate orphaned the runner (panel vanished, stream
     # froze) while the debate burned tokens in the background.
-    store = get_runtime_store()
-    if store.get("orchestrator") is not None:
-        st.session_state.orchestrator = store["orchestrator"]
-        st.session_state.debate_runner = store["runner"]
-        st.session_state.debate_thread_cfg = store["thread_cfg"]
-        runner = store["runner"]
+    runtime_registry = get_runtime_store()
+    try:
+        query_run_id = st.query_params.get("debate")
+    except Exception:
+        query_run_id = None
+    with runtime_registry["lock"]:
+        runtime_key, runtime = select_runtime_for_session(
+            runtime_registry["runs"],
+            st.session_state.gui_session_id,
+            st.session_state.get("_runtime_key"),
+            query_run_id,
+            st.session_state.authenticated_principal_id,
+        )
+    st.session_state._runtime_unavailable = bool(query_run_id and runtime is None)
+    if runtime is not None and runtime_key != st.session_state.gui_session_id:
+        st.session_state._runtime_key = runtime_key
+
+    if runtime is not None and runtime.get("orchestrator") is not None:
+        st.session_state.orchestrator = runtime["orchestrator"]
+        st.session_state.debate_runner = runtime["runner"]
+        st.session_state.debate_thread_cfg = runtime["thread_cfg"]
+        st.session_state._debate_run_id = runtime.get("run_id")
+        st.session_state.message_gateway = runtime["orchestrator"].message_gateway
+        runner = runtime["runner"]
         still_running = runner is not None and runner.status == "running"
         if still_running:
             # A debate is alive server-side: reattach the UI to it. Only the
-            # session that started it keeps control; anyone else spectates
-            # read-only (review M-15: a second browser used to get full
-            # stop/interrupt/pause over someone else's debate).
+            # session that started it keeps control; other sessions spectate.
             st.session_state.debate_running = True
-            st.session_state.is_spectator = (
-                resolve_session_role(
-                    store.get("owner_session_id"),
-                    st.session_state.gui_session_id,
-                    debate_running=True,
-                )
-                == "spectator"
-            )
+            st.session_state.max_rounds = restored_max_rounds(runtime, st.session_state.max_rounds)
         elif runner is not None and runner.status in ("finished", "error"):
-            # Finished while the tab was away: surface the result once.
-            st.session_state.is_spectator = False
+            # Finished while the tab was away: restore the result and its
+            # transcript/round metrics into this fresh browser session.
             if not st.session_state.debate_finished:
-                st.session_state.debate_running = False
-                st.session_state.debate_finished = True
-                st.session_state.debate_result = runner.result
+                restore_completed_runtime_session(st.session_state, runtime)
     else:
         st.session_state.orchestrator = None
-    st.session_state.message_gateway = get_message_gateway()
+        st.session_state.message_gateway = MessageGateway()
 
 
 @st.cache_resource
 def get_runtime_store():
-    """Server-wide debate runtime store.
-
-    Survives browser refreshes and is shared by all tabs of this Streamlit
-    process. Only one debate runs at a time, so a plain dict is enough.
-    owner_session_id records which browser session started the running
-    debate (the only one allowed to control it; see resolve_session_role).
-    """
-    return {
-        "orchestrator": None,
-        "runner": None,
-        "thread_cfg": None,
-        "owner_session_id": None,
-    }
+    """Thread-safe registry of independent server-side debate runtimes."""
+    return {"runs": {}, "lock": threading.RLock()}
 
 
 class DebateRunner:
@@ -544,23 +758,18 @@ def reset_debate_state():
     st.session_state.debate_finished = False
     st.session_state.debate_messages = []
     st.session_state.current_round = 0
+    st.session_state.current_stage = "init"
     st.session_state.debate_result = None
     st.session_state.debate_runner = None
     st.session_state.debate_thread_cfg = None
     st.session_state._finish_rerun_sent = False
     st.session_state.debate_stopping = False
     st.session_state.current_speaker = None
-    st.session_state.is_spectator = False
     st.session_state.orchestrator = None
 
-    # Clear the server-level runtime store (old debate objects are stale).
-    get_runtime_store().update(
-        {"orchestrator": None, "runner": None, "thread_cfg": None, "owner_session_id": None}
-    )
-
-    # Reset message gateway
-    reset_message_gateway()
-    st.session_state.message_gateway = get_message_gateway()
+    # Never clear another browser's live run. A new debate receives its own
+    # gateway and registry entry; completed entries remain reattachable.
+    st.session_state.message_gateway = MessageGateway()
 
 
 # ---------------------------------------------------------------------------
@@ -570,43 +779,83 @@ def reset_debate_state():
 
 def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -> bool:
     """Start debate with given configuration using ProviderAgent (Claude Code CLI)"""
-    # One debate at a time per server: starting here would reset the store
-    # and orphan a debate another session is still running.
-    store = get_runtime_store()
-    runner = store.get("runner")
-    if runner is not None and runner.status == "running":
-        lang = st.session_state.get("language", "中文")
-        role = resolve_session_role(
-            store.get("owner_session_id"), _current_session_id(), debate_running=True
+    try:
+        headers = st.context.headers
+    except Exception:
+        headers = {}
+    proxy_identity_configured = bool(
+        os.getenv("AGENTS_DEBATE_TRUSTED_USER_HEADER", "").strip()
+        or os.getenv("AGENTS_DEBATE_USER_ID_SECRET", "").strip()
+    )
+    if proxy_identity_configured and not st.session_state.get("authenticated_principal_id"):
+        st.error("The trusted login proxy identity is missing or invalid; debate was not started.")
+        return False
+    if not bind_authenticated_memory_scope(
+        config,
+        headers,
+        trusted_header=os.getenv("AGENTS_DEBATE_TRUSTED_USER_HEADER", ""),
+        identity_secret=os.getenv("AGENTS_DEBATE_USER_ID_SECRET", ""),
+        memory_dsn_configured=bool(os.getenv("AGENTS_MEMORY_DSN", "").strip()),
+    ):
+        st.error(
+            "Shared memory requires a trusted authenticated proxy identity. "
+            "Memory was not started; configure the trusted identity header and secret."
         )
-        if role == "spectator":
-            st.error(get_text(lang, "spectator_hint"))
-        else:
-            st.info(get_text(lang, "backend_running"))
         return False
 
+    runtime_registry = get_runtime_store()
+    session_id = st.session_state.gui_session_id
+    with runtime_registry["lock"]:
+        own_runtime = runtime_registry["runs"].get(session_id)
+        if (
+            own_runtime
+            and own_runtime.get("runner") is not None
+            and own_runtime["runner"].status == "running"
+        ):
+            st.info(get_text(st.session_state.get("language", "中文"), "backend_running"))
+            return False
     reset_debate_state()
 
     config.provider_config = provider_config or {}
 
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+    orchestrator = DebateOrchestrator(
+        use_provider_agent=True,
+        provider_type="claude_code",
+        message_gateway=MessageGateway(),
+    )
 
     try:
         orchestrator.setup(config)
         st.session_state.orchestrator = orchestrator
-        get_runtime_store().update(
-            {
+        st.session_state.message_gateway = orchestrator.message_gateway
+        run_id = uuid.uuid4().hex
+        st.session_state._runtime_key = session_id
+        st.session_state._debate_run_id = run_id
+        archive_dir = _gui_archive_dir()
+        with runtime_registry["lock"]:
+            prune_completed_runtimes(runtime_registry["runs"])
+            runtime_registry["runs"][session_id] = {
                 "orchestrator": orchestrator,
                 "runner": None,
                 "thread_cfg": None,
-                "owner_session_id": None,
+                "owner_session_id": session_id,
+                "owner_principal_id": st.session_state.get("authenticated_principal_id"),
+                "archive_output_dir": str(archive_dir) if archive_dir is not None else None,
+                "run_id": run_id,
+                "max_rounds": config.termination.max_rounds,
+                "started_at": time.monotonic(),
             }
-        )
+        try:
+            # Streamlit assigns a new session id after a full reload. The
+            # opaque run id selects this debate without granting control.
+            st.query_params["debate"] = run_id
+        except Exception:
+            pass
         st.session_state.debate_running = True
         st.session_state.max_rounds = config.termination.max_rounds
         return True
-    except Exception as e:
-        st.error(f"Failed to setup debate: {e}")
+    except Exception:
+        st.error(get_text(st.session_state.get("language", "中文"), "debate_setup_failed"))
         return False
 
 
@@ -637,18 +886,20 @@ def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
 
     Returns (status, result, error): status "finished" or "error"; result is
     the debate_result dict for finished, else None; error is None for
-    finished, else the exception text.
+    finished, else a fixed sanitized failure message.
     """
     gateway = getattr(orchestrator, "message_gateway", None)
-    try:
-        stop_requested = bool(gateway.check_stop())
-    except Exception:
-        stop_requested = False
+    stop_requested = False
+    if gateway is not None:
+        try:
+            stop_requested = bool(gateway.check_stop())
+        except Exception:
+            stop_requested = False
 
     if not stop_requested:
-        return "error", None, error
+        return "error", None, "Debate run failed; exception details omitted"
 
-    final_state = {}
+    final_state: Dict[str, Any] = {}
     try:
         snap = orchestrator.graph.get_state(thread_cfg)
         final_state = getattr(snap, "values", None) or {}
@@ -692,14 +943,23 @@ def run_debate_thread(config: DebateConfig):
     thread_cfg = orchestrator.thread_config()
     # Mirror into the server-level store so a browser refresh can reattach.
     # This session owns the debate: others that open mid-debate spectate.
-    get_runtime_store().update(
-        {
+    runtime_key = st.session_state.gui_session_id
+    st.session_state._runtime_key = runtime_key
+    archive_dir = _gui_archive_dir()
+    runtime_registry = get_runtime_store()
+    with runtime_registry["lock"]:
+        prune_completed_runtimes(runtime_registry["runs"])
+        runtime_registry["runs"][runtime_key] = {
             "orchestrator": orchestrator,
             "runner": runner,
             "thread_cfg": thread_cfg,
-            "owner_session_id": _current_session_id(),
+            "owner_session_id": runtime_key,
+            "owner_principal_id": st.session_state.get("authenticated_principal_id"),
+            "archive_output_dir": str(archive_dir) if archive_dir is not None else None,
+            "run_id": st.session_state.get("_debate_run_id"),
+            "max_rounds": st.session_state.max_rounds,
+            "started_at": time.monotonic(),
         }
-    )
 
     def debate_worker():
         try:
@@ -712,7 +972,12 @@ def run_debate_thread(config: DebateConfig):
             )
             initial_state["config"]["termination"] = config.termination.model_dump()
 
-            orchestrator.graph.invoke(initial_state, config=thread_cfg)
+            # The transcript and conclusion are rendered in the browser. Do
+            # not echo private debate text into shared Streamlit service logs.
+            from agents_debate.utils.display import suppress_debate_content_output
+
+            with suppress_debate_content_output():
+                orchestrator.graph.invoke(initial_state, config=thread_cfg)
 
             snap = orchestrator.graph.get_state(thread_cfg)
             final_state = snap.values or {}
@@ -768,6 +1033,8 @@ def sync_debate_messages() -> bool:
             st.session_state.current_round = state.get(
                 "current_round", st.session_state.current_round
             )
+            stage = state.get("current_stage", st.session_state.current_stage)
+            st.session_state.current_stage = getattr(stage, "value", stage)
             # Who is generating right now (set by agent nodes via message_gateway)
             st.session_state.current_speaker = state.get("current_speaker", None)
         except Exception:
@@ -790,33 +1057,43 @@ def sync_debate_messages() -> bool:
             st.session_state.current_round = final_state.get(
                 "current_round", st.session_state.current_round
             )
+            stage = final_state.get("current_stage", st.session_state.current_stage)
+            st.session_state.current_stage = getattr(stage, "value", stage)
             # Persist the finished debate so it survives page refreshes and
             # shows up in the Result page's history list.
-            try:
-                from agents_debate.utils.export import DebateExporter
-
-                path = DebateExporter.export_to_json(final_state)
+            runtime_store = get_runtime_store()
+            runtime_key = getattr(st.session_state, "_runtime_key", None)
+            with runtime_store["lock"]:
+                runtime = runtime_store["runs"].get(runtime_key, {})
+            path, save_error = persist_runtime_archive(
+                runtime, final_state, getattr(st.session_state, "message_gateway", None)
+            )
+            if path:
                 st.session_state.last_export_path = path
-            except Exception:
-                pass
+            st.session_state.archive_save_error = save_error
         else:
             st.session_state.debate_result = {"success": False, "error": runner.error}
 
     return just_finished
 
 
-def source_badge(resource: Dict[str, Any]) -> tuple:
+def source_badge(resource: Dict[str, Any], lang_code: str = "English") -> tuple:
     """(badge, label) for one cited resource.
 
-    Green means an HTTP fetch confirmed the link exists; amber means only
-    the regex shape was checked; red means even the shape is wrong. The
-    distinction keeps the Sources panel honest about what was verified.
+    Green means the URL responded successfully over HTTP (not that its claims
+    are factual); amber means only the locator shape was checked; red means
+    the locator is malformed. An explicitly malformed locator stays red even
+    if a stale or imported archive also marks it verified.
     """
+    if lang_code not in LANGUAGES:
+        lang_code = "English"
+    if resource.get("format_valid") is False:
+        return "🔴", get_text(lang_code, "source_malformed")
     if resource.get("verified"):
-        return "🟢", "existence-verified"
+        return "🟢", get_text(lang_code, "source_url_responded")
     if resource.get("format_valid"):
-        return "🟡", "format-checked only"
-    return "🔴", "malformed"
+        return "🟡", get_text(lang_code, "source_format_only")
+    return "🔴", get_text(lang_code, "source_malformed")
 
 
 def tag_badge(msg: Dict[str, Any]) -> str:
@@ -838,6 +1115,17 @@ def render_message(msg: Dict[str, Any]) -> None:
     content = msg.get("content", "")
     role = msg.get("role", "")
     timestamp = msg.get("timestamp", "")
+    lang = getattr(st, "session_state", {}).get("language", "中文")
+    stage = msg.get("stage")
+    stage = getattr(stage, "value", stage)
+    round_number = msg.get("round_number")
+    stage_caption = ""
+    if stage:
+        stage_text = get_text(lang, f"stage_{stage}")
+        if round_number is not None:
+            stage_caption = get_text(lang, "message_stage_round").format(
+                stage=stage_text, round=round_number
+            )
 
     if timestamp:
         try:
@@ -854,39 +1142,45 @@ def render_message(msg: Dict[str, Any]) -> None:
         target = (msg.get("metadata") or {}).get("target", "all")
         target_tag = "all" if target == "all" else f"@{target}"
         with st.chat_message("user", avatar="🧑"):
-            st.markdown(f"**🧑 你** → {target_tag} `[{time_str}]`")
-            st.markdown(content)
+            st.markdown(f"**🧑 你** → {target_tag} `[{time_str}]`", unsafe_allow_html=False)
+            st.markdown(content, unsafe_allow_html=False)
     elif role == "moderator":
         if agent_name == "Judge":
             with st.chat_message("assistant", avatar="⚖️"):
-                st.markdown(f"**⚖️ Judge** `[{time_str}]`")
-                st.markdown(content)
+                st.markdown(f"**⚖️ Judge** `[{time_str}]`", unsafe_allow_html=False)
+            if stage_caption:
+                st.caption(stage_caption)
+                st.markdown(content, unsafe_allow_html=False)
         else:
             with st.chat_message("assistant", avatar="🎯"):
-                st.markdown(f"**🎯 Moderator** `[{time_str}]`")
-                st.markdown(content)
+                st.markdown(f"**🎯 Moderator** `[{time_str}]`", unsafe_allow_html=False)
+            if stage_caption:
+                st.caption(stage_caption)
+                st.markdown(content, unsafe_allow_html=False)
     elif agent_name == "Human":
         with st.chat_message("user", avatar="🧑"):
-            st.markdown(content)
+            st.markdown(content, unsafe_allow_html=False)
     else:
         stance = msg.get("agent_stance") or ""
         avatar = {"support": "👍", "oppose": "👎", "neutral": "🤔"}.get(stance, "💬")
         stance_tag = f"`{stance}` " if stance else ""
         with st.chat_message("assistant", avatar=avatar):
-            st.markdown(f"**{agent_name}** {stance_tag}`[{time_str}]`")
+            st.markdown(f"**{agent_name}** {stance_tag}`[{time_str}]`", unsafe_allow_html=False)
+            if stage_caption:
+                st.caption(stage_caption)
             badge = tag_badge(msg)
             if badge:
                 st.caption(badge)
-            st.markdown(content)
+            st.markdown(content, unsafe_allow_html=False)
             resources = msg.get("resources", [])
             if resources:
-                verified_count = sum(1 for r in resources if r.get("verified"))
-                with st.expander(
-                    f"📚 Sources ({len(resources)}) — 🟢 existence-verified: {verified_count} ·"
-                    " 🟡 format-checked only · 🔴 malformed"
-                ):
+                verified_count = sum(1 for r in resources if source_badge(r, lang)[0] == "🟢")
+                panel_header = get_text(lang, "source_panel_header").format(
+                    count=len(resources), verified_count=verified_count
+                )
+                with st.expander(panel_header):
                     for res in resources:
-                        badge, label = source_badge(res)
+                        badge, label = source_badge(res, lang)
                         st.caption(f"- {badge} {res.get('title', 'Untitled')} ({label})")
 
 
@@ -897,7 +1191,9 @@ def render_message(msg: Dict[str, Any]) -> None:
 
 def render_agent_config(lang_code: str) -> List[AgentConfig]:
     """Render agent setup section, returns list of AgentConfig"""
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     mode = st.radio(
         t("agent_mode_label"),
@@ -911,7 +1207,13 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
 
     if mode == "default":
         for preset in DEFAULT_AGENTS[lang_code]:
-            agents.append(AgentConfig(**preset))
+            agents.append(
+                AgentConfig(
+                    name=preset["name"],
+                    stance=cast(AgentStance, preset["stance"]),
+                    role=preset["role"],
+                )
+            )
         st.caption(" | ".join(f"{a['name']} ({a['stance']})" for a in DEFAULT_AGENTS[lang_code]))
     else:
         count = st.slider(
@@ -935,22 +1237,28 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
                 for i in range(count)
             ]
 
+        stance_options: List[AgentStance] = ["support", "oppose", "neutral"]
+        stance_labels: Dict[AgentStance, str] = {
+            "support": "👍 support",
+            "oppose": "👎 oppose",
+            "neutral": "🤔 neutral",
+        }
+
         for i in range(count):
             agent_def = st.session_state.custom_agents[i]
             with st.container(border=True):
                 col1, col2 = st.columns([1, 2])
                 with col1:
                     agent_def["name"] = st.text_input(
-                        t("agent_name_label"), value=agent_def["name"], key=f"agent_name_{i}"
+                        t("agent_name_label"),
+                        value=agent_def["name"],
+                        max_chars=80,
+                        key=f"agent_name_{i}",
                     )
                     agent_def["stance"] = st.selectbox(
                         t("agent_stance_label"),
-                        options=["support", "oppose", "neutral"],
-                        format_func={
-                            "support": "👍 support",
-                            "oppose": "👎 oppose",
-                            "neutral": "🤔 neutral",
-                        }.get,
+                        options=stance_options,
+                        format_func=lambda stance: stance_labels[stance],
                         key=f"agent_stance_{i}",
                     )
                 with col2:
@@ -958,6 +1266,7 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
                         t("agent_desc_label"),
                         value=agent_def["role"],
                         height=68,
+                        max_chars=500,
                         key=f"agent_role_{i}",
                     )
             agents.append(
@@ -971,10 +1280,49 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
     return agents
 
 
+def build_debate_config(
+    topic: str,
+    agents: List[AgentConfig],
+    max_rounds: int,
+    shuffle_speakers: bool,
+    enable_early_termination: bool,
+    flow_control=None,
+) -> DebateConfig:
+    """Build the run configuration from the visible setup controls."""
+    return DebateConfig(
+        topic=topic,
+        agents=agents,
+        termination=TerminationConfig(
+            max_rounds=max_rounds,
+            enable_early_termination=enable_early_termination,
+        ),
+        flow_control=flow_control,
+        shuffle_speakers=shuffle_speakers,
+    )
+
+
+def validate_debate_setup(topic: str, agents: List[AgentConfig]) -> Optional[str]:
+    """Return a localized message key if the visible setup cannot be started."""
+    normalized_topic = topic.strip()
+    if not normalized_topic:
+        return "topic_help"
+    if len(normalized_topic) > MAX_TOPIC_CHARS:
+        return "topic_too_long"
+    normalized_names = [
+        (agent.name.strip() or f"Agent_{index}").casefold()
+        for index, agent in enumerate(agents, start=1)
+    ]
+    if len(normalized_names) != len(set(normalized_names)):
+        return "duplicate_agent_names"
+    return None
+
+
 def page_configure():
     """Configure & start page"""
     lang_code = st.session_state.language
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     st.header(t("config_section"))
 
@@ -987,8 +1335,15 @@ def page_configure():
     else:
         st.success(t("cli_available"))
     st.caption(t("timing_estimate"))
+    if os.getenv("AGENTS_MEMORY_DSN", "").strip():
+        st.warning(t("memory_semantic_scope_warning"))
 
-    topic = st.text_input(t("topic_label"), placeholder=t("topic_help"), key="topic_input")
+    topic = st.text_input(
+        t("topic_label"),
+        placeholder=t("topic_help"),
+        max_chars=MAX_TOPIC_CHARS,
+        key="topic_input",
+    )
 
     col_a, col_b = st.columns(2)
     with col_a:
@@ -999,6 +1354,13 @@ def page_configure():
             value=5,
             help=t("max_rounds_help"),
             key="max_rounds_input",
+        )
+    with col_b:
+        shuffle_speakers = st.checkbox(
+            t("shuffle_speakers_label"),
+            value=False,
+            help=t("shuffle_speakers_help"),
+            key="shuffle_speakers_input",
         )
 
     agents = render_agent_config(lang_code)
@@ -1018,6 +1380,12 @@ def page_configure():
                 value=True,
                 key="enable_research_input",
                 help=t("web_tools_note"),
+            )
+            enable_early_termination = st.checkbox(
+                t("early_termination_label"),
+                value=True,
+                key="early_termination_input",
+                help=t("early_termination_help"),
             )
         with col2:
             speech_timeout = st.slider(
@@ -1052,6 +1420,7 @@ def page_configure():
                 t("flow_llm_model"),
                 value=_env_flow_model(),
                 placeholder="e.g. gpt-4o-mini",
+                max_chars=200,
                 key="flow_llm_model_input",
             )
         with fc_col3:
@@ -1059,6 +1428,7 @@ def page_configure():
                 t("flow_llm_key"),
                 value="",
                 type="password",
+                max_chars=4_096,
                 help=t("flow_llm_key_help"),
                 key="flow_llm_key_input",
             )
@@ -1095,16 +1465,21 @@ def page_configure():
         if st.button(t("live_title"), type="primary"):
             st.switch_page(st.session_state._pg_live)
         return
-
     if st.button(t("start_button"), type="primary", disabled=not cli_available):
-        if not topic:
-            st.warning(t("topic_help"))
+        setup_error = validate_debate_setup(topic, agents)
+        if setup_error:
+            message = t(setup_error)
+            if setup_error == "topic_too_long":
+                message = message.format(max_chars=MAX_TOPIC_CHARS)
+            st.warning(message)
             st.stop()
 
-        config = DebateConfig(
-            topic=topic,
+        config = build_debate_config(
+            topic=topic.strip(),
             agents=agents,
-            termination=TerminationConfig(max_rounds=max_rounds),
+            max_rounds=max_rounds,
+            shuffle_speakers=shuffle_speakers,
+            enable_early_termination=enable_early_termination,
             flow_control=flow_control,
         )
 
@@ -1146,12 +1521,26 @@ def _env_flow_model() -> str:
 
 def page_live():
     """Live debate page: status, controls, messages, human intervention"""
+    run_id = st.session_state.get("_debate_run_id")
+    if run_id:
+        try:
+            # `st.switch_page` may drop query params set on Configure. Persist
+            # the run selector on Live so reload/duplicate-tab reattaches to
+            # this debate instead of guessing among concurrent runs.
+            if st.query_params.get("debate") != run_id:
+                st.query_params["debate"] = run_id
+        except Exception:
+            pass
     lang_code = st.session_state.language
-    t = lambda key: get_text(lang_code, key)
+
+    if st.session_state.get("_runtime_unavailable"):
+        st.warning(get_text(lang_code, "runtime_unavailable"))
+
+    def t(key):
+        return get_text(lang_code, key)
 
     running = st.session_state.debate_running
     paused = st.session_state.debate_paused
-    spectator = st.session_state.get("is_spectator", False)
 
     # Header row: live metrics fragment + controls. The metrics live inside the
     # self-refreshing fragment so round/message counts update during the debate
@@ -1160,10 +1549,7 @@ def page_live():
 
     col4 = st.columns([1])[0]
     with col4:
-        if spectator and (running or paused):
-            # Read-only: another browser session owns this debate (M-15).
-            st.info(t("spectator_hint"))
-        elif running or paused:
+        if running or paused:
             btn_col1, btn_col2, btn_col3 = st.columns(3)
             with btn_col1:
                 if st.button(
@@ -1223,11 +1609,14 @@ def status_metrics_fragment():
     while agents are generating — the surrounding page only reruns on user
     interaction, which is why these previously appeared frozen.
     """
-    t = lambda key: get_text(st.session_state.language, key)
+
+    def t(key):
+        return get_text(st.session_state.language, key)
+
     running = st.session_state.debate_running
     paused = st.session_state.debate_paused
 
-    col1, col2, col3 = st.columns([1, 1, 1])
+    col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
     with col1:
         if st.session_state.get("debate_stopping"):
             status = f"🟠 {t('stopping')}"
@@ -1247,6 +1636,9 @@ def status_metrics_fragment():
         )
     with col3:
         st.metric(t("messages_label"), len(st.session_state.debate_messages))
+    with col4:
+        stage = st.session_state.get("current_stage", "init")
+        st.metric(t("current_stage_label"), t(f"stage_{stage}"))
 
 
 @st.fragment(run_every=2.0)
@@ -1264,7 +1656,8 @@ def live_messages_fragment():
     if st.session_state.debate_running:
         just_finished = sync_debate_messages()
 
-    t = lambda key: get_text(st.session_state.language, key)
+    def t(key):
+        return get_text(st.session_state.language, key)
 
     if not st.session_state.debate_messages:
         if st.session_state.debate_running:
@@ -1339,14 +1732,14 @@ def render_speaker_indicator(t):
         st.info(t("pending_mention").format(agent=queued_speaker))
 
     if speaker and st.session_state.debate_running:
-        st.markdown(
-            f"<small>🔄 **{speaker}** {t('speaking_ellipsis')}</small>", unsafe_allow_html=True
-        )
+        st.markdown(f"🔄 **{speaker}** {t('speaking_ellipsis')}", unsafe_allow_html=False)
 
 
 def render_intervention_panel(lang_code: str):
     """Human intervention bar — one horizontal row at the bottom of the page."""
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     active = st.session_state.debate_running or st.session_state.debate_paused
     with st.container(border=True):
@@ -1355,11 +1748,6 @@ def render_intervention_panel(lang_code: str):
             # "disappear" between debates.
             st.caption(t("intervention_inactive"))
             return
-        if st.session_state.get("is_spectator", False):
-            # Interrupting someone else's debate is not offered (M-15).
-            st.caption(t("spectator_hint"))
-            return
-
         agent_names = []
         if st.session_state.orchestrator and st.session_state.orchestrator.agents:
             agent_names = list(st.session_state.orchestrator.agents.keys())
@@ -1374,7 +1762,11 @@ def render_intervention_panel(lang_code: str):
                     key="intervention_target",
                 )
             with bar_col2:
-                content = st.text_input(t("intervention_input"), key="intervention_content")
+                content = st.text_input(
+                    t("intervention_input"),
+                    key="intervention_content",
+                    max_chars=MAX_INTERRUPT_CHARS,
+                )
             with bar_col3:
                 # Vertical alignment filler so the button lines up with the input
                 st.write("")
@@ -1383,51 +1775,22 @@ def render_intervention_panel(lang_code: str):
                 )
 
         if send:
-            if not content.strip():
+            target_agent = None if target == "all" else target
+            result, human_msg = submit_gui_intervention(
+                gateway=st.session_state.message_gateway,
+                orchestrator=st.session_state.orchestrator,
+                content=content,
+                target_agent=target_agent,
+                current_round=st.session_state.current_round,
+            )
+            if result == "empty":
                 st.warning(t("intervention_input"))
+            elif result == "rejected":
+                st.warning(t("intervention_rejected"))
+                return
             else:
-                target_agent = None if target == "all" else target
-                message_data = {
-                    "sender": "Human",
-                    "content": content,
-                    "source": "gui_user",
-                    "timestamp": datetime.utcnow().isoformat(),
-                }
-                # Queue the message for the @mentioned agent so the moderator's
-                # priority-speaker check routes to them and they see the text.
-                if target_agent:
-                    st.session_state.message_gateway.queue_message_for_agent(
-                        target_agent, message_data
-                    )
-                st.session_state.message_gateway.request_interrupt(
-                    message=content,
-                    source="gui_user",
-                    target_agent=target_agent,
-                )
-                # Kill the in-flight `claude -p` process tree so the interrupted
-                # speech aborts immediately (ghost mode discards it) instead of
-                # the UI waiting minutes for generation to finish on its own.
-                orch = st.session_state.orchestrator
-                if orch and getattr(orch, "agents", None):
-                    for agent in orch.agents.values():
-                        provider = getattr(agent, "provider", None)
-                        if provider is not None and hasattr(provider, "stop"):
-                            provider.stop()
-                # Persist the human message into the visible stream: a toast
-                # disappears in seconds, this stays so the user can see the
-                # interrupt was actually delivered and who is responding.
-                human_msg = {
-                    "id": f"gui-interrupt-{datetime.utcnow().isoformat()}",
-                    "timestamp": datetime.utcnow().isoformat(),
-                    "role": "human_interrupt",
-                    "agent_name": "Human",
-                    "agent_stance": None,
-                    "content": content,
-                    "stage": None,
-                    "round_number": st.session_state.current_round,
-                    "metadata": {"target": target_agent or "all"},
-                    "resources": [],
-                }
+                # Persist only accepted input so the visible stream agrees with
+                # the gateway's state and the provider's interrupt lifecycle.
                 st.session_state.debate_messages = st.session_state.debate_messages + [human_msg]
                 st.toast(
                     t("sent_toast").format(
@@ -1443,21 +1806,45 @@ def render_intervention_panel(lang_code: str):
 # ===========================================================================
 
 
-def _list_archived_debates() -> list:
-    """Scan the anchored outputs dir for archived debate JSONs, newest first."""
-    from pathlib import Path
+def _read_archive_data(path):
+    """Load an archive, treating missing schema as legacy v0 and rejecting unknown versions."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Archive is unreadable or malformed") from exc
 
-    from agents_debate.utils.export import get_outputs_dir
+    from agents_debate.utils.export import ARCHIVE_SCHEMA_VERSION
 
-    out_dir = get_outputs_dir()
+    version = data.get("schema_version", 0) if isinstance(data, dict) else None
+    if type(version) is not int or version not in (0, ARCHIVE_SCHEMA_VERSION):
+        raise ValueError("Archive format is unsupported")
+
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("metadata"), dict)
+        or not isinstance(data.get("messages"), list)
+        or not isinstance(data.get("termination"), dict)
+        or (data.get("conclusion") is not None and not isinstance(data.get("conclusion"), dict))
+    ):
+        raise ValueError("Archive format is unsupported")
+    return data
+
+
+def _scan_archived_debates() -> tuple[list, int]:
+    """Scan archives and return readable entries plus an invalid-file count."""
+    out_dir = _gui_archive_dir()
+    if out_dir is None:
+        return [], 0
     if not out_dir.exists():
-        return []
+        return [], 0
     archives = []
+    skipped = 0
     for p in sorted(out_dir.glob("debate_*.json"), reverse=True):
         try:
-            with open(p, encoding="utf-8") as f:
-                data = json.load(f)
+            data = _read_archive_data(p)
             meta = data.get("metadata", {})
+            termination = data.get("termination", {})
             archives.append(
                 {
                     "path": str(p),
@@ -1465,43 +1852,122 @@ def _list_archived_debates() -> list:
                     "time": meta.get("end_time", "") or meta.get("start_time", ""),
                     "rounds": meta.get("total_rounds", 0),
                     "messages": meta.get("total_messages", 0),
-                    "consensus": (data.get("termination", {}) or {}).get("consensus_level", 0.0),
+                    "consensus": termination.get("round_vocabulary_overlap"),
+                    "consensus_measured": termination.get(
+                        "round_vocabulary_overlap_measured", False
+                    ),
+                    "status": _archive_status(meta),
                 }
             )
         except Exception:
+            skipped += 1
             continue
-    return archives
+    return archives, skipped
+
+
+def _archive_status(metadata: Dict[str, Any]) -> str:
+    """Normalize archive status; legacy archives without one were completed."""
+    status = metadata.get("status")
+    if status is None:
+        return "completed"
+    return (
+        status
+        if isinstance(status, str) and status in {"completed", "aborted", "error"}
+        else "unknown"
+    )
+
+
+def _list_archived_debates() -> list:
+    """Compatibility helper for callers that only need valid entries."""
+    return _scan_archived_debates()[0]
+
+
+def result_messages(result: Dict[str, Any]) -> list:
+    """Read transcript messages from either live or archived result shape."""
+    messages = result.get("messages")
+    if messages:
+        return list(messages)
+    state = result.get("state") or {}
+    return list(state.get("messages") or [])
+
+
+def result_resources(result: Dict[str, Any]) -> list:
+    """Collect unique cited resources from live state or archive payload."""
+    resources = result.get("resources") or []
+    if isinstance(resources, dict):
+        resources = resources.get("all_resources") or []
+    if not resources:
+        resources = []
+        for message in result_messages(result):
+            if isinstance(message, dict):
+                resources.extend(message.get("resources") or [])
+
+    unique = []
+    seen = set()
+    for resource in resources:
+        if not isinstance(resource, dict):
+            continue
+        key = resource.get("doi") or resource.get("url") or resource.get("title")
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(resource)
+    return unique
 
 
 def _load_archived_result(path: str) -> Optional[Dict[str, Any]]:
     """Rebuild a debate_result-shaped dict from an archived JSON file."""
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    from pathlib import Path
+
+    try:
+        output_dir = _gui_archive_dir()
+        if output_dir is None:
+            return None
+        output_root = output_dir.resolve(strict=True)
+        archive_path = Path(path).resolve(strict=True)
+        archive_path.relative_to(output_root)
+        if not archive_path.is_file() or archive_path.suffix.lower() != ".json":
+            return None
+    except (OSError, ValueError):
+        # Treat stale, malformed, or out-of-root selections as unavailable.
+        # resolve() also prevents an in-root symlink from escaping outputs/.
+        return None
+
+    data = _read_archive_data(archive_path)
     meta = data.get("metadata", {})
+    status = _archive_status(meta)
     return {
-        "success": True,
+        "success": status == "completed",
         "archived": True,
+        "status": status,
         "conclusion": (data.get("conclusion") or {}).get("content", ""),
         "summary": {
             "rounds": meta.get("total_rounds", 0),
             "total_messages": meta.get("total_messages", 0),
-            "consensus_level": (data.get("termination", {}) or {}).get("consensus_level", 0.0),
+            "consensus_level": (data.get("termination", {}) or {}).get("round_vocabulary_overlap"),
+            "consensus_measured": (data.get("termination", {}) or {}).get(
+                "round_vocabulary_overlap_measured", False
+            ),
             "stage": meta.get("final_stage", ""),
             "topic": meta.get("topic", ""),
         },
         "messages": data.get("messages", []),
+        "resources": (data.get("resources", {}) or {}).get("all_resources", []),
     }
 
 
 def page_result():
     """Result page: current debate outcome + browsable archive of past debates"""
     lang_code = st.session_state.language
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     st.header(t("result_title"))
 
     # ---- Past debates (survive page refreshes) ----
-    archives = _list_archived_debates()
+    archives, skipped_archives = _scan_archived_debates()
+    if skipped_archives:
+        st.warning(t("archive_skipped").format(n=skipped_archives))
     if archives:
         with st.expander(f"🗂 {t('archive_label')} ({len(archives)})", expanded=False):
             options = [a["path"] for a in archives]
@@ -1509,7 +1975,11 @@ def page_result():
             def _fmt(path: str) -> str:
                 a = next(x for x in archives if x["path"] == path)
                 time_str = (a["time"] or "")[:16].replace("T", " ")
-                return f"{time_str} · {a['topic'][:40]} · R{a['rounds']} · {a['messages']} msgs"
+                status_label = t(f"archive_{a['status']}_status")
+                return (
+                    f"{status_label} · {time_str} · {a['topic'][:40]} "
+                    f"· R{a['rounds']} · {a['messages']} msgs"
+                )
 
             picked = st.selectbox(
                 t("archive_pick"), options=options, format_func=_fmt, key="archive_pick"
@@ -1519,8 +1989,8 @@ def page_result():
                     st.session_state.debate_result = _load_archived_result(picked)
                     st.session_state.debate_finished = True
                     st.rerun()
-                except Exception as e:
-                    st.error(str(e))
+                except Exception:
+                    st.error(t("archive_load_failed"))
     else:
         st.caption(t("archive_empty"))
 
@@ -1529,14 +1999,36 @@ def page_result():
     # ---- Current / selected debate result ----
     result = st.session_state.debate_result
     if not st.session_state.debate_finished or not result:
-        st.info(t("no_history"))
+        st.info(t("archive_select_hint") if archives else t("no_history"))
         return
 
-    if result.get("success"):
+    if result.get("archived"):
+        status_messages = {
+            "completed": (st.success, t("success_banner")),
+            "aborted": (st.warning, t("archive_aborted_status")),
+            "error": (st.error, t("archive_error_status")),
+            "unknown": (st.warning, t("archive_unknown_status")),
+        }
+        status = result.get("status", "unknown")
+        show_status, status_text = status_messages.get(status, status_messages["unknown"])
+        show_status(status_text)
+    elif result.get("success") and (
+        (result.get("state") or {}).get("termination_status", {}).get("reason")
+        == "Human requested stop via message gateway"
+        or any(
+            str(message.get("content", "")).startswith("(Speech failed;")
+            for message in (result.get("state") or {}).get("messages", [])
+        )
+    ):
+        st.warning(t("archive_aborted_status"))
+    elif result.get("success"):
         st.success(t("success_banner"))
     else:
         st.error(t("debate_error").format(error=result.get("error", "Unknown")))
         return
+
+    if not result.get("archived") and getattr(st.session_state, "archive_save_error", False):
+        st.warning(t("archive_save_failed"))
 
     summary = result.get("summary", {})
     if summary.get("topic"):
@@ -1551,10 +2043,14 @@ def page_result():
         # a round-vocabulary overlap; legacy archives without the flag keep
         # the old display.
         consensus_measured = summary.get("consensus_measured")
-        if consensus_measured is False:
-            st.metric("Consensus", "n/a", help=t("consensus_unmeasured_help"))
+        if consensus_measured is not True or summary.get("consensus_level") is None:
+            st.metric(t("round_overlap_label"), "n/a", help=t("round_overlap_unmeasured_help"))
         else:
-            st.metric("Consensus", f"{float(summary.get('consensus_level', 0)) * 100:.0f}%")
+            st.metric(
+                t("round_overlap_label"),
+                f"{float(summary['consensus_level']) * 100:.0f}%",
+                help=t("round_overlap_help"),
+            )
     with col4:
         st.metric("Stage", summary.get("stage", ""))
 
@@ -1562,7 +2058,7 @@ def page_result():
         st.json(summary)
 
     with st.expander(t("conclusion_label"), expanded=True):
-        st.markdown(result.get("conclusion", ""))
+        st.markdown(result.get("conclusion", ""), unsafe_allow_html=False)
 
     # Memory recall: shown only when the debate actually used agents_memory
     memory_info = result.get("memory") or {}
@@ -1574,25 +2070,53 @@ def page_result():
             if memory_info.get("context_used"):
                 st.text(memory_info["context_used"])
 
-    # Full transcript for archived debates
-    if result.get("messages"):
+    # Current graph results keep their transcript in ``state`` while archive
+    # results use the export's normalized top-level ``messages`` list.
+    messages = result_messages(result)
+    if messages:
         with st.expander(t("transcript_label"), expanded=False):
-            for msg in result["messages"]:
+            for msg in messages:
+                if not isinstance(msg, dict):
+                    continue
                 who = msg.get("agent", msg.get("agent_name", "?"))
-                rnd = msg.get("round", "")
+                rnd = msg.get("round", msg.get("round_number", ""))
+                stage = msg.get("stage", "")
+                stage = getattr(stage, "value", stage)
                 round_tag = f" `R{rnd}`" if rnd else ""
+                stage_tag = f" · {stage}" if stage and stage != "init" else ""
                 badge = tag_badge(msg)
                 badge_tag = f" {badge}" if badge else ""
-                st.markdown(f"**{who}**{round_tag}{badge_tag}: {msg.get('content', '')}")
+                st.markdown(
+                    f"**{who}**{stage_tag}{round_tag}{badge_tag}: {msg.get('content', '')}",
+                    unsafe_allow_html=False,
+                )
+
+    resources = result_resources(result)
+    if resources:
+        with st.expander(f"{t('result_sources_label')} ({len(resources)})", expanded=False):
+            for resource in resources:
+                badge, verification = source_badge(resource, lang_code)
+                reference = resource.get("url") or resource.get("doi") or ""
+                st.caption(
+                    f"{badge} {resource.get('title', 'Untitled')} · {verification} · {reference}"
+                )
+    else:
+        st.caption(t("result_sources_empty"))
 
     if st.button(t("export_button")):
         try:
             from agents_debate.utils.export import DebateExporter
 
-            path = DebateExporter.export_to_json(result.get("state", {}))
+            output_dir = _gui_archive_dir()
+            if output_dir is None:
+                raise PermissionError("Authenticated archive owner is unavailable")
+            path = DebateExporter.export_to_json(result.get("state", {}), output_dir=output_dir)
+            # A successful manual export resolves the earlier automatic-save
+            # warning for subsequent Streamlit reruns.
+            st.session_state.archive_save_error = False
             st.success(t("export_ok").format(path=path))
-        except Exception as e:
-            st.error(str(e))
+        except Exception:
+            st.error(t("archive_export_failed"))
 
 
 # ===========================================================================
@@ -1603,7 +2127,9 @@ def page_result():
 def page_home():
     """Landing page: hero title, live-status cards, recent debates."""
     lang_code = st.session_state.language
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     # Hero: "Welcome to" + gradient product name, RAGFlow style.
     st.markdown(
@@ -1627,27 +2153,27 @@ def page_home():
         with st.container(border=True):
             st.markdown(f"**⚙️ {t('nav_configure')}**")
             st.caption(t("home_card_setup"))
-            if st.button(t("home_go"), key="go_configure", use_container_width=True):
+            if st.button(t("home_go_configure"), key="go_configure", use_container_width=True):
                 st.switch_page(st.session_state._pg_configure)
     with c2:
         live_now = st.session_state.debate_running or st.session_state.debate_paused
         with st.container(border=True):
             st.markdown(f"**📡 {t('nav_live')}**")
             st.caption(t("home_card_live_running") if live_now else t("home_card_live_idle"))
-            if st.button(t("home_go"), key="go_live", use_container_width=True):
+            if st.button(t("home_go_live"), key="go_live", use_container_width=True):
                 st.switch_page(st.session_state._pg_live)
     with c3:
         n_archives = len(_list_archived_debates())
         with st.container(border=True):
             st.markdown(f"**📊 {t('nav_result')}**")
             st.caption(t("home_card_result").format(n=n_archives))
-            if st.button(t("home_go"), key="go_result", use_container_width=True):
+            if st.button(t("home_go_result"), key="go_result", use_container_width=True):
                 st.switch_page(st.session_state._pg_result)
     with c4:
         with st.container(border=True):
             st.markdown(f"**📱 {t('nav_feishu')}**")
             st.caption(t("home_card_feishu"))
-            if st.button(t("home_go"), key="go_feishu", use_container_width=True):
+            if st.button(t("home_go_feishu"), key="go_feishu", use_container_width=True):
                 st.switch_page(st.session_state._pg_feishu)
 
     st.write("")
@@ -1664,10 +2190,15 @@ def page_home():
         with col:
             with st.container(border=True):
                 time_str = (a["time"] or "")[:16].replace("T", " ")
-                st.markdown(f"**{a['topic'][:34]}**")
+                st.markdown(f"**{a['topic'][:34]}**", unsafe_allow_html=False)
+                overlap_label = (
+                    f"{float(a['consensus'] * 100):.0f}% {t('home_consensus')}"
+                    if a.get("consensus_measured") and a.get("consensus") is not None
+                    else f"n/a {t('home_consensus')}"
+                )
                 st.caption(
                     f"{time_str}  \nR{a['rounds']} · {a['messages']} {t('home_msgs')} · "
-                    f"{float(a['consensus'] * 100):.0f}% {t('home_consensus')}"
+                    f"{overlap_label}"
                 )
 
 
@@ -1690,7 +2221,9 @@ def _feishu_env_status() -> dict:
 def page_feishu():
     """Standalone Feishu integration guide page (status + steps + deep dive)."""
     lang_code = st.session_state.language
-    t = lambda key: get_text(lang_code, key)
+
+    def t(key):
+        return get_text(lang_code, key)
 
     st.header(f"📱 {t('feishu_title')}")
     st.caption(t("feishu_subtitle"))
@@ -1773,7 +2306,6 @@ def main():
         )
         if lang_code != st.session_state.language:
             st.session_state.language = lang_code
-            st.rerun()
 
         st.divider()
         st.markdown("### 🗣️ Agent Debate")

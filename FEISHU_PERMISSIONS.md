@@ -14,7 +14,9 @@ This guide explains the required permissions for different integration modes wit
 **Setup:**
 1. Configure event subscription in Feishu developer console
 2. Set up webhook URL to receive events
-3. Encrypt key and verification token are recommended
+3. Configure a verification token and Encrypt Key for each bot. The webhook verifies
+   Feishu's raw-body signature and decrypts encrypted event envelopes when an Encrypt Key
+   is configured. Keep the endpoint behind HTTPS and verify the route in a live test tenant.
 
 **Advantages:**
 - Real-time event delivery
@@ -42,6 +44,17 @@ This guide explains the required permissions for different integration modes wit
 - 3-second delay for @mention detection
 - Requires additional permission
 
+## Delivery, deduplication, and restart behavior
+
+Feishu delivery is not durable or exactly-once across process restarts:
+
+- Webhook replay detection keeps only hashes of event/message IDs in a bounded in-memory cache for that server process (up to 1,000 entries; oldest entries are evicted down to 500). The cache resets on restart and is not shared between multiple worker processes. A replay after restart or on another worker may be processed again.
+- Long-poll duplicate detection keeps processed message IDs in a bounded in-memory cache for that client (up to 1,000 entries, trimmed to 500). It resets when the client restarts. By default, polling uses `ignore_history=True` and sets a new startup timestamp, so messages older than the new process's start are ignored; messages that arrive while the client is down are not durably replayed by this default path.
+- The message gateway, pending interrupts/commands, and active debate state are process-local. Restart does not resume an in-flight debate or restore queued Feishu controls. Completed JSON archives are historical results, not resumable checkpoints.
+- Feishu live interrupts can stop the active Claude process only when the receiver and debate share a process. The supported webhook example embeds Uvicorn in `python examples/feishu_debate.py webhook --confirm-live`; a standalone webhook server in another process cannot control the debate process without an IPC/shared control service.
+
+Deploy one webhook worker unless a shared durable replay store is deliberately added and tested. Do not claim exactly-once delivery, cross-worker deduplication, durable command queues, or automatic debate resume. For the complete application restart boundary, see [deployment limitations](docs/DEPLOYMENT.md#stop-and-restart).
+
 ## How to Add Permissions
 
 ### Step 1: Go to Feishu Developer Console
@@ -50,7 +63,7 @@ Navigate to: https://open.feishu.cn/app
 
 ### Step 2: Select Your App
 
-Choose the app you want to configure (e.g., `cli_aae370da8bf89d06`)
+Choose the app whose credentials you configured locally; do not copy an app ID from an example.
 
 ### Step 3: Go to Permissions
 
@@ -110,8 +123,8 @@ Find and enable the following permissions:
 - [ ] Add `im:message` permission
 - [ ] Add `im:message:group_at_msg` permission
 - [ ] Configure event subscription in Feishu console
-- [ ] Set encrypt_key and verification_token
-- [ ] Deploy webhook server to public URL
+- [ ] Set `FEISHU_VERIFICATION_TOKEN_n` for each bot before enabling off-loopback access
+- [ ] Route the Feishu callback URL to the same-process webhook receiver (`python examples/feishu_debate.py webhook --confirm-live`) through a public TLS/access-controlled ingress; a standalone receiver cannot control a debate in another process
 
 ### For Long Polling Mode:
 - [ ] Add `im:message:group_msg` permission

@@ -122,17 +122,20 @@ def test_append_messages():
     assert state["messages"] == [first]  # original list untouched
 
 
-@pytest.mark.skipif("not os.getenv('OPENROUTER_API_KEY')")
-def test_orchestrator_setup():
-    """Test orchestrator setup (requires API key)"""
+def test_orchestrator_setup(monkeypatch):
+    """Setup constructs the default client without needing a live provider key."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-not-a-real-provider-key")
+    from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+
+    monkeypatch.setattr(ClaudeCodeProvider, "is_available", lambda self: True)
     from agents_debate.orchestrator import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
     config = DebateConfig(
         topic="Test Topic",
         agents=[
-            AgentConfig(name="Alice", stance="support", role="Proponent"),
-            AgentConfig(name="Bob", stance="oppose", role="Opponent"),
+            AgentConfig(name=" ", stance="support", role="Proponent"),
+            AgentConfig(name="", stance="oppose", role="Opponent"),
         ],
         termination=TerminationConfig(max_rounds=2),
     )
@@ -142,6 +145,7 @@ def test_orchestrator_setup():
 
     assert orchestrator.llm_client is not None
     assert len(orchestrator.agents) == 2
+    assert set(orchestrator.agents) == {"Agent_1", "Agent_2"}
     assert orchestrator.graph is not None
 
 

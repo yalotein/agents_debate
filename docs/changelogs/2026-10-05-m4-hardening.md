@@ -12,9 +12,11 @@ Landed across commits `38fff29` (4.1–4.5), `6e1504a` (4.6), `85bc0fc`
   shared `Popen` port — no orphaned CLI trees. `call_agent` and streaming
   go through one spawn path.
 - **Circuit breaker (4.2, M-30)** — after 3 consecutive failed speeches an
-  agent is deactivated (`is_active=False`, `consecutive_failures` state
-  field) with a system message; the moderator's all-inactive check then
-  ends the debate (`tests/test_circuit_breaker.py`).
+  agent's circuit opens and it is skipped; the moderator terminates if all
+  agents are inactive (`tests/test_circuit_breaker.py`). Recovery extension
+  (2026-10-21): after one round, an open agent gets one half-open probe;
+  success closes/resets the breaker, while failure reopens it until the next
+  round. This is round-based, not a wall-clock cooldown.
 - **Reapers (4.3, M-32/M-05)** — `stop_all_providers()` extracted on the
   orchestrator; SIGINT/SIGTERM/atexit reapers in the `cli.py` and GUI
   entrypoints stop provider subprocesses and best-effort

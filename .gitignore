@@ -220,5 +220,8 @@ __marimo__/
 # Debate transcript exports (local run artifacts)
 outputs/
 
+# Host-specific deep-test reports, ledgers, and deployment notes stay local.
+/in-depth test/
+
 # zcode workflow drafts
 .zcode/

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
+from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.orchestrator import DebateOrchestrator
@@ -95,11 +96,17 @@ def agent_state():
 
 
 class TestCallPathDegrades:
+    @pytest.fixture(autouse=True)
+    def clean_message_gateway(self):
+        reset_message_gateway()
+        yield
+        reset_message_gateway()
+
     def test_success_with_empty_result_degrades_to_failed_speech(self):
         agent = make_agent(ContractBreakingProvider(valid_success(result_text="")))
         response, resources = agent.generate_response(agent_state())
-        assert response.startswith("(Pro failed to speak: AgentResult contract violation")
-        assert "non-empty" in response
+        assert response == "(Pro failed to speak; see sanitized diagnostics)"
+        assert "non-empty" not in response
         assert resources == []
 
     def test_failure_without_error_degrades_with_message_not_none(self):
@@ -107,13 +114,23 @@ class TestCallPathDegrades:
         broken.error = None
         agent = make_agent(ContractBreakingProvider(broken))
         response, _ = agent.generate_response(agent_state())
-        assert response.startswith("(Pro failed to speak: AgentResult contract violation")
+        assert response == "(Pro failed to speak; see sanitized diagnostics)"
         assert "None" not in response
 
     def test_valid_result_passes_through_untouched(self):
         agent = make_agent(ContractBreakingProvider(valid_success("my honest speech")))
         response, _ = agent.generate_response(agent_state())
         assert response == "my honest speech"
+
+    def test_provider_error_text_is_not_returned_as_transcript_content(self):
+        result = valid_failure()
+        result.error = "PRIVATE_PROVIDER_ERROR_CANARY"
+        agent = make_agent(ContractBreakingProvider(result))
+
+        response, _ = agent.generate_response(agent_state())
+
+        assert response == "(Pro failed to speak; see sanitized diagnostics)"
+        assert "PRIVATE_PROVIDER_ERROR_CANARY" not in response
 
 
 class TestSpeechTagCompliance:
@@ -186,6 +203,58 @@ class TestTagComplianceWiring:
         path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "e.json"))
         exported = json.loads(Path(path).read_text())
         assert exported["messages"][0]["metadata"]["tag_compliance"] is False
+
+    def test_export_archive_is_private_and_created_atomically(self, tmp_path):
+        message = run_speech(TaglessAgent("private transcript"))
+        state = create_initial_state(
+            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
+        )
+        state["messages"] = [message]
+        destination = tmp_path / "private.json"
+
+        DebateExporter.export_to_json(state, output_path=str(destination))
+
+        assert destination.stat().st_mode & 0o777 == 0o600
+        assert json.loads(destination.read_text())["messages"][0]["content"] == "private transcript"
+        assert list(tmp_path.iterdir()) == [destination]
+
+    def test_failed_export_leaves_no_partial_json_or_temporary_file(self, tmp_path, monkeypatch):
+        import agents_debate.utils.export as export_module
+
+        message = run_speech(TaglessAgent("private transcript"))
+        state = create_initial_state(
+            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
+        )
+        state["messages"] = [message]
+        destination = tmp_path / "private.json"
+
+        def fail_dump(*args, **kwargs):
+            raise OSError("simulated disk write failure")
+
+        monkeypatch.setattr(export_module.json, "dump", fail_dump)
+        with pytest.raises(OSError, match="simulated disk write failure"):
+            DebateExporter.export_to_json(state, output_path=str(destination))
+
+        assert not destination.exists()
+        assert list(tmp_path.iterdir()) == []
+
+    def test_export_creates_missing_unicode_path_and_replaces_collision(self, tmp_path):
+        message = run_speech(TaglessAgent("new transcript"))
+        state = create_initial_state(
+            "unicode archive", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
+        )
+        state["messages"] = [message]
+        destination = tmp_path / "缺失目录" / "辩论结果.json"
+        destination.parent.mkdir()
+        destination.write_text("old archive", encoding="utf-8")
+
+        exported_path = DebateExporter.export_to_json(state, output_path=str(destination))
+
+        assert Path(exported_path) == destination
+        assert json.loads(destination.read_text(encoding="utf-8"))["messages"][0]["content"] == (
+            "new transcript"
+        )
+        assert list(destination.parent.iterdir()) == [destination]
 
 
 @pytest.fixture(scope="module")

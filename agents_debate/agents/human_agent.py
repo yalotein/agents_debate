@@ -38,6 +38,9 @@ class HumanAgent:
             system_prompt: Custom prompt
         """
         self.name = name
+        self.persona: Optional[str]
+        self.stance: Optional[str]
+        self.role: str
 
         # New version: use persona
         if persona:
@@ -94,7 +97,7 @@ class HumanAgent:
 
         # Display system prompt (if any)
         if self.system_prompt:
-            print_info(f"Prompt: {self.system_prompt}")
+            print_info("A custom system prompt is configured (content omitted)")
             print()
 
         # Display recent debate history

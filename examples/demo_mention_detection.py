@@ -5,6 +5,7 @@ Test @mention detection with different message formats
 
 import re
 
+
 def test_mention_detection():
     """Test various @mention formats"""
     print("=== @Mention Detection Test ===\n")
@@ -19,13 +20,9 @@ def test_mention_detection():
     ]
 
     # Pattern from the code
-    text_at_pattern = r'@(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)'
+    text_at_pattern = r"@(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)"
 
-    display_to_internal = {
-        "支持者": "Bot_1",
-        "反对者": "Bot_2",
-        "中立者": "Bot_3"
-    }
+    display_to_internal = {"支持者": "Bot_1", "反对者": "Bot_2", "中立者": "Bot_3"}
 
     for msg in test_messages:
         print(f"Message: {msg}")
@@ -37,6 +34,7 @@ def test_mention_detection():
                 internal_name = display_to_internal.get(match, match)
                 print(f"  → @{match} maps to {internal_name}")
         print()
+
 
 if __name__ == "__main__":
     test_mention_detection()

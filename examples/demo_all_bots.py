@@ -1,43 +1,67 @@
-"""Test each Feishu bot individually"""
+"""Send one test message from each configured Feishu bot."""
 
+import argparse
 import os
 import sys
-sys.path.insert(0, '.')
+from pathlib import Path
+
 from dotenv import load_dotenv
-load_dotenv()
 
-from agents_debate.providers.feishu_provider import FeishuBotProvider
 
-chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
-print(f"Target chat_id: {chat_id}\n")
+def main(argv=None) -> int:
+    """Send test messages only after explicit confirmation."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-send",
+        action="store_true",
+        help="authorize sending one test message from each configured bot",
+    )
+    args = parser.parse_args(argv)
+    if not args.confirm_send:
+        print("No message sent. Re-run with --confirm-send to authorize the test messages.")
+        return 2
 
-# Test each bot
-for i in range(1, 4):  # Bot 1, 2, 3
-    app_id = os.getenv(f"FEISHU_APP_ID_{i}")
-    app_secret = os.getenv(f"FEISHU_APP_SECRET_{i}")
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
+    bot_configs = [
+        (index, os.getenv(f"FEISHU_APP_ID_{index}"), os.getenv(f"FEISHU_APP_SECRET_{index}"))
+        for index in range(1, 4)
+    ]
+    bot_configs = [
+        (index, app_id, secret) for index, app_id, secret in bot_configs if app_id and secret
+    ]
+    if not chat_id or not bot_configs:
+        missing = []
+        if not chat_id:
+            missing.append("FEISHU_GROUP_CHAT_ID")
+        if not bot_configs:
+            missing.append("FEISHU_APP_ID_n / FEISHU_APP_SECRET_n (n=1..3)")
+        print(f"Missing required configuration: {', '.join(missing)}")
+        return 2
 
-    if not app_id or not app_secret:
-        print(f"⚠️ Bot {i}: Missing credentials, skipping")
-        continue
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from agents_debate.providers.feishu_provider import FeishuBotProvider
 
-    print(f"--- Testing Bot {i} ---")
-    print(f"App ID: {app_id}")
+    failed = 0
+    for index, app_id, app_secret in bot_configs:
+        bot = FeishuBotProvider(app_id=app_id, app_secret=app_secret)
+        try:
+            bot.send_message(
+                chat_id=chat_id,
+                content=f"This is an explicitly requested connectivity test from bot {index}.",
+                msg_type="text",
+            )
+            print(f"Bot {index}: message sent.")
+        except Exception as exc:
+            failed += 1
+            print(f"Bot {index}: send failed ({type(exc).__name__}).")
 
-    bot = FeishuBotProvider(app_id=app_id, app_secret=app_secret)
+    if failed:
+        print(f"{failed} of {len(bot_configs)} configured bot(s) failed.")
+        return 1
+    print(f"All {len(bot_configs)} configured bot(s) sent a message.")
+    return 0
 
-    try:
-        result = bot.send_message(
-            chat_id=chat_id,
-            content=f"📢 I am Bot {i}, this is a test message. If you can see this message, my configuration is correct!",
-            msg_type="text"
-        )
-        print(f"✅ Bot {i} sent successfully!")
-        print(f"   Message ID: {result.get('data', {}).get('message_id')}")
-    except Exception as e:
-        print(f"❌ Bot {i} send failed: {e}")
 
-    print()
-
-print("\n=== Check Results ===")
-print("Please check in the Feishu group if you received 3 test messages (from Bot 1, Bot 2, Bot 3)")
-print("If any message is missing, the corresponding bot configuration has issues")
+if __name__ == "__main__":
+    raise SystemExit(main())

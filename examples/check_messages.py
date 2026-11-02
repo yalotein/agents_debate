@@ -1,92 +1,99 @@
 #!/usr/bin/env python3
-import os
-import sys
+"""Print a small, sanitized sample of recent Feishu group messages."""
+
+import argparse
 import json
-import time
 import re
+import sys
+import time
 from pathlib import Path
 
-# 直接读取 .env 文件
-env_vars = {}
-env_file = Path(__file__).parent.parent / ".env"
-with open(env_file) as f:
-    for line in f:
-        line = line.strip()
-        if line and not line.startswith('#') and '=' in line:
-            key, value = line.split('=', 1)
-            env_vars[key] = value
-
-app_id = env_vars.get('FEISHU_APP_ID_1')
-app_secret = env_vars['FEISHU_APP_SECRET_1']
-chat_id = env_vars['FEISHU_GROUP_CHAT_ID']
-
 import requests
+from dotenv import load_dotenv
 
-print("🔍 检查飞书群最新消息...")
-print(f"群聊 ID: {chat_id}")
-print()
 
-# 获取 token
-token_url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-token_response = requests.post(token_url, json={"app_id": app_id, "app_secret": app_secret}, timeout=10)
-token_data = token_response.json()
+def main(argv: list[str] | None = None) -> int:
+    """Fetch a few recent messages after explicitly loading local config."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live", action="store_true", help="Authorize reading group messages"
+    )
+    if not parser.parse_args([] if argv is None else argv).confirm_live:
+        print("No Feishu messages read. Re-run with --confirm-live to authorize this access.")
+        return 2
 
-if token_data.get("code") != 0:
-    print(f"❌ Token 错误: {token_data}")
-    sys.exit(1)
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-access_token = token_data.get("tenant_access_token")
-print(f"✅ 获取到 token")
+    import os
 
-# 获取消息
-messages_url = "https://open.feishu.cn/open-apis/im/v1/messages"
-headers = {"Authorization": f"Bearer {access_token}"}
-params = {
-    "container_id_type": "chat",
-    "container_id": chat_id,
-    "page_size": 5
-}
+    required = ("FEISHU_APP_ID_1", "FEISHU_APP_SECRET_1", "FEISHU_GROUP_CHAT_ID")
+    missing = [name for name in required if not os.getenv(name)]
+    if missing:
+        print(f"Missing required environment variables: {', '.join(missing)}")
+        return 2
 
-messages_response = requests.get(messages_url, headers=headers, params=params, timeout=10)
-messages_data = messages_response.json()
+    app_id = os.environ["FEISHU_APP_ID_1"]
+    app_secret = os.environ["FEISHU_APP_SECRET_1"]
+    chat_id = os.environ["FEISHU_GROUP_CHAT_ID"]
 
-if messages_data.get("code") != 0:
-    print(f"❌ API 错误: {messages_data.get('msg')}")
-    sys.exit(1)
+    try:
+        token_response = requests.post(
+            "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+            json={"app_id": app_id, "app_secret": app_secret},
+            timeout=10,
+        )
+        token_response.raise_for_status()
+        token_data = token_response.json()
+        if token_data.get("code") != 0:
+            print(f"Feishu token request failed (code={token_data.get('code')}).")
+            return 1
 
-items = messages_data.get("data", {}).get("items", [])
-print(f"✅ 获取到 {len(items)} 条最新消息")
-print()
+        access_token = token_data.get("tenant_access_token")
+        if not access_token:
+            print("Feishu token response did not contain an access token.")
+            return 1
 
-# 显示最新消息
-for i, msg in enumerate(items[-3:]):  # 最新3条，不反转
-    msg_type = msg.get('msg_type')
-    sender = msg.get('sender', {}).get('sender_id', 'unknown')
-    create_time = msg.get('create_time')
-    msg_id = msg.get('message_id')
+        response = requests.get(
+            "https://open.feishu.cn/open-apis/im/v1/messages",
+            headers={"Authorization": f"Bearer {access_token}"},
+            params={"container_id_type": "chat", "container_id": chat_id, "page_size": 5},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        print(f"Feishu request failed: {type(exc).__name__}")
+        return 1
 
-    timestamp = time.strftime('%H:%M:%S', time.localtime(int(create_time)/1000))
+    if payload.get("code") != 0:
+        print(f"Feishu message request failed (code={payload.get('code')}).")
+        return 1
 
-    print(f"消息 {i+1}: [{timestamp}] 类型={msg_type}")
-    print(f"  完整消息结构: {json.dumps(msg, indent=2, ensure_ascii=False)[:500]}...")
+    items = payload.get("data", {}).get("items", [])
+    print(f"Fetched {len(items)} recent messages; displaying up to three.")
+    for index, message in enumerate(items[-3:], start=1):
+        create_time = message.get("create_time")
+        timestamp = (
+            time.strftime("%H:%M:%S", time.localtime(int(create_time) / 1000))
+            if create_time
+            else "unknown time"
+        )
+        print(f"Message {index}: [{timestamp}] type={message.get('msg_type', 'unknown')}")
+        if message.get("msg_type") != "text":
+            continue
 
-    if msg_type == 'text':
-        body = msg.get('body', {})
-        content_str = body.get('content', '')
-        print(f"  原始内容: {content_str[:200]}")
+        content = message.get("body", {}).get("content", "")
         try:
-            content_data = json.loads(content_str)
-            text = content_data.get('text', '')
-            print(f"  解析文本: {text[:100]}")
+            text = json.loads(content).get("text", "")
+        except (json.JSONDecodeError, TypeError):
+            text = str(content)
+        print(f"  Text: {text[:200]}")
+        mentions = re.findall(r"@(\w+|[一-鿿]+)", text)
+        if mentions:
+            print(f"  Mentions detected: {mentions}")
 
-            # 检查 @mention
-            mentions = re.findall(r'@(\w+|[一-鿿]+)', text)
-            if mentions:
-                print(f"  🎯 发现 @mention: {mentions}")
-        except Exception as e:
-            print(f"  解析错误: {e}")
+    return 0
 
-    print()
 
-print()
-print("✅ 消息检查完成")
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

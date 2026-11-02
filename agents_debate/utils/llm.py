@@ -3,12 +3,45 @@
 Unified interface supporting multiple AI Providers.
 """
 
+import json
 import os
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any, Dict, Optional
 
 from agents_debate.utils.display import print_info
+
+
+def _load_json_object(response_text: str) -> Dict[str, Any]:
+    """Parse model output and enforce the structured-output contract."""
+    if "```json" in response_text:
+        response_text = response_text.split("```json", 1)[1].split("```", 1)[0].strip()
+    elif "```" in response_text:
+        response_text = response_text.split("```", 1)[1].split("```", 1)[0].strip()
+
+    value = json.loads(response_text)
+    if not isinstance(value, dict):
+        raise ValueError("Structured model response must be a JSON object")
+    return value
+
+
+def _completion_text(response: Any) -> str:
+    """Extract text from an OpenAI-compatible completion response."""
+    content = response.choices[0].message.content
+    if content is None:
+        return ""
+    if not isinstance(content, str):
+        raise TypeError("LLM completion content must be a string")
+    return content
+
+
+def _stream_chunk_text(chunk: Any) -> str:
+    """Read text only from a well-formed streaming chunk."""
+    choices = getattr(chunk, "choices", None)
+    if not choices:
+        return ""
+    content = getattr(getattr(choices[0], "delta", None), "content", None)
+    return content if isinstance(content, str) else ""
 
 
 class AIProvider(str, Enum):
@@ -51,27 +84,35 @@ class AnthropicClient(LLMClient):
     def generate(
         self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
     ) -> str:
-        messages = [{"role": "user", "content": prompt}]
+        from anthropic.types import MessageParam
 
-        kwargs = {
-            "model": self.model,
-            "max_tokens": 4096,
-            "temperature": temperature,
-            "messages": messages,
-        }
-
+        messages: list[MessageParam] = [{"role": "user", "content": prompt}]
         if system_prompt:
-            kwargs["system"] = system_prompt
-
-        response = self.client.messages.create(**kwargs)
-        return response.content[0].text
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=4096,
+                temperature=temperature,
+                system=system_prompt,
+                messages=messages,
+            )
+        else:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=4096,
+                temperature=temperature,
+                messages=messages,
+            )
+        if not response.content or not hasattr(response.content[0], "text"):
+            raise TypeError("Anthropic response did not contain a text block")
+        text = response.content[0].text
+        if not isinstance(text, str):
+            raise TypeError("Anthropic response text must be a string")
+        return text
 
     def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
     ) -> Dict[str, Any]:
         # Use native tool calling feature (Claude 3.5+)
-        import json
-
         json_schema = json.dumps(schema, ensure_ascii=False)
 
         enhanced_prompt = f"""Please output your response in the following JSON Schema format:
@@ -86,13 +127,7 @@ Please output only JSON format result, do not include other content."""
 
         response_text = self.generate(enhanced_prompt, system_prompt, temperature=0.3)
 
-        # Extract JSON
-        if "```json" in response_text:
-            response_text = response_text.split("```json")[1].split("```")[0].strip()
-        elif "```" in response_text:
-            response_text = response_text.split("```")[1].split("```")[0].strip()
-
-        return json.loads(response_text)
+        return _load_json_object(response_text)
 
 
 class OpenAIClient(LLMClient):
@@ -110,7 +145,9 @@ class OpenAIClient(LLMClient):
     def generate(
         self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
     ) -> str:
-        messages = []
+        from openai.types.chat import ChatCompletionMessageParam
+
+        messages: list[ChatCompletionMessageParam] = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
@@ -118,13 +155,11 @@ class OpenAIClient(LLMClient):
         response = self.client.chat.completions.create(
             model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
-        return response.choices[0].message.content or ""
+        return _completion_text(response)
 
     def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
     ) -> Dict[str, Any]:
-        import json
-
         json_schema = json.dumps(schema, ensure_ascii=False)
 
         enhanced_prompt = f"""Please output your response in the following JSON Schema format:
@@ -140,12 +175,7 @@ Please output only JSON format result, do not include other content."""
         response_text = self.generate(enhanced_prompt, system_prompt, temperature=0.3)
 
         # Extract JSON
-        if "```json" in response_text:
-            response_text = response_text.split("```json")[1].split("```")[0].strip()
-        elif "```" in response_text:
-            response_text = response_text.split("```")[1].split("```")[0].strip()
-
-        return json.loads(response_text)
+        return _load_json_object(response_text)
 
 
 class OpenRouterClient(LLMClient):
@@ -169,7 +199,9 @@ class OpenRouterClient(LLMClient):
     def generate(
         self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
     ) -> str:
-        messages = []
+        from openai.types.chat import ChatCompletionMessageParam
+
+        messages: list[ChatCompletionMessageParam] = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
@@ -177,13 +209,11 @@ class OpenRouterClient(LLMClient):
         response = self.client.chat.completions.create(
             model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
-        return response.choices[0].message.content or ""
+        return _completion_text(response)
 
     def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
     ) -> Dict[str, Any]:
-        import json
-
         json_schema = json.dumps(schema, ensure_ascii=False)
 
         enhanced_prompt = f"""Please output your response in the following JSON Schema format:
@@ -199,12 +229,7 @@ Please output only JSON format result, do not include other content."""
         response_text = self.generate(enhanced_prompt, system_prompt, temperature=0.3)
 
         # Extract JSON
-        if "```json" in response_text:
-            response_text = response_text.split("```json")[1].split("```")[0].strip()
-        elif "```" in response_text:
-            response_text = response_text.split("```")[1].split("```")[0].strip()
-
-        return json.loads(response_text)
+        return _load_json_object(response_text)
 
 
 class MiniMaxClient(LLMClient):
@@ -233,7 +258,9 @@ class MiniMaxClient(LLMClient):
     def generate(
         self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
     ) -> str:
-        messages = []
+        from openai.types.chat import ChatCompletionMessageParam
+
+        messages: list[ChatCompletionMessageParam] = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
@@ -241,7 +268,7 @@ class MiniMaxClient(LLMClient):
         response = self.client.chat.completions.create(
             model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
-        return response.choices[0].message.content or ""
+        return _completion_text(response)
 
     def generate_with_interrupt_check(
         self,
@@ -256,7 +283,9 @@ class MiniMaxClient(LLMClient):
         Returns:
             tuple of (generated_text, was_interrupted)
         """
-        messages = []
+        from openai.types.chat import ChatCompletionMessageParam
+
+        messages: list[ChatCompletionMessageParam] = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
@@ -279,16 +308,15 @@ class MiniMaxClient(LLMClient):
                 if message_gateway:
                     interrupt = message_gateway.check_and_clear_interrupt()
                     if interrupt and interrupt.get("requested"):
-                        print_info(f"[{agent_name}] Interrupt detected during streaming!")
+                        print_info("Interrupt detected during streaming")
                         was_interrupted = True
                         break
 
                 # Accumulate response content
-                if chunk.choices and chunk.choices[0].delta.content:
-                    full_response += chunk.choices[0].delta.content
+                full_response += _stream_chunk_text(chunk)
 
-        except Exception as e:
-            print(f"Error in streaming generation: {e}")
+        except Exception:
+            print("Error in streaming generation")
             # Return what we have so far
 
         return full_response or "", was_interrupted
@@ -296,8 +324,6 @@ class MiniMaxClient(LLMClient):
     def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None
     ) -> Dict[str, Any]:
-        import json
-
         json_schema = json.dumps(schema, ensure_ascii=False)
 
         enhanced_prompt = f"""Please output your response in the following JSON Schema format:
@@ -313,12 +339,7 @@ Please output only JSON format result, do not include other content."""
         response_text = self.generate(enhanced_prompt, system_prompt, temperature=0.3)
 
         # Extract JSON
-        if "```json" in response_text:
-            response_text = response_text.split("```json")[1].split("```")[0].strip()
-        elif "```" in response_text:
-            response_text = response_text.split("```")[1].split("```")[0].strip()
-
-        return json.loads(response_text)
+        return _load_json_object(response_text)
 
 
 def create_llm_client(

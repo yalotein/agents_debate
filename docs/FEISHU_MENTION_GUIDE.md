@@ -10,6 +10,13 @@ When users @mention in a Feishu group, the bot will:
 3. The @mentioned bot will immediately respond
 4. The debate then continues normal flow
 
+Plain-text messages and rich-text `post` messages are accepted in both webhook
+and long-poll modes. Rich-text paragraphs are flattened in display order, and
+`at` elements are resolved using Feishu mention metadata plus the configured
+`bot_name_mapping`. When a mapping is configured, only mapped participant
+names are targeted; unknown names do not select an arbitrary debate agent.
+Without a mapping, legacy internal-name/role aliases remain available.
+
 ## Prerequisites
 
 - Feishu bot configured (see `ENVIRONMENT.md`)
@@ -23,7 +30,7 @@ When users @mention in a Feishu group, the bot will:
 1. Visit [Feishu Open Platform](https://open.feishu.cn/app)
 2. Create or select your custom app
 3. Record the following:
-   - **App ID** (format: `cli_xxxxxxxxxxxxx`)
+   - **App ID** (format: `cli_xxxxxxxxxxxxx`); use your own value and never publish it with credentials
    - **App Secret** (found on Credentials & Basic Info page)
 
 ### 2. Configure Event Subscription
@@ -35,17 +42,19 @@ When users @mention in a Feishu group, the bot will:
 4. Configure **Request URL**:
 
 ```
-https://your-server-domain-or-ip:8080/webhook/feishu/cli_yourAppID
+https://your-domain.example/webhook/feishu/bot_0
 ```
 
-Example:
-```
-https://yourserver.com:8080/webhook/feishu/cli_aae370da8bf89d06
-```
+The final path segment is this application's internal bot ID, **not** the
+Feishu App ID: use `bot_0` for `FEISHU_*_1`, `bot_1` for `FEISHU_*_2`, and so
+on. Configure the matching `FEISHU_VERIFICATION_TOKEN_n` for every bot when
+the webhook is exposed off loopback.
+
+Use a domain with valid TLS. Do not expose the webhook over plain HTTP.
 
 5. Click "Verify" to complete URL verification
 
-### 3. Get Verification Token (Optional but Recommended)
+### 3. Configure the Verification Token (Required Off Loopback)
 
 1. On the event subscription page, click "Verification Token"
 2. Copy the verification token
@@ -60,8 +69,8 @@ FEISHU_VERIFICATION_TOKEN_1=your_verification_token
 Add to `.env` file:
 
 ```bash
-# Feishu app credentials
-FEISHU_APP_ID_1=cli_aae370da8bf89d06
+# Feishu app credentials (replace placeholders locally; do not commit real values)
+FEISHU_APP_ID_1=cli_yourAppID
 FEISHU_APP_SECRET_1=yourAppSecret
 FEISHU_VERIFICATION_TOKEN_1=your_verification_token
 
@@ -70,8 +79,13 @@ FEISHU_GROUP_CHAT_ID=oc_yourGroupID
 
 # Webhook server port
 WEBHOOK_PORT=8080
-WEBHOOK_HOST=0.0.0.0
+WEBHOOK_HOST=127.0.0.1
 ```
+
+Keep the application bound to loopback behind a TLS-terminating, access-controlled
+reverse proxy. If binding to a non-loopback interface is required, configure a
+verification token for every bot first. The control API remains disabled unless
+`DEBATE_CONTROL_TOKEN` is set; protect it with the same authenticated ingress.
 
 ### 5. Ensure Server Accessibility
 
@@ -90,8 +104,13 @@ ngrok http 8080
 
 Then configure in Feishu Open Platform:
 ```
-Request URL: https://abc123.ngrok.io/webhook/feishu/cli_aae370da8bf89d06
+Request URL: https://abc123.ngrok.io/webhook/feishu/bot_0
 ```
+
+For additional bots, use their corresponding `bot_1`–`bot_3` route. Keep the
+verification token configured; the tunnel's HTTPS URL does not replace bot
+authentication. The control API remains disabled unless its separate token is
+configured.
 
 **Option B: Using Cloud Server**
 
@@ -110,13 +129,16 @@ Ensure:
 ### 7. Start Service
 
 ```bash
-# Terminal 1: Start webhook server
-cd /home/xiaozhou/Projects/agents_debate
-python3 examples/feishu_debate.py webhook
-
-# Terminal 2: Start debate
-python3 examples/feishu_debate.py
+# Start webhook receiver and debate together in ONE process
+python3 examples/feishu_debate.py webhook --confirm-live
 ```
+
+Do not start `agents_debate.server.webhook_server` as a separate process and
+expect it to interrupt a debate in another process: the message gateway and
+active Claude process are process-local. This example embeds the authenticated
+webhook receiver in the same process as the debate. Keep `WEBHOOK_HOST`
+loopback-bound behind a TLS-terminating, access-controlled reverse proxy, or
+use the recommended `longpoll` mode instead.
 
 ### 8. Test @Mention
 
@@ -152,11 +174,11 @@ User @支持者 你好
     ↓
 Feishu sends webhook to server
     ↓
-Webhook server parses message
+Same-process webhook receiver parses message
     ↓
 Detected @支持者 (Bot_1)
     ↓
-Current speaker stops → Interrupt triggered
+Current Claude process group is stopped → interrupt triggered
     ↓
 Message queued for Bot_1
     ↓

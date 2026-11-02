@@ -9,7 +9,7 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Installation](installation.md) | Requirements, pip/Docker install, GUI launch, optional integrations |
 | [Architecture](architecture.md) | Components, debate lifecycle, HITL and memory design |
 | [API Reference](api.md) | Python API, configuration models, CLI, Feishu integration |
-| [Deployment](DEPLOYMENT.md) | Docker / pip deployment options |
+| [Deployment](DEPLOYMENT.md) | Local source path, package boundary, Docker limitation, and remote security contract |
 
 ## Feature guides
 
@@ -19,6 +19,7 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Feishu Setup Guide](feishu_setup_guide.md) | Create Feishu apps, configure multi-bot debates |
 | [Feishu Mention Guide](FEISHU_MENTION_GUIDE.md) | @mention interrupts and human-in-the-loop in Feishu |
 | [Resource Citations](resource_citations.md) | How agents cite sources and how citations are stored |
+| [引用来源与状态说明](resource_citations_zh.md) | 中文说明引用格式、URL 响应状态与 JSON 导出语义 |
 | [How to Debate](../examples/HOW_TO_DEBATE.md) | Interactive CLI walkthrough |
 
 ## Design & process

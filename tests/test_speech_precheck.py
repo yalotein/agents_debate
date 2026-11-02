@@ -108,7 +108,7 @@ class TestGhostModeAbort:
 
         response, resources = agent.generate_response(_state())
 
-        assert response == "(Bot_1 failed to speak: process killed by interrupt)"
+        assert response == "(Bot_1 failed to speak; see sanitized diagnostics)"
         assert resources == []
 
     def test_claude_path_contract_is_the_same_message(self):
@@ -122,6 +122,31 @@ class TestGhostModeAbort:
 
         with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
             agent.generate_response(_state())
+
+    def test_errorless_cli_abort_does_not_emit_contract_warning(self, monkeypatch):
+        from agents_debate.providers import base as provider_base
+
+        class KilledProvider(FailingProvider):
+            def call_agent(self, instruction, system_prompt=None, **kwargs):
+                return AgentResult(
+                    success=False,
+                    result="",
+                    trajectory=[],
+                    metadata={},
+                    error=None,
+                )
+
+        warnings = []
+        monkeypatch.setattr(provider_base, "print_warning", warnings.append)
+        agent = ProviderAgent(name="Bot_1", persona="an economist", provider=KilledProvider())
+        gateway = get_message_gateway()
+        gateway.stop_requested = True
+        agent.message_gateway = gateway
+
+        with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
+            agent.generate_response(_state())
+
+        assert warnings == []
 
     def test_node_discards_aborted_speech_without_error_message(self):
         from agents_debate.nodes.agent_node import create_agent_node

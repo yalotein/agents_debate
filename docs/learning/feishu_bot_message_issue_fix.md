@@ -278,7 +278,7 @@ print(f"Today's @bot messages: {len(at_messages)}")
 After fix, verify with:
 
 ```bash
-cd /home/xiaozhou/Projects/agents_debate
+cd agents_debate
 python3 examples/check_messages.py
 ```
 

@@ -2,8 +2,8 @@
 
 import logging
 import os
-import shutil
 import sys
+import threading
 
 from dotenv import load_dotenv
 from rich.console import Console
@@ -15,17 +15,13 @@ from agents_debate.core.config import (
     TerminationConfig,
 )
 from agents_debate.orchestrator import DebateOrchestrator, quick_debate
+from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.utils.display import (
     print_error,
     print_info,
     print_success,
     print_warning,
 )
-
-# Load environment variables. Importing this module should not have side
-# effects, but the CLI is the process entry point, so reading .env here keeps
-# every command path consistent.
-load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -63,20 +59,35 @@ def check_environment() -> bool:
     the `claude` binary. This used to demand OPENROUTER_API_KEY and refuse to
     start on a deployment that intentionally has no LLM keys at all.
     """
-    if shutil.which("claude") is None:
-        print_error("Claude Code CLI not found on PATH")
-        console.print("  [red]✗[/red] `claude` is required: debaters are Claude Code sessions")
+    ready, reason = ClaudeCodeProvider().readiness()
+    if not ready:
+        print_error(reason)
+        console.print("  [red]✗[/red] `claude` must be installed and logged in")
         console.print()
         console.print(
-            "[dim]Install it from https://claude.ai/code, then run `claude --version`[/dim]"
+            "[dim]Install it from https://claude.ai/code, then run "
+            "`claude --version` and `claude auth status`[/dim]"
         )
         return False
 
+    # quick_debate defaults DebateConfig.ai_provider to OpenRouter. If a flow
+    # provider is selected explicitly, only that provider's key (or the
+    # explicit moderator key) can initialize it; an unrelated provider key
+    # must not suppress this warning.
+    flow_provider = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
+    supported_flow_providers = {"openrouter", "anthropic", "openai", "minimax"}
+    if flow_provider:
+        flow_key_configured = bool(os.getenv("MODERATOR_LLM_API_KEY")) or (
+            flow_provider in supported_flow_providers
+            and bool(os.getenv(f"{flow_provider.upper()}_API_KEY"))
+        )
+    else:
+        flow_key_configured = bool(os.getenv("OPENROUTER_API_KEY"))
+
     # The flow-control LLM (early-stop judgment and the final summary) is
-    # optional; without it the moderator and judge fall back to heuristics.
-    if not os.getenv("MODERATOR_LLM_PROVIDER") and not any(
-        os.getenv(f"{name}_API_KEY") for name in ("OPENROUTER", "ANTHROPIC", "OPENAI", "MINIMAX")
-    ):
+    # optional; without its matching provider/key the moderator and judge
+    # fall back to heuristics.
+    if not flow_key_configured:
         print_warning("No flow-control LLM configured; using heuristic termination and summary")
 
     return True
@@ -86,10 +97,6 @@ def interactive_mode():
     """Interactive mode"""
     print_banner()
 
-    if not check_environment():
-        console.print("\n[yellow]Install the Claude Code CLI, then run this again.[/yellow]\n")
-        return
-
     # Input topic
     console.print("[bold cyan]Please enter debate topic:[/bold cyan]")
     topic = console.input("> ").strip()
@@ -97,6 +104,10 @@ def interactive_mode():
     if not topic:
         print_error("Topic cannot be empty")
         return
+
+    if not check_environment():
+        console.print("\n[yellow]Install the Claude Code CLI, then run this again.[/yellow]\n")
+        sys.exit(1)
 
     console.print()
 
@@ -164,17 +175,32 @@ def interactive_mode():
 
         orchestrator = DebateOrchestrator()
         orchestrator.setup(config)
+        if getattr(sys.stdin, "isatty", lambda: False)():
+            # Keep CLI controls in this process so commands share the exact
+            # MessageGateway used by the running orchestrator. A separate
+            # `python -m agents_debate.commands` process has an isolated state.
+            from agents_debate.commands import interactive_command_loop
+
+            console.print(
+                "[dim]During the debate, use /pause, /resume <message>, /status, "
+                "or /stop. Type exit or Ctrl+D to leave the control prompt.[/dim]"
+            )
+            threading.Thread(
+                target=interactive_command_loop,
+                name="debate-cli-controls",
+                daemon=True,
+            ).start()
         result = orchestrator.run_debate()
 
         if result.get("success"):
             console.print()
             print_success("Debate completed!")
         else:
-            print_error(f"Debate failed: {result.get('error')}")
+            print_error("Debate failed; see sanitized application diagnostics")
 
-    except Exception as e:
-        print_error(f"Run failed: {e}")
-        logger.exception("Interactive run failed")
+    except Exception:
+        print_error("Run failed; see sanitized application logs")
+        logger.error("Interactive run failed")
 
 
 def quick_mode():
@@ -185,7 +211,10 @@ def quick_mode():
     parser.add_argument("topic", help="Debate topic")
     parser.add_argument("--rounds", "-r", type=int, default=5, help="Maximum rounds")
     parser.add_argument(
-        "--agents", "-a", nargs="+", help="Agent list (format: name:stance:role:type)"
+        "--agents",
+        "-a",
+        nargs="+",
+        help="Agent list (format: name:stance:role:ai|human|h)",
     )
     parser.add_argument(
         "--human",
@@ -196,52 +225,59 @@ def quick_mode():
 
     args = parser.parse_args()
 
+    if not 1 <= args.rounds <= 20:
+        parser.error("--rounds must be between 1 and 20")
+
+    valid_stances = {"support", "oppose", "neutral"}
+    agents = []
+    for agent_str in args.agents or []:
+        parts = agent_str.split(":")
+        if (
+            len(parts) > 4
+            or len(parts) < 2
+            or not parts[0].strip()
+            or parts[1].lower() not in valid_stances
+            or (len(parts) > 3 and parts[3].lower() not in {"ai", "human", "h"})
+        ):
+            parser.error(
+                f"invalid --agents value {agent_str!r}; expected "
+                "name:support|oppose|neutral[:role[:ai|human|h]]"
+            )
+        agents.append(
+            {
+                "name": parts[0],
+                "stance": parts[1].lower(),
+                "role": parts[2] if len(parts) > 2 and parts[2] else "Participant",
+                "is_human": len(parts) > 3 and parts[3].lower() in {"human", "h"},
+            }
+        )
+
+    for human_str in args.human or []:
+        parts = human_str.split(":")
+        if (
+            len(parts) > 3
+            or len(parts) < 2
+            or not parts[0].strip()
+            or parts[1].lower() not in valid_stances
+        ):
+            parser.error(
+                f"invalid --human value {human_str!r}; expected "
+                "name:support|oppose|neutral[:role]"
+            )
+        agents.append(
+            {
+                "name": parts[0],
+                "stance": parts[1].lower(),
+                "role": parts[2] if len(parts) > 2 and parts[2] else "Human Participant",
+                "is_human": True,
+            }
+        )
+
     print_banner()
 
     if not check_environment():
         print_error("Environment configuration incomplete, cannot run")
         sys.exit(1)
-
-    # Parse agents
-    agents = []
-
-    # Parse --agents parameter
-    if args.agents:
-        for agent_str in args.agents:
-            parts = agent_str.split(":")
-            if len(parts) < 2:
-                print_warning(f"Invalid format: {agent_str}")
-                continue
-
-            agent = {
-                "name": parts[0],
-                "stance": parts[1],
-                "role": parts[2] if len(parts) > 2 else "Participant",
-            }
-            # Check if 4th parameter is human/h
-            if len(parts) > 3 and parts[3].lower() in ["human", "h"]:
-                agent["is_human"] = True
-            else:
-                agent["is_human"] = False
-
-            agents.append(agent)
-
-    # Parse --human parameter (shortcut)
-    if args.human:
-        for human_str in args.human:
-            parts = human_str.split(":")
-            if len(parts) < 2:
-                print_warning(f"Invalid human format: {human_str}")
-                continue
-
-            agents.append(
-                {
-                    "name": parts[0],
-                    "stance": parts[1],
-                    "role": parts[2] if len(parts) > 2 else "Human Participant",
-                    "is_human": True,
-                }
-            )
 
     # If no agents, use default (all AI)
     if not agents:
@@ -263,25 +299,18 @@ def quick_mode():
                 )
             )
         else:
-            print_error(f"Debate failed: {result.get('error')}")
+            print_error("Debate failed; see sanitized application diagnostics")
             sys.exit(1)
 
-    except Exception as e:
-        print_error(f"Run failed: {e}")
-        logger.exception("Quick run failed")
+    except Exception:
+        print_error("Run failed; see sanitized application logs")
+        logger.error("Quick run failed")
         sys.exit(1)
 
 
 def demo_mode():
-    """Demo mode - Use preset examples"""
+    """Demo mode - run a real debate on one of the preset topics."""
     print_banner()
-
-    if not check_environment():
-        print_warning("Environment configuration incomplete, demo may not run properly")
-        console.print()
-        response = console.input("Continue? (y/N): ").strip().lower()
-        if response != "y":
-            return
 
     # Preset examples
     demo_topics = [
@@ -308,6 +337,16 @@ def demo_mode():
         print_error("Invalid input")
         return
 
+    if not check_environment():
+        print_error("Demo requires a ready Claude Code CLI; refusing to continue.")
+        sys.exit(1)
+
+    print_warning(
+        "Demo mode runs a real CLI-backed debate (not a prerecorded simulation); "
+        "it may use the authenticated provider account's quota. Runtime depends on "
+        "the provider and debate settings."
+    )
+
     console.print()
 
     # Run with default agents
@@ -318,15 +357,21 @@ def demo_mode():
             console.print()
             print_success("Demo completed!")
         else:
-            print_error(f"Demo failed: {result.get('error')}")
+            print_error("Demo failed; see sanitized application diagnostics")
+            sys.exit(1)
 
-    except Exception as e:
-        print_error(f"Run failed: {e}")
+    except Exception:
+        print_error("Run failed; exception details omitted")
+        sys.exit(1)
 
 
 def main():
     """Main entry point"""
     import argparse
+
+    # Loading a repository-local .env is an entry-point concern. Importing
+    # agents_debate.cli as a library must not mutate the caller's environment.
+    load_dotenv()
 
     # The CLI is the process entry point: this is where logging gets its
     # level (INFO, or DEBUG with DEBATE_DEBUG=1).
@@ -337,22 +382,30 @@ def main():
 
     install_signal_reapers()
 
-    parser = argparse.ArgumentParser(description="agents_debate - Multi-Agent Debate Platform")
+    parser = argparse.ArgumentParser(
+        description="agents_debate - Multi-Agent Debate Platform",
+        epilog=(
+            'Quick mode: --quick "topic" [--rounds 1..20] '
+            "[--agents name:stance:role:ai|human ...] [--human name:stance]"
+        ),
+    )
     parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
     parser.add_argument("--quick", "-q", action="store_true", help="Quick mode")
 
     args, remaining = parser.parse_known_args()
 
-    if args.demo:
-        demo_mode()
-    elif args.quick:
-        # Re-parse parameters for quick mode
-        import sys
-
-        sys.argv = [sys.argv[0]] + remaining
-        quick_mode()
-    else:
-        interactive_mode()
+    try:
+        if args.demo:
+            demo_mode()
+        elif args.quick:
+            # Re-parse parameters for quick mode
+            sys.argv = [sys.argv[0]] + remaining
+            quick_mode()
+        else:
+            interactive_mode()
+    except EOFError:
+        print_warning("Input closed; exiting without starting a debate.")
+        sys.exit(0)
 
 
 if __name__ == "__main__":

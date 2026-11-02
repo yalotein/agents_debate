@@ -1,0 +1,26 @@
+from pathlib import Path
+
+
+def test_gui_container_syncs_locked_gui_dependencies_without_shipping_uv():
+    root = Path(__file__).resolve().parents[1]
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    streamlit_config = (root / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+
+    assert (
+        "FROM python:3.13-slim@sha256:"
+        "cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f" in dockerfile
+    )
+    assert "COPY pyproject.toml uv.lock README.md ./" in dockerfile
+    assert (
+        "from=ghcr.io/astral-sh/uv:0.12.17@sha256:"
+        "10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc,source=/uv,target=/bin/uv"
+        in dockerfile
+    )
+    assert "uv sync --locked --no-default-groups --extra gui" in dockerfile
+    assert 'ENV PATH="/app/.venv/bin:$PATH"' in dockerfile
+    assert "STREAMLIT_BROWSER_GATHER_USAGE_STATS=false" in dockerfile
+    assert "COPY .streamlit/ ./.streamlit/" in dockerfile
+    assert "[browser]\ngatherUsageStats = false" in streamlit_config
+    assert 'pip install --no-cache-dir ".[gui]"' not in dockerfile
+    assert "apt-get update" not in dockerfile
+    assert "apt-get install" not in dockerfile

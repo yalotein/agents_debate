@@ -4,7 +4,7 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 
 ## Requirements
 
-- **Python 3.13** — `psycopg2-binary` 2.9.9 has no 3.13 wheel; this repo pins 2.9.11. In the `agents_home` checkout, create the conda env from `environment.yml` instead of a virtualenv.
+- **Python 3.13** — the package metadata and CI target this floor.
 - **Claude Code CLI** (`claude`) — debate agents are driven through the Claude Code CLI as full agent backends. No LLM API keys are required for debate participants. Install: https://claude.ai/code
 - Optional:
   - **Feishu (Lark) apps** — for running debates in Feishu groups
@@ -29,12 +29,12 @@ cp .env.example .env
 claude --version
 
 # 5. Run a quick debate
-python examples/quick_start.py
+python examples/quick_start.py --confirm-live
 ```
 
 ## GUI
 
-The web UI is built with Streamlit:
+The web UI is built with Streamlit and is available only from a source checkout; `gui/` is not included in the wheel or sdist. Run this from the cloned repository root:
 
 ```bash
 streamlit run gui/app.py --server.port 8501
@@ -44,19 +44,15 @@ streamlit run gui/app.py --server.port 8501
 GUI pages:
 - **Setup** — enter a topic, pick agent count, rounds, and advanced options (research, structured output)
 - **Live** — real-time debate stream with pause/resume/stop and @mention human-in-the-loop
-- **Result** — full transcript, conclusion, consensus score, JSON export
+- **Result** — full transcript, conclusion, adjacent-round vocabulary-overlap indicator (not agreement), JSON export
 
 ## Docker (not supported yet)
 
-`docker compose up` starts the Streamlit shell, but the image does not
-install the Claude Code CLI, so no debate can run: the GUI disables Start
-when `claude --version` fails. The healthcheck also calls `curl`, which the
-slim base image does not ship.
-
-Use the pip path above. Making the image real means installing Node and
-`@anthropic-ai/claude-code`, mounting the CLI's credentials, replacing the
-healthcheck, and correcting the Feishu variable names in
-`docker-compose.yml`; tracked in [issues](issues/README.md).
+Docker Path B is frozen for v0.1. `docker compose up` starts only a
+loopback-bound Streamlit shell. The image does not install or authenticate
+Claude Code CLI, so no debate can run and the GUI disables Start. It is not a
+local, remote, or production deployment path. Use the source installation
+above; remaining image work is tracked as [I-015](issues/2026-09-04-docker-image-cannot-run-debates.md).
 
 ## Optional: agents_memory (shared memory)
 
@@ -70,7 +66,13 @@ export PYTHONPATH=/path/to/agents_memory   # option B
 echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<pw>@<host>:5432/postgres' >> .env
 ```
 
-Auto-enabled when `AGENTS_MEMORY_DSN` is present; debates run unchanged if the database is unreachable. Full guide: [agents_memory_integration.md](agents_memory_integration.md).
+The memory adapter uses the psycopg 3 driver for these standard PostgreSQL DSN
+forms; the sibling `agents_memory` package supplies SQLAlchemy and its
+`MemoryRepo` implementation.
+
+Auto-enabled when `AGENTS_MEMORY_DSN` is present and `memory.enabled` is unset; `memory.enabled=False` explicitly opts out. Debates run unchanged if memory is unavailable. Full guide: [agents_memory_integration.md](agents_memory_integration.md).
+
+Privacy note: optional semantic-index recall is tenant-scoped and cannot isolate users in the same tenant. The multi-user GUI therefore requires an authenticated reverse proxy, derives the memory `user` from its trusted subject header, fails closed if identity is missing, and disables the semantic index. The same identity scopes GUI live-run ownership and archive directories. Configure `AGENTS_DEBATE_TRUSTED_USER_HEADER` and `AGENTS_DEBATE_USER_ID_SECRET` in the deployment secret store. Do not expose the GUI publicly until this proxy path is configured and verified.
 
 ## Optional: Feishu group debates
 
@@ -78,5 +80,5 @@ Create Feishu apps (one per debate bot), then set `FEISHU_APP_ID_1` … `FEISHU_
 
 ## Environment notes
 
-- The historical conda environment (`agents_debate`) and package pins are described in [ENVIRONMENT.md](../ENVIRONMENT.md). Any Python 3.13 environment with `requirements.txt` installed works.
+- Virtualenv and conda setup plus the declared dependency ranges are described in [ENVIRONMENT.md](../ENVIRONMENT.md).
 - `HOW_TO_DEBATE.md` in `examples/` walks through CLI usage interactively.

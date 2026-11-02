@@ -3,6 +3,13 @@
 **Date:** 2026-07-29
 **Status:** COMPLETED
 
+> **Historical implementation snapshot, not an operational setup guide.**
+> Some examples below describe superseded behavior. For current deployment
+> requirements, use the [Feishu setup guide](../feishu_setup_guide.md),
+> [mention/webhook guide](../FEISHU_MENTION_GUIDE.md), and
+> [permissions/security notes](../../FEISHU_PERMISSIONS.md). Never copy sample
+> credentials into a live environment.
+
 ---
 
 ## Overview
@@ -268,7 +275,7 @@ All import tests passed:
 To use Feishu integration, the user needs to:
 
 1. **Create 4 Feishu Apps** at [open.feishu.cn](https://open.feishu.cn/)
-   - Note App ID, App Secret, Encrypt Key for each
+   - Note App ID, App Secret, and Verification Token for each. Encrypt Key is not currently used by this app for signature verification.
 
 2. **Configure Permissions** for each app:
    - `im:message` - Send messages
@@ -279,8 +286,8 @@ To use Feishu integration, the user needs to:
    - `im.message.receive_v1`
 
 4. **Deploy Webhook Server**:
-   - Requires public IP or ngrok for testing
-   - Configure callback URLs for each app
+   - Use the current setup guide's TLS-terminating, access-controlled ingress and configure a verification token for every off-loopback bot.
+   - Callback paths use internal bot IDs such as `bot_0`/`bot_1`, not Feishu App IDs.
 
 5. **Add Bots to Group**:
    - Create Feishu group
@@ -289,10 +296,11 @@ To use Feishu integration, the user needs to:
 
 6. **Configure Environment**:
    ```bash
-   export FEISHU_APP_ID_1=cli_abc123
-   export FEISHU_APP_SECRET_1=secret123
+   export FEISHU_APP_ID_1="<replace-with-app-id>"
+   export FEISHU_APP_SECRET_1="<replace-with-app-secret>"
+   export FEISHU_VERIFICATION_TOKEN_1="<replace-with-verification-token>"
    # ... for bots 2-4
-   export FEISHU_GROUP_CHAT_ID=oc_xyz789
+   export FEISHU_GROUP_CHAT_ID="<replace-with-group-chat-id>"
    ```
 
 ---

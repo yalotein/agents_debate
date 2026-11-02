@@ -8,7 +8,7 @@ Findings below were written by the first-time user reviewer from the real tree a
 
 ---
 
-Branch reviewed: `final-version` at `/Users/frankji/Projects/Yalotein/agents_debate`. All claims below cite file:line from the real tree.
+Branch reviewed: `final-version` in the reviewed checkout. All claims below cite repository-relative file:line references; personal workstation paths are intentionally omitted.
 
 ### Score
 

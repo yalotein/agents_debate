@@ -7,6 +7,7 @@ fail if that regresses.
 
 import threading
 import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -85,8 +86,64 @@ class TestStop:
         gateway.reset()
         assert gateway.wait_if_paused(poll_seconds=POLL) is False
 
+    def test_resume_after_stop_does_not_cancel_stop(self, gateway):
+        gateway.request_pause()
+        gateway.request_stop()
+
+        # Late control requests may release the pause event, but only reset()
+        # starts a new debate and clears the terminal stop request.
+        assert gateway.resume() is False
+        assert gateway.check_stop() is True
+        assert gateway.wait_if_paused(poll_seconds=POLL) is True
+
+    def test_repeated_stop_and_late_pause_remain_stopped_until_reset(self, gateway):
+        assert gateway.request_stop() is True
+        assert gateway.request_stop() is True
+        assert gateway.request_pause() is False
+        assert gateway.request_interrupt("stale post-stop input") is False
+        assert gateway.wait_if_paused(poll_seconds=POLL) is True
+
+        gateway.reset()
+        assert gateway.check_stop() is False
+        assert gateway.wait_if_paused(poll_seconds=POLL) is False
+
 
 class TestInterrupt:
+    @pytest.mark.parametrize("length, accepted", [(1999, True), (2000, True), (2001, False)])
+    def test_gui_intervention_character_limit_is_inclusive(self, gateway, length, accepted):
+        from agents_debate.core.config import MAX_INTERRUPT_CHARS
+
+        assert MAX_INTERRUPT_CHARS == 2000
+        payload = "x" * length
+        assert gateway.request_human_intervention(payload) is accepted
+        if accepted:
+            assert gateway.check_interrupt()["message"] == payload
+        else:
+            assert gateway.check_interrupt() is None
+
+    def test_gui_intervention_rejection_is_atomic_for_oversized_input(self, gateway):
+        from agents_debate.core.config import MAX_INTERRUPT_CHARS
+
+        oversized = "x" * (MAX_INTERRUPT_CHARS + 1)
+        assert gateway.request_human_intervention(oversized, target_agent="Alice") is False
+        assert gateway.check_interrupt() is None
+        assert not gateway.pending_messages
+
+    def test_gui_intervention_atomically_routes_targeted_message(self, gateway):
+        payload = "URL https://example.test/a?b=1\n```code```\t\x01"
+        assert gateway.request_human_intervention(payload, target_agent="Alice") is True
+        interrupt = gateway.check_interrupt()
+        assert interrupt["message"] == payload
+        assert interrupt["target_agent"] == "Alice"
+        queued = gateway.get_pending_messages("Alice")
+        assert queued[0]["content"] == payload
+
+    def test_gui_intervention_does_not_queue_after_stop(self, gateway):
+        gateway.request_stop()
+        assert gateway.request_human_intervention("late", target_agent="Alice") is False
+        assert gateway.check_interrupt() is None
+        assert not gateway.pending_messages
+
     def test_interrupt_round_trip(self, gateway):
         assert gateway.check_interrupt() is None
         gateway.request_interrupt("hold on", source="test", target_agent="Alice")
@@ -101,6 +158,19 @@ class TestInterrupt:
         assert taken["message"] == "hold on"
         assert gateway.check_interrupt() is None
 
+    def test_oversized_interrupt_is_rejected_without_logging_content(self, gateway, capsys):
+        from agents_debate.core.config import MAX_INTERRUPT_CHARS
+
+        secret_marker = "PRIVATE_INPUT_MARKER"
+        assert gateway.request_interrupt(secret_marker + "x" * MAX_INTERRUPT_CHARS) is False
+        assert gateway.check_interrupt() is None
+        assert secret_marker not in capsys.readouterr().out
+
+    def test_interrupt_log_never_contains_user_content(self, gateway, capsys):
+        secret_marker = "PRIVATE_INPUT_MARKER"
+        assert gateway.request_interrupt(secret_marker) is True
+        assert secret_marker not in capsys.readouterr().out
+
     def test_pending_messages_are_queued_per_agent(self, gateway):
         gateway.queue_message_for_agent("Alice", {"content": "your turn"})
         assert gateway.has_pending_messages("Alice") is True
@@ -108,7 +178,31 @@ class TestInterrupt:
 
         drained = gateway.get_pending_messages("Alice")
         assert [m["content"] for m in drained] == ["your turn"]
+        assert datetime.fromisoformat(
+            drained[0]["queued_at"]
+        ).utcoffset() == timezone.utc.utcoffset(None)
         assert gateway.has_pending_messages("Alice") is False
+
+    def test_pending_message_size_and_target_count_are_bounded(self, gateway):
+        from agents_debate.core.config import MAX_INTERRUPT_CHARS
+
+        oversized = "x" * (MAX_INTERRUPT_CHARS + 1)
+        assert gateway.queue_message_for_agent("Alice", {"content": oversized}) is False
+        assert not gateway.pending_messages
+        for index in range(6):
+            assert (
+                gateway.queue_message_for_agent(
+                    f"Agent{index}",
+                    {"content": "x", "sender_id": "sender", "raw_event": "x" * 100_000},
+                )
+                is True
+            )
+        assert gateway.queue_message_for_agent("Seventh", {"content": "x"}) is False
+        assert len(gateway.pending_messages) == 6
+        queued = gateway.pending_messages["Agent0"][0]
+        assert queued["content"] == "x"
+        assert queued["sender_id"] == "sender"
+        assert set(queued) == {"content", "sender_id", "queued_at"}
 
 
 def test_singleton_resets_between_debates():

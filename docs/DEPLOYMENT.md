@@ -1,378 +1,244 @@
-# Agent Debate 部署指南 / Deployment Guide
+# Deployment Guide
 
-本文档提供 Agent Debate 项目的多种部署方式。
+This guide describes the deployment boundary that the repository actually implements. It intentionally does not present the Docker GUI shell as a working debate deployment.
 
----
+## Release support matrix
 
-## 方式一：pip install（本地安装）/ Method 1: pip install (Local Installation)
+| Path | Current capability | Release status |
+|---|---|---|
+| Source checkout + Python 3.13 | Engine, CLI, GUI, examples, and optional integrations | Primary local path; frozen-candidate acceptance is still required |
+| Installed wheel/sdist | Engine, CLI, and webhook server | Package smoke-tested; GUI is not included in package artifacts |
+| Docker/Compose | Streamlit GUI shell only; no Claude Code CLI | **Unsupported for debates** |
+| Remote browser deployment | Requires a source checkout, remote Claude login, TLS, and access control | **Not release-qualified yet**; D03-D16 remain open |
 
-### 中文 / Chinese
+Portable acceptance scripts and their safe invocation notes live in [`../tests/acceptance/README.md`](../tests/acceptance/README.md). Host-specific deployment evidence is kept outside the source repository.
 
-#### 前置要求
+## Local source deployment
 
-- Python 3.11+
-- pip
+### Prerequisites
 
-#### 安装步骤
+- Linux x86_64 with Python 3.13
+- `pip` or `uv`
+- Claude Code CLI installed and logged in
+- Network access required by Claude Code
 
-1. **克隆仓库**
-   ```bash
-   git clone https://github.com/your-org/agents_debate.git
-   cd agents_debate
-   ```
+Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
 
-2. **安装依赖**
-   ```bash
-   pip install -e .
-   ```
-
-3. **运行 GUI**
-   ```bash
-   streamlit run gui/app.py
-   ```
-
-4. **访问界面**
-   打开浏览器访问 `http://localhost:8501`
-
-### English
-
-#### Prerequisites
-
-- Python 3.11+
-- pip
-
-#### Installation Steps
-
-1. **Clone repository**
-   ```bash
-   git clone https://github.com/your-org/agents_debate.git
-   cd agents_debate
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pip install -e .
-   ```
-
-3. **Run GUI**
-   ```bash
-   streamlit run gui/app.py
-   ```
-
-4. **Access interface**
-   Open browser and visit `http://localhost:8501`
-
----
-
-## 方式二：Docker（容器化部署）/ Method 2: Docker (Containerized Deployment)
-
-### 中文 / Chinese
-
-#### 前置要求
-
-- Docker
-- Docker Compose（可选）
-
-#### 安装步骤
-
-1. **构建 Docker 镜像**
-   ```bash
-   docker build -t agents-debate:latest .
-   ```
-
-2. **运行容器**
-   ```bash
-   docker run -d \
-     --name agents-debate \
-     -p 8501:8501 \
-     -v $(pwd)/outputs:/app/outputs \
-     agents-debate:latest
-   ```
-
-3. **访问界面**
-   打开浏览器访问 `http://localhost:8501`
-
-4. **查看日志**
-   ```bash
-   docker logs -f agents-debate
-   ```
-
-5. **停止容器**
-   ```bash
-   docker stop agents-debate
-   docker rm agents-debate
-   ```
-
-#### Docker Compose 方式
-
-1. **使用 docker-compose 启动**
-   ```bash
-   docker-compose up -d
-   ```
-
-2. **访问界面**
-   打开浏览器访问 `http://localhost:8501`
-
-3. **停止服务**
-   ```bash
-   docker-compose down
-   ```
-
-### English
-
-#### Prerequisites
-
-- Docker
-- Docker Compose (optional)
-
-#### Installation Steps
-
-1. **Build Docker image**
-   ```bash
-   docker build -t agents-debate:latest .
-   ```
-
-2. **Run container**
-   ```bash
-   docker run -d \
-     --name agents-debate \
-     -p 8501:8501 \
-     -v $(pwd)/outputs:/app/outputs \
-     agents-debate:latest
-   ```
-
-3. **Access interface**
-   Open browser and visit `http://localhost:8501`
-
-4. **View logs**
-   ```bash
-   docker logs -f agents-debate
-   ```
-
-5. **Stop container**
-   ```bash
-   docker stop agents-debate
-   docker rm agents-debate
-   ```
-
-#### Using Docker Compose
-
-1. **Start with docker-compose**
-   ```bash
-   docker-compose up -d
-   ```
-
-2. **Access interface**
-   Open browser and visit `http://localhost:8501`
-
-3. **Stop service**
-   ```bash
-   docker-compose down
-   ```
-
----
-
-## 环境变量配置 / Environment Variables
-
-创建 `.env` 文件并配置以下变量：
-
-Create `.env` file and configure the following variables:
+### Install and preflight
 
 ```bash
-# AI Provider API Key
-OPENROUTER_API_KEY=your_openrouter_api_key
-ANTHROPIC_API_KEY=your_anthropic_api_key
-OPENAI_API_KEY=your_openai_api_key
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
 
-# agents_memory Configuration (Optional)
-AGENTS_MEMORY_DSN=postgresql://user:password@localhost:5432/agents_memory
-AGENTS_MEMORY_API_KEY=your_memory_api_key
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 
-# Feishu Bot Configuration (Optional)
-FEISHU_APP_ID=your_feishu_app_id
-FEISHU_APP_SECRET=your_feishu_app_secret
-FEISHU_VERIFICATION_TOKEN=your_verification_token
-FEISHU_CHAT_ID=your_feishu_chat_id
+python --version
+claude --version
+claude auth status
 ```
 
----
+`requirements.txt` installs the package editable with the `server`, `gui`, `memory`, and `dev` extras. Debate participants use Claude Code CLI sessions; no direct LLM API key is required. An optional moderator/judge LLM can be configured through `MODERATOR_LLM_*` variables.
 
-## 方式三：飞书群接入 / Method 3: Feishu Group Integration
+Do not publish raw `claude auth status` output in an issue or test report: it can contain machine-specific paths and account metadata even though it does not print the OAuth token.
 
-### 中文 / Chinese
-
-Agent Debate 支持接入飞书群，让 AI 智能体在飞书群中进行辩论。
-
-#### 快速开始
-
-详细配置步骤请参考：[飞书群接入完整教程](./feishu_setup_guide.md)
-
-#### 核心步骤概览
-
-1. **创建飞书应用**
-   - 访问 https://open.feishu.cn/
-   - 创建"企业自建应用"（2-4个，对应不同立场的智能体）
-
-2. **配置应用权限**
-   - 启用 `im:message` 权限（获取和发送消息）
-   - 发布权限版本
-
-3. **获取凭证信息**
-   - App ID、App Secret、Encrypt Key、Verification Token
-
-4. **订阅事件**
-   - 订阅 `im.message.receive_v1` 事件
-
-5. **添加应用到群组**
-   - 将所有机器人添加到飞书群
-   - 获取群 Chat ID
-
-6. **配置环境变量**（在 `.env` 文件中）
+### Optional configuration
 
 ```bash
-# 飞书应用配置
-FEISHU_APP_ID_1=cli_<your-app-id>
-FEISHU_APP_SECRET_1=<your-app-secret>
-
-# 更多应用...
-FEISHU_APP_ID_2=cli_<your-app-id>
-FEISHU_APP_SECRET_2=<your-app-secret>
-
-# 群组配置
-FEISHU_GROUP_CHAT_ID=oc_<your-chat-id>
-
-# Webhook 服务器配置
-WEBHOOK_PORT=8080
-WEBHOOK_HOST=0.0.0.0
+cp .env.example .env
 ```
 
-7. **启动 Webhook 服务器**
-   ```bash
-   python -m agents_debate.server.webhook_server
-   ```
+A core debate does not require `.env`. Only add the integrations you use. `.env` is git-ignored and must never be committed. The authoritative variable names and security notes are in [`.env.example`](../.env.example); deployment guides do not duplicate that list.
 
-8. **运行飞书群辩论**
-   ```bash
-   python examples/feishu_debate.py
-   ```
-
-#### 在飞书群中使用的命令
-
-- `/pause` - 暂停辩论
-- `/resume 你的观点` - 恢复辩论并注入人类输入
-- `/stop` - 停止辩论
-
-### English
-
-Agent Debate supports integration with Feishu groups for AI agent debates.
-
-#### Quick Start
-
-For detailed configuration steps, see: [Complete Feishu Setup Guide](./feishu_setup_guide.md)
-
-#### Key Steps Overview
-
-1. **Create Feishu Apps**
-   - Visit https://open.feishu.cn/
-   - Create "Enterprise Self-Built Apps" (2-4 apps for different agent stances)
-
-2. **Configure App Permissions**
-   - Enable `im:message` permission
-   - Publish permission version
-
-3. **Get Credentials**
-   - App ID, App Secret, Encrypt Key, Verification Token
-
-4. **Subscribe to Events**
-   - Subscribe to `im.message.receive_v1` event
-
-5. **Add Apps to Group**
-   - Add all bots to Feishu group
-   - Get group Chat ID
-
-6. **Configure Environment Variables** (in `.env` file)
+### Start the GUI
 
 ```bash
-# Feishu App Configuration
-FEISHU_APP_ID_1=cli_<your-app-id>
-FEISHU_APP_SECRET_1=<your-app-secret>
-
-# More apps...
-FEISHU_APP_ID_2=cli_<your-app-id>
-FEISHU_APP_SECRET_2=<your-app-secret>
-
-# Group Configuration
-FEISHU_GROUP_CHAT_ID=oc_<your-chat-id>
-
-# Webhook Server Configuration
-WEBHOOK_PORT=8080
-WEBHOOK_HOST=0.0.0.0
+streamlit run gui/app.py \
+  --server.address 127.0.0.1 \
+  --server.port 8501 \
+  --server.headless true
 ```
 
-7. **Start Webhook Server**
-   ```bash
-   python -m agents_debate.server.webhook_server
-   ```
+Open `http://127.0.0.1:8501`. The GUI requires the source checkout because `gui/` is deliberately not included in the wheel or sdist package.
 
-8. **Run Feishu Group Debate**
-   ```bash
-   python examples/feishu_debate.py
-   ```
+### Optional systemd service definition (example, not host-qualified)
 
-#### Commands in Feishu Group
+[`deploy/agents-debate.service.example`](../deploy/agents-debate.service.example) is a loopback-only, non-root source deployment template. Review and adjust its fixed paths before installation. It expects:
 
-- `/pause` - Pause debate
-- `/resume your point` - Resume debate with human input
-- `/stop` - Stop debate
+- a dedicated `agents-debate` user/group;
+- the source checkout and Python 3.13 virtual environment at `/srv/agents-debate`;
+- writable, service-owned archive/cache directories at `/var/lib/agents-debate/outputs` and `/var/cache/agents-debate`;
+- the authenticated Claude CLI state directory under that service account's home, readable and writable only by that service account;
+- optional secret-bearing environment values in `/etc/agents-debate/agents-debate.env`, provisioned separately from an approved secret store and readable only by root and the service group.
 
----
+The unit grants write access only to archive, cache, and Claude CLI state paths; the checkout is read-only. `ProtectHome=read-only` narrows home access while the Claude state directory is an explicit writable exception. Keep the env file out of source control, archives, and support logs. The example has syntax/path validation and a separate transient user-manager lifecycle probe; the system-level unit itself has not been installed or started under a real system manager, tested across reboot, or qualified for production. The user-manager probe does not exercise the unit's `User=`/`Group=` identity. Do not interpret this template as passing D03-D16.
 
-## 常见问题 / FAQ
+The example also places the GUI and every provider child process in one bounded systemd cgroup: `MemoryHigh=480M`, `MemoryMax=512M`, no cgroup swap, `CPUQuota=200%`, and `TasksMax=256`. `OOMPolicy=stop` stops the whole unit if a process in it hits the memory limit; `Restart=on-failure` allows recovery, with at most three starts per five minutes to prevent an OOM restart loop. These defaults cover the measured current-source single-debate and two-debate workloads, but leave limited headroom at the two-debate peak. Operators must repeat the capacity test with their provider, concurrency, host, and memory backend before raising concurrency or changing the caps. Alert on host available memory and the unit's `memory.events`, `NRestarts`, and recent journal; a cgroup cap does not create host capacity or a capacity alert.
 
-### Q: 如何更改端口？ / How to change port?
+Archives default to `outputs/` for foreground source runs. The service template explicitly relocates them to `/var/lib/agents-debate/outputs`; that directory contains private debate transcripts, has no automatic retention limit, and must be writable only by the service identity, backed up, monitored for disk growth, and covered by an operator-owned retention/alert policy. Do not use a developer checkout's `outputs/` directory as the production data path.
 
-**A**: 使用以下命令更改端口：
+### CLI and Python entry points
 
 ```bash
-streamlit run gui/app.py --server.port 8502
+agents-debate --help
+python -m agents_debate --help
+python examples/quick_start.py --confirm-live
 ```
 
-或 Docker 方式：
+The last command starts a real debate and may use Anthropic quota. Completed and aborted transcripts are written under `outputs/`. Archives retain an allowlist of non-secret debate settings for review; API keys, memory DSN/credentials, custom system prompts, provider internals, and workspace payloads are excluded. Transcripts themselves may still contain private debate text.
+
+### Stop and restart
+
+Stop Streamlit with `Ctrl-C`. A completed JSON archive survives restart. An in-flight LangGraph checkpoint does not survive process restart; the abort path exports the transcript collected so far. Durable in-flight recovery is tracked as [I-016](issues/2026-09-04-durable-checkpoint-store.md).
+
+## Installed package boundary
+
+Install a built artifact with the needed extras:
 
 ```bash
-docker run -p 8502:8501 agents-debate:latest
+python -m pip install "agents-debate[server]"
+agents-debate --help
+python -m agents_debate --help
 ```
 
----
+The package includes `agents_debate/` and the console entry point. It does not include `gui/` or `examples/`. Use a source checkout for those surfaces.
 
-### Q: 如何配置多语言支持？ / How to configure multi-language support?
+## Docker decision for v0.1
 
-**A**: GUI 默认支持中文和英文，可在界面左侧语言选择器中切换。
+Docker Path B is frozen for v0.1: Docker is not a supported deployment path.
 
-GUI supports Chinese and English by default, switch in the language selector on the left sidebar.
+`Dockerfile` and `docker-compose.yml` create only a development preview of the Streamlit shell. The image does not contain Claude Code CLI or its authenticated session, so the GUI disables Start and cannot produce a debate. Do not use this image for local acceptance, production, or remote deployment.
 
----
+The shell remains loopback-bound in Compose. Its presence does not prove Docker support. Work needed for a real image is tracked in [I-015](issues/2026-09-04-docker-image-cannot-run-debates.md).
 
-### Q: Docker 镜像大小是多少？ / What's the Docker image size?
+## Remote deployment security contract
 
-**A**: 约 500MB - 1GB，取决于基础镜像和依赖。
+The remote path is a release requirement but is not yet qualified. Until D03-D16 have frozen-candidate evidence, do not expose this application to the public internet or describe it as production-ready.
 
-About 500MB - 1GB, depending on base image and dependencies.
+The accepted topology must be:
 
----
+```text
+Browser -- HTTPS + authentication/private access --> reverse proxy
+                                                    |
+                                                    v
+                                      127.0.0.1:8501 Streamlit
+                                      source checkout + Claude CLI login
+                                      persistent outputs/
+```
 
-### Q: 如何在生产环境部署？ / How to deploy in production?
+Required controls:
 
-**A**:
-1. 使用 Docker Compose 配置反向代理（Nginx）
-2. 配置 SSL 证书
-3. 设置环境变量
-4. 使用 `--server.headless true` 运行
+- Run as a dedicated non-root service user.
+- Bind Streamlit and the webhook service to loopback; never publish them directly.
+- Put TLS and authentication or private-network access in front of Streamlit.
+- Keep Claude credentials outside the repository, image, logs, and frontend.
+- Persist `outputs/` with least-privilege permissions and tested backup/restore.
+- Set `DEBATE_CONTROL_TOKEN` before enabling `/api/*`; never put it in a URL.
+- Set per-bot `FEISHU_VERIFICATION_TOKEN_1..4` for a public Feishu webhook.
+- After rotating either token family, restart the webhook process so the app and bot manager load the new values; the old value must no longer be accepted.
+- Verify one- and two-debate isolation, restart, disk pressure, upstream outage, and process cleanup.
 
----
+A reverse-proxy snippet alone is not acceptance evidence. The final runbook will be published only after a clean remote host and a browser-only client complete the full workflow.
 
-## 许可证 / License
+## Feishu webhook
 
-本项目采用 Mozilla Public License 2.0 许可证。
+Follow the [Feishu setup guide](feishu_setup_guide.md). The server defaults to loopback:
 
-This project is licensed under the Mozilla Public License 2.0.
+```bash
+python -m agents_debate.server.webhook_server
+```
+
+That module starts a standalone receiver only. Run it with one Uvicorn worker: webhook replay deduplication is process-local and is not shared across workers or restarts. Because the message gateway and active debate are process-local, it cannot deliver live interrupts to a debate in another process. For integrated Feishu debates, use `python examples/feishu_debate.py webhook --confirm-live` (which hosts Uvicorn and the debate in one process) or the `longpoll` mode. Use an authenticated/TLS ingress or tunnel for Feishu delivery. Off-loopback webhook operation fails closed for bots that do not have a corresponding verification token. The co-hosted control API stays disabled until `DEBATE_CONTROL_TOKEN` is set.
+Webhook requests must use `application/json` or an `application/*+json` media type and are limited to 1 MiB by default; oversized webhook and resume-control requests receive 413, while unsupported webhook media types receive 415. Embedding applications may pass a different positive `max_request_body_bytes` value to `create_app()`.
+
+## Optional agents_memory boundary
+
+The DSN alone is not enough: the sibling `agents_memory` package must also be importable. See [agents_memory integration](agents_memory_integration.md). The core debate must continue when memory is absent or unavailable, and the UI/export must not claim successful recall in that state.
+
+## Operations and limitations
+
+- Logs and archives may contain private debate text. Protect them as user data.
+- The application has no built-in GUI account system. Remote access control belongs at the tested ingress.
+- Provider speech duration is measured in minutes, not HTTP-request latency.
+- Archives are retained without an application-level age/count limit or automatic pruning. Their count and disk usage grow with completed/partial debates. Monitor both the filesystem and archive directory (for example, `df -h outputs` and `du -sh outputs`) and set an operator-owned capacity alert/retention policy appropriate for the deployment.
+- Before any manual pruning, take and verify a backup, confirm the retention decision with the data owner, and test restoration. Do not delete archives merely to recover space without preserving the required history.
+- If automatic archive writing fails, the debate result may still be available in the current GUI session but is not durable in archive history. The Results page warns about the failed save; check disk space/permissions, then retry Export JSON after the storage issue is resolved.
+- Standard CI does not certify 24x7 operation, deployment concurrency, backup/restore, upgrade, or disaster recovery. Validate each claim in the target environment before relying on it.
+
+### Operator incident checklist (local/source deployment)
+
+Keep the service in the foreground under a supervisor where possible. For a manual
+local run, retain the PID and a private log file so the exact process can be stopped
+without killing unrelated Python processes:
+
+```bash
+umask 077
+mkdir -p .run
+streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501 \
+  --server.headless true >.run/streamlit.log 2>&1 &
+printf '%s\n' "$!" >.run/streamlit.pid
+```
+
+Check health from the host (HTTP 200 means Streamlit is serving; it does not prove
+Claude authentication, provider reachability, or that a debate can complete):
+
+```bash
+curl --fail --silent --show-error http://127.0.0.1:8501/_stcore/health
+```
+
+For an incident, first capture UTC time, release/commit identifier, symptom, and
+whether a debate was active. Inspect only the private application log and relevant
+process/service-manager status. Logs can contain user data; do not paste raw logs
+into tickets or chat. Redact debate text, paths, account identifiers, tokens, and
+credentials before sharing a minimal excerpt. Check storage without deleting data:
+
+```bash
+df -h outputs
+du -sh outputs
+tail -n 200 .run/streamlit.log
+```
+
+Stop the exact manually launched process, then verify health is unavailable and
+the process has exited. A service manager should instead use its scoped stop/status
+commands; do not use broad `pkill python` commands.
+
+```bash
+kill -TERM "$(cat .run/streamlit.pid)"
+for attempt in $(seq 1 20); do
+  kill -0 "$(cat .run/streamlit.pid)" 2>/dev/null || break
+  sleep 1
+done
+kill -0 "$(cat .run/streamlit.pid)" 2>/dev/null && echo 'process still running'
+```
+
+If disk pressure is suspected, preserve archives, capture `df`/`du` output and
+filesystem alerts, and stop new debates if there is a risk of failed writes. Do not
+prune until the data owner approves retention, a backup is made, and restoration is
+verified. Record incident start/end (UTC), affected version, impact, evidence/log
+locations, actions and outcomes, data-loss assessment, follow-up owner, and next
+review date. The operator must define a capacity alert threshold for the actual
+filesystem; this project has no automatic retention or universal safe threshold.
+
+### Archive backup and restore
+
+Stop the application (or use a filesystem snapshot) before taking a consistent archive backup. This archive-only procedure does not back up the complete deployment. Keep the exact source release/tag, non-secret configuration template, and any operator-managed service definition as separate versioned deployment inputs. Restore secret-bearing `.env`/provider authentication only through the deployment's access-controlled secret-management process; never bundle it with debate archives or copy it into a test report.
+
+```bash
+tar -czf /secure-backups/agents-debate-archives.tar.gz -C outputs .
+tar -tzf /secure-backups/agents-debate-archives.tar.gz
+mkdir -m 700 -p /srv/agents-debate-restored/outputs
+tar -xzf /secure-backups/agents-debate-archives.tar.gz \
+  --no-same-owner -C /srv/agents-debate-restored/outputs
+AGENTS_DEBATE_OUTPUTS_DIR=/srv/agents-debate-restored/outputs \
+  streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Open Results and confirm the restored archive is readable. This restores historical JSON records only; it does not restore an in-flight LangGraph checkpoint, memory database state, credentials, or a runnable debate session.
+
+For a full host recovery, check out the same source release and restore its non-secret configuration and service definition before provisioning secrets separately. The checked-in systemd example is a service definition artifact, but systemd-based recovery remains unqualified until the unit is installed, started, stopped, restarted, and tested after reboot on a clean host. D14 remains open until that end-to-end restore is exercised.
+
+## License
+
+This project is licensed under the Mozilla Public License 2.0. See [`LICENSE`](../LICENSE).

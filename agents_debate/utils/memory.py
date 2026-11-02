@@ -43,10 +43,25 @@ _STANCE_MAP = {
 # Statuses accepted by MemoryRepo.record_finding.
 _FINDING_STATUS_MAP = {
     "claimed": "open",
-    "verified": "settled",
+    "verified": "decided",
     "disputed": "open",
     "ruled_out": "ruled_out",
 }
+_MAX_CROSS_INVESTIGATIONS = 20
+
+
+def _psycopg3_dsn(dsn: str) -> str:
+    """Select the agents_memory-supported PostgreSQL driver explicitly.
+
+    SQLAlchemy 2.0 resolves a bare ``postgresql://`` URL to psycopg2, while
+    agents_memory declares psycopg 3. Do not let the resolved SQLAlchemy
+    version or an accidentally installed second driver choose the DBAPI.
+    """
+    if dsn.startswith("postgresql://"):
+        return "postgresql+psycopg://" + dsn[len("postgresql://") :]
+    if dsn.startswith("postgres://"):
+        return "postgresql+psycopg://" + dsn[len("postgres://") :]
+    return dsn
 
 
 class MemoryClient:
@@ -71,6 +86,7 @@ class MemoryClient:
         api_key: Optional[str] = None,
         tenant: str = "agents_debate",
         user: str = "debate_system",
+        semantic_index_enabled: bool = True,
     ):
         """Initialize client.
 
@@ -86,15 +102,17 @@ class MemoryClient:
         self.api_key = api_key or os.getenv("AGENTS_MEMORY_API_KEY")
         self.tenant = tenant
         self.user = user
+        self.semantic_index_enabled = bool(semantic_index_enabled)
         self.investigation_id: Optional[str] = None
         self._topic: Optional[str] = None
         self._repo = None
         # Last summary served to an agent; the GUI result page shows it so
         # users can see what memory recall actually injected.
         self.last_memory_summary: str = ""
+        self._semantic_scope_warning_shown = False
         self.enabled = bool(self.dsn)
 
-        if self.enabled:
+        if self.dsn:
             try:
                 self._repo = self._create_repo(self.dsn)
             except ImportError:
@@ -108,37 +126,50 @@ class MemoryClient:
                 )
                 self._repo = None
                 self.enabled = False
+            except Exception:
+                # Invalid DSNs and adapter construction errors must disable
+                # optional memory, not abort debate setup. Do not echo the
+                # exception: SQLAlchemy may include credential-bearing URLs.
+                print_warning("Failed to initialize agents_memory; exception details omitted")
+                self._repo = None
+                self.enabled = False
             try:
                 if self._repo is not None:
                     # Fail-fast reachability check so `enabled` reflects reality
                     # (SQLAlchemy engines connect lazily, which would otherwise
                     # defer the error to the first write mid-debate).
-                    self._repo.list_investigations(tenant=self.tenant, user_id=self.user)
-            except Exception as e:
-                print_warning(f"Failed to connect to agents_memory: {e}")
+                    self._repo.list_investigations(self._make_scope())
+            except Exception:
+                print_warning("Failed to connect to agents_memory; exception details omitted")
                 self._repo = None
                 self.enabled = False
 
     @staticmethod
-    def _create_repo(dsn: str):
-        """Build a MemoryRepo, importing agents_memory lazily.
-
-        The import is deferred so the debate works without agents_memory
-        installed (soft dependency). ``psycopg`` is SQLAlchemy's driver for
-        the DSN, so it must be present too.
-        """
+    def _memory_api():
+        """Load the public repository types from either supported import root."""
         try:
-            from extensions.memory.repo import MemoryRepo
+            from extensions.memory.repo import MemoryRepo, Scope
         except ImportError:
             try:
-                from agents_memory.extensions.memory.repo import MemoryRepo
+                from agents_memory.extensions.memory.repo import MemoryRepo, Scope
             except ImportError as e:
                 raise ImportError(
                     "agents_memory is not importable. Install it alongside "
                     "agents_debate (pip install -e /path/to/agents_memory) "
                     "or add its repo root to PYTHONPATH. Missing: " + str(e)
                 ) from e
-        return MemoryRepo.from_url(dsn)
+        return MemoryRepo, Scope
+
+    @classmethod
+    def _create_repo(cls, dsn: str):
+        """Build a MemoryRepo, importing agents_memory lazily.
+
+        The import is deferred so the debate works without agents_memory
+        installed (soft dependency). ``psycopg`` is SQLAlchemy's driver for
+        the DSN, so it must be present too.
+        """
+        MemoryRepo, _Scope = cls._memory_api()
+        return MemoryRepo.from_url(_psycopg3_dsn(dsn))
 
     # ------------------------------------------------------------------
     # Investigation lifecycle
@@ -166,8 +197,8 @@ class MemoryClient:
             self.investigation_id = result["investigation_id"]
             self._topic = topic
             return self.investigation_id
-        except Exception as e:
-            print_warning(f"Failed to start investigation: {e}")
+        except Exception:
+            print_warning("Failed to start investigation; exception details omitted")
             self.enabled = False
             return None
 
@@ -216,8 +247,9 @@ class MemoryClient:
                 idempotency_key=f"finding:{uuid.uuid4()}",
             )
             return True
-        except Exception as e:
-            print_warning(f"Failed to record finding: {e}")
+        except Exception:
+            print_warning("Failed to record finding; exception details omitted")
+            self._disable_after_failure()
             return False
 
     def record_claim_provenance(
@@ -248,8 +280,9 @@ class MemoryClient:
                 confidence=confidence,
             )
             return True
-        except Exception as e:
-            print_warning(f"Failed to record provenance: {e}")
+        except Exception:
+            print_warning("Failed to record provenance; exception details omitted")
+            self._disable_after_failure()
             return False
 
     def recall_investigation(self, investigation_id: Optional[str] = None) -> Dict[str, Any]:
@@ -280,9 +313,10 @@ class MemoryClient:
                 "findings": recall.still_open,
                 "why": recall.why,
             }
-        except Exception as e:
-            print_warning(f"Failed to recall investigation: {e}")
-            return {"error": str(e)}
+        except Exception:
+            print_warning("Failed to recall investigation; exception details omitted")
+            self._disable_after_failure()
+            return {"error": "Memory recall unavailable"}
 
     def get_debate_summary(self) -> Dict[str, Any]:
         """Alias of ``recall_investigation()`` for the current debate."""
@@ -353,15 +387,16 @@ class MemoryClient:
                 confidence=confidence,
             )
             return True
-        except Exception as e:
-            print_warning(f"Failed to record citation: {e}")
+        except Exception:
+            print_warning("Failed to record citation; exception details omitted")
+            self._disable_after_failure()
             return False
 
     def get_relevant_claims(self, topic: str, max_claims: int = 10) -> List[Dict[str, Any]]:
         """Retrieve relevant claims for a topic.
 
-        Uses agents_memory's semantic index when reachable; falls back to the
-        current investigation's decided/open findings.
+        Uses agents_memory's semantic index when reachable; otherwise scans a
+        bounded prefix of investigations returned in the configured scope.
 
         Args:
             topic: Topic to search for.
@@ -377,8 +412,13 @@ class MemoryClient:
 
         # 1) Semantic search over the derived RAGFlow index (best-effort).
         try:
-            result = self._repo.search_index(self.tenant, topic, top_k=max_claims)
-            if not result.get("degraded") and result.get("results"):
+            result = (
+                self._repo.search_index(self.tenant, topic, top_k=max_claims)
+                if self.semantic_index_enabled
+                else {"results": [], "degraded": True}
+            )
+            index_results = result.get("results")
+            if not result.get("degraded") and isinstance(index_results, list) and index_results:
                 claims = [
                     {
                         "claim": r.get("content") or r.get("text") or "",
@@ -387,37 +427,79 @@ class MemoryClient:
                         "created_at": r.get("created_at"),
                         "score": r.get("score"),
                     }
-                    for r in result["results"]
-                    if (r.get("content") or r.get("text"))
+                    for r in index_results
+                    if isinstance(r, dict) and (r.get("content") or r.get("text"))
                 ]
+                if claims and not self._semantic_scope_warning_shown:
+                    print_warning(
+                        "agents_memory semantic-index recall is tenant-scoped and may be "
+                        "shared with other users in the same tenant. Do not use this "
+                        "index where same-tenant user isolation is required."
+                    )
+                    self._semantic_scope_warning_shown = True
         except Exception:
             pass
 
-        # 2) Fallback: current investigation's findings via recall.
+        # 2) Fallback: summaries from the first listed investigations. The default
+        # MemoryRepo.from_url() has no semantic index, so an index-only
+        # fallback would make cross-debate recall silently impossible.
         if not claims:
-            recalled = self.recall_investigation()
-            decided = recalled.get("decided") or []
-            findings = recalled.get("findings") or []
-            for row in list(decided) + list(findings):
-                text = row if isinstance(row, str) else (row.get("summary") or "")
-                if not text:
-                    continue
-                claims.append(
-                    {
-                        "claim": text,
-                        "source": "agents_memory",
-                        "stance": None,
-                        "created_at": None,
-                        "score": None,
-                    }
+            try:
+                investigations = self._repo.list_investigations(
+                    self._make_scope(), namespace="investigation"
                 )
+            except Exception:
+                print_warning(
+                    "Failed to list agents_memory investigations; exception details omitted"
+                )
+                self._disable_after_failure()
+                investigations = []
+
+            for investigation in investigations[:_MAX_CROSS_INVESTIGATIONS]:
+                investigation_id = investigation.get("id")
+                if not investigation_id:
+                    continue
+                try:
+                    recalled = self._repo.recall(self._scope_for(investigation_id), use_llm=False)
+                except Exception:
+                    print_warning(
+                        "Failed to recall agents_memory investigation; exception details omitted"
+                    )
+                    self._disable_after_failure()
+                    break
+
+                source = investigation.get("title") or "agents_memory investigation"
+                for axis in ("what_matters_now", "decided", "still_open"):
+                    for row in getattr(recalled, axis, None) or []:
+                        text = (
+                            row
+                            if isinstance(row, str)
+                            else (
+                                row.get("summary") or row.get("claim") or ""
+                                if isinstance(row, dict)
+                                else ""
+                            )
+                        )
+                        if not text:
+                            continue
+                        claims.append(
+                            {
+                                "claim": text,
+                                "source": source,
+                                "stance": None,
+                                "created_at": investigation.get("last_activity"),
+                                "score": None,
+                            }
+                        )
+                        if len(claims) >= max_claims:
+                            return claims[:max_claims]
 
         return claims[:max_claims]
 
     def get_debate_memory_summary(self, topic: Optional[str] = None) -> str:
         """Get formatted summary of debate memory for agent context.
 
-        Injected into every agent's prompt so they can reference earlier
+        Injected into AI-controlled agent prompts so they can reference earlier
         arguments and provenance. With ``topic``, the summary is widened to
         cross-investigation recall: the tenant-wide semantic index spans every
         investigation, so findings recorded by EARLIER debates reach this one
@@ -478,13 +560,17 @@ class MemoryClient:
             self._repo = None
             self.enabled = False
 
+    def _disable_after_failure(self) -> None:
+        """Stop advertising or retrying a boundary that just failed."""
+        self.enabled = False
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
 
     def _make_scope(self):
         """Create a fresh investigation Scope (new UUID per debate)."""
-        from extensions.memory.repo import Scope
+        _, Scope = self._memory_api()
 
         return Scope(
             tenant=self.tenant,
@@ -495,7 +581,7 @@ class MemoryClient:
 
     def _scope_for(self, investigation_id: str):
         """Rebuild the Scope for a known investigation id."""
-        from extensions.memory.repo import Scope
+        _, Scope = self._memory_api()
 
         return Scope(
             tenant=self.tenant,
@@ -515,11 +601,10 @@ class MemoryClient:
 def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
     """Create memory client from a DebateConfig dump.
 
-    ``AGENTS_MEMORY_DSN`` in the environment is the master switch: when it is
-    set, shared memory is enabled for every debate (GUI and CLI pass
-    ``config.model_dump()``, where ``memory.enabled`` is indistinguishable
-    from its Pydantic default of ``False``). A config ``dsn`` overrides the
-    environment; a config ``enabled=True`` requires a DSN from either source.
+    ``memory.enabled=None`` is automatic: an environment DSN enables memory,
+    while no DSN leaves it off. ``enabled=False`` is an explicit opt-out even
+    when an environment DSN exists. ``enabled=True`` requires a DSN from config
+    or environment. A config DSN overrides the environment DSN.
 
     Args:
         config: DebateConfig.model_dump() dict, may be partial.
@@ -529,14 +614,22 @@ def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
     """
     memory_config = (config or {}).get("memory") or {}
     env_dsn = os.getenv("AGENTS_MEMORY_DSN")
+    enabled = memory_config.get("enabled")
     dsn = memory_config.get("dsn") or env_dsn
 
-    if not memory_config.get("enabled") and not env_dsn:
-        # No env DSN and not explicitly enabled: memory stays off.
+    if enabled is False:
+        # An explicit opt-out takes precedence over a process environment DSN.
+        return None
+
+    if enabled is not True and not env_dsn:
+        # Automatic mode without an env DSN stays off; config DSN alone is not
+        # an implicit opt-in.
         return None
 
     if not dsn:
         # Enabled but no DSN anywhere: cannot connect.
+        if enabled is True:
+            print_warning("Shared memory was enabled but no DSN is configured; memory is disabled")
         return None
 
     return MemoryClient(
@@ -544,4 +637,5 @@ def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
         api_key=memory_config.get("api_key"),
         tenant=memory_config.get("tenant", "agents_debate"),
         user=memory_config.get("user", "debate_system"),
+        semantic_index_enabled=memory_config.get("semantic_index_enabled", True),
     )

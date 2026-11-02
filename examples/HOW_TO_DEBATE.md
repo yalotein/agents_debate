@@ -27,7 +27,7 @@ Then run (Python 3.13 environment with `pip install -r requirements.txt`;
 debaters need the `claude` CLI logged in — no LLM API keys):
 
 ```bash
-python examples/quick_start.py
+python examples/quick_start.py --confirm-live
 ```
 
 ---

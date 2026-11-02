@@ -6,7 +6,7 @@
    - File: `agents_debate/providers/feishu_longpoll_client.py`
    - Receives messages via HTTP long polling
    - Supports multi-bot management
-   - Includes @mention detection functionality
+   - Includes @mention detection for plain-text and rich-text `post` messages; configured mappings constrain routing to known participants, while legacy aliases remain available without a mapping
 
 2. **Integration into Debate Script**
    - File: `examples/feishu_debate.py`
@@ -28,7 +28,7 @@
 To use long connection mode, you need to add permissions in the Feishu developer console:
 
 **Steps:**
-1. Open: https://open.feishu.cn/app/cli_aae370da8bf89d06/app/config/permission
+1. Open the Feishu developer console and select your own app's permission page.
 2. Find and add the following permissions:
    - ✅ `im:message:group_msg` - **Access group message history** (Required!)
    - ✅ `im:message` - Access messages
@@ -55,10 +55,11 @@ python3 examples/feishu_debate.py longpoll
 
 **Features:**
 - No public webhook URL required
-- 3-second polling interval
-- @mention detection latency ~3 seconds
+- The debate entrypoint uses one shared-history reader with a one-second polling interval
+- Reads an overlapping recent-history window instead of rescanning the whole group each poll
+- @mention detection adds roughly one polling interval plus provider-generation time
 
-### Webhook Mode (Recommended for Production)
+### Webhook Mode (Optional)
 
 ```bash
 python3 examples/feishu_debate.py webhook
@@ -83,13 +84,13 @@ python3 examples/feishu_debate.py webhook
 **Solution:** Follow the steps above to add `im:message:group_msg` permission
 
 ### Problem: @mention Detection Delay
-**Explanation:** Long connection mode has a 3-second polling delay, which is normal. For real-time detection, use Webhook mode.
+**Explanation:** Long-polling checks once per second in the debate entrypoint. Detection can take one polling interval plus the time needed for the current provider call to reach its interrupt check.
 
 ### Problem: Still Getting Errors After Adding Permissions
 **Solution:**
 1. Ensure you clicked "Publish"
 2. Wait a few minutes and retry
-3. Check if you selected the correct app (cli_aae370da8bf89d06)
+3. Check that you selected the app whose credentials are configured locally.
 
 ## 📚 Related Files
 

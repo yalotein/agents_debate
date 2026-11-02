@@ -6,10 +6,20 @@ shape-checking is reported separately as `format_valid`. (Review 2026-10-04,
 H-04: a fabricated arXiv id or DOI came back verified=True.)
 """
 
+import json
+from pathlib import Path
+
+import pytest
+
 from agents_debate.core.state import (
+    MessageRole,
+    ResourceType,
+    create_initial_state,
+    create_message,
     extract_resources_from_text,
     parse_resource_block,
 )
+from agents_debate.utils.export import DebateExporter
 
 
 def _by_title(resources, fragment):
@@ -67,3 +77,95 @@ def test_resource_block_reports_format_not_existence():
     parsed = parse_resource_block(block)
     assert parsed["verified"] is False
     assert parsed["format_valid"] is False
+
+
+@pytest.mark.parametrize(
+    ("type_label", "expected"),
+    [
+        ("paper", ResourceType.PAPER),
+        ("article", ResourceType.ARTICLE),
+        ("book", ResourceType.BOOK),
+        ("url", ResourceType.URL),
+        ("data", ResourceType.DATA),
+        ("report", ResourceType.REPORT),
+        ("preprint", ResourceType.PREPRINT),
+        ("patent", ResourceType.PATENT),
+        ("clinical_trial", ResourceType.CLINICAL_TRIAL),
+        ("clinical trial", ResourceType.CLINICAL_TRIAL),
+        ("clinical", ResourceType.CLINICAL_TRIAL),
+        ("trial", ResourceType.CLINICAL_TRIAL),
+        ("unrecognized", ResourceType.OTHER),
+    ],
+)
+def test_resource_block_maps_source_type_labels(type_label, expected):
+    parsed = parse_resource_block(f"Type: {type_label}\nTitle: Example\n")
+    assert parsed["type"] == expected
+
+
+def test_resource_block_extracts_title_snippet_and_doi_locator():
+    parsed = parse_resource_block(
+        "Type: clinical_trial\n"
+        "Title: Trial of Example Therapy\n"
+        "Snippet: Phase 2 study in adults\n"
+        "DOI: 10.1234/trial.2026\n"
+        "URL: https://example.test/trial\n"
+    )
+
+    assert parsed["type"] == ResourceType.CLINICAL_TRIAL
+    assert parsed["title"] == "Trial of Example Therapy"
+    assert parsed["relevance"] == "Phase 2 study in adults"
+    assert parsed["doi"] == "10.1234/trial.2026"
+    assert parsed["url"] == "https://example.test/trial"
+    assert parsed["verified"] is False
+    assert parsed["format_valid"] is True
+
+
+def test_export_deduplicates_sources_and_preserves_agent_attribution(tmp_path):
+    state = create_initial_state(
+        topic="source attribution",
+        agents=[
+            {"name": "Pro", "stance": "support", "role": "proponent"},
+            {"name": "Con", "stance": "oppose", "role": "reviewer"},
+        ],
+        config={},
+    )
+    shared_by_pro = {
+        "type": "paper",
+        "title": "Shared study",
+        "authors": ["A. Author"],
+        "year": 2024,
+        "url": "https://example.test/shared",
+        "doi": "10.1234/shared.1",
+        "verified": False,
+        "format_valid": True,
+        "confidence": 0.7,
+    }
+    shared_by_con = {**shared_by_pro, "title": "A duplicate title for the same DOI"}
+    unique_by_con = {
+        **shared_by_pro,
+        "title": "Reviewer report",
+        "url": "https://example.test/reviewer-report",
+        "doi": None,
+    }
+    state["messages"] = [
+        create_message("Pro", "I cite the shared study.", state, resources=[shared_by_pro]),
+        create_message(
+            "Con",
+            "I cite the same study and a report.",
+            state,
+            resources=[shared_by_con, unique_by_con],
+        ),
+        create_message("Judge", "Conclusion", state, role=MessageRole.MODERATOR),
+    ]
+
+    path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "sources.json"))
+    exported = json.loads(Path(path).read_text(encoding="utf-8"))
+    resources = exported["resources"]
+    shared = next(item for item in resources["all_resources"] if item.get("doi"))
+    assert resources["total_count"] == 2
+    assert set(shared["cited_by"]) == {"Pro", "Con"}
+    assert len([item for item in resources["all_resources"] if item.get("doi")]) == 1
+    assert len(exported["messages"]) == 3
+    assert exported["conclusion"]["content"] == "Conclusion"
+    assert len(exported["messages"][0]["resources"]) == 1
+    assert len(exported["messages"][1]["resources"]) == 2

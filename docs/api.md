@@ -16,6 +16,7 @@ config = DebateConfig(
         AgentConfig(name="Con", stance="oppose", role="Culture strategist"),
     ],
     termination=TerminationConfig(max_rounds=3),
+    provider_config={"model": "sonnet", "timeout": 300, "allowed_tools": ["WebSearch"]},
 )
 
 orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
@@ -24,21 +25,61 @@ result = orchestrator.run_debate()
 
 if result["success"]:
     print(result["conclusion"])          # judge's final conclusion
-    print(result["termination_status"])  # consensus level, reason
+    print(result["state"]["termination_status"])  # flow-control scores and termination reason
     # full transcript also exported to outputs/debate_<timestamp>.json
 ```
 
-`DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")` is the supported construction; `provider_config={...}` forwards options (model, timeout, allowed tools) to the Claude Code sessions.
+#### Return and error contracts
+
+`run_debate()` and `quick_debate()` return a dictionary. A completed run contains
+`success` (`True`), `state`, `conclusion`, `summary`, and `export_path` (a path or
+`None` if export failed). A run that stops or fails contains `success` (`False`)
+and a sanitized `error`; a stop requested before execution returns
+`"Stop requested via message gateway"` without an archive. A process-wide
+concurrency refusal returns `"At most 2 debates may run concurrently in this
+process"` and `export_path=None`. Other failures include `export_path` when an
+aborted transcript was saved. Raw provider exceptions are not returned. Calling
+`run_debate()` before `setup()` raises `RuntimeError`.
+
+`MemoryClient.record_finding()` returns a boolean. Disabled or unavailable memory
+does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
+structured summary when found, or `{"error": ...}` when unavailable/not started;
+`get_debate_memory_summary()` returns a string (empty when no memory is available).
+
+`provider_config` belongs to `DebateConfig`; it forwards provider options (model, timeout, allowed tools) to Claude Code sessions. Tools that can access files, execute commands, or send prompt-derived content over the network are denied by default. Explicitly listing a tool in `allowed_tools` opts into that capability; for example, `WebSearch` sends search queries outside the application. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+
+Current public call signatures (arguments and defaults; annotations omitted):
+
+```text
+DebateOrchestrator(config=None, use_provider_agent=True, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
+DebateOrchestrator.setup(config, prebuilt_agents=None)
+DebateOrchestrator.run_debate(config=None)
+quick_debate(topic, agents=None, max_rounds=5)
+MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user='debate_system', semantic_index_enabled=True)
+MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
+MemoryClient.recall_investigation(investigation_id=None)
+```
 
 ### Configuration models (`agents_debate.core.config`)
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic`, `agents`, `termination`, `memory`, `workspace`, `provider_config` |
-| `AgentConfig` | `name`, `stance` (`support`/`oppose`/`neutral`), `role`, `is_human`, `temperature` |
-| `TerminationConfig` | `max_rounds`, consensus/convergence thresholds |
-| `MemoryConfig` | `enabled`, `dsn`, `tenant`, `user` — see [agents_memory_integration.md](agents_memory_integration.md) |
-| `WorkspaceConfig` | `background_docs`, `reference_links`, `initial_facts` |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars), `agents=[]`, `termination=TerminationConfig()`, `ai_provider='openrouter'`, `model='anthropic/claude-3-5-sonnet:beta'`, `api_key=None`, `provider_config=None`, `memory=MemoryConfig()`, `flow_control=None`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `enable_research=True`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤500 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `temperature=0.7` (0–1), `model=None` (≤200 chars) |
+| `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
+| `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user='debate_system'`, `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
+| `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
+| `FlowControlConfig` | `provider='openrouter'`, `model=None`, `api_key=None`; supported providers: `openrouter`, `anthropic`, `openai`, `minimax` |
+
+The legacy `consensus_threshold` name is retained for configuration compatibility. The deterministic fallback compares adjacent-round vocabulary overlap; this is a repetition/topic-overlap signal, not a measure of agreement. A configured flow-control LLM supplies a separate termination judgment. The result's displayed round-overlap metric is calculated from the transcript and exported separately from flow-control scores.
+
+In JSON archives, `termination.consensus_level` remains the flow-control score for compatibility. `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
+
+Full debate archives declare top-level `schema_version: 1`. Archives without `schema_version` are treated as legacy version 0 and remain readable when their required structure is valid; explicit unsupported or malformed versions are rejected with the generic unsupported-format message. The GUI does not rewrite or migrate legacy files in place. Transcript-only `export_messages_only()` output is a JSON list, not a full debate archive, and does not use this schema field.
+
+### Resource limits
+
+`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. Optional descriptions are capped at 10,000 characters; agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 8 probes per debate, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. Human/Feishu interrupt and queued mention text is capped at 2,000 characters.
 
 ### MemoryClient (`agents_debate.utils.memory`)
 
@@ -50,26 +91,39 @@ client.enabled                         # False when agents_memory absent/unreach
 inv = client.start_investigation(topic)
 client.record_finding(claim, agent_name="Pro", stance="support")
 client.get_debate_memory_summary()     # formatted context for agent prompts
-client.recall_investigation(inv)       # what_matters_now / decided / still_open / why
+client.recall_investigation(inv)       # what_matters_now / decided / findings / why
 client.close()
 ```
 
-Every method degrades to a no-op when memory is disabled — never raises mid-debate.
+When memory is disabled, read/write operations return empty, false, or `None` results as appropriate; operational failures are caught so memory outages do not abort a debate. `close()` releases the database engine; it does not close the current investigation.
 
 ### CLI
 
 ```bash
 python -m agents_debate.cli                    # interactive mode
-python examples/quick_start.py                 # scripted demo debate (topic is set in the file)
+python examples/quick_start.py --confirm-live  # authorize provider/model activity
 ```
 
 ### GUI
+
+The Streamlit GUI is available only from a source checkout; `gui/` is not included in the wheel or sdist. Run the command below from the repository root.
 
 ```bash
 streamlit run gui/app.py --server.port 8501
 ```
 
 Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause/resume/stop and @mentions map to `MessageGateway` calls.
+
+## HTTP webhook server
+
+The runtime HTTP route surface is intentionally limited to the routes below;
+automatic Swagger, ReDoc, and OpenAPI endpoints are disabled.
+
+| Route | Access and behavior |
+|---|---|
+| `GET /` | Public service identity/status and timestamp; no debate or credential state |
+| `GET /health` | Public process health only; it does not prove provider, database, or debate readiness |
+| `POST /webhook/feishu/{bot_id}` | Feishu event receiver; verification is bound to the bot ID and fails closed when a token is required but missing/invalid |
 
 ## Control webhook (co-hosted scope)
 
@@ -81,7 +135,7 @@ open).
 | Route | Effect |
 |---|---|
 | `POST /api/control/pause` | pause after the current speech |
-| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` replays into the debate as a capped interrupt |
+| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first |
 | `POST /api/control/stop` | stop the debate |
 | `GET /api/status` | current gateway status |
 

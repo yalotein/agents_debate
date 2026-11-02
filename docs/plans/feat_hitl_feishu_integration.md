@@ -4,6 +4,12 @@
 **Status:** DRAFT (Pending Review)
 **Meeting Reference:** Multi-Agent Debate System Architecture and Feishu Integration Review
 
+> **Historical proposal, not an operational setup guide.** Some examples and
+> requirements below were superseded by the implementation. Follow the current
+> [Feishu setup guide](../feishu_setup_guide.md) and
+> [permissions/security notes](../../FEISHU_PERMISSIONS.md) for real deployments;
+> never copy example credential values into a live configuration.
+
 ---
 
 ## Executive Summary
@@ -364,44 +370,34 @@ class FeishuAgent(DebateAgent):
 
 ```bash
 # Feishu Bot Configuration (4 bots)
-FEISHU_APP_ID_1=cli_xxxxxxxxx
-FEISHU_APP_SECRET_1=xxxxxxxxxxxxxxxx
-FEISHU_ENCRYPT_KEY_1=xxxxxxxxxxxxxxxx
+FEISHU_APP_ID_1=<replace-with-app-id>
+FEISHU_APP_SECRET_1=<replace-with-app-secret>
+# Encrypt Key is not currently used to verify event signatures.
+FEISHU_ENCRYPT_KEY_1=<optional-unused-encrypt-key>
+FEISHU_VERIFICATION_TOKEN_1=<replace-with-verification-token>
 
-FEISHU_APP_ID_2=cli_yyyyyyyyy
-FEISHU_APP_SECRET_2=yyyyyyyyyyyyyyyy
+FEISHU_APP_ID_2=<replace-with-app-id>
+FEISHU_APP_SECRET_2=<replace-with-app-secret>
 # ... (repeat for bots 3, 4)
 
 # Target Feishu Group
-FEISHU_GROUP_CHAT_ID=oc_xxxxxxxxxxxxxxxxxxxxxx
+FEISHU_GROUP_CHAT_ID=<replace-with-group-chat-id>
 ```
 
 #### 4.4 Webhook Server
-**File:** `agents_debate/server/webhook_server.py` (new)
 
-```python
-from fastapi import FastAPI, Request
-from agents_debate.providers.feishu_provider import FeishuBotProvider
+The original proposal below was superseded: it omitted request authentication
+and bound to every interface. Do not copy it as a deployment recipe. Use the
+current guarded server entrypoint instead:
 
-app = FastAPI()
-providers = {}  # bot_id -> provider mapping
-
-@app.post("/webhook/feishu/{bot_id}")
-async def feishu_webhook(bot_id: str, request: Request):
-    """Handle Feishu webhook events"""
-    event = await request.json()
-    provider = providers.get(bot_id)
-
-    if provider:
-        # Parse message, route to debate system
-        message = provider.receive_message(event)
-        # Handle human input or bot message
-        ...
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+```bash
+python -m agents_debate.server.webhook_server
 ```
+
+It defaults to `127.0.0.1`. Public Feishu delivery requires an authenticated,
+TLS-protected ingress and `FEISHU_VERIFICATION_TOKEN_n` for every exposed bot;
+off-loopback startup fails closed for tokenless event delivery. The co-hosted
+control API remains disabled unless `DEBATE_CONTROL_TOKEN` is configured.
 
 ### Files to Create
 1. `agents_debate/providers/feishu_provider.py` - Feishu API client
@@ -419,8 +415,8 @@ if __name__ == "__main__":
    - For each app, note:
      - App ID (`cli_...`)
      - App Secret
-     - Encrypt Key (for event verification)
-     - Verification Token
+     - Encrypt Key (not currently used by this application for signature verification)
+     - Verification Token (required for every off-loopback bot)
 
 2. **Configure Bot Permissions**
    For each app, enable:
@@ -433,10 +429,10 @@ if __name__ == "__main__":
    - `im.message.receive_v1` (Receive messages)
 
 4. **Set Webhook URLs**
-   - Deploy webhook server (requires public IP or ngrok for testing)
+   - Use the current setup guide's TLS-terminating, access-controlled ingress; do not expose a raw server or unauthenticated tunnel.
    - Configure each app's event callback URL:
-     - `https://your-server.com/webhook/feishu/bot1`
-     - `https://your-server.com/webhook/feishu/bot2`
+     - `https://your-server.com/webhook/feishu/bot_0`
+     - `https://your-server.com/webhook/feishu/bot_1`
      - etc.
 
 5. **Add Bots to Group**
@@ -447,12 +443,13 @@ if __name__ == "__main__":
 6. **Configure Environment**
    ```bash
    # .env file
-   FEISHU_APP_ID_1=cli_abc123
-   FEISHU_APP_SECRET_1=secret123
-   FEISHU_ENCRYPT_KEY_1=key123
+   FEISHU_APP_ID_1=<replace-with-app-id>
+   FEISHU_APP_SECRET_1=<replace-with-app-secret>
+   FEISHU_ENCRYPT_KEY_1=<optional-unused-encrypt-key>
+   FEISHU_VERIFICATION_TOKEN_1=<replace-with-verification-token>
    # ... for bots 2-4
 
-   FEISHU_GROUP_CHAT_ID=oc_xyz789
+   FEISHU_GROUP_CHAT_ID=<replace-with-group-chat-id>
    ```
 
 ### Testing
@@ -597,6 +594,6 @@ pydantic>=2.0
 
 - [Feishu Bot Development Guide](https://open.feishu.cn/document/ukTMukTMukTM/uUTNz4SN1MjLU1zM)
 - [LangGraph Documentation](https://langchain-ai.github.io/langgraph/)
-- [agents_memory Schema](https://github.com/your-org/agents_memory)
+- [agents_memory Schema](https://github.com/yalotein/agents_memory)
 
 Related: [[apps/agents_debate/docs/plans/implementation_summary|same-day implementation summary]], [[apps/agents_debate/docs/plans/meeting_requirements_completion_report|2026-08-05 requirements report]], [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|HITL Feishu optimization plan]]

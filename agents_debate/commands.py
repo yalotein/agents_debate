@@ -2,7 +2,8 @@
 
 Provides command interface for:
 - /pause - Pause debate
-- /resume <message> - Resume with message
+- /resume - Resume without adding a message
+- /resume <message> - Resume and add a message to the debate
 - /stop - Terminate debate
 - /status - Show current status
 """
@@ -24,30 +25,29 @@ def cmd_pause():
 
     if success:
         logger.info("✓ Pause requested. Debate will pause after current agent finishes.")
-        logger.info("  Use /resume <message> to continue with your input.")
+        logger.info("  Use /resume to continue, or /resume <message> to add input.")
     else:
         logger.warning("✗ Failed to request pause")
 
 
-def cmd_resume(message: str):
-    """Resume debate with message
+def cmd_resume(message: str = ""):
+    """Resume debate, optionally adding a user message.
 
-    Usage: /resume <message>
+    Usage: /resume [message]
 
     Args:
         message: Message to inject into debate
     """
-    if not message:
-        logger.info("Usage: /resume <message>")
-        logger.info("Example: /resume I'd like to add a point about...")
-        return
-
     gateway = get_message_gateway()
-    success = gateway.request_interrupt(message)
+    success = gateway.resume_with_message(message or "", source="cli_resume")
 
     if success:
-        logger.info("✓ Resume requested with message: %s", message)
-        logger.info("  Debate will continue with your input.")
+        if message:
+            logger.info("✓ Resume requested with user input")
+            logger.info("  Debate will continue with your input.")
+        else:
+            logger.info("✓ Resume requested")
+            logger.info("  Debate will continue without additional input.")
     else:
         logger.warning("✗ Failed to send resume message")
 
@@ -89,8 +89,8 @@ def cmd_help():
     logger.info("=== Debate Control Commands ===")
     logger.info("/pause")
     logger.info("  Pause the debate after current agent finishes")
-    logger.info("/resume <message>")
-    logger.info("  Resume debate with your message")
+    logger.info("/resume [message]")
+    logger.info("  Resume debate; an optional message is added as input")
     logger.info("  Example: /resume I think we should consider...")
     logger.info("/stop")
     logger.info("  Stop the debate immediately")
@@ -119,10 +119,7 @@ def handle_command(command: str) -> bool:
     if cmd == "/pause":
         cmd_pause()
     elif cmd == "/resume":
-        if not arg:
-            logger.info("Usage: /resume <message>")
-            return True
-        cmd_resume(arg)
+        cmd_resume(arg or "")
     elif cmd == "/stop":
         cmd_stop()
     elif cmd == "/status":
@@ -130,7 +127,7 @@ def handle_command(command: str) -> bool:
     elif cmd in ("/help", "/?"):
         cmd_help()
     else:
-        logger.warning("Unknown command: %s", cmd)
+        logger.warning("Unknown command received")
         logger.warning("Use /help for available commands")
         return True
 
@@ -144,7 +141,7 @@ def interactive_command_loop():
     """
     logger.info("=== Debate Control Interface ===")
     logger.info("Type /help for available commands")
-    logger.info("Type Ctrl+D or /stop to exit")
+    logger.info("Type Ctrl+D or exit to leave; /stop requests debate termination")
 
     try:
         while True:

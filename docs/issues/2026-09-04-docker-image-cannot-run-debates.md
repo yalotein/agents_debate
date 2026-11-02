@@ -6,18 +6,17 @@ Source: [review C-07](../review/2026-09-04-multi-role-repo-review/01-findings-re
 
 ## Problem
 
-`docker compose up` starts Streamlit and nothing else works. Four separate
-faults, each independently fatal:
+`docker compose up` starts a Streamlit shell that cannot run a debate. The
+remaining release blocker is fundamental:
 
 1. **No agent backend.** The image installs `gcc` and `g++` and never installs
    Node or `@anthropic-ai/claude-code`, while `gui/app.py` disables Start when
    `claude --version` fails. Every debater is a CLI session.
-2. **Healthcheck cannot run.** `Dockerfile` health-checks with `curl`, which
-   `python:3.11-slim` does not ship, so the container is permanently unhealthy.
-3. **Build fails on COPY.** `.dockerignore` excludes `README.md`, which the
-   Dockerfile then copies.
-4. **Wrong Feishu variables.** `docker-compose.yml` exports `FEISHU_APP_ID`
-   while the code reads `FEISHU_APP_ID_1` through `_4`, so bots never load.
+
+Historical build, Python-floor, and healthcheck defects were fixed. Compose
+previously forwarded singular Feishu variables that the code did not read;
+the v0.1 Path B cleanup now removes integration credentials from this
+unsupported shell instead of implying that they work there.
 
 ## Decision taken 2026-09-04
 
@@ -27,14 +26,15 @@ path works and is what the README now documents.
 
 ## What to do when this is picked up
 
-1. Install Node and `@anthropic-ai/claude-code` in the image; document
+1. Install Node and `@anthropic-ai/claude-code` in the image; document and test
    mounting the CLI's credential directory so the container can authenticate.
-2. Replace the healthcheck with
-   `python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"`.
-3. Stop ignoring `README.md` in `.dockerignore`, or drop the `COPY` line.
-4. Export `FEISHU_APP_ID_1..4` and `FEISHU_APP_SECRET_1..4` in compose; drop
-   the `./config` mount, which points at a directory that does not exist.
-5. Keep the loopback port binding added in M3.
+2. Mount only the minimum Claude credential state without copying it into an
+   image layer, log, or release artifact.
+3. Export only the integration variables that the code actually reads.
+4. Keep the loopback port binding and put a tested TLS/authenticated ingress
+   in front for remote use.
+5. Run the full local and remote acceptance matrix, including restart,
+   concurrency, resource limits, and credential cleanup.
 
 ## Done when
 

@@ -6,17 +6,10 @@ evaluating whether Kimi K3 represents a world-class AI architecture.
 This is one of the test cases requested in the meeting review.
 """
 
+import argparse
 import os
 import sys
-sys.path.insert(0, '.')
-from dotenv import load_dotenv
-load_dotenv()
-
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.agents.structured_agent import StructuredDebateAgent
-from agents_debate.utils.llm import create_llm_client, AIProvider
-from agents_debate.utils.research import create_research_storage
+from pathlib import Path
 
 # === Debate Configuration ===
 
@@ -58,7 +51,7 @@ Your focus:
 - Foresight of technical paths
 
 You hold a positive evaluation of Kimi K3, believing its MoE architecture represents an important breakthrough.""",
-        "focus": ["Algorithm breakthrough", "Architecture innovation", "MoE advantages"]
+        "focus": ["Algorithm breakthrough", "Architecture innovation", "MoE advantages"],
     },
     {
         "name": "Inference Performance Expert",
@@ -72,7 +65,7 @@ Your focus:
 - Deployment cost
 
 You hold a neutral stance, evaluating Kimi K3 from an engineering practicality perspective.""",
-        "focus": ["Inference performance", "Operator optimization", "Cost-effectiveness"]
+        "focus": ["Inference performance", "Operator optimization", "Cost-effectiveness"],
     },
     {
         "name": "Product UX Expert",
@@ -86,7 +79,7 @@ Your focus:
 - Feature completeness
 
 You evaluate Kimi K3's actual value from a user perspective.""",
-        "focus": ["Long-text capability", "User experience", "Scenario adaptability"]
+        "focus": ["Long-text capability", "User experience", "Scenario adaptability"],
     },
     {
         "name": "Skeptical Analyst",
@@ -100,21 +93,47 @@ Your focus:
 - Potential risks and limitations
 
 You hold a cautious attitude toward Kimi K3, questioning its "world-class" claims.""",
-        "focus": ["Risk assessment", "Objective comparison", "Limitation analysis"]
-    }
+        "focus": ["Risk assessment", "Objective comparison", "Limitation analysis"],
+    },
 ]
 
 # === Setup Debate ===
 
-def main():
-    """Run Kimi K3 architecture evaluation debate"""
 
-    print("\n" + "="*70)
+def main(argv=None):
+    """Run Kimi K3 architecture evaluation debate"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-live", action="store_true")
+    if not parser.parse_args(argv).confirm_live:
+        print("No debate started. Re-run with --confirm-live to authorize live model calls.")
+        return 2
+
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    if not os.getenv("MINIMAX_API_KEY"):
+        print("MINIMAX_API_KEY is required before this live model example can start.")
+        return 2
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+    from agents_debate.core.config import (
+        AgentConfig,
+        AIProvider,
+        DebateConfig,
+        TerminationConfig,
+    )
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.agents.structured_agent import StructuredDebateAgent
+    from agents_debate.utils.llm import AIProvider as LLMProvider
+    from agents_debate.utils.llm import create_llm_client
+    from agents_debate.utils.research import create_research_storage
+
+    print("\n" + "=" * 70)
     print("🎯 Kimi K3 Architecture Evaluation - Multi-Agent Debate")
-    print("="*70)
+    print("=" * 70)
 
     # Create LLM client
-    llm_client = create_llm_client(provider=AIProvider.MINIMAX)
+    llm_client = create_llm_client(provider=LLMProvider.MINIMAX)
 
     # Create research storage
     research_storage = create_research_storage()
@@ -131,19 +150,14 @@ def main():
             research_storage=research_storage,
             structured_format="yaml",
             parse_output=True,
-            enable_research=True
+            enable_research=True,
         )
         agents.append(agent)
         print(f"  ✅ {agent.name} ({agent.stance})")
 
     # Create DebateConfig
     agent_configs = [
-        AgentConfig(
-            name=agent.name,
-            stance=agent.stance,
-            role=agent.role
-        )
-        for agent in agents
+        AgentConfig(name=agent.name, stance=agent.stance, role=agent.role) for agent in agents
     ]
 
     config = DebateConfig(
@@ -153,7 +167,7 @@ def main():
         termination=TerminationConfig(max_rounds=3),
         shuffle_speakers=True,
         ai_provider=AIProvider.MINIMAX,
-        enable_research=True
+        enable_research=True,
     )
 
     # Create orchestrator
@@ -162,20 +176,20 @@ def main():
     orchestrator.setup(config, prebuilt_agents=prebuilt_agents)
 
     # Run debate
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("🚀 Starting Debate")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     result = orchestrator.run_debate()
 
     # Print results
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("📊 Debate Results")
-    print("="*70)
+    print("=" * 70)
 
     if result.get("success"):
         state = result.get("state")
-        print(f"✅ Debate completed successfully")
+        print("✅ Debate completed successfully")
         print(f"📝 Total messages: {len(state.get('messages', []))}")
         print(f"🔄 Debate rounds: {state.get('current_round')}")
         print(f"🏁 Final stage: {state.get('current_stage').value}")
@@ -192,7 +206,7 @@ def main():
         # Print conclusion summary
         conclusion = result.get("conclusion")
         if conclusion and len(conclusion) > 500:
-            print(f"\n📝 Conclusion Summary:")
+            print("\n📝 Conclusion Summary:")
             print(conclusion[:500] + "...")
     else:
         print(f"❌ Debate failed: {result.get('error')}")

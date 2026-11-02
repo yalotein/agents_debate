@@ -8,11 +8,8 @@ This script simulates the @mention interrupt flow to verify:
 3. Priority speaker selection works
 """
 
-import os
 import sys
-from dotenv import load_dotenv
 
-load_dotenv()
 
 def test_mention_flow():
     """Test the complete @mention flow"""
@@ -32,16 +29,11 @@ def test_mention_flow():
                 "message_id": "msg_123",
                 "message_type": "text",
                 "content": '{"text": "@反对者 你怎么看这个问题"}',
-                "parent_id": None
+                "parent_id": None,
             },
-            "sender": {
-                "sender_id": "user_123",
-                "sender_type": "user"
-            },
-            "chat": {
-                "chat_id": "chat_123"
-            }
-        }
+            "sender": {"sender_id": "user_123", "sender_type": "user"},
+            "chat": {"chat_id": "chat_123"},
+        },
     }
 
     result = provider.receive_message(test_event)
@@ -58,11 +50,7 @@ def test_mention_flow():
 
     # 2. Test bot name mapping
     print("Step 2: Testing bot name mapping...")
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
     reverse_mapping = {v: k for k, v in bot_name_mapping.items()}
 
     mentioned_name = mentions[0].get("user_name", "")
@@ -100,7 +88,7 @@ def test_mention_flow():
     agents = {
         "Bot_1": {"is_active": True, "name": "Bot_1"},
         "Bot_2": {"is_active": True, "name": "Bot_2"},
-        "Bot_3": {"is_active": True, "name": "Bot_3"}
+        "Bot_3": {"is_active": True, "name": "Bot_3"},
     }
 
     # Check each agent for pending messages
@@ -137,6 +125,7 @@ def main():
     except Exception as e:
         print(f"\n❌ Test failed with error: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
 

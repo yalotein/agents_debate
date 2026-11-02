@@ -1,80 +1,98 @@
-"""Live end-to-end verification: a real debate with agents_memory persistence.
+"""Run a live debate that writes to agents_memory (explicit confirmation required).
 
-Runs a minimal 2-agent / 1-round debate through the real orchestrator with
-agents_memory enabled, then checks that findings / provenance actually landed
-in the database and can be recalled.
+Usage::
 
-Usage:
     export AGENTS_MEMORY_DSN=...          # agents_memory am_app DSN
     export PYTHONPATH=/path/to/agents_memory
-    python examples/verify_memory_integration.py
+    python examples/verify_memory_integration.py --confirm-live
 """
 
+import argparse
 import os
-import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
 
-DSN = os.getenv("AGENTS_MEMORY_DSN")
-if not DSN:
-    print("Set AGENTS_MEMORY_DSN first (see docs/agents_memory_integration.md)")
-    sys.exit(1)
+def main(argv=None) -> int:
+    """Run a costed Claude debate and write findings to the configured DB."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        help="confirm this command may run Claude and write an investigation to agents_memory",
+    )
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
+        print(
+            "No debate or database write performed. Re-run with --confirm-live "
+            "to authorize the live integration test."
+        )
+        return 2
 
-try:
-    sys.path.insert(0, os.environ.get("AGENTS_MEMORY_REPO", "/home/xiaozhou/Projects/agents_memory"))
-    from extensions.memory.repo import MemoryRepo  # noqa: F401
-except ImportError:
-    print("agents_memory not importable — install it or set AGENTS_MEMORY_REPO")
-    sys.exit(1)
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    if not os.getenv("AGENTS_MEMORY_DSN"):
+        print("Set AGENTS_MEMORY_DSN first (see docs/agents_memory_integration.md).")
+        return 2
 
-from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.orchestrator import DebateOrchestrator
+    try:
+        from extensions.memory.repo import MemoryRepo  # noqa: F401
+    except ImportError:
+        try:
+            from agents_memory.extensions.memory.repo import MemoryRepo  # noqa: F401
+        except ImportError:
+            print("agents_memory is not importable; install it or add its checkout to PYTHONPATH.")
+            return 2
 
-config = DebateConfig(
-    topic="Should AI agents share memory across debates?",
-    agents=[
-        AgentConfig(
-            name="Pro-Share",
-            stance="support",
-            role="An engineer who believes shared memory makes agents more coherent",
-        ),
-        AgentConfig(
-            name="Anti-Share",
-            stance="oppose",
-            role="A privacy engineer worried about cross-context contamination",
-        ),
-    ],
-    termination=TerminationConfig(max_rounds=1),
-)
+    from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
+    from agents_debate.orchestrator import DebateOrchestrator
 
-orchestrator = DebateOrchestrator(
-    use_provider_agent=True,
-    provider_type="claude_code",
-)
-orchestrator.setup(config)
+    config = DebateConfig(
+        topic="Should AI agents share memory across debates?",
+        agents=[
+            AgentConfig(
+                name="Pro-Share",
+                stance="support",
+                role="An engineer who believes shared memory makes agents more coherent",
+            ),
+            AgentConfig(
+                name="Anti-Share",
+                stance="oppose",
+                role="A privacy engineer worried about cross-context contamination",
+            ),
+        ],
+        termination=TerminationConfig(max_rounds=1),
+    )
 
-if not (orchestrator.memory_client and orchestrator.memory_client.enabled):
-    print("FAIL: memory client not enabled (check DSN / PYTHONPATH)")
-    sys.exit(1)
+    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+    try:
+        orchestrator.setup(config)
+        client = orchestrator.memory_client
+        if not (client and client.enabled):
+            print(
+                "Memory is not enabled; verify the DSN, database reachability, and package setup."
+            )
+            return 1
 
-inv_id = orchestrator.memory_client.investigation_id
-print(f"[verify] investigation: {inv_id}")
+        result = orchestrator.run_debate()
+        recalled = client.recall_investigation()
+        findings = (recalled.get("what_matters_now") or []) + (recalled.get("decided") or [])
+        print(f"Debate success: {bool(result.get('success'))}")
+        print(f"Recalled finding count: {len(findings)}")
+        if result.get("success") and findings:
+            print("Live agents_memory integration check passed.")
+            return 0
+        print("Live integration incomplete; inspect sanitized application logs.")
+        return 1
+    except Exception as exc:
+        print(f"Live integration failed: {type(exc).__name__}")
+        return 1
+    finally:
+        orchestrator.stop_all_providers()
+        client = getattr(orchestrator, "memory_client", None)
+        if client is not None:
+            client.close()
 
-result = orchestrator.run_debate()
-print(f"[verify] debate success: {result.get('success')}")
 
-# --- Verify persistence ----------------------------------------------------
-client = orchestrator.memory_client
-recalled = client.recall_investigation()
-findings = (recalled.get("what_matters_now") or []) + (recalled.get("decided") or [])
-
-print(f"[verify] recalled {len(findings)} findings from agents_memory:")
-for f in findings[:5]:
-    print(f"   - {f}")
-
-if result.get("success") and findings:
-    print("E2E PASS: debate ran and memory persisted")
-    sys.exit(0)
-sys.exit("E2E INCOMPLETE: see output above")
+if __name__ == "__main__":
+    raise SystemExit(main())

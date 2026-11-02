@@ -294,7 +294,7 @@ poll_thread = threading.Thread(
 ## 🔗 References
 
 - [Feishu Bot Development Documentation](https://open.feishu.cn/document/ukTMukTMukTM/uUTNz4SN1MjLU1zM)
-- [LangGraph Interrupt Mechanism](https://langchain-ai.github.io/langgraph/how-tos/interruption/)
+- [LangGraph Interrupt Mechanism](https://docs.langchain.com/oss/python/langgraph/interrupts)
 - [agents_debate Architecture Overview](../architecture.md)
 - [Feishu Setup Guide](../feishu_setup_guide.md)
 

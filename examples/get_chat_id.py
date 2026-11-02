@@ -1,17 +1,24 @@
 """Script to get Feishu group Chat ID"""
+
+import argparse
 import os
 import sys
-import json
-
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dotenv import load_dotenv
 
-load_dotenv()
 
-def get_chat_id():
+def get_chat_id(argv: list[str] | None = None) -> int:
     """Get the list of groups the bot has joined via Feishu API"""
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--confirm-live", action="store_true", help="Authorize Feishu API reads")
+    if not parser.parse_args(argv).confirm_live:
+        print("No Feishu API request sent. Re-run with --confirm-live to authorize reads.")
+        return 2
+
+    load_dotenv()
+    # Support direct execution from a source checkout without mutating importers.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     print("=" * 60)
     print("Get Feishu Group Chat ID")
@@ -24,17 +31,14 @@ def get_chat_id():
 
     if not app_id or app_secret == "your_bot1_app_secret_here":
         print("❌ Please configure FEISHU_APP_ID_1 and FEISHU_APP_SECRET_1 in .env first")
-        return
+        return 2
 
     try:
         import requests
 
         # Get tenant_access_token
         url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-        payload = {
-            "app_id": app_id,
-            "app_secret": app_secret
-        }
+        payload = {"app_id": app_id, "app_secret": app_secret}
         resp = requests.post(url, json=payload)
         data = resp.json()
 
@@ -47,14 +51,8 @@ def get_chat_id():
         # Get list of groups the bot has joined
         # Using API: Get list of groups the bot has joined
         url = "https://open.feishu.cn/open-apis/im/v1/chats"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json"
-        }
-        params = {
-            "user_id_type": "open_id",
-            "page_size": 50
-        }
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        params = {"user_id_type": "open_id", "page_size": 50}
 
         resp = requests.get(url, headers=headers, params=params)
         data = resp.json()
@@ -94,8 +92,12 @@ def get_chat_id():
 
     except ImportError:
         print("❌ Please install requests first: pip install requests")
+        return 2
     except Exception as e:
         print(f"❌ An error occurred: {e}")
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    get_chat_id()
+    raise SystemExit(get_chat_id())

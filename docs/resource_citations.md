@@ -7,7 +7,8 @@ The resource citation system enables debate agents to provide explicit, structur
 ## Features
 
 - **Automatic Resource Extraction**: Parses citations from agent responses
-- **Bounded Existence Checks**: Shared per-debate HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 8 requests per debate) set `verified` when the URL resolves; `AGENTS_DEBATE_CITATION_CHECK=0` disables them
+- **Bounded URL Response Checks**: Shared per-debate HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 8 requests per debate) set `verified` when the locator's URL responds successfully; `AGENTS_DEBATE_CITATION_CHECK=0` disables them. This is not a check of the cited content, source quality, or factual claim.
+- **Destination Safety**: Probes reject non-public IP destinations, validate each redirect manually (maximum five), and ignore ambient proxy environment variables. DNS results are checked before each request but are not pinned to the socket connection; deployments where DNS can be adversarial should disable probes with `AGENTS_DEBATE_CITATION_CHECK=0` until a pinned-resolution transport is used.
 - **DOI Validation**: Validates DOI format (10.xxxx/xxxxx)
 - **URL Validation**: Checks URL format
 - **Structured Export**: Resources are included in JSON exports with full metadata
@@ -55,6 +56,10 @@ See also arXiv:2401.12345 for additional evidence.
    Relevance: Ongoing phase 2 trial
 ```
 
+Structured resource blocks accept the canonical Type values in the resource
+data model, including clinical_trial. A Snippet field is retained as the
+resource's relevance text; it is not treated as proof that the source exists.
+
 ## Resource Data Structure
 
 ```python
@@ -72,6 +77,23 @@ See also arXiv:2401.12345 for additional evidence.
     "confidence": 0.8              # Source reliability (0-1)
 }
 ```
+
+The checker does not send a locator marked format-invalid to the existence
+probe, and an HTTP success response cannot promote it to verified. A
+well-formed DOI can still be unresolved (format-valid but unverified) until a
+probe confirms existence.
+
+### Status semantics
+
+| UI status | Meaning | Does not mean |
+|---|---|---|
+| Green / `verified: true` | The HTTP URL check received a successful response | The page supports the citation, the DOI metadata matches, or the cited claim is true |
+| Amber / `format_valid: true`, `verified: false` | The locator passed a shape check, but was not confirmed by the bounded URL check (including when checks are disabled or capped) | That the URL is reachable |
+| Red / `format_valid: false` | The locator failed the supported format check | A network probe was attempted |
+
+These fields are exported as machine-readable booleans without localized
+display strings. Consumers should preserve this distinction and must not
+present `verified` as factual verification. See the [Chinese status reference](resource_citations_zh.md).
 
 ## JSON Export Structure
 

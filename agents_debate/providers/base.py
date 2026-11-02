@@ -1,6 +1,6 @@
 """Agent Provider Abstract Interface
 
-Define unified Provider interface, supporting different Agent systems (Claude Code, Codex, etc.).
+Define a unified interface for provider integrations.
 """
 
 from abc import ABC, abstractmethod
@@ -30,7 +30,8 @@ class AgentResult:
 class AgentProvider(ABC):
     """Agent Provider Abstract Interface
 
-    All Agent systems (Claude Code, Codex, etc.) need to implement this interface.
+    Implemented and future agent integrations implement this interface. The
+    Codex class is currently only a reserved stub and is not selectable.
     """
 
     @abstractmethod
@@ -104,9 +105,10 @@ def enforce_agent_result_contract(result: AgentResult, context: str = "") -> Age
     violation = validate_agent_result(result)
     if violation is None:
         return result
-    prefix = f"{context}: " if context else ""
+    # Keep context for caller compatibility, but never echo identifiers into
+    # logs: provider contexts commonly contain user-configured agent names.
     print_warning(
-        f"{prefix}provider broke the AgentResult contract ({violation}); "
+        f"Provider broke the AgentResult contract ({violation}); "
         "degrading this speech to a failure"
     )
     return AgentResult(

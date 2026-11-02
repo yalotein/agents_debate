@@ -8,6 +8,11 @@ from typing import Optional
 
 from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.core.state import DebateState
+from agents_debate.utils.prompt_boundary import (
+    external_input_block,
+    mention_context_block,
+    persona_context_block,
+)
 
 
 class StructuredDebateAgent(DebateAgent):
@@ -81,7 +86,7 @@ class StructuredDebateAgent(DebateAgent):
         )
 
         topic = state["topic"]
-        description = state.get("description", "")
+        description = state.get("description") or ""
         stage = state["current_stage"].value
 
         # === RESEARCH PHASE ===
@@ -107,59 +112,67 @@ class StructuredDebateAgent(DebateAgent):
 
         # Build full prompt
         if stage == "opening":
-            full_prompt = f"""Topic: {topic}
-Description: {description}
+            full_prompt = f"""Topic: {external_input_block(topic)}
+Description: {external_input_block(description)}
 
 Your stance: {self._get_stance_description()}
-Your role: {self.role}
+Your role context:
+{persona_context_block(self.role)}
 
 {structured_prompt}
 
 Please provide your opening statement in the structured format above."""
 
         elif stage in ["rebuttal", "counter"]:
-            full_prompt = f"""Topic: {topic}
+            full_prompt = f"""Topic: {external_input_block(topic)}
 
 Opponent's statement:
-{opponent_statement}
+{external_input_block(opponent_statement)}
 
 Your stance: {self._get_stance_description()}
 
 Recent debate history:
-{history}
+{external_input_block(history)}
 
 {structured_prompt}
 
 Please provide your rebuttal in the structured format above."""
 
         elif stage == "additional":
-            full_prompt = f"""Topic: {topic}
+            full_prompt = f"""Topic: {external_input_block(topic)}
 
 Your stance: {self._get_stance_description()}
 
 Recent debate history:
-{history}
+{external_input_block(history)}
 
 {structured_prompt}
 
 Please provide your additional arguments in the structured format above."""
 
         elif stage == "closing":
-            full_prompt = f"""Topic: {topic}
+            full_prompt = f"""Topic: {external_input_block(topic)}
 
 Your stance: {self._get_stance_description()}
 
 Full debate history:
-{history}
+{external_input_block(history)}
 
 {structured_prompt}
 
 Please provide your closing statement in the structured format above."""
 
         else:
-            full_prompt = f"Topic: {topic}\n\n{structured_prompt}\n\nPlease share your opinion in the structured format above."
+            full_prompt = f"Topic: {external_input_block(topic)}\n\n{structured_prompt}\n\nPlease share your opinion in the structured format above."
+
+        if extra_context:
+            full_prompt += "\n\n" + mention_context_block(extra_context)
 
         # Generate structured response
+        if self.llm_client is None:
+            raise RuntimeError(
+                "StructuredDebateAgent requires an LLM client to generate a response"
+            )
         response = self.llm_client.generate(
             prompt=full_prompt,
             system_prompt=self.system_prompt
@@ -180,7 +193,12 @@ Please provide your closing statement in the structured format above."""
 
                 # Also save raw structured data to research_storage (if available)
                 if self.research_storage:
-                    from agents_debate.utils.research import ResearchReport
+                    from agents_debate.utils.research import (
+                        Evidence,
+                        EvidenceType,
+                        ResearchFinding,
+                        ResearchReport,
+                    )
 
                     report = ResearchReport(
                         topic=topic,
@@ -193,18 +211,27 @@ Please provide your closing statement in the structured format above."""
                     # Store structured data as findings
                     for arg in parsed.get("arguments", []):
                         report.key_findings.append(
-                            {
-                                "finding": arg.get("point"),
-                                "confidence": parsed.get("conclusion", {}).get("confidence", 0.7),
-                                "evidence": arg.get("evidence", []),
-                            }
+                            ResearchFinding(
+                                finding=str(arg.get("point", "")),
+                                confidence=float(
+                                    parsed.get("conclusion", {}).get("confidence", 0.7)
+                                ),
+                                evidence=[
+                                    Evidence(
+                                        type=EvidenceType.FACTUAL,
+                                        content=str(evidence),
+                                        source="structured debate response",
+                                    )
+                                    for evidence in arg.get("evidence", [])
+                                ],
+                            )
                         )
                     self.research_storage.store_report(report)
 
                 return formatted
             else:
                 # Parsing failed, return raw response
-                print(f"Warning: Failed to parse structured response from {self.name}")
+                print("Warning: Failed to parse structured response; details omitted")
                 return raw_response
         else:
             # Don't parse, return raw structured text directly

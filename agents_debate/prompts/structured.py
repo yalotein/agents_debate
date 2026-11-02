@@ -4,6 +4,12 @@ Provides structured output templates for debate agents.
 Enforces "conclusion-first" format with clear argument structure.
 """
 
+import re
+from typing import Any, Dict, Optional
+
+MAX_STRUCTURED_RESPONSE_CHARS = 1_048_576
+MAX_STRUCTURED_NESTING = 64
+
 # Structured debate prompt template - TOML format
 STRUCTURED_DEBATE_PROMPT_TOML = """
 Please make your debate statement in the following TOML format. **Important: Strictly follow the format, do not add extra text.**
@@ -201,7 +207,67 @@ def get_structured_prompt(stage: str = "opening", format_type: str = "yaml") -> 
     return base_prompt + "\n" + stage_prompt
 
 
-def parse_structured_response(response: str, format_type: str = "yaml") -> dict:
+def _as_object(value: Any) -> Optional[Dict[str, Any]]:
+    """Accept only object roots for the structured debate contract."""
+    if not isinstance(value, dict) or not _within_nesting_limit(value):
+        return None
+    return value
+
+
+def _within_nesting_limit(value: Any) -> bool:
+    """Reject excessively deep or cyclic parsed container graphs."""
+    heights: Dict[int, int] = {}
+    active: set[int] = set()
+
+    def measure(node: Any, depth: int) -> Optional[int]:
+        if not isinstance(node, (dict, list)):
+            return 0
+        if depth > MAX_STRUCTURED_NESTING:
+            return None
+
+        identity = id(node)
+        if identity in active:
+            return None
+        if identity in heights:
+            height = heights[identity]
+            return height if depth + height - 1 <= MAX_STRUCTURED_NESTING else None
+
+        active.add(identity)
+        children = node.values() if isinstance(node, dict) else node
+        child_heights = [measure(child, depth + 1) for child in children]
+        active.remove(identity)
+        if any(height is None for height in child_heights):
+            return None
+
+        height = 1 + max((height for height in child_heights if height is not None), default=0)
+        heights[identity] = height
+        return height if depth + height - 1 <= MAX_STRUCTURED_NESTING else None
+
+    return measure(value, 1) is not None
+
+
+def _parse_structured_candidate(content: str, format_type: str) -> Optional[Dict[str, Any]]:
+    """Parse one candidate without allowing YAML object constructors."""
+    import json
+
+    content = content.strip()
+    try:
+        if format_type == "json":
+            return _as_object(json.loads(content))
+        if format_type == "yaml":
+            import yaml
+
+            return _as_object(yaml.safe_load(content))
+        if format_type == "toml":
+            import toml
+
+            return _as_object(toml.loads(content))
+    except Exception:
+        return None
+    return None
+
+
+def parse_structured_response(response: str, format_type: str = "yaml") -> Optional[Dict[str, Any]]:
     """Parse structured response
 
     Args:
@@ -211,40 +277,37 @@ def parse_structured_response(response: str, format_type: str = "yaml") -> dict:
     Returns:
         Parsed dictionary, None if parsing fails
     """
-    import json
-
-    # Extract code block content
-    if "```" in response:
-        # Find code block start and end
-        start = response.find("```") + 3
-        end = response.rfind("```")
-        content = response[start:end].strip()
-
-        # Remove format identifier (like "yaml", "toml", "json")
-        if content.startswith(("yaml", "toml", "json")):
-            content = content.split("\n", 1)[1].strip()
-    else:
-        content = response.strip()
-
-    try:
-        if format_type == "json":
-            return json.loads(content)
-        elif format_type == "yaml":
-            import yaml
-
-            return yaml.safe_load(content)
-        elif format_type == "toml":
-            import toml
-
-            return toml.loads(content)
-    except Exception as e:
-        print(f"Warning: Failed to parse structured response: {e}")
+    if format_type not in {"json", "yaml", "toml"}:
+        return None
+    if not isinstance(response, str) or len(response) > MAX_STRUCTURED_RESPONSE_CHARS:
+        print("Warning: Failed to parse structured response")
         return None
 
+    # A response can contain explanatory prose and more than one fenced block.
+    # Parse individual blocks from last to first so a final answer wins over an
+    # earlier example, and never concatenate unrelated fences into one document.
+    fenced_blocks = re.findall(r"```([A-Za-z0-9_-]*)[^\S\r\n]*\r?\n?(.*?)```", response, re.DOTALL)
+    candidates: list[str] = []
+    if fenced_blocks:
+        expected_labels = {format_type, "yml"} if format_type == "yaml" else {format_type}
+        for label, body in reversed(fenced_blocks):
+            normalized_label = label.lower()
+            if normalized_label and normalized_label not in expected_labels:
+                continue
+            candidates.append(body)
+    else:
+        candidates.append(response)
+
+    for candidate in candidates:
+        parsed = _parse_structured_candidate(candidate, format_type)
+        if parsed is not None:
+            return parsed
+
+    print("Warning: Failed to parse structured response")
     return None
 
 
-def format_structured_output(parsed: dict, format_type: str = "readable") -> str:
+def format_structured_output(parsed: Dict[str, Any], format_type: str = "readable") -> str:
     """Format parsed structured data into readable text
 
     Args:
@@ -303,12 +366,18 @@ def format_structured_output(parsed: dict, format_type: str = "readable") -> str
     elif format_type == "yaml":
         import yaml
 
-        return yaml.dump(parsed, allow_unicode=True, default_flow_style=False)
+        output = yaml.dump(parsed, allow_unicode=True, default_flow_style=False)
+        if not isinstance(output, str):
+            raise TypeError("YAML serializer did not return text")
+        return output
 
     elif format_type == "toml":
         import toml
 
-        return toml.dumps(parsed)
+        output = toml.dumps(parsed)
+        if not isinstance(output, str):
+            raise TypeError("TOML serializer did not return text")
+        return output
 
     elif format_type == "json":
         import json

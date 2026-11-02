@@ -16,24 +16,9 @@
 
 import os
 import sys
+import argparse
 import time
 import threading
-from typing import Dict
-
-# 添加项目根目录到路径
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.core.config import (
-    DebateConfig,
-    TerminationConfig,
-    AgentConfig
-)
-from agents_debate.agents.feishu_agent import FeishuDebateAgent
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
-from agents_debate.core.config import AIProvider
-from agents_debate.providers.llm_provider import create_llm_client
 
 
 def print_test_banner():
@@ -51,7 +36,26 @@ def print_test_banner():
     print("\n⏸️  按 Ctrl+C 停止测试\n")
 
 
-def main():
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        help="Authorize Feishu polling, model calls, and posts",
+    )
+    if not parser.parse_args([] if argv is None else argv).confirm_live:
+        print("No Feishu activity started. Re-run with --confirm-live to authorize live activity.")
+        return 2
+
+    # Keep imports and path mutation behind the explicit live-activity gate.
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.core.config import DebateConfig, TerminationConfig, AgentConfig, AIProvider
+    from agents_debate.agents.feishu_agent import FeishuDebateAgent
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
+    from agents_debate.utils.llm import create_llm_client
+
     print_test_banner()
 
     # 获取配置
@@ -63,18 +67,10 @@ def main():
     topic = "AI will surpass human intelligence within 10 years"
 
     # Bot 名称映射
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
 
     # Stance 映射
-    stance_mapping = {
-        "Bot_1": "support",
-        "Bot_2": "oppose",
-        "Bot_3": "neutral"
-    }
+    stance_mapping = {"Bot_1": "support", "Bot_2": "oppose", "Bot_3": "neutral"}
 
     # 创建 bot manager
     bot_manager = MultiFeishuBotManager.from_env()
@@ -92,7 +88,7 @@ def main():
         llm_client = create_llm_client(provider=AIProvider.MINIMAX)
         print(f"✅ LLM ready: {provider_name}")
     else:
-        print(f"❌ 暂只支持 minimax provider")
+        print("❌ 暂只支持 minimax provider")
         return 1
 
     # 创建 agents
@@ -113,16 +109,14 @@ def main():
             llm_client=llm_client,
             stance=stance,
             role=f"{role_name} expert",
-            post_speech_delay=3.0
+            post_speech_delay=3.0,
         )
         agents.append(agent)
         print(f"  ✓ {bot_name} = {role_name} ({stance})")
 
     # 启动 LongPoll 客户端
     print("\n📡 启动 LongPoll 客户端...")
-    longpoll_client = MultiFeishuLongPollClient.from_env(
-        bot_name_mapping=bot_name_mapping
-    )
+    longpoll_client = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
 
     if not longpoll_client.clients:
         print("❌ 未找到 longpoll 客户端")
@@ -133,11 +127,9 @@ def main():
     # 启动轮询（1秒间隔，快速检测）
     poll_thread = threading.Thread(
         target=lambda: longpoll_client.start_polling_all(
-            chat_id,
-            poll_interval=1,  # 1秒轮询间隔
-            ignore_history=False
+            chat_id, poll_interval=1, ignore_history=False  # 1秒轮询间隔
         ),
-        daemon=True
+        daemon=True,
     )
     poll_thread.start()
     print("✅ LongPoll 在后台运行 (轮询间隔: 1秒)")
@@ -145,17 +137,14 @@ def main():
 
     # 配置辩论
     print("\n⚙️ 配置辩论...")
-    agent_configs = [
-        AgentConfig(name=a.name, stance=a.stance, role=a.role)
-        for a in agents
-    ]
+    agent_configs = [AgentConfig(name=a.name, stance=a.stance, role=a.role) for a in agents]
 
     config = DebateConfig(
         topic=topic,
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=10),
         shuffle_speakers=True,
-        ai_provider=AIProvider.MINIMAX
+        ai_provider=AIProvider.MINIMAX,
     )
 
     # 创建 orchestrator
@@ -163,7 +152,7 @@ def main():
         feishu_chat_id=chat_id,
         feishu_bot_manager=bot_manager,
         bot_name_mapping=bot_name_mapping,
-        post_speech_delay=3.0
+        post_speech_delay=3.0,
     )
 
     prebuilt_agents = {a.name: a for a in agents}
@@ -186,7 +175,7 @@ def main():
     print("=" * 70)
 
     try:
-        result = orchestrator.run_debate()
+        orchestrator.run_debate()
 
         print("\n" + "=" * 70)
         print("✅ 测试完成")
@@ -199,9 +188,10 @@ def main():
     except Exception as e:
         print(f"\n❌ 错误: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

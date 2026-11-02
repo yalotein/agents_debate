@@ -5,27 +5,41 @@ Feishu HITL Test - @Mention Interrupt Verification
 This script starts a debate AND the longpoll client simultaneously.
 """
 
+import argparse
 import os
 import sys
 import threading
 import time
 from dotenv import load_dotenv
 
-load_dotenv()
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        help="authorize live model calls and Feishu group activity",
+    )
+    if not parser.parse_args(argv).confirm_live:
+        print("No debate started. Re-run with --confirm-live to authorize live activity.")
+        return 2
 
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.agents.feishu_agent import FeishuDebateAgent
-from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent, create_feishu_provider_agent
-from agents_debate.utils.llm import create_llm_client
-from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
-from agents_debate.core.message_gateway import reset_message_gateway
-from agents_debate.providers import ClaudeCodeProvider
+    load_dotenv()
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-def main():
+    from agents_debate.core.config import (
+        AgentConfig,
+        AIProvider,
+        DebateConfig,
+        TerminationConfig,
+    )
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
+    from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
+    from agents_debate.core.message_gateway import reset_message_gateway
+    from agents_debate.providers import ClaudeCodeProvider
+
     print("=" * 70)
     print("🎯 Feishu HITL - @Mention Interrupt Test")
     print("=" * 70)
@@ -45,16 +59,8 @@ def main():
     print(f"💬 Chat ID: {chat_id}")
 
     # Bot configuration
-    bot_name_mapping = {
-        "Bot_1": "支持者",
-        "Bot_2": "反对者",
-        "Bot_3": "中立者"
-    }
-    stance_mapping = {
-        "Bot_1": "support",
-        "Bot_2": "oppose",
-        "Bot_3": "neutral"
-    }
+    bot_name_mapping = {"Bot_1": "支持者", "Bot_2": "反对者", "Bot_3": "中立者"}
+    stance_mapping = {"Bot_1": "support", "Bot_2": "oppose", "Bot_3": "neutral"}
 
     # Initialize Feishu bots
     print("\n🤖 Initializing Feishu bots...")
@@ -67,13 +73,11 @@ def main():
 
     print(f"✅ {len(bots)} bots ready")
 
-    # Create Provider - Use Claude Code with Firecrawl MCP support
+    # Create the real Claude Code provider. WebSearch is available under the
+    # provider's default tool policy; raw WebFetch and local tools are denied.
     print("\n🧠 Initializing Claude Code Provider...")
-    provider = ClaudeCodeProvider(
-        model=os.getenv("CLAUDE_MODEL", "claude-opus-5"),
-        enable_mcp=True  # Enable MCP for Firecrawl web search
-    )
-    print(f"✅ Claude Code Provider ready (MCP: Firecrawl web search enabled)")
+    provider = ClaudeCodeProvider(model=os.getenv("CLAUDE_MODEL") or None)
+    print("✅ Claude Code Provider ready (mediated WebSearch enabled)")
 
     # Create agents with Claude Code Provider
     print("\n🎭 Creating agents with Claude Code Provider...")
@@ -95,16 +99,14 @@ def main():
             stance=stance,
             role=f"{role_name} expert",
             post_speech_delay=3.0,
-            enable_tools=True  # Enable tool calling for web search
+            enable_tools=True,  # Enable tool calling for web search
         )
         agents.append(agent)
         print(f"  ✓ {bot_name} = {role_name} ({stance}) + Claude Code + Firecrawl")
 
     # START LONGPOLL CLIENT
     print("\n📡 Starting LongPoll client...")
-    longpoll_client = MultiFeishuLongPollClient.from_env(
-        bot_name_mapping=bot_name_mapping
-    )
+    longpoll_client = MultiFeishuLongPollClient.from_env(bot_name_mapping=bot_name_mapping)
 
     if not longpoll_client.clients:
         print("❌ No longpoll clients")
@@ -115,8 +117,10 @@ def main():
     # Start polling in background
     # IMPORTANT: disable history filtering to ensure we receive ALL new messages
     poll_thread = threading.Thread(
-        target=lambda: longpoll_client.start_polling_all(chat_id, poll_interval=1, ignore_history=False),
-        daemon=True
+        target=lambda: longpoll_client.start_polling_all(
+            chat_id, poll_interval=1, ignore_history=False
+        ),
+        daemon=True,
     )
     poll_thread.start()
     print("✅ LongPoll running in background")
@@ -124,17 +128,14 @@ def main():
 
     # Configure debate
     print("\n⚙️ Configuring debate...")
-    agent_configs = [
-        AgentConfig(name=a.name, stance=a.stance, role=a.role)
-        for a in agents
-    ]
+    agent_configs = [AgentConfig(name=a.name, stance=a.stance, role=a.role) for a in agents]
 
     config = DebateConfig(
         topic=topic,
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=10),
         shuffle_speakers=True,
-        ai_provider=AIProvider.ANTHROPIC  # Using Claude Code Provider
+        ai_provider=AIProvider.ANTHROPIC,  # Using Claude Code Provider
     )
 
     # Create orchestrator
@@ -142,7 +143,7 @@ def main():
         feishu_chat_id=chat_id,
         feishu_bot_manager=bot_manager,
         bot_name_mapping=bot_name_mapping,
-        post_speech_delay=3.0
+        post_speech_delay=3.0,
     )
 
     prebuilt_agents = {a.name: a for a in agents}
@@ -159,7 +160,7 @@ def main():
     print("\n⏸️  Press Ctrl+C to stop\n")
 
     try:
-        result = orchestrator.run_debate()
+        orchestrator.run_debate()
 
         print("\n" + "=" * 70)
         print("✅ DEBATE COMPLETE")
@@ -172,8 +173,10 @@ def main():
     except Exception as e:
         print(f"\n❌ Error: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

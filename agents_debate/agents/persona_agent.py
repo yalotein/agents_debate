@@ -16,6 +16,11 @@ from agents_debate.prompts.persona_prompts import (
     get_persona_system_prompt,
     get_speaking_prompt,
 )
+from agents_debate.utils.prompt_boundary import (
+    external_input_block,
+    mention_context_block,
+    persona_context_block,
+)
 
 
 class PersonaAgent(BaseAgent):
@@ -92,25 +97,29 @@ class PersonaAgent(BaseAgent):
             Tuple of (response_text, resources_list)
         """
         topic = state["topic"]
-        description = state.get("description", "")
+        description = state.get("description") or ""
         current_round = state["current_round"]
         history = get_debate_history(state, max_messages=10)
 
         # Get speaking count
-        agent_state = state["agents"].get(self.name, {})
-        speak_count = agent_state.get("speaks_count", 0)
+        agent_state = state["agents"].get(self.name)
+        speak_count = agent_state["speaks_count"] if agent_state else 0
 
         # Build speaking prompt
         prompt = get_speaking_prompt(
-            topic=topic,
-            persona=self.full_persona,
-            history=history,
+            topic=external_input_block(topic),
+            persona=persona_context_block(self.full_persona),
+            history=external_input_block(history),
             round=current_round,
             speak_count=speak_count,
-            description=description,
+            description=external_input_block(description or ""),
         )
+        if extra_context:
+            prompt += "\n\n" + mention_context_block(extra_context)
 
         # Generate response
+        if self.llm_client is None:
+            raise RuntimeError("PersonaAgent requires an LLM client to generate a response")
         response = self.llm_client.generate(
             prompt=prompt, system_prompt=self.system_prompt, temperature=self.temperature
         )

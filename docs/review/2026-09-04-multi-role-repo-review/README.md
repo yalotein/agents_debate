@@ -1,5 +1,10 @@
 # Multi-Role Repository Review (2026-09-04)
 
+> Historical, time-bound review snapshot. Findings and recommendations describe the
+> repository at the cited commit and are not current operational guidance. In
+> particular, re-check security and deployment claims against the present source
+> and the current source/tests before acting on them. Host-specific acceptance evidence is kept outside the source repository.
+
 Full-scope review of `agents_debate` at commit `995ce76` on branch `final-version`
 (the only branch that contains the product; GitHub default `main` holds two files).
 Five roles (architect, AI software developer, project manager, first-time user,

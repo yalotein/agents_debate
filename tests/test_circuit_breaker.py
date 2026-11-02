@@ -2,15 +2,18 @@
 
 A dead provider (bad API key, missing CLI) used to fail forever: the
 agent_node catch-all posted "(Speech failed: ...)" and the moderator kept
-selecting the same agent. After MAX_CONSECUTIVE_FAILURES the agent is
-deactivated (is_active=False) so the debate continues without it.
+selecting the same agent. Three consecutive failures open the circuit; the
+agent gets one half-open probe after one round, then closes on success or
+reopens on failure.
 """
 
 from agents_debate.core.state import create_initial_state
+from agents_debate.core.state import DebateStage
 from agents_debate.nodes.agent_node import (
     MAX_CONSECUTIVE_FAILURES,
     create_agent_node,
 )
+from agents_debate.nodes.moderator_node import ModeratorNode
 
 
 class FakeAgent:
@@ -26,10 +29,10 @@ class FakeAgent:
         return "a perfectly fine speech", []
 
 
-def make_state():
+def make_state(names=("Broken",)):
     return create_initial_state(
         topic="circuit breaking",
-        agents=[{"name": "Broken", "stance": "neutral", "role": "Tester"}],
+        agents=[{"name": name, "stance": "neutral", "role": "Tester"} for name in names],
         config={},
     )
 
@@ -43,11 +46,28 @@ def run_times(agent, state, n):
     return state
 
 
+def test_provider_exception_content_is_not_logged_or_archived(capsys):
+    marker = "PRIVATE_PROVIDER_EXCEPTION_CANARY"
+    private_name = "PRIVATE_AGENT_NAME_CANARY"
+
+    class LeakyErrorAgent(FakeAgent):
+        def generate_response(self, state, memory_context=None, extra_context=None):
+            raise RuntimeError(marker)
+
+    state = run_times(LeakyErrorAgent(private_name), make_state(), 1)
+    output = capsys.readouterr().out
+
+    assert marker not in output
+    assert private_name not in output
+    assert marker not in state["messages"][-1]["content"]
+
+
 def test_agent_deactivated_after_three_consecutive_failures():
     state = run_times(FakeAgent("Broken"), make_state(), MAX_CONSECUTIVE_FAILURES)
     assert state["agents"]["Broken"]["is_active"] is False
-    deactivation = [m for m in state["messages"] if "deactivated" in m["content"]]
-    assert deactivation, "no system message announced the deactivation"
+    assert state["agents"]["Broken"]["circuit_state"] == "open"
+    opened = [m for m in state["messages"] if "circuit is open" in m["content"]]
+    assert opened, "no system message announced the open circuit"
 
 
 def test_two_failures_stay_active():
@@ -71,6 +91,58 @@ def test_success_resets_the_counter():
     assert state["agents"]["Broken"]["is_active"] is True
 
 
+def test_open_circuit_enters_half_open_at_recovery_round_and_closes_on_success():
+    state = make_state(("Other", "Broken"))
+    agent = FakeAgent("Broken")
+    state = run_times(agent, state, MAX_CONSECUTIVE_FAILURES)
+    assert state["agents"]["Broken"]["circuit_state"] == "open"
+
+    state["current_stage"] = DebateStage.REBUTTAL
+    state["current_round"] = state["agents"]["Broken"]["circuit_reopen_round"]
+    state["current_speaker"] = "Other"
+
+    class NoMentions:
+        @staticmethod
+        def has_pending_messages(_name):
+            return False
+
+    command = ModeratorNode(None, message_gateway=NoMentions())._select_next_speaker(state)
+    assert command.goto == "agent_Broken"
+    recovered_agents = command.update["agents"]
+    assert recovered_agents["Broken"]["is_active"] is True
+    assert recovered_agents["Broken"]["circuit_state"] == "half_open"
+
+    state.update(command.update)
+    agent.fail = False
+    state = run_times(agent, state, 1)
+    assert state["agents"]["Broken"]["is_active"] is True
+    assert state["agents"]["Broken"]["circuit_state"] == "closed"
+    assert state["agents"]["Broken"]["consecutive_failures"] == 0
+
+
+def test_failed_half_open_probe_reopens_until_next_round():
+    state = make_state(("Other", "Broken"))
+    agent = FakeAgent("Broken")
+    state = run_times(agent, state, MAX_CONSECUTIVE_FAILURES)
+    state["current_stage"] = DebateStage.REBUTTAL
+    state["current_round"] = state["agents"]["Broken"]["circuit_reopen_round"]
+    state["current_speaker"] = "Other"
+
+    class NoMentions:
+        @staticmethod
+        def has_pending_messages(_name):
+            return False
+
+    command = ModeratorNode(None, message_gateway=NoMentions())._select_next_speaker(state)
+    state.update(command.update)
+    state = run_times(agent, state, 1)
+    assert state["agents"]["Broken"]["is_active"] is False
+    assert state["agents"]["Broken"]["circuit_state"] == "open"
+    assert state["agents"]["Broken"]["circuit_reopen_round"] == state["current_round"] + 1
+
+
 def test_counter_initialized_in_state_factory():
     state = make_state()
     assert state["agents"]["Broken"]["consecutive_failures"] == 0
+    assert state["agents"]["Broken"]["circuit_state"] == "closed"
+    assert state["agents"]["Broken"]["circuit_reopen_round"] is None

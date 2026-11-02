@@ -1,113 +1,110 @@
-"""Debug script to test Feishu debate flow with detailed logging"""
+"""Run a live two-round Feishu debate (explicit confirmation required)."""
 
+import argparse
 import os
 import sys
-sys.path.insert(0, '.')
+from pathlib import Path
+
 from dotenv import load_dotenv
-load_dotenv()
 
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.agents.feishu_agent import FeishuDebateAgent
-from agents_debate.utils.llm import create_llm_client
+SUPPORTED_PROVIDERS = ("openrouter", "anthropic", "openai", "minimax")
 
-# Get configuration
-topic = os.getenv("DEBATE_TOPIC", "AI will surpass human intelligence within 10 years")
-chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
 
-print(f"=== Configuration ===")
-print(f"Topic: {topic}")
-print(f"Chat ID: {chat_id}")
-print()
-
-# Initialize bot manager
-bot_manager = MultiFeishuBotManager.from_env()
-bots = bot_manager.get_all_bots()
-bot_ids = list(bots.keys())
-
-print(f"=== Available Bots ({len(bot_ids)}) ===")
-for bot_id in bot_ids:
-    print(f"  - {bot_id}")
-print()
-
-# Create LLM client
-provider_name = os.getenv("AI_PROVIDER", "minimax")
-llm_client = create_llm_client(provider=AIProvider.MINIMAX)
-
-# Create FeishuDebateAgent instances
-agents = []
-stances = ["support", "oppose", "neutral", "support"]
-
-for i, bot_id in enumerate(bot_ids):
-    bot = bots[bot_id]
-    stance = stances[i % len(stances)]
-
-    print(f"Creating agent {i+1}: {stance} stance")
-
-    agent = FeishuDebateAgent(
-        name=f"Bot_{i+1}",
-        feishu_provider=bot,
-        chat_id=chat_id,
-        llm_client=llm_client,
-        stance=stance,
-        role=f"{stance} expert"
+def main(argv=None) -> int:
+    """Run a real, externally visible Feishu debate only when confirmed."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider", choices=SUPPORTED_PROVIDERS)
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        help="authorize model API calls and messages in the configured Feishu group",
     )
-    agents.append(agent)
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
+        print(
+            "No debate started. Re-run with --confirm-live to authorize live API calls and posts."
+        )
+        return 2
 
-print()
-print(f"=== Created {len(agents)} agents ===")
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    provider_name = (args.provider or os.getenv("AI_PROVIDER", "minimax")).strip().lower()
+    if provider_name not in SUPPORTED_PROVIDERS:
+        print(f"Unsupported AI_PROVIDER: {provider_name}")
+        return 2
 
-# Create configuration
-agent_configs = [
-    AgentConfig(
-        name=agent.name,
-        stance=agent.stance,
-        role=agent.role
-    )
-    for agent in agents
-]
+    required = ["FEISHU_GROUP_CHAT_ID", f"{provider_name.upper()}_API_KEY"]
+    bot_configs = [
+        (os.getenv(f"FEISHU_APP_ID_{i}"), os.getenv(f"FEISHU_APP_SECRET_{i}")) for i in range(1, 5)
+    ]
+    configured_bots = [(app_id, secret) for app_id, secret in bot_configs if app_id and secret]
+    missing = [name for name in required if not os.getenv(name)]
+    if not configured_bots:
+        missing.append("at least one FEISHU_APP_ID_n / FEISHU_APP_SECRET_n pair")
+    if missing:
+        print(f"Missing required configuration: {', '.join(missing)}")
+        return 2
+    if len(configured_bots) < 2:
+        print("At least two configured Feishu bots are required for a debate.")
+        return 2
 
-config = DebateConfig(
-    topic=topic,
-    agents=agent_configs,
-    termination=TerminationConfig(max_rounds=2),  # Only 2 rounds for testing
-    shuffle_speakers=True,
-    ai_provider=AIProvider.MINIMAX
-)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from agents_debate.agents.feishu_agent import FeishuDebateAgent
+    from agents_debate.core.config import AgentConfig, AIProvider, DebateConfig, TerminationConfig
+    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+    from agents_debate.utils.llm import AIProvider as LLMProvider
+    from agents_debate.utils.llm import create_llm_client
 
-# Create orchestrator
-orchestrator = DebateOrchestrator()
-prebuilt_agents = {agent.name: agent for agent in agents}
-orchestrator.setup(config, prebuilt_agents=prebuilt_agents)
+    config_provider = AIProvider(provider_name)
+    llm_provider = LLMProvider(provider_name)
+    topic = os.getenv("DEBATE_TOPIC", "AI will surpass human intelligence within 10 years")
+    chat_id = os.environ["FEISHU_GROUP_CHAT_ID"]
+    orchestrator = None
+    try:
+        bot_manager = MultiFeishuBotManager.from_env()
+        bots = bot_manager.get_all_bots()
+        if len(bots) < 2:
+            print("Fewer than two usable Feishu bots were loaded from the environment.")
+            return 2
 
-print()
-print(f"=== Starting debate ===")
-print(f"Agents: {', '.join([a.name for a in agents])}")
-print()
+        llm_client = create_llm_client(provider=llm_provider)
+        stances = ("support", "oppose", "neutral", "support")
+        agents = [
+            FeishuDebateAgent(
+                name=f"Bot_{index + 1}",
+                feishu_provider=bot,
+                chat_id=chat_id,
+                llm_client=llm_client,
+                stance=stances[index % len(stances)],
+                role=f"{stances[index % len(stances)]} expert",
+            )
+            for index, bot in enumerate(bots.values())
+        ]
+        config = DebateConfig(
+            topic=topic,
+            agents=[AgentConfig(name=a.name, stance=a.stance, role=a.role) for a in agents],
+            termination=TerminationConfig(max_rounds=2),
+            shuffle_speakers=True,
+            ai_provider=config_provider,
+        )
+        orchestrator = DebateOrchestrator()
+        orchestrator.setup(config, prebuilt_agents={agent.name: agent for agent in agents})
+        result = orchestrator.run_debate()
+        state = result.get("state") or {}
+        messages = state.get("messages", [])
+        print(f"Debate success: {bool(result.get('success'))}")
+        print(f"Messages: {len(messages)}; rounds: {state.get('current_round', 0)}")
+        if result.get("success"):
+            return 0
+        print("Debate did not complete; inspect local logs with secrets redacted.")
+        return 1
+    except Exception as exc:
+        print(f"Live debate failed ({type(exc).__name__}).")
+        return 1
+    finally:
+        if orchestrator is not None:
+            orchestrator.stop_all_providers()
 
-# Run debate
-result = orchestrator.run_debate()
 
-print()
-print(f"=== Debate Results ===")
-print(f"Success: {result.get('success')}")
-if result.get('success'):
-    state = result.get('state')
-    print(f"Total messages: {len(state.get('messages', []))}")
-    print(f"Rounds: {state.get('current_round')}")
-    print(f"Stage: {state.get('current_stage').value}")
-
-    # Count messages per agent
-    from collections import Counter
-    agent_messages = Counter()
-    for msg in state.get('messages', []):
-        if msg.get('role') == 'AGENT':
-            agent_messages[msg.get('agent_name')] += 1
-
-    print()
-    print(f"=== Message count per agent ===")
-    for agent_name, count in agent_messages.most_common():
-        print(f"  {agent_name}: {count} messages")
-else:
-    print(f"Error: {result.get('error')}")
+if __name__ == "__main__":
+    raise SystemExit(main())

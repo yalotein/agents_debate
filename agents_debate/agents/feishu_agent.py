@@ -70,7 +70,20 @@ class FeishuAgent(BaseAgent):
 
         # If this agent has an LLM client (inherited), use it
         if self.llm_client:
-            response = super().generate_response(state, memory_context)
+            from agents_debate.agents.debate_agent import DebateAgent
+
+            generator = DebateAgent(
+                name=self.name,
+                stance=self.stance,
+                role=self.role,
+                llm_client=self.llm_client,
+                temperature=self.temperature,
+                system_prompt=self.system_prompt,
+            )
+            result = generator.generate_response(
+                state, memory_context=memory_context, extra_context=extra_context
+            )
+            response = result[0] if isinstance(result, tuple) else result
         else:
             # Otherwise, generate a simple response
             response = self._generate_simple_response(state, memory_context)
@@ -79,8 +92,8 @@ class FeishuAgent(BaseAgent):
         try:
             self.feishu.send_message(chat_id=self.chat_id, content=response, msg_type="text")
             self.last_message = response
-        except Exception as e:
-            print(f"Warning: Failed to send to Feishu: {e}")
+        except Exception:
+            print("Warning: Failed to send debate response to Feishu")
 
         return response
 
@@ -143,8 +156,8 @@ class FeishuAgent(BaseAgent):
         try:
             self.feishu.send_message(chat_id=self.chat_id, content=content, msg_type="text")
             return True
-        except Exception as e:
-            print(f"Failed to send to Feishu: {e}")
+        except Exception:
+            print("Failed to send message to Feishu")
             return False
 
 
@@ -227,7 +240,9 @@ class FeishuDebateAgent(FeishuAgent):
 
         # Generate response using DebateAgent logic
         # DebateAgent now returns tuple (response, resources)
-        result = temp_agent.generate_response(state, memory_context)
+        result = temp_agent.generate_response(
+            state, memory_context=memory_context, extra_context=extra_context
+        )
         if isinstance(result, tuple):
             response, _resources = result
         else:
@@ -243,32 +258,31 @@ class FeishuDebateAgent(FeishuAgent):
             # If someone else was mentioned, we should NOT send our message
             interrupt = gateway.check_interrupt()
             if interrupt and interrupt.get("requested"):
-                target_agent = interrupt.get("target_agent")
-                print(f"[{self.name}] ⚠️ @mention detected for {target_agent}, aborting my speech")
+                print("Feishu mention detected; aborting current speech")
                 # Clear the interrupt since we're handling it
                 gateway.clear_interrupt()
                 # Raise an exception to signal we should skip this speech
-                raise InterruptException(f"@mention for {target_agent}")
+                raise InterruptException("Feishu mention interrupt") from None
 
             # Check for pending messages for other agents
             for agent_name in ["Bot_1", "Bot_2", "Bot_3"]:
                 if agent_name != self.name and gateway.has_pending_messages(agent_name):
-                    print(f"[{self.name}] ⚠️ Pending @mention for {agent_name}, aborting my speech")
-                    raise InterruptException(f"pending mention for {agent_name}")
+                    print("Pending mention detected; aborting current speech")
+                    raise InterruptException("Pending Feishu mention interrupt") from None
 
         # Send to Feishu group
         try:
-            print(f"[{self.name}] 📤 Sending to Feishu group...")
+            print("Sending debate response to Feishu group...")
             self.feishu.send_message(chat_id=self.chat_id, content=response, msg_type="text")
-            print(f"[{self.name}] ✅ Sent to Feishu successfully")
+            print("Debate response sent to Feishu")
             self.last_message = response
 
             # Add delay after sending message
             if self.post_speech_delay > 0:
-                print(f"[{self.name}] ⏳ Waiting {self.post_speech_delay}s before next speaker...")
+                print(f"Waiting {self.post_speech_delay}s before next speaker...")
                 time.sleep(self.post_speech_delay)
-        except Exception as e:
-            print(f"[{self.name}] ❌ Failed to send to Feishu: {e}")
+        except Exception:
+            print("Failed to send debate response to Feishu")
 
         # Return response for compatibility
         return response

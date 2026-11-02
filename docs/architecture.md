@@ -25,17 +25,19 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 │                          │ (termination   │   · who speaks next     │
 │                          │  check inside) │   · stage ladder        │
 │                          └───┬────────┬───┘   · max-rounds /        │
-│              Command(goto=…)  │        │       consensus /          │
+│              Command(goto=…)  │        │       overlap /            │
 │                    ┌─────────┘        │  Command(goto="judge_node") │
 │                    ▼                  └──────────┐                  │
 │        ┌─────────────────────…                   ▼                  │
 │        │ agent_A · agent_B · …         ┌────────────────┐           │
 │        │ (one node per participant)    │     Judge      │──▶ END    │
 │        └─────────┬─────────…           │ (conclusion,   │           │
-│                  │                     │  consensus)    │           │
+│                  │                     │  conclusion)   │           │
 │                  │ Command(goto="moderator") after each speech      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+The Streamlit GUI lives in `gui/` and is run from a source checkout; `gui/` is not included in wheel or sdist artifacts. See the [deployment guide](DEPLOYMENT.md) for the supported package boundary.
 
 ## Components
 
@@ -63,8 +65,9 @@ The single entry point. Responsibilities:
 ### Nodes (`agents_debate/nodes/`)
 
 - **AgentNode** — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
-- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / consensus / convergence) at every hop — there is no separate termination node.
-- **JudgeNode** — produces the final conclusion and consensus score (optional LLM, heuristic fallback).
+- **Structured output boundary** — JSON/YAML/TOML responses must have an object root, stay within 1 MiB of input text and 64 nested map/list levels, and contain no cyclic YAML aliases. Rejected structured output is not interpreted as data; the structured agent retains the raw response as speech text.
+- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / configured round-overlap threshold / flow-control decision) at every hop — there is no separate termination node.
+- **JudgeNode** — produces the final conclusion (optional LLM, heuristic fallback). The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement; flow-control termination scores are separate.
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 
@@ -88,8 +91,8 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 1. **Setup** — config validated, agents created, memory investigation opened.
 2. **Opening** — each agent states its position (research report generated first if enabled).
 3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
-4. **Termination check** — inside the moderator, every round: max rounds, consensus level, convergence.
-5. **Judgment** — JudgeNode summarizes; conclusion + consensus score returned; transcript exported.
+4. **Termination check** — inside the moderator, every round: max rounds, configured overlap/flow-control threshold, or convergence decision.
+5. **Judgment** — JudgeNode summarizes; a separate adjacent-round vocabulary-overlap indicator may be reported when measurable; transcript exported.
 
 ## State
 

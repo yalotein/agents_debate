@@ -3,12 +3,11 @@
 This script validates your Feishu app configuration and permissions.
 """
 
+import argparse
 import os
 
 import requests
 from dotenv import load_dotenv
-
-load_dotenv()
 
 
 def check_access_token(app_id, app_secret):
@@ -53,7 +52,16 @@ def check_permissions(access_token, app_id, chat_id=None):
         return False
 
 
-def main():
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-live", action="store_true", help="Authorize Feishu setup API checks"
+    )
+    if not parser.parse_args(argv).confirm_live:
+        print("No Feishu API request sent. Re-run with --confirm-live to authorize checks.")
+        return 2
+
+    load_dotenv()
     print("=" * 60)
     print("Feishu App Setup Checker")
     print("=" * 60)
@@ -67,13 +75,13 @@ def main():
 
     if not app_id:
         print("❌ FEISHU_APP_ID_1 not set")
-        return
+        return 2
     else:
         print(f"✅ FEISHU_APP_ID_1: {app_id}")
 
     if not app_secret:
         print("❌ FEISHU_APP_SECRET_1 not set")
-        return
+        return 2
     else:
         print(f"✅ FEISHU_APP_SECRET_1: {'*' * 20}")
 
@@ -86,7 +94,7 @@ def main():
     print("\n🔐 Checking access token...")
     access_token = check_access_token(app_id, app_secret)
     if not access_token:
-        return
+        return 1
     print("✅ Can get access token")
 
     # Check permissions
@@ -109,7 +117,8 @@ def main():
         print("\nFor Webhook mode, make sure you have:")
         print("  - im:message permission")
         print("  - im:message:group_at_msg permission")
+    return 0 if has_permissions else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

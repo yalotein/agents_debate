@@ -6,6 +6,8 @@ while the server bound 0.0.0.0. Both let a stranger stop a debate and inject
 text that the next tool-enabled agent reads.
 """
 
+import base64
+import hashlib
 import json
 
 import pytest
@@ -19,7 +21,7 @@ from agents_debate.server.webhook_server import create_app  # noqa: E402
 BOT_TOKEN = "verification-token"
 CONTROL_TOKEN = "control-token"
 MESSAGE_EVENT = {"type": "im.message.receive_v1", "event": {}}
-CONTROL_ROUTES = ["/api/control/pause", "/api/control/stop"]
+CONTROL_ROUTES = ["/api/control/pause", "/api/control/resume", "/api/control/stop"]
 
 
 @pytest.fixture(autouse=True)
@@ -32,7 +34,77 @@ def make_client(*, bot_token=BOT_TOKEN, control_token=CONTROL_TOKEN):
     if bot_token:
         config["verification_token"] = bot_token
     manager = MultiFeishuBotManager([config])
-    return TestClient(create_app(bot_manager=manager, control_token=control_token))
+    # TestClient is loopback-only; mirror run_server's local-development policy.
+    return TestClient(
+        create_app(
+            bot_manager=manager,
+            control_token=control_token,
+            strict_bot_tokens=False,
+        )
+    )
+
+
+def encrypted_request(
+    payload, *, key="encrypt-key", iv=b"0123456789abcdef", timestamp="1700000000"
+):
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    plaintext = json.dumps(payload, separators=(",", ":")).encode()
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded = padder.update(plaintext) + padder.finalize()
+    cipher = Cipher(
+        algorithms.AES(hashlib.sha256(key.encode()).digest()), modes.CBC(iv)
+    ).encryptor()
+    ciphertext = base64.b64encode(iv + cipher.update(padded) + cipher.finalize()).decode()
+    raw_body = json.dumps({"encrypt": ciphertext}, separators=(",", ":")).encode()
+    nonce = "nonce-test"
+    signature = hashlib.sha256((timestamp + nonce + key).encode() + raw_body).hexdigest()
+    headers = {
+        "content-type": "application/json",
+        "X-Lark-Request-Timestamp": timestamp,
+        "X-Lark-Request-Nonce": nonce,
+        "X-Lark-Signature": signature,
+    }
+    return raw_body, headers
+
+
+def make_encrypted_client():
+    manager = MultiFeishuBotManager(
+        [
+            {
+                "app_id": "cli_test",
+                "app_secret": "secret",
+                "encrypt_key": "encrypt-key",
+                "verification_token": BOT_TOKEN,
+            }
+        ]
+    )
+    return TestClient(
+        create_app(bot_manager=manager, control_token=CONTROL_TOKEN, strict_bot_tokens=True)
+    )
+
+
+def test_every_registered_api_route_uses_the_control_auth_guard():
+    config = {"app_id": "cli_test", "app_secret": "secret"}
+    manager = MultiFeishuBotManager([config])
+    app = create_app(bot_manager=manager, control_token=CONTROL_TOKEN)
+    api_routes = [route for route in app.routes if getattr(route, "path", "").startswith("/api/")]
+
+    assert {route.path for route in api_routes} == {
+        "/api/control/pause",
+        "/api/control/resume",
+        "/api/control/stop",
+        "/api/status",
+    }
+    assert api_routes
+    assert all(
+        any(
+            dependency.call.__name__ == "require_control_token"
+            for dependency in route.dependant.dependencies
+        )
+        for route in api_routes
+    )
 
 
 class TestWebhookToken:
@@ -46,11 +118,148 @@ class TestWebhookToken:
         )
         assert response.status_code == 401
 
+    def test_non_ascii_token_is_rejected_without_server_error(self):
+        response = make_client().post(
+            "/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": "无效"}
+        )
+
+        assert response.status_code == 401
+
     def test_correct_token_is_accepted(self):
         response = make_client().post(
             "/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": BOT_TOKEN}
         )
         assert response.status_code == 200
+
+
+class TestEncryptedFeishuWebhook:
+    def test_valid_signature_decrypts_v2_event_and_checks_nested_token(self):
+        payload = {
+            "schema": "2.0",
+            "header": {"event_type": "im.message.receive_v1", "token": BOT_TOKEN},
+            "event": {},
+        }
+        raw_body, headers = encrypted_request(payload)
+
+        response = make_encrypted_client().post(
+            "/webhook/feishu/bot_0", content=raw_body, headers=headers
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"code": 0, "msg": "success"}
+
+    def test_missing_or_invalid_signature_is_rejected(self):
+        payload = {"type": "im.message.receive_v1", "token": BOT_TOKEN, "event": {}}
+        raw_body, headers = encrypted_request(payload)
+        client = make_encrypted_client()
+
+        missing = client.post(
+            "/webhook/feishu/bot_0",
+            content=raw_body,
+            headers={"content-type": "application/json"},
+        )
+        headers["X-Lark-Signature"] = "0" * 64
+        invalid = client.post("/webhook/feishu/bot_0", content=raw_body, headers=headers)
+
+        assert missing.status_code == invalid.status_code == 401
+
+    def test_encrypted_payload_without_key_is_rejected(self):
+        payload = {"encrypt": "not-a-valid-envelope"}
+
+        response = make_client().post("/webhook/feishu/bot_0", json=payload)
+
+        assert response.status_code == 401
+
+    def test_encrypted_url_challenge_is_decrypted_and_token_checked(self):
+        payload = {
+            "type": "url_verification",
+            "token": BOT_TOKEN,
+            "challenge": "challenge-test",
+        }
+        raw_body, headers = encrypted_request(payload)
+
+        response = make_encrypted_client().post(
+            "/webhook/feishu/bot_0", content=raw_body, headers=headers
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"challenge": "challenge-test"}
+
+    def test_encrypted_v2_user_message_reaches_gateway(self, monkeypatch):
+        from agents_debate.core.message_gateway import MessageGateway
+        from agents_debate.server import webhook_server
+
+        received = []
+        gateway = MessageGateway()
+        monkeypatch.setattr(
+            gateway,
+            "request_interrupt",
+            lambda message, *args, **kwargs: received.append(message),
+        )
+        monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+        payload = {
+            "schema": "2.0",
+            "header": {"event_type": "im.message.receive_v1", "token": BOT_TOKEN},
+            "event": {
+                "sender": {"sender_id": {"open_id": "user"}, "sender_type": "user"},
+                "chat": {"chat_id": "test-chat"},
+                "message": {
+                    "message_type": "text",
+                    "content": json.dumps({"text": "encrypted v2 test"}),
+                },
+            },
+        }
+        raw_body, headers = encrypted_request(payload)
+
+        response = make_encrypted_client().post(
+            "/webhook/feishu/bot_0", content=raw_body, headers=headers
+        )
+
+        assert response.status_code == 200
+        assert received == ["encrypted v2 test"]
+
+    def test_malformed_token_shape_is_rejected_without_server_error(self):
+        response = make_client().post(
+            "/webhook/feishu/bot_0",
+            json={"header": {"token": {"unexpected": "object"}}, **MESSAGE_EVENT},
+        )
+
+        assert response.status_code == 401
+
+    def test_token_is_bound_to_its_bot_id(self):
+        manager = MultiFeishuBotManager(
+            [
+                {
+                    "app_id": "cli_one",
+                    "app_secret": "secret-one",
+                    "verification_token": BOT_TOKEN,
+                },
+                {
+                    "app_id": "cli_two",
+                    "app_secret": "secret-two",
+                    "verification_token": "other-verification-token",
+                },
+            ]
+        )
+        client = TestClient(create_app(bot_manager=manager, control_token=CONTROL_TOKEN))
+
+        wrong_bot = client.post("/webhook/feishu/bot_1", json={**MESSAGE_EVENT, "token": BOT_TOKEN})
+        correct_bot = client.post(
+            "/webhook/feishu/bot_1",
+            json={**MESSAGE_EVENT, "token": "other-verification-token"},
+        )
+
+        assert wrong_bot.status_code == 401
+        assert correct_bot.status_code == 200
+
+    def test_verification_token_falls_back_to_bot_environment_variable(self, monkeypatch):
+        monkeypatch.setenv("FEISHU_VERIFICATION_TOKEN_1", "from-env")
+        manager = MultiFeishuBotManager([{"app_id": "cli_test", "app_secret": "secret"}])
+        client = TestClient(create_app(bot_manager=manager, control_token=CONTROL_TOKEN))
+
+        assert client.post("/webhook/feishu/bot_0", json=MESSAGE_EVENT).status_code == 401
+        accepted = client.post("/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": "from-env"})
+        assert accepted.status_code == 200
 
     def test_url_verification_still_needs_the_token(self):
         client = make_client()
@@ -77,6 +286,11 @@ class TestControlPlane:
     @pytest.mark.parametrize("route", CONTROL_ROUTES)
     def test_wrong_secret_is_rejected(self, route):
         response = make_client().post(route, headers={"X-Debate-Token": "wrong"})
+        assert response.status_code == 401
+
+    def test_non_ascii_secret_is_rejected_without_server_error(self):
+        response = make_client().get("/api/status", headers={"X-Debate-Token": b"\xff"})
+
         assert response.status_code == 401
 
     @pytest.mark.parametrize("route", CONTROL_ROUTES)
@@ -108,6 +322,68 @@ class TestControlPlane:
             == 200
         )
 
+    def test_rotated_control_token_rejects_old_value_without_logging_tokens(self, capsys, caplog):
+        manager = MultiFeishuBotManager([{"app_id": "cli_test", "app_secret": "secret"}])
+        old_token = "old-control-test-token"
+        new_token = "new-control-test-token"
+        old_client = TestClient(
+            create_app(
+                bot_manager=manager,
+                control_token=old_token,
+                strict_bot_tokens=False,
+            )
+        )
+        new_client = TestClient(
+            create_app(
+                bot_manager=manager,
+                control_token=new_token,
+                strict_bot_tokens=False,
+            )
+        )
+
+        assert (
+            old_client.get("/api/status", headers={"X-Debate-Token": old_token}).status_code == 200
+        )
+        rejected = new_client.get("/api/status", headers={"X-Debate-Token": old_token})
+        accepted = new_client.get("/api/status", headers={"X-Debate-Token": new_token})
+        captured = capsys.readouterr()
+        output = captured.out + captured.err + caplog.text
+
+        assert rejected.status_code == 401
+        assert old_token not in rejected.text
+        assert new_token not in rejected.text
+        assert accepted.status_code == 200
+        assert old_token not in output
+        assert new_token not in output
+
+    def test_rotated_webhook_token_rejects_old_value_without_logging_tokens(self, capsys, caplog):
+        old_token = "old-webhook-test-token"
+        new_token = "new-webhook-test-token"
+        old_client = make_client(bot_token=old_token)
+        new_client = make_client(bot_token=new_token)
+
+        assert (
+            old_client.post(
+                "/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": old_token}
+            ).status_code
+            == 200
+        )
+        rejected = new_client.post(
+            "/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": old_token}
+        )
+        accepted = new_client.post(
+            "/webhook/feishu/bot_0", json={**MESSAGE_EVENT, "token": new_token}
+        )
+        captured = capsys.readouterr()
+        output = captured.out + captured.err + caplog.text
+
+        assert rejected.status_code == 401
+        assert old_token not in rejected.text
+        assert new_token not in rejected.text
+        assert accepted.status_code == 200
+        assert old_token not in output
+        assert new_token not in output
+
 
 class TestUnauthenticatedRoutes:
     def test_health_and_root_stay_open(self):
@@ -132,12 +408,11 @@ class TestTokenlessBotsFailClosedWhenExposed:
         client = self.make_strict_client()
         assert client.post("/webhook/feishu/bot_0", json=MESSAGE_EVENT).status_code == 503
 
-    def test_url_verification_still_answers_so_setup_can_complete(self):
+    def test_strict_url_verification_fails_closed_without_configured_token(self):
         client = self.make_strict_client()
         challenge = {"type": "url_verification", "challenge": "abc"}
         response = client.post("/webhook/feishu/bot_0", json=challenge)
-        assert response.status_code == 200
-        assert response.json()["challenge"] == "abc"
+        assert response.status_code == 503
 
     def test_tokened_bot_unaffected_by_strict_mode(self):
         client = self.make_strict_client(bot_token=BOT_TOKEN)

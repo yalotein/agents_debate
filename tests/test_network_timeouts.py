@@ -32,6 +32,21 @@ def test_longpoll_token_fetch_carries_a_timeout(monkeypatch):
     assert capture.calls and "timeout" in capture.calls[0], "token POST must pass a timeout"
 
 
+def test_longpoll_rejects_success_response_without_access_token(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"code": 0, "expires_in": 7200}
+
+    monkeypatch.setattr(feishu_longpoll_client.requests, "post", lambda *a, **k: Response())
+    client = feishu_longpoll_client.FeishuLongPollClient(app_id="cli", app_secret="sec")
+
+    with pytest.raises(ValueError, match="tenant_access_token"):
+        client._get_access_token()
+
+
 def test_longpoll_history_fetch_carries_a_timeout(monkeypatch):
     capture = _Capture()
     monkeypatch.setattr(feishu_longpoll_client.requests, "get", capture)
