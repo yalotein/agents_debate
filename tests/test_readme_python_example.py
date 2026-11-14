@@ -83,21 +83,13 @@ def test_bilingual_readme_python_example_runs_unchanged_with_local_provider(tmp_
     assert calls_file.exists() and int(calls_file.read_text()) > 0
 
 
-def test_readmes_do_not_embed_historical_unverified_demo_media():
-    for filename, notice in (
-        (
-            "README.md",
-            "temporarily removed because they no longer reflect the current UI",
-        ),
-        (
-            "README_zh.md",
-            "旧版视频和截图已暂时从 README 移除",
-        ),
-    ):
+def test_readmes_link_the_refreshed_current_ui_demo():
+    for filename in ("README.md", "README_zh.md"):
         text = (ROOT / filename).read_text(encoding="utf-8")
-        assert notice in text
-        assert "docs/assets/demo-video/demo.mp4" not in text
+        assert "docs/assets/demo-video/demo.mp4" in text
         assert "docs/assets/home.png" not in text
         assert "docs/assets/configure.png" not in text
         assert "docs/assets/live-debate.png" not in text
         assert "docs/assets/live-hitl.png" not in text
+    assert (ROOT / "docs/assets/demo-video/demo.mp4").is_file()
+    assert (ROOT / "docs/assets/demo-video/demo.mp4").stat().st_size > 0

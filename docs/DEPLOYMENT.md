@@ -8,8 +8,8 @@ This guide describes the deployment boundary that the repository actually implem
 |---|---|---|
 | Source checkout + Python 3.13 | Engine, CLI, GUI, examples, and optional integrations | Primary local path; frozen-candidate acceptance is still required |
 | Installed wheel/sdist | Engine, CLI, and webhook server | Package smoke-tested; GUI is not included in package artifacts |
-| Docker/Compose | Streamlit GUI shell only; no Claude Code CLI | **Unsupported for debates** |
-| Remote browser deployment | Requires a source checkout, remote Claude login, TLS, and access control | **Not release-qualified yet**; D03-D16 remain open |
+| Docker/Compose | Streamlit GUI shell only; no authenticated debater CLI | **Unsupported for debates** |
+| Remote browser deployment | Requires a source checkout, an authenticated supported CLI, TLS, and access control | **Not release-qualified yet**; D03-D16 remain open |
 
 Portable acceptance scripts and their safe invocation notes live in [`../tests/acceptance/README.md`](../tests/acceptance/README.md). Host-specific deployment evidence is kept outside the source repository.
 
@@ -19,8 +19,8 @@ Portable acceptance scripts and their safe invocation notes live in [`../tests/a
 
 - Linux x86_64 with Python 3.13
 - `pip` or `uv`
-- Claude Code CLI installed and logged in
-- Network access required by Claude Code
+- Claude Code CLI or Codex CLI installed and logged in
+- Network access to the selected model provider; search services are also contacted when web research is enabled
 
 Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
 
@@ -36,13 +36,13 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 
 python --version
-claude --version
-claude auth status
 ```
 
-`requirements.txt` installs the package editable with the `server`, `gui`, `memory`, and `dev` extras. Debate participants use Claude Code CLI sessions; no direct LLM API key is required. An optional moderator/judge LLM can be configured through `MODERATOR_LLM_*` variables.
+Before a live run, verify the selected login with `claude --version` or `codex --version`.
 
-Do not publish raw `claude auth status` output in an issue or test report: it can contain machine-specific paths and account metadata even though it does not print the OAuth token.
+`requirements.txt` installs the package editable with the `server`, `gui`, `memory`, and `dev` extras. Debate participants use the selected Claude Code or Codex CLI; no separate LLM API key is required for these CLI-backed turns. An optional moderator/judge LLM can be configured through `MODERATOR_LLM_*` variables. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` in the CLI or in the GUI's advanced settings.
+
+Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 
 ### Optional configuration
 
@@ -65,7 +65,7 @@ Open `http://127.0.0.1:8501`. The GUI requires the source checkout because `gui/
 
 ### Optional systemd service definition (example, not host-qualified)
 
-[`deploy/agents-debate.service.example`](../deploy/agents-debate.service.example) is a loopback-only, non-root source deployment template. Review and adjust its fixed paths before installation. It expects:
+[`deploy/agents-debate.service.example`](../deploy/agents-debate.service.example) is a loopback-only, non-root source deployment template for Claude Code. It is not configured for Codex CLI state; adapt and validate the service paths and sandbox before using another provider. Review and adjust its fixed paths before installation. It expects:
 
 - a dedicated `agents-debate` user/group;
 - the source checkout and Python 3.13 virtual environment at `/srv/agents-debate`;
@@ -84,10 +84,10 @@ Archives default to `outputs/` for foreground source runs. The service template 
 ```bash
 agents-debate --help
 python -m agents_debate --help
-python examples/quick_start.py --confirm-live
+python examples/quick_start.py --confirm-live --provider codex
 ```
 
-The last command starts a real debate and may use Anthropic quota. Completed and aborted transcripts are written under `outputs/`. Archives retain an allowlist of non-secret debate settings for review; API keys, memory DSN/credentials, custom system prompts, provider internals, and workspace payloads are excluded. Transcripts themselves may still contain private debate text.
+The last command starts a real debate and may use quota from the selected CLI account. Completed and aborted transcripts are written under `outputs/`. Archives retain an allowlist of non-secret debate settings for review; API keys, memory DSN/credentials, custom system prompts, provider internals, and workspace payloads are excluded. Transcripts themselves may still contain private debate text.
 
 ### Stop and restart
 
@@ -109,7 +109,7 @@ The package includes `agents_debate/` and the console entry point. It does not i
 
 Docker Path B is frozen for v0.1: Docker is not a supported deployment path.
 
-`Dockerfile` and `docker-compose.yml` create only a development preview of the Streamlit shell. The image does not contain Claude Code CLI or its authenticated session, so the GUI disables Start and cannot produce a debate. Do not use this image for local acceptance, production, or remote deployment.
+`Dockerfile` and `docker-compose.yml` create only a development preview of the Streamlit shell. The image does not contain an authenticated Claude Code or Codex CLI session, so the GUI disables Start and cannot produce a debate. Do not use this image for local acceptance, production, or remote deployment.
 
 The shell remains loopback-bound in Compose. Its presence does not prove Docker support. Work needed for a real image is tracked in [I-015](issues/2026-09-04-docker-image-cannot-run-debates.md).
 
@@ -124,7 +124,7 @@ Browser -- HTTPS + authentication/private access --> reverse proxy
                                                     |
                                                     v
                                       127.0.0.1:8501 Streamlit
-                                      source checkout + Claude CLI login
+                                      source checkout + selected CLI login
                                       persistent outputs/
 ```
 
@@ -133,7 +133,7 @@ Required controls:
 - Run as a dedicated non-root service user.
 - Bind Streamlit and the webhook service to loopback; never publish them directly.
 - Put TLS and authentication or private-network access in front of Streamlit.
-- Keep Claude credentials outside the repository, image, logs, and frontend.
+- Keep provider credentials outside the repository, image, logs, and frontend.
 - Persist `outputs/` with least-privilege permissions and tested backup/restore.
 - Set `DEBATE_CONTROL_TOKEN` before enabling `/api/*`; never put it in a URL.
 - Set per-bot `FEISHU_VERIFICATION_TOKEN_1..4` for a public Feishu webhook.
@@ -182,7 +182,7 @@ printf '%s\n' "$!" >.run/streamlit.pid
 ```
 
 Check health from the host (HTTP 200 means Streamlit is serving; it does not prove
-Claude authentication, provider reachability, or that a debate can complete):
+selected CLI authentication, provider reachability, or that a debate can complete):
 
 ```bash
 curl --fail --silent --show-error http://127.0.0.1:8501/_stcore/health

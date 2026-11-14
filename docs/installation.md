@@ -5,7 +5,7 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 ## Requirements
 
 - **Python 3.13** — the package metadata and CI target this floor.
-- **Claude Code CLI** (`claude`) — debate agents are driven through the Claude Code CLI as full agent backends. No LLM API keys are required for debate participants. Install: https://claude.ai/code
+- **Claude Code CLI** (`claude`) or **Codex CLI** (`codex`) — install and log in to the CLI you plan to use for debater turns. No separate LLM API key is required for CLI debaters. [Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
 - Optional:
   - **Feishu (Lark) apps** — for running debates in Feishu groups
   - **agents_memory** — for persistent shared memory across debates
@@ -25,12 +25,11 @@ cp .env.example .env
 # Edit .env if you want Feishu / agents_memory integration
 # (a plain debate works with no extra configuration)
 
-# 4. Verify the Claude Code CLI is available
-claude --version
-
-# 5. Run a quick debate
-python examples/quick_start.py --confirm-live
+# 4. Run a quick debate with the selected CLI (real provider calls)
+agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex
 ```
+
+Before starting, verify the CLI you selected with `claude --version` or `codex --version`.
 
 ## GUI
 
@@ -42,15 +41,15 @@ streamlit run gui/app.py --server.port 8501
 ```
 
 GUI pages:
-- **Setup** — enter a topic, pick agent count, rounds, and advanced options (research, structured output)
+- **Configure** — select the debater CLI, enter a topic and shared decision brief, choose agent roles, and edit each agent's fixed system rules; advanced settings include model and web-search controls
 - **Live** — real-time debate stream with pause/resume/stop and @mention human-in-the-loop
 - **Result** — full transcript, conclusion, adjacent-round vocabulary-overlap indicator (not agreement), JSON export
 
 ## Docker (not supported yet)
 
 Docker Path B is frozen for v0.1. `docker compose up` starts only a
-loopback-bound Streamlit shell. The image does not install or authenticate
-Claude Code CLI, so no debate can run and the GUI disables Start. It is not a
+loopback-bound Streamlit shell. The image does not install or authenticate a
+debater CLI, so no debate can run and the GUI disables Start. It is not a
 local, remote, or production deployment path. Use the source installation
 above; remaining image work is tracked as [I-015](issues/2026-09-04-docker-image-cannot-run-debates.md).
 

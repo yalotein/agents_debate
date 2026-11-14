@@ -14,7 +14,7 @@
 
 [中文文档](README_zh.md)
 
-**📺 Demo media:** The historical video and screenshots have been temporarily removed because they no longer reflect the current UI. They will return after a verified refresh.
+**📺 Current UI walkthrough:** [Watch the 23-second setup video (Mandarin, MP4)](docs/assets/demo-video/demo.mp4). It shows the current configuration flow and does not start a live debate.
 
 </div>
 
@@ -118,7 +118,7 @@ crash mid-debate still exports the transcript so far, tagged `aborted`.
 The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode; live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options.
 
 ```bash
-python examples/quick_start.py --confirm-live
+python examples/quick_start.py --confirm-live --provider codex
 ```
 
 ```python
@@ -181,7 +181,7 @@ in the same tenant; it does not enforce per-user privacy within that tenant.
 <details>
 <summary><b>Docker: not supported yet</b></summary>
 
-The image does not ship the Claude Code CLI, so debaters cannot run inside
+The image does not ship an authenticated debater CLI, so debaters cannot run inside
 it and the GUI's Start button stays disabled. `Dockerfile` and
 `docker-compose.yml` are kept for the GUI shell only. Run the pip path above
 instead; tracked in [issues](docs/issues/README.md).
@@ -218,7 +218,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn uses a Claude Code CLI session with whatever browsing/retrieval tools are available in that setup — agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. Search activity is reported separately from citation status. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 

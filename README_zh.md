@@ -14,7 +14,7 @@
 
 [English](README.md)
 
-**📺 演示媒体：** 旧版视频和截图已暂时从 README 移除，因为它们不能准确反映当前 UI；经核验更新后再重新加入。
+**📺 当前 UI 演示：** [观看 23 秒配置流程视频（中文，MP4）](docs/assets/demo-video/demo.mp4)。视频展示当前配置界面，不会启动真实辩论。
 
 </div>
 
@@ -108,7 +108,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 
 **资源上限：** 每场最多 6 个辩手、20 轮，辩题最多 2,000 个字符；每个进程最多同时运行 2 场辩论，超出时会拒绝启动。每场辩论最多探测 8 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
-**预计耗时：** 每次发言都会完整运行一轮 CLI 提供方（当前提供的集成是 Claude Code）；耗时取决于提供方、模型和辩论设置。完成后记录会写入 `outputs/`；若辩论中途崩溃，也会导出截至当时的记录并标记为 `aborted`。
+**预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前集成支持 Claude Code 和 Codex）；耗时取决于提供方、模型和辩论设置。完成后记录会写入 `outputs/`；若辩论中途崩溃，也会导出截至当时的记录并标记为 `aborted`。
 
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
@@ -116,7 +116,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1 --provider codex`）和使用预设辩题的实时演示（`agents-debate --demo`）。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。Codex 的工作区仍处于只读沙箱中。
 
 ```bash
-python examples/quick_start.py --confirm-live
+python examples/quick_start.py --confirm-live --provider codex
 ```
 
 ```python
@@ -178,7 +178,7 @@ echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/postgres' 
 <details>
 <summary><b>Docker：暂不支持</b></summary>
 
-镜像中没有 Claude Code CLI，辩手无法在容器内运行，GUI 的「开始辩论」按钮会一直禁用。
+镜像中没有已登录的辩手 CLI，辩手无法在容器内运行，GUI 的「开始辩论」按钮会一直禁用。
 `Dockerfile` 与 `docker-compose.yml` 仅保留 GUI 外壳。请改用上面的 pip 方式；
 进展见 [issues](docs/issues/README.md)。
 
@@ -214,7 +214,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每次辩手发言都通过 Claude Code CLI 会话执行，可用的浏览/检索工具取决于具体配置；智能体会被提示搜索支持性来源，
+**辩手 ≠ LLM 调用**：每次辩手发言都通过所选的 Claude Code 或 Codex CLI 执行；可用的检索工具取决于 provider 和具体配置。智能体会被提示搜索支持性来源，
 引用 URL 检查只报告链接是否响应，不代表引用内容或事实已核验；仅格式检查的链接不会被访问，格式无效的链接会单独标记。**打断 ≠ 等待**：进程组 kill + ghost mode，人的声音永远优先。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
 

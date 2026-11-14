@@ -57,8 +57,9 @@ mypy agents_debate/
 
 ## Configuration
 
-**Debaters need no LLM API key.** They are Claude Code CLI sessions; the only
-requirement is `claude` on PATH, which `check_environment()` verifies.
+**CLI-backed debaters need no separate LLM API key.** They use the selected
+Claude Code or Codex CLI; provider preflight checks that selected CLI is
+installed and available before the debate starts.
 
 An *optional* flow-control LLM decides early termination and writes the final
 summary. Without it the moderator uses a measured convergence heuristic and the

@@ -95,6 +95,15 @@ These fields are exported as machine-readable booleans without localized
 display strings. Consumers should preserve this distinction and must not
 present `verified` as factual verification. See the [Chinese status reference](resource_citations_zh.md).
 
+### Search activity in the live view
+
+For CLI-backed agents, the live view separately reports whether web search was
+disabled, could not be confirmed, failed, returned no source links, or returned
+source links. These statuses are based on provider tool events. An observed
+search call does not mean its results were cited, and returned links do not mean
+the source content supports a claim. Citation URL checks remain separate from
+search activity and do not verify factual accuracy.
+
 ## JSON Export Structure
 
 ```json
