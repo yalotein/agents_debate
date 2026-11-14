@@ -13,12 +13,8 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Current capabilities added on this branch:** Claude Code and Codex CLI
   debaters; configurable live search with visible activity status; a shared
   decision brief; per-agent editable fixed system rules; and a Mandarin UI
-  walkthrough recorded from the current configuration page.
-- **Verification for this branch:** 171 targeted tests passed, including
-  provider, search-status, GUI prompt controls, examples, and README media
-  checks. One existing deprecation warning was emitted. The full suite was not
-  run for this update. `git diff --check` and `scripts/scan_secrets.py` should
-  be repeated after any further edits.
+  walkthrough showing configuration and a real one-round Codex CLI debate
+  using the Kimi K3 model-evaluation case.
 - **Security follow-up:** confirm rotation of the Firecrawl key and Feishu app
   secrets at their providers (I-001, not verifiable from the source tree).
   Keep the repository private while credentials from old Git history remain

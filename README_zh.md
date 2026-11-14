@@ -14,7 +14,7 @@
 
 [English](README.md)
 
-**📺 当前 UI 演示：** [观看 23 秒配置流程视频（中文，MP4）](docs/assets/demo-video/demo.mp4)。视频展示当前配置界面，不会启动真实辩论。
+**📺 当前 UI 演示：** [观看 1 分 54 秒中文演示（MP4）](docs/assets/demo-video/demo.mp4)。视频展示当前配置流程，以及一场真实的一轮 Codex CLI 辩论：公司是否应将 Kimi K3 纳入模型候选。
 
 </div>
 

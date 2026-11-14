@@ -12,11 +12,11 @@ Release-level history lives here; dated entries for individual changes live in [
 
 - Codex CLI provider with read-only sandboxing and configurable web search.
 - Shared decision briefs, per-agent system-rule editing, and visible search activity in the GUI.
-- A refreshed Mandarin UI walkthrough recorded from the current configuration screen.
+- A refreshed 1:54 Mandarin UI walkthrough showing configuration, a real one-round Codex CLI debate using the Kimi K3 evaluation case, and its result.
 
 ### Updated
 
-- CLI, installation, architecture, deployment, and bilingual README guidance for Claude Code and Codex.
+- CLI, installation, architecture, API, environment-variable, deployment, and bilingual README guidance for Claude Code and Codex.
 - Removed unused screenshots of the superseded UI; the current video and Feishu setup screenshots remain in the media index.
 
 ## [0.1.0] - 2026-09-01

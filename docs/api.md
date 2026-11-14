@@ -54,7 +54,7 @@ Current public call signatures (arguments and defaults; annotations omitted):
 DebateOrchestrator(config=None, use_provider_agent=True, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None)
-quick_debate(topic, agents=None, max_rounds=5)
+quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None)
 MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user='debate_system', semantic_index_enabled=True)
 MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
 MemoryClient.recall_investigation(investigation_id=None)
