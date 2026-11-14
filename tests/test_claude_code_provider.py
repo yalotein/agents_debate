@@ -373,7 +373,7 @@ print(json.dumps({"type": "result", "result": {"unexpected": "object"}}))
 
 class TestSandboxDefaults:
     def test_default_deny_blocks_file_egress_and_skill_tools(self):
-        """Shell, file, search/fetch egress and Skill stay denied by default."""
+        """Shell, file fetch, and Skill stay denied; WebSearch has a separate switch."""
         denied = ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS
         for tool in (
             "Bash",
@@ -381,13 +381,13 @@ class TestSandboxDefaults:
             "Edit",
             "Task",
             "Read",
-            "WebSearch",
             "WebFetch",
             "Skill",
         ):
             assert tool in denied, f"{tool} must be denied by default"
 
-    def test_websearch_is_enabled_only_by_explicit_opt_in(self, fake_claude):
+    @pytest.mark.parametrize("allowed_tools, expected", [(None, True), ([], False)])
+    def test_websearch_defaults_on_and_can_be_disabled(self, fake_claude, allowed_tools, expected):
         script = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ['FAKE_MARKER'], 'w') as marker:
@@ -395,7 +395,8 @@ with open(os.environ['FAKE_MARKER'], 'w') as marker:
 print(json.dumps({'type': 'result', 'result': 'ok'}))
 """
         cli, marker = fake_claude(script)
-        provider = ClaudeCodeProvider(claude_path=str(cli), allowed_tools=["WebSearch"])
+        provider = ClaudeCodeProvider(claude_path=str(cli), allowed_tools=allowed_tools)
+        assert provider.supports_web_research() is expected
 
         try:
             result = provider.call_agent("Research a harmless public topic.")
@@ -405,8 +406,12 @@ print(json.dumps({'type': 'result', 'result': 'ok'}))
             provider.cleanup()
 
         assert result.success is True
-        assert args[args.index("--allowedTools") + 1] == "WebSearch"
-        assert "WebSearch" not in denied
+        assert ("--allowedTools" in args) is expected
+        if expected:
+            assert args[args.index("--allowedTools") + 1] == "WebSearch"
+            assert "WebSearch" not in denied
+        else:
+            assert "WebSearch" in denied
         assert {"Bash", "Read", "Write", "Edit", "WebFetch", "Task", "Skill"} <= denied
 
 

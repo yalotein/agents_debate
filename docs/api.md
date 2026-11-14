@@ -64,8 +64,8 @@ MemoryClient.recall_investigation(investigation_id=None)
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars), `agents=[]`, `termination=TerminationConfig()`, `ai_provider='openrouter'`, `model='anthropic/claude-3-5-sonnet:beta'`, `api_key=None`, `provider_config=None`, `memory=MemoryConfig()`, `flow_control=None`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `enable_research=True`, `timeout=300` (30–600 seconds), `verbose=True` |
-| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤500 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `temperature=0.7` (0–1), `model=None` (≤200 chars) |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `ai_provider='openrouter'`, `model='anthropic/claude-3-5-sonnet:beta'`, `api_key=None`, `provider_config=None`, `memory=MemoryConfig()`, `flow_control=None`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `enable_research=True`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `temperature=0.7` (0–1), `model=None` (≤200 chars) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user='debate_system'`, `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
@@ -79,7 +79,7 @@ Full debate archives declare top-level `schema_version: 1`. Archives without `sc
 
 ### Resource limits
 
-`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. Optional descriptions are capped at 10,000 characters; agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 8 probes per debate, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. Human/Feishu interrupt and queued mention text is capped at 2,000 characters.
+`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 8 probes per debate, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. Human/Feishu interrupt and queued mention text is capped at 2,000 characters.
 
 ### MemoryClient (`agents_debate.utils.memory`)
 

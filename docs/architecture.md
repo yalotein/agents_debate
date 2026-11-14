@@ -1,6 +1,6 @@
 # Architecture
 
-How agents_debate works: a LangGraph state machine turns a topic into a structured multi-agent debate, driven by full agent backends (Claude Code CLI) rather than raw LLM API calls.
+How agents_debate works: a LangGraph state machine turns a topic into a structured multi-agent debate, driven by full agent backends (Claude Code CLI or Codex CLI) rather than raw LLM API calls.
 
 ## Big picture
 
@@ -82,8 +82,8 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 
 ### Providers (`agents_debate/providers/`)
 
-- `ClaudeCodeProvider` — spawns/manages `claude` CLI sessions; the only implemented provider.
-- `CodexProvider` — stub, reserved.
+- `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions.
+- `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox.
 - `feishu_provider.py` / `feishu_longpoll_client.py` — Feishu bot transport (webhook + long-polling).
 
 ## Debate lifecycle

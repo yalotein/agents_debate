@@ -165,6 +165,10 @@ def create_debate_config(
 
     # Description
     description = config_dict.get("description")
+    if env_overrides:
+        description = os.getenv("DEBATE_DESCRIPTION", "").strip() or description
+    if isinstance(description, str):
+        description = description.strip() or None
 
     # Chat ID
     chat_id = config_dict.get("feishu_chat_id")

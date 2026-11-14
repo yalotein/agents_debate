@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
+MAX_ROLE_CHARS = 3_000
 MAX_INTERRUPT_CHARS = 2_000
 
 
@@ -82,7 +83,7 @@ class AgentConfig(BaseModel):
     )
     role: str = Field(
         default="辩论参与者",
-        max_length=500,
+        max_length=MAX_ROLE_CHARS,
         description="Role description (default: generic participant)",
     )
     is_human: bool = Field(
@@ -92,7 +93,12 @@ class AgentConfig(BaseModel):
     system_prompt: Optional[str] = Field(
         default=None,
         max_length=12_000,
-        description="Custom system prompt (overrides default)",
+        description="Custom system prompt (overrides the generated default)",
+    )
+    system_rules: Optional[str] = Field(
+        default=None,
+        max_length=12_000,
+        description="Per-agent fixed system rules; defaults to the shared built-in rule text",
     )
     temperature: float = Field(default=0.7, ge=0.0, le=1.0, description="Generation temperature")
     model: Optional[str] = Field(
@@ -128,7 +134,7 @@ class MemoryConfig(BaseModel):
 class FlowControlConfig(BaseModel):
     """LLM used for debate flow control (early-stop judgment + final summary).
 
-    Debate participants are ProviderAgents (Claude Code CLI) and never use
+    Debate participants are ProviderAgents (Claude Code CLI or Codex CLI) and never use
     this. A separate lightweight LLM call judges whether the debate has
     converged (early termination) and writes the final conclusion. When no
     key is configured, everything falls back to the built-in heuristics.
@@ -190,7 +196,9 @@ class DebateConfig(BaseModel):
     # Core configuration
     topic: str = Field(max_length=MAX_TOPIC_CHARS, description="Debate topic")
     description: Optional[str] = Field(
-        default=None, max_length=10_000, description="Detailed topic description"
+        default=None,
+        max_length=10_000,
+        description="Human decision brief: decision goal, context, constraints, priorities, and requested output",
     )
 
     # Agent configuration

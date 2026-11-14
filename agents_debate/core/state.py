@@ -137,7 +137,7 @@ class DebateState(TypedDict):
 
     # Basic information
     topic: str  # Debate topic
-    description: Optional[str]  # Detailed topic description
+    description: Optional[str]  # Human decision brief shared with participants
 
     # Agent information
     agents: Dict[str, AgentState]  # Agent state (name -> AgentState)

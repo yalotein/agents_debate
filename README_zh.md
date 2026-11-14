@@ -7,7 +7,8 @@
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
-[![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
+[![Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
+[![Codex CLI](https://img.shields.io/badge/Agents-Codex-7c3aed)](https://developers.openai.com/codex/cli)
 
 [快速开始](#-quick-start) · [功能总览](#-你将获得) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
 
@@ -35,6 +36,9 @@
 
 - 🗣️ **AI 观点竞技场** —— 任何议题，正反中立三方展开辩论并形成结论；界面显示轮间词汇重合度，不将其当作观点一致度
 - 🔬 **带来源引用的调研辩论** —— 辩手可使用当前可用的检索工具，并会被提示引用来源；URL 检查只报告链接可访问性，与引用格式分开显示，不代表事实正确性（[状态说明](docs/resource_citations_zh.md)）
+- 🧭 **面向决策的配置** —— 补充共享的讨论背景，让辩手和 Judge 能结合你的目标、限制和优先级分析
+- 🛠️ **逐辩手提示词设置** —— 可查看和编辑每位辩手的固定 system prompt 规则；默认值来自内置规则
+- 🔎 **可见的搜索状态** —— 实况页会显示搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
 - 💬 **飞书群辩论** —— 智能体以群机器人身份开辩，群成员 @机器人 即可插话
 - 💾 **有记忆的辩论** —— 在 [agents_memory](https://github.com/yalotein/agents_memory) 已安装、配置且服务可用时，辩论记录为结构化发现与证据链；写入失败不会终止辩论，但记忆记录可能不完整
@@ -62,6 +66,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 ### 3. 三种界面
 - 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果 + 飞书五页
+- 配置辩手 CLI、共享讨论背景和每位辩手可编辑的 system prompt 固定规则；可在高级设置中开关联网搜索
 - 💬 **飞书群**：2–4 个机器人一场辩论，webhook / 长轮询双模式，[图文接入教程](docs/feishu_setup_guide.md)
 - ⌨️ **CLI 与 Python API**：安装软件包后可用 `agents-debate --quick "辩题"`；也可运行[带确认的示例脚本](examples/quick_start.py)或调用 Python API
 
@@ -71,16 +76,16 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 ### 5. 部署
 - 从源码检出后可用 pip 安装；wheel 包含引擎与 webhook server，Streamlit GUI 仅在源码检出中提供
-- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，Claude Code CLI 会将辩论提示词/逐字稿发送给 Anthropic；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；可选流控 LLM 会通过你配置的供应商接收辩论上下文。
+- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；可选流控 LLM 会通过你配置的供应商接收辩论上下文。
 
 ## 🚀 Quick Start
 
 ### 前置要求
 
 - Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) 已安装并登录（辩手由它驱动，无需任何 LLM API Key）
+- [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手由本机 CLI 驱动，无需单独配置 LLM API Key）
 
-主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断和模板结论；辩手发言仍需要已登录的 Claude Code CLI。
+主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断和模板结论。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。
 
 ### 三步启动
 
@@ -108,7 +113,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1`）和使用预设辩题的实时演示（`agents-debate --demo`）。快速模式和演示模式都会真实运行 CLI 提供方，并非离线模拟，可能消耗已登录提供方账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。顶层选项见 `agents-debate --help`。当前提供的 Claude Code 集成需要 Claude Code CLI 就绪。
+安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1 --provider codex`）和使用预设辩题的实时演示（`agents-debate --demo`）。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。Codex 的工作区仍处于只读沙箱中。
 
 ```bash
 python examples/quick_start.py --confirm-live
@@ -144,6 +149,8 @@ print(result["conclusion"])
 ```bash
 python examples/feishu_debate.py
 ```
+
+设置 `DEBATE_PROVIDER=codex` 可让飞书入口使用 Codex CLI；默认值为 `claude_code`。默认启用联网搜索；设置 `DEBATE_WEB_RESEARCH=0` 可关闭。Codex 的工作区仍在只读沙箱中。
 
 逐截图分步教程（每一步点哪里都有实拍图）：**[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**；
 Web UI 的 📱 飞书 页也会自动检测你的配置状态。
@@ -188,7 +195,7 @@ flowchart TB
     end
     subgraph debate["agents_debate (LangGraph StateGraph)"]
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
-        AG["ProviderAgents (Claude Code CLI)<br/>research · argue · cite"]
+        AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
         TER["Termination + Judge<br/>flow-control LLM (可选)"]
         MEM["MemoryClient<br/>→ agents_memory"]
@@ -222,7 +229,8 @@ ruff check agents_debate/                                      # 静态检查
 ## 🗺️ Roadmap
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆召回
-- [ ] v0.2 — 更丰富的记忆检索、Codex CLI provider
+- [x] Codex CLI provider — 使用本机登录状态并在只读沙箱中运行
+- [ ] v0.2 — 更丰富的记忆检索
 - [ ] v1.0 — 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
 
 ## 🌍 Community & support

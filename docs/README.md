@@ -22,6 +22,12 @@ Documentation for the agents_debate multi-agent debate platform.
 | [引用来源与状态说明](resource_citations_zh.md) | 中文说明引用格式、URL 响应状态与 JSON 导出语义 |
 | [How to Debate](../examples/HOW_TO_DEBATE.md) | Interactive CLI walkthrough |
 
+## Product review
+
+| Document | Content |
+|---|---|
+| [New-user experience review](user_experience_review_for_new_users.md) | Product observations and proposed improvements; proposals are not a feature-completion checklist |
+
 ## Design & process
 
 - [review/](review/README.md) — code and repository reviews

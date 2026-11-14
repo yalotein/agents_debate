@@ -251,6 +251,9 @@ Keep your response focused and relevant."""
         message = create_message(
             agent_name=agent.name, content=response, state=state, resources=_resources
         )
+        research_status = getattr(agent, "last_research_status", None)
+        if generated_response and research_status:
+            message["metadata"]["web_research"] = research_status
         if not is_human_agent:
             tag_meta = speech_tag_compliance(response, state.get("current_round"))
             if tag_meta:
@@ -521,6 +524,9 @@ Keep your response focused and relevant."""
             message = create_message(
                 agent_name=agent_name, content=response, state=state, resources=resources
             )
+            research_status = getattr(agent, "last_research_status", None)
+            if research_status:
+                message["metadata"]["web_research"] = research_status
             if not is_human_agent:
                 tag_meta = speech_tag_compliance(response, state.get("current_round"))
                 if tag_meta:
@@ -557,6 +563,9 @@ Keep your response focused and relevant."""
                 content="(Speech failed; see sanitized application diagnostics)",
                 state=state,
             )
+            research_status = getattr(agent, "last_research_status", None)
+            if research_status:
+                error_message["metadata"]["web_research"] = research_status
 
             # Circuit breaker: after MAX_CONSECUTIVE_FAILURES in a row,
             # deactivate the agent so the moderator stops selecting it.

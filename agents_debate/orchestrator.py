@@ -275,25 +275,6 @@ class DebateOrchestrator:
         # the same process shared a thread and read each other's state.
         self.thread_id = f"debate-{uuid.uuid4()}"
 
-        # Fail fast on a debater stack that cannot speak: without this, a
-        # codex-configured debate started and then every speech failed
-        # per-turn (plan M5.4).
-        if self.use_provider_agent and self.provider_type == "codex":
-            unavailable_reason = None
-            try:
-                codex_probe = create_provider("codex", **(config.provider_config or {}))
-                if not codex_probe.is_available():
-                    unavailable_reason = "is_available() returned False (Codex CLI not installed)"
-            except ValueError as exc:
-                unavailable_reason = str(exc)
-            if unavailable_reason:
-                raise RuntimeError(
-                    f"provider_type='codex' cannot run this debate ({unavailable_reason}). "
-                    "Fix: start with provider_type='claude_code' (the implemented debater "
-                    "CLI), or install the Codex CLI and finish CodexProvider before "
-                    "selecting codex."
-                )
-
         # A binary existing on PATH is not enough: a logged-out Claude CLI
         # would let setup succeed and then fail every speech. Probe once per
         # debate (not once per agent). Prebuilt agents are test/injection
@@ -302,11 +283,17 @@ class DebateOrchestrator:
         if self.use_provider_agent and prebuilt_agents is None and needs_provider:
             provider_probe = create_provider(self.provider_type, **(config.provider_config or {}))
             try:
-                if not provider_probe.is_available():
+                readiness = getattr(provider_probe, "readiness", None)
+                ready, reason = readiness() if callable(readiness) else (
+                    provider_probe.is_available(), "CLI installation or login check failed"
+                )
+                if not ready:
+                    cli_name = "Codex CLI" if self.provider_type == "codex" else "Claude Code CLI"
+                    login_check = "codex login status" if self.provider_type == "codex" else "claude auth status"
                     raise RuntimeError(
                         f"provider_type={self.provider_type!r} is not ready. "
-                        "Install the Claude Code CLI and log in, then run "
-                        "`claude --version` and `claude auth status`."
+                        f"Install and log in to {cli_name}, then check with "
+                        f"`{login_check}`. Details: {reason}."
                     )
             finally:
                 cleanup = getattr(provider_probe, "cleanup", None)
@@ -435,6 +422,7 @@ class DebateOrchestrator:
                         stance=agent_config.stance,
                         provider_type=self.provider_type,
                         provider_config=config.provider_config or {},
+                        system_rules=agent_config.system_rules,
                     )
                     # ProviderAgent checks whether a failed CLI call was
                     # interrupted or stopped; bind that check to this run.
@@ -719,12 +707,18 @@ class DebateOrchestrator:
 
 
 def quick_debate(
-    topic: str, agents: Optional[List[Dict[str, Any]]] = None, max_rounds: int = 5
+    topic: str,
+    agents: Optional[List[Dict[str, Any]]] = None,
+    max_rounds: int = 5,
+    description: Optional[str] = None,
+    provider_type: str = "claude_code",
+    provider_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Quick debate
 
     Args:
         topic: Debate topic
+        description: Optional human decision brief shared with participants and Judge
         agents: Agent list, format: [{"name": "...", "stance": "...", "role": "..."}]
                If None, will create default 3 agents
         max_rounds: Maximum rounds
@@ -743,10 +737,14 @@ def quick_debate(
     # Create configuration
     agent_configs = [AgentConfig(**a) for a in agents]
     config = DebateConfig(
-        topic=topic, agents=agent_configs, termination=TerminationConfig(max_rounds=max_rounds)
+        topic=topic,
+        description=description,
+        agents=agent_configs,
+        termination=TerminationConfig(max_rounds=max_rounds),
+        provider_config=provider_config or {},
     )
 
     # Run debate
-    orchestrator = DebateOrchestrator()
+    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
     orchestrator.setup(config)
     return orchestrator.run_debate()

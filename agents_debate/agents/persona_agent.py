@@ -17,6 +17,7 @@ from agents_debate.prompts.persona_prompts import (
     get_speaking_prompt,
 )
 from agents_debate.utils.prompt_boundary import (
+    decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
@@ -112,7 +113,11 @@ class PersonaAgent(BaseAgent):
             history=external_input_block(history),
             round=current_round,
             speak_count=speak_count,
-            description=external_input_block(description or ""),
+            description=(
+                decision_brief_block(description)
+                if description
+                else "(No decision brief supplied)"
+            ),
         )
         if extra_context:
             prompt += "\n\n" + mention_context_block(extra_context)

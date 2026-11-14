@@ -9,7 +9,7 @@ from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
 from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.llm import LLMClient
-from agents_debate.utils.prompt_boundary import external_input_block
+from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
 
 
 def measured_consensus(state: DebateState) -> Optional[float]:
@@ -61,6 +61,12 @@ def build_fallback_conclusion(state: DebateState, consensus: Optional[float]) ->
         f"Termination: {reason}.",
         "Final positions:",
     ]
+    if state.get("description"):
+        lines.insert(
+            3,
+            "Decision brief supplied; no decision recommendation was synthesized because "
+            "no Judge LLM was configured.",
+        )
     for name, agent_state in state["agents"].items():
         stance = agent_state.get("stance")
         stance_str = stance_words.get(getattr(stance, "value", stance), str(stance))
@@ -154,6 +160,11 @@ class JudgeNode:
 
         prompt = CONCLUSION_PROMPT_TEMPLATE.format(
             topic=external_input_block(topic),
+            decision_brief=(
+                decision_brief_block(state.get("description") or "")
+                if state.get("description")
+                else "(No decision brief supplied; summarize the debate topic directly.)"
+            ),
             history=external_input_block(history),
             stances=external_input_block("\n".join(stances_summary)),
         )

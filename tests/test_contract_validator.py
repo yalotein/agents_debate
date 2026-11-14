@@ -293,16 +293,25 @@ class TestCodexFailFast:
         orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="codex")
         with pytest.raises(RuntimeError) as excinfo:
             orchestrator.setup(config)
-        # The error must name the provider and list how to fix it
+        # The selected CLI's actionable readiness error is surfaced.
         assert "codex" in str(excinfo.value)
-        assert "claude_code" in str(excinfo.value)
+        assert "Codex CLI" in str(excinfo.value)
 
-    def test_real_codex_stub_refused_in_setup(self):
+    def test_codex_provider_passes_setup_preflight(self, monkeypatch):
+        class ReadyCodex:
+            def readiness(self):
+                return True, "ready"
+
+            def cleanup(self):
+                pass
+
+        monkeypatch.setattr(
+            "agents_debate.orchestrator.create_provider",
+            lambda provider_type, **kwargs: ReadyCodex(),
+        )
         from agents_debate.core.config import AgentConfig, DebateConfig
 
         config = DebateConfig(topic="codex debate", agents=[AgentConfig(name="A")])
         orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="codex")
-        with pytest.raises(RuntimeError) as excinfo:
-            orchestrator.setup(config)
-        assert "codex" in str(excinfo.value).lower()
-        assert "claude_code" in str(excinfo.value)
+        orchestrator.setup(config)
+        assert "A" in orchestrator.agents

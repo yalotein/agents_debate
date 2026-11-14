@@ -9,6 +9,7 @@ from typing import Optional
 from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.core.state import DebateState
 from agents_debate.utils.prompt_boundary import (
+    decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
@@ -113,7 +114,6 @@ class StructuredDebateAgent(DebateAgent):
         # Build full prompt
         if stage == "opening":
             full_prompt = f"""Topic: {external_input_block(topic)}
-Description: {external_input_block(description)}
 
 Your stance: {self._get_stance_description()}
 Your role context:
@@ -164,6 +164,17 @@ Please provide your closing statement in the structured format above."""
 
         else:
             full_prompt = f"Topic: {external_input_block(topic)}\n\n{structured_prompt}\n\nPlease share your opinion in the structured format above."
+
+        full_prompt += (
+            "\n\n## Human decision brief\n"
+            + (
+                decision_brief_block(description)
+                if description
+                else "(No decision brief supplied)"
+            )
+            + "\nWhen supplied, use its decision goal, constraints, priorities, and requested output to focus "
+            "your analysis. Verify factual claims in the brief instead of assuming they are true."
+        )
 
         if extra_context:
             full_prompt += "\n\n" + mention_context_block(extra_context)

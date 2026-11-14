@@ -12,7 +12,7 @@ def test_demo_discloses_live_provider_quota_before_running_real_debate(monkeypat
     events = []
     choices = iter(["2"])
     monkeypatch.setattr(cli, "print_banner", lambda: None)
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_args: True)
     monkeypatch.setattr(cli, "print_warning", lambda message: events.append(("warning", message)))
     monkeypatch.setattr(cli, "print_success", lambda message: events.append(("success", message)))
     monkeypatch.setattr(
@@ -43,14 +43,18 @@ def test_demo_discloses_live_provider_quota_before_running_real_debate(monkeypat
         "debate",
         "Will AI replace human jobs?",
         (),
-        {"max_rounds": 5},
+        {
+            "max_rounds": 5,
+            "provider_type": "claude_code",
+            "provider_config": {"web_search": True},
+        },
     )
 
 
 def test_demo_refuses_to_run_when_claude_preflight_fails(monkeypatch):
     monkeypatch.setattr(cli, "print_banner", lambda: None)
     monkeypatch.setattr(cli.console, "input", lambda _prompt: "1")
-    monkeypatch.setattr(cli, "check_environment", lambda: False)
+    monkeypatch.setattr(cli, "check_environment", lambda *_args: False)
     monkeypatch.setattr(cli, "print_error", lambda _message: None)
     monkeypatch.setattr(cli, "quick_debate", lambda *_a, **_k: pytest.fail("must not run"))
 

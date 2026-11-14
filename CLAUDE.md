@@ -26,12 +26,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Golden rules
 
-1. **Agents MUST use the ProviderAgent architecture (Claude Code CLI), NOT direct LLM API calls.**
+1. **Agents MUST use the ProviderAgent architecture (local CLI), NOT direct LLM API calls.**
    Debate agents are full agent backends driven through their CLI — never plain `DebateAgent` + API calls (no API keys exist for OpenRouter/OpenAI/etc. on this deployment, and that is intentional).
    - `DebateOrchestrator()` defaults to this path; `use_provider_agent=False` selects the legacy `DebateAgent` and is not the architecture of record.
    - Do NOT add UI or config surfaces for LLM API providers/api keys. Auxiliary nodes (Moderator/Judge) tolerate a missing key and degrade gracefully — keep it that way.
-   - Only `claude` CLI is implemented. `create_provider("codex", ...)` raises: `codex_provider.py` is a stub whose `call_agent` always fails.
-   - Debaters run with `Bash`, `Write`, `Edit` and `Task` denied and a scratch working directory. Debate text is untrusted input; keep it that way.
+   - Claude Code CLI is the default; Codex CLI is also selectable through `create_provider("codex", ...)` and runs with Codex's read-only sandbox.
+   - Debate text is untrusted input. Keep each CLI invocation in an isolated scratch working directory; retain the Codex read-only sandbox.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
 4. **Translation** - All documentation should be in English.

@@ -11,7 +11,7 @@ import sys
 console = Console()
 
 
-def run_provider_agents(*, confirmed: bool = False) -> int:
+def run_provider_agents(*, confirmed: bool = False, provider_type: str = "claude_code") -> int:
     """Test Provider Agent system"""
     if not confirmed:
         console.print(
@@ -24,25 +24,25 @@ def run_provider_agents(*, confirmed: bool = False) -> int:
 
     from agents_debate.agents.provider_agent import create_provider_agent
     from agents_debate.core.persona import AgentType, DebateConfigV2, PersonaConfig
-    from agents_debate.providers import ClaudeCodeProvider
+    from agents_debate.providers import create_provider
     from agents_debate.core.state import create_initial_state_v2
 
     print("\n")
     console.print(
         Panel(
             "[bold cyan]🗣️ Provider Agent + LangGraph Test[/bold cyan]\n\n"
-            "Using Claude Code as Provider Agent",
+            f"Using {provider_type} CLI as Provider Agent",
             border_style="cyan",
         )
     )
 
-    # Check Claude CLI
-    provider = ClaudeCodeProvider()
+    # Check selected CLI
+    provider = create_provider(provider_type)
     if not provider.is_available():
-        console.print("[red]✗ Claude CLI not available[/red]")
+        console.print(f"[red]✗ {provider.get_name()} not available[/red]")
         return 1
 
-    console.print("[green]✓ Claude CLI available[/green]")
+    console.print(f"[green]✓ {provider.get_name()} available[/green]")
 
     # Create participant configuration
     participants = [
@@ -83,7 +83,7 @@ def run_provider_agents(*, confirmed: bool = False) -> int:
             background=p.background,
             values=p.values,
             perspective=p.perspective,
-            provider_type="claude_code",
+            provider_type=provider_type,
         )
         agents[p.name] = agent
         console.print(f"  🤖 {p.name}: {p.persona}")
@@ -126,9 +126,8 @@ def run_provider_agents(*, confirmed: bool = False) -> int:
 
     console.print("[bold green]✓ Demo completed![/bold green]\n")
     console.print("[dim]Summary:[/dim]")
-    console.print("[dim]• Each Agent uses Claude Code Provider[/dim]")
+    console.print(f"[dim]• Each Agent uses {provider.get_name()}[/dim]")
     console.print("[dim]• Each persona remains consistent, viewpoints form naturally[/dim]")
-    console.print("[dim]• Can easily switch to Codex Provider (to be implemented)[/dim]")
     console.print("[dim]• Next step: Integrate into LangGraph automatic orchestration[/dim]\n")
     return 0
 
@@ -138,12 +137,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--confirm-live", action="store_true", help="Authorize provider/model activity"
     )
-    if not parser.parse_args([] if argv is None else argv).confirm_live:
+    parser.add_argument("--provider", choices=["claude_code", "codex"], default="claude_code")
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
         console.print(
             "No provider sessions started. Re-run with --confirm-live to authorize live activity."
         )
         return 2
-    return run_provider_agents(confirmed=True)
+    return run_provider_agents(confirmed=True, provider_type=args.provider)
 
 
 if __name__ == "__main__":

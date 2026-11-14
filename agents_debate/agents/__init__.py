@@ -3,7 +3,7 @@
 Provides multiple agent systems:
 1. Legacy: Stance-based agents (DebateAgent) - Backward compatible
 2. New: Persona-based agents (PersonaAgent)
-3. Provider version: Uses the implemented Claude Code provider; Codex remains reserved
+3. Provider version: Uses the Claude Code or Codex CLI provider
 """
 
 from agents_debate.agents.base import BaseAgent

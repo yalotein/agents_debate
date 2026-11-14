@@ -72,7 +72,8 @@ class DebateConfigV2(BaseModel):
     # Core configuration
     topic: str = Field(description="Debate topic")
     description: Optional[str] = Field(
-        default=None, description="Detailed topic description/background information"
+        default=None,
+        description="Human decision brief: decision goal, context, constraints, priorities, and requested output",
     )
 
     # Participant configuration
