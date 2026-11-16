@@ -14,7 +14,7 @@
 
 [English](README.md)
 
-**📺 UI 演示：** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4)。两段视频均展示配置流程、一场关于是否将 Kimi K3 纳入自研模型候选的真实 Codex CLI 辩论及完整结果；字幕与界面语言分别对应视频语言。
+**📺 UI 演示：** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4)。两段视频均展示关于是否将 Kimi K3 纳入自研模型候选的真实 Codex CLI 辩论；实况发言与来源会随进度滚动显示，随后展示辩论结果。字幕与界面语言分别对应视频语言。
 
 </div>
 

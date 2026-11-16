@@ -13,8 +13,8 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Current capabilities added on this branch:** Claude Code and Codex CLI
   debaters; configurable live search with visible activity status; a shared
   decision brief; per-agent editable fixed system rules; language-specific sidebar
-  navigation; and English/Chinese UI walkthroughs with matching captions, a real
-  Codex CLI debate, and results using the Kimi K3 in-house model candidate case.
+  navigation; and English/Chinese UI walkthroughs that follow new debate messages and source links,
+  with matching captions and results using the Kimi K3 in-house model candidate case.
 - **Security follow-up:** confirm rotation of the Firecrawl key and Feishu app
   secrets at their providers (I-001, not verifiable from the source tree).
   Keep the repository private while credentials from old Git history remain
