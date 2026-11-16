@@ -21,7 +21,8 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Resource Citations](resource_citations.md) | How agents cite sources and how citations are stored |
 | [引用来源与状态说明](resource_citations_zh.md) | 中文说明引用格式、URL 响应状态与 JSON 导出语义 |
 | [How to Debate](../examples/HOW_TO_DEBATE.md) | Interactive CLI walkthrough |
-| [Current UI walkthrough](assets/demo-video/demo.mp4) | Mandarin video of the current configuration flow and a real one-round Codex CLI debate using the Kimi K3 evaluation case |
+| [English UI walkthrough](assets/demo-video/demo.en.mp4) | English interface and captions; real Codex CLI debate on the Kimi K3 in-house model evaluation case, through the result |
+| [中文 UI 演示](assets/demo-video/demo.zh.mp4) | 中文界面与字幕；展示 Kimi K3 自研模型候选评估的真实 Codex CLI 辩论及结果 |
 
 ## Product review
 

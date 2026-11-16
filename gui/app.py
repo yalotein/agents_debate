@@ -2444,13 +2444,34 @@ def main():
     # Stored in session_state so other pages can st.switch_page(pg_live):
     # for callable pages the string form of switch_page is a file path, not
     # a url_path, so the Page object itself must be passed.
-    pg_home = st.Page(page_home, title="主页 Home", icon="🏠", url_path="app_home", default=True)
-    pg_configure = st.Page(
-        page_configure, title="配置 Configure", icon="⚙️", url_path="app_configure"
+    nav = (
+        {
+            "home": "主页",
+            "configure": "配置",
+            "live": "实况",
+            "result": "结果",
+            "feishu": "飞书",
+            "language": "语言",
+        }
+        if st.session_state.language == "中文"
+        else {
+            "home": "Home",
+            "configure": "Configure",
+            "live": "Live",
+            "result": "Results",
+            "feishu": "Feishu",
+            "language": "Language",
+        }
     )
-    pg_live = st.Page(page_live, title="实况 Live", icon="📡", url_path="app_live")
-    pg_result = st.Page(page_result, title="结果 Result", icon="📊", url_path="app_result")
-    pg_feishu = st.Page(page_feishu, title="飞书 Feishu", icon="📱", url_path="app_feishu")
+    pg_home = st.Page(
+        page_home, title=nav["home"], icon="🏠", url_path="app_home", default=True
+    )
+    pg_configure = st.Page(
+        page_configure, title=nav["configure"], icon="⚙️", url_path="app_configure"
+    )
+    pg_live = st.Page(page_live, title=nav["live"], icon="📡", url_path="app_live")
+    pg_result = st.Page(page_result, title=nav["result"], icon="📊", url_path="app_result")
+    pg_feishu = st.Page(page_feishu, title=nav["feishu"], icon="📱", url_path="app_feishu")
     st.session_state._pg_live = pg_live
     st.session_state._pg_configure = pg_configure
     st.session_state._pg_result = pg_result
@@ -2459,7 +2480,7 @@ def main():
     # Sidebar: language + brand + navigation
     with st.sidebar:
         lang_code = st.selectbox(
-            "语言 / Language",
+            nav["language"],
             options=["中文", "English"],
             index=0 if st.session_state.language == "中文" else 1,
             key="language_selector",

@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-16 | [Bilingual UI walkthroughs](2026-11-16-bilingual-demo.md) | docs, media, UI |
 | 2026-11-14 | [Codex CLI, prompt controls, and refreshed UI walkthrough](2026-11-14-codex-and-ui.md) | feature, docs, media |
 | 2026-10-12 | [Docs cross-links and orphan READMEs wired into the indexes](2026-10-12-docs-crosslinks.md) | docs |
 | 2026-10-12 | [v0.1 records corrected: the tag ships cross-debate memory recall](2026-10-12-v0.1-recall-claims.md) | docs |

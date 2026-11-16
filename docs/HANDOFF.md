@@ -3,7 +3,7 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-14, PR open)
+## State (as of 2026-11-16, PR open)
 
 - **Where the code is:** the recent provider and UI work is pushed to
   [`codex/sync-local-updates-2026-11-14`](https://github.com/yalotein/agents_debate/tree/codex/sync-local-updates-2026-11-14)
@@ -12,9 +12,9 @@ Current state of the repository for whoever picks it up next. Replace the
   review-closure milestones remain historical release records.
 - **Current capabilities added on this branch:** Claude Code and Codex CLI
   debaters; configurable live search with visible activity status; a shared
-  decision brief; per-agent editable fixed system rules; and a Mandarin UI
-  walkthrough showing configuration and a real one-round Codex CLI debate
-  using the Kimi K3 model-evaluation case.
+  decision brief; per-agent editable fixed system rules; language-specific sidebar
+  navigation; and English/Chinese UI walkthroughs with matching captions, a real
+  Codex CLI debate, and results using the Kimi K3 in-house model candidate case.
 - **Security follow-up:** confirm rotation of the Firecrawl key and Feishu app
   secrets at their providers (I-001, not verifiable from the source tree).
   Keep the repository private while credentials from old Git history remain

@@ -12,7 +12,8 @@ Release-level history lives here; dated entries for individual changes live in [
 
 - Codex CLI provider with read-only sandboxing and configurable web search.
 - Shared decision briefs, per-agent system-rule editing, and visible search activity in the GUI.
-- A refreshed 1:54 Mandarin UI walkthrough showing configuration, a real one-round Codex CLI debate using the Kimi K3 evaluation case, and its result.
+- Paired English and Chinese UI walkthroughs with matching captions, each showing configuration, a real Codex CLI debate on the Kimi K3 in-house model candidate case, and its result.
+- Language-specific sidebar navigation and language-selector labels in the web UI.
 
 ### Updated
 

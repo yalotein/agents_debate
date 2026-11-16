@@ -83,13 +83,17 @@ def test_bilingual_readme_python_example_runs_unchanged_with_local_provider(tmp_
     assert calls_file.exists() and int(calls_file.read_text()) > 0
 
 
-def test_readmes_link_the_refreshed_current_ui_demo():
+def test_readmes_link_both_current_ui_demos():
+    demo_paths = ("docs/assets/demo-video/demo.en.mp4", "docs/assets/demo-video/demo.zh.mp4")
     for filename in ("README.md", "README_zh.md"):
         text = (ROOT / filename).read_text(encoding="utf-8")
-        assert "docs/assets/demo-video/demo.mp4" in text
+        for demo_path in demo_paths:
+            assert demo_path in text
         assert "docs/assets/home.png" not in text
         assert "docs/assets/configure.png" not in text
         assert "docs/assets/live-debate.png" not in text
         assert "docs/assets/live-hitl.png" not in text
-    assert (ROOT / "docs/assets/demo-video/demo.mp4").is_file()
-    assert (ROOT / "docs/assets/demo-video/demo.mp4").stat().st_size > 0
+    for demo_path in demo_paths:
+        demo_file = ROOT / demo_path
+        assert demo_file.is_file()
+        assert demo_file.stat().st_size > 0

@@ -1,7 +1,8 @@
-# demo-video
+# Demo videos
 
-Current Mandarin recording of the Streamlit UI. It shows Codex CLI readiness, a shared decision brief for the Kimi K3 evaluation case, one-round and research settings, three live debate positions, and the completed result. The neutral speaker recommends separating business-performance evaluation from training-base selection. The result uses the app's heuristic summary because no judge LLM was configured.
+The paired recordings use the same Kimi K3 in-house model candidate discussion. Each shows setup, a real Codex CLI debate, and its result. The interface and captions match the selected language.
 
 | Path | What it is |
 | --- | --- |
-| [demo.mp4](demo.mp4) | 1:54 current UI walkthrough with smaller Chinese captions; 1440×900 H.264 MP4 |
+| [demo.en.mp4](demo.en.mp4) | English UI, English captions; 1440×900 H.264 MP4 |
+| [demo.zh.mp4](demo.zh.mp4) | 中文 UI、中文字幕；1440×900 H.264 MP4 |

@@ -14,7 +14,7 @@
 
 [中文文档](README_zh.md)
 
-**📺 Current UI walkthrough:** [Watch the 1:54 Mandarin demo (MP4)](docs/assets/demo-video/demo.mp4). It shows the current configuration flow and a real one-round Codex CLI debate on whether a company should evaluate Kimi K3 as a candidate model.
+**📺 UI walkthroughs:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). Both show the configuration flow, a real Codex CLI debate about evaluating Kimi K3 as an in-house model candidate, and the completed result; captions and interface text match each video's language.
 
 </div>
 
