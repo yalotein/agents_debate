@@ -1,6 +1,6 @@
 # Demo videos
 
-The paired recordings use the same Kimi K3 in-house model candidate discussion. Each starts after the interface is fully rendered, follows each new live message through its source links with reading time, and ends on the completed result. The interface and captions match the selected language.
+The paired recordings use the same Kimi K3 in-house model candidate discussion. Each starts after the interface is fully rendered, follows each new live message through its source links with reading time, and ends on the completed result. Captions match the selected language; the Chinese captions explain the app-generated English start notice and the heuristic result summary when those appear.
 
 | Path | What it is |
 | --- | --- |
