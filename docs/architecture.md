@@ -1,6 +1,6 @@
 # Architecture
 
-How agents_debate works: a LangGraph state machine turns a topic into a structured multi-agent debate, driven by full agent backends (Claude Code CLI) rather than raw LLM API calls.
+How agents_debate works: a LangGraph state machine turns a topic into a structured multi-agent debate, driven by full agent backends (Claude Code CLI or Codex CLI) rather than raw LLM API calls.
 
 ## Big picture
 
@@ -54,7 +54,7 @@ The single entry point. Responsibilities:
 
 | Class | Role |
 |---|---|
-| `ProviderAgent` | **Default.** Wraps a full agent CLI (Claude Code) as a debater — the agent can browse, cite, and reason like a real assistant |
+| `ProviderAgent` | **Default.** Wraps the selected Claude Code or Codex CLI as a debater; available search tools depend on the provider configuration |
 | `PersonaAgent` | Persona-driven agent over a direct LLM client (legacy path) |
 | `DebateAgent` | Original stance-based agent (deprecated, warns on construction) |
 | `HumanAgent` | A human participant via CLI/GUI input |
@@ -82,14 +82,14 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 
 ### Providers (`agents_debate/providers/`)
 
-- `ClaudeCodeProvider` — spawns/manages `claude` CLI sessions; the only implemented provider.
-- `CodexProvider` — stub, reserved.
+- `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions.
+- `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox.
 - `feishu_provider.py` / `feishu_longpoll_client.py` — Feishu bot transport (webhook + long-polling).
 
 ## Debate lifecycle
 
 1. **Setup** — config validated, agents created, memory investigation opened.
-2. **Opening** — each agent states its position (research report generated first if enabled).
+2. **Opening** — each agent states its position. CLI providers use their configured search tools while generating a speech; the legacy direct-LLM path can generate a separate research report first.
 3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
 4. **Termination check** — inside the moderator, every round: max rounds, configured overlap/flow-control threshold, or convergence decision.
 5. **Judgment** — JudgeNode summarizes; a separate adjacent-round vocabulary-overlap indicator may be reported when measurable; transcript exported.

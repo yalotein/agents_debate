@@ -31,7 +31,7 @@ class AgentProvider(ABC):
     """Agent Provider Abstract Interface
 
     Implemented and future agent integrations implement this interface. The
-    Codex class is currently only a reserved stub and is not selectable.
+    Claude Code CLI and Codex CLI implement this contract.
     """
 
     @abstractmethod
@@ -75,6 +75,10 @@ class AgentProvider(ABC):
     def get_available_tools(self) -> List[str]:
         """Get available tools list (optional)"""
         return []
+
+    def supports_web_research(self) -> bool:
+        """Whether this provider invocation has an explicitly enabled web search tool."""
+        return False
 
 
 def validate_agent_result(result: AgentResult) -> Optional[str]:

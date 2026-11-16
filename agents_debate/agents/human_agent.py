@@ -83,6 +83,9 @@ class HumanAgent:
         print()
         print_info("🗣️ It's your turn to speak!")
         print(f"  Topic: {topic}")
+        if state.get("description"):
+            print("  Human decision brief:")
+            print(f"  {state['description']}")
 
         if self.persona:
             print(f"  Persona: {self.persona}")

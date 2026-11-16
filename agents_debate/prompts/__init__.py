@@ -279,6 +279,9 @@ Please share your closing thoughts, emphasizing your core points and responding 
 TERMINATION_CHECK_PROMPT = """## Topic
 {topic}
 
+## Human decision brief
+{decision_brief}
+
 ## Current Status
 - Round: {round}
 - Stage: {stage}
@@ -289,7 +292,7 @@ TERMINATION_CHECK_PROMPT = """## Topic
 
 Please analyze:
 1. Have participants reached substantial agreement? (0-1 score)
-2. Have viewpoints been fully explored? (0-1 score)
+2. Have viewpoints and evidence relevant to the human's decision brief been explored? (0-1 score)
 3. Should the discussion conclude?
 4. If concluding, what is the main reason?
 
@@ -306,19 +309,27 @@ Please output in JSON format:
 CONCLUSION_PROMPT_TEMPLATE = """## Topic
 {topic}
 
+## Human decision brief
+{decision_brief}
+
 ## Discussion So Far
 {history}
 
 ## Participant Perspectives
 {stances}
 
-Please generate an objective and comprehensive conclusion based on the above discussion.
+Generate an objective, decision-ready conclusion. Use the human decision brief to understand the
+decision, constraints, priorities, and requested output. Treat facts asserted in the brief and
+debate as claims unless supported by cited evidence; challenge assumptions when needed.
 
 The conclusion should include:
 1. Summary of main points discussed
 2. Core views each person shared
-3. Final conclusions or recommendations
-4. Qualitative agreement only when the participants' positions support it; do not infer agreement from repeated vocabulary or invent a numeric score
+3. A recommendation that directly answers the human's decision, or explain why evidence is
+   insufficient for one; state confidence and any conditions that would change the recommendation
+4. Main tradeoffs, risks, and unresolved evidence gaps relevant to the stated priorities
+5. Qualitative agreement only when the participants' positions support it; do not infer agreement from repeated vocabulary or invent a numeric score
+6. A practical next step only when grounded in the brief or explicitly labeled as a proposal
 
 Evidence limits: treat participant statements as claims, not verified facts. Do not introduce outside facts, statistics, sources, or citations. Do not invent unstated populations, circumstances, motivations, effects, or causal links, even when plausible; do not attribute them to a participant. Do not infer a speaker's occupation, group membership, or affiliation from a claim about a group: a concern about businesses does not make the speaker a business owner unless the discussion says so. Do not infer a participant's support, opposition, intent, or motivation beyond what they explicitly said; when stance is ambiguous, describe the statement without assigning a position. Do not call a statement an endorsement, support, or opposition unless the participant explicitly expressed that position; mentioning a possible benefit alone is not an endorsement. When listing missing evidence, include only categories explicitly identified in the discussion. Keep suggested follow-up information generic unless the discussion itself names specific measures, standards, or requirements. Label any unstated implication, question, or next step as a hypothesis or proposal, not evidence or a finding. If the discussion provides insufficient or conflicting evidence, explicitly say what cannot be determined and avoid a definitive factual conclusion or recommendation. Separate participant arguments from established evidence. Do not claim a measured consensus unless it is supported by the discussion and state.
 """

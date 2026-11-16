@@ -70,16 +70,14 @@ class ClaudeCodeProvider(AgentProvider):
     """
 
     #: Debate text is untrusted input (Feishu group members, GUI interrupts,
-    #: other agents), so tools that can execute commands, access files, or send
-    #: prompt-derived content over the network are denied by default. Callers
-    #: may opt in to a specific tool through ``allowed_tools``.
+    #: other agents), so shell, file, task, fetch, and skill tools are denied by
+    #: default. WebSearch is controlled independently by ``web_search``.
     DEFAULT_DISALLOWED_TOOLS = [
         "Bash",
         "Read",
         "Write",
         "Edit",
         "Task",
-        "WebSearch",
         "WebFetch",
         "Skill",
     ]
@@ -92,6 +90,7 @@ class ClaudeCodeProvider(AgentProvider):
         allowed_tools: Optional[List[str]] = None,
         disallowed_tools: Optional[List[str]] = None,
         permission_mode: str = "auto",
+        web_search: bool = True,
     ):
         """Initialize Claude Code Provider
 
@@ -108,12 +107,17 @@ class ClaudeCodeProvider(AgentProvider):
         self.claude_path = claude_path
         self.model = model
         self.timeout = timeout
-        self.allowed_tools = allowed_tools
+        # Online research is available by default. The provider-neutral
+        # `web_search` option can turn it off; a legacy explicit tool allow-list
+        # takes precedence when supplied.
+        search_requested = web_search if allowed_tools is None else "WebSearch" in allowed_tools
+        self.allowed_tools = ["WebSearch"] if search_requested else []
+        if allowed_tools is not None:
+            self.allowed_tools = list(allowed_tools)
         if disallowed_tools is None:
-            explicit_allow = set(allowed_tools or [])
-            self.disallowed_tools = [
-                tool for tool in self.DEFAULT_DISALLOWED_TOOLS if tool not in explicit_allow
-            ]
+            self.disallowed_tools = list(self.DEFAULT_DISALLOWED_TOOLS)
+            if not search_requested:
+                self.disallowed_tools.append("WebSearch")
         else:
             self.disallowed_tools = list(disallowed_tools)
         self.permission_mode = permission_mode
@@ -469,6 +473,14 @@ class ClaudeCodeProvider(AgentProvider):
             "Skill",  # Skill invocation
             # ... more tools
         ]
+
+    def supports_web_research(self) -> bool:
+        """Return whether WebSearch is enabled by this instance's tool policy."""
+        if "WebSearch" in self.disallowed_tools:
+            return False
+        if self.allowed_tools is not None:
+            return "WebSearch" in self.allowed_tools
+        return True
 
     def call_agent_streaming(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None

@@ -13,7 +13,7 @@ from typing import Any, Dict, Optional
 #: The tag shape the prompt contract asks for: "(R2 | evidence: ...)" or
 #: "(R2 | general observation)". Whitespace tolerance is deliberate —
 #: models lean toward "(R2|evidence: ...)" more often than anyone would guess.
-ROUND_TAG = re.compile(r"\(\s*R(\d+)\s*\|")
+ROUND_TAG = re.compile(r"[（(]\s*R(\d+)\s*\|")
 
 
 def speech_tag_compliance(content: str, round_number: Optional[int]) -> Dict[str, Any]:

@@ -29,7 +29,9 @@ def select_auxiliary_provider():
     return AIProvider.OPENROUTER, None
 
 
-def run_provider_debate(*, confirmed: bool = False) -> int:
+def run_provider_debate(
+    *, confirmed: bool = False, provider_type: str = "claude_code", web_search: bool = True
+) -> int:
     """Test orchestrator using Provider Agent"""
     if not confirmed:
         console.print(
@@ -43,24 +45,24 @@ def run_provider_debate(*, confirmed: bool = False) -> int:
 
     from agents_debate.orchestrator import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
-    from agents_debate.providers import ClaudeCodeProvider
+    from agents_debate.providers import create_provider
 
     print("\n")
     console.print(
         Panel(
             "[bold cyan]🗣️ Orchestrator + Provider Agent Test[/bold cyan]\n\n"
-            "Using existing orchestrator + Claude Code Provider",
+            f"Using existing orchestrator + {provider_type} Provider",
             border_style="cyan",
         )
     )
 
-    # Check Claude CLI
-    provider = ClaudeCodeProvider()
+    # Check the selected CLI provider
+    provider = create_provider(provider_type)
     if not provider.is_available():
-        console.print("[red]✗ Claude CLI not available[/red]")
+        console.print(f"[red]✗ {provider.get_name()} not available[/red]")
         return 1
 
-    console.print("[green]✓ Claude CLI available[/green]")
+    console.print(f"[green]✓ {provider.get_name()} available[/green]")
 
     # Check API Key (for auxiliary nodes)
     ai_provider, api_key = select_auxiliary_provider()
@@ -100,11 +102,12 @@ def run_provider_debate(*, confirmed: bool = False) -> int:
         agents=agent_configs,
         ai_provider=ai_provider,
         api_key=api_key,  # Pass for auxiliary nodes
+        provider_config={"web_search": web_search},
         termination=TerminationConfig(max_rounds=2),
     )
 
     # Create orchestrator, enable Provider Agent
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
 
     console.print("\n[bold cyan]Starting debate:[/bold cyan]\n")
 
@@ -116,7 +119,7 @@ def run_provider_debate(*, confirmed: bool = False) -> int:
         console.print("\n[bold green]✓ Debate completed![/bold green]\n")
         console.print("[dim]Summary:[/dim]")
         console.print("[dim]• Using existing LangGraph orchestrator[/dim]")
-        console.print("[dim]• Agent switched to ProviderAgent (Claude Code CLI)[/dim]")
+        console.print(f"[dim]• Agent switched to ProviderAgent ({provider.get_name()})[/dim]")
         console.print("[dim]• Fully compatible, no need to rewrite orchestrator[/dim]\n")
     else:
         console.print(f"\n[red]Debate failed: {result.get('error')}[/red]\n")
@@ -129,10 +132,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--confirm-live", action="store_true", help="Authorize provider/model activity"
     )
-    if not parser.parse_args([] if argv is None else argv).confirm_live:
+    parser.add_argument(
+        "--provider",
+        choices=["claude_code", "codex"],
+        default="claude_code",
+        help="Debater CLI provider (default: claude_code)",
+    )
+    parser.add_argument(
+        "--no-web-search", action="store_true", help="Disable live web research for debater turns"
+    )
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
         console.print("No debate started. Re-run with --confirm-live to authorize live activity.")
         return 2
-    return run_provider_debate(confirmed=True)
+    return run_provider_debate(
+        confirmed=True,
+        provider_type=args.provider,
+        web_search=not args.no_web_search,
+    )
 
 
 if __name__ == "__main__":

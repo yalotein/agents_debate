@@ -41,6 +41,7 @@ def main(argv=None):
     from agents_debate.providers.feishu_provider import MultiFeishuBotManager
     from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
     from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
+    from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
     print("=" * 70)
     print("Feishu Debate with ProviderAgent (Claude Code CLI)")
@@ -90,17 +91,14 @@ def main(argv=None):
         stance = stance_mapping.get(bot_name, "neutral")
         persona = persona_mapping.get(bot_name, f"{bot_name} expert")
 
-        # Configure allowed tools for research
+        # Only allow read-only search; debate input must not reach shell/files/MCPs.
         provider_config = {
-            "allowed_tools": [
-                "WebSearch",
-                "WebFetch",
-                "Read",
-                "Bash",
-                "mcp__firecrawl-mcp__*",
-                "mcp__web-search-prime__*",
+            "allowed_tools": ["WebSearch"],
+            "disallowed_tools": [
+                tool
+                for tool in ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS
+                if tool != "WebSearch"
             ],
-            "permission_mode": "bypassPermissions",  # Bypass permission checks for debate
         }
 
         agent = create_feishu_provider_agent(

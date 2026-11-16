@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.providers import create_provider
 from agents_debate.providers.feishu_longpoll_client import DEFAULT_BOT_NAME_MAPPING
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 
@@ -72,13 +73,32 @@ def _configured_max_rounds() -> int:
 def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
     """Run a Feishu group debate on the architecture of record.
 
-    Debaters are FeishuProviderAgents: full Claude Code CLI sessions that
-    speak into the group (no LLM API keys). The optional flow-control LLM
+    Debaters are FeishuProviderAgents: local Claude Code or Codex CLI sessions
+    that speak into the group (no separate LLM API keys). The optional flow-control LLM
     (moderator/judge) honors MODERATOR_LLM_PROVIDER and degrades to
     heuristics without a key.
     """
 
     topic = os.getenv("DEBATE_TOPIC", "AI will surpass human intelligence within 10 years")
+    description = os.getenv("DEBATE_DESCRIPTION", "").strip() or None
+    provider_type = os.getenv("DEBATE_PROVIDER", "claude_code").strip().lower()
+    if provider_type not in {"claude_code", "codex"}:
+        print("Error: DEBATE_PROVIDER must be claude_code or codex")
+        return 2
+    provider_config = {}
+    web_research = os.getenv("DEBATE_WEB_RESEARCH", "1").strip().lower() not in {
+        "0", "false", "no", "off"
+    }
+    model = os.getenv("DEBATE_CLI_MODEL", "").strip()
+    if model:
+        provider_config["model"] = model
+    provider_config["web_search"] = web_research
+    provider_probe = create_provider(provider_type, **provider_config)
+    ready, reason = provider_probe.readiness()
+    provider_probe.cleanup()
+    if not ready:
+        print(f"Error: {provider_type} CLI is not ready: {reason}")
+        return 2
     chat_id = os.getenv("FEISHU_GROUP_CHAT_ID")
 
     if not chat_id:
@@ -116,6 +136,8 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
                 chat_id=chat_id,
                 stance=_stance_for_bot(bot_name, bot_name_mapping.get(bot_name, bot_name)),
                 role=f"{bot_name_mapping.get(bot_name, bot_name)} expert",
+                provider_type=provider_type,
+                provider_config=provider_config,
                 post_speech_delay=3.0,
             )
         )
@@ -126,6 +148,7 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
 
     config = DebateConfig(
         topic=topic,
+        description=description,
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=max_rounds),
         shuffle_speakers=True,
@@ -143,7 +166,10 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
     print(f"Starting debate on: {topic}")
     print(f"Agents: {', '.join(a.name for a in agents)}")
     print(f"Feishu group: {chat_id}")
-    print("Debaters are Claude Code CLI sessions (no LLM API keys needed).")
+    print(
+        f"Debaters are {provider_type} CLI sessions; live web research is "
+        f"{'on' if web_research else 'off'}."
+    )
 
     result = orchestrator.run_debate()
 

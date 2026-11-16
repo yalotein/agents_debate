@@ -15,7 +15,7 @@ from agents_debate.core.config import (
     TerminationConfig,
 )
 from agents_debate.orchestrator import DebateOrchestrator, quick_debate
-from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from agents_debate.providers import create_provider
 from agents_debate.utils.display import (
     print_error,
     print_info,
@@ -52,21 +52,23 @@ def print_banner():
     console.print(banner)
 
 
-def check_environment() -> bool:
+def check_environment(provider_type: str = "claude_code") -> bool:
     """Check that a debater backend is available.
 
     Debaters are agent CLI sessions, not LLM API calls, so the requirement is
-    the `claude` binary. This used to demand OPENROUTER_API_KEY and refuse to
+    the selected local CLI. This used to demand OPENROUTER_API_KEY and refuse to
     start on a deployment that intentionally has no LLM keys at all.
     """
-    ready, reason = ClaudeCodeProvider().readiness()
+    provider = create_provider(provider_type)
+    ready, reason = provider.readiness()
+    provider.cleanup()
     if not ready:
         print_error(reason)
-        console.print("  [red]✗[/red] `claude` must be installed and logged in")
+        command = "codex login status" if provider_type == "codex" else "claude auth status"
+        console.print(f"  [red]✗[/red] {provider.get_name()} must be installed and logged in")
         console.print()
         console.print(
-            "[dim]Install it from https://claude.ai/code, then run "
-            "`claude --version` and `claude auth status`[/dim]"
+            f"[dim]Install the selected CLI, then check with `{command}`[/dim]"
         )
         return False
 
@@ -93,7 +95,12 @@ def check_environment() -> bool:
     return True
 
 
-def interactive_mode():
+def _provider_config(_provider_type: str, web_research: bool) -> dict:
+    """Build provider config from the shared, provider-neutral search option."""
+    return {"web_search": web_research}
+
+
+def interactive_mode(provider_type: str = "claude_code", web_research: bool = True):
     """Interactive mode"""
     print_banner()
 
@@ -105,8 +112,11 @@ def interactive_mode():
         print_error("Topic cannot be empty")
         return
 
-    if not check_environment():
-        console.print("\n[yellow]Install the Claude Code CLI, then run this again.[/yellow]\n")
+    console.print("[bold cyan]Optional decision background and goal (leave blank to skip):[/bold cyan]")
+    description = console.input("> ").strip() or None
+
+    if not check_environment(provider_type):
+        console.print("\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n")
         sys.exit(1)
 
     console.print()
@@ -170,10 +180,14 @@ def interactive_mode():
     try:
         agent_configs = [AgentConfig(**a) for a in agents]
         config = DebateConfig(
-            topic=topic, agents=agent_configs, termination=TerminationConfig(max_rounds=max_rounds)
+            topic=topic,
+            description=description,
+            agents=agent_configs,
+            termination=TerminationConfig(max_rounds=max_rounds),
+            provider_config=_provider_config(provider_type, web_research),
         )
 
-        orchestrator = DebateOrchestrator()
+        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
         orchestrator.setup(config)
         if getattr(sys.stdin, "isatty", lambda: False)():
             # Keep CLI controls in this process so commands share the exact
@@ -203,13 +217,24 @@ def interactive_mode():
         logger.error("Interactive run failed")
 
 
-def quick_mode():
+def quick_mode(provider_default: str = "claude_code", web_research_default: bool = True):
     """Quick mode"""
     import argparse
 
     parser = argparse.ArgumentParser(description="agents_debate - Multi-Agent Debate Platform")
     parser.add_argument("topic", help="Debate topic")
+    parser.add_argument(
+        "--description",
+        help="Shared decision brief: background, constraints, priorities, and desired outcome",
+    )
     parser.add_argument("--rounds", "-r", type=int, default=5, help="Maximum rounds")
+    parser.add_argument(
+        "--provider", choices=["claude_code", "codex"], default=provider_default
+    )
+    parser.add_argument(
+        "--no-web-search", action="store_true", default=not web_research_default,
+        help="Disable live web research for debater turns",
+    )
     parser.add_argument(
         "--agents",
         "-a",
@@ -275,7 +300,7 @@ def quick_mode():
 
     print_banner()
 
-    if not check_environment():
+    if not check_environment(args.provider):
         print_error("Environment configuration incomplete, cannot run")
         sys.exit(1)
 
@@ -284,7 +309,11 @@ def quick_mode():
         agents = None  # Use default
 
     try:
-        result = quick_debate(args.topic, agents, args.rounds)
+        result = quick_debate(
+            args.topic, agents, args.rounds, description=args.description,
+            provider_type=args.provider,
+            provider_config=_provider_config(args.provider, not args.no_web_search),
+        )
 
         if result.get("success"):
             console.print()
@@ -308,7 +337,7 @@ def quick_mode():
         sys.exit(1)
 
 
-def demo_mode():
+def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
     """Demo mode - run a real debate on one of the preset topics."""
     print_banner()
 
@@ -337,8 +366,8 @@ def demo_mode():
         print_error("Invalid input")
         return
 
-    if not check_environment():
-        print_error("Demo requires a ready Claude Code CLI; refusing to continue.")
+    if not check_environment(provider_type):
+        print_error("Demo requires the selected CLI to be installed and logged in; refusing to continue.")
         sys.exit(1)
 
     print_warning(
@@ -351,7 +380,10 @@ def demo_mode():
 
     # Run with default agents
     try:
-        result = quick_debate(topic, max_rounds=5)
+        result = quick_debate(
+            topic, max_rounds=5, provider_type=provider_type,
+            provider_config=_provider_config(provider_type, web_research),
+        )
 
         if result.get("success"):
             console.print()
@@ -391,18 +423,31 @@ def main():
     )
     parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
     parser.add_argument("--quick", "-q", action="store_true", help="Quick mode")
+    parser.add_argument(
+        "--provider", choices=["claude_code", "codex"], default="claude_code",
+        help="Debater CLI provider",
+    )
+    parser.add_argument(
+        "--no-web-search", action="store_true",
+        help="Disable live web research for debater turns",
+    )
 
     args, remaining = parser.parse_known_args()
 
     try:
         if args.demo:
-            demo_mode()
+            demo_mode(provider_type=args.provider, web_research=not args.no_web_search)
         elif args.quick:
             # Re-parse parameters for quick mode
             sys.argv = [sys.argv[0]] + remaining
-            quick_mode()
+            quick_mode(
+                provider_default=args.provider,
+                web_research_default=not args.no_web_search,
+            )
         else:
-            interactive_mode()
+            interactive_mode(
+                provider_type=args.provider, web_research=not args.no_web_search
+            )
     except EOFError:
         print_warning("Input closed; exiting without starting a debate.")
         sys.exit(0)

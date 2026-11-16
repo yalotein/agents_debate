@@ -27,6 +27,7 @@ import streamlit as st
 
 from agents_debate.core.config import (
     MAX_INTERRUPT_CHARS,
+    MAX_ROLE_CHARS,
     MAX_TOPIC_CHARS,
     AgentConfig,
     DebateConfig,
@@ -34,7 +35,12 @@ from agents_debate.core.config import (
 )
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from agents_debate.providers.codex_provider import CodexProvider
 from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.prompts.provider_rules import (
+    DEFAULT_PROVIDER_SYSTEM_RULES,
+    get_default_provider_system_rules,
+)
 from gui.interventions import submit_gui_intervention
 from gui.auth_identity import (
     bind_authenticated_memory_scope,
@@ -148,8 +154,19 @@ LANGUAGES = {
         "feishu_docs_hint": "📖 图文完整教程（含每一步的飞书后台截图标注）：[docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention 打断机制见 [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ 辩论配置",
         "topic_label": "辩题",
-        "topic_help": "输入要辩论的话题",
+        "topic_help": "用一句话写出你想讨论的问题；越具体，越容易围绕依据展开讨论。补充背景可写在下方。",
         "topic_too_long": "辩题不能超过 {max_chars} 个字符",
+        "decision_brief_label": "讨论背景与目标（所有 Agent 可见）",
+        "decision_brief_help": "补充为什么讨论、已知背景、讨论范围或限制，以及希望重点回答什么。如果你要做决定，也请写出要做的决定和最看重的标准。内容会传给所有 Agent 并保存在辩论记录中；群开场消息最多展示前 2,000 字。可自由填写，也可留空。",
+        "decision_brief_placeholder": "讨论目的：……\n已知背景或资料：……\n讨论范围或限制：……\n希望重点回答：……\n希望结果包含：……",
+        "decision_brief_example_title": "示例：怎样补充讨论背景",
+        "decision_brief_example_body": "**辩题：** 团队是否应把某个新工具用于代码审查？\n\n**讨论背景：** 目前代码审查主要由工程师手动完成，团队想了解新工具可能带来的收益和风险。\n\n**讨论范围：** 重点比较审查质量、误报、数据权限和维护成本；暂不讨论采购决定。\n\n**希望结果包含：** 支持与反对的主要依据、尚不确定的事项，以及一个低风险的验证办法。\n\n这是可修改的示例。请只填写你愿意发送给辩手并保存在辩论记录中的信息。",
+        "decision_brief_privacy": "隐私提示：辩题、背景和发言会发送给本机配置的 CLI 模型，并保存在服务器辩论记录中。开启联网检索时，Agent 也可能把检索词发送给搜索服务。请勿填写不适合外发或保存的敏感信息。",
+        "speech_count_hint": "本场最多约 {n} 次 Agent 发言（{agents} 位参与者 × {rounds} 轮）；提前结束会减少发言次数。实际耗时取决于模型响应和检索速度。",
+        "result_how_to_read": "先看下面的结论，再按需查看发言记录和引用来源。结论是模型生成的分析，不代表已核实的事实；请重点检查证据、适用条件和仍未解决的问题。",
+        "result_brief_label": "本场决策背景",
+        "result_roles_label": "参与者与分析视角",
+        "live_controls_help": "暂停会等当前发言完成后暂停；继续会恢复；停止会终止当前发言并保存已完成内容。插话可让 Agent 优先回应你的问题。",
         "duplicate_agent_names": "智能体名称必须唯一（不区分大小写）",
         "max_rounds_label": "最大轮数",
         "max_rounds_help": "辩论的最大轮数（1-20）",
@@ -164,7 +181,7 @@ LANGUAGES = {
         "agent_count_help": "参与辩论的智能体数量（2-6）",
         "agent_name_label": "名称",
         "agent_stance_label": "立场",
-        "agent_desc_label": "角色描述（作为 persona 提供给 Agent）",
+        "agent_desc_label": "角色 / 专业视角（作为 persona 提供给 Agent）",
         "start_button": "🚀 开始辩论",
         "stop_button": "⏹️ 停止辩论",
         "pause_button": "⏸️ 暂停",
@@ -185,19 +202,31 @@ LANGUAGES = {
         "settings_section": "高级设置",
         "model_label": "CLI 模型",
         "timeout_label": "单次发言超时（秒）",
-        "cli_unavailable": "Claude CLI 不可用，请确认服务器已安装并登录 claude",
-        "cli_available": "✓ Claude CLI 可用，可以开始辩论",
+        "cli_unavailable": "{provider} 不可用，请确认服务器已安装并登录",
+        "cli_available": "✓ {provider} 可用，可以开始辩论",
+        "debater_provider": "辩手 CLI",
+        "codex_research_note": "网页搜索使用 Codex CLI 的联网搜索工具；只读沙箱仍限制文件写入。",
         "timing_estimate": "⏱️ 时间预估：每次发言约 1–5 分钟，整场辩论通常需要 15–60 分钟。",
         "memory_semantic_scope_warning": "已配置 agents_memory。网页端将按受信任登录代理提供的用户身份隔离记忆，并关闭目前仅支持 tenant 范围的语义索引。必须配置可信身份请求头和服务端身份密钥；身份缺失时不会启动带记忆的辩论。",
-        "persona_hint": "角色描述将作为 persona 通过 system prompt 提供给 CLI Agent",
+        "persona_hint": "角色可以代表不同专业视角。写清它要分析什么、重点检查什么；尽量不要在角色描述里预先规定结论。",
+        "agent_rules_section": "固定规则（此辩手）",
+        "agent_rules_input": "System Prompt 固定规则",
+        "agent_rules_help": "每位辩手初始使用与当前默认 prompt 完全相同的规则文本，但各自独立保存；修改这里只影响当前辩手。清空后恢复当前默认规则。姓名、角色、立场会继续由上方配置自动注入，讨论历史按轮次动态传入。",
+        "search_status_disabled": "未启用联网搜索",
+        "search_status_unknown": "无法确认本次是否实际调用了搜索工具",
+        "search_status_failed": "观察到搜索调用，但搜索失败",
+        "search_status_empty": "观察到搜索调用，但没有返回来源链接",
+        "search_status_sources": "观察到搜索调用，返回 {count} 个来源链接",
+        "search_panel_header": "🔎 搜索记录",
+        "search_results_label": "搜索工具返回的来源（不代表已引用或支持论点）",
         "flow_llm_section": "流控 LLM（提前终止判断 + 最终总结）",
-        "flow_llm_hint": "辩论 Agent 由 Claude Code CLI 驱动，不使用此配置。此处的 LLM 用于评估讨论是否适合提前结束，以及生成最终结论；其终止判断与界面显示的轮间词汇重合度是不同指标。不配置则使用内置规则与模板总结。",
+        "flow_llm_hint": "辩论 Agent 由上方选择的 CLI 驱动，不使用此配置。此处的 LLM 用于评估讨论是否适合提前结束，以及生成最终结论；其终止判断与界面显示的轮间词汇重合度是不同指标。不配置则使用内置规则与模板总结。",
         "flow_llm_provider": "供应商",
         "flow_llm_model": "模型",
         "flow_llm_key": "API Key",
         "flow_llm_key_help": "也可通过环境变量 {PROVIDER}_API_KEY 或 MODERATOR_LLM_API_KEY 提供",
         "enable_research_label": "允许 Agent 联网检索",
-        "web_tools_note": "关闭后 Claude 将无法使用 WebSearch/WebFetch 工具",
+        "web_tools_note": "开启后会向 CLI 提供联网搜索工具，并要求 Agent 检索事实性主张；模型可能漏调工具或遇到搜索失败，因此不保证每轮都有成功的搜索记录。找到或引用链接也不代表来源支持该主张。关闭后会禁用搜索工具，并要求 Agent 不要声称检索或核验过。",
         "live_title": "实况",
         "status_label": "状态",
         "current_round_label": "当前轮数",
@@ -309,8 +338,19 @@ LANGUAGES = {
         "feishu_docs_hint": "📖 Full illustrated guide (a screenshot for every step): [docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention interrupt mechanics in [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ Debate Configuration",
         "topic_label": "Topic",
-        "topic_help": "Enter the debate topic",
+        "topic_help": "State the question you want to discuss in one sentence. A specific question makes evidence easier to compare; add context below.",
         "topic_too_long": "Topic must be no longer than {max_chars} characters",
+        "decision_brief_label": "Discussion Context and Goal (visible to every agent)",
+        "decision_brief_help": "Explain why you are discussing this, what is already known, the scope or constraints, and what you want answered. If you need to make a decision, state it and the criteria that matter most. This text is sent to every agent and saved in the debate archive; the group opening message shows at most the first 2,000 characters. Optional; free-form text is fine.",
+        "decision_brief_placeholder": "Purpose of this discussion: ...\nKnown context or materials: ...\nScope or constraints: ...\nWhat I want answered: ...\nWhat I want the result to include: ...",
+        "decision_brief_example_title": "Example: Adding useful discussion context",
+        "decision_brief_example_body": "**Topic:** Should our team use a new tool for code review?\n\n**Context:** Engineers currently review code manually. The team wants to understand the possible benefits and risks of a new tool.\n\n**Scope:** Compare review quality, false positives, data access, and maintenance cost; do not decide whether to purchase it.\n\n**Requested result:** Main supporting and opposing evidence, unresolved questions, and a low-risk way to evaluate it.\n\nThis is an editable example. Enter only information you are comfortable sending to the agents and saving in the debate archive.",
+        "decision_brief_privacy": "Privacy: the topic, brief, and debate messages are sent to the locally configured CLI model and saved in the server's debate archive. With web research enabled, agents may also send search queries to the search service. Do not enter sensitive information that should not be sent or stored.",
+        "speech_count_hint": "Up to about {n} agent speeches ({agents} participants × {rounds} rounds); early stopping can reduce this. Actual time depends on model and search response speed.",
+        "result_how_to_read": "Start with the conclusion, then review the transcript and cited sources as needed. The conclusion is model-generated analysis, not verified fact; check the evidence, conditions, and unresolved questions.",
+        "result_brief_label": "Decision context for this debate",
+        "result_roles_label": "Participants and perspectives",
+        "live_controls_help": "Pause waits for the current speech to finish; Resume continues; Stop ends the current speech and saves completed content. An intervention asks an agent to respond with priority.",
         "duplicate_agent_names": "Agent names must be unique (case-insensitive)",
         "max_rounds_label": "Max Rounds",
         "max_rounds_help": "Maximum number of debate rounds (1-20)",
@@ -325,7 +365,7 @@ LANGUAGES = {
         "agent_count_help": "Number of agents in the debate (2-6)",
         "agent_name_label": "Name",
         "agent_stance_label": "Stance",
-        "agent_desc_label": "Role description (passed to the agent as persona)",
+        "agent_desc_label": "Role / expertise perspective (passed to the agent as persona)",
         "start_button": "🚀 Start Debate",
         "stop_button": "⏹️ Stop Debate",
         "pause_button": "⏸️ Pause",
@@ -346,19 +386,31 @@ LANGUAGES = {
         "settings_section": "Advanced Settings",
         "model_label": "CLI Model",
         "timeout_label": "Speech Timeout (seconds)",
-        "cli_unavailable": "Claude CLI is not available. Make sure it is installed and logged in on the server.",
-        "cli_available": "✓ Claude CLI is available — ready to debate",
+        "cli_unavailable": "{provider} is not available. Make sure it is installed and logged in on the server.",
+        "cli_available": "✓ {provider} is available — ready to debate",
+        "debater_provider": "Debater CLI",
+        "codex_research_note": "Web research uses Codex CLI's live search tool; the read-only sandbox still restricts file writes.",
         "timing_estimate": "⏱️ Timing: each speech takes roughly 1-5 minutes; a full debate typically runs 15-60 minutes.",
         "memory_semantic_scope_warning": "agents_memory is configured. The web app scopes memory by the authenticated identity supplied by a trusted login proxy and disables the current tenant-only semantic index. Configure the trusted identity header and server-side identity secret; debates that request memory will not start if identity is missing.",
-        "persona_hint": "Role descriptions are passed to the CLI agent as its persona via system prompt",
+        "persona_hint": "Roles provide different areas of expertise. Say what each role should analyze and check; avoid telling it what conclusion to reach in advance.",
+        "agent_rules_section": "Fixed rules (this debater)",
+        "agent_rules_input": "Fixed System Prompt Rules",
+        "agent_rules_help": "Each debater starts with the exact fixed-rule text used by the current default prompt, stored independently. Editing this field affects only this debater. Clear it to restore the current default rules. Name, role, and stance are still injected from the fields above; discussion history is supplied dynamically each round.",
+        "search_status_disabled": "Web search is disabled",
+        "search_status_unknown": "Unable to confirm whether the search tool was called this turn",
+        "search_status_failed": "A search call was observed, but it failed",
+        "search_status_empty": "A search call was observed, but returned no source links",
+        "search_status_sources": "Search call observed; {count} source links returned",
+        "search_panel_header": "🔎 Search activity",
+        "search_results_label": "Sources returned by search (not necessarily cited or supportive of a claim)",
         "flow_llm_section": "Flow-control LLM (early-stop judgment + final summary)",
-        "flow_llm_hint": "Debate agents run on the Claude Code CLI and never use this. This LLM assesses whether discussion should stop early and writes the final conclusion; its termination judgment is separate from the displayed round-vocabulary-overlap metric. Without it, built-in heuristics and a template conclusion are used.",
+        "flow_llm_hint": "Debate agents use the CLI selected above and never use this. This LLM assesses whether discussion should stop early and writes the final conclusion; its termination judgment is separate from the displayed round-vocabulary-overlap metric. Without it, built-in heuristics and a template conclusion are used.",
         "flow_llm_provider": "Provider",
         "flow_llm_model": "Model",
         "flow_llm_key": "API Key",
         "flow_llm_key_help": "Can also come from the {PROVIDER}_API_KEY or MODERATOR_LLM_API_KEY env vars",
         "enable_research_label": "Allow Web Research",
-        "web_tools_note": "When off, Claude cannot use WebSearch/WebFetch tools",
+        "web_tools_note": "When on, the CLI search tool is enabled and agents are instructed to search for factual claims. A model may skip a tool call or search may fail, so this does not guarantee a successful search in every turn. A link alone does not show that its source supports the claim. When off, the search tool is disabled and agents are told not to claim they searched or verified sources.",
         "live_title": "Live",
         "status_label": "Status",
         "current_round_label": "Current Round",
@@ -777,8 +829,12 @@ def reset_debate_state():
 # ---------------------------------------------------------------------------
 
 
-def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -> bool:
-    """Start debate with given configuration using ProviderAgent (Claude Code CLI)"""
+def start_debate(
+    config: DebateConfig,
+    provider_config: Optional[dict] = None,
+    provider_type: str = "claude_code",
+) -> bool:
+    """Start a debate using the selected local CLI ProviderAgent."""
     try:
         headers = st.context.headers
     except Exception:
@@ -820,7 +876,7 @@ def start_debate(config: DebateConfig, provider_config: Optional[dict] = None) -
 
     orchestrator = DebateOrchestrator(
         use_provider_agent=True,
-        provider_type="claude_code",
+        provider_type=provider_type,
         message_gateway=MessageGateway(),
     )
 
@@ -1109,6 +1165,22 @@ def tag_badge(msg: Dict[str, Any]) -> str:
     return ""
 
 
+def web_research_label(activity: Dict[str, Any], lang_code: str) -> str:
+    """Human-readable search activity label based only on observed events."""
+    status = activity.get("status")
+    if status == "disabled":
+        return get_text(lang_code, "search_status_disabled")
+    if status == "failed":
+        return get_text(lang_code, "search_status_failed")
+    if status == "called_no_sources":
+        return get_text(lang_code, "search_status_empty")
+    if status == "sources_returned":
+        return get_text(lang_code, "search_status_sources").format(
+            count=len(activity.get("sources") or [])
+        )
+    return get_text(lang_code, "search_status_unknown")
+
+
 def render_message(msg: Dict[str, Any]) -> None:
     """Render a single debate message as a chat bubble"""
     agent_name = msg.get("agent_name", "Unknown")
@@ -1173,12 +1245,27 @@ def render_message(msg: Dict[str, Any]) -> None:
                 st.caption(badge)
             st.markdown(content, unsafe_allow_html=False)
             resources = msg.get("resources", [])
-            if resources:
+            research = (msg.get("metadata") or {}).get("web_research")
+            if resources or research:
                 verified_count = sum(1 for r in resources if source_badge(r, lang)[0] == "🟢")
-                panel_header = get_text(lang, "source_panel_header").format(
-                    count=len(resources), verified_count=verified_count
+                panel_header = (
+                    get_text(lang, "source_panel_header").format(
+                        count=len(resources), verified_count=verified_count
+                    )
+                    if resources
+                    else get_text(lang, "search_panel_header")
                 )
                 with st.expander(panel_header):
+                    if research:
+                        st.caption(web_research_label(research, lang))
+                        search_sources = research.get("sources") or []
+                        if search_sources:
+                            st.caption(get_text(lang, "search_results_label"))
+                            for source in search_sources[:10]:
+                                url = source.get("url")
+                                title = source.get("title") or url or "Source"
+                                if isinstance(url, str) and url.startswith(("https://", "http://")):
+                                    st.link_button(str(title)[:120], url)
                     for res in resources:
                         badge, label = source_badge(res, lang)
                         st.caption(f"- {badge} {res.get('title', 'Untitled')} ({label})")
@@ -1205,13 +1292,35 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
 
     agents: List[AgentConfig] = []
 
+    def render_agent_rules(index: int, agent_name: str, scope: str) -> str:
+        search_enabled = bool(st.session_state.get("enable_research_input", True))
+        default_rules = get_default_provider_system_rules(search_enabled)
+        rule_key = f"agent_system_rules_{scope}_{index}"
+        if st.session_state.get(rule_key) in {
+            None,
+            DEFAULT_PROVIDER_SYSTEM_RULES,
+            get_default_provider_system_rules(search_enabled=False),
+        }:
+            st.session_state[rule_key] = default_rules
+        with st.expander(f"🧩 {agent_name} · {t('agent_rules_section')}"):
+            rules = st.text_area(
+                t("agent_rules_input"),
+                help=t("agent_rules_help"),
+                max_chars=12_000,
+                height=180,
+                key=rule_key,
+            )
+        return rules.strip() or default_rules
+
     if mode == "default":
-        for preset in DEFAULT_AGENTS[lang_code]:
+        for i, preset in enumerate(DEFAULT_AGENTS[lang_code]):
+            system_rules = render_agent_rules(i, preset["name"], "default")
             agents.append(
                 AgentConfig(
                     name=preset["name"],
                     stance=cast(AgentStance, preset["stance"]),
                     role=preset["role"],
+                    system_rules=system_rules,
                 )
             )
         st.caption(" | ".join(f"{a['name']} ({a['stance']})" for a in DEFAULT_AGENTS[lang_code]))
@@ -1233,6 +1342,9 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
                     "name": base[i]["name"] if i < len(base) else f"Agent_{i+1}",
                     "stance": base[i]["stance"] if i < len(base) else "neutral",
                     "role": base[i]["role"] if i < len(base) else "Participant",
+                    "system_rules": get_default_provider_system_rules(
+                        bool(st.session_state.get("enable_research_input", True))
+                    ),
                 }
                 for i in range(count)
             ]
@@ -1259,21 +1371,26 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
                         t("agent_stance_label"),
                         options=stance_options,
                         format_func=lambda stance: stance_labels[stance],
+                        index=stance_options.index(agent_def["stance"]),
                         key=f"agent_stance_{i}",
                     )
                 with col2:
                     agent_def["role"] = st.text_area(
                         t("agent_desc_label"),
                         value=agent_def["role"],
-                        height=68,
-                        max_chars=500,
+                        height=140,
+                        max_chars=MAX_ROLE_CHARS,
                         key=f"agent_role_{i}",
                     )
+                agent_def["system_rules"] = render_agent_rules(
+                    i, agent_def["name"] or f"Agent_{i+1}", "custom"
+                )
             agents.append(
                 AgentConfig(
                     name=agent_def["name"] or f"Agent_{i+1}",
                     stance=agent_def["stance"],
                     role=agent_def["role"],
+                    system_rules=agent_def["system_rules"],
                 )
             )
 
@@ -1287,10 +1404,12 @@ def build_debate_config(
     shuffle_speakers: bool,
     enable_early_termination: bool,
     flow_control=None,
+    description: Optional[str] = None,
 ) -> DebateConfig:
     """Build the run configuration from the visible setup controls."""
     return DebateConfig(
         topic=topic,
+        description=(description or "").strip() or None,
         agents=agents,
         termination=TerminationConfig(
             max_rounds=max_rounds,
@@ -1326,14 +1445,19 @@ def page_configure():
 
     st.header(t("config_section"))
 
-    # Backend availability, checked once per render and reused by the start
-    # button; shown either way, with a rough timing expectation next to it
-    cli_provider = ClaudeCodeProvider()
+    provider_type = st.selectbox(
+        t("debater_provider"), options=["claude_code", "codex"],
+        format_func=lambda value: "Claude Code CLI" if value == "claude_code" else "Codex CLI",
+        key="debater_provider_input",
+    )
+    # Backend availability, checked once per render and reused by the start button.
+    cli_provider = ClaudeCodeProvider() if provider_type == "claude_code" else CodexProvider()
     cli_available = cli_provider.is_available()
+    cli_name = "Claude Code CLI" if provider_type == "claude_code" else "Codex CLI"
     if not cli_available:
-        st.error(f"⚠️ {t('cli_unavailable')}")
+        st.error(f"⚠️ {t('cli_unavailable').format(provider=cli_name)}")
     else:
-        st.success(t("cli_available"))
+        st.success(t("cli_available").format(provider=cli_name))
     st.caption(t("timing_estimate"))
     if os.getenv("AGENTS_MEMORY_DSN", "").strip():
         st.warning(t("memory_semantic_scope_warning"))
@@ -1344,6 +1468,17 @@ def page_configure():
         max_chars=MAX_TOPIC_CHARS,
         key="topic_input",
     )
+    decision_brief = st.text_area(
+        t("decision_brief_label"),
+        placeholder=t("decision_brief_placeholder"),
+        help=t("decision_brief_help"),
+        max_chars=10_000,
+        height=180,
+        key="decision_brief_input",
+    )
+    with st.expander(t("decision_brief_example_title")):
+        st.markdown(t("decision_brief_example_body"))
+    st.caption(t("decision_brief_privacy"))
 
     col_a, col_b = st.columns(2)
     with col_a:
@@ -1364,23 +1499,34 @@ def page_configure():
         )
 
     agents = render_agent_config(lang_code)
+    st.caption(
+        t("speech_count_hint").format(
+            n=len(agents) * max_rounds, agents=len(agents), rounds=max_rounds
+        )
+    )
 
     # Advanced settings
     with st.expander(f"🔧 {t('settings_section')}"):
         col1, col2 = st.columns(2)
         with col1:
-            cli_model = st.selectbox(
-                t("model_label"),
-                options=["sonnet", "opus", "haiku"],
-                index=0,
-                key="cli_model_input",
-            )
+            if provider_type == "claude_code":
+                cli_model = st.selectbox(
+                    t("model_label"), options=["sonnet", "opus", "haiku"],
+                    index=0, key="cli_model_input",
+                )
+            else:
+                cli_model = st.text_input(
+                    t("model_label"), value="", placeholder="Codex CLI default",
+                    max_chars=200, key="codex_model_input",
+                ).strip() or None
             enable_research = st.checkbox(
                 t("enable_research_label"),
                 value=True,
                 key="enable_research_input",
                 help=t("web_tools_note"),
             )
+            if provider_type == "codex":
+                st.caption(t("codex_research_note"))
             enable_early_termination = st.checkbox(
                 t("early_termination_label"),
                 value=True,
@@ -1444,17 +1590,10 @@ def page_configure():
             api_key=fc_key.strip() or None,
         )
 
-    # Keep the provider's shell/file denials and add the web tools when the
-    # user turns research off. Passing a bare list here used to replace the
-    # defaults, handing debaters Bash and Write.
-    denied = list(ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS)
-    if not enable_research:
-        denied += ["WebSearch", "WebFetch"]
-
     provider_config = {
         "model": cli_model,
         "timeout": speech_timeout,
-        "disallowed_tools": denied,
+        "web_search": enable_research,
     }
 
     st.divider()
@@ -1481,9 +1620,10 @@ def page_configure():
             shuffle_speakers=shuffle_speakers,
             enable_early_termination=enable_early_termination,
             flow_control=flow_control,
+            description=decision_brief,
         )
 
-        if start_debate(config, provider_config=provider_config):
+        if start_debate(config, provider_config=provider_config, provider_type=provider_type):
             run_debate_thread(config)
             st.switch_page(st.session_state._pg_live)
 
@@ -1581,6 +1721,8 @@ def page_live():
                     st.session_state.message_gateway.pause_event.set()
                     st.session_state.debate_stopping = True
                     st.rerun()
+
+    st.caption(t("live_controls_help"))
 
     st.divider()
 
@@ -1940,6 +2082,8 @@ def _load_archived_result(path: str) -> Optional[Dict[str, Any]]:
         "archived": True,
         "status": status,
         "conclusion": (data.get("conclusion") or {}).get("content", ""),
+        "description": meta.get("description") or "",
+        "config": data.get("config") or {},
         "summary": {
             "rounds": meta.get("total_rounds", 0),
             "total_messages": meta.get("total_messages", 0),
@@ -2033,6 +2177,22 @@ def page_result():
     summary = result.get("summary", {})
     if summary.get("topic"):
         st.subheader(summary["topic"])
+    st.caption(t("result_how_to_read"))
+
+    description = result.get("description") or (result.get("state") or {}).get("description")
+    if description:
+        with st.expander(t("result_brief_label"), expanded=False):
+            st.write(description)
+    config = result.get("config") or (result.get("state") or {}).get("config") or {}
+    participants = config.get("agents") or []
+    if participants:
+        with st.expander(t("result_roles_label"), expanded=False):
+            for participant in participants:
+                if not isinstance(participant, dict):
+                    continue
+                name = participant.get("name", "Agent")
+                role = participant.get("role") or participant.get("stance") or ""
+                st.markdown(f"**{name}** — {role}", unsafe_allow_html=False)
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.metric(t("current_round_label"), summary.get("rounds", 0))
@@ -2054,7 +2214,7 @@ def page_result():
     with col4:
         st.metric("Stage", summary.get("stage", ""))
 
-    with st.expander(t("summary_label"), expanded=True):
+    with st.expander(t("summary_label"), expanded=False):
         st.json(summary)
 
     with st.expander(t("conclusion_label"), expanded=True):
@@ -2284,13 +2444,34 @@ def main():
     # Stored in session_state so other pages can st.switch_page(pg_live):
     # for callable pages the string form of switch_page is a file path, not
     # a url_path, so the Page object itself must be passed.
-    pg_home = st.Page(page_home, title="主页 Home", icon="🏠", url_path="app_home", default=True)
-    pg_configure = st.Page(
-        page_configure, title="配置 Configure", icon="⚙️", url_path="app_configure"
+    nav = (
+        {
+            "home": "主页",
+            "configure": "配置",
+            "live": "实况",
+            "result": "结果",
+            "feishu": "飞书",
+            "language": "语言",
+        }
+        if st.session_state.language == "中文"
+        else {
+            "home": "Home",
+            "configure": "Configure",
+            "live": "Live",
+            "result": "Results",
+            "feishu": "Feishu",
+            "language": "Language",
+        }
     )
-    pg_live = st.Page(page_live, title="实况 Live", icon="📡", url_path="app_live")
-    pg_result = st.Page(page_result, title="结果 Result", icon="📊", url_path="app_result")
-    pg_feishu = st.Page(page_feishu, title="飞书 Feishu", icon="📱", url_path="app_feishu")
+    pg_home = st.Page(
+        page_home, title=nav["home"], icon="🏠", url_path="app_home", default=True
+    )
+    pg_configure = st.Page(
+        page_configure, title=nav["configure"], icon="⚙️", url_path="app_configure"
+    )
+    pg_live = st.Page(page_live, title=nav["live"], icon="📡", url_path="app_live")
+    pg_result = st.Page(page_result, title=nav["result"], icon="📊", url_path="app_result")
+    pg_feishu = st.Page(page_feishu, title=nav["feishu"], icon="📱", url_path="app_feishu")
     st.session_state._pg_live = pg_live
     st.session_state._pg_configure = pg_configure
     st.session_state._pg_result = pg_result
@@ -2299,7 +2480,7 @@ def main():
     # Sidebar: language + brand + navigation
     with st.sidebar:
         lang_code = st.selectbox(
-            "语言 / Language",
+            nav["language"],
             options=["中文", "English"],
             index=0 if st.session_state.language == "中文" else 1,
             key="language_selector",

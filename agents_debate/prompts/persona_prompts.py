@@ -116,7 +116,11 @@ Please summarize in 200-400 words.
 SPEAKING_PROMPT_TEMPLATE = """## Topic
 {topic}
 
+## Human decision brief
 {description}
+When supplied, use the brief's decision goal, constraints, priorities, and requested output to focus your analysis.
+Treat factual claims in the brief as claims to verify, not as established evidence. Point out
+unsupported assumptions or conflicting criteria when relevant.
 
 ## Your Background
 {persona}

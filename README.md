@@ -7,13 +7,14 @@
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/)
 [![Built on LangGraph](https://img.shields.io/badge/Engine-LangGraph-purple)](https://github.com/langchain-ai/langgraph)
-[![Powered by Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
+[![Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
+[![Codex CLI](https://img.shields.io/badge/Agents-Codex-7c3aed)](https://developers.openai.com/codex/cli)
 
 [Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [📱 Feishu Guide](docs/feishu_setup_guide.md) · [Docs](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [中文文档](README_zh.md)
 
-**📺 Demo media:** The historical video and screenshots have been temporarily removed because they no longer reflect the current UI. They will return after a verified refresh.
+**📺 UI walkthroughs:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). Both show a real Codex CLI debate about evaluating Kimi K3 as an in-house model candidate; live messages and source links scroll into view, followed by the completed result. Captions and interface text match each video's language.
 
 </div>
 
@@ -33,6 +34,9 @@ You can use it as:
 
 - 🗣️ **An AI opinion arena** — any topic, pro/con/neutral agents debate, with a conclusion and an adjacent-round vocabulary-overlap indicator (not an agreement score)
 - 🔬 **Research with source citations** — debaters can use available search tools and are prompted to cite sources; URL checks report link reachability separately from citation format, not factual correctness ([status semantics](docs/resource_citations.md))
+- 🧭 **Decision-focused setup** — add a shared decision brief so agents and the Judge can use your goals, constraints, and priorities
+- 🛠️ **Per-agent prompt controls** — inspect and edit each debater's fixed system rules in the GUI; defaults start from the built-in rules
+- 🔎 **Visible search activity** — the live view reports whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 💬 **Feishu group debates** — agents run as group bots; members @ a bot to intervene
 - 💾 **Debates with memory** — when [agents_memory](https://github.com/yalotein/agents_memory) is installed, configured, and reachable, debates are recorded as structured findings + evidence chains; write failures are non-fatal and may leave memory incomplete
@@ -61,6 +65,7 @@ provider and external-service behavior depends on the configuration you supply.
 
 ### 3. Three interfaces
 - 🖥️ **Streamlit web UI**: bilingual (EN/中文), live streaming, archive survives page refreshes; Home + Configure + Live + Results + Feishu pages
+- Configure the debater CLI, shared decision brief, and each agent's editable system rules; web search can be toggled in advanced settings
 - 💬 **Feishu groups**: 2–4 bots per debate, webhook / long-polling, [illustrated setup guide](docs/feishu_setup_guide.md)
 - ⌨️ **CLI & Python API**: install the package to use `agents-debate --quick "topic"`; the [confirmed example](examples/quick_start.py) and Python API are also available
 
@@ -70,16 +75,16 @@ provider and external-service behavior depends on the configuration you supply.
 
 ### 5. Deployment
 - pip install from a clone, one command; self-hosted. The wheel ships the engine and webhook server (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
-- Self-hosted: the app and local archives run on your machine. When enabled, the Claude Code CLI sends debate prompts/transcripts to Anthropic; agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. The optional flow-control LLM receives debate context through the provider you configure.
+- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. The optional flow-control LLM receives debate context through the provider you configure.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
 - Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) installed and logged in (drives the debaters; no LLM API keys needed)
+- [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters; no separate LLM API key needed)
 
-The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks and a template conclusion; the Claude Code CLI login is still required for debater turns.
+The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks and a template conclusion. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy.
 
 ### Three steps
 
@@ -103,17 +108,17 @@ The GUI is available from this source checkout; `gui/` is not included in the wh
 **Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 8 probes per debate (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
-integration uses Claude Code); runtime depends on the provider, model, and
+integration supports Claude Code and Codex); runtime depends on the provider, model, and
 debate settings. The archive lands in `outputs/` when it finishes; a
 crash mid-debate still exports the transcript so far, tagged `aborted`.
 
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1`), and a live preset-topic demo (`agents-debate --demo`). Quick and demo modes run real CLI-backed turns; they are not offline simulations and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options. See `agents-debate --help` for the top-level options. The shipped Claude Code integration requires a ready Claude Code CLI.
+The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode; live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options.
 
 ```bash
-python examples/quick_start.py --confirm-live
+python examples/quick_start.py --confirm-live --provider codex
 ```
 
 ```python
@@ -146,6 +151,8 @@ Create 2–4 custom apps on [open.feishu.cn](https://open.feishu.cn/) (each = on
 python examples/feishu_debate.py
 ```
 
+Set `DEBATE_PROVIDER=codex` to have the Feishu transport use the Codex CLI; the default is `claude_code`. Live web research is on by default; set `DEBATE_WEB_RESEARCH=0` to disable it. Codex still runs in a read-only workspace sandbox.
+
 Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**. The 📱 Feishu page in the web UI also auto-detects your config state.
 
 </details>
@@ -174,7 +181,7 @@ in the same tenant; it does not enforce per-user privacy within that tenant.
 <details>
 <summary><b>Docker: not supported yet</b></summary>
 
-The image does not ship the Claude Code CLI, so debaters cannot run inside
+The image does not ship an authenticated debater CLI, so debaters cannot run inside
 it and the GUI's Start button stays disabled. `Dockerfile` and
 `docker-compose.yml` are kept for the GUI shell only. Run the pip path above
 instead; tracked in [issues](docs/issues/README.md).
@@ -192,7 +199,7 @@ flowchart TB
     end
     subgraph debate["agents_debate (LangGraph StateGraph)"]
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
-        AG["ProviderAgents (Claude Code CLI)<br/>research · argue · cite"]
+        AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
         TER["Termination + Judge<br/>flow-control LLM (optional)"]
         MEM["MemoryClient<br/>→ agents_memory"]
@@ -211,7 +218,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn uses a Claude Code CLI session with whatever browsing/retrieval tools are available in that setup — agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. Search activity is reported separately from citation status. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 
@@ -224,7 +231,8 @@ ruff check agents_debate/                                      # lint
 ## 🗺️ Roadmap
 
 - [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration with cross-debate memory recall
-- [ ] v0.2 — richer memory retrieval, Codex CLI provider
+- [x] Codex CLI provider — local authenticated CLI, read-only sandbox
+- [ ] v0.2 — richer memory retrieval
 - [ ] v1.0 — plugin API for custom providers/nodes, one-command Docker deploy, packaged releases
 
 ## 🌍 Community & support

@@ -68,6 +68,19 @@ class LLMClient(ABC):
     ) -> Dict[str, Any]:
         """Generate structured output"""
 
+    def generate_with_web_search(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> tuple[str, list[str]]:
+        """Generate using a real provider web-search tool, returning cited source URLs.
+
+        Providers without an implemented search tool fail explicitly. A normal
+        text completion must never be presented as live research.
+        """
+        raise NotImplementedError("This API provider does not support web search")
+
+    def supports_web_research(self) -> bool:
+        return False
+
 
 class AnthropicClient(LLMClient):
     """Anthropic Claude Client"""
@@ -210,6 +223,44 @@ class OpenRouterClient(LLMClient):
             model=self.model, messages=messages, temperature=temperature, max_tokens=4096
         )
         return _completion_text(response)
+
+    def generate_with_web_search(
+        self, prompt: str, system_prompt: Optional[str] = None, temperature: float = 0.7
+    ) -> tuple[str, list[str]]:
+        """Ask OpenRouter's model-callable search tool to research this response."""
+        from openai.types.chat import ChatCompletionMessageParam
+
+        messages: list[ChatCompletionMessageParam] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=4096,
+            extra_body={"tools": [{"type": "openrouter:web_search"}]},
+        )
+        message = response.choices[0].message
+        content = getattr(message, "content", None)
+        if not isinstance(content, str) or not content.strip():
+            raise TypeError("OpenRouter search response did not contain text")
+
+        sources: list[str] = []
+        for citation in getattr(message, "annotations", None) or []:
+            citation = citation.model_dump() if hasattr(citation, "model_dump") else citation
+            if not isinstance(citation, dict):
+                continue
+            url_citation = citation.get("url_citation", citation)
+            url = url_citation.get("url") if isinstance(url_citation, dict) else None
+            is_http_url = isinstance(url, str) and url.startswith(("https://", "http://"))
+            if is_http_url and url not in sources:
+                sources.append(url)
+        return content, sources
+
+    def supports_web_research(self) -> bool:
+        return True
 
     def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: Optional[str] = None

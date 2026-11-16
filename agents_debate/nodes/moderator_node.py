@@ -19,7 +19,7 @@ from agents_debate.prompts import (
 )
 from agents_debate.utils.display import print_info
 from agents_debate.utils.llm import LLMClient
-from agents_debate.utils.prompt_boundary import external_input_block
+from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
 
 
 class ModeratorNode:
@@ -205,7 +205,15 @@ class ModeratorNode:
         ]
 
         if description:
-            announcement_lines.append(f"📝 Background: {description}")
+            displayed_brief = description
+            if len(displayed_brief) > 2_000:
+                displayed_brief = (
+                    displayed_brief[:2_000]
+                    + "\n… (opening notice shortened; the full brief is still provided to agents)"
+                )
+            announcement_lines.extend(
+                ["🎯 Human decision brief:", displayed_brief]
+            )
 
         # Add participants list
         participants = []
@@ -519,6 +527,11 @@ class ModeratorNode:
 
         prompt = TERMINATION_CHECK_PROMPT_TEMPLATE.format(
             topic=external_input_block(topic),
+            decision_brief=(
+                decision_brief_block(state.get("description") or "")
+                if state.get("description")
+                else "(No decision brief supplied)"
+            ),
             round=current_round,
             stage=current_stage.value,
             agents=external_input_block(", ".join(agents)),

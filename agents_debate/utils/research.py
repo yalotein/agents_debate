@@ -72,6 +72,9 @@ class ResearchReport(BaseModel):
 
     # Source citations
     sources: List[str] = Field(default_factory=list, description="Source citation list")
+    search_status: Optional[str] = Field(
+        default=None, description="Whether the configured search request returned source URLs"
+    )
 
     # Conclusion
     preliminary_conclusion: Optional[str] = Field(None, description="Preliminary conclusion")
@@ -111,6 +114,7 @@ class ResearchReport(BaseModel):
                 for f in self.key_findings
             ],
             "sources": self.sources,
+            "search_status": self.search_status,
             "preliminary_conclusion": self.preliminary_conclusion,
             "confidence_level": self.confidence_level,
             "raw_notes": self.raw_notes,
@@ -137,6 +141,11 @@ class ResearchReport(BaseModel):
 
         if self.preliminary_conclusion:
             lines.extend(["", "📝 Preliminary Conclusion:", self.preliminary_conclusion])
+
+        if self.search_status == "sources_returned":
+            lines.extend(["", "🔗 Sources:", *[f"- {url}" for url in self.sources]])
+        elif self.search_status == "no_sources_returned":
+            lines.extend(["", "⚠️ Search was enabled, but no source URLs were returned."])
 
         return "\n".join(lines)
 

@@ -15,7 +15,10 @@ console = Console()
 
 
 def build_debate_config(
-    topic="Should we implement universal basic income?", participants=None, max_rounds=3
+    topic="Should we implement universal basic income?",
+    participants=None,
+    max_rounds=3,
+    provider_config=None,
 ):
     """Build the debate config, honoring MODERATOR_LLM_* for flow control.
 
@@ -37,11 +40,14 @@ def build_debate_config(
         description="Monthly unconditional cash payment to all citizens",
         agents=participants or [],
         termination=TerminationConfig(max_rounds=max_rounds),
+        provider_config=provider_config or {},
         **flow_kwargs,
     )
 
 
-def quick_debate(*, confirmed: bool = False) -> int:
+def quick_debate(
+    *, confirmed: bool = False, provider_type: str = "claude_code", web_search: bool = True
+) -> int:
     """Quick start a new debate"""
 
     if not confirmed:
@@ -104,13 +110,16 @@ def quick_debate(*, confirmed: bool = False) -> int:
     console.print(f"[dim]Participants: {', '.join([p.name for p in PARTICIPANTS])}[/dim]")
     console.print(f"[dim]Max rounds: {MAX_ROUNDS}[/dim]\n")
 
-    # Create orchestrator (using Provider Agent)
-    orchestrator = DebateOrchestrator(
-        use_provider_agent=True, provider_type="claude_code"  # Participants use Claude Code CLI
-    )
+    # Create orchestrator (using the selected CLI-backed Provider Agent)
+    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
 
     # Create configuration
-    config = build_debate_config(topic=TOPIC, participants=PARTICIPANTS, max_rounds=MAX_ROUNDS)
+    config = build_debate_config(
+        topic=TOPIC,
+        participants=PARTICIPANTS,
+        max_rounds=MAX_ROUNDS,
+        provider_config={"web_search": web_search},
+    )
 
     # Run debate
     try:
@@ -135,10 +144,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--confirm-live", action="store_true", help="Authorize live provider/model activity"
     )
-    if not parser.parse_args([] if argv is None else argv).confirm_live:
+    parser.add_argument(
+        "--provider",
+        choices=["claude_code", "codex"],
+        default="claude_code",
+        help="Debater CLI provider (default: claude_code)",
+    )
+    parser.add_argument(
+        "--no-web-search", action="store_true", help="Disable live web research for debater turns"
+    )
+    args = parser.parse_args(argv)
+    if not args.confirm_live:
         console.print("No debate started. Re-run with --confirm-live to authorize live activity.")
         return 2
-    return quick_debate(confirmed=True)
+    return quick_debate(
+        confirmed=True,
+        provider_type=args.provider,
+        web_search=not args.no_web_search,
+    )
 
 
 if __name__ == "__main__":

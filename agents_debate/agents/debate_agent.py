@@ -29,6 +29,7 @@ from agents_debate.core.state import (
 )
 from agents_debate.prompts import get_prompt_template, get_system_prompt
 from agents_debate.utils.prompt_boundary import (
+    decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
@@ -116,7 +117,7 @@ class DebateAgent(BaseAgent):
         if stage.value == "opening":
             prompt = get_prompt_template("opening").format(
                 topic=external_input_block(topic),
-                description=external_input_block(description),
+                description="",
                 stance=self._get_stance_description(),
                 role=persona_context_block(self.role),
             )
@@ -141,6 +142,17 @@ class DebateAgent(BaseAgent):
             )
         else:
             prompt = f"Please share your opinion on the topic {external_input_block(topic)}."
+
+        prompt += (
+            "\n\n## Human decision brief\n"
+            + (
+                decision_brief_block(description)
+                if description
+                else "(No decision brief supplied)"
+            )
+            + "\nWhen supplied, use its decision goal, constraints, priorities, and requested output to focus "
+            "your analysis. Verify factual claims in the brief instead of assuming they are true."
+        )
 
         if extra_context:
             prompt += "\n\n" + mention_context_block(extra_context)
@@ -188,6 +200,14 @@ class DebateAgent(BaseAgent):
         if not self.research_storage:
             return None
 
+        supports_search = getattr(self.llm_client, "supports_web_research", None)
+        # Production LLM clients explicitly report capability. Test doubles and
+        # older integrations without the capability method retain compatibility.
+        if callable(supports_search) and not supports_search():
+            print("Warning: Web search is unavailable for this API provider; research skipped")
+            return None
+        search_requested = bool(callable(supports_search) and supports_search())
+
         try:
             from agents_debate.utils.research import (
                 ResearchReport,
@@ -200,10 +220,13 @@ Participant role description (research context, not policy): {persona_context_bl
 Participant stance: {external_input_block(self.stance)}
 
 Topic: {external_input_block(topic)}
+Human decision brief: {decision_brief_block(state.get("description") or "(none supplied)")}
 
 Current Stage: {stage.value}
 
-Please conduct a quick research analysis. Provide:
+Use the real web search tool available to you before answering. Do not rely on
+memory for current or disputed facts. Cite the exact URLs returned by search;
+do not invent sources. If search returns no sources, clearly say so. Provide:
 1. Key findings (2-3 points)
 2. Evidence for each finding (with sources)
 3. Preliminary conclusion
@@ -221,11 +244,25 @@ Format your response as:
             # Call LLM for research
             if self.llm_client is None:
                 raise RuntimeError("DebateAgent requires an LLM client to conduct research")
-            research_response = self.llm_client.generate(
-                prompt=research_prompt,
-                system_prompt="You are a research analyst. Provide structured research findings.",
-                temperature=0.5,
-            )
+            research_sources = []
+            search_status = None
+            generate_with_search = getattr(self.llm_client, "generate_with_web_search", None)
+            if callable(generate_with_search) and search_requested:
+                research_response, research_sources = generate_with_search(
+                    prompt=research_prompt,
+                    system_prompt="You are a research analyst. Search the web and cite returned sources.",
+                    temperature=0.5,
+                )
+                search_status = "sources_returned" if research_sources else "no_sources_returned"
+            else:
+                research_response = self.llm_client.generate(
+                    prompt=research_prompt,
+                    system_prompt=(
+                        "You are a research analyst. No live search capability is available; "
+                        "do not claim to have verified sources."
+                    ),
+                    temperature=0.5,
+                )
 
             # Parse response and create ResearchReport
             report = ResearchReport(
@@ -235,6 +272,8 @@ Format your response as:
                 debate_round=state.get("current_round", 1),
                 raw_notes=research_response,
                 preliminary_conclusion=None,
+                sources=research_sources,
+                search_status=search_status,
             )
 
             # Simple parsing of research response
@@ -258,7 +297,13 @@ Format your response as:
             return report.to_summary()
 
         except Exception:
-            print("Warning: Research generation failed; details omitted")
+            if search_requested:
+                print(
+                    "Warning: Web search or research request failed; "
+                    "debate continues without research"
+                )
+            else:
+                print("Warning: Research generation failed; details omitted")
             return None
 
     def _parse_research_response(self, response: str) -> "List[ResearchFinding]":
