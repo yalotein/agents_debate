@@ -1,13 +1,18 @@
 # tests
 
-Unit tests for the debate graph, gateway, and webhook auth.
+Run everything with `pytest -q -p no:cacheprovider tests` (also the first step of
+`scripts/gate_local.sh`). The suite is hermetic: fake `claude`/`codex` scripts and
+local HTTP servers stand in for the real CLIs and the web, and no test needs a
+model key. This is an index by folder and purpose; read a file's docstring for
+what it pins.
 
-| Path | What it is |
+| Where | What it covers |
 | --- | --- |
-| [__init__.py](__init__.py) | File |
-| [test_basic.py](test_basic.py) | File |
-| [test_graph.py](test_graph.py) | File |
-| [test_human.py](test_human.py) | File |
-| [test_memory_integration.py](test_memory_integration.py) | File |
-| [test_message_gateway.py](test_message_gateway.py) | File |
-| [test_webhook_auth.py](test_webhook_auth.py) | File |
+| `tests/test_*.py` (top level) | One file per area. Names say the area: engine and graph (`test_graph`, `test_termination_*`, `test_supporter_order`), CLI agents and child processes (`test_claude_*`, `test_codex_*`, `test_cli_process`, `test_provider_*`, `test_seat_provider`), the command line (`test_cli_*`, `test_h*`), Feishu (`test_feishu_*`, `test_longpoll_*`), the webhook server (`test_webhook_*`), the GUI (`test_gui_*`, `test_streamlit_entrypoint`), memory (`test_memory_*`), languages (`test_i18n`, `test_locale_catalog`, `test_text_tokens`), secrets and privacy (`test_secret_*`, `test_log_privacy`, `test_public_docs_privacy`, `test_no_model_api_surface`), packaging and deployment contracts (`test_artifact_boundary`, `test_container_*`, `test_deployment_*`, `test_s1*`), examples and docs (`test_*example*`, `test_api_docs`, `test_readme_*`) |
+| [`citations/`](citations/) | Citation checks: URL building and the link guard, the bounded existence fetch, and where checked citations land (agent node, debate, archive, GUI badge) |
+| [`protocol/`](protocol/) | The debate protocol seats; today the judge: its sandbox, its fixed `synthesis` shape and each outcome |
+| [`test_file_sizes.py`](test_file_sizes.py) | House rule: no own source file over 500 lines; the shrinking exemption list |
+| [`test_gate_local.py`](test_gate_local.py) | The local gate keeps every step CI ran and the pre-push hook runs it |
+| [`conftest.py`](conftest.py) | Autouse fixtures that keep tests apart: archive dir, Feishu group, message gateway, readiness cache |
+| [`i18n_allow.txt`](i18n_allow.txt) | Source lines allowed to hold Han characters outside the locale files |
+| [`acceptance/`](acceptance/README.md) | Not run by pytest. `fixtures/` (fake CLIs, sample archives) used by tests and probes; `scripts/` opt-in live, browser and lifecycle probes, such as `claude_debater_read_canary.py --confirm-live` (must print REFUSED); `specs/` the acceptance requirements |
