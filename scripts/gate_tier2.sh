@@ -79,7 +79,8 @@ tier2_setup() {
             >>"$t2_dir/secrets.env" &&
         SECRETS_ENV="$t2_dir/secrets.env" . scripts/secrets.sh ||
         { t2_detail="gen_secrets.sh or secrets.sh failed"; return 1; }
-    export AGENTS_MEMORY_TEST_QA_DSN="$t2_app" AGENTS_MEMORY_TEST_OWNER_DSN="$owner"
+    # AD_GATE_AM_ROOT: the identity tests make accounts with AM's own operator command.
+    export AGENTS_MEMORY_TEST_QA_DSN="$t2_app" AGENTS_MEMORY_TEST_OWNER_DSN="$owner" AD_GATE_AM_ROOT="$am_root"
 
     # The tenant store lands in plan row 4.1; from then on the gate runs it.
     if [ -d agents_debate/migrations ]; then

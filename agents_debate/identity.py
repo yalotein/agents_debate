@@ -1,0 +1,151 @@
+"""Who is calling: an agents_memory bearer to a principal through ``GET /am/v1/me``.
+
+Design 10 section 2 (steps 2 and 3) and design 12 TB2. agents_memory (AM) owns accounts,
+sessions, teams and keys (ruling D1); AD reaches it over HTTP only and never imports it.
+
+A good answer is cached 30 s and a refusal 5 s, keyed by the SHA-256 of the token, so the token
+is never a cache key or a log line. Team membership is NOT cached here: the database gate
+``ad_set_context`` checks it live on every transaction, so a removed member's next request fails
+with no restart.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, fields
+from typing import Any
+from urllib.parse import urlsplit
+
+import requests
+
+from .errors import AmError, ApiError
+
+DEFAULT_PLATFORM_URL = "http://127.0.0.1:8009"
+OK_TTL, REFUSAL_TTL = 30.0, 5.0
+CACHE_MAX = 10_000
+TIMEOUT = (3.05, 15)  # connect, read: a sign-in runs scrypt on AM
+#: The only credentials sent to AM. A seat token (``sk_ad_seat_``) is AD's own and never leaves.
+AM_CREDENTIALS = ("ams_", "sk_am_")
+
+
+@dataclass(frozen=True)
+class Principal:
+    """The answer of ``GET /am/v1/me``. ``key_kind`` is None for a session."""
+
+    user_id: str
+    email: str | None
+    auth_method: str | None
+    key_kind: str | None
+    pinned_workspace_id: str | None
+    language: str | None
+
+
+def _am_error(status: int, body: Any) -> ApiError:
+    """AM's own envelope keeps its code; anything else means AM is not answering properly."""
+    error = body.get("error") if isinstance(body, dict) else None
+    if isinstance(error, dict) and isinstance(error.get("code"), str):
+        return AmError(status, body)
+    return ApiError("IDENTITY_UNAVAILABLE")
+
+
+class Platform:
+    """The agents_memory platform API at ``AD_PLATFORM_URL``, plus the identity cache."""
+
+    def __init__(self, url: str | None = None, *, clock: Callable[[], float] = time.monotonic):
+        url = (url or os.getenv("AD_PLATFORM_URL") or DEFAULT_PLATFORM_URL).rstrip("/")
+        if urlsplit(url).scheme not in ("http", "https"):
+            raise ValueError("AD_PLATFORM_URL must be an http or https URL")
+        self.url = url
+        self.http = requests.Session()
+        self.http.trust_env = False  # a proxy from the environment never sees a bearer
+        self._clock = clock
+        self._cache: dict[str, tuple[float, Principal | tuple[int, dict]]] = {}
+        self._lock = threading.Lock()
+
+    def call(
+        self,
+        method: str,
+        path: str,
+        *,
+        bearer: str | None = None,
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        lang: str = "en",
+        client_ip: str | None = None,
+    ) -> tuple[int, Any]:
+        """One request to ``/am/v1{path}``; returns ``(status, body)`` or raises ApiError."""
+        headers = {"Accept-Language": lang}
+        if bearer:
+            headers["Authorization"] = f"Bearer {bearer}"
+        if client_ip:  # AM counts sign-in failures per client address (design 12 TB4)
+            headers["X-Forwarded-For"] = client_ip
+        try:
+            resp = self.http.request(
+                method,
+                f"{self.url}/am/v1{path}",
+                headers=headers,
+                json=json,
+                params=params,
+                timeout=TIMEOUT,
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise ApiError("IDENTITY_UNAVAILABLE") from None
+        try:
+            body = resp.json() if resp.content else None
+        except ValueError:
+            body = None
+        if resp.status_code >= 300:
+            raise _am_error(resp.status_code, body)
+        return resp.status_code, body
+
+    def principal(
+        self, bearer: str, *, lang: str = "en", client_ip: str | None = None
+    ) -> Principal:
+        """The caller behind ``bearer``; UNAUTHORIZED, AM's own refusal, or IDENTITY_UNAVAILABLE."""
+        if not bearer.startswith(AM_CREDENTIALS):
+            raise ApiError("UNAUTHORIZED")
+        key = hashlib.sha256(bearer.encode()).hexdigest()
+        now = self._clock()
+        hit = self._cache.get(key)
+        if hit is not None and hit[0] > now:
+            if isinstance(hit[1], Principal):
+                return hit[1]
+            raise AmError(*hit[1])
+        try:
+            _, body = self.call("GET", "/me", bearer=bearer, lang=lang, client_ip=client_ip)
+        except AmError as exc:
+            if exc.status in (401, 403):  # a refusal; a 429 or a 5xx is not cached
+                self._remember(key, now + REFUSAL_TTL, (exc.status, exc.body))
+            raise
+        if not isinstance(body, dict) or not isinstance(body.get("user_id"), str):
+            raise ApiError("IDENTITY_UNAVAILABLE")
+        principal = Principal(**{f.name: body.get(f.name) for f in fields(Principal)})  # type: ignore[arg-type]
+        self._remember(key, now + OK_TTL, principal)
+        return principal
+
+    def forget(self, bearer: str) -> None:
+        """Drop a credential from the cache (after sign-out)."""
+        with self._lock:
+            self._cache.pop(hashlib.sha256(bearer.encode()).hexdigest(), None)
+
+    def _remember(self, key: str, deadline: float, value: Principal | tuple[int, dict]) -> None:
+        with self._lock:
+            if len(self._cache) >= CACHE_MAX:  # a flood of unknown tokens cannot grow it forever
+                now = self._clock()
+                self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
+                if len(self._cache) >= CACHE_MAX:
+                    self._cache.clear()
+            self._cache[key] = (deadline, value)
+
+
+def workspace_of(principal: Principal, ws: str) -> str:
+    """The workspace a path names: ``me`` is the caller's own; a pinned key names only its own."""
+    tenant = principal.user_id if ws == "me" else ws
+    if principal.key_kind == "pinned" and tenant != principal.pinned_workspace_id:
+        raise ApiError("WORKSPACE_NOT_AVAILABLE")
+    return tenant
