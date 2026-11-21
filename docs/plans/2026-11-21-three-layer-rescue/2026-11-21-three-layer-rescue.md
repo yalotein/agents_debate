@@ -133,7 +133,7 @@ Can run beside Wave 1. About 40 files, +900 / −150 lines. Every row keeps the 
 | 2.8 | One failure envelope on every surface; the parity test reads the real artefacts so it can fail | `extensions/memory/web_api.py`, `tests/test_surface_parity.py` | RC-47 (part) |
 | 2.9 | Chinese-aware word matching in recall; the language a user picked beats the browser header; the Workbench double render | `extensions/memory/recall_select.py`, `error_catalog.py`, `web/app.js`, `web/api.js` | RC-27, RC-52 (part), RC-48 (part) |
 | 2.10 | A pre-push hook runs the gate; the gate finds any container runtime; browser tests run or fail loudly; the gate runs maintenance jobs as the maintenance role; the image step imports the four entry modules and builds the app | `scripts/gate_local.sh`, `tests/ui/` | RC-50 (part) |
-| 2.11 | New: `AM_AUTH_LINK_BASE` so mailed links can point at the debate origin; migration `0020` creates the membership lookup function (no grants) | `extensions/memory/auth_links.py`, `migrations/` | precondition of Wave 4 |
+| 2.11 | New: `AM_AUTH_LINK_BASE` so mailed links can point at the debate origin; migration `0022` creates the membership lookup function (0020 and 0021 went to key expiry and the index outbox) (no grants) | `extensions/memory/auth_links.py`, `migrations/` | precondition of Wave 4 |
 
 **Check:** `scripts/gate_local.sh` full run passes with the new probes; 100 fast `GET /health` all answer 200; the gateway starts with no RAGFlow build present; the restore drill passes on an empty database.
 

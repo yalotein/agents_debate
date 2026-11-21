@@ -20,7 +20,7 @@ Reading notes. A rule counts here only when a database, a process boundary or a 
 | "Context only through `ad_set_context`", "a runner has no standing access" | Intent only. Any session of a runtime role can call `set_config` | B6, section 3 |
 | A connected seat uses its owner's `sk_am_` key | That key opens all memory tools, never expires and can mint keys (MSEC-07) | B5, section 2 |
 | The browser pass-through covers `keys*` | A cookie on a page that shows model text could mint a permanent key | B3, section 2 |
-| AM migration 0020 grants to `ad_app` | AM creates no `ad_*` role, so the migration fails on every AM-only install | B13, section 3 |
+| AM migration 0022 grants to `ad_app` | AM creates no `ad_*` role, so the migration fails on every AM-only install | B13, section 3 |
 | The membership lookup reads `memberships` only | AM hides archived teams (`teams.archived_at`, `AM/extensions/memory/migrations/0013_membership_lifecycle.sql:20`) | B13, section 3 |
 | Mail links land on a platform page | `/workbench` is served only by the gateway (`AM/extensions/memory/auth_links.py:77-79`) | B4, row 12 of section 11 |
 | The phase 0 check runs `canary_read_probe.py` | The file is not in `AD/tests/acceptance/scripts/` | added in Wave 1, TB6 |
@@ -423,7 +423,7 @@ Rows 1 to 8 are B26 and land in Wave 2, before AD's Wave 4. Rows 9 to 13 are the
 | 8 | Encoded `?`, `#` and `;` refused in gateway paths | MSEC-01 | `AM/extensions/platform/gateway/policy.py:114` | the six probes join the denied cases |
 | 9 | 1 MiB body cap on routes the gateway parses itself | ADV-06 (B14) | `AM/extensions/platform/gateway/app.py:421` | an oversized body gets `PAYLOAD_TOO_LARGE` |
 | 10 | Gateway trusts `X-Forwarded-For` only from `AM_GATEWAY_TRUSTED_PROXIES` | ADV-12, MSEC-04 | `AM/extensions/platform/gateway/proxy.py:71` | two users behind one proxy have two counters |
-| 11 | New function `am_member_role`, no grants, archived teams excluded | B13 | new migration `0020_debate_tenant.sql` | AM's own gate passes on a database with no `ad_*` role |
+| 11 | New function `am_member_role`, no grants, archived teams excluded | B13 | new migration `0022_debate_tenant.sql` | AM's own gate passes on a database with no `ad_*` role |
 | 12 | Mail links can point at the debate origin: `AM_AUTH_LINK_BASE` | B4 | `AM/extensions/memory/auth_links.py:77-79` | an invited new account sets a password and signs in |
 | 13 | Chinese-aware word match when linking a source to a finding | I18N-02 | `AM/extensions/memory/recall_select.py:195` | a Chinese case in the recall tests |
 

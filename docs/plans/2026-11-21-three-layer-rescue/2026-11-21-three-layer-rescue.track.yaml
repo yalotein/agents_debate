@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: proposed - review and plan written 2026-11-21, nothing implemented, nothing committed
+  status: in progress - Waves 1 and 2 done 2026-11-21; Wave 0 blocked on the owner; Wave 3 next
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,17 +18,26 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-21T09:54:45Z'
+updated_at: '2026-11-21T15:29:50Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
-  status: pending
+  status: 'blocked: owner'
+  blocked_on: |
+    0.1 Rotate the Firecrawl key and the Feishu app secrets at the provider consoles (design/50-keys-and-secrets.md section 7), then:
+        cd <agents_debate checkout> && .venv/bin/python scripts/scan_secrets.py --history
+        and copy each reviewed "<blob id> <path>" line into config/secrets-history-allow.txt. The gate's secrets-history step then passes.
+    0.2 Answer D1-D6 in the plan (silence = default; the work proceeds on the defaults).
+    0.3 Hand over the items in design/50-keys-and-secrets.md section 8 as each wave reaches them.
+    0.4 Optional: run `codex login` on the development host so Codex seats can be tested (D6).
 - step: 'Wave 1 make PR #2 green and safe: 24 red tests, allow-list sandbox, honest failure and exit codes, interruption budget, memory and Feishu stop-gaps, CLI and GUI traps'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'agents_debate 50b8a06: clean-venv pytest 1084 passed, 0 failed, 2 skipped (SKIPPED: AGENTS_MEMORY_TEST_QA_DSN); gate_local all steps PASS except secrets-history (owner, 0.1); live read canary REFUSED (session tools [WebSearch], Read not run); agents-debate --quik exits 2. Review + skeptic + fix-up f596894; close-out NEW-002..NEW-011.'
 - step: 'Wave 2 harden agents_memory: gateway path check, per-caller rate limits, memory-only readiness, key rules, truthful ops jobs, index outbox, list limits, one error envelope'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'agents_memory c84ca9fa on rescue/2026-11-21-memory-hardening: full gate_local PASS (restore drill: 22 migrations, dump equals source, PUBLIC cannot connect; coverage 90%; image PASS); 100/100 fast GET /health answered 200; gateway starts with no RAGFlow build and serves the Workbench, /healthz names what is missing. Review + skeptic + fix-up b1977494; close-out NEW-012..NEW-017.'
 - step: 'Wave 3 one engine: judge on a debater CLI, legacy stack and model keys deleted, provider per seat, one lifecycle, debate language, engine/ split'
   owner: dev worker
   status: pending

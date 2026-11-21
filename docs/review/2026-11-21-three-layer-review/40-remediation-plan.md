@@ -92,7 +92,7 @@ A root cause with rows in more than one wave gets a stop-gap first and its real 
 | 2.8 | One failure envelope on every surface; the parity test reads the real artefacts so it can fail | RC-47 (part) |
 | 2.9 | Chinese-aware word matching in recall; the language a user picked beats the browser header; the Workbench double render | RC-27, RC-52 (part), RC-48 (part) |
 | 2.10 | A pre-push hook runs the gate; the gate finds any container runtime; browser tests run or fail loudly; the gate runs maintenance jobs as the maintenance role; the image step imports the four entry modules and builds the app | RC-50 (part) |
-| 2.11 | New: `AM_AUTH_LINK_BASE` so mailed links can point at the debate origin; migration `0020` creates the membership lookup function (no grants) | precondition of Wave 4 |
+| 2.11 | New: `AM_AUTH_LINK_BASE` so mailed links can point at the debate origin; migration `0022` creates the membership lookup function (0020 and 0021 went to key expiry and the index outbox) (no grants) | precondition of Wave 4 |
 
 ## Wave 3 · One engine (AD)
 

@@ -98,7 +98,7 @@ Then `ad_set_context(workspace, owner)` runs, so the owner's live membership is 
 the capability is `turns.next`, `turns.submit` or `turns.decline`; the turn's seat belongs to that agent; the token is not revoked or expired.
 
 ```sql
--- AM/extensions/memory/migrations/0020_debate_tenant.sql  (Wave 4, owned by AM, no GRANT inside)
+-- AM/extensions/memory/migrations/0022_debate_tenant.sql  (Wave 4, owned by AM, no GRANT inside)
 CREATE OR REPLACE FUNCTION agents_memory.am_member_role(p_tenant text, p_user text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT m.role FROM agents_memory.memberships m
@@ -185,7 +185,7 @@ Check: `agents-debate migrate && pytest tests/store/test_accept_once.py tests/st
 
 | Migration | Wave | Adds |
 |---|---|---|
-| `AM/extensions/memory/migrations/0020_debate_tenant.sql` | 4 | `am_member_role` |
+| `AM/extensions/memory/migrations/0022_debate_tenant.sql` | 4 | `am_member_role` |
 | `AD/agents_debate/migrations/0001_tenant.sql` | 4 | `ad_context`, the gate and its readers, `debates`, `seats`, `events`, `audit_log`, `schema_migrations` |
 | `0002_run.sql` | 5 | run and lease columns on `debates`; `turns`, `interventions`, `agents` (kind `connected`), `seat_tokens`, `runners`, `results`; the runner functions |
 | `0003_ledger.sql` | 7 | `claims`, `replies`, `questions`, `blind_spots` |
