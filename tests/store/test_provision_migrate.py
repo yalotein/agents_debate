@@ -30,7 +30,7 @@ def test_migrate_again_applies_nothing():
     assert apply_migrations(os.environ["AD_MIGRATE_DSN"]) == []
     with connect("AD_MIGRATE_DSN") as conn:
         applied = conn.execute("SELECT filename FROM agents_debate.schema_migrations").fetchall()
-    assert ("0001_tenant.sql",) in applied
+    assert {("0001_tenant.sql",), ("0002_run.sql",)} <= set(applied)
 
 
 def test_migrate_refuses_a_role_that_does_not_own_the_schema():

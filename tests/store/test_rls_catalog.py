@@ -3,8 +3,9 @@
 Modelled on agents_memory's own catalogue test. Fails when a debate table outside the exempt
 set has row-level security off or forced, or no policy for both runtime roles; when a runtime
 role is a superuser, bypasses RLS, owns an object, or holds any grant on a memory table or an
-exempt table; when events or audit_log can be changed; when a function in the schema is not a
-definer with a pinned search_path; or when the role limits of ruling B13 are missing.
+exempt table; when events, audit_log or results can be changed; when the API can read the engine
+snapshot or write the runner's lease; when a function in the schema is not a definer with a
+pinned search_path; or when the role limits of ruling B13 are missing.
 Gate tier 2 only.
 """
 
@@ -18,7 +19,11 @@ pytestmark = requires_tier2
 
 RUNTIME = ("ad_app", "ad_runner")
 EXEMPT = {"runners", "schema_migrations", "ad_context"}
-TENANT_TABLES = {"debates", "seats", "events", "audit_log"}  # Wave 4; later waves add more
+TENANT_TABLES = {
+    *("debates", "seats", "events", "audit_log"),  # Wave 4
+    *("turns", "interventions", "agents", "seat_tokens", "results"),  # Wave 5
+}
+RUNNER_ONLY = ("engine_state", "runner_id", "lease_until", "lease_epoch", "reclaims")
 ALL_PRIVILEGES = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"
 
 
@@ -115,9 +120,9 @@ def test_runtime_roles_hold_no_grant_on_memory_or_exempt_tables(owner, role):
     ) == [(False, False)]
 
 
-@pytest.mark.parametrize("table", ["events", "audit_log"])
+@pytest.mark.parametrize("table", ["events", "audit_log", "results"])
 @pytest.mark.parametrize("role", RUNTIME)
-def test_events_and_audit_log_are_append_only(owner, role, table):
+def test_events_audit_log_and_results_are_append_only(owner, role, table):
     assert rows(
         owner,
         "SELECT has_table_privilege(%s, %s, 'UPDATE, DELETE, TRUNCATE')",
@@ -126,13 +131,27 @@ def test_events_and_audit_log_are_append_only(owner, role, table):
     ) == [(False,)]
 
 
+@pytest.mark.parametrize("column", RUNNER_ONLY)
+def test_the_api_cannot_read_the_snapshot_or_write_the_lease(owner, column):
+    assert rows(
+        owner,
+        "SELECT has_column_privilege('ad_app', 'agents_debate.debates', %s, 'SELECT'),"
+        " has_column_privilege('ad_app', 'agents_debate.debates', %s, 'INSERT, UPDATE'),"
+        " has_column_privilege('ad_runner', 'agents_debate.debates', %s, 'SELECT, UPDATE')",
+        column,
+        column,
+        column,
+    ) == [(column != "engine_state", False, True)]
+
+
 def test_every_function_is_a_definer_with_a_pinned_search_path(owner):
     functions = rows(
         owner,
         "SELECT p.proname, p.prosecdef, p.proconfig FROM pg_proc p"
         " JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'agents_debate'",
     )
-    assert {"ad_set_context", "ad_tenant", "ad_user", "ad_role"} <= {f[0] for f in functions}
+    names = {f[0] for f in functions}
+    assert {"ad_set_context", "ad_tenant", "ad_user", "ad_role", "ad_audit_denied"} <= names
     for name, definer, config in functions:
         assert definer and "search_path=pg_catalog, pg_temp" in (config or []), name
 
@@ -148,6 +167,17 @@ def test_only_the_app_may_call_the_gate_and_only_ad_migrate_the_lookup(owner):
         gate,
         LOOKUP,
     ) == [(True, False, True)]
+
+
+def test_only_the_app_may_record_a_refusal(owner):
+    denied = "agents_debate.ad_audit_denied(text,text)"
+    assert rows(
+        owner,
+        "SELECT has_function_privilege('ad_app', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_runner', %s, 'EXECUTE')",
+        denied,
+        denied,
+    ) == [(True, False)]
 
 
 @pytest.mark.parametrize("role", sorted(LIMITS))
