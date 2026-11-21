@@ -274,7 +274,7 @@ class TestSignalReapers:
 
     def test_sigterm_exports_archive_reopenable_after_process_exit(self, tmp_path, monkeypatch):
         script = textwrap.dedent("""
-            import os, signal
+            import os, signal, threading
             from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
             from agents_debate.orchestrator import DebateOrchestrator, install_signal_reapers
 
@@ -286,6 +286,9 @@ class TestSignalReapers:
                     self.provider = None
                 def generate_response(self, state, memory_context=None):
                     if self.name == "B":
+                        # LangGraph saves checkpoints on a background thread
+                        # (durability="async"); signal once A's speech is saved.
+                        assert a_committed.wait(10), "A's checkpoint was never saved"
                         os.kill(os.getpid(), signal.SIGTERM)
                     return f"committed speech from {self.name}", []
 
@@ -296,6 +299,16 @@ class TestSignalReapers:
                 termination=TerminationConfig(max_rounds=1),
             )
             orchestrator = DebateOrchestrator(use_provider_agent=True)
+            a_committed = threading.Event()
+            put = orchestrator.checkpointer.put
+
+            def put_and_flag(config, checkpoint, *args, **kwargs):
+                saved = put(config, checkpoint, *args, **kwargs)
+                if "committed speech from A" in str(checkpoint["channel_values"].get("messages")):
+                    a_committed.set()
+                return saved
+
+            orchestrator.checkpointer.put = put_and_flag
             orchestrator.setup(
                 config, prebuilt_agents={n: Agent(n) for n in ("A", "B")}
             )
