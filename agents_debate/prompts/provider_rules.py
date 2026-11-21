@@ -4,7 +4,7 @@
 def get_default_provider_system_rules(search_enabled: bool = True) -> str:
     """Return the existing fixed-rule block for the current search setting."""
     search_rule = (
-        "Use your available read-only search tools (WebSearch/search MCPs) to find real sources before citing them."
+        "Use your available read-only search tools (web search) to find real sources before citing them."
         if search_enabled
         else "No live search tool is enabled. Never imply that you searched or verified sources; rely only on supplied context and clearly mark unsupported current facts as unverified."
     )

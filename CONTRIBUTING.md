@@ -16,10 +16,10 @@ pip install -r requirements.txt
 
 ### Conda environment
 
-The project uses a conda environment `agents_debate`:
+The project uses a conda environment `agents-debate` (see `environment.yml`):
 
 ```bash
-conda activate agents_debate
+conda activate agents-debate
 ```
 
 See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed environment information.

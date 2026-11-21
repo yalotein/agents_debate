@@ -95,7 +95,7 @@ EOF
 | Explicitly enabled, but no DSN configured | Warning at startup, memory disabled, debate runs |
 | Invalid DSN or adapter initialization error | Warning at startup (exception details omitted), memory disabled, debate runs |
 | Database unreachable | Warning at startup, memory disabled, debate runs |
-| Write error mid-debate | Per-call warning, debate continues |
+| Write or recall error mid-debate | One warning, then memory is turned off for the rest of the debate; the debate continues |
 | No investigation started yet | Read methods return empty/`{}`, writes lazily start one |
 
 Memory failures can never abort or corrupt a debate — every operation is wrapped and degrades to a no-op.

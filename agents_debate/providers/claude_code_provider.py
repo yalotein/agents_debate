@@ -70,13 +70,16 @@ class ClaudeCodeProvider(AgentProvider):
     """
 
     #: Debate text is untrusted input (Feishu group members, GUI interrupts,
-    #: other agents), so shell, file, task, fetch, and skill tools are denied by
-    #: default. WebSearch is controlled independently by ``web_search``.
+    #: other agents). The sandbox is an allow list (see ``_tool_policy_args``);
+    #: this deny list is the second lock. WebSearch is controlled by ``web_search``.
     DEFAULT_DISALLOWED_TOOLS = [
         "Bash",
         "Read",
+        "Grep",
+        "Glob",
         "Write",
         "Edit",
+        "NotebookEdit",
         "Task",
         "WebFetch",
         "Skill",
@@ -369,11 +372,7 @@ class ClaudeCodeProvider(AgentProvider):
             if self.model:
                 cmd.extend(["--model", self.model])
 
-            if self.allowed_tools:
-                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
-
-            if self.disallowed_tools:
-                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+            cmd.extend(self._tool_policy_args())
 
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])
@@ -474,6 +473,28 @@ class ClaudeCodeProvider(AgentProvider):
             # ... more tools
         ]
 
+    def _tool_policy_args(self) -> List[str]:
+        """Allow-list sandbox: WebSearch or no built-in tool at all.
+
+        ``--tools`` limits the built-in tools to the named ones, and
+        ``--strict-mcp-config`` plus ``--setting-sources ""`` keep the
+        operator's MCP servers, settings, hooks and permission rules out of the
+        debater. A block list alone let a debater read files outside its
+        scratch folder with Grep (measured, plan fact R10).
+        """
+        args = [
+            "--tools",
+            "WebSearch" if self.supports_web_research() else "",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+        ]
+        if self.allowed_tools:
+            args.extend(["--allowedTools", ",".join(self.allowed_tools)])
+        if self.disallowed_tools:
+            args.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+        return args
+
     def supports_web_research(self) -> bool:
         """Return whether WebSearch is enabled by this instance's tool policy."""
         if "WebSearch" in self.disallowed_tools:
@@ -507,11 +528,7 @@ class ClaudeCodeProvider(AgentProvider):
             if self.model:
                 cmd.extend(["--model", self.model])
 
-            if self.allowed_tools:
-                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
-
-            if self.disallowed_tools:
-                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+            cmd.extend(self._tool_policy_args())
 
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])

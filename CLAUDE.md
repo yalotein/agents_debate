@@ -32,15 +32,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
    - Do NOT add UI or config surfaces for LLM API providers/api keys. Auxiliary nodes (Moderator/Judge) tolerate a missing key and degrade gracefully — keep it that way.
    - Claude Code CLI is the default; Codex CLI is also selectable through `create_provider("codex", ...)` and runs with Codex's read-only sandbox.
    - Debate text is untrusted input. Keep each CLI invocation in an isolated scratch working directory; retain the Codex read-only sandbox.
+   - Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""` when web search is off), `--strict-mcp-config` and `--setting-sources ""`, so no shell, file, MCP or operator-settings tool exists for them; the deny list is a second lock. Web search is on by default and `--no-web-search` turns it off. `tests/test_claude_code_provider.py` pins the command line; `tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must print REFUSED.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
+   The local gate runs `scripts/scan_secrets.py --self-test`, `--candidate` and `--history`; `--history` fails until I-001 is closed.
 4. **Translation** - All documentation should be in English.
 
 ## Common commands
 
 ```bash
 # Activate conda environment
-conda activate agents_debate
+conda activate agents-debate
 
 # Run a quick debate
 python examples/quick_start.py
@@ -67,7 +69,9 @@ installed and available before the debate starts.
 An *optional* flow-control LLM decides early termination and writes the final
 summary. Without it the moderator uses a measured convergence heuristic and the
 judge emits a template. Configure one with `MODERATOR_LLM_PROVIDER` plus its
-key: OpenRouter, Anthropic, OpenAI or MiniMax.
+key: OpenRouter, Anthropic, OpenAI or MiniMax. Sourcing the agents_memory
+settings loader (`scripts/secrets.sh`) turns this judge model on, even with a
+blank `MODERATOR_LLM_PROVIDER`.
 
 Access control, when the Feishu webhook server is exposed: set
 `DEBATE_CONTROL_TOKEN` (the `/api/*` routes return 503 until you do) and

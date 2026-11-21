@@ -18,6 +18,7 @@ PROBE_ROOT = ROOT / "tests" / "acceptance" / "scripts"
         ("d08_codex_http_failure_probe.py", "--confirm-local"),
         ("d08_codex_local_http_status_probe.py", "--confirm-local"),
         ("p05_codex_prompt_boundary_probe.py", "--confirm-live"),
+        ("claude_debater_read_canary.py", "--confirm-live"),
         ("run_live_e03.py", "--confirm-live"),
         ("w06_codex_apptest_probe.py", "--confirm-live"),
         ("w15_codex_concurrent_browser_probe.py", "--confirm-live"),

@@ -377,6 +377,9 @@ class TestSandboxDefaults:
         denied = ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS
         for tool in (
             "Bash",
+            "Grep",
+            "Glob",
+            "NotebookEdit",
             "Write",
             "Edit",
             "Task",
@@ -386,8 +389,26 @@ class TestSandboxDefaults:
         ):
             assert tool in denied, f"{tool} must be denied by default"
 
-    @pytest.mark.parametrize("allowed_tools, expected", [(None, True), ([], False)])
-    def test_websearch_defaults_on_and_can_be_disabled(self, fake_claude, allowed_tools, expected):
+    @pytest.mark.parametrize(
+        "kwargs, tools, allowed, extra_denied",
+        [
+            # D5: web search is on by default, inside the allow list.
+            ({}, "WebSearch", ["--allowedTools", "WebSearch"], ""),
+            ({"web_search": False}, "", [], ",WebSearch"),
+            ({"allowed_tools": []}, "", [], ",WebSearch"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "method_name, output_args",
+        [
+            ("call_agent", ["--output-format", "json"]),
+            ("call_agent_streaming", ["--output-format", "stream-json", "--verbose"]),
+        ],
+    )
+    def test_command_line_is_the_allow_list_sandbox(
+        self, fake_claude, kwargs, tools, allowed, extra_denied, method_name, output_args
+    ):
+        """Pin the exact argv (R10): a block list alone let a debater read files."""
         script = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ['FAKE_MARKER'], 'w') as marker:
@@ -395,24 +416,30 @@ with open(os.environ['FAKE_MARKER'], 'w') as marker:
 print(json.dumps({'type': 'result', 'result': 'ok'}))
 """
         cli, marker = fake_claude(script)
-        provider = ClaudeCodeProvider(claude_path=str(cli), allowed_tools=allowed_tools)
-        assert provider.supports_web_research() is expected
+        provider = ClaudeCodeProvider(claude_path=str(cli), **kwargs)
+        assert provider.supports_web_research() is (tools == "WebSearch")
 
         try:
-            result = provider.call_agent("Research a harmless public topic.")
+            result = getattr(provider, method_name)("Research a harmless public topic.")
             args = json.loads(marker.read_text())
-            denied = set(args[args.index("--disallowedTools") + 1].split(","))
         finally:
             provider.cleanup()
 
         assert result.success is True
-        assert ("--allowedTools" in args) is expected
-        if expected:
-            assert args[args.index("--allowedTools") + 1] == "WebSearch"
-            assert "WebSearch" not in denied
-        else:
-            assert "WebSearch" in denied
-        assert {"Bash", "Read", "Write", "Edit", "WebFetch", "Task", "Skill"} <= denied
+        assert args == [
+            "-p",
+            *output_args,
+            "--permission-mode",
+            "auto",
+            "--tools",
+            tools,
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+            *allowed,
+            "--disallowedTools",
+            "Bash,Read,Grep,Glob,Write,Edit,NotebookEdit,Task,WebFetch,Skill" + extra_denied,
+        ]
 
 
 class TestCommandArgumentBoundary:

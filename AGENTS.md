@@ -31,9 +31,14 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
    `DebateOrchestrator()` defaults to Claude Code CLI; Claude Code and Codex
    CLI are selectable. Codex runs in the read-only sandbox. Debaters use a
    scratch working directory because debate text is untrusted input.
+   Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""`
+   when web search is off), `--strict-mcp-config` and `--setting-sources ""`;
+   the deny list is a second lock. Web search is on by default and
+   `--no-web-search` turns it off. A test pins the command line.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
-   `python3 scripts/scan_secrets.py` runs the same check the local gate (`scripts/gate_local.sh`) does.
+   The local gate (`scripts/gate_local.sh`) runs `python3 scripts/scan_secrets.py --self-test`,
+   `--candidate` and `--history`; `--history` is expected to fail until I-001 is closed.
 4. **Translation** - All documentation should be in English.
 
 ## Commands
