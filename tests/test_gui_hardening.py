@@ -1216,6 +1216,16 @@ class TestFinishedOnStop:
         assert secret not in error
         assert error == "Debate run failed; exception details omitted"
 
+    def test_real_crash_archives_the_partial_transcript(self, gui, tmp_path):
+        """RC-02 / DTR-01: a GUI crash used to leave no archive at all."""
+        orch = FakeOrchestrator(FakeCheckpointGraph(make_state("kept")), stop_requested=False)
+        runtime = {"archive_output_dir": str(tmp_path)}
+        status, result, _ = gui.finalize_worker_after_exception(orch, {}, "boom", runtime)
+        assert (status, result) == ("error", None)
+        archive = Path(runtime["archive_path"])
+        assert archive.parent == tmp_path and archive.stem.endswith("_aborted")
+        assert json.loads(archive.read_text())["metadata"]["topic"] == "kept"
+
     def test_missing_message_gateway_stays_error(self, gui):
         secret = "PRIVATE_WORKER_EXCEPTION_CANARY"
         status, result, error = gui.finalize_worker_after_exception(SimpleNamespace(), {}, secret)

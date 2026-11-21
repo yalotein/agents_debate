@@ -18,7 +18,12 @@ from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.agents.base import BaseAgent
 from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.agents.provider_agent import create_provider_agent
-from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.core.config import (
+    MAX_INTERVENTIONS_PER_DEBATE,
+    AgentConfig,
+    DebateConfig,
+    TerminationConfig,
+)
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway
 from agents_debate.core.state import (
     DebateState,
@@ -57,8 +62,11 @@ def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
 
     One round costs a moderator hop plus one hop per agent; @mention detours
     and the judge add a few more. Doubling plus a constant keeps headroom.
+    Human interruptions get their own budget: each costs about two steps
+    (four kept), and the gateway refuses any past MAX_INTERVENTIONS_PER_DEBATE.
     """
-    return 2 * max(1, agent_count) * max(1, max_rounds) + 10
+    speeches = 2 * max(1, agent_count) * max(1, max_rounds) + 10
+    return speeches + 4 * MAX_INTERVENTIONS_PER_DEBATE
 
 
 #: Live orchestrators, weakly held. The signal/atexit reaper stops their

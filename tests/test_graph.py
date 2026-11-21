@@ -17,7 +17,7 @@ from collections import Counter
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import reset_message_gateway
+from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
 from agents_debate.core.state import DebateStage
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
@@ -227,6 +227,40 @@ class TestRecursionLimit:
     def test_limit_scales_with_agents_and_rounds(self):
         assert graph_recursion_limit(3, 5) > 25
         assert graph_recursion_limit(6, 20) > graph_recursion_limit(3, 5)
+
+    def test_ten_interruptions_still_reach_the_judge(self):
+        """RC-02: the fourth interruption used to exhaust the step budget."""
+        reset_message_gateway()
+        gateway = get_message_gateway()
+        sent = []
+        original = gateway.set_current_speaker
+
+        def speaker_then_interrupt(name):
+            original(name)
+            if len(sent) < 10:  # pending when the next agent node starts
+                sent.append(gateway.request_interrupt(f"human note {len(sent)}", source="human"))
+
+        gateway.set_current_speaker = speaker_then_interrupt
+        names = ["A0", "A1", "A2"]
+        config = DebateConfig(
+            topic="t",
+            agents=[AgentConfig(name=n, role="participant") for n in names],
+            termination=TerminationConfig(max_rounds=5, enable_early_termination=False),
+        )
+        orchestrator = DebateOrchestrator(use_provider_agent=True, post_speech_delay=0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            orchestrator.setup(
+                config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}
+            )
+            result = orchestrator.run_debate()
+        reset_message_gateway()
+
+        assert sent == [True] * 10
+        assert result["success"], result.get("error")
+        assert len(speeches(result, names)) == 15
+        messages = result["state"]["messages"]
+        assert len([m for m in messages if m["agent_name"] == "Human"]) == 10
+        assert any(m["agent_name"] == "Judge" for m in messages)
 
     def test_long_debate_completes_without_recursion_error(self):
         result, names = run_debate(6, 20)

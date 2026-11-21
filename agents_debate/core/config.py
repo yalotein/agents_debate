@@ -16,6 +16,9 @@ MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
 MAX_ROLE_CHARS = 3_000
 MAX_INTERRUPT_CHARS = 2_000
+# Each accepted human interruption costs graph steps; past the cap the
+# gateway refuses more so the step budget can never run out (RC-02).
+MAX_INTERVENTIONS_PER_DEBATE = 50
 
 
 class AIProvider(str, Enum):

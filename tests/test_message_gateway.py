@@ -171,6 +171,21 @@ class TestInterrupt:
         assert gateway.request_interrupt(secret_marker) is True
         assert secret_marker not in capsys.readouterr().out
 
+    def test_interventions_past_the_cap_are_refused(self, gateway):
+        from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE
+
+        for index in range(MAX_INTERVENTIONS_PER_DEBATE):
+            submit = gateway.request_interrupt if index % 2 else gateway.request_human_intervention
+            assert submit(f"note {index}") is True
+        gateway.check_and_clear_interrupt()
+        assert gateway.request_interrupt("one too many") is False
+        assert gateway.request_human_intervention("one too many") is False
+        assert gateway.resume_with_message("one too many") is False
+        assert gateway.check_interrupt() is None
+        assert gateway.resume_with_message("") is True  # a bare resume still works
+        gateway.reset()
+        assert gateway.request_interrupt("new debate") is True
+
     def test_pending_messages_are_queued_per_agent(self, gateway):
         gateway.queue_message_for_agent("Alice", {"content": "your turn"})
         assert gateway.has_pending_messages("Alice") is True

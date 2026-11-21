@@ -23,7 +23,7 @@
 ## 🤔 What is agents_debate?
 
 **agents_debate** is an out-of-the-box **multi-agent debate platform**.
-Give it a topic: multiple AI agents take stances, can use available research tools, rebut each other in structured rounds, and produce a conclusion with a round-vocabulary-overlap indicator — while you can interrupt at any time. Vocabulary overlap is not a measure of agreement.
+Give it a topic: multiple AI agents take stances, can use available research tools, rebut each other in structured rounds, and produce a conclusion with a round-vocabulary-overlap indicator — while you can interrupt at any time (up to 50 interruptions per debate; later ones are refused). Vocabulary overlap is not a measure of agreement.
 
 The one-line version:
 

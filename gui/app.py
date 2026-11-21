@@ -622,8 +622,10 @@ def restore_completed_runtime_session(session_state, runtime: Dict[str, Any]) ->
     return True
 
 
-def persist_runtime_archive(runtime: Dict[str, Any], final_state: Dict[str, Any], gateway=None):
-    """Persist a finished run once, including when a refreshed session restores it."""
+def persist_runtime_archive(
+    runtime: Dict[str, Any], final_state: Dict[str, Any], gateway=None, aborted: bool = False
+):
+    """Persist a finished or crashed run once, including when a refreshed session restores it."""
     lock = get_runtime_store()["lock"]
     with lock:
         if runtime.get("archive_save_attempted"):
@@ -632,7 +634,11 @@ def persist_runtime_archive(runtime: Dict[str, Any], final_state: Dict[str, Any]
         try:
             from agents_debate.utils.export import DebateExporter, debate_state_is_aborted
 
-            aborted = debate_state_is_aborted(final_state) or bool(gateway and gateway.check_stop())
+            aborted = (
+                aborted
+                or debate_state_is_aborted(final_state)
+                or bool(gateway and gateway.check_stop())
+            )
             runtime["archive_path"] = DebateExporter.export_to_json(
                 final_state,
                 aborted=aborted,
@@ -930,7 +936,7 @@ def memory_recall_info(orchestrator) -> Dict[str, Any]:
     }
 
 
-def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
+def finalize_worker_after_exception(orchestrator, thread_cfg, error: str, runtime=None):
     """Map a worker-thread exception onto the runner's terminal state.
 
     The stop button kills the in-flight CLI subprocess, and the graph can
@@ -942,7 +948,8 @@ def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
 
     Returns (status, result, error): status "finished" or "error"; result is
     the debate_result dict for finished, else None; error is None for
-    finished, else a fixed sanitized failure message.
+    finished, else a fixed sanitized failure message. A real crash still
+    archives the checkpoint's partial transcript as aborted into *runtime*.
     """
     gateway = getattr(orchestrator, "message_gateway", None)
     stop_requested = False
@@ -953,6 +960,13 @@ def finalize_worker_after_exception(orchestrator, thread_cfg, error: str):
             stop_requested = False
 
     if not stop_requested:
+        if runtime is not None:
+            try:
+                partial = getattr(orchestrator.graph.get_state(thread_cfg), "values", None) or {}
+            except Exception:
+                partial = {}
+            if partial.get("messages"):
+                persist_runtime_archive(runtime, partial, gateway, aborted=True)
         return "error", None, "Debate run failed; exception details omitted"
 
     final_state: Dict[str, Any] = {}
@@ -1005,7 +1019,7 @@ def run_debate_thread(config: DebateConfig):
     runtime_registry = get_runtime_store()
     with runtime_registry["lock"]:
         prune_completed_runtimes(runtime_registry["runs"])
-        runtime_registry["runs"][runtime_key] = {
+        runtime = runtime_registry["runs"][runtime_key] = {
             "orchestrator": orchestrator,
             "runner": runner,
             "thread_cfg": thread_cfg,
@@ -1046,7 +1060,9 @@ def run_debate_thread(config: DebateConfig):
             }
             runner.status = "finished"
         except Exception as e:
-            status, result, err = finalize_worker_after_exception(orchestrator, thread_cfg, str(e))
+            status, result, err = finalize_worker_after_exception(
+                orchestrator, thread_cfg, str(e), runtime
+            )
             runner.status = status
             if result is not None:
                 runner.result = result

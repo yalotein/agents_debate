@@ -7,7 +7,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 
-from agents_debate.core.config import MAX_INTERRUPT_CHARS
+from agents_debate.core.config import MAX_INTERRUPT_CHARS, MAX_INTERVENTIONS_PER_DEBATE
 
 
 class MessageGateway:
@@ -28,6 +28,7 @@ class MessageGateway:
         self.interrupt_target = None  # Track target agent for @mention interrupt
         self.current_speaker = None  # Track current speaker for @trigger
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
+        self.interventions_accepted = 0  # capped so the graph step budget holds
         # Pause is a threading.Event: set = running, cleared = paused.
         # Debate nodes block on it between speeches; stop also releases it.
         self.pause_event = threading.Event()
@@ -57,7 +58,7 @@ class MessageGateway:
         with self._lock:
             # A terminal stop belongs to the current debate. Do not let late
             # control/message events masquerade as work for that stopped run.
-            if self.stop_requested:
+            if self.stop_requested or not self._take_intervention_slot():
                 return False
             self.interrupt_requested = True
             self.interrupt_message = message
@@ -91,7 +92,7 @@ class MessageGateway:
             return False
 
         with self._lock:
-            if self.stop_requested:
+            if self.stop_requested or not self._take_intervention_slot():
                 return False
 
             if target_agent is not None:
@@ -116,6 +117,13 @@ class MessageGateway:
                 "interrupt", {"message": message, "source": source, "target_agent": target_agent}
             )
             return True
+
+    def _take_intervention_slot(self) -> bool:
+        """Count one accepted intervention; False once the cap is used up (caller holds lock)."""
+        if self.interventions_accepted >= MAX_INTERVENTIONS_PER_DEBATE:
+            return False
+        self.interventions_accepted += 1
+        return True
 
     def set_current_speaker(self, speaker_name: str):
         """Set current speaker (for @trigger detection)
@@ -267,7 +275,7 @@ class MessageGateway:
             return False
 
         with self._lock:
-            if self.stop_requested:
+            if self.stop_requested or (message and not self._take_intervention_slot()):
                 return False
             if message:
                 self.interrupt_requested = True
@@ -406,6 +414,7 @@ class MessageGateway:
             self.stop_requested = False
             self.current_speaker = None
             self.pending_messages.clear()
+            self.interventions_accepted = 0
             self.pause_event.set()  # New debate starts unpaused
 
     def get_status(self) -> Dict[str, Any]:
