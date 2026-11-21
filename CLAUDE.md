@@ -63,7 +63,9 @@ mypy agents_debate/
 
 **CLI-backed debaters need no model API key.** They use the selected
 Claude Code or Codex CLI; provider preflight checks that selected CLI is
-installed and available before the debate starts.
+installed and, for Claude, that one sandboxed `claude -p` call can log in
+(once per process). The CLI's own login variables reach its child (ruling F18);
+see docs/installation.md.
 
 The judge is a seat on the debate's own CLI with web search off. It writes a
 verdict with a JSON footer; without a readable verdict the result says "no

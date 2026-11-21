@@ -5,7 +5,7 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 ## Requirements
 
 - **Python 3.13** — the package metadata and CI target this floor.
-- **Claude Code CLI** (`claude`) or **Codex CLI** (`codex`) — install and log in to the CLI you plan to use for debater turns. No separate LLM API key is required for CLI debaters. Codex is off unless `AD_ENABLE_CODEX=1` is set (see the README). [Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
+- **Claude Code CLI** (`claude`) or **Codex CLI** (`codex`) — install and log in to the CLI you plan to use for debater turns. No separate LLM API key is required for CLI debaters. A debater runs with `--setting-sources ""`, so a login kept only in `~/.claude/settings.json` does not reach it: export the CLI's login variables (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`) in the shell that starts agents_debate, or set `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Readiness runs one sandboxed `claude -p` call (once per process) and says not ready when it cannot log in. Codex is off unless `AD_ENABLE_CODEX=1` is set (see the README). [Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
 - Optional:
   - **Feishu (Lark) apps** — for running debates in Feishu groups
   - **agents_memory** — for persistent shared memory across debates

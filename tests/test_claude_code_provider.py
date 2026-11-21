@@ -1,4 +1,6 @@
-"""Claude Code provider: output parsing, sandbox flags, readiness, retry and interrupt.
+"""Claude Code provider: output parsing, sandbox flags, retry and interrupt.
+
+Readiness lives in tests/test_claude_readiness.py.
 
 Child-process handling (timeout, stop, exit status, output cap, encoding,
 environment) is proven for every CLI provider in tests/test_cli_process.py.
@@ -252,73 +254,6 @@ print(json.dumps({'type': 'result', 'result': 'ok'}))
 
         assert scratch_path is not None
         assert not Path(scratch_path).exists()
-
-
-class TestReadiness:
-    def test_reports_existing_non_executable_cli_actionably(self, tmp_path, monkeypatch):
-        cli = tmp_path / "claude"
-        cli.write_text("#!/bin/sh\necho 2.1.296\n")
-        cli.chmod(0o600)
-        monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: pytest.fail("must not run"))
-
-        ready, reason = ClaudeCodeProvider(claude_path=str(cli)).readiness()
-
-        assert ready is False
-        assert "not executable" in reason.lower()
-
-    def test_reports_failed_version_probe_as_updateable_cli_failure(self, tmp_path):
-        cli = tmp_path / "claude"
-        cli.write_text("#!/bin/sh\necho unsupported-cli >&2\nexit 2\n")
-        cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
-
-        ready, reason = ClaudeCodeProvider(claude_path=str(cli)).readiness()
-
-        assert ready is False
-        assert "version check failed" in reason.lower()
-        assert "update" in reason.lower()
-
-    def test_requires_logged_in_auth_status(self, monkeypatch):
-        monkeypatch.setattr("shutil.which", lambda _: "/fake/claude")
-        responses = iter(
-            [
-                subprocess.CompletedProcess([], 0, stdout="2.1.296\n", stderr=""),
-                subprocess.CompletedProcess(
-                    [], 0, stdout=json.dumps({"loggedIn": False}), stderr="private detail"
-                ),
-            ]
-        )
-        monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: next(responses))
-
-        ready, reason = ClaudeCodeProvider().readiness()
-
-        assert ready is False
-        assert "not logged in" in reason
-        assert "private detail" not in reason
-
-    def test_accepts_installed_and_logged_in_cli(self, monkeypatch):
-        monkeypatch.setattr("shutil.which", lambda _: "/fake/claude")
-        responses = iter(
-            [
-                subprocess.CompletedProcess([], 0, stdout="2.1.296\n", stderr=""),
-                subprocess.CompletedProcess(
-                    [], 0, stdout=json.dumps({"loggedIn": True}), stderr=""
-                ),
-            ]
-        )
-        monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: next(responses))
-
-        provider = ClaudeCodeProvider()
-        assert provider.readiness() == (True, "ready")
-        # is_available delegates to the same full preflight.
-        responses = iter(
-            [
-                subprocess.CompletedProcess([], 0, stdout="2.1.296\n", stderr=""),
-                subprocess.CompletedProcess(
-                    [], 0, stdout=json.dumps({"loggedIn": True}), stderr=""
-                ),
-            ]
-        )
-        assert provider.is_available() is True
 
 
 def test_timeout_retry_discards_first_attempt_and_submits_one_speech(fake_claude, monkeypatch):

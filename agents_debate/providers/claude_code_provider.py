@@ -13,10 +13,15 @@ from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
-from agents_debate.providers.process import CliProcess, child_environment
+from agents_debate.providers.process import READY_KINDS, CliProcess, child_environment
 
 _MAX_CLAUDE_TIMEOUT_RETRIES = 1
 _CLAUDE_RETRY_BACKOFF_SECONDS = 0.25
+_PROBE_TIMEOUT_SECONDS = 60
+_LOGIN_HELP = (
+    "export the Claude CLI's login variables in the shell that starts agents_debate, "
+    "or set CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`"
+)
 
 
 def _claude_retry_backoff(attempt: int) -> None:
@@ -117,11 +122,15 @@ class ClaudeCodeProvider(AgentProvider):
         return "Claude Code"
 
     def readiness(self) -> "tuple[bool, str]":
-        """Check binary, version command, and authenticated CLI state.
+        """Check the binary, then prove one sandboxed call can log in.
 
-        Output from ``claude auth status`` is deliberately never included in
-        the returned reason because it can contain machine/account metadata.
+        ``claude auth status`` reads the operator's settings, which a debater
+        (``--setting-sources ""``) cannot, so the probe is a tiny ``claude -p``
+        call with the speech flags. Its output is never put in the reason
+        because it can contain account metadata.
         """
+        if "claude" in READY_KINDS:
+            return True, "ready"
         resolved = shutil.which(self.claude_path)
         if resolved is None:
             candidate = os.path.expanduser(self.claude_path)
@@ -139,26 +148,50 @@ class ClaudeCodeProvider(AgentProvider):
             if version.returncode != 0:
                 return False, "Claude Code CLI version check failed; update or reinstall it"
 
-            auth = subprocess.run(
-                [resolved, "auth", "status"],
+            probe = subprocess.run(
+                [
+                    resolved,
+                    "-p",
+                    "--output-format",
+                    "json",
+                    "--permission-mode",
+                    self.permission_mode,
+                    "--model",
+                    self.model or "haiku",
+                    "--tools",
+                    "",
+                    "--strict-mcp-config",
+                    "--setting-sources",
+                    "",
+                ],
+                input="ok",
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=_PROBE_TIMEOUT_SECONDS,
+                cwd=self._work_dir(None),
                 env=child_environment("claude"),
             )
-            if auth.returncode != 0:
-                return False, "Claude Code CLI is not logged in"
-            try:
-                status = json.loads(auth.stdout)
-            except json.JSONDecodeError:
-                return False, "Claude Code CLI returned an unreadable authentication status"
-            if status.get("loggedIn") is not True:
-                return False, "Claude Code CLI is not logged in"
-            return True, "ready"
         except FileNotFoundError:
             return False, "Claude Code CLI disappeared during preflight"
         except subprocess.TimeoutExpired:
             return False, "Claude Code CLI preflight timed out"
+        try:
+            envelope = json.loads(probe.stdout)
+        except json.JSONDecodeError:
+            envelope = None
+        text = str(envelope.get("result", "")).lower() if isinstance(envelope, dict) else ""
+        failed = (
+            not isinstance(envelope, dict)
+            or envelope.get("type") != "result"
+            or bool(envelope.get("is_error"))
+        )
+        login_words = ("login", "auth", "api key", "token")
+        if "not logged in" in text or (failed and any(word in text for word in login_words)):
+            return False, f"Claude Code CLI is not logged in when sandboxed; {_LOGIN_HELP}"
+        if failed:
+            return False, f"Claude Code CLI test call failed; check the network, or {_LOGIN_HELP}"
+        READY_KINDS.add("claude")
+        return True, "ready"
 
     def is_available(self) -> bool:
         """Return whether the CLI is installed, responsive, and logged in."""

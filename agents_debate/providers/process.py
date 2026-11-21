@@ -60,6 +60,11 @@ CHILD_ENV = {
 }
 
 
+#: Kinds whose readiness probe passed in this process; a debate probes once per kind.
+#: A failure is not cached, so a fixed login is seen without a restart.
+READY_KINDS: set[str] = set()
+
+
 def child_environment(kind: str) -> dict[str, str]:
     """The environment a ``kind`` CLI child gets: the allow list, nothing else."""
     allowed = CHILD_ENV[kind]

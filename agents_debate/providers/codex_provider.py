@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
-from agents_debate.providers.process import CliProcess, child_environment
+from agents_debate.providers.process import READY_KINDS, CliProcess, child_environment
 
 _CODEX_DISABLED = (
     "Codex debaters are off: its read-only sandbox can still read the disk. "
@@ -73,6 +73,8 @@ class CodexProvider(AgentProvider):
         """Check CLI installation and local login without returning account data."""
         if not codex_enabled():
             return False, _CODEX_DISABLED
+        if "codex" in READY_KINDS:
+            return True, "ready"
         resolved = shutil.which(self.codex_path)
         if resolved is None:
             candidate = os.path.expanduser(self.codex_path)
@@ -98,6 +100,7 @@ class CodexProvider(AgentProvider):
             )
             if auth.returncode != 0:
                 return False, "Codex CLI is not logged in"
+            READY_KINDS.add("codex")
             return True, "ready"
         except FileNotFoundError:
             return False, "Codex CLI disappeared during preflight"
