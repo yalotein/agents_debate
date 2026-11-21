@@ -4,7 +4,8 @@ Repository scripts: the local gate, its pre-push hook and the scanners it runs.
 
 | Path | What it is |
 | --- | --- |
-| [gate_local.sh](gate_local.sh) | The local gate, tier 1 (no services): tests, ruff, black, mypy, the three secret-scan modes, dependency and container audit, wheel build. Prints `SKIPPED: <step>` for a missing tool; a skip is not a pass |
+| [gate_local.sh](gate_local.sh) | The local gate. Tier 1 (default, no services): tests, ruff, black, mypy, the three secret-scan modes, dependency and container audit, wheel build. `--tier 2` adds step `tier2` from [gate_tier2.sh](gate_tier2.sh): a throwaway Postgres container and the agents_memory platform on loopback, then the tests marked `tier2`. Prints `SKIPPED: <step or key name>` for a missing tool, runtime or checkout; a skip is not a pass |
+| [gen_secrets.sh](gen_secrets.sh), [secrets.sh](secrets.sh) | Make and load the host's `secrets.env` from [`config/secrets.env.example`](../config/secrets.env.example); see [docs/usage/secrets.md](../docs/usage/secrets.md) |
 | [hooks/pre-push](hooks/pre-push) | Runs the gate before each push. Install: `git config core.hooksPath scripts/hooks` |
 | [scan_secrets.py](scan_secrets.py) | Fails on credential-shaped strings in tracked files, candidate paths (`--candidate`), Git history (`--history`, minus the reviewed rows in [`config/secrets-history-allow.txt`](../config/secrets-history-allow.txt)) or release archives (`--artifacts`) |
 | [scan_container.sh](scan_container.sh) | Builds the GUI image and fails on any HIGH or CRITICAL OS CVE (pinned Trivy in Docker, honours `.trivyignore.yaml`) |

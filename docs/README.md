@@ -10,6 +10,7 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Architecture](architecture.md) | Components, debate lifecycle, HITL and memory design |
 | [API Reference](api.md) | Python API, configuration models, CLI, Feishu integration |
 | [Deployment](DEPLOYMENT.md) | Local source path, package boundary, Docker limitation, and remote security contract |
+| [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
 
 ## Feature guides
 

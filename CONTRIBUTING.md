@@ -31,8 +31,13 @@ mypy, the three secret-scan modes, the dependency and container audits and the
 wheel build, and ends with a summary:
 
 ```bash
-bash scripts/gate_local.sh
+bash scripts/gate_local.sh            # tier 1, no services
+bash scripts/gate_local.sh --tier 2   # plus a throwaway Postgres and the agents_memory platform
 ```
+
+Tier 2 needs a container runtime (Apple Container or `C=docker`) and an
+agents_memory checkout with its own `.venv` at `AD_GATE_AM_ROOT` (default
+`../agents_memory`); see [docs/usage/secrets.md](docs/usage/secrets.md#gate-tier-2).
 
 Install the pre-push hook once per clone so every push runs it:
 

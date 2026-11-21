@@ -50,7 +50,7 @@ Do not publish raw CLI authentication/status output in an issue or test report; 
 cp .env.example .env
 ```
 
-A core debate does not require `.env`. Only add the integrations you use. `.env` is git-ignored and must never be committed. The authoritative variable names and security notes are in [`.env.example`](../.env.example); deployment guides do not duplicate that list.
+A core debate does not require `.env`. Only add the integrations you use. `.env` is git-ignored and must never be committed. The authoritative variable names and security notes are in [`.env.example`](../.env.example); deployment guides do not duplicate that list. Database passwords and per-host settings of the tenant store live in `secrets.env` instead; see [secrets](usage/secrets.md).
 
 ### Start the GUI
 

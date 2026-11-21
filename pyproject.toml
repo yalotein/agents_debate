@@ -100,3 +100,6 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+markers = [
+    "tier2: needs a real Postgres and agents_memory platform (scripts/gate_local.sh --tier 2)",
+]

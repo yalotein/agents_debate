@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,3 +42,29 @@ def test_pre_push_hook_runs_the_gate():
     assert "git config core.hooksPath scripts/hooks" in (ROOT / "CONTRIBUTING.md").read_text(
         encoding="utf-8"
     )
+
+
+def _tier2_setup(env: dict) -> str:
+    # Both cases stop before the gate makes a scratch dir or starts anything.
+    script = "repo_root=$PWD logdir=/nonexistent PY=python; . scripts/gate_tier2.sh; "
+    script += 'tier2_setup; echo "$?|$t2_key"'
+    result = subprocess.run(
+        ["bash", "-c", script], cwd=ROOT, env={**os.environ, **env}, capture_output=True, text=True
+    )
+    return result.stdout.strip()
+
+
+def test_tier2_without_an_am_checkout_or_a_runtime_names_the_missing_key(tmp_path):
+    assert _tier2_setup({"AD_GATE_AM_ROOT": str(tmp_path)}) == "1|AD_GATE_AM_ROOT"
+
+    (tmp_path / "extensions" / "platform").mkdir(parents=True)
+    (tmp_path / "extensions" / "platform" / "app.py").write_text("", encoding="utf-8")
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    env = {"AD_GATE_AM_ROOT": str(tmp_path), "C": str(tmp_path / "no-runtime")}
+    assert _tier2_setup(env) == "1|AGENTS_MEMORY_TEST_QA_DSN"
+
+
+def test_gate_refuses_an_unknown_tier():
+    result = subprocess.run(["bash", str(GATE), "--tier", "3"], capture_output=True, text=True)
+    assert result.returncode == 2 and "--tier 1|2" in result.stderr

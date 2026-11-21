@@ -53,7 +53,7 @@ Debaters and the judge need the selected local CLI (Claude Code or Codex), logge
 
 ## Runtime environment variables
 
-`.env.example` is the complete template; copy it to `.env` for source-based runs. Only the five uncommented safe defaults are loaded by default. Uncomment optional credentials only for integrations you intend to use.
+`.env.example` is the template of the current modes; copy it to `.env` for source-based runs. The tenant store and the services that arrive from Wave 4 on read `secrets.env` instead, made from `config/secrets.env.example`; see [docs/usage/secrets.md](docs/usage/secrets.md). Only the five uncommented safe defaults are loaded by default. Uncomment optional credentials only for integrations you intend to use.
 
 | Variables | Purpose and scope |
 | --- | --- |

@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# The local gate, tier 1 (no services). This repo has no CI (owner ruling F12):
-# this script is the gate and runs what .github/workflows/ci.yml ran. Every step
-# runs even after an earlier one fails, logs to its own file, and the run ends
-# with a summary block. A step whose tool is missing prints "SKIPPED: <step>";
-# a skipped step is not a pass, so the result is then INCOMPLETE, not PASS.
+# The local gate. This repo has no CI (owner ruling F12): this script is the gate
+# and runs what .github/workflows/ci.yml ran. Every step runs even after an
+# earlier one fails, logs to its own file, and the run ends with a summary
+# block. A step whose tool is missing prints "SKIPPED: <step>"; a skipped step
+# is not a pass, so the result is then INCOMPLETE, not PASS.
 #
-# Usage: bash scripts/gate_local.sh
+# Usage: bash scripts/gate_local.sh [--tier 1|2]
+#   --tier 1  (default) no services.
+#   --tier 2  tier 1, then step tier2: a throwaway Postgres container, agents_memory
+#             provisioned, migrated and served on loopback from its own checkout and
+#             venv, AD provision and migrate once agents_debate/migrations exists,
+#             then the tests marked tier2. Everything is removed on exit. A missing
+#             runtime or checkout prints "SKIPPED: <key name>"; not a pass.
 # Env:   PY (default: .venv/bin/python, else python on PATH).
+#        Tier 2: AD_GATE_AM_ROOT (default ../agents_memory), AD_GATE_PG_PORT
+#        (default 55492), C (container runtime; default `container` on PATH, else
+#        Apple Container's install path).
 # Tools: pytest ruff black mypy (the dev extra), pip-audit and build
 #        (pip install pip-audit build), Docker for the container audit, and
 #        network access for the audit and the wheel install.
@@ -16,8 +25,19 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
 cd "$repo_root" || exit 1
 
+tier=1
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --tier) [ "${2:-}" = 1 ] || [ "${2:-}" = 2 ] || { echo "usage: $0 [--tier 1|2]" >&2; exit 2; }
+            tier=$2; shift ;;
+        *) echo "usage: $0 [--tier 1|2]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
 STEPS="tests ruff black mypy secrets-self-test secrets-tracked secrets-history"
 STEPS="$STEPS dependency-audit container-audit wheel"
+[ "$tier" = 2 ] && STEPS="$STEPS tier2"  # last: it exports the tier-2 settings
 ALLOW_FILE=config/secrets-history-allow.txt
 
 if [ -z "${PY:-}" ]; then
@@ -47,10 +67,13 @@ run() {
     fi
 }
 
+# skip STEP REASON [KEY]: the line names KEY (the missing key name) when given.
 skip() {
-    echo "SKIPPED: $1 ($2)"
-    set_res "$1" SKIPPED "$2"
+    echo "SKIPPED: ${3:-$1} ($2)"
+    set_res "$1" SKIPPED "${3:+$3: }$2"
 }
+
+. "$here/gate_tier2.sh"
 
 # Build both release archives, scan them, check the file boundary, then install
 # the wheel with the server extra in a fresh venv and import the entry modules.
@@ -114,13 +137,17 @@ for step in $STEPS; do
         wheel)
             if has_mod build; then run wheel wheel_check
             else skip wheel "build not installed"; fi ;;
+        tier2)
+            if tier2_setup; then run tier2 tier2_tests
+            elif [ -n "$t2_key" ]; then skip tier2 "$t2_detail" "$t2_key"
+            else set_res tier2 FAIL "$t2_detail"; fi ;;
     esac
 done
 
 result=PASS
 echo "== gate_local summary =="
 echo "commit: $commit dirty=$dirty"
-echo "tier: 1 (no services)"
+echo "tier: $tier"
 for step in $STEPS; do
     r_var="res_$(key "$step")"; d_var="det_$(key "$step")"
     case "${!r_var}" in

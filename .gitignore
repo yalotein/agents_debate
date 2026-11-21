@@ -150,6 +150,10 @@ activemq-data/
 # Environments
 .env
 .envrc
+# One secrets file per host (scripts/gen_secrets.sh); the example stays tracked.
+secrets.env
+secrets.*.env
+secrets.env.bak
 .venv
 env/
 venv/
