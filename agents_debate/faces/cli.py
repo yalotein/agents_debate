@@ -41,6 +41,8 @@ POSITIONAL = {
     "topic": "TOPIC", "debate_id": "ID", "name": "NAME", "user": "USER", "user_id": "USER",
     "invite_id": "INVITE", "key_id": "KEY",
 }  # fmt: skip
+GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
+OPERATOR = ("legacy", "provision", "migrate")  # parse their own words; main() runs them
 SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
 TIMEOUT = 60
 
@@ -171,6 +173,9 @@ def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
                               metavar="NAME:STANCE:KIND[:MODEL]")  # fmt: skip
         elif name == "config":
             leaf.add_argument("--config", metavar="FILE", help=help_)
+        elif name == "language":  # auto is sent as null: settled from the topic again
+            leaf.add_argument(flag, dest=name, choices=["en", "zh", "auto"],
+                              help=t("cli.flag.language_auto"))  # fmt: skip
         elif info.annotation is bool:
             leaf.add_argument(flag, dest=name, action="store_true", help=help_)
         else:
@@ -188,6 +193,8 @@ def request_fields(cap: Cap, ns: argparse.Namespace, parser: Parser) -> dict[str
     """The request body of one leaf: the values given, files read, shorthands folded in."""
     given = {name: getattr(ns, name, None) for name in cap.req.model_fields}
     data = {name: v for name, v in given.items() if v is not None and v is not False}  # 0 is sent
+    if data.get("language") == "auto":
+        data["language"] = None
     if isinstance(data.get("brief"), str) and data["brief"].startswith("@"):
         data["brief"] = _read(data["brief"][1:], parser)
     if "seats" in data:
@@ -233,6 +240,19 @@ def _seat(spec: str, parser: Parser) -> dict[str, str]:
     return dict(zip(("name", "stance", "kind", "model"), parts))
 
 
+def _clean(value: Any) -> Any:
+    """Other people's text, safe for a terminal: control and format characters become U+FFFD."""
+    if isinstance(value, str):
+        return "".join(
+            "\ufffd" if c != "\t" and unicodedata.category(c) in ("Cc", "Cf") else c for c in value
+        )
+    if isinstance(value, list):
+        return [_clean(item) for item in value]
+    if isinstance(value, dict):
+        return {_clean(key): _clean(item) for key, item in value.items()}
+    return value
+
+
 def _width(text: str) -> int:
     return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
@@ -271,6 +291,7 @@ def _plain(body: dict, t: Any) -> None:
 
 def _show(cap: Cap, body: Any, lang: str) -> None:
     """Human output in the reader language; speech and topic text are never translated."""
+    body = _clean(body)
 
     def t(key: str, **params: object) -> str:
         return tr(key, lang, **params)
@@ -313,6 +334,7 @@ def _fail(body: dict, status: int, as_json: bool, lang: str) -> int:
     if as_json:
         print(json.dumps(body, ensure_ascii=False))
     else:
+        error = _clean(error)
         print(error["message"], file=sys.stderr)
         for item in error.get("details", {}).get("fields", []):
             reason = tr(f"error.field.{item['reason']}", lang)
@@ -366,6 +388,8 @@ def client_for(ns: argparse.Namespace, lang: str) -> Client:
 
 
 def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int:
+    if ns.api_key_stdin and "password" in cap.req.model_fields:  # both would read stdin
+        parser.error(tr("cli.error.stdin_twice", lang))
     fields = request_fields(cap, ns, parser)
     if cap.destructive and not ns.yes:
         if not sys.stdin.isatty():
@@ -397,13 +421,18 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
 
 def main(argv: list[str] | None = None) -> NoReturn:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv[:1] == ["legacy"]:  # the old modes parse their own words (Waves 4 and 5 only)
-        sys.argv = ["agents-debate legacy", *argv[1:]]
-        import_module("agents_debate.cli").main()
-        sys.exit(0)
-    if argv[:1] in (["provision"], ["migrate"]):  # operator one-shots, before anything else
-        sys.exit(import_module(f"agents_debate.{argv[0]}").main(argv[1:]))
     lang = reader_lang(argv)
+    first = 0
+    while first < len(argv) and argv[first].startswith("-"):  # global flags may come first
+        first += 2 if argv[first] in GLOBAL_VALUES else 1
+    if argv[first : first + 1] and argv[first] in OPERATOR:
+        word, rest = argv[first], argv[first + 1 :]
+        os.environ["AGENTS_DEBATE_LANG"] = lang  # what --lang chose, for their own reader
+        if word == "legacy":  # the old modes parse their own words (Waves 4 and 5 only)
+            sys.argv = ["agents-debate legacy", *rest]
+            import_module("agents_debate.cli").main()
+            sys.exit(0)
+        sys.exit(import_module(f"agents_debate.{word}").main(rest))  # operator one-shots
     parser = build_parser(lang)
     ns = parser.parse_args(argv)
     try:

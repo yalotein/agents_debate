@@ -34,6 +34,8 @@ import sys
 import psycopg
 from psycopg import sql
 
+from .i18n import Localized, reader_lang, tr
+
 SCHEMA = "agents_debate"
 LOOKUP = "agents_memory.am_member_role(text,text)"
 PASSWORDS = {
@@ -46,7 +48,7 @@ LIMITS = {
     "ad_app": (20, "5s", "2s", "10s"),
     "ad_runner": (10, "10s", "2s", "15s"),
 }
-_PASSWORD_RE = re.compile(r"^[\x21-\x7e]{16,128}$")
+_PASSWORD_RE = re.compile(r"^[A-Za-z0-9._~-]{16,128}$")  # secrets.sh puts it in a URL as is
 _PLACEHOLDER_RE = re.compile(r"changeme|your-|<|example|placeholder", re.IGNORECASE)
 
 
@@ -64,19 +66,19 @@ def scram_sha256(password: str, *, salt: bytes | None = None, iterations: int = 
 
 
 def read_settings(env: dict[str, str]) -> tuple[str, dict[str, str]]:
-    """The owner DSN and the three passwords, or ValueError naming the first bad key."""
+    """The owner DSN and the three passwords, or ``Localized`` naming the first bad key."""
     owner_dsn = env.get("AM_PG_OWNER_DSN", "").strip()
     if not owner_dsn and sys.stdin.isatty():
         owner_dsn = getpass.getpass("AM_PG_OWNER_DSN: ").strip()
     if not owner_dsn:
-        raise ValueError("AM_PG_OWNER_DSN is not set")
+        raise Localized("cli.provision.no_owner")
     passwords = {}
     for role, name in PASSWORDS.items():
         value = env.get(name, "").strip()
         if not value or _PLACEHOLDER_RE.search(value):
-            raise ValueError(f"{name} is missing or a placeholder (run scripts/gen_secrets.sh)")
+            raise Localized("cli.provision.placeholder", name=name)
         if not _PASSWORD_RE.fullmatch(value):
-            raise ValueError(f"{name} must be 16 to 128 printable ASCII characters, no spaces")
+            raise Localized("cli.provision.bad_password", name=name)
         passwords[role] = value
     return re.sub(r"^(postgres(?:ql)?)\+\w+://", r"\1://", owner_dsn), passwords
 
@@ -88,10 +90,7 @@ def provision(owner_dsn: str, passwords: dict[str, str]) -> dict:
         database = conn.info.dbname
         found = conn.execute("SELECT to_regprocedure(%s) IS NOT NULL", (LOOKUP,)).fetchone()
         if found != (True,):
-            raise RuntimeError(
-                f"database {database} has no {LOOKUP}: point AM_PG_OWNER_DSN at the "
-                "agents_memory database and run agents_memory's migrate (0022) first"
-            )
+            raise Localized("cli.provision.no_lookup", database=database, lookup=LOOKUP)
         for role, password in passwords.items():
             ident, verifier = sql.Identifier(role), sql.Literal(scram_sha256(password))
             exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
@@ -122,7 +121,7 @@ def provision(owner_dsn: str, passwords: dict[str, str]) -> dict:
             "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = %s", (SCHEMA,)
         ).fetchone()
         if owner and owner[0] != "ad_migrate":
-            raise RuntimeError(f"schema {SCHEMA} is owned by {owner[0]}, not ad_migrate")
+            raise Localized("cli.provision.wrong_owner", schema=SCHEMA, owner=owner[0])
         conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA} AUTHORIZATION ad_migrate")
         # The two grants of ruling B13: the gate's owner may call the membership lookup.
         conn.execute("GRANT USAGE ON SCHEMA agents_memory TO ad_migrate")
@@ -131,19 +130,22 @@ def provision(owner_dsn: str, passwords: dict[str, str]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    lang = reader_lang([])  # AGENTS_DEBATE_LANG, which the CLI sets from --lang, then LANG
     if argv:
-        print(
-            "usage: agents-debate provision  (settings come from the environment)", file=sys.stderr
-        )
+        print(tr("cli.provision.usage", lang), file=sys.stderr)
         return 2
     try:
         owner_dsn, passwords = read_settings(dict(os.environ))
-        result = provision(owner_dsn, passwords)
-    except ValueError as exc:
-        print(f"provision: error: {exc}", file=sys.stderr)
+    except Localized as exc:
+        print(tr("cli.provision.error", lang, detail=exc.text(lang)), file=sys.stderr)
         return 2
-    except (RuntimeError, psycopg.Error) as exc:
-        print(f"provision: error: {exc}", file=sys.stderr)
+    try:
+        result = provision(owner_dsn, passwords)
+    except Localized as exc:
+        print(tr("cli.provision.error", lang, detail=exc.text(lang)), file=sys.stderr)
+        return 1
+    except psycopg.Error as exc:  # the server's own words
+        print(tr("cli.provision.error", lang, detail=exc), file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
     return 0

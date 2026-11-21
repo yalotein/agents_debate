@@ -43,6 +43,11 @@ source scripts/secrets.sh     # bash, zsh or sh (`. scripts/secrets.sh`)
 - The database owner DSN `AM_PG_OWNER_DSN`: type it in the shell of the one
   `agents-debate provision` command that needs it.
 
+And none of the database passwords or DSNs (`AD_*_PASSWORD`, `AD_DSN`,
+`AD_RUNNER_DSN`, `AD_MIGRATE_DSN`) ever goes to a user: whoever holds `AD_DSN`
+can act as any user in any workspace, because the workspace check runs in the
+API, not in the database role.
+
 A personal agents_memory key (`AGENTS_MEMORY_API_KEY`) belongs in your own
 shell or `agents-debate auth login`, not in a server's `secrets.env`: the loader
 exports every line to whatever starts from that shell.
@@ -81,10 +86,16 @@ proxy). Load them as ended debates so every face lists them:
 agents-debate --workspace team_<hex> import-archive outputs/   # a folder or one file
 ```
 
-- The caller is whoever holds the credential (`--api-key-stdin`,
+- `import-archive` is an operator command, run on the API host with
+  `secrets.sh` sourced: it writes to the database directly through `AD_DSN`
+  (and asks `AD_PLATFORM_URL` who the credential belongs to). Never hand
+  `AD_DSN` to a user so they can import: see "What never goes" above.
+- The debates are filed under whoever holds the credential (`--api-key-stdin`,
   `AGENTS_MEMORY_API_KEY` or the saved `auth login` session); it must be a
-  member of the workspace and becomes the host of what it imports. `AD_DSN` and
-  `AD_PLATFORM_URL` come from `secrets.sh`, as for `serve`.
+  member of the workspace and becomes the host of what it imports.
+- A folder is read one level deep, never recursively, so workspaces do not
+  mix: import each `outputs/users/<principal>/` folder on its own, into that
+  person's workspace. A path with no `debate_*.json` exits 3.
 - Status maps `completed` to `completed`, `aborted` to `stopped`, `error` to
   `failed`. Each speech is stored as a `speech.imported` event.
 - The same file imported again into the same workspace, by anyone, is the same

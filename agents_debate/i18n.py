@@ -90,6 +90,17 @@ def tr(key: str, lang: str, **params: object) -> str:
     return text.format_map(params) if params else text
 
 
+class Localized(Exception):
+    """An operator error from the catalogue: ``str()`` is the English, ``text()`` the reader's."""
+
+    def __init__(self, key: str, **params: object) -> None:
+        super().__init__(tr(key, "en", **params))
+        self.key, self.params = key, params
+
+    def text(self, lang: str) -> str:
+        return tr(self.key, lang, **self.params)
+
+
 def tr_n(key: str, n: int, lang: str, **params: object) -> str:
     """Counted text: ``key.one`` for 1, else ``key.other``; ``n`` is a placeholder."""
     return tr(f"{key}.{'one' if n == 1 else 'other'}", lang, n=n, **params)

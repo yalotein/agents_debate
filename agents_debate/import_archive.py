@@ -1,10 +1,12 @@
 """``agents-debate import-archive PATH``: old JSON archives become ended debates (plan row 4.7).
 
 PATH is one archive or a folder of ``debate_*.json`` (the files ``DebateExporter`` writes).
-The caller is whoever holds the credential (``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY`` or
-the saved session), resolved through ``GET /am/v1/me``; each archive goes in through the same
-workspace gate as any request, so a caller imports only into a workspace they belong to, and
-becomes the host of what they import. Every face then lists and shows the debates.
+An operator command on the API host: it writes through ``AD_DSN``, a server secret, and whoever
+holds ``AD_DSN`` can gate as any user, so the membership check below protects only against
+mistakes, never against the person running it. The debates are filed under whoever holds the
+credential (``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY`` or the saved session), resolved
+through ``GET /am/v1/me``, who must belong to the workspace and becomes the host of what is
+imported. Every face then lists and shows the debates.
 
 An archive is untrusted: its text is stored as data, through parameters, and never read as
 instructions. The same file imported twice into one workspace is one debate: the file's
@@ -28,6 +30,7 @@ from .utils.archive import archive_status, parse_archive
 
 MAX_BYTES = 20 * 1024 * 1024  # far above any real archive; a larger file is refused unread
 MAX_SEATS = 9  # what debates.create allows
+MAX_RESOURCES = 50  # citations kept per speech
 STATUS = {"completed": "completed", "aborted": "stopped", "error": "failed"}
 STANCES = ("support", "oppose", "neutral")
 
@@ -45,7 +48,7 @@ class Archive:
     started_at: datetime | None
     ended_at: datetime | None
     seats: list[Seat]
-    synthesis: dict | None
+    verdict: dict[str, Any]  # synthesis, conclusion, blind_spots, termination: what was decided
     messages: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -93,7 +96,13 @@ def load(raw: bytes) -> Archive:
         raise ValueError("unsupported")
     language = config.get("language") if isinstance(config, dict) else None
     rounds = meta.get("total_rounds")
-    synthesis = data.get("synthesis")
+    synthesis, blind = data.get("synthesis"), data.get("blind_spots")
+    verdict = {
+        "synthesis": synthesis if isinstance(synthesis, dict) else None,
+        "conclusion": data.get("conclusion"),  # parse_archive: a dict or None
+        "blind_spots": blind if isinstance(blind, list) else [],
+        "termination": data["termination"],
+    }
     return Archive(
         digest=hashlib.sha256(raw).hexdigest(),
         topic=topic,
@@ -104,9 +113,26 @@ def load(raw: bytes) -> Archive:
         started_at=_when(meta.get("start_time")),
         ended_at=_when(meta.get("end_time")),
         seats=seats,
-        synthesis=synthesis if isinstance(synthesis, dict) else None,
+        verdict=verdict,
         messages=[m for m in data["messages"] if isinstance(m, dict)],
     )
+
+
+def speech(message: dict[str, Any]) -> dict[str, Any]:
+    """The ``speech.imported`` payload of one archived message, its citations included."""
+    text = _text(message.get("content"))
+    resources = message.get("resources")
+    return {
+        "speaker": _text(message.get("agent")),
+        "stage": _text(message.get("stage")),
+        "text": text,
+        "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
+        "resources": (
+            [r for r in resources if isinstance(r, dict)][:MAX_RESOURCES]
+            if isinstance(resources, list)
+            else []
+        ),
+    }
 
 
 def store(conn: Any, workspace: str, user_id: str, item: Archive) -> tuple[str, bool]:
@@ -140,20 +166,13 @@ def store(conn: Any, workspace: str, user_id: str, item: Archive) -> tuple[str, 
             (workspace, debate_id, position, seat.name, seat.stance, seat.role, seat.kind,
              seat.model),
         ).fetchone()[0]  # fmt: skip
-    imported = {"source": "archive", "archive_sha256": item.digest, "synthesis": item.synthesis}
+    imported = {"source": "archive", "archive_sha256": item.digest, **item.verdict}
     first = (workspace, debate_id, 1, "debate.imported", "user", user_id, None, None,
              json.dumps(imported), created)  # fmt: skip
     rows: list[tuple[Any, ...]] = [first]
     for seq, message in enumerate(item.messages, start=2):
-        speaker = _text(message.get("agent"))
-        seat_id = seat_ids.get(speaker)
-        text = _text(message.get("content"))
-        payload = {
-            "speaker": speaker,
-            "stage": _text(message.get("stage")),
-            "text": text,
-            "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
-        }
+        payload = speech(message)
+        seat_id = seat_ids.get(payload["speaker"])
         round_ = message.get("round")
         rows.append((
             workspace, debate_id, seq, "speech.imported", "seat" if seat_id else "system",
@@ -184,10 +203,14 @@ def run(path: Path, bearer: str | None, workspace: str | None, lang: str, as_jso
 
     if not bearer:
         raise ApiError("UNAUTHORIZED")
+    found = archives(path)
+    if not found:  # an empty run must not look like a finished migration
+        print(tr("cli.import.none", lang, path=path), file=sys.stderr)
+        return 3
     principal = Platform().principal(bearer, lang=lang)
     ws = workspace_of(principal, workspace or "me")
     report: dict[str, Any] = {"workspace_id": ws, "imported": [], "existing": [], "skipped": []}
-    for file in archives(path):
+    for file in found:
         try:
             if file.is_symlink() or file.stat().st_size > MAX_BYTES:
                 raise OSError("not a plain archive file")

@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import inspect
 import logging
+import os
 import re
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -27,6 +29,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError, create_model
 from starlette.exceptions import HTTPException
+from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .. import __version__
@@ -58,6 +61,16 @@ REASONS = {
     "greater_than_equal": "too_small",
     "less_than_equal": "too_large",
 }
+
+
+class _Asgi:
+    """An ASGI app as a Route endpoint; Starlette treats a plain function as a request handler."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.app(scope, receive, send)
 
 
 class BodyLimit:
@@ -270,10 +283,17 @@ def create_app(platform: Platform | None = None) -> FastAPI:
     def health() -> dict:
         return {"status": "ok"}
 
+    probe = threading.Lock()
+    probed: list[Any] = [0, []]  # (probes run, causes of the failed checks of the last one)
+
     @app.get("/ready", include_in_schema=False)
     def ready() -> JSONResponse:
         """Database reachable, schema current, RLS binding ad_app; never asks agents_memory."""
-        failed = [check.cause for check in store_checks() if not check.ok]
+        seen = probed[0]
+        with probe:  # no credential: at most one ad_app connection, shared by who waited for it
+            if probed[0] == seen:
+                probed[:] = [seen + 1, [c.cause for c in store_checks() if not c.ok]]
+            failed = probed[1]
         if failed:
             return JSONResponse({"status": "not_ready", "reason": failed[0]}, status_code=503)
         return JSONResponse({"status": "ready"})
@@ -289,12 +309,24 @@ def create_app(platform: Platform | None = None) -> FastAPI:
         }
 
     app.mount("/ad/v1/mcp", mcp_app)
+    # The documented URL has no trailing slash; a mount alone would answer it with a 307.
+    app.router.routes.append(Route("/ad/v1/mcp", _Asgi(mcp_app), include_in_schema=False))
     return app
+
+
+def proxied(app: Any) -> Any:  # uvicorn types ASGI apps more narrowly than starlette
+    """Trust ``X-Forwarded-For`` only from ``AD_TRUSTED_PROXIES`` (IPs or CIDRs; loopback when
+    empty): the client address goes to agents_memory's sign-in limits."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    trusted = os.environ.get("AD_TRUSTED_PROXIES", "").strip() or "127.0.0.1"
+    return ProxyHeadersMiddleware(app, trusted_hosts=trusted)
 
 
 def serve(host: str, port: int) -> int:
     """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process."""
     import uvicorn
 
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    app = proxied(create_app())
+    uvicorn.run(app, host=host, port=port, log_level="info", proxy_headers=False)
     return 0

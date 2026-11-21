@@ -19,7 +19,7 @@ def parse_archive(raw: bytes | str) -> dict[str, Any]:
     """An archive's JSON; a missing schema is legacy v0, an unknown one is refused."""
     try:
         data = json.loads(raw)
-    except (UnicodeError, ValueError) as exc:
+    except (UnicodeError, ValueError, RecursionError) as exc:  # deep nesting too
         raise ValueError("Archive is unreadable or malformed") from exc
     version = data.get("schema_version", 0) if isinstance(data, dict) else None
     if type(version) is not int or version not in (0, ARCHIVE_SCHEMA_VERSION):

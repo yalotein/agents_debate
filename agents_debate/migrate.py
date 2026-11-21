@@ -18,6 +18,8 @@ from importlib.resources import files
 import psycopg
 from psycopg import sql
 
+from .i18n import Localized, reader_lang, tr
+
 SCHEMA = "agents_debate"
 
 
@@ -26,7 +28,7 @@ def discover() -> dict[str, str]:
     folder = files("agents_debate").joinpath("migrations")
     found = {r.name: r.read_text() for r in folder.iterdir() if r.name.endswith(".sql")}
     if not found:
-        raise RuntimeError("agents_debate ships no migrations/*.sql; the install is broken")
+        raise Localized("cli.migrate.no_files")
     return dict(sorted(found.items()))
 
 
@@ -40,10 +42,7 @@ def apply_migrations(dsn: str) -> list[str]:
             (SCHEMA,),
         ).fetchone()
         if not row or not row[0]:
-            raise RuntimeError(
-                f"schema {SCHEMA} is missing or not owned by this role: run "
-                "`agents-debate provision`, then migrate with AD_MIGRATE_DSN (role ad_migrate)"
-            )
+            raise Localized("cli.migrate.not_owner", schema=SCHEMA)
         conn.execute(
             f"CREATE TABLE IF NOT EXISTS {SCHEMA}.schema_migrations ("
             " filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
@@ -65,25 +64,24 @@ def apply_migrations(dsn: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    lang = reader_lang([])  # AGENTS_DEBATE_LANG, which the CLI sets from --lang, then LANG
     if argv:
-        print(
-            "usage: agents-debate migrate  (AD_MIGRATE_DSN comes from the environment)",
-            file=sys.stderr,
-        )
+        print(tr("cli.migrate.usage", lang), file=sys.stderr)
         return 2
     dsn = os.environ.get("AD_MIGRATE_DSN", "").strip()
     if not dsn:
-        print(
-            "migrate: error: AD_MIGRATE_DSN is not set (source scripts/secrets.sh)", file=sys.stderr
-        )
+        print(tr("cli.migrate.no_dsn", lang), file=sys.stderr)
         return 2
     try:
         applied = apply_migrations(dsn)
-    except (RuntimeError, psycopg.Error) as exc:
-        print(f"migrate: error: {exc}", file=sys.stderr)
+    except Localized as exc:
+        print(tr("cli.migrate.error", lang, detail=exc.text(lang)), file=sys.stderr)
+        return 1
+    except psycopg.Error as exc:  # the server's own words
+        print(tr("cli.migrate.error", lang, detail=exc), file=sys.stderr)
         return 1
     for name in applied:
-        print(f"applied {name}")
+        print(tr("cli.migrate.applied", lang, name=name))
     if not applied:
-        print("no pending migrations")
+        print(tr("cli.migrate.none", lang))
     return 0

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from agents_debate import migrate
+from agents_debate.i18n import Localized
 from agents_debate.provision import read_settings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,25 +59,32 @@ def test_provision_reads_its_settings_and_strips_a_driver_suffix():
         ("AD_RUNNER_PASSWORD", "CHANGEME-run-gen_secrets"),
         ("AD_MIGRATE_PASSWORD", "short"),
         ("AD_APP_PASSWORD", "has a space in it, long enough"),
+        ("AD_APP_PASSWORD", "S3cret@prod/db#2026xx"),  # would break the DSN secrets.sh builds
     ],
 )
 def test_provision_refuses_a_missing_short_or_placeholder_password(name, value):
-    with pytest.raises(ValueError, match=name):
+    with pytest.raises(Localized, match=name):
         read_settings(dict(GOOD, **{name: value}))
 
 
 def test_provision_needs_the_owner_dsn():
     env = {k: v for k, v in GOOD.items() if k != "AM_PG_OWNER_DSN"}
-    with pytest.raises(ValueError, match="AM_PG_OWNER_DSN"):
+    with pytest.raises(Localized, match="AM_PG_OWNER_DSN"):
         read_settings(env)  # pytest's stdin is not a terminal, so nothing is prompted
 
 
 @pytest.mark.parametrize(
-    ("command", "message"),
-    [("migrate", "AD_MIGRATE_DSN is not set"), ("provision", "AM_PG_OWNER_DSN is not set")],
+    ("lang", "command", "message"),
+    [
+        ("en", "migrate", "AD_MIGRATE_DSN is not set"),
+        ("en", "provision", "AM_PG_OWNER_DSN is not set"),
+        ("zh", "migrate", "未设置 AD_MIGRATE_DSN"),
+        ("zh", "provision", "未设置 AM_PG_OWNER_DSN"),
+    ],
 )
-def test_the_one_shots_run_before_the_debate_parser(tmp_path, command, message):
+def test_the_one_shots_run_before_the_debate_parser(tmp_path, lang, command, message):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("AD_", "AM_PG_"))}
+    env["AGENTS_DEBATE_LANG"] = lang
     # A .env in the working directory must not supply the missing setting.
     (tmp_path / ".env").write_text("AD_MIGRATE_DSN=postgresql://x:y@127.0.0.1:1/qa\n")
     done = subprocess.run(

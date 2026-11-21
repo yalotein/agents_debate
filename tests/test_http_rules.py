@@ -3,10 +3,16 @@
 ``tests/service/test_debates_live.py`` (it needs the store).
 """
 
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from agents_debate.faces.http import MAX_BODY_BYTES, TRANSPORT, create_app
+from agents_debate.faces import http
+from agents_debate.faces.http import MAX_BODY_BYTES, TRANSPORT, create_app, proxied
 from agents_debate.identity import Platform
 from agents_debate.service.registry import CAPS
 from tests.test_error_envelope import UUID0, closed_port, envelope
@@ -63,3 +69,49 @@ def test_every_route_under_ad_v1_is_a_capability_or_transport():
         for method in getattr(route, "methods", ()) or ()
     }
     assert routes == {cap.http for cap in CAPS if cap.http}
+
+
+def test_the_mcp_url_without_a_slash_is_served_not_redirected(client):
+    response = client.post("/ad/v1/mcp", json={}, follow_redirects=False)
+    envelope(response, "UNAUTHORIZED", 401)  # a 307 would drop the bearer on a scheme change
+
+
+def test_concurrent_ready_calls_share_one_database_connection(monkeypatch):
+    real, lock, state = http.store_checks, threading.Lock(), {"now": 0, "most": 0, "calls": 0}
+
+    def counted():
+        with lock:
+            state["now"] += 1
+            state["calls"] += 1
+            state["most"] = max(state["most"], state["now"])
+        time.sleep(0.05)
+        try:
+            return real()
+        finally:
+            with lock:
+                state["now"] -= 1
+
+    monkeypatch.setattr(http, "store_checks", counted)
+    monkeypatch.delenv("AD_DSN", raising=False)
+    with TestClient(create_app(Platform(f"http://127.0.0.1:{closed_port()}"))) as c:
+        with ThreadPoolExecutor(20) as pool:
+            codes = list(pool.map(lambda _: c.get("/ready").status_code, range(20)))
+    assert codes == [503] * 20
+    assert state["most"] == 1 and state["calls"] < 20
+
+
+def test_x_forwarded_for_counts_only_from_a_trusted_proxy(monkeypatch):
+    async def echo(scope, receive, send):
+        await JSONResponse(scope["client"][0])(scope, receive, send)
+
+    xff = {"X-Forwarded-For": "203.0.113.9"}
+
+    def seen(peer: str) -> str:
+        return TestClient(proxied(echo), client=(peer, 1)).get("/", headers=xff).json()
+
+    monkeypatch.setenv("AD_TRUSTED_PROXIES", "10.0.0.0/8, 192.0.2.1")
+    assert seen("10.0.0.5") == seen("192.0.2.1") == "203.0.113.9"
+    assert seen("198.51.100.7") == "198.51.100.7"  # not listed: its own address, header ignored
+    monkeypatch.setenv("AD_TRUSTED_PROXIES", "")
+    assert seen("10.0.0.5") == "10.0.0.5"  # empty: loopback only
+    assert seen("127.0.0.1") == "203.0.113.9"

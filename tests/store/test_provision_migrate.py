@@ -8,6 +8,7 @@ import os
 
 import pytest
 
+from agents_debate.i18n import Localized
 from agents_debate.migrate import apply_migrations
 from agents_debate.provision import provision, read_settings
 from tests.store.support import connect
@@ -33,5 +34,5 @@ def test_migrate_again_applies_nothing():
 
 
 def test_migrate_refuses_a_role_that_does_not_own_the_schema():
-    with pytest.raises(RuntimeError, match="not owned by this role"):
+    with pytest.raises(Localized, match="not owned by this role"):
         apply_migrations(os.environ["AD_DSN"])

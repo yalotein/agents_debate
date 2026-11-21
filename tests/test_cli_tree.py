@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from agents_debate.faces.cli import build_parser, request_fields
+from agents_debate.faces.cli import _fail, _show, build_parser, request_fields
 from agents_debate.service.registry import BY_ID
 from tests.test_error_envelope import closed_port
 
@@ -101,3 +101,37 @@ def test_seats_split_on_the_first_three_colons_and_shorthands_fold_in(tmp_path):
             parser,
         )
     assert stopped.value.code == 2
+
+
+def test_other_peoples_text_reaches_the_terminal_without_control_characters(capsys):
+    bad = "\x1b]52;c;cGF5bG9hZA==\x07\x1b[2K\x1b[1A\u202eInnocent"
+    row = {"id": "d1", "status": "draft", "language": None, "created_at": None, "title": bad}
+    _show(BY_ID["debates.list"], {"items": [row], "next_cursor": None}, "en")
+    _show(BY_ID["workspaces.list"], {"workspaces": [{"name": bad}], "note": bad}, "en")
+    error = {"code": "NOT_FOUND", "message": bad, "details": {"fields": [{"field": bad,
+             "reason": "invalid"}]}}  # fmt: skip
+    _fail({"error": error}, 404, False, "en")
+    shown = capsys.readouterr()
+    assert "Innocent" in shown.out and "Innocent" in shown.err
+    assert not any(c in shown.out + shown.err for c in "\x1b\x07\u202e")
+
+
+def test_global_flags_may_come_before_the_operator_commands():
+    legacy = cli("--lang", "zh", "legacy", "--help")
+    assert legacy.returncode == 0 and "--quick" in legacy.stdout, legacy.stderr
+    migrate = cli("--json", "migrate", env={"AD_MIGRATE_DSN": ""})
+    assert migrate.returncode == 2 and "AD_MIGRATE_DSN" in migrate.stderr
+
+
+def test_api_key_stdin_is_refused_where_stdin_carries_the_password():
+    result = cli("--api-key-stdin", "keys", "create", "--label", "ci")
+    assert result.returncode == 2 and "--api-key-stdin" in result.stderr.splitlines()[-2]
+
+
+def test_language_auto_is_sent_as_null_so_the_topic_settles_it_again():
+    parser = build_parser()
+    ns = parser.parse_args(["debates", "update", "d1", "--language", "auto"])
+    assert request_fields(BY_ID["debates.update"], ns, parser) == {
+        "debate_id": "d1",
+        "language": None,
+    }

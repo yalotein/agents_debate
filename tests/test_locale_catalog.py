@@ -170,7 +170,10 @@ def sink_sentences(path: Path, calls: set, keywords: set) -> list:
         (sorted((PACKAGE / "engine").glob("*.py")), {"create_message"}, TRANSCRIPT_KEYWORDS),
         ([PACKAGE / "cli.py"], TERMINAL_CALLS | {"print", "input"}, TERMINAL_KEYWORDS),
         (
-            sorted([*(PACKAGE / "faces").glob("*.py"), *(PACKAGE / "service").glob("*.py")]),
+            sorted(
+                [*(PACKAGE / "faces").glob("*.py"), *(PACKAGE / "service").glob("*.py")]
+                + [PACKAGE / f"{name}.py" for name in ("migrate", "provision", "import_archive")]
+            ),
             TERMINAL_CALLS,
             TERMINAL_KEYWORDS | TRANSCRIPT_KEYWORDS,
         ),

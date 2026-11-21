@@ -90,7 +90,7 @@ def test_cli_reader_language_order(monkeypatch):
     ("words", "expected"),
     [
         (["--help"], "智能体 CLI 与人之间的辩论"),
-        (["debates", "create", "--help"], "辩论语言：en 或 zh"),
+        (["debates", "create", "--help"], "辩论语言：en、zh 或 auto"),
         (["legacy", "--help"], "多智能体辩论平台"),
     ],
 )
