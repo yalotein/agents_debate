@@ -151,7 +151,7 @@ Create 2–4 custom apps on [open.feishu.cn](https://open.feishu.cn/) (each = on
 python examples/feishu_debate.py longpoll --confirm-live
 ```
 
-Set `DEBATE_PROVIDER=codex` to have the Feishu transport use the Codex CLI; the default is `claude_code`. Live web research is on by default; set `DEBATE_WEB_RESEARCH=0` to disable it. Codex still runs in a read-only workspace sandbox.
+Set `DEBATE_PROVIDER=codex` and `AD_ENABLE_CODEX=1` to have the Feishu transport use the Codex CLI (Codex is refused without `AD_ENABLE_CODEX=1`); the default is `claude_code`. Live web research is on by default; set `DEBATE_WEB_RESEARCH=0` to disable it. Codex still runs in a read-only workspace sandbox.
 
 Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**. The 📱 Feishu page in the web UI also auto-detects your config state.
 

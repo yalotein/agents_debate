@@ -54,7 +54,7 @@ does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
 structured summary when found, or `{"error": ...}` when unavailable/not started;
 `get_debate_memory_summary()` returns a string (empty when no memory is available).
 
-`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex`. `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to the selected CLI provider. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to the selected CLI provider. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
 

@@ -150,7 +150,7 @@ print(result["conclusion"])
 python examples/feishu_debate.py longpoll --confirm-live
 ```
 
-设置 `DEBATE_PROVIDER=codex` 可让飞书入口使用 Codex CLI；默认值为 `claude_code`。默认启用联网搜索；设置 `DEBATE_WEB_RESEARCH=0` 可关闭。Codex 的工作区仍在只读沙箱中。
+同时设置 `DEBATE_PROVIDER=codex` 和 `AD_ENABLE_CODEX=1` 可让飞书入口使用 Codex CLI（未设置 `AD_ENABLE_CODEX=1` 时会拒绝 Codex）；默认值为 `claude_code`。默认启用联网搜索；设置 `DEBATE_WEB_RESEARCH=0` 可关闭。Codex 的工作区仍在只读沙箱中。
 
 逐截图分步教程（每一步点哪里都有实拍图）：**[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**；
 Web UI 的 📱 飞书 页也会自动检测你的配置状态。

@@ -10,7 +10,7 @@ This document captures common mistakes made during development and their solutio
 
 **Debate Participants (Debating Agents):**
 - **Must use**: `FeishuProviderAgent` or `ProviderAgent`
-- **Provider**: Claude Code CLI or Codex CLI; Codex runs in a read-only sandbox
+- **Provider**: Claude Code CLI or Codex CLI; Codex runs in a read-only sandbox and is refused unless `AD_ENABLE_CODEX=1` is set
 - **Why**: CLI-backed participants can generate a complete turn; available research tools depend on the selected CLI and its configuration
 
 **Controller Nodes:**
