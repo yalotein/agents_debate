@@ -1,0 +1,265 @@
+"""The judge seat (B19, design 11 section 7; plan row 3.1, RC-16).
+
+The judge runs on the debate's own agent CLI with web search off and returns
+the fixed ``synthesis`` shape. These tests force each outcome with a scripted
+provider: a parsed footer is decided; a broken footer keeps the text but is
+not decided; a judge that fails twice, a missing judge, a debate with no
+speech or a stopped debate gives the honest "no synthesis" result.
+"""
+
+import json
+
+import pytest
+
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.state import create_initial_state, create_message
+from agents_debate.nodes.judge_node import (
+    JUDGE_ATTEMPTS,
+    NO_SYNTHESIS_LINE,
+    JudgeNode,
+    parse_judge_output,
+)
+from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.prompts import JUDGE_SYSTEM_PROMPT
+from agents_debate.providers.base import AgentResult
+from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from agents_debate.utils.export import DebateExporter
+
+FOOTER = {
+    "recommendation": "Adopt the pilot first.",
+    "confidence": 0.6,
+    "blind_spots": [{"text": "Nobody priced the rollout.", "basis": ["A1"]}],
+}
+VERDICT = "Agreed: a pilot is cheap.\nContested: the timeline."
+DECIDED_OUTPUT = f"{VERDICT}\n\n```json\n{json.dumps(FOOTER)}\n```"
+
+
+class ScriptedJudge:
+    """Answers with the scripted outputs in order; None is a failed call."""
+
+    def __init__(self, *outputs):
+        self.outputs = list(outputs)
+        self.calls = []
+        self.cleaned = False
+
+    def call_agent(self, instruction, system_prompt=None, work_dir=None):
+        self.calls.append((instruction, system_prompt))
+        output = self.outputs.pop(0)
+        if output is None:
+            return AgentResult(success=False, result="", trajectory=[], metadata={}, error="x")
+        return AgentResult(success=True, result=output, trajectory=[], metadata={})
+
+    def cleanup(self):
+        self.cleaned = True
+
+
+def debate_state(speak: bool = True) -> dict:
+    state = create_initial_state(
+        topic="Run a pilot?",
+        agents=[
+            {"name": "Pro", "stance": "support", "role": "advocate"},
+            {"name": "Con", "stance": "oppose", "role": "critic"},
+        ],
+        config={},
+    )
+    state["current_round"] = 1
+    if speak:
+        state["messages"].append(create_message("Pro", "A pilot is cheap.", state))
+    return state
+
+
+def judge_message(provider, state=None, gateway=None):
+    command = JudgeNode(provider, message_gateway=gateway)(state or debate_state())
+    message = command.update["messages"][-1]
+    assert message["agent_name"] == "Judge"
+    return message
+
+
+def test_parsed_footer_is_a_decided_synthesis():
+    judge = ScriptedJudge(DECIDED_OUTPUT)
+    message = judge_message(judge)
+
+    assert message["metadata"]["synthesis"] == {
+        "method": "judge_seat",
+        "text": VERDICT,
+        "recommendation": "Adopt the pilot first.",
+        "confidence": 0.6,
+        "decisive_claims": [],
+        "decided": True,
+        "reason": None,
+    }
+    assert message["metadata"]["blind_spots"] == [
+        {"source": "judge_note", "text": "Nobody priced the rollout.", "basis": ["A1"]}
+    ]
+    assert "Recommendation: Adopt the pilot first." in message["content"]
+    assert "```json" not in message["content"]
+    [(instruction, system_prompt)] = judge.calls
+    assert system_prompt == JUDGE_SYSTEM_PROMPT
+    assert "Blind spots" in instruction and "```json" in instruction
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        VERDICT,  # no footer at all
+        f"{VERDICT}\n```json\n{{not json}}\n```",
+        f"{VERDICT}\n```json\n{json.dumps(FOOTER | {'extra': 1})}\n```",
+        f"{VERDICT}\n```json\n{json.dumps(FOOTER | {'confidence': 1.5})}\n```",
+        f"{VERDICT}\n```json\n{json.dumps(FOOTER | {'confidence': True})}\n```",
+        f"{VERDICT}\n```json\n{json.dumps({'confidence': 0.5})}\n```",
+        f"{DECIDED_OUTPUT}\ntext after the footer",
+    ],
+)
+def test_broken_footer_keeps_text_and_is_not_decided(output):
+    message = judge_message(ScriptedJudge(output))
+    synthesis = message["metadata"]["synthesis"]
+
+    assert synthesis["method"] == "judge_seat"
+    assert synthesis["decided"] is False
+    assert synthesis["reason"] == "JUDGE_FOOTER"
+    assert synthesis["recommendation"] is None and synthesis["confidence"] is None
+    assert synthesis["text"] == output.strip()
+    assert message["content"] == output.strip()
+
+
+def test_only_the_last_fenced_block_is_the_footer():
+    prose, footer = parse_judge_output(f'Quoted: ```json\n{{"a": 1}}\n```\n{DECIDED_OUTPUT}')
+    assert footer == FOOTER
+    assert prose.endswith("Contested: the timeline.")
+
+
+def test_judge_is_tried_twice_then_gives_no_synthesis():
+    judge = ScriptedJudge(None, None)
+    message = judge_message(judge)
+
+    assert len(judge.calls) == JUDGE_ATTEMPTS == 2
+    synthesis = message["metadata"]["synthesis"]
+    assert synthesis["method"] == "none" and synthesis["decided"] is False
+    assert synthesis["reason"] == "JUDGE_FAILED"
+    assert synthesis["text"] is None and synthesis["recommendation"] is None
+    assert message["content"].startswith(NO_SYNTHESIS_LINE)
+    assert "Final positions:" in message["content"]
+
+
+def test_second_attempt_can_still_decide():
+    message = judge_message(ScriptedJudge(None, DECIDED_OUTPUT))
+    assert message["metadata"]["synthesis"]["decided"] is True
+
+
+def test_raising_provider_counts_as_a_failed_attempt():
+    class Raises:
+        calls = 0
+
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            Raises.calls += 1
+            raise RuntimeError("boom")
+
+    message = judge_message(Raises())
+    assert Raises.calls == 2
+    assert message["metadata"]["synthesis"]["reason"] == "JUDGE_FAILED"
+
+
+def test_no_speeches_never_calls_the_judge():
+    judge = ScriptedJudge()
+    message = judge_message(judge, state=debate_state(speak=False))
+    assert judge.calls == []
+    assert message["metadata"]["synthesis"]["reason"] == "NO_SPEECHES"
+
+
+def test_absent_judge_is_reported():
+    message = judge_message(None)
+    assert message["metadata"]["synthesis"]["reason"] == "JUDGE_ABSENT"
+
+
+def test_a_stopped_debate_has_no_synthesis_and_no_judge_call():
+    gateway = MessageGateway()
+    gateway.request_stop()
+    judge = ScriptedJudge(DECIDED_OUTPUT)
+    message = judge_message(judge, gateway=gateway)
+    assert judge.calls == []
+    assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
+
+
+def test_a_stop_during_the_judge_call_is_not_retried():
+    gateway = MessageGateway()
+
+    class StoppedMidCall(ScriptedJudge):
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            gateway.request_stop()  # the stop kills the call in flight
+            return super().call_agent(instruction, system_prompt, work_dir)
+
+    judge = StoppedMidCall(None, DECIDED_OUTPUT)
+    message = judge_message(judge, gateway=gateway)
+    assert len(judge.calls) == 1
+    assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
+
+
+def test_archive_carries_the_synthesis_and_blind_spots(tmp_path):
+    state = debate_state()
+    state["messages"].append(judge_message(ScriptedJudge(DECIDED_OUTPUT), state=state))
+    archive = json.loads(
+        open(
+            DebateExporter.export_to_json(state, str(tmp_path / "d.json")), encoding="utf-8"
+        ).read()
+    )
+    assert archive["synthesis"]["decided"] is True
+    assert archive["blind_spots"][0]["source"] == "judge_note"
+
+    no_judge = json.loads(
+        open(
+            DebateExporter.export_to_json(debate_state(), str(tmp_path / "e.json")),
+            encoding="utf-8",
+        ).read()
+    )
+    assert no_judge["synthesis"]["reason"] == "JUDGE_ABSENT" and no_judge["blind_spots"] == []
+
+
+def test_setup_gives_the_judge_the_debate_cli_with_web_search_off(monkeypatch):
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    config = DebateConfig(
+        topic="judge sandbox",
+        agents=[AgentConfig(name="A"), AgentConfig(name="B")],
+        provider_config={"web_search": True, "allowed_tools": ["WebSearch"], "model": "haiku"},
+    )
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    orchestrator.setup(config)
+
+    judge = orchestrator.judge_provider
+    assert isinstance(judge, ClaudeCodeProvider) and judge.model == "haiku"
+    assert judge.supports_web_research() is False
+    assert judge._tool_policy_args()[:2] == ["--tools", ""]
+    # Debaters keep the search they were configured with.
+    assert orchestrator.agents["A"].provider.supports_web_research() is True
+    orchestrator.stop_all_providers()
+
+
+def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+
+    class Agent:
+        def __init__(self, name):
+            self.name, self.stance, self.role, self.provider = name, "neutral", "participant", None
+
+        def generate_response(self, state, memory_context=None):
+            return f"speech from {self.name}", []
+
+    config = DebateConfig(
+        topic="scripted judge",
+        agents=[AgentConfig(name=n, role="participant") for n in ("A", "B")],
+        termination=TerminationConfig(max_rounds=1),
+    )
+    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator.setup(config, prebuilt_agents={n: Agent(n) for n in ("A", "B")})
+    assert orchestrator.judge_provider is None  # prebuilt agents bypass the CLI
+    orchestrator.judge_provider = judge = ScriptedJudge(DECIDED_OUTPUT)
+    orchestrator._build_workflow()
+
+    result = orchestrator.run_debate()
+
+    assert result["synthesis"]["decided"] is True
+    assert result["synthesis"]["recommendation"] == "Adopt the pilot first."
+    assert "speech from A" in judge.calls[0][0]
+    assert judge.cleaned is True
+    archive = json.loads(open(result["export_path"], encoding="utf-8").read())
+    assert archive["synthesis"] == result["synthesis"]

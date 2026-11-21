@@ -35,8 +35,16 @@ if result["success"]:
 `status`. `status` is one of `completed`, `aborted` (a speech failed), `stopped`
 (a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only
 for `completed`. A run that reached the end of the graph (`completed`, `aborted`,
-or `stopped` mid-run) also contains `state`, `conclusion`, `summary`, and
-`export_path` (a path or `None` if export failed). Every other status carries a
+or `stopped` mid-run) also contains `state`, `conclusion`, `synthesis`, `summary`,
+and `export_path` (a path or `None` if export failed). `synthesis` is the judge's
+verdict in a fixed shape: `method` (`judge_seat` or `none`), `text`,
+`recommendation`, `confidence`, `decisive_claims`, `decided` and `reason`.
+`decided` is `True` only when the judge seat (the debate's own CLI, web search
+off) wrote a verdict whose JSON footer parsed. Otherwise `reason` says why:
+`JUDGE_FOOTER` (text kept, footer unreadable), `JUDGE_FAILED` (two failed
+calls), `JUDGE_ABSENT`, `NO_SPEECHES` or `STOPPED`; `conclusion` then starts
+with the fixed "no synthesis" line, never a template. The JSON archive carries
+the same `synthesis` and the judge's `blind_spots`. Every other status carries a
 sanitized `error`; a stop requested before execution returns
 `"Stop requested via message gateway"` without an archive. A process-wide
 concurrency refusal returns `"At most 2 debates may run concurrently in this

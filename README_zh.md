@@ -85,7 +85,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手由本机 CLI 驱动，无需单独配置 LLM API Key）
 
-主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断和模板结论。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
 ### 三步启动
 
@@ -197,7 +197,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
-        TER["Termination + Judge<br/>flow-control LLM (可选)"]
+        TER["Termination (flow-control LLM 可选)<br/>+ Judge（辩手 CLI）"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
     DB[("outputs/*.json<br/>辩论存档")]

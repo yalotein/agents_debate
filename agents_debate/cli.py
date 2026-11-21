@@ -100,11 +100,11 @@ def check_environment(provider_type: str = "claude_code") -> bool:
     else:
         flow_key_configured = bool(os.getenv("OPENROUTER_API_KEY"))
 
-    # The flow-control LLM (early-stop judgment and the final summary) is
-    # optional; without its matching provider/key the moderator and judge
-    # fall back to heuristics.
+    # The flow-control LLM (early-stop judgment only) is optional; without its
+    # matching provider/key the moderator falls back to its heuristic. The
+    # judge runs on the debater CLI either way.
     if not flow_key_configured:
-        print_warning("No flow-control LLM configured; using heuristic termination and summary")
+        print_warning("No flow-control LLM configured; using heuristic termination")
 
     return True
 

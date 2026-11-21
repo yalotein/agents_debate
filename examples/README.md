@@ -28,7 +28,7 @@ interchangeable.
 
 | Feishu example mode | Scripts | Runtime/configuration |
 | --- | --- | --- |
-| Canonical CLI debate | `feishu_debate.py` | Uses the selected authenticated CLI; choose Codex with `DEBATE_PROVIDER=codex`. Optional moderator/judge LLM is configured separately with `MODERATOR_LLM_PROVIDER`. |
+| Canonical CLI debate | `feishu_debate.py` | Uses the selected authenticated CLI; choose Codex with `DEBATE_PROVIDER=codex`. Optional moderator early-stop LLM is configured separately with `MODERATOR_LLM_PROVIDER`; the judge runs on the selected CLI. |
 | Claude-specific Feishu demos | `demo_feishu_provider_agent.py`, `demo_mention_interrupt_live.py` | These examples instantiate Claude Code directly and also start long polling. |
 | Legacy direct-LLM debate | `feishu_debate_config.py`, `debug_feishu_debate.py`, `demo_biotech_feishu.py`, `demo_debate_simple.py`, `demo_kimi_k3_feishu.py`, `run_feishu_hitl_test.py`, `demo_user_mention_interrupt.py` | `feishu_debate_config.py` and `debug_feishu_debate.py` support `AI_PROVIDER` plus its matching key; the remaining examples currently implement MiniMax only. These participant API calls are separate from the canonical CLI-backed path. |
 | Read-only diagnostics / polling | `check_feishu_api.py`, `check_feishu_setup.py`, `check_messages.py`, `get_chat_id.py`, `quick_check.py`, `run_longpoll_debug.py`, `demo_longpoll.py`, `demo_longpoll_hitl.py`, `run_with_logs.py`, `simple_monitor.py` | Require `--confirm-live`; group-message readers may expose private content, and pollers may run until stopped. |

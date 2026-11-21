@@ -100,7 +100,7 @@ def test_api_docs_place_provider_config_on_debate_config():
 
 def test_documented_result_and_precondition_error_shapes_match_runtime():
     normalized_doc = " ".join(DOC.splitlines())
-    assert "`state`, `conclusion`, `summary`, and `export_path`" in normalized_doc
+    assert "`state`, `conclusion`, `synthesis`, `summary`, and `export_path`" in normalized_doc
     assert (
         "`status` is one of `completed`, `aborted` (a speech failed), `stopped` "
         "(a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only "

@@ -38,9 +38,9 @@ from agents_debate.debate_slots import (
     try_acquire_debate_slot as _try_acquire_debate_slot,
 )
 from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.nodes.judge_node import JudgeNode, measured_consensus
+from agents_debate.nodes.judge_node import JudgeNode, measured_consensus, synthesis_of
 from agents_debate.nodes.moderator_node import ModeratorNode
-from agents_debate.providers import create_provider
+from agents_debate.providers import AgentProvider, create_provider
 from agents_debate.utils import citation_check
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
@@ -205,6 +205,7 @@ class DebateOrchestrator:
         self.graph: Any = None
         self.checkpointer = MemorySaver()
         self.memory_client: Optional[MemoryClient] = None
+        self.judge_provider: Optional[AgentProvider] = None
         self.use_provider_agent = use_provider_agent
         self.provider_type = provider_type
         # One gateway per debate; run_debate makes it the process's current one.
@@ -291,38 +292,35 @@ class DebateOrchestrator:
         # the same process shared a thread and read each other's state.
         self.thread_id = f"debate-{uuid.uuid4()}"
 
-        # A binary existing on PATH is not enough: a logged-out Claude CLI
-        # would let setup succeed and then fail every speech. Probe once per
-        # debate (not once per agent). Prebuilt agents are test/injection
-        # boundaries and deliberately bypass the external CLI requirement.
+        # The judge is a seat on the debate's own CLI, web search off, default
+        # sandbox (B19). Its readiness probe stands for every debater: a logged-out
+        # CLI would fail every speech. Prebuilt agents are test/injection
+        # boundaries that bypass the external CLI (the judge is then absent).
+        self.judge_provider = None
         needs_provider = any(not getattr(agent, "is_human", False) for agent in config.agents)
         if self.use_provider_agent and prebuilt_agents is None and needs_provider:
-            provider_probe = create_provider(self.provider_type, **(config.provider_config or {}))
-            try:
-                ready, reason = provider_probe.readiness()
-                if not ready:
-                    cli_name = "Codex CLI" if self.provider_type == "codex" else "Claude Code CLI"
-                    login_check = (
-                        "codex login status"
-                        if self.provider_type == "codex"
-                        else "claude auth status"
-                    )
-                    raise RuntimeError(
-                        f"provider_type={self.provider_type!r} is not ready. "
-                        f"Install and log in to {cli_name}, then check with "
-                        f"`{login_check}`. Details: {reason}."
-                    )
-            finally:
-                cleanup = getattr(provider_probe, "cleanup", None)
-                if callable(cleanup):
-                    cleanup()
+            judge_config = {**(config.provider_config or {}), "web_search": False}
+            judge_config.pop("allowed_tools", None)
+            judge_config.pop("disallowed_tools", None)
+            self.judge_provider = create_provider(self.provider_type, **judge_config)
+            ready, reason = self.judge_provider.readiness()
+            if not ready:
+                cli_name = "Codex CLI" if self.provider_type == "codex" else "Claude Code CLI"
+                login_check = (
+                    "codex login status" if self.provider_type == "codex" else "claude auth status"
+                )
+                raise RuntimeError(
+                    f"provider_type={self.provider_type!r} is not ready. "
+                    f"Install and log in to {cli_name}, then check with "
+                    f"`{login_check}`. Details: {reason}."
+                )
 
-        # Create LLM client for flow control (Moderator early-stop judgment +
-        # Judge conclusion). Two sources, in priority order:
+        # Create LLM client for flow control (Moderator early-stop judgment
+        # only; the judge is a CLI seat). Two sources, in priority order:
         #   1. config.flow_control  (explicit per-debate settings, e.g. from GUI)
         #   2. MODERATOR_LLM_* environment variables (.env)
-        # Without either, the client stays None and Moderator/Judge fall back
-        # to built-in heuristics.
+        # Without either, the client stays None and the Moderator falls back
+        # to its built-in heuristic.
         provider_map = {
             "openrouter": UtilsAIProvider.OPENROUTER,
             "anthropic": UtilsAIProvider.ANTHROPIC,
@@ -365,7 +363,7 @@ class DebateOrchestrator:
                 # Legacy path: fall back to the debate-wide provider settings.
                 # Kept deliberately: user-facing entry points (examples/
                 # quick_start.py, run_provider_debate.py, the feishu demos)
-                # still configure the Moderator/Judge LLM through these
+                # still configure the Moderator LLM through these
                 # DebateConfig fields.
                 api_key = (
                     config.api_key.get_secret_value() if config.api_key else None
@@ -387,8 +385,8 @@ class DebateOrchestrator:
             # If using ProviderAgent and LLM init fails, give warning but continue
             if self.use_provider_agent:
                 print_warning(
-                    "Flow-control LLM disabled; using heuristic termination and "
-                    "template conclusion (exception details omitted)"
+                    "Flow-control LLM disabled (exception details omitted); "
+                    "using heuristic termination"
                 )
             else:
                 print_error("Failed to initialize LLM client; exception details omitted")
@@ -490,10 +488,11 @@ class DebateOrchestrator:
 
         # Add judge node
         judge = JudgeNode(
-            self.llm_client,
+            self.judge_provider,
             feishu_chat_id=self.feishu_chat_id,
             feishu_bot_manager=self.feishu_bot_manager,
             memory_client=self.memory_client,
+            message_gateway=self.message_gateway,
         )
         workflow.add_node("judge_node", judge)
 
@@ -562,8 +561,8 @@ class DebateOrchestrator:
         this so debater CLI subprocesses and scratch dirs do not outlive
         the host process (review 2026-10-04 H-31/M-05).
         """
-        for agent in self.agents.values():
-            provider = getattr(agent, "provider", None)
+        providers = [getattr(agent, "provider", None) for agent in self.agents.values()]
+        for provider in providers + [self.judge_provider]:
             if provider is not None and hasattr(provider, "cleanup"):
                 try:
                     provider.cleanup()
@@ -669,6 +668,7 @@ class DebateOrchestrator:
                 "status": status,
                 "state": final_state,
                 "conclusion": self._extract_conclusion(final_state),
+                "synthesis": synthesis_of(final_state),
                 "summary": self._create_summary(final_state),
                 "export_path": export_path,
                 # ok / partial (some memory writes failed) / off

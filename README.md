@@ -84,7 +84,7 @@ provider and external-service behavior depends on the configuration you supply.
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters; no separate LLM API key needed)
 
-The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks and a template conclusion. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
+The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks. The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
 
 ### Three steps
 
@@ -201,7 +201,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
-        TER["Termination + Judge<br/>flow-control LLM (optional)"]
+        TER["Termination (flow-control LLM optional)<br/>+ Judge on the debater CLI"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
     DB[("outputs/*.json<br/>debate archives")]

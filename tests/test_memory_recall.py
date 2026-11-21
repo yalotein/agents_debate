@@ -636,8 +636,8 @@ class TestTwoDebateRecall:
         assert any("10.1038" in s for s in citation_sources), citation_sources
         assert URL_TEXT in citation_sources
         assert len(self.fake.closed) == 1, "the judge must close the investigation"
-        assert self.fake.closed[0], "the conclusion text must be recorded"
-        assert self.fake.closed_decided == [False], "no judge LLM: the template is not decided"
+        # Prebuilt agents leave no judge seat: no synthesis, so nothing is stored (B19).
+        assert self.fake.closed == [None], "a no-synthesis result never reaches memory"
         assert result1["memory"] == "ok"
         assert (
             MEMORY_BLOCK_LABEL not in first.provider.instructions[0]

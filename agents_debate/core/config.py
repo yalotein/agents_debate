@@ -145,12 +145,12 @@ class MemoryConfig(BaseModel):
 
 
 class FlowControlConfig(BaseModel):
-    """LLM used for debate flow control (early-stop judgment + final summary).
+    """LLM used for debate flow control (early-stop judgment only).
 
-    Debate participants are ProviderAgents (Claude Code CLI or Codex CLI) and never use
-    this. A separate lightweight LLM call judges whether the debate has
-    converged (early termination) and writes the final conclusion. When no
-    key is configured, everything falls back to the built-in heuristics.
+    Debate participants and the judge run on the agent CLI (Claude Code or
+    Codex) and never use this. A separate lightweight LLM call judges whether
+    the debate has converged (early termination). When no key is configured,
+    the moderator falls back to its built-in heuristic.
     """
 
     provider: str = Field(
@@ -244,11 +244,10 @@ class DebateConfig(BaseModel):
         default_factory=MemoryConfig, description="Shared memory configuration"
     )
 
-    # Flow-control LLM configuration (early-stop judgment + final summary)
+    # Flow-control LLM configuration (early-stop judgment only)
     flow_control: Optional[FlowControlConfig] = Field(
         default=None,
-        description="Optional LLM for termination judgment and conclusion; "
-        "None = heuristics only",
+        description="Optional LLM for termination judgment; " "None = heuristics only",
     )
 
     # Workspace configuration

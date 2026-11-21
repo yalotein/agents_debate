@@ -8,8 +8,9 @@ fallback even printed a fabricated 30%).
 
 These tests pin:
 
-- the fallback conclusion is derived from state: per-agent stance, speech
-  count, one-line last position, rounds, termination reason, consensus line;
+- the facts under the "no synthesis" line are derived from state: per-agent
+  stance, speech count, one-line last position, rounds, termination reason,
+  consensus line (the judge seat itself is pinned in tests/protocol/test_judge.py);
 - a level is printed only when the round-vocabulary overlap was actually
   measurable; otherwise the label says "no measured consensus".
 """
@@ -18,7 +19,13 @@ import json
 
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
-from agents_debate.nodes.judge_node import JudgeNode, build_fallback_conclusion, measured_consensus
+from agents_debate.nodes.judge_node import (
+    NO_SYNTHESIS_LINE,
+    JudgeNode,
+    build_computed_facts,
+    measured_consensus,
+)
+from agents_debate.providers.base import AgentResult
 from agents_debate.utils.export import DebateExporter
 from agents_debate.utils.display import print_conclusion
 
@@ -69,7 +76,7 @@ def make_state(rounds: int = 3, stop_after_round: int = 2) -> dict:
 class TestFallbackConclusion:
     def test_derived_from_state_not_template(self):
         state = make_state()
-        conclusion = build_fallback_conclusion(state, consensus=None)
+        conclusion = build_computed_facts(state, consensus=None)
 
         # Per-agent data: stance + speaks_count + one-line last position
         assert "Pro" in conclusion
@@ -87,17 +94,17 @@ class TestFallbackConclusion:
         # The old hard-coded recommendation sentence must be gone
         assert OLD_TEMPLATE_FRAGMENT not in conclusion
 
-    def test_labels_itself_as_heuristic(self):
-        conclusion = build_fallback_conclusion(make_state(), consensus=None)
-        assert "euristic" in conclusion  # "[Heuristic summary ...]" marker
+    def test_makes_no_recommendation(self):
+        conclusion = build_computed_facts(make_state(), consensus=None).lower()
+        assert "recommend" not in conclusion and "judge" not in conclusion
 
     def test_measured_consensus_line(self):
-        conclusion = build_fallback_conclusion(make_state(), consensus=0.5)
+        conclusion = build_computed_facts(make_state(), consensus=0.5)
         assert "Round vocabulary overlap (not agreement): 50%" in conclusion
         assert "not measured" not in conclusion
 
     def test_unmeasured_consensus_line(self):
-        conclusion = build_fallback_conclusion(make_state(), consensus=None)
+        conclusion = build_computed_facts(make_state(), consensus=None)
         assert "Round vocabulary overlap: not measured" in conclusion
 
     def test_silent_agent_gets_explicit_marker(self):
@@ -105,7 +112,7 @@ class TestFallbackConclusion:
         state["agents"]["Quiet"] = dict(state["agents"]["Pro"])
         state["agents"]["Quiet"]["name"] = "Quiet"
         state["agents"]["Quiet"]["speaks_count"] = 0
-        conclusion = build_fallback_conclusion(state, consensus=None)
+        conclusion = build_computed_facts(state, consensus=None)
         assert "Quiet" in conclusion
         assert "no statement recorded" in conclusion
 
@@ -119,7 +126,7 @@ class TestFallbackConclusion:
                 state=state,
             )
         )
-        conclusion = build_fallback_conclusion(state, consensus=None)
+        conclusion = build_computed_facts(state, consensus=None)
         assert "First line is the position." in conclusion
         assert "Second line is detail." not in conclusion
 
@@ -159,24 +166,26 @@ class TestPrintConclusion:
         assert "Round vocabulary overlap (not agreement)" in out
 
 
-class TestJudgeNodeFallback:
-    def test_judge_without_llm_writes_derived_conclusion(self):
+class TestJudgeNodeNoSynthesis:
+    def test_judge_without_provider_writes_honest_line_and_facts(self):
         state = make_state(stop_after_round=1)  # one round: overlap not measurable
-        judge = JudgeNode(llm_client=None)
+        judge = JudgeNode(None)
         command = judge(state)
 
         new_messages = command.update["messages"][len(state["messages"]) :]
         assert len(new_messages) == 1
         content = new_messages[0]["content"]
         assert new_messages[0]["agent_name"] == "Judge"
+        assert content.startswith(NO_SYNTHESIS_LINE)
+        assert new_messages[0]["metadata"]["synthesis"]["reason"] == "JUDGE_ABSENT"
         assert "Chocolate wins on flavor depth" in content
         assert "Round vocabulary overlap: not measured" in content
         assert OLD_TEMPLATE_FRAGMENT not in content
 
-    def test_judge_without_llm_measured_overlap_in_conclusion(self):
+    def test_judge_without_provider_measured_overlap_in_conclusion(self):
         state = make_state(stop_after_round=2)
         state["current_round"] = 2
-        judge = JudgeNode(llm_client=None)
+        judge = JudgeNode(None)
         command = judge(state)
 
         content = command.update["messages"][-1]["content"]
@@ -232,21 +241,22 @@ def test_export_keeps_flow_score_separate_from_measured_round_overlap(tmp_path):
     assert archive["termination"]["round_vocabulary_overlap_measured"] is True
 
 
-def test_judge_node_sends_evidence_boundaries_to_the_llm():
-    class PromptCaptureClient:
+def _answer(text):
+    return AgentResult(success=True, result=text, trajectory=[], metadata={})
+
+
+def test_judge_node_sends_evidence_boundaries_to_the_judge_cli():
+    class PromptCaptureProvider:
         system_prompt = ""
         prompt = ""
 
-        def generate(self, prompt, system_prompt=None, temperature=0.7):
-            self.prompt = prompt
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            self.prompt = instruction
             self.system_prompt = system_prompt or ""
-            return "The discussion does not provide enough evidence to determine an outcome."
+            return _answer("The discussion does not provide enough evidence to decide.")
 
-        def generate_structured(self, prompt, schema, system_prompt=None):
-            raise AssertionError("Judge conclusion must use text generation")
-
-    client = PromptCaptureClient()
-    JudgeNode(llm_client=client)(make_state(stop_after_round=1))
+    client = PromptCaptureProvider()
+    JudgeNode(client)(make_state(stop_after_round=1))
 
     assert "participant claims" in client.system_prompt.lower()
     assert "insufficient" in client.system_prompt.lower()
@@ -281,37 +291,36 @@ def _state_with_human_debater():
     return state
 
 
-def test_template_is_stored_as_open_claim_without_human_words():
+def test_no_synthesis_stores_nothing_in_memory():
     memory = _ClosingMemory()
     state = _state_with_human_debater()
 
-    result = JudgeNode(llm_client=None, memory_client=memory)(state)
+    result = JudgeNode(None, memory_client=memory)(state)
 
-    [(stored, decided)] = memory.closed
-    assert decided is False, "the no-synthesis template must never be stored as decided"
-    assert "Vanilla is far more versatile" not in stored, "human words stay out of memory"
-    assert "(human statement kept in the local archive only)" in stored
-    assert "Chocolate wins on flavor depth" in stored
+    assert memory.closed == [(None, True)], "the no-synthesis facts never reach memory"
     # The local transcript still keeps the human's line.
     assert "Vanilla is far more versatile" in result.update["messages"][-1]["content"]
 
 
-def test_llm_conclusion_is_not_stored_when_a_human_took_a_seat():
-    class Client:
-        def generate(self, prompt, system_prompt=None, temperature=0.7):
-            return "Synthesis that may quote the human debater."
+def test_verdict_is_not_stored_when_a_human_took_a_seat():
+    verdict = 'Verdict that may quote the human.\n```json\n{"recommendation": "Pick A.", "confidence": 0.5}\n```'
+
+    class Provider:
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            return _answer(verdict)
 
     memory = _ClosingMemory()
-    JudgeNode(llm_client=Client(), memory_client=memory)(_state_with_human_debater())
+    JudgeNode(Provider(), memory_client=memory)(_state_with_human_debater())
     assert memory.closed == [(None, True)]
 
     memory = _ClosingMemory()
-    JudgeNode(llm_client=Client(), memory_client=memory)(make_state(stop_after_round=1))
-    assert memory.closed == [("Synthesis that may quote the human debater.", True)]
+    JudgeNode(Provider(), memory_client=memory)(make_state(stop_after_round=1))
+    [(stored, decided)] = memory.closed
+    assert decided is True and "Verdict that may quote the human." in stored
 
 
-def test_fallback_conclusion_is_posted_to_the_feishu_group():
-    """Without a judge LLM the derived conclusion still reaches the group (RC-16)."""
+def test_no_synthesis_result_is_posted_to_the_feishu_group():
+    """Without a verdict the honest line and the facts still reach the group (RC-16)."""
     sent = []
 
     class Bot:
@@ -323,9 +332,7 @@ def test_fallback_conclusion_is_posted_to_the_feishu_group():
             return {"bot_0": Bot()}
 
     state = make_state(stop_after_round=1)
-    command = JudgeNode(llm_client=None, feishu_chat_id="oc_group", feishu_bot_manager=Bots())(
-        state
-    )
+    command = JudgeNode(None, feishu_chat_id="oc_group", feishu_bot_manager=Bots())(state)
 
     assert sent == [("oc_group", command.update["messages"][-1]["content"])]
     assert "Chocolate wins on flavor depth" in sent[0][1]

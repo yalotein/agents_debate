@@ -281,14 +281,19 @@ class DebateExporter:
                     "content": msg["content"],
                     "timestamp": msg["timestamp"],
                 }
+                export_data["blind_spots"] = msg.get("metadata", {}).get("blind_spots", [])
                 break
+        from agents_debate.nodes.judge_node import measured_consensus, synthesis_of
+
+        # The judge's verdict in its fixed shape (design 11, section 8).
+        export_data["synthesis"] = synthesis_of(state)
+        export_data.setdefault("blind_spots", [])
 
         # Termination status
         termination = state.get("termination_status", {})
         # Keep the early-stop score (which may come from a flow-control LLM)
         # distinct from the transcript-derived round-vocabulary overlap shown
         # to users as a descriptive metric. They are not the same measure.
-        from agents_debate.nodes.judge_node import measured_consensus
 
         round_overlap = measured_consensus(state)
         export_data["termination"] = {

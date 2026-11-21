@@ -40,7 +40,7 @@ python --version
 
 Before a live run, verify the selected login with `claude --version` or `codex --version`.
 
-`requirements.txt` installs the package editable with the `server`, `gui`, `memory`, and `dev` extras. Debate participants use the selected Claude Code or Codex CLI; no separate LLM API key is required for these CLI-backed turns. An optional moderator/judge LLM can be configured through `MODERATOR_LLM_*` variables. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` in the CLI or in the GUI's advanced settings.
+`requirements.txt` installs the package editable with the `server`, `gui`, `memory`, and `dev` extras. Debate participants use the selected Claude Code or Codex CLI; no separate LLM API key is required for these CLI-backed turns. An optional moderator early-stop LLM can be configured through `MODERATOR_LLM_*` variables; the judge runs on the selected CLI with web search off. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` in the CLI or in the GUI's advanced settings.
 
 Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 

@@ -48,6 +48,7 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
         "status",
         "state",
         "conclusion",
+        "synthesis",
         "summary",
         "export_path",
         "memory",
@@ -56,6 +57,9 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
     assert result["success"] is True
     assert result["status"] == "completed"
     assert isinstance(result["conclusion"], str) and result["conclusion"]
+    # The fixture judge writes no footer: its text is kept but nothing is decided.
+    assert result["synthesis"]["method"] == "judge_seat"
+    assert result["synthesis"]["reason"] == "JUDGE_FOOTER"
     assert {
         "topic",
         "rounds",

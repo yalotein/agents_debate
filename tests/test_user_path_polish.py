@@ -43,8 +43,12 @@ class TestQuickStartEnvHonoring:
         english = (root / "README.md").read_text(encoding="utf-8")
         chinese = (root / "README_zh.md").read_text(encoding="utf-8")
 
-        assert "heuristic early-stop checks and a template conclusion" in english
-        assert "启发式提前终止判断和模板结论" in chinese
+        # Without the flow-control LLM: heuristic early stop; the judge runs on the CLI
+        # and an unreadable verdict is reported as "no synthesis", not a template (B19).
+        assert "debates use heuristic early-stop checks." in english
+        assert 'the result says "no synthesis" instead of a template' in english
+        assert "辩论会改用启发式提前终止判断。" in chinese
+        assert "而不是使用模板" in chinese
 
     def test_import_does_not_load_repository_dotenv(self, monkeypatch):
         monkeypatch.delenv("MINIMAX_API_KEY", raising=False)
