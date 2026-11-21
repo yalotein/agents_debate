@@ -102,10 +102,12 @@ def _run_database_backed_debate(repo, *, dsn, tenant, user, topic, reply):
 def main() -> int:
     url = _qa_url()
     engine = create_engine(url, pool_pre_ping=True)
+    # agents_memory 0.3 row-level security accepts a personal scope only when
+    # tenant == user, so every client is one account id used as both (row 1.8).
     tenant = f"agents_debate_qa_{uuid.uuid4().hex}"
+    other_user_tenant = f"agents_debate_qa_user_{uuid.uuid4().hex}"
     other_tenant = f"agents_debate_qa_other_{uuid.uuid4().hex}"
     failure_tenant = f"agents_debate_qa_fail_{uuid.uuid4().hex}"
-    user = "isolated-boundary-test"
     prior_marker = f"Prior-debate marker {uuid.uuid4()}"
     other_thread_marker = f"Same-user different-thread marker {uuid.uuid4()}"
     other_user_marker = f"Other-user marker {uuid.uuid4()}"
@@ -119,11 +121,13 @@ def main() -> int:
 
             repo = MemoryRepo.bound(connection)
             with patch.object(MemoryClient, "_create_repo", return_value=repo):
-                primary = MemoryClient(dsn=str(url), tenant=tenant, user=user)
+                primary = MemoryClient(dsn=str(url), tenant=tenant, user=tenant)
                 other_user = MemoryClient(
-                    dsn=str(url), tenant=tenant, user="different-isolated-user"
+                    dsn=str(url), tenant=other_user_tenant, user=other_user_tenant
                 )
-                other_tenant_client = MemoryClient(dsn=str(url), tenant=other_tenant, user=user)
+                other_tenant_client = MemoryClient(
+                    dsn=str(url), tenant=other_tenant, user=other_tenant
+                )
             clients.extend((primary, other_user, other_tenant_client))
             _assert(primary.enabled, "Primary memory client did not enable against QA Postgres.")
             _assert(other_user.enabled, "Other-user QA client did not enable.")
@@ -221,7 +225,7 @@ def main() -> int:
                             repo,
                             dsn=str(url),
                             tenant=tenant,
-                            user=user,
+                            user=tenant,
                             topic="First database-backed debate",
                             reply=graph_marker,
                         )
@@ -238,7 +242,7 @@ def main() -> int:
                             repo,
                             dsn=str(url),
                             tenant=tenant,
-                            user=user,
+                            user=tenant,
                             topic="Second database-backed debate",
                             reply="A fresh scripted reply",
                         )
@@ -269,7 +273,7 @@ def main() -> int:
                         repo,
                         dsn=str(url),
                         tenant=failure_tenant,
-                        user=user,
+                        user=failure_tenant,
                         topic="Database finding-write failure probe",
                         reply=failure_marker,
                     )
@@ -353,7 +357,7 @@ def main() -> int:
                         repo,
                         dsn=str(url),
                         tenant=failure_tenant,
-                        user=user,
+                        user=failure_tenant,
                         topic="Memory recovery after transient write failure",
                         reply=recovery_marker,
                     )
@@ -412,9 +416,10 @@ def main() -> int:
     with engine.connect() as verification:
         remaining = verification.execute(
             text(
-                "SELECT count(*) FROM agents_memory.investigation_events WHERE tenant IN (:a, :b, :c)"
+                "SELECT count(*) FROM agents_memory.investigation_events "
+                "WHERE tenant IN (:a, :b, :c, :d)"
             ),
-            {"a": tenant, "b": other_tenant, "c": failure_tenant},
+            {"a": tenant, "b": other_user_tenant, "c": other_tenant, "d": failure_tenant},
         ).scalar_one()
     engine.dispose()
     _assert(remaining == 0, "QA boundary writes remained after outer transaction rollback.")
