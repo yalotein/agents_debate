@@ -254,7 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--agents",
         "-a",
         nargs="+",
-        help="Agent list (format: name:stance:role:ai|human|h)",
+        help="Agent list (format: name:stance:role:ai|human|h:claude_code|codex); "
+        "the last field picks that seat's CLI (default: --provider)",
     )
     parser.add_argument(
         "--human",
@@ -285,15 +286,16 @@ def quick_mode(args: argparse.Namespace | None = None):
     for agent_str in args.agents or []:
         parts = agent_str.split(":")
         if (
-            len(parts) > 4
+            len(parts) > 5
             or len(parts) < 2
             or not parts[0].strip()
             or parts[1].lower() not in valid_stances
             or (len(parts) > 3 and parts[3].lower() not in {"ai", "human", "h"})
+            or (len(parts) > 4 and parts[4] not in {"claude_code", "codex"})
         ):
             parser.error(
                 f"invalid --agents value {agent_str!r}; expected "
-                "name:support|oppose|neutral[:role[:ai|human|h]]"
+                "name:support|oppose|neutral[:role[:ai|human|h[:claude_code|codex]]]"
             )
         agents.append(
             {
@@ -301,6 +303,7 @@ def quick_mode(args: argparse.Namespace | None = None):
                 "stance": parts[1].lower(),
                 "role": parts[2] if len(parts) > 2 and parts[2] else "Participant",
                 "is_human": len(parts) > 3 and parts[3].lower() in {"human", "h"},
+                "provider": parts[4] if len(parts) > 4 else None,
             }
         )
 

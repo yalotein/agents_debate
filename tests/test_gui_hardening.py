@@ -340,7 +340,7 @@ class TestOutputsAnchoring:
                 {"provider_config", "memory", "workspace", "shuffle_seed"},
             ),
             AgentConfig: (
-                {"name", "stance", "role", "is_human", "model"},
+                {"name", "stance", "role", "is_human", "provider", "model"},
                 set(),
                 {"system_prompt", "system_rules"},
             ),
@@ -413,6 +413,7 @@ class TestOutputsAnchoring:
             "stance": "neutral",
             "role": "辩论参与者",
             "is_human": False,
+            "provider": None,
             "model": None,
         }
         assert set(archive_config["termination"]) == dispositions[TerminationConfig][0]

@@ -1,0 +1,93 @@
+"""Row 3.3: provider and model per seat, unknown config fields fail, one probe per kind."""
+
+import pytest
+from pydantic import ValidationError
+
+from agents_debate.core.config import (
+    AgentConfig,
+    DebateConfig,
+    MemoryConfig,
+    TerminationConfig,
+    WorkspaceConfig,
+)
+from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.providers import ClaudeCodeProvider, CodexProvider
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: AgentConfig(name="A", provder="codex"),
+        lambda: DebateConfig(topic="t", flow_control={}),
+        lambda: TerminationConfig(max_round=3),
+        lambda: MemoryConfig(dns="x"),
+        lambda: WorkspaceConfig(docs=[]),
+        lambda: AgentConfig(provider="gpt"),
+    ],
+)
+def test_unknown_or_invalid_config_fields_are_an_error(build):
+    with pytest.raises(ValidationError):
+        build()
+
+
+@pytest.fixture
+def probes(monkeypatch):
+    calls = []
+
+    def ready(self):
+        calls.append(type(self).__name__)
+        return True, "ready"
+
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", ready)
+    monkeypatch.setattr(CodexProvider, "readiness", ready)
+    return calls
+
+
+def test_each_seat_runs_its_own_cli_and_model_and_each_kind_is_probed_once(probes):
+    config = DebateConfig(
+        topic="mixed seats",
+        agents=[
+            AgentConfig(name="A"),
+            AgentConfig(name="B", provider="codex", model="gpt-seat"),
+            AgentConfig(name="C", provider="codex"),
+            AgentConfig(name="D", provider="claude_code", model="haiku"),
+        ],
+        # allowed_tools is a Claude Code option; the Codex seats must not get it.
+        provider_config={"model": "sonnet", "timeout": 200, "allowed_tools": ["WebSearch"]},
+    )
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    orchestrator.setup(config)
+    try:
+        assert sorted(probes) == ["ClaudeCodeProvider", "CodexProvider"]
+        seats = {name: agent.provider for name, agent in orchestrator.agents.items()}
+        assert isinstance(seats["A"], ClaudeCodeProvider) and seats["A"].model == "sonnet"
+        assert isinstance(seats["B"], CodexProvider) and seats["B"].model == "gpt-seat"
+        assert isinstance(seats["C"], CodexProvider) and seats["C"].model == "sonnet"
+        assert seats["C"].timeout == 200
+        assert isinstance(seats["D"], ClaudeCodeProvider) and seats["D"].model == "haiku"
+        # The judge stays on the debate's own CLI.
+        assert isinstance(orchestrator.judge_provider, ClaudeCodeProvider)
+    finally:
+        orchestrator.stop_all_providers()
+
+
+def test_a_seat_kind_that_is_not_ready_stops_setup_before_any_seat(monkeypatch, probes):
+    monkeypatch.setattr(CodexProvider, "readiness", lambda self: (False, "not logged in"))
+    config = DebateConfig(
+        topic="codex seat down",
+        agents=[AgentConfig(name="A"), AgentConfig(name="B", provider="codex")],
+    )
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    with pytest.raises(RuntimeError, match="'codex' is not ready.*Codex CLI"):
+        orchestrator.setup(config)
+    assert orchestrator.agents == {}
+    assert probes == ["ClaudeCodeProvider"]
+
+
+def test_a_provider_config_key_no_cli_takes_is_an_error(probes):
+    config = DebateConfig(
+        topic="typo", agents=[AgentConfig(name="A")], provider_config={"timout": 30}
+    )
+    with pytest.raises(ValueError, match="Unknown provider_config keys: timout"):
+        DebateOrchestrator(provider_type="claude_code").setup(config)
+    assert probes == []

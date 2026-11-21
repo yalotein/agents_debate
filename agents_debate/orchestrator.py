@@ -37,7 +37,7 @@ from agents_debate.debate_slots import (
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.nodes.judge_node import JudgeNode, measured_consensus, synthesis_of
 from agents_debate.nodes.moderator_node import ModeratorNode
-from agents_debate.providers import AgentProvider, create_provider
+from agents_debate.providers import AgentProvider, create_provider, provider_config_for
 from agents_debate.utils import citation_check
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
@@ -279,27 +279,41 @@ class DebateOrchestrator:
         self.thread_id = f"debate-{uuid.uuid4()}"
 
         # The judge is a seat on the debate's own CLI, web search off, default
-        # sandbox (B19). Its readiness probe stands for every debater: a logged-out
-        # CLI would fail every speech. Prebuilt agents are test/injection
-        # boundaries that bypass the external CLI (the judge is then absent).
+        # sandbox (B19). Each seat runs its own CLI kind (AgentConfig.provider).
+        # Readiness is probed once per distinct kind, before anything starts: a
+        # logged-out CLI would fail every speech of that kind. Prebuilt agents
+        # are test/injection boundaries that bypass the external CLI (the
+        # judge is then absent).
         self.judge_provider = None
-        needs_provider = any(not getattr(agent, "is_human", False) for agent in config.agents)
-        if prebuilt_agents is None and needs_provider:
-            judge_config = {**(config.provider_config or {}), "web_search": False}
+        shared_config = config.provider_config or {}
+        seat_kinds = {
+            agent.provider or self.provider_type for agent in config.agents if not agent.is_human
+        }
+        if prebuilt_agents is None and seat_kinds:
+            judge_config = {
+                **provider_config_for(self.provider_type, shared_config),
+                "web_search": False,
+            }
             judge_config.pop("allowed_tools", None)
             judge_config.pop("disallowed_tools", None)
             self.judge_provider = create_provider(self.provider_type, **judge_config)
-            ready, reason = self.judge_provider.readiness()
-            if not ready:
-                cli_name = "Codex CLI" if self.provider_type == "codex" else "Claude Code CLI"
-                login_check = (
-                    "codex login status" if self.provider_type == "codex" else "claude auth status"
-                )
-                raise RuntimeError(
-                    f"provider_type={self.provider_type!r} is not ready. "
-                    f"Install and log in to {cli_name}, then check with "
-                    f"`{login_check}`. Details: {reason}."
-                )
+            for kind in [self.provider_type, *sorted(seat_kinds - {self.provider_type})]:
+                probe = self.judge_provider
+                if kind != self.provider_type:
+                    probe = create_provider(kind, **provider_config_for(kind, shared_config))
+                try:
+                    ready, reason = probe.readiness()
+                finally:
+                    if probe is not self.judge_provider:
+                        probe.cleanup()
+                if not ready:
+                    cli_name = "Codex CLI" if kind == "codex" else "Claude Code CLI"
+                    login_check = "codex login status" if kind == "codex" else "claude auth status"
+                    raise RuntimeError(
+                        f"provider_type={kind!r} is not ready. "
+                        f"Install and log in to {cli_name}, then check with "
+                        f"`{login_check}`. Details: {reason}."
+                    )
 
         # Create memory client (before agents, so agents can use it)
         self.memory_client = create_memory_client(config.model_dump())
@@ -329,13 +343,16 @@ class DebateOrchestrator:
                         system_prompt=agent_config.system_prompt,
                     )
                 else:
-                    # Create ProviderAgent (using Claude Code CLI, etc.)
+                    # Create ProviderAgent on this seat's CLI kind and model
+                    kind = agent_config.provider or self.provider_type
                     agent = create_provider_agent(
                         name=agent_config.name,
                         persona=agent_config.role,  # role as persona
                         stance=agent_config.stance,
-                        provider_type=self.provider_type,
-                        provider_config=config.provider_config or {},
+                        provider_type=kind,
+                        provider_config=provider_config_for(
+                            kind, shared_config, agent_config.model
+                        ),
                         system_rules=agent_config.system_rules,
                     )
                     # ProviderAgent checks whether a failed CLI call was

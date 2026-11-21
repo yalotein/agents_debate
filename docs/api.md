@@ -62,7 +62,7 @@ does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
 structured summary when found, or `{"error": ...}` when unavailable/not started;
 `get_debate_memory_summary()` returns a string (empty when no memory is available).
 
-`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to the selected CLI provider. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat; a key no CLI takes raises `ValueError`. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
 
@@ -78,10 +78,12 @@ MemoryClient.recall_investigation(investigation_id=None)
 
 ### Configuration models (`agents_debate.core.config`)
 
+Every configuration model rejects unknown fields with a validation error.
+
 | Model | Key fields |
 |---|---|
 | `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
-| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `model=None` (≤200 chars) |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |

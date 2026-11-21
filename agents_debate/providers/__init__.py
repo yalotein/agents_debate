@@ -3,6 +3,9 @@
 Provide unified call interface for different Agent systems.
 """
 
+import inspect
+from typing import Optional
+
 from agents_debate.providers.base import AgentProvider, AgentResult
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
@@ -12,7 +15,14 @@ __all__ = [
     "AgentResult",
     "ClaudeCodeProvider",
     "CodexProvider",
+    "PROVIDERS",
+    "provider_config_for",
 ]
+
+PROVIDERS: dict[str, type[AgentProvider]] = {
+    "claude_code": ClaudeCodeProvider,
+    "codex": CodexProvider,
+}
 
 
 def create_provider(provider_type: str, **kwargs) -> AgentProvider:
@@ -28,16 +38,38 @@ def create_provider(provider_type: str, **kwargs) -> AgentProvider:
     Raises:
         ValueError: Unsupported Provider type
     """
-    providers: dict[str, type[AgentProvider]] = {
-        "claude_code": ClaudeCodeProvider,
-        "codex": CodexProvider,
-    }
+    return _provider_class(provider_type)(**kwargs)
 
-    provider_class = providers.get(provider_type)
+
+def _provider_class(provider_type: str) -> type[AgentProvider]:
+    provider_class = PROVIDERS.get(provider_type)
     if provider_class is None:
         raise ValueError(
             f"Unsupported Provider type: {provider_type}. "
-            f"Available: {', '.join(providers.keys())}"
+            f"Available: {', '.join(PROVIDERS.keys())}"
         )
+    return provider_class
 
-    return provider_class(**kwargs)
+
+def _accepted_keys(provider_class: type[AgentProvider]) -> set[str]:
+    return set(inspect.signature(provider_class.__init__).parameters) - {"self"}
+
+
+def provider_config_for(
+    provider_type: str, provider_config: dict, model: Optional[str] = None
+) -> dict:
+    """The debate's shared provider_config cut to what one seat's CLI takes.
+
+    Seats of different kinds share one provider_config, so a key one CLI
+    takes and the other does not is dropped for the other. A key no CLI
+    takes is an error. ``model`` (the seat's own) overrides the shared one.
+    """
+    accepted = _accepted_keys(_provider_class(provider_type))
+    known = set().union(*(_accepted_keys(cls) for cls in PROVIDERS.values()))
+    unknown = set(provider_config) - known
+    if unknown:
+        raise ValueError(f"Unknown provider_config keys: {', '.join(sorted(unknown))}")
+    config = {key: value for key, value in provider_config.items() if key in accepted}
+    if model:
+        config["model"] = model
+    return config

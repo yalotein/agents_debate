@@ -96,6 +96,8 @@ def test_quick_cli_rejects_out_of_range_rounds_before_backend_check():
         ("--agents", "missing-stance", "invalid --agents value"),
         ("--agents", "Alice:maybe", "invalid --agents value"),
         ("--agents", "Alice:support:Role:robot", "invalid --agents value"),
+        ("--agents", "Alice:support:Role:ai:gpt", "invalid --agents value"),
+        ("--agents", "Alice:support:Role:ai:codex:extra", "invalid --agents value"),
         ("--human", "Alice:maybe", "invalid --human value"),
         ("--human", "Alice:support:Role:extra", "invalid --human value"),
     ],
@@ -120,11 +122,30 @@ def test_quick_cli_rejects_invalid_agent_specs_before_backend_check(option, valu
     [
         (["topic"], 5, None),
         (
-            ["topic", "--rounds", "1", "--agents", "Alice:support:Pro:ai", "Bob:oppose:Con:ai"],
+            [
+                "topic",
+                "--rounds",
+                "1",
+                "--agents",
+                "Alice:support:Pro:ai",
+                "Bob:oppose:Con:ai:codex",
+            ],
             1,
             [
-                {"name": "Alice", "stance": "support", "role": "Pro", "is_human": False},
-                {"name": "Bob", "stance": "oppose", "role": "Con", "is_human": False},
+                {
+                    "name": "Alice",
+                    "stance": "support",
+                    "role": "Pro",
+                    "is_human": False,
+                    "provider": None,
+                },
+                {
+                    "name": "Bob",
+                    "stance": "oppose",
+                    "role": "Con",
+                    "is_human": False,
+                    "provider": "codex",
+                },
             ],
         ),
         (
@@ -139,7 +160,13 @@ def test_quick_cli_rejects_invalid_agent_specs_before_backend_check(option, valu
             ],
             20,
             [
-                {"name": "Alice", "stance": "neutral", "role": "Reviewer", "is_human": True},
+                {
+                    "name": "Alice",
+                    "stance": "neutral",
+                    "role": "Reviewer",
+                    "is_human": True,
+                    "provider": None,
+                },
                 {"name": "Chair", "stance": "support", "role": "Moderator", "is_human": True},
             ],
         ),

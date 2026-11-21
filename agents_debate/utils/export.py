@@ -143,7 +143,7 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
         safe_agents.append(
             {
                 key: agent[key]
-                for key in ("name", "stance", "role", "is_human", "model")
+                for key in ("name", "stance", "role", "is_human", "provider", "model")
                 if key in agent
             }
         )

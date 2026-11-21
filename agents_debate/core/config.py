@@ -37,6 +37,8 @@ class TerminationCondition(str, Enum):
 class TerminationConfig(BaseModel):
     """Termination condition configuration"""
 
+    model_config = ConfigDict(extra="forbid")
+
     max_rounds: int = Field(default=5, ge=1, le=20, description="Maximum debate rounds")
     consensus_threshold: float = Field(
         default=0.95,
@@ -69,7 +71,10 @@ class AgentConfig(BaseModel):
     """Single agent configuration
 
     All fields have sensible defaults - can be instantiated empty.
+    Unknown fields are an error, so a misspelt setting never runs silently.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(
         default="",
@@ -98,15 +103,21 @@ class AgentConfig(BaseModel):
         max_length=12_000,
         description="Per-agent fixed system rules; defaults to the shared built-in rule text",
     )
+    provider: Optional[Literal["claude_code", "codex"]] = Field(
+        default=None,
+        description="Agent CLI for this seat; None uses the debate's provider",
+    )
     model: Optional[str] = Field(
         default=None,
         max_length=200,
-        description="Specify the model to use (overrides global configuration)",
+        description="Model for this seat's CLI (overrides provider_config['model'])",
     )
 
 
 class MemoryConfig(BaseModel):
     """agents_memory configuration"""
+
+    model_config = ConfigDict(extra="forbid")
 
     enabled: Optional[bool] = Field(
         default=None,
@@ -134,6 +145,8 @@ class MemoryConfig(BaseModel):
 
 class WorkspaceConfig(BaseModel):
     """Workspace configuration for pre-debate background information"""
+
+    model_config = ConfigDict(extra="forbid")
 
     background_docs: List[str] = Field(
         default_factory=list,
@@ -219,7 +232,7 @@ class DebateConfig(BaseModel):
     timeout: int = Field(default=300, ge=30, le=600, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     @model_validator(mode="after")
     def validate_debate_identity(self) -> "DebateConfig":
