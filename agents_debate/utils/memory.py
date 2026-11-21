@@ -53,6 +53,26 @@ _MAX_CROSS_INVESTIGATIONS = 20
 _MAX_FAILURES_IN_ROW = 3
 # SQLSTATEs for a database without the agents_memory schema or its functions.
 _SCHEMA_MISSING = {"3F000", "42P01", "42883"}
+# agents_memory's heuristic recall fills empty axes with these sentences and
+# tags unsupported findings; neither is a claim a debater should cite.
+_RECALL_PLACEHOLDERS = {
+    "Nothing settled yet.",
+    "No open priorities right now.",
+    "No evidence gaps — every open finding has supporting provenance.",
+}
+_NO_PROVENANCE_SUFFIX = " (no provenance recorded yet)"
+
+
+def _real_rows(rows: Any) -> List[Any]:
+    """Recall rows without agents_memory's placeholder rows."""
+    return [
+        row
+        for row in rows or []
+        if not (
+            isinstance(row, str)
+            and (row in _RECALL_PLACEHOLDERS or row.endswith(_NO_PROVENANCE_SUFFIX))
+        )
+    ]
 
 
 def _refusal_step(exc: Exception) -> str:
@@ -338,9 +358,9 @@ class MemoryClient:
             recall = self._repo.recall(scope, use_llm=False)
             return {
                 "investigation_id": scope.investigation_id,
-                "what_matters_now": recall.what_matters_now,
-                "decided": recall.decided,
-                "findings": recall.still_open,
+                "what_matters_now": _real_rows(recall.what_matters_now),
+                "decided": _real_rows(recall.decided),
+                "findings": _real_rows(recall.still_open),
                 "why": recall.why,
             }
         except Exception:
@@ -505,7 +525,7 @@ class MemoryClient:
 
                 source = investigation.get("title") or "agents_memory investigation"
                 for axis in ("what_matters_now", "decided", "still_open"):
-                    for row in getattr(recalled, axis, None) or []:
+                    for row in _real_rows(getattr(recalled, axis, None)):
                         text = (
                             row
                             if isinstance(row, str)

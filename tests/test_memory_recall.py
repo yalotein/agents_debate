@@ -435,6 +435,35 @@ class TestCrossInvestigationSummary:
         assert repo.recalled == investigation_ids[:20]
         assert [claim["claim"] for claim in claims] == investigation_ids[:20]
 
+    def test_agents_memory_placeholder_rows_never_reach_the_prompt(self):
+        class Scope:
+            def __init__(self, **values):
+                self.__dict__.update(values)
+
+        class Repo(self.FakeRepo):
+            def list_investigations(self, _scope, *, namespace=None):
+                return [{"id": "prior", "title": "Earlier debate"}]
+
+            def recall(self, scope, *, use_llm=True):
+                # agents_memory's heuristic narrative for a thread with one unsupported finding
+                return SimpleNamespace(
+                    what_matters_now=[DISTINCTIVE_FACT],
+                    decided=["Nothing settled yet."],
+                    still_open=[f"{DISTINCTIVE_FACT} (no provenance recorded yet)"],
+                    why="No citations recorded yet.",
+                )
+
+        client = self._client(Repo([]), semantic_index_enabled=False)
+        client.investigation_id = "current"
+        with mock.patch.object(MemoryClient, "_memory_api", return_value=(object, Scope)):
+            claims = client.get_relevant_claims("topic")
+            summary = client.get_debate_memory_summary("topic")
+
+        assert [claim["claim"] for claim in claims] == [DISTINCTIVE_FACT]
+        assert "Nothing settled yet" not in summary
+        assert "no provenance recorded yet" not in summary
+        assert DISTINCTIVE_FACT in summary
+
 
 class TestCitationRecording:
     def test_each_resource_becomes_one_recorded_citation(self):
