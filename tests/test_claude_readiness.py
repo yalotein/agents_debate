@@ -29,7 +29,9 @@ def fake_claude(tmp_path, monkeypatch):
         )
         cli_path.chmod(cli_path.stat().st_mode | stat.S_IXUSR)
         monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-        return lambda: [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+        return lambda: (
+            [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+        )
 
     return make
 
@@ -44,7 +46,11 @@ def _ready(**kwargs):
 
 def test_not_logged_in_when_sandboxed_is_not_ready_and_says_what_to_do(fake_claude):
     probes = fake_claude(
-        {"type": "result", "is_error": True, "result": f"Not logged in · Please run /login {ACCOUNT_DETAIL}"},
+        {
+            "type": "result",
+            "is_error": True,
+            "result": f"Not logged in · Please run /login {ACCOUNT_DETAIL}",
+        },
         exit_code=1,
     )
 
@@ -66,7 +72,9 @@ def test_not_logged_in_when_sandboxed_is_not_ready_and_says_what_to_do(fake_clau
 
 
 def test_other_is_error_is_not_ready(fake_claude):
-    fake_claude({"type": "result", "is_error": True, "subtype": "error", "result": "API Error: 529"})
+    fake_claude(
+        {"type": "result", "is_error": True, "subtype": "error", "result": "API Error: 529"}
+    )
 
     ready, reason = _ready(model="sonnet")
 

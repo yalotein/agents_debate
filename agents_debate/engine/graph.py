@@ -233,6 +233,7 @@ class DebateGraph:
                         stance=agent_config.stance,
                         role=agent_config.role,
                         system_prompt=agent_config.system_prompt,
+                        language=config.language,
                     )
                 else:
                     # Create ProviderAgent on this seat's CLI kind and model

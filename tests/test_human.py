@@ -74,3 +74,14 @@ def test_an_accepted_human_statement_reaches_the_console_transcript(monkeypatch)
     human = TypedHuman(name="Alice", stance="support", role="Proponent")
     speaker.create_agent_node(human)(state)
     assert [m["content"] for m in printed] == ["my own view"]
+
+
+def test_fallback_roles_follow_the_debate_language():
+    """A role that bypasses DebateConfig comes from the engine catalogue, not fixed English."""
+    state = create_initial_state("话题", [{"name": "甲"}], {"language": "zh"})
+    assert state["agents"]["甲"]["role"] == "辩论参与者"
+    assert create_initial_state("t", [{"name": "A"}], {})["agents"]["A"]["role"] == (
+        "Debate participant"
+    )
+    assert HumanAgent(name="甲", stance="support", language="zh").role == "辩论参与者"
+    assert HumanAgent(name="甲", language="zh").persona == "辩论参与者"

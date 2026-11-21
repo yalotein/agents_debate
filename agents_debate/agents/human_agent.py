@@ -7,6 +7,7 @@ Supports both the new persona-based system and the old stance-based system.
 from typing import List, Optional, Tuple
 
 from agents_debate.core.state import DebateState, Resource, get_debate_history
+from agents_debate.i18n import tr
 from agents_debate.utils.display import print_info, print_warning
 
 
@@ -23,6 +24,7 @@ class HumanAgent:
         stance: Optional[str] = None,
         role: Optional[str] = None,
         system_prompt: Optional[str] = None,
+        language: str = "en",
     ):
         """Initialize human participant
 
@@ -32,6 +34,7 @@ class HumanAgent:
             stance: Stance (old version, deprecated)
             role: Role/stance description
             system_prompt: Custom prompt
+            language: Debate language for the fallback role (``en``/``zh``)
         """
         self.name = name
         self.persona: Optional[str]
@@ -46,11 +49,11 @@ class HumanAgent:
         # Old version: use stance
         elif stance:
             self.stance = stance
-            self.role = role or "Participant"
+            self.role = role or tr("prompt.default_role", language)
             self.persona = None
         else:
             # Default
-            self.persona = "Human Participant"
+            self.persona = tr("prompt.default_role", language)
             self.role = self.persona
             self.stance = None
 
