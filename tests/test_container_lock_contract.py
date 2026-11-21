@@ -7,8 +7,8 @@ def test_gui_container_syncs_locked_gui_dependencies_without_shipping_uv():
     streamlit_config = (root / ".streamlit" / "config.toml").read_text(encoding="utf-8")
 
     assert (
-        "FROM python:3.13-slim@sha256:"
-        "cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f" in dockerfile
+        "FROM python:3.13-alpine@sha256:"
+        "9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e" in dockerfile
     )
     assert "COPY pyproject.toml uv.lock README.md ./" in dockerfile
     assert (

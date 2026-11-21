@@ -6,7 +6,9 @@
 # @anthropic-ai/claude-code, a mounted credential volume, and the FEISHU_*_1..4
 # variable names in docker-compose.yml. Tracked in docs/issues/.
 
-FROM python:3.13-slim@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f
+# Alpine, not Debian slim: on 2026-11-21 the newest trixie slim still carried
+# 13 unfixed HIGH OS CVEs; Alpine 3.24 scanned clean.
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
 
 LABEL maintainer="Agent Debate Team" \
       version="0.1.0" \
@@ -35,8 +37,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
 RUN mkdir -p /app/outputs
 
 # Create non-root user
-RUN groupadd -r appuser && \
-    useradd -r -g appuser appuser && \
+RUN addgroup -S appuser && \
+    adduser -S -G appuser appuser && \
     chown -R appuser:appuser /app
 
 # Switch to non-root user
@@ -45,7 +47,7 @@ USER appuser
 # Expose Streamlit default port
 EXPOSE 8501
 
-# Health check: python only; the slim base does not ship curl
+# Health check: python only; the base does not ship curl
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
 
