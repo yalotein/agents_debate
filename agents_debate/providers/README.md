@@ -8,5 +8,6 @@ Model and Feishu provider adapters used by debate agents.
 | [base.py](base.py) | File |
 | [claude_code_provider.py](claude_code_provider.py) | File |
 | [codex_provider.py](codex_provider.py) | File |
+| [process.py](process.py) | The one child-process runner both CLI providers use: environment allow list, process-group stop, timeout, output cap |
 | [feishu_longpoll_client.py](feishu_longpoll_client.py) | File |
 | [feishu_provider.py](feishu_provider.py) | File |

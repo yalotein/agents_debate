@@ -1,0 +1,200 @@
+"""One child-process runner for every agent CLI provider (claude, codex).
+
+A provider builds its command line and parses the output; this module owns the
+rest: the child environment allow list, its own session so a stop can kill the
+whole process tree, a writer thread (a child that never reads stdin cannot
+block the caller), a deadline, an output cap and a bounded stderr tail.
+"""
+
+import logging
+import os
+import signal
+import subprocess
+import threading
+import time
+from typing import List, Optional
+
+logger = logging.getLogger(__name__)
+
+MAX_OUTPUT_BYTES = 8 * 1024 * 1024
+
+# Design 50 section 3.4: a variable that tells a CLI where its own login lives
+# may pass; a provider's model API key and every application secret may not
+# (tests/test_cli_process.py names the refused ones).
+_COMMON_CHILD_ENV = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "TMP",
+        "TEMP",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "XDG_CONFIG_HOME",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "NODE_EXTRA_CA_CERTS",
+        "SSL_CERT_FILE",
+    }
+)
+CHILD_ENV = {
+    "claude": _COMMON_CHILD_ENV
+    | {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"},
+    "codex": _COMMON_CHILD_ENV | {"CODEX_HOME"},
+}
+
+
+def child_environment(kind: str) -> dict[str, str]:
+    """The environment a ``kind`` CLI child gets: the allow list, nothing else."""
+    allowed = CHILD_ENV[kind]
+    return {name: value for name, value in os.environ.items() if name.upper() in allowed}
+
+
+class CliProcess:
+    """Runs one CLI call at a time for a provider and can stop it from any thread."""
+
+    def __init__(self, kind: str, label: str):
+        self.kind = kind
+        self.label = label
+        self.proc: Optional[subprocess.Popen[bytes]] = None
+        self._stop_requested = threading.Event()
+
+    def begin_call(self) -> None:
+        """Forget a stop from an earlier call; call once per provider call."""
+        self._stop_requested.clear()
+
+    def stop_requested(self) -> bool:
+        return self._stop_requested.is_set()
+
+    def stop(self) -> None:
+        """Kill the running child's process group; no new run may start."""
+        self._stop_requested.set()
+        self._kill()
+
+    def _kill(self) -> None:
+        proc = self.proc
+        if proc is None:
+            return
+        try:
+            # start_new_session makes the child PID its process-group ID. Kill
+            # the group even if the direct child exited while a descendant
+            # still holds one of its pipes open.
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+    def run(
+        self, cmd: List[str], stdin_text: str, cwd: str, timeout: float
+    ) -> "tuple[Optional[str], Optional[str]]":
+        """Return (stdout, None) on a clean exit, else (None, error)."""
+        if self._stop_requested.is_set():
+            # stop() landed before this run (e.g. during a retry backoff).
+            return None, f"{self.label} call stopped before it started"
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=cwd,
+            start_new_session=True,
+            env=child_environment(self.kind),
+        )
+        self.proc = proc
+        if self._stop_requested.is_set():
+            self._kill()  # stop() landed before the handle was published
+        stdout_buffer = bytearray()
+        too_large = threading.Event()
+        stderr_tail = bytearray()
+        limit = MAX_OUTPUT_BYTES
+
+        def drain_stdout() -> None:
+            assert proc.stdout is not None
+            while True:
+                chunk = proc.stdout.read(64 * 1024)
+                if not chunk:
+                    return
+                if len(stdout_buffer) + len(chunk) > limit:
+                    too_large.set()
+                    return
+                stdout_buffer.extend(chunk)
+
+        def drain_stderr() -> None:
+            # Keep the last 2 KB only; it is logged at DEBUG when the CLI fails.
+            stream = proc.stderr
+            assert stream is not None
+            for chunk in iter(lambda: stream.read(4096), b""):
+                stderr_tail.extend(chunk)
+                del stderr_tail[:-2048]
+
+        def send_input() -> None:
+            assert proc.stdin is not None
+            try:
+                proc.stdin.write(stdin_text.encode("utf-8"))
+                proc.stdin.flush()
+            except OSError:
+                pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+
+        stdout_reader = threading.Thread(target=drain_stdout, daemon=True)
+        stderr_reader = threading.Thread(target=drain_stderr, daemon=True)
+        stdin_writer = threading.Thread(target=send_input, daemon=True)
+        for thread in (stdout_reader, stderr_reader, stdin_writer):
+            thread.start()
+        too_large_error = f"{self.label} output exceeded the {limit}-byte limit"
+        deadline = time.monotonic() + timeout
+        error: Optional[str] = None
+        try:
+            while error is None:
+                if too_large.is_set():
+                    error = too_large_error
+                elif time.monotonic() >= deadline:
+                    error = f"Execution timeout (exceeded {timeout} seconds)"
+                elif proc.poll() is not None and not stdout_reader.is_alive():
+                    break
+                else:
+                    time.sleep(0.01)
+            stdout_reader.join(timeout=1)
+            stdin_writer.join(timeout=1)
+            # The child can exit in the same window that the reader sees an
+            # oversized last chunk; re-check so it is never parsed as success.
+            if error is None and too_large.is_set():
+                error = too_large_error
+            if error is not None:
+                return None, error
+            if proc.returncode != 0:
+                stderr_reader.join(timeout=1)
+                logger.debug(
+                    "%s stderr tail: %s", self.label, bytes(stderr_tail).decode(errors="replace")
+                )
+                return None, f"{self.label} exited with status {proc.returncode}"
+            try:
+                return bytes(stdout_buffer).decode("utf-8"), None
+            except UnicodeDecodeError:
+                return None, f"{self.label} output was not valid UTF-8"
+        finally:
+            if error is not None or proc.poll() is None:
+                self._kill()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)
+            if self.proc is proc:
+                self.proc = None

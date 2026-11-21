@@ -1,0 +1,236 @@
+"""The shared child-process runner, proven once against every CLI provider (RC-09).
+
+Each case runs a fake CLI script through the provider's real call path, so a
+third provider added to ``CALLS`` gets the same proof: timeout, stop, non-zero
+exit, large output, invalid encoding, a child that never reads stdin, a stop
+that lands before the handle is published, and the child environment.
+"""
+
+import json
+import os
+import stat
+import subprocess
+import threading
+import time
+
+import pytest
+
+from agents_debate.providers import claude_code_provider, process
+from agents_debate.providers.base import validate_agent_result
+from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from agents_debate.providers.codex_provider import CodexProvider
+
+# Spawns a descendant that inherits stdout, appends its PID to the marker, then
+# both sleep. Killing only the parent would leave the pipe held open.
+SPAWNER_SCRIPT = """#!/usr/bin/env bash
+echo '{"type":"result","result":"STALE_GHOST_OUTPUT"}'
+sleep 60 &
+echo $! >> "$FAKE_MARKER"
+sleep 60
+"""
+
+# kind of provider, how to make it, which method makes one call
+CALLS = {
+    "claude": ("claude", "call_agent"),
+    "claude-stream": ("claude", "call_agent_streaming"),
+    "codex": ("codex", "call_agent"),
+}
+
+
+def pid_alive(pid: int) -> bool:
+    """True only while the process runs; a killed, unreaped zombie counts as dead."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:  # Linux: read the state from procfs
+        with open(f"/proc/{pid}/stat") as f:
+            state = f.read().rsplit(")", 1)[1].split()[0]
+        return state != "Z"
+    except OSError:
+        pass
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    state = out.stdout.strip()
+    return bool(state) and not state.startswith("Z")
+
+
+def wait_for_marker(marker, seconds: float = 30.0):
+    """Wait for the fake CLI to publish a PID (first exec can be slow on a busy host)."""
+    for _ in range(int(seconds / 0.1)):
+        if marker.exists() and marker.read_text().strip():
+            break
+        time.sleep(0.1)
+    return marker.exists()
+
+
+def wait_for_death(pid: int, seconds: float = 20.0):
+    """Wait until pid is dead (killpg delivery and reaping are not synchronous)."""
+    for _ in range(int(seconds / 0.1)):
+        if not pid_alive(pid):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+@pytest.fixture(params=sorted(CALLS))
+def cli(request, tmp_path, monkeypatch):
+    """Return make(script, timeout) -> (call, provider, marker) for one provider."""
+    kind, method = CALLS[request.param]
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    # A timed-out Claude call is retried once; do not wait for the backoff.
+    monkeypatch.setattr(claude_code_provider, "_claude_retry_backoff", lambda _a: None)
+    marker = tmp_path / "marker"
+    providers = []
+
+    def make(script: str, timeout: int = 5):
+        path = tmp_path / f"fake-{kind}"
+        path.write_text(script.replace("$FAKE_MARKER", str(marker)))
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        if kind == "claude":
+            provider = ClaudeCodeProvider(claude_path=str(path), timeout=timeout)
+        else:
+            provider = CodexProvider(codex_path=str(path), timeout=timeout)
+        providers.append(provider)
+        return getattr(provider, method), provider, marker
+
+    make.kind = kind
+    yield make
+    for provider in providers:
+        provider.cleanup()
+
+
+def _failed(result) -> None:
+    assert result.success is False
+    assert result.result == ""
+    assert validate_agent_result(result) is None
+
+
+def test_timeout_fires_and_kills_the_process_tree(cli):
+    call, _, marker = cli(SPAWNER_SCRIPT, timeout=1)
+
+    result = call("say something")
+
+    _failed(result)
+    assert result.error == "Execution timeout (exceeded 1 seconds)"
+    pids = [int(line) for line in marker.read_text().split()]
+    assert pids and all(wait_for_death(pid) for pid in pids), "timeout left a descendant alive"
+
+
+def test_stop_kills_the_tree_and_discards_partial_output(cli):
+    call, provider, marker = cli(SPAWNER_SCRIPT, timeout=30)
+    outcome = {}
+    thread = threading.Thread(target=lambda: outcome.setdefault("result", call("speak")))
+    thread.start()
+    try:
+        assert wait_for_marker(marker), "fake CLI never started"
+        child_pid = int(marker.read_text().split()[0])
+        assert pid_alive(child_pid)
+        provider.stop()
+        thread.join(timeout=15)
+        assert not thread.is_alive(), "the call did not return after stop()"
+    finally:
+        provider.cleanup()
+        thread.join(timeout=15)
+
+    assert wait_for_death(child_pid), "a descendant survived stop()"
+    _failed(outcome["result"])
+    assert "STALE_GHOST_OUTPUT" not in outcome["result"].result
+    assert marker.read_text().split() == [str(child_pid)]  # no retry after a stop
+
+
+def test_stop_before_the_handle_is_published_is_honoured(cli, monkeypatch):
+    call, provider, _ = cli("#!/usr/bin/env bash\nsleep 60\n", timeout=30)
+    real_popen = subprocess.Popen
+
+    def popen_then_stop(*args, **kwargs):
+        proc = real_popen(*args, **kwargs)
+        provider.stop()  # lands after Popen, before the runner stores the handle
+        return proc
+
+    monkeypatch.setattr(process.subprocess, "Popen", popen_then_stop)
+    started = time.monotonic()
+
+    _failed(call("speak"))
+    assert time.monotonic() - started < 5
+
+
+def test_nonzero_exit_is_a_failure_even_with_a_result_on_stdout(cli):
+    call, _, _ = cli(
+        '#!/usr/bin/env bash\necho \'{"type":"result","result":"must not be accepted"}\'\nexit 23\n'
+    )
+
+    result = call("say something")
+
+    _failed(result)
+    assert result.error.endswith("exited with status 23")
+
+
+def test_output_over_the_cap_is_refused(cli, monkeypatch):
+    monkeypatch.setattr(process, "MAX_OUTPUT_BYTES", 64)
+    call, _, _ = cli("#!/usr/bin/env python3\nprint('x' * 128)\n")
+
+    result = call("say something")
+
+    _failed(result)
+    assert result.error.endswith("output exceeded the 64-byte limit")
+
+
+def test_invalid_encoding_is_a_failure(cli):
+    call, _, _ = cli("#!/usr/bin/env python3\nimport sys\nsys.stdout.buffer.write(b'\\xff')\n")
+
+    result = call("say something")
+
+    _failed(result)
+    assert result.error.endswith("output was not valid UTF-8")
+
+
+def test_a_child_that_never_reads_stdin_still_times_out(cli):
+    call, _, _ = cli("#!/usr/bin/env bash\nsleep 60\n", timeout=1)
+    started = time.monotonic()
+
+    result = call("x" * (1024 * 1024))  # far beyond any pipe buffer
+
+    assert time.monotonic() - started < 10
+    _failed(result)
+    assert result.error == "Execution timeout (exceeded 1 seconds)"
+
+
+LOGIN_NAMES = {
+    "claude": {"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"},
+    "codex": {"CODEX_HOME"},
+}
+NEVER_PASSED = {
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "MINIMAX_API_KEY",
+    "DATABASE_URL",
+    "AD_DSN",
+    "AD_ENABLE_CODEX",
+    "DEBATE_CONTROL_TOKEN",
+}
+
+
+def test_child_gets_only_the_allow_list(cli, monkeypatch, tmp_path):
+    # AD_ENABLE_CODEX is already "1" (the fixture) and must not reach the child either.
+    for name in (NEVER_PASSED - {"AD_ENABLE_CODEX"}) | LOGIN_NAMES["claude"] | LOGIN_NAMES["codex"]:
+        monkeypatch.setenv(name, f"synthetic-{name.lower()}")
+    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1")
+    dump = tmp_path / "child-env.json"
+    call, _, _ = cli(
+        "#!/usr/bin/env python3\nimport json, os\n"
+        f"open({str(dump)!r}, 'w').write(json.dumps(dict(os.environ)))\n"
+    )
+
+    call("say something")
+
+    env = json.loads(dump.read_text())
+    names = {name.upper() for name in env}  # the host may also hold no_proxy and the like
+    other = "codex" if cli.kind == "claude" else "claude"
+    assert names <= process.CHILD_ENV[cli.kind] | {"__CF_USER_TEXT_ENCODING"}
+    assert not NEVER_PASSED & names
+    assert LOGIN_NAMES[cli.kind] <= names
+    assert not LOGIN_NAMES[other] & names
+    assert env["NO_PROXY"] == "localhost,127.0.0.1"

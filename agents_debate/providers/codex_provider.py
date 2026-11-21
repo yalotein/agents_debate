@@ -9,42 +9,14 @@ not reads or the shell, so Codex seats stay off unless ``AD_ENABLE_CODEX=1``.
 import json
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
-import threading
 import time
 from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
-
-_MAX_CODEX_OUTPUT_BYTES = 8 * 1024 * 1024
-
-_CODEX_CHILD_ENV = {
-    "PATH",
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "SYSTEMROOT",
-    "WINDIR",
-    "COMSPEC",
-    "PATHEXT",
-    "TMP",
-    "TEMP",
-    "TMPDIR",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "XDG_CONFIG_HOME",
-    "CODEX_HOME",
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "NO_PROXY",
-    "NODE_EXTRA_CA_CERTS",
-    "SSL_CERT_FILE",
-}
+from agents_debate.providers.process import CliProcess, child_environment
 
 _CODEX_DISABLED = (
     "Codex debaters are off: its read-only sandbox can still read the disk. "
@@ -54,12 +26,6 @@ _CODEX_DISABLED = (
 
 def codex_enabled() -> bool:
     return os.environ.get("AD_ENABLE_CODEX", "").strip() == "1"
-
-
-def _codex_child_environment() -> dict[str, str]:
-    """Pass only CLI runtime/auth settings, not unrelated app credentials."""
-    allowed = {name.upper() for name in _CODEX_CHILD_ENV}
-    return {name: value for name, value in os.environ.items() if name.upper() in allowed}
 
 
 class CodexProvider(AgentProvider):
@@ -80,7 +46,7 @@ class CodexProvider(AgentProvider):
         self.timeout = timeout
         self.sandbox = sandbox
         self.web_search = bool(web_search)
-        self._current_proc: Optional[subprocess.Popen[bytes]] = None
+        self._process = CliProcess("codex", "Codex CLI")
         self._scratch_dir: Optional[str] = None
 
     def get_name(self) -> str:
@@ -95,16 +61,7 @@ class CodexProvider(AgentProvider):
 
     def stop(self) -> None:
         """Kill the CLI and its descendants so interrupt works immediately."""
-        proc = self._current_proc
-        if proc is not None:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError, OSError):
-                if proc.poll() is None:
-                    try:
-                        proc.kill()
-                    except Exception:
-                        pass
+        self._process.stop()
 
     def cleanup(self) -> None:
         self.stop()
@@ -128,7 +85,7 @@ class CodexProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=5,
-                env=_codex_child_environment(),
+                env=child_environment("codex"),
             )
             if version.returncode != 0:
                 return False, "Codex CLI version check failed; update or reinstall it"
@@ -137,7 +94,7 @@ class CodexProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=10,
-                env=_codex_child_environment(),
+                env=child_environment("codex"),
             )
             if auth.returncode != 0:
                 return False, "Codex CLI is not logged in"
@@ -195,80 +152,13 @@ class CodexProvider(AgentProvider):
             cmd.extend(["--model", self.model])
 
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                cwd=scratch,
-                start_new_session=True,
-                env=_codex_child_environment(),
-            )
-            self._current_proc = proc
-            output = bytearray()
-            too_large = threading.Event()
-
-            def drain() -> None:
-                assert proc.stdout is not None
-                while True:
-                    chunk = proc.stdout.read(64 * 1024)
-                    if not chunk:
-                        return
-                    if len(output) + len(chunk) > _MAX_CODEX_OUTPUT_BYTES:
-                        too_large.set()
-                        return
-                    output.extend(chunk)
-
-            def send_prompt() -> None:
-                # On its own thread: a child that never reads stdin must not
-                # block the caller past the deadline below.
-                assert proc.stdin is not None
-                try:
-                    proc.stdin.write(prompt.encode("utf-8"))
-                except OSError:
-                    pass
-                finally:
-                    try:
-                        proc.stdin.close()
-                    except OSError:
-                        pass
-
-            reader = threading.Thread(target=drain, daemon=True)
-            reader.start()
-            threading.Thread(target=send_prompt, daemon=True).start()
+            self._process.begin_call()
+            stdout, error = self._process.run(cmd, prompt, scratch, self.timeout)
+            if error is not None:
+                return self._failure(error, start)
             try:
-                deadline = time.monotonic() + self.timeout
-                while proc.poll() is None and reader.is_alive():
-                    if too_large.is_set():
-                        self.stop()
-                        return self._failure("Codex CLI output exceeded the 8 MiB limit", start)
-                    if time.monotonic() >= deadline:
-                        self.stop()
-                        return self._failure(
-                            f"Execution timeout (exceeded {self.timeout} seconds)", start
-                        )
-                    time.sleep(0.01)
-                proc.wait(timeout=2)
-                reader.join(timeout=1)
-            finally:
-                if proc.poll() is None:
-                    self.stop()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                if self._current_proc is proc:
-                    self._current_proc = None
-
-            if too_large.is_set():
-                return self._failure("Codex CLI output exceeded the 8 MiB limit", start)
-            if proc.returncode != 0:
-                return self._failure(f"Codex CLI exited with status {proc.returncode}", start)
-            try:
-                events = [
-                    json.loads(line) for line in output.decode("utf-8").splitlines() if line.strip()
-                ]
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                events = [json.loads(line) for line in (stdout or "").splitlines() if line.strip()]
+            except json.JSONDecodeError:
                 return self._failure("Codex CLI returned unreadable JSONL output", start)
 
             final = ""

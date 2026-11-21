@@ -4,68 +4,23 @@ Call Claude Code Agent through CLI.
 """
 
 import json
-import logging
 import os
 import shutil
-import signal
 import subprocess
-import threading
 import tempfile
 import time
 from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
+from agents_debate.providers.process import CliProcess, child_environment
 
-logger = logging.getLogger(__name__)
-
-_MAX_CLAUDE_OUTPUT_BYTES = 8 * 1024 * 1024
 _MAX_CLAUDE_TIMEOUT_RETRIES = 1
 _CLAUDE_RETRY_BACKOFF_SECONDS = 0.25
 
 
 def _claude_retry_backoff(attempt: int) -> None:
     time.sleep(_CLAUDE_RETRY_BACKOFF_SECONDS * (2**attempt))
-
-
-_CLAUDE_CHILD_ENV = {
-    "PATH",
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "SYSTEMROOT",
-    "WINDIR",
-    "COMSPEC",
-    "PATHEXT",
-    "TMP",
-    "TEMP",
-    "TMPDIR",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "XDG_CONFIG_HOME",
-    "ANTHROPIC_AUTH_TOKEN",
-    "ANTHROPIC_BASE_URL",
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "NO_PROXY",
-    "NODE_EXTRA_CA_CERTS",
-    "SSL_CERT_FILE",
-    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
-    "CLAUDE_CODE_OAUTH_TOKEN",
-    "CLAUDE_CONFIG_DIR",
-}
-
-
-def _claude_child_environment() -> dict[str, str]:
-    """Build a minimal environment for the Claude CLI child process.
-
-    In particular, do not inherit unrelated model-provider, database, or
-    deployment credentials from the hosting application.
-    """
-    allowed = {name.upper() for name in _CLAUDE_CHILD_ENV}
-    return {name: value for name, value in os.environ.items() if name.upper() in allowed}
 
 
 class ClaudeCodeProvider(AgentProvider):
@@ -129,11 +84,8 @@ class ClaudeCodeProvider(AgentProvider):
         else:
             self.disallowed_tools = list(disallowed_tools)
         self.permission_mode = permission_mode
-        # Handle to the in-flight claude subprocess (Popen) so stop() can
-        # kill a running speech immediately instead of waiting for timeout
-        self._current_proc: Optional[subprocess.Popen[bytes]] = None
-        # Set by an external stop() during a call: no new attempt may start.
-        self._stop_requested = threading.Event()
+        # The in-flight child, so stop() can kill a running speech at once.
+        self._process = CliProcess("claude", "Claude Code CLI")
         # Scratch cwd for speeches. Running in the server's checkout gave the
         # agent the repository as its working directory; a debater needs none.
         self._scratch_dir: Optional[str] = None
@@ -147,30 +99,8 @@ class ClaudeCodeProvider(AgentProvider):
         return self._scratch_dir
 
     def stop(self):
-        """Kill the in-flight claude subprocess tree, if any.
-
-        Called by the GUI on stop/interrupt so the debate reacts immediately
-        instead of after the current speech finishes. Kills the whole process
-        group (the CLI spawns children that inherit the stdout pipe; killing
-        only the parent would leave communicate() blocked on those orphans).
-        """
-        self._stop_requested.set()
-        self._kill_current()
-
-    def _kill_current(self) -> None:
-        proc = self._current_proc
-        if proc is not None:
-            try:
-                # start_new_session makes the child PID its process-group ID.
-                # Kill the group even if the direct child exited while a
-                # descendant still holds one of its pipes open.
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError, OSError):
-                if proc.poll() is None:
-                    try:
-                        proc.kill()
-                    except Exception:
-                        pass
+        """Kill the in-flight claude process tree, if any; no retry may start."""
+        self._process.stop()
 
     def cleanup(self):
         """Stop any in-flight call and remove the scratch directory.
@@ -204,7 +134,7 @@ class ClaudeCodeProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=5,
-                env=_claude_child_environment(),
+                env=child_environment("claude"),
             )
             if version.returncode != 0:
                 return False, "Claude Code CLI version check failed; update or reinstall it"
@@ -214,7 +144,7 @@ class ClaudeCodeProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=10,
-                env=_claude_child_environment(),
+                env=child_environment("claude"),
             )
             if auth.returncode != 0:
                 return False, "Claude Code CLI is not logged in"
@@ -238,123 +168,8 @@ class ClaudeCodeProvider(AgentProvider):
     def _run_cli(
         self, cmd: List[str], instruction: str, work_dir: Optional[str]
     ) -> "tuple[Optional[str], Optional[str]]":
-        """Run the CLI as its own session so stop() can kill the tree.
-
-        Returns (stdout, None) on completion, or (None, error) when the
-        timeout fired (the process group is killed first, so orphaned
-        children cannot hold the stdout pipe open).
-        """
-        if self._stop_requested.is_set():
-            # stop() landed before this attempt (e.g. during retry backoff).
-            return None, "Claude Code CLI call stopped before it started"
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            cwd=self._work_dir(work_dir),
-            start_new_session=True,
-            env=_claude_child_environment(),
-        )
-        self._current_proc = proc
-        if self._stop_requested.is_set():
-            self._kill_current()  # stop() landed before the handle was published
-        stdout_buffer = bytearray()
-        output_limit_exceeded = threading.Event()
-
-        def drain_stdout() -> None:
-            assert proc.stdout is not None
-            while True:
-                chunk = proc.stdout.read(64 * 1024)
-                if not chunk:
-                    return
-                if len(stdout_buffer) + len(chunk) > _MAX_CLAUDE_OUTPUT_BYTES:
-                    output_limit_exceeded.set()
-                    return
-                stdout_buffer.extend(chunk)
-
-        stderr_tail = bytearray()
-
-        def drain_stderr() -> None:
-            # Keep the last 2 KB only; it is logged at DEBUG when the CLI fails.
-            stream = proc.stderr
-            assert stream is not None
-            for chunk in iter(lambda: stream.read(4096), b""):
-                stderr_tail.extend(chunk)
-                del stderr_tail[:-2048]
-
-        def send_instruction() -> None:
-            assert proc.stdin is not None
-            try:
-                proc.stdin.write(instruction.encode("utf-8"))
-                proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                pass
-            finally:
-                try:
-                    proc.stdin.close()
-                except OSError:
-                    pass
-
-        stdout_reader = threading.Thread(target=drain_stdout, daemon=True)
-        stdin_writer = threading.Thread(target=send_instruction, daemon=True)
-        stderr_reader = threading.Thread(target=drain_stderr, daemon=True)
-        stdout_reader.start()
-        stderr_reader.start()
-        stdin_writer.start()
-        deadline = time.monotonic() + self.timeout
-        try:
-            while True:
-                if output_limit_exceeded.is_set():
-                    self._kill_current()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                    stdout_reader.join(timeout=1)
-                    return None, (
-                        "Claude Code CLI output exceeded the "
-                        f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
-                    )
-                if time.monotonic() >= deadline:
-                    self._kill_current()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                    stdout_reader.join(timeout=1)
-                    return None, f"Execution timeout (exceeded {self.timeout} seconds)"
-                if proc.poll() is not None and not stdout_reader.is_alive():
-                    break
-                time.sleep(0.01)
-
-            stdout_reader.join(timeout=1)
-            stdin_writer.join(timeout=1)
-            # The child can exit in the same scheduling window that the
-            # reader detects an oversized final chunk. The main loop may
-            # observe `proc.poll()` and a stopped reader before re-checking
-            # the event, so re-check after joining to preserve the bounded
-            # output failure instead of parsing an empty/truncated success.
-            if output_limit_exceeded.is_set():
-                self._kill_current()
-                return None, (
-                    "Claude Code CLI output exceeded the " f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
-                )
-            stdout = bytes(stdout_buffer).decode("utf-8")
-            if proc.returncode != 0:
-                stderr_reader.join(timeout=1)
-                logger.debug(
-                    "Claude Code CLI stderr tail: %s", bytes(stderr_tail).decode(errors="replace")
-                )
-                return None, f"Claude Code CLI exited with status {proc.returncode}"
-            return stdout, None
-        except UnicodeDecodeError:
-            return None, "Claude Code CLI output was not valid UTF-8"
-        finally:
-            if self._current_proc is proc:
-                self._current_proc = None
+        """One CLI attempt through the shared child-process runner."""
+        return self._process.run(cmd, instruction, self._work_dir(work_dir), self.timeout)
 
     def _run_cli_with_retry(
         self, cmd: List[str], instruction: str, work_dir: Optional[str]
@@ -367,12 +182,12 @@ class ClaudeCodeProvider(AgentProvider):
         A timeout may still have consumed provider tokens before termination.
         A stop() during the call ends it without a retry.
         """
-        self._stop_requested.clear()
+        self._process.begin_call()
         for attempt in range(_MAX_CLAUDE_TIMEOUT_RETRIES + 1):
             stdout, error = self._run_cli(cmd, instruction, work_dir)
             if error is None or not error.startswith("Execution timeout"):
                 return stdout, error
-            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES or self._stop_requested.is_set():
+            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES or self._process.stop_requested():
                 return None, error
             _claude_retry_backoff(attempt)
         raise AssertionError("unreachable")

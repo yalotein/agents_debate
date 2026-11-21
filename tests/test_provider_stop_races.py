@@ -1,4 +1,4 @@
-"""Stops that land at awkward moments, and the CLI child environment (RC-09)."""
+"""Stops that land at awkward moments (RC-09); the child environment is in test_cli_process."""
 
 import stat
 import time
@@ -9,24 +9,8 @@ from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.providers import claude_code_provider
-from agents_debate.providers.claude_code_provider import (
-    ClaudeCodeProvider,
-    _claude_child_environment,
-)
-
-
-def test_claude_child_gets_oauth_token_config_dir_and_no_proxy(monkeypatch):
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "synthetic-oauth-token")
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/tmp/claude-config")
-    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1")
-    monkeypatch.setenv("DATABASE_URL", "postgresql://synthetic")
-
-    env = _claude_child_environment()
-
-    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "synthetic-oauth-token"
-    assert env["CLAUDE_CONFIG_DIR"] == "/tmp/claude-config"
-    assert env["NO_PROXY"] == "localhost,127.0.0.1"
-    assert "DATABASE_URL" not in env
+from agents_debate.providers import process
+from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
 
 def test_stop_before_callbacks_are_registered_aborts_without_calling_cli(monkeypatch):
@@ -52,13 +36,13 @@ def test_timed_out_call_is_not_retried_once_stop_is_set(tmp_path, monkeypatch):
     # when there is no process for stop() to kill.
     monkeypatch.setattr(claude_code_provider, "_claude_retry_backoff", lambda _a: provider.stop())
     spawns = []
-    real_popen = claude_code_provider.subprocess.Popen
+    real_popen = process.subprocess.Popen
 
     def counting_popen(*args, **kwargs):
         spawns.append(1)
         return real_popen(*args, **kwargs)
 
-    monkeypatch.setattr(claude_code_provider.subprocess, "Popen", counting_popen)
+    monkeypatch.setattr(process.subprocess, "Popen", counting_popen)
 
     started = time.monotonic()
     result = provider.call_agent("speak")
