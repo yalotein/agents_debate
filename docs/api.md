@@ -61,7 +61,7 @@ DebateOrchestrator(config=None, use_provider_agent=True, provider_type='claude_c
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None)
-MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user='debate_system', semantic_index_enabled=True)
+MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user=None, semantic_index_enabled=True)
 MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
 MemoryClient.recall_investigation(investigation_id=None)
 ```
@@ -73,7 +73,7 @@ MemoryClient.recall_investigation(investigation_id=None)
 | `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `ai_provider='openrouter'` / `model='anthropic/claude-3-5-sonnet:beta'` / `api_key=None` (legacy direct-LLM settings; not the CLI debater selector), `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `flow_control=None`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `enable_research=True`, `timeout=300` (30–600 seconds), `verbose=True` |
 | `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `temperature=0.7` (0–1), `model=None` (≤200 chars) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
-| `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user='debate_system'`, `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
+| `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
 | `FlowControlConfig` | `provider='openrouter'`, `model=None`, `api_key=None`; supported providers: `openrouter`, `anthropic`, `openai`, `minimax` |
 

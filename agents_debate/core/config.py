@@ -123,7 +123,11 @@ class MemoryConfig(BaseModel):
     )
     api_key: Optional[str] = Field(default=None, max_length=4_096, description="API key")
     tenant: str = Field(default="agents_debate", max_length=128, description="Tenant name")
-    user: str = Field(default="debate_system", max_length=128, description="Username")
+    user: Optional[str] = Field(
+        default=None,
+        max_length=128,
+        description="agents_memory user; None means the tenant value (tenant must equal user)",
+    )
     semantic_index_enabled: bool = Field(
         default=True,
         description=(

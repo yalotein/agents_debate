@@ -664,6 +664,8 @@ class DebateOrchestrator:
                 "conclusion": self._extract_conclusion(final_state),
                 "summary": self._create_summary(final_state),
                 "export_path": export_path,
+                # ok / partial (some memory writes failed) / off
+                "memory": self.memory_client.status if self.memory_client else "off",
             }
             if partial_run:
                 result["error"] = f"Debate {status} before completion"

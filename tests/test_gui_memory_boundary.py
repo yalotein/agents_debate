@@ -73,6 +73,7 @@ def test_gui_memory_scope_uses_authenticated_subject_and_disables_shared_index(m
     )
     first_scope = config.memory.user
     assert first_scope.startswith("web_")
+    assert config.memory.tenant == first_scope  # agents_memory refuses tenant != user
     assert config.memory.semantic_index_enabled is False
 
     other = DebateConfig(topic="scope", memory={"enabled": True, "dsn": "postgresql://db"})
@@ -96,7 +97,7 @@ def test_gui_memory_scope_fails_closed_without_trusted_identity(monkeypatch):
         identity_secret="i" * 32,
         memory_dsn_configured=False,
     )
-    assert config.memory.user == "debate_system"
+    assert config.memory.user is None
 
 
 def test_gui_memory_scope_does_not_require_identity_when_no_backend_is_configured():

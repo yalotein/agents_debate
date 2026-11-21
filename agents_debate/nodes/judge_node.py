@@ -30,6 +30,9 @@ def measured_consensus(state: DebateState) -> Optional[float]:
     return ModeratorNode.round_overlap(state, round_number)
 
 
+_HUMAN_IN_ARCHIVE_ONLY = "(human statement kept in the local archive only)"
+
+
 def _last_position_line(state: DebateState, agent_name: str) -> str:
     """One-line version of an agent's last statement."""
     for msg in reversed(state["messages"]):
@@ -43,13 +46,15 @@ def _last_position_line(state: DebateState, agent_name: str) -> str:
     return "(no statement recorded)"
 
 
-def build_fallback_conclusion(state: DebateState, consensus: Optional[float]) -> str:
+def build_fallback_conclusion(
+    state: DebateState, consensus: Optional[float], for_memory: bool = False
+) -> str:
     """Derive a conclusion from the debate state when no judge LLM ran.
 
     Every line is computed from the transcript — per-agent stance, speech
     count, one-line last position, rounds, termination reason, measured
     overlap — never a hard-coded recommendation sentence that no analysis
-    produced (plan M5.3).
+    produced (plan M5.3). ``for_memory`` leaves human debaters' words out.
     """
     termination = state.get("termination_status", {})
     reason = termination.get("reason") or "unknown reason"
@@ -71,9 +76,13 @@ def build_fallback_conclusion(state: DebateState, consensus: Optional[float]) ->
         stance = agent_state.get("stance")
         stance_str = stance_words.get(getattr(stance, "value", stance), str(stance))
         speaks = agent_state.get("speaks_count", 0)
+        position = (
+            _HUMAN_IN_ARCHIVE_ONLY
+            if for_memory and agent_state.get("is_human")
+            else _last_position_line(state, name)
+        )
         lines.append(
-            f"- {name} ({stance_str}, {speaks} speech{'es' if speaks != 1 else ''}): "
-            f"{_last_position_line(state, name)}"
+            f"- {name} ({stance_str}, {speaks} speech{'es' if speaks != 1 else ''}): {position}"
         )
     if consensus is None:
         lines.append("Round vocabulary overlap: not measured (requires two complete rounds).")
@@ -102,16 +111,17 @@ class JudgeNode:
         self.memory_client = memory_client
         self._current_bot_index = 0  # Round-robin through available bots
 
-    def _close_memory_investigation(self, conclusion: str) -> None:
+    def _close_memory_investigation(self, conclusion: Optional[str], decided: bool) -> None:
         """Persist the conclusion and close the agents_memory investigation.
 
         Guarded: memory is optional, and a memory outage in the judge must
-        never lose the conclusion itself (plan M5.1).
+        never lose the conclusion itself (plan M5.1). Not gated on ``enabled``:
+        the client tries the final write once even after earlier failures.
         """
-        if not (self.memory_client and getattr(self.memory_client, "enabled", False)):
+        if not self.memory_client:
             return
         try:
-            self.memory_client.close_investigation(conclusion)
+            self.memory_client.close_investigation(conclusion, decided=decided)
         except Exception:
             print_info("[Judge] Memory investigation close failed; exception details omitted")
 
@@ -192,7 +202,9 @@ class JudgeNode:
             # Send to Feishu if configured
             self._send_to_feishu(conclusion)
 
-            self._close_memory_investigation(conclusion)
+            # A judge summary can quote human debaters, whose words stay out of memory.
+            has_human = any(a.get("is_human") for a in state["agents"].values())
+            self._close_memory_investigation(None if has_human else conclusion, decided=True)
 
             # Return end
             return Command(
@@ -209,7 +221,10 @@ class JudgeNode:
 
             print_conclusion(simple_conclusion, consensus)
 
-            self._close_memory_investigation(simple_conclusion)
+            # The template is no synthesis: stored as an open claim, never as decided.
+            self._close_memory_investigation(
+                build_fallback_conclusion(state, consensus, for_memory=True), decided=False
+            )
 
             # Add fallback conclusion to state so GUI/history can show it
             from agents_debate.core.state import create_message

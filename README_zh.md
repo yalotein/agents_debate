@@ -165,7 +165,7 @@ pip install sqlalchemy "psycopg[binary]"
 # 前提：同环境安装 agents_memory 包（pip install -e /path/to/agents_memory），
 # 仅设置 DSN 不足以启用。
 # 将 <password> 替换为本地 agents_memory 数据库的密码。
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/postgres' >> .env
+echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_memory' >> .env
 ```
 
 必须同时安装 sibling 包并配置可用 DSN 才会启用记忆；任一条件缺失时辩论仍可正常运行。

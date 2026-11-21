@@ -72,6 +72,7 @@ class FakeMemoryClient:
         self.findings = []
         self.citations = []
         self.closed = []
+        self.closed_decided = []
         self.summarized_topics = []
 
     def start_investigation(self, topic):
@@ -97,8 +98,11 @@ class FakeMemoryClient:
         )
         return True
 
-    def close_investigation(self, conclusion=None):
+    status = "ok"
+
+    def close_investigation(self, conclusion=None, decided=True):
         self.closed.append(conclusion)
+        self.closed_decided.append(decided)
         return True
 
     def get_debate_memory_summary(self, topic=None):
@@ -473,7 +477,7 @@ class TestCitationRecording:
         assert result.update["messages"], "the speech must still land with memory off"
         assert disabled.citations == []
 
-    def test_memory_write_failure_disables_memory_but_keeps_speech(self):
+    def test_one_memory_write_failure_keeps_memory_on_and_the_speech(self):
         class FailingRepo:
             def search_index(self, *_args, **_kwargs):
                 return {"degraded": True, "results": []}
@@ -500,7 +504,9 @@ class TestCitationRecording:
 
         messages = result.update["messages"]
         assert any("speech survives a memory outage" in msg["content"] for msg in messages)
-        assert client.enabled is False
+        # One failed write no longer turns memory off; the result reports it as partial.
+        assert client.enabled is True
+        assert client.status == "partial"
 
 
 class TestTwoDebateRecall:
@@ -551,6 +557,7 @@ class TestTwoDebateRecall:
         assert result["success"], result.get("error")
         assert orchestrator.memory_client is not None
         assert orchestrator.memory_client.enabled is False
+        assert result["memory"] == "off"
         assert agent.provider.instructions
         assert "synthetic memory initialization failure" not in output.getvalue()
 
@@ -573,6 +580,8 @@ class TestTwoDebateRecall:
         assert URL_TEXT in citation_sources
         assert len(self.fake.closed) == 1, "the judge must close the investigation"
         assert self.fake.closed[0], "the conclusion text must be recorded"
+        assert self.fake.closed_decided == [False], "no judge LLM: the template is not decided"
+        assert result1["memory"] == "ok"
         assert (
             MEMORY_BLOCK_LABEL not in first.provider.instructions[0]
         ), "nothing was recalled yet in debate one"
@@ -662,7 +671,7 @@ class TestGuiMemoryExpander:
 
             def recall(self, scope, *, use_llm=True):
                 assert scope.tenant == "tenant-alpha"
-                assert scope.user_id == "debate_system"
+                assert scope.user_id == "tenant-alpha"
                 return SimpleNamespace(what_matters_now=[], decided=[], still_open=[], why=[])
 
         repo = TenantScopedRepo()

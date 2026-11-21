@@ -260,3 +260,51 @@ def test_judge_node_sends_evidence_boundaries_to_the_llm():
     assert "stance is ambiguous" in client.prompt.lower()
     assert "only categories explicitly identified" in client.prompt.lower()
     assert "avoid a definitive factual conclusion" in client.prompt.lower()
+
+
+class _ClosingMemory:
+    """Records what the judge hands to memory at close."""
+
+    enabled = False  # memory turned off mid-debate: the final write is still tried
+
+    def __init__(self):
+        self.closed = []
+
+    def close_investigation(self, conclusion=None, decided=True):
+        self.closed.append((conclusion, decided))
+        return True
+
+
+def _state_with_human_debater():
+    state = make_state(stop_after_round=1)
+    state["agents"]["Con"]["is_human"] = True
+    return state
+
+
+def test_template_is_stored_as_open_claim_without_human_words():
+    memory = _ClosingMemory()
+    state = _state_with_human_debater()
+
+    result = JudgeNode(llm_client=None, memory_client=memory)(state)
+
+    [(stored, decided)] = memory.closed
+    assert decided is False, "the no-synthesis template must never be stored as decided"
+    assert "Vanilla is far more versatile" not in stored, "human words stay out of memory"
+    assert "(human statement kept in the local archive only)" in stored
+    assert "Chocolate wins on flavor depth" in stored
+    # The local transcript still keeps the human's line.
+    assert "Vanilla is far more versatile" in result.update["messages"][-1]["content"]
+
+
+def test_llm_conclusion_is_not_stored_when_a_human_took_a_seat():
+    class Client:
+        def generate(self, prompt, system_prompt=None, temperature=0.7):
+            return "Synthesis that may quote the human debater."
+
+    memory = _ClosingMemory()
+    JudgeNode(llm_client=Client(), memory_client=memory)(_state_with_human_debater())
+    assert memory.closed == [(None, True)]
+
+    memory = _ClosingMemory()
+    JudgeNode(llm_client=Client(), memory_client=memory)(make_state(stop_after_round=1))
+    assert memory.closed == [("Synthesis that may quote the human debater.", True)]

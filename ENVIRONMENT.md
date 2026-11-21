@@ -37,7 +37,7 @@ the declared version ranges.
 - `langchain-anthropic>=1.4.6,<2.0`
 - `langgraph>=1.0.10,<2.0`
 - `anthropic>=0.52,<1.0` (keeps the SDK API used by `AnthropicClient`)
-- `psycopg[binary]>=3` for the optional memory extra
+- `psycopg[binary]>=3` and `sqlalchemy>=2` for the optional memory extra
 - `server`, `gui`, `memory`, and `dev` extras are declared in `pyproject.toml`
 
 Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; CI installs the declared requirements and runs a dependency vulnerability audit against that resolution.

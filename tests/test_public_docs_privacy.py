@@ -58,9 +58,9 @@ def test_bilingual_readme_memory_example_uses_replaceable_password_and_truthful_
     english = (ROOT / "README.md").read_text(encoding="utf-8")
     chinese = (ROOT / "README_zh.md").read_text(encoding="utf-8")
 
-    example = "postgresql://am_app:<password>@localhost:5432/postgres"
-    assert "postgresql://am_app:pw@localhost:5432/postgres" not in english
-    assert "postgresql://am_app:pw@localhost:5432/postgres" not in chinese
+    example = "postgresql://am_app:<password>@localhost:5432/agents_memory"
+    assert "postgresql://am_app:pw@localhost:5432/agents_memory" not in english
+    assert "postgresql://am_app:pw@localhost:5432/agents_memory" not in chinese
     assert english.count(example) == 1
     assert chinese.count(example) == 1
     assert "Both the sibling package and a working DSN are required" in english

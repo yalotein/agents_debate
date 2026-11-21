@@ -48,6 +48,21 @@ _FINDING_STATUS_MAP = {
     "ruled_out": "ruled_out",
 }
 _MAX_CROSS_INVESTIGATIONS = 20
+_MAX_FAILURES_IN_ROW = 3
+# SQLSTATEs for a database without the agents_memory schema or its functions.
+_SCHEMA_MISSING = {"3F000", "42P01", "42883"}
+
+
+def _refusal_step(exc: Exception) -> str:
+    """Name the step that failed, never the exception text (it can hold the DSN)."""
+    if getattr(exc, "code", None) == "NOT_FOUND":  # agents_memory's RLS gate refused the scope
+        return (
+            "scope refused (tenant must equal user, or be a team_ tenant the user belongs to; "
+            "see docs/agents_memory_integration.md)"
+        )
+    if getattr(getattr(exc, "orig", None), "sqlstate", None) in _SCHEMA_MISSING:
+        return "schema missing (run the agents_memory migrations on this database)"
+    return "connect failed"
 
 
 def _psycopg3_dsn(dsn: str) -> str:
@@ -85,7 +100,7 @@ class MemoryClient:
         dsn: Optional[str] = None,
         api_key: Optional[str] = None,
         tenant: str = "agents_debate",
-        user: str = "debate_system",
+        user: Optional[str] = None,
         semantic_index_enabled: bool = True,
     ):
         """Initialize client.
@@ -96,12 +111,13 @@ class MemoryClient:
             api_key: Reserved for the MCP/HTTP API path; unused by the direct
                 DSN path. Falls back to ``AGENTS_MEMORY_API_KEY``.
             tenant: agents_memory tenant scope for all writes.
-            user: agents_memory user scope for all writes.
+            user: agents_memory user scope; defaults to ``tenant`` (a personal
+                workspace is the one scope agents_memory accepts without a team).
         """
         self.dsn = dsn or os.getenv("AGENTS_MEMORY_DSN")
         self.api_key = api_key or os.getenv("AGENTS_MEMORY_API_KEY")
         self.tenant = tenant
-        self.user = user
+        self.user = user or tenant
         self.semantic_index_enabled = bool(semantic_index_enabled)
         self.investigation_id: Optional[str] = None
         self._topic: Optional[str] = None
@@ -110,6 +126,8 @@ class MemoryClient:
         # users can see what memory recall actually injected.
         self.last_memory_summary: str = ""
         self._semantic_scope_warning_shown = False
+        self.failures = 0  # failed memory calls this debate; any makes ``status`` partial
+        self._failures_in_row = 0
         self.enabled = bool(self.dsn)
 
         if self.dsn:
@@ -119,8 +137,8 @@ class MemoryClient:
                 # The README used to promise "one env var to enable": make the
                 # missing-prerequisite case loud instead of a silent no-op.
                 print_warning(
-                    "AGENTS_MEMORY_DSN is set but the agents_memory package is "
-                    "not importable — memory is DISABLED. Install the sibling "
+                    "AGENTS_MEMORY_DSN is set but import failed (agents_memory, "
+                    "SQLAlchemy or psycopg is missing) — memory is DISABLED. Install the sibling "
                     "package alongside agents_debate (see "
                     "docs/agents_memory_integration.md)."
                 )
@@ -139,8 +157,11 @@ class MemoryClient:
                     # (SQLAlchemy engines connect lazily, which would otherwise
                     # defer the error to the first write mid-debate).
                     self._repo.list_investigations(self._make_scope())
-            except Exception:
-                print_warning("Failed to connect to agents_memory; exception details omitted")
+            except Exception as exc:
+                print_warning(
+                    f"agents_memory {_refusal_step(exc)} — memory is DISABLED; "
+                    "exception details omitted"
+                )
                 self._repo = None
                 self.enabled = False
 
@@ -196,10 +217,11 @@ class MemoryClient:
             )
             self.investigation_id = result["investigation_id"]
             self._topic = topic
+            self._failures_in_row = 0
             return self.investigation_id
         except Exception:
             print_warning("Failed to start investigation; exception details omitted")
-            self.enabled = False
+            self._disable_after_failure()
             return None
 
     def record_finding(
@@ -226,11 +248,15 @@ class MemoryClient:
         Returns:
             Whether recording was successful.
         """
-        if not self.enabled or self._repo is None:
+        if not self.enabled:
             return False
+        return self._write_finding(claim, agent_name, stance, evidence, status)
 
+    def _write_finding(
+        self, claim: str, agent_name: str, stance: str, evidence: Optional[str], status: str
+    ) -> bool:
         summary = (claim or "").strip()
-        if not summary:
+        if self._repo is None or not summary:
             return False
         summary = summary[:500]
 
@@ -246,6 +272,7 @@ class MemoryClient:
                 status=_FINDING_STATUS_MAP.get(status, "open"),
                 idempotency_key=f"finding:{uuid.uuid4()}",
             )
+            self._failures_in_row = 0
             return True
         except Exception:
             print_warning("Failed to record finding; exception details omitted")
@@ -279,6 +306,7 @@ class MemoryClient:
                 stance=_STANCE_MAP.get("neutral", "uncertain"),
                 confidence=confidence,
             )
+            self._failures_in_row = 0
             return True
         except Exception:
             print_warning("Failed to record provenance; exception details omitted")
@@ -322,26 +350,24 @@ class MemoryClient:
         """Alias of ``recall_investigation()`` for the current debate."""
         return self.recall_investigation()
 
-    def close_investigation(self, conclusion: Optional[str] = None) -> bool:
+    def close_investigation(self, conclusion: Optional[str] = None, decided: bool = True) -> bool:
         """Close the current investigation by recording the conclusion.
+
+        The write is tried once even when earlier failures turned memory off.
 
         Args:
             conclusion: Final conclusion text of the debate.
+            decided: False stores it as an open claim (the no-synthesis template).
 
         Returns:
             Whether recording was successful.
         """
-        if not self.enabled or not self.investigation_id:
+        if self._repo is None or not self.investigation_id:
             return False
-
-        if conclusion:
-            return self.record_finding(
-                claim=conclusion,
-                agent_name="Moderator",
-                stance="neutral",
-                status="verified",
-            )
-        return True
+        if not conclusion:
+            return True
+        status = "verified" if decided else "claimed"
+        return self._write_finding(conclusion, "Moderator", "neutral", None, status)
 
     def record_citation(
         self,
@@ -386,6 +412,7 @@ class MemoryClient:
                 stance=_STANCE_MAP.get("neutral", "uncertain"),
                 confidence=confidence,
             )
+            self._failures_in_row = 0
             return True
         except Exception:
             print_warning("Failed to record citation; exception details omitted")
@@ -457,8 +484,8 @@ class MemoryClient:
 
             for investigation in investigations[:_MAX_CROSS_INVESTIGATIONS]:
                 investigation_id = investigation.get("id")
-                if not investigation_id:
-                    continue
+                if not investigation_id or investigation_id == self.investigation_id:
+                    continue  # the running debate is not its own "prior debate"
                 try:
                     recalled = self._repo.recall(self._scope_for(investigation_id), use_llm=False)
                 except Exception:
@@ -560,9 +587,19 @@ class MemoryClient:
             self._repo = None
             self.enabled = False
 
+    @property
+    def status(self) -> str:
+        """``ok``, ``partial`` (some memory calls failed) or ``off``; reported in the run result."""
+        if self.failures:
+            return "partial"
+        return "ok" if self.enabled else "off"
+
     def _disable_after_failure(self) -> None:
-        """Stop advertising or retrying a boundary that just failed."""
-        self.enabled = False
+        """Count a failure; stop retrying only after three in a row."""
+        self.failures += 1
+        self._failures_in_row += 1
+        if self._failures_in_row >= _MAX_FAILURES_IN_ROW:
+            self.enabled = False
 
     # ------------------------------------------------------------------
     # Internals
@@ -636,6 +673,6 @@ def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
         dsn=dsn,
         api_key=memory_config.get("api_key"),
         tenant=memory_config.get("tenant", "agents_debate"),
-        user=memory_config.get("user", "debate_system"),
+        user=memory_config.get("user"),
         semantic_index_enabled=memory_config.get("semantic_index_enabled", True),
     )

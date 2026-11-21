@@ -291,10 +291,11 @@ def main() -> int:
                         ),
                         "Speech was lost when Postgres rejected memory persistence.",
                     )
+                    # One failed write no longer turns memory off; the result says partial.
                     _assert(
-                        not memory_enabled_after_failure,
-                        "Memory still appeared enabled after an actual Postgres write failure: "
-                        f"{failure_log[-1200:]}",
+                        failed_debate.get("memory") == "partial",
+                        "Run result did not report memory as partial after a Postgres write "
+                        f"failure: {failure_log[-1200:]}",
                     )
                     print(
                         "PASS: post-speech Postgres finding-write failure degraded memory while debate speech/conclusion survived"

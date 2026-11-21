@@ -62,7 +62,7 @@ pip install -e /path/to/agents_memory      # option A
 export PYTHONPATH=/path/to/agents_memory   # option B
 
 # point at your agents_memory Postgres
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<pw>@<host>:5432/postgres' >> .env
+echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<pw>@<host>:5432/agents_memory' >> .env
 ```
 
 The memory adapter uses the psycopg 3 driver for these standard PostgreSQL DSN

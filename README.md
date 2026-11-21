@@ -165,7 +165,7 @@ Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_se
 # (pip install -e /path/to/agents_memory) — the DSN alone is not enough.
 pip install sqlalchemy "psycopg[binary]"
 # Replace <password> with a password for your local agents_memory database.
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/postgres' >> .env
+echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_memory' >> .env
 ```
 
 Both the sibling package and a working DSN are required. Without either,

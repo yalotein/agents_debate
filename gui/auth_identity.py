@@ -78,7 +78,8 @@ def bind_authenticated_memory_scope(
     if not memory_user:
         return False
 
-    memory_config.user = memory_user
+    # agents_memory accepts a personal scope only when tenant equals user.
+    memory_config.tenant = memory_config.user = memory_user
     # agents_memory's public semantic search is tenant-only. Use the
     # user-scoped DB fallback until upstream search supports user filtering.
     memory_config.semantic_index_enabled = False

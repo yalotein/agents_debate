@@ -53,6 +53,7 @@ gui = [
 memory = [
     # Keep the adapter's DSN driver explicit and aligned with agents_memory.
     "psycopg[binary]>=3",
+    "sqlalchemy>=2",
 ]
 dev = [
     "pytest>=8.3.5",

@@ -73,7 +73,7 @@ class TestFactory:
                 dsn="postgresql://u:p@127.0.0.1:5432/db",
                 api_key=None,
                 tenant="agents_debate",
-                user="debate_system",
+                user=None,
                 semantic_index_enabled=True,
             )
 
@@ -190,6 +190,7 @@ class TestRepositoryProbeContract:
         dependencies = project["project"]["optional-dependencies"]["memory"]
 
         assert "psycopg[binary]>=3" in dependencies
+        assert "sqlalchemy>=2" in dependencies  # MemoryRepo.from_url needs it (R3)
         assert not any(item.lower().startswith("psycopg2") for item in dependencies)
 
     @pytest.mark.parametrize(
@@ -267,17 +268,21 @@ class TestRepositoryProbeContract:
 
         assert client.enabled is True
         assert repo.probe_scope.tenant == "agents_debate"
-        assert repo.probe_scope.user_id == "debate_system"
+        # agents_memory 0.3 accepts a personal scope only when tenant equals user.
+        assert repo.probe_scope.user_id == "agents_debate"
         assert repo.probe_scope.namespace == "investigation"
         assert repo.probe_scope.thread_id
 
-    def test_write_failure_disables_memory_and_is_not_retried(self):
+    def test_three_failed_writes_in_a_row_disable_memory_and_are_not_retried(self):
+        # One failed write used to turn memory off for the whole debate (RC-15).
         class Repo:
             calls = 0
+            fail = True
 
             def record_finding(self, *_args, **_kwargs):
                 self.calls += 1
-                raise RuntimeError("simulated database write failure")
+                if self.fail:
+                    raise RuntimeError("simulated database write failure")
 
         client = MemoryClient(dsn=None)
         repo = Repo()
@@ -285,10 +290,18 @@ class TestRepositoryProbeContract:
         client._repo = repo
         with mock.patch.object(client, "_require_scope", return_value=object()):
             assert client.record_finding("claim", "agent") is False
+            assert client.record_finding("claim", "agent") is False
+            assert client.enabled is True
+            repo.fail = False
+            assert client.record_finding("claim", "agent") is True  # resets the run
+            repo.fail = True
+            for _ in range(3):
+                assert client.record_finding("claim", "agent") is False
             assert client.enabled is False
             assert client.record_finding("claim", "agent") is False
 
-        assert repo.calls == 1
+        assert repo.calls == 6
+        assert client.status == "partial"
 
     def test_verified_conclusion_maps_to_agents_memory_decided_status(self):
         class Repo:
@@ -305,3 +318,79 @@ class TestRepositoryProbeContract:
             assert client.record_finding("Judge conclusion", "Moderator", status="verified")
 
         assert repo.status == "decided"
+
+
+class _Scope:
+    def __init__(self, **values):
+        self.__dict__.update(values)
+
+
+class TestStopGapContract:
+    """Plan row 1.8: honest identity, refusal reason, what is stored and recalled."""
+
+    def test_default_identity_is_a_personal_scope(self):
+        assert MemoryClient(dsn=None).user == "agents_debate"
+        assert MemoryClient(dsn=None, tenant="acct-1").user == "acct-1"
+        assert MemoryConfig().user is None
+        with mock.patch.object(MemoryClient, "__init__", return_value=None) as init:
+            with mock.patch.dict(os.environ, {"AGENTS_MEMORY_DSN": "postgresql://env"}):
+                create_memory_client({"memory": MemoryConfig().model_dump()})
+        assert init.call_args.kwargs["user"] is None  # MemoryClient makes it the tenant
+
+    @pytest.mark.parametrize(
+        ("error", "step"),
+        [
+            (type("Refused", (Exception,), {"code": "NOT_FOUND"})(), "scope refused"),
+            (
+                type("NoSchema", (Exception,), {"orig": type("O", (), {"sqlstate": "42883"})()})(),
+                "schema missing",
+            ),
+            (OSError("postgresql://u:synthetic-secret@db/x"), "connect failed"),
+        ],
+    )
+    def test_startup_warning_names_the_failed_step_without_exception_text(
+        self, capsys, error, step
+    ):
+        class Repo:
+            def list_investigations(self, _scope):
+                raise error
+
+        with mock.patch.object(MemoryClient, "_create_repo", return_value=Repo()):
+            with mock.patch.object(MemoryClient, "_memory_api", return_value=(object, _Scope)):
+                client = MemoryClient(dsn="postgresql://isolated-test")
+
+        output = " ".join(capsys.readouterr().out.split())
+        assert client.enabled is False and client.status == "off"
+        assert step in output
+        assert "synthetic-secret" not in output
+
+    def test_running_debate_is_left_out_of_its_own_recall(self):
+        class Repo:
+            def list_investigations(self, _scope, *, namespace=None):
+                return [{"id": "live", "title": "Debate: now"}, {"id": "old", "title": "Debate"}]
+
+            def recall(self, scope, *, use_llm=True):
+                return type("R", (), {"what_matters_now": [f"claim from {scope.thread_id}"]})()
+
+        client = MemoryClient(dsn=None, semantic_index_enabled=False)
+        client.enabled, client._repo, client.investigation_id = True, Repo(), "live"
+        with mock.patch.object(MemoryClient, "_memory_api", return_value=(object, _Scope)):
+            claims = client.get_relevant_claims("topic")
+
+        assert [c["claim"] for c in claims] == ["claim from old"]
+
+    def test_close_stores_template_open_and_tries_once_after_memory_turned_off(self):
+        class Repo:
+            statuses = []
+
+            def record_finding(self, *_args, **kwargs):
+                self.statuses.append(kwargs["status"])
+
+        client = MemoryClient(dsn=None)
+        client._repo, client.investigation_id = Repo(), "inv"
+        client.enabled = False  # three earlier failures turned memory off
+        with mock.patch.object(client, "_require_scope", return_value=object()):
+            assert client.close_investigation("template", decided=False) is True
+            assert client.close_investigation("judge synthesis") is True
+
+        assert client._repo.statuses == ["open", "decided"]
