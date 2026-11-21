@@ -156,3 +156,16 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F10 | Seat token prefix and environment name | `sk_ad_seat_` and `AGENTS_DEBATE_SEAT_TOKEN` |
 | F11 | Headless Claude Code login for a runner with no browser | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, passed to the child from Wave 1; see 50 section 5 |
 | F12 | CI | The owner ruled on 2026-11-21: no CI for agents_debate. The local gate (`scripts/gate_local.sh`, run by a pre-push hook) is the gate. Where a design file says a "CI job" must be green, read "the same step in the local gate". The old workflow file `.github/workflows/ci.yml` is not a gate; whether to delete it is the owner's call |
+| F13 | A session signed in with an access key tries to mint or rotate a key (NEW-015) | New error `SESSION_REQUIRED`: 403 with no `WWW-Authenticate`, so the gateway keeps the session; the Workbench hides Create and Rotate for key sign-ins |
+| F14 | Recall `items` share the character budget with the four string lists (NEW-058) | Keep one honest budget with the legacy lists first; a caller that needs every item (the Workbench evidence view) asks for a larger budget |
+| F15 | What counts as a "recorded provider fault" in release acceptance (NEW-062) | Only agents_memory's own provider-fault log lines, matched by request id; anything else blocks the tag |
+| F16 | The evidence view needs every source of an investigation (NEW-071) | `get_provenance` with no claim returns the whole investigation, capped at 500 rows with `truncated`; same tool on every face, no new tool |
+| F17 | Callers may send their own `X-Request-ID` (NEW-075) | Accepted. Request ids are for correlation only and never decide access, tenant or limits |
+| F18 | Which environment variables reach an agent CLI child (NEW-076, NEW-084, NEW-089) | A variable that is how that CLI itself logs in may pass (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`; `CODEX_HOME` for Codex). agents_debate never asks for, stores, configures, displays or uses a model key; `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` stay dropped. Readiness proves a sandboxed call can log in. This refines design 50 section 3.4 |
+| F19 | A stop has no reason code in design 11 section 7 (NEW-082) | `synthesis.reason = "STOPPED"`; the judge CLI is not called or retried after a stop; the catalogue has `speech_outcome.STOPPED` |
+| F20 | A debate with no CLI debater (all human) has no judge (NEW-083) | Ends with `JUDGE_ABSENT` until the seats model (Wave 5) can seat a judge CLI on its own |
+| F21 | Judge prompt language rule (NEW-091) | The judge gets its own key `prompt.rule.judge_language`: answer in the debate language, JSON keys stay English |
+| F22 | CLI text: plan row 3.6 said Wave 3, design 40 section 11 said Wave 4 (NEW-092) | Wave 3 (the plan row); the reader language comes from `--lang`, `AGENTS_DEBATE_LANG`, then the locale |
+| F23 | Do tests count under the 500-line rule (NEW-093, NEW-104) | Yes. Files a later wave deletes sit in a frozen ceiling list in `tests/test_file_sizes.py` that may only shrink |
+| F24 | Per-seat provider in the frozen Streamlit GUI (NEW-086) | Not added (B18). Per-seat providers work from the CLI and Python now; the web seat builder is row 6.2 |
+

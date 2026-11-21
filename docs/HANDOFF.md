@@ -3,33 +3,39 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-21 late, rescue plan Waves 1 and 2 done)
+## State (as of 2026-11-22, rescue plan Waves 1-3 done)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
-  worktree beside the main checkout) on top of PR #2. The sibling repository agents_memory has
-  its Wave 2 work on `rescue/2026-11-21-memory-hardening`. Nothing is pushed or merged yet.
-- **Done:** Waves 1 and 2 of the
-  [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md).
-  `pytest` in a clean environment reports 0 failed; `scripts/gate_local.sh` passes every step
-  except `secrets-history`; the live read canary is refused (debaters get WebSearch only);
-  agents_memory's full gate passes, restore drill included. 16 of 48 root causes are closed;
-  the rest have stop-gaps or open plan rows (status column in the
+  worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
+  `rescue/2026-11-21-memory-hardening`. Nothing is pushed or merged yet.
+- **Done:** Waves 1, 2 and 3 of the
+  [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
+  agents_memory rows 8.5, 10.4 and 10.7. There is one engine and no model API key anywhere in
+  this repository: the judge is a seat on the debate's own agent CLI. Debate language (`en`,
+  `zh`) is a config field. The code lives under `agents_debate/engine/`. 24 of 48 root
+  causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
-- **The gate:** this repository has no CI. Run `bash scripts/gate_local.sh` before pushing;
-  install the hook once with `git config core.hooksPath scripts/hooks`.
-- **Blocked on the owner (Wave 0):** rotate the Firecrawl key and Feishu app secrets (I-001),
-  then list the dead blobs in `config/secrets-history-allow.txt`; answer D1-D6 (defaults are in
-  use); optional `codex login`. Exact steps are in the plan tracker.
-- **Next:** Wave 3 (one engine: the judge on a debater CLI, the legacy direct-API stack and its
-  keys deleted, a provider per seat, one run lifecycle, debate language, `engine/` split).
-- **New findings while working:** [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md)
-  (57 so far, 6 open, each with its plan row).
-- **Deferred board:** I-014, I-015, I-016, I-026, I-027 (unchanged); the rescue rows I-028..I-038.
+- **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
+  `secrets-history`, which waits on I-001. Install the hook once:
+  `git config core.hooksPath scripts/hooks`.
+- **Agent CLI login:** debaters run with `--setting-sources ""`, so the CLI must log in from the
+  environment (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, or the login variables the
+  CLI already uses). Readiness makes one sandboxed call and says what to do if it fails
+  (ruling F18).
+- **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
+  `codex login`, which the mixed Claude+Codex checks wait on.
+- **Next:** Wave 4 (debates as shared rows in agents_memory's Postgres, identity through
+  agents_memory, one service layer generating HTTP, CLI and MCP, the parity test).
+- **New findings while working:**
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (105, 5 open,
+  all Low, each with its plan row). Rulings F1-F24 are in the
+  [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue Wave 3: one engine, judge on the debater CLI, model API stack deleted, provider per seat, debate language, `engine/`; agents_memory Workbench evidence view, saved account language, release acceptance | [changelog](changelogs/2026-11-22-rescue-wave-3.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-21 | Rescue Waves 1 and 2: PR #2 green and safe (allow-list sandbox, interruption budget, honest failures, memory and Feishu stop-gaps, local gate); agents_memory hardened (gateway bypass, rate limits, keys, operations) | [changelog](changelogs/2026-11-21-rescue-waves-1-2.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-21 | Three-layer review (this repository and agents_memory) and the rescue plan; no code changed | [review](review/2026-11-21-three-layer-review/README.md) · [plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) · [changelog](changelogs/2026-11-21-three-layer-review.md) · [board](issues/README.md) |
 | 2026-11-14 | Codex CLI, search status, prompt controls, refreshed video and user-facing docs | [changelog](changelogs/2026-11-14-codex-and-ui.md) · [PR #2](https://github.com/yalotein/agents_debate/pull/2) |

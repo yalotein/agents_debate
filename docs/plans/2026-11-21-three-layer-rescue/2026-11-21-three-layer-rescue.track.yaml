@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1 and 2 done 2026-11-21; Wave 0 blocked on the owner; Wave 3 next
+  status: in progress - Waves 1-3 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Wave 4 next
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-21T15:29:50Z'
+updated_at: '2026-11-21T20:05:36Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -40,7 +40,8 @@ plan:
   evidence: 'agents_memory c84ca9fa on rescue/2026-11-21-memory-hardening: full gate_local PASS (restore drill: 22 migrations, dump equals source, PUBLIC cannot connect; coverage 90%; image PASS); 100/100 fast GET /health answered 200; gateway starts with no RAGFlow build and serves the Workbench, /healthz names what is missing. Review + skeptic + fix-up b1977494; close-out NEW-012..NEW-017.'
 - step: 'Wave 3 one engine: judge on a debater CLI, legacy stack and model keys deleted, provider per seat, one lifecycle, debate language, engine/ split'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'agents_debate 1c1f1d3: gate_local all PASS except secrets-history (owner 0.1), 1053 passed; grep DebateAgent|MODERATOR_LLM in agents_debate/ prints nothing; live zh debate (haiku, no agents_debate model key) status completed, synthesis method judge_seat, 0 English system lines; read canary REFUSED. Mixed Claude+Codex SKIPPED: codex login (owner 0.4). Review fix-up 4086209; close-out 3e9a0b1..1c1f1d3 (ruling F18: CLI login variables pass; readiness probes a sandboxed call).'
 - step: 'Wave 4 tenant store, identity through agents_memory, service layer, generated HTTP + CLI + MCP, parity gate, secrets pattern'
   owner: dev worker
   status: pending
@@ -55,11 +56,13 @@ plan:
   status: pending
 - step: 'Wave 8 memory through the front door: Debate Record v1, recall with trust labels, publish, contract test in both gates, Workbench evidence view'
   owner: dev worker
-  status: pending
+  status: in progress
+  note: 'Row 8.5 (agents_memory Workbench evidence view) done early on 546fe172 (eed7bb15): it depends on nothing in agents_debate. Rows 8.1-8.4 wait for Wave 7.'
 - step: 'Wave 9 remote agents over A2A 1.0 and a mixed-seat debate'
   owner: dev worker
   status: pending
 - step: 'Wave 10 Feishu bridge (D2), runner image, Workbench restyle, remaining Medium and Low rows, Chinese doc mirrors (D4)'
   owner: dev worker + Frank
-  status: pending
+  status: in progress
+  note: 'agents_memory rows 10.4 (surface and bilingual remainder, saved account language) and 10.7 (release acceptance remainder) done early (3c25d77a..546fe172): no dependency on Waves 6 or 8. Rows 10.1-10.3, 10.5, 10.6 wait.'
 side_tracks: []
