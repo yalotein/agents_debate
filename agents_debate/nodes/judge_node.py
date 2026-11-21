@@ -1,5 +1,6 @@
 """Judge Node - Generate final conclusion"""
 
+import logging
 from typing import Literal, Optional
 
 from langgraph.types import Command
@@ -12,9 +13,12 @@ from agents_debate.core.state import (
 )
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.llm import LLMClient
 from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
+
+logger = logging.getLogger(__name__)
 
 
 def measured_consensus(state: DebateState) -> Optional[float]:
@@ -129,6 +133,7 @@ class JudgeNode:
             self.memory_client.close_investigation(conclusion, decided=decided)
         except Exception:
             print_info("[Judge] Memory investigation close failed; exception details omitted")
+            log_failure(logger, "Judge memory investigation close failed")
 
     def _send_to_feishu(self, content: str) -> None:
         """Send judge message to Feishu group
@@ -157,6 +162,7 @@ class JudgeNode:
             print_info(f"[Judge] 📤 Sent to Feishu via {bot_id}")
         except Exception:
             print_info("[Judge] Feishu send failed; exception details omitted")
+            log_failure(logger, "Judge Feishu send failed")
 
     def __call__(self, state: DebateState) -> Command[Literal["__end__"]]:
         """Generate final conclusion"""

@@ -115,3 +115,40 @@ def test_streaming_call_treats_is_error_envelope_as_a_failure(monkeypatch):
 
     assert result.success is False
     assert "529" not in result.result
+
+
+def test_judge_moderator_and_memory_failures_log_their_cause(caplog, monkeypatch):
+    from agents_debate.nodes.judge_node import JudgeNode
+    from agents_debate.nodes.moderator_node import ModeratorNode
+    from agents_debate.utils.memory import MemoryClient
+
+    monkeypatch.delenv("DEBATE_DEBUG", raising=False)
+
+    class Broken:
+        def __getattr__(self, _name):
+            def fail(*_args, **_kwargs):
+                raise RuntimeError("PRIVATE_EXCEPTION_TEXT")
+
+            return fail
+
+    memory = MemoryClient(dsn=None)
+    memory.enabled, memory._repo = True, Broken()
+    judge = JudgeNode(None, feishu_chat_id="oc_test", feishu_bot_manager=Broken())
+    judge.memory_client = Broken()
+    moderator = ModeratorNode(None, feishu_chat_id="oc_test", feishu_bot_manager=Broken())
+
+    with caplog.at_level(logging.WARNING, logger="agents_debate"):
+        judge._close_memory_investigation("conclusion", decided=True)
+        judge._send_to_feishu("conclusion")
+        moderator._send_to_feishu("speech")
+        memory.record_finding("a claim", "A")
+
+    for what in (
+        "Judge memory investigation close failed; RuntimeError at",
+        "Judge Feishu send failed; RuntimeError at",
+        "Moderator Feishu send failed; RuntimeError at",
+        "Failed to start investigation; RuntimeError at",
+        "Failed to record finding; RuntimeError at",
+    ):
+        assert what in caplog.text
+    assert "PRIVATE_EXCEPTION_TEXT" not in caplog.text

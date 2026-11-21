@@ -4,16 +4,20 @@ Debate agent that uses structured output format (YAML/TOML/JSON)
 with "conclusion-first" approach.
 """
 
+import logging
 from typing import Optional
 
 from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.core.state import DebateState
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.prompt_boundary import (
     decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class StructuredDebateAgent(DebateAgent):
@@ -239,6 +243,7 @@ Please provide your closing statement in the structured format above."""
             else:
                 # Parsing failed, return raw response
                 print("Warning: Failed to parse structured response; details omitted")
+                log_failure(logger, "Structured response parse failed", "no structure found")
                 return raw_response
         else:
             # Don't parse, return raw structured text directly

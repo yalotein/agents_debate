@@ -23,6 +23,7 @@ Usage:
         client.record_finding(claim="...", agent_name="Alice", stance="support")
 """
 
+import logging
 import os
 import uuid
 from typing import Any, Dict, List, Literal, Optional
@@ -30,6 +31,9 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import SecretStr
 
 from agents_debate.utils.display import print_warning
+from agents_debate.utils.diagnostics import log_failure
+
+logger = logging.getLogger(__name__)
 
 # agents_memory maps agent stances onto a fixed triad; debate stances are
 # support/oppose/neutral, so they need translation before persisting.
@@ -171,6 +175,7 @@ class MemoryClient:
                 # optional memory, not abort debate setup. Do not echo the
                 # exception: SQLAlchemy may include credential-bearing URLs.
                 print_warning("Failed to initialize agents_memory; exception details omitted")
+                log_failure(logger, "Failed to initialize agents_memory")
                 self._repo = None
                 self.enabled = False
             try:
@@ -184,6 +189,7 @@ class MemoryClient:
                     f"agents_memory {_refusal_step(exc)} — memory is DISABLED; "
                     "exception details omitted"
                 )
+                log_failure(logger, "agents_memory startup probe failed")
                 self._repo = None
                 self.enabled = False
 
@@ -243,6 +249,7 @@ class MemoryClient:
             return self.investigation_id
         except Exception:
             print_warning("Failed to start investigation; exception details omitted")
+            log_failure(logger, "Failed to start investigation")
             self._disable_after_failure()
             return None
 
@@ -298,6 +305,7 @@ class MemoryClient:
             return True
         except Exception:
             print_warning("Failed to record finding; exception details omitted")
+            log_failure(logger, "Failed to record finding")
             self._disable_after_failure()
             return False
 
@@ -332,6 +340,7 @@ class MemoryClient:
             return True
         except Exception:
             print_warning("Failed to record provenance; exception details omitted")
+            log_failure(logger, "Failed to record provenance")
             self._disable_after_failure()
             return False
 
@@ -365,6 +374,7 @@ class MemoryClient:
             }
         except Exception:
             print_warning("Failed to recall investigation; exception details omitted")
+            log_failure(logger, "Failed to recall investigation")
             self._disable_after_failure()
             return {"error": "Memory recall unavailable"}
 
@@ -438,6 +448,7 @@ class MemoryClient:
             return True
         except Exception:
             print_warning("Failed to record citation; exception details omitted")
+            log_failure(logger, "Failed to record citation")
             self._disable_after_failure()
             return False
 
@@ -507,6 +518,7 @@ class MemoryClient:
                 print_warning(
                     "Failed to list agents_memory investigations; exception details omitted"
                 )
+                log_failure(logger, "Failed to list agents_memory investigations")
                 self._disable_after_failure()
                 investigations = []
 
@@ -520,6 +532,7 @@ class MemoryClient:
                     print_warning(
                         "Failed to recall agents_memory investigation; exception details omitted"
                     )
+                    log_failure(logger, "Failed to recall agents_memory investigation")
                     self._disable_after_failure()
                     break
 

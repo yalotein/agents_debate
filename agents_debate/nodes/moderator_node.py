@@ -1,5 +1,6 @@
 """Moderator Node - Control Debate Flow"""
 
+import logging
 import math
 import re
 from datetime import datetime, timezone
@@ -17,9 +18,12 @@ from agents_debate.core.state import (
 from agents_debate.prompts import (
     TERMINATION_CHECK_PROMPT as TERMINATION_CHECK_PROMPT_TEMPLATE,
 )
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info
 from agents_debate.utils.llm import LLMClient
 from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
+
+logger = logging.getLogger(__name__)
 
 
 class ModeratorNode:
@@ -77,6 +81,7 @@ class ModeratorNode:
             print_info(f"[Moderator] 📤 Sent to Feishu via {bot_id}")
         except Exception:
             print_info("[Moderator] Feishu send failed; exception details omitted")
+            log_failure(logger, "Moderator Feishu send failed")
 
     def _maybe_shuffle_order(
         self, state: DebateState
