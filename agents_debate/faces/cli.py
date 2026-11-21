@@ -2,7 +2,10 @@
 
 ``agents-debate`` is a client of the HTTP API: each capability leaf sends one request to
 ``--url`` and prints the answer, the body itself with ``--json``. Abbreviations are off on every
-parser; an unknown word, or no command, exits 2. The reader language (``--lang``, then
+parser; an unknown word, or no command, exits 2. A password is never a flag: ``auth login`` and
+``keys create`` read it from the terminal, or from stdin when no terminal is there (ruling F1).
+``auth login`` saves the session, never a key, in ``~/.config/agents_debate/credentials.json``
+(mode 0600), bound to the API address it signed in at. The reader language (``--lang``, then
 ``AGENTS_DEBATE_LANG``, then ``LANG``) is read before the parser is built, so help and usage
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
@@ -14,6 +17,7 @@ imports a web framework or a database driver at module level.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 import re
@@ -21,6 +25,7 @@ import sys
 import unicodedata
 from datetime import UTC, datetime
 from importlib import import_module
+from pathlib import Path
 from typing import Any, NoReturn
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -32,7 +37,11 @@ from ..i18n import catalogue, reader_lang, tr
 from ..service.registry import CAPS, Cap
 
 DEFAULT_URL = "http://127.0.0.1:8010"
-POSITIONAL = {"topic": "TOPIC", "debate_id": "ID"}
+POSITIONAL = {
+    "topic": "TOPIC", "debate_id": "ID", "name": "NAME", "user": "USER", "user_id": "USER",
+    "invite_id": "INVITE", "key_id": "KEY",
+}  # fmt: skip
+SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
 TIMEOUT = 60
 
 
@@ -147,6 +156,8 @@ def build_parser(lang: str = "en") -> Parser:
 def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
     fields = cap.req.model_fields
     for name, info in fields.items():
+        if name == "password":  # read by request_fields, never a flag
+            continue
         flag, help_ = "--" + name.replace("_", "-"), t(f"cli.flag.{name}")
         if name in POSITIONAL and info.is_required():
             leaf.add_argument(name, metavar=POSITIONAL[name], help=help_)
@@ -189,6 +200,15 @@ def request_fields(cap: Cap, ns: argparse.Namespace, parser: Parser) -> dict[str
             config["web_search"] = False
     if getattr(ns, "judge", None):
         data.setdefault("seats", []).append({"name": "Judge", "stance": "judge", "kind": ns.judge})
+    if "email" in cap.req.model_fields and "email" not in data and sys.stdin.isatty():
+        data["email"] = input(tr("cli.auth.email", parser.lang)).strip()
+    if "password" in cap.req.model_fields:  # asked on every call, also for every key (F1)
+        if sys.stdin.isatty():
+            password = getpass.getpass(tr("cli.auth.password", parser.lang))
+        else:
+            password = sys.stdin.readline().rstrip("\r\n")
+        if password:  # none: the API says the field is required
+            data["password"] = password
     return data
 
 
@@ -222,6 +242,28 @@ def _when(value: str | None) -> str:
     return datetime.fromisoformat(value).astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def _table(head: list[str], rows: list[list[str]]) -> None:
+    sizes = [max(_width(row[i]) for row in [head, *rows]) for i in range(len(head))]
+    for row in [head, *rows]:
+        print("  ".join(_cell(value, size) for value, size in zip(row, sizes)).rstrip())
+
+
+def _plain(body: dict, t: Any) -> None:
+    """An agents_memory answer: its plain fields as lines, a list of records as a table."""
+    for key, value in body.items():
+        if isinstance(value, list):
+            rows = [row for row in value if isinstance(row, dict)]
+            head = [
+                k for k, v in (rows[0] if rows else {}).items() if not isinstance(v, list | dict)
+            ]
+            _table(
+                head,
+                [["-" if row.get(k) is None else str(row.get(k)) for k in head] for row in rows],
+            )
+        elif value is not None and not isinstance(value, dict):
+            print(t("cli.line", label=key, value=value))
+
+
 def _show(cap: Cap, body: Any, lang: str) -> None:
     """Human output in the reader language; speech and topic text are never translated."""
 
@@ -235,9 +277,7 @@ def _show(cap: Cap, body: Any, lang: str) -> None:
              (d["title"] or d["topic"])[:60]]
             for d in body["items"]
         ]  # fmt: skip
-        sizes = [max(_width(row[i]) for row in [head, *rows]) for i in range(len(head))]
-        for row in [head, *rows]:
-            print("  ".join(_cell(value, size) for value, size in zip(row, sizes)).rstrip())
+        _table(head, rows)
         if body.get("next_cursor"):
             print(t("cli.list.next", cursor=body["next_cursor"]))
     elif cap.id == "system.doctor":
@@ -246,6 +286,12 @@ def _show(cap: Cap, body: Any, lang: str) -> None:
             print(t("cli.line", label=t("cli.doctor." + check["name"]), value=state))
     elif body is None:
         print(t("cli.done"))
+    elif cap.id == "auth.login":
+        print(t("cli.auth.signed_in", email=body["email"], until=_when(body["expires_at"])))
+    elif "seats" not in body:
+        _plain(body, t)
+        if cap.id == "keys.create":
+            print(t("cli.keys.shown_once"), file=sys.stderr)
     else:
         for name in ("id", "title", "topic", "status", "language", "created_by", "created_at"):
             value = _when(body[name]) if name == "created_at" else body[name]
@@ -272,16 +318,46 @@ def _fail(body: dict, status: int, as_json: bool, lang: str) -> int:
     return exit_code(error["code"], status)
 
 
-def _token(ns: argparse.Namespace) -> str | None:
-    """``--api-key-stdin``, then ``AGENTS_MEMORY_API_KEY`` (design 20 section 5.2)."""
+def credentials_path() -> Path:
+    return Path.home() / ".config" / "agents_debate" / "credentials.json"
+
+
+def _saved(url: str) -> str | None:
+    """The session ``auth login`` saved, only for the API address it was saved for."""
+    try:
+        saved = json.loads(credentials_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(saved, dict) or saved.get("url") != url:
+        return None
+    token = saved.get("access_token")
+    return token if isinstance(token, str) and token else None
+
+
+def _save(url: str, body: dict) -> None:
+    path = credentials_path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        json.dump({"url": url, "access_token": body["access_token"],
+                   **{k: body.get(k) for k in SESSION_FIELDS}}, out)  # fmt: skip
+    path.chmod(0o600)  # a file that existed keeps its old mode on open
+
+
+def _url(ns: argparse.Namespace) -> str:
+    return (ns.url or os.environ.get("AGENTS_DEBATE_URL") or DEFAULT_URL).rstrip("/")
+
+
+def _token(ns: argparse.Namespace, url: str) -> str | None:
+    """``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY``, then the saved session (design 20 5.2)."""
     if ns.api_key_stdin:
         return sys.stdin.readline().strip() or None
-    return os.environ.get("AGENTS_MEMORY_API_KEY", "").strip() or None
+    return os.environ.get("AGENTS_MEMORY_API_KEY", "").strip() or _saved(url)
 
 
 def client_for(ns: argparse.Namespace, lang: str) -> Client:
-    url = ns.url or os.environ.get("AGENTS_DEBATE_URL") or DEFAULT_URL
-    return Client(url, _token(ns), "en" if ns.json else lang)
+    url = _url(ns)
+    return Client(url, _token(ns, url), "en" if ns.json else lang)
 
 
 def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int:
@@ -292,13 +368,20 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
         if input(tr("cli.confirm", lang)).strip().lower() not in ("y", "yes"):
             return _fail(error_body("CONFIRMATION_REQUIRED", lang), 400, ns.json, lang)
     workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None
+    client = client_for(ns, lang)
     try:
-        status, body = client_for(ns, lang).call(cap, fields, workspace)
+        status, body = client.call(cap, fields, workspace)
     except (URLError, OSError):
-        print(tr("cli.error.unreachable", lang, url=ns.url or DEFAULT_URL), file=sys.stderr)
+        print(tr("cli.error.unreachable", lang, url=client.url), file=sys.stderr)
         return 4
+    finally:
+        if cap.id == "auth.logout":  # signing out always forgets the saved session
+            credentials_path().unlink(missing_ok=True)
     if status >= 400:
         return _fail(body, status, ns.json, lang)
+    if cap.id == "auth.login":
+        _save(client.url, body)
+        body = {key: body.get(key) for key in SESSION_FIELDS}
     if ns.json:
         if body is not None:
             print(json.dumps(body, ensure_ascii=False))

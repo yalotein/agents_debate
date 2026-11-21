@@ -1,0 +1,149 @@
+"""The 20 identity capabilities: pass-throughs to agents_memory (design 20 section 3.2, B1, B2).
+
+agents_memory (AM) owns accounts, sessions, teams, invites and keys (ruling D1). Each function
+here calls the one AM route that ``web_session.PASS_THROUGH`` allows for its capability, with
+the caller's own credential, and returns AM's body as it came; AM's errors pass on unchanged.
+AD stores nothing about people. None of these is an MCP tool: a model's tool call must not
+carry a password, mint a key or change who has access (E4); the registry records the reason.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .context import Ctx
+from .debates import Strict
+
+Password = Field(min_length=1, max_length=1024)  # AM judges strength; every mint sends one (F1)
+
+
+class AmBody(BaseModel):
+    """AM's answer, passed on as it came."""
+
+    model_config = ConfigDict(extra="allow")
+
+
+class NoFields(Strict):
+    pass
+
+
+class Login(Strict):
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Password
+
+
+class Email(Strict):
+    email: str = Field(min_length=1, max_length=320)
+
+
+class TokenPassword(Strict):
+    token: str = Field(min_length=1, max_length=128)
+    password: str = Password
+
+
+class Token(Strict):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class WorkspaceName(Strict):
+    name: str = Field(min_length=1, max_length=256)
+
+
+class Account(Strict):
+    user: str = Field(min_length=1, max_length=320)  # an email, else an account id
+    role: Literal["owner", "member"] = "member"
+
+
+class UserRef(Strict):
+    user_id: str = Field(min_length=1, max_length=256)
+
+
+class InviteRef(Strict):
+    invite_id: str = Field(min_length=1, max_length=200)
+
+
+class KeyPage(Strict):
+    limit: int = Field(50, ge=1, le=200)
+    cursor: str | None = Field(None, max_length=200)
+
+
+class KeyCreate(Strict):
+    label: str = Field(min_length=1, max_length=256)
+    pin: str | None = Field(None, min_length=1, max_length=64)  # a team id: the key opens only it
+    expires_days: int | None = Field(None, ge=1, le=3650)
+    password: str = Password
+
+
+class KeyRef(Strict):
+    key_id: str = Field(min_length=1, max_length=200)
+
+
+def _account(data: dict[str, Any]) -> dict[str, Any]:
+    user = data.pop("user")
+    data["email" if "@" in user else "user_id"] = user
+    return data
+
+
+def _pin(data: dict[str, Any]) -> dict[str, Any]:
+    if "pin" in data:
+        data["workspace_id"] = data.pop("pin")
+    return data
+
+
+#: AD's request field names that AM spells another way.
+SHAPES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    "members.add": _account,
+    "invites.create": _account,
+    "keys.create": _pin,
+}
+
+
+def through(cap_id: str) -> Callable[[Ctx, BaseModel], AmBody | None]:
+    """The capability function of one allow-listed AM route."""
+    shape = SHAPES.get(cap_id)
+
+    def fn(ctx: Ctx, req: BaseModel) -> AmBody | None:
+        from ..web_session import PASS_THROUGH, forward
+
+        route = PASS_THROUGH[cap_id]
+        data = req.model_dump(exclude_none=True)
+        names = re.findall(r"{(\w+)}", route.path)
+        path = {name: (ctx.workspace or "") if name == "ws" else data.pop(name) for name in names}
+        data = shape(data) if shape else data
+        sends_body = route.method in ("POST", "PATCH", "PUT")
+        _, answer = forward(
+            ctx.platform,
+            cap_id,
+            bearer=ctx.bearer,
+            path=path,
+            body=data if sends_body else None,
+            query=None if sends_body else data or None,
+            lang=ctx.lang,
+            client_ip=ctx.client_ip,
+        )
+        return AmBody.model_validate(answer) if isinstance(answer, dict) else None
+
+    fn.__name__ = cap_id.replace(".", "_")
+    return fn
+
+
+def whoami(ctx: Ctx, req: NoFields) -> AmBody:
+    """The answer of ``GET /am/v1/me``, which resolving the caller has just fetched."""
+    assert ctx.principal is not None  # a signed-in capability
+    return AmBody.model_validate(asdict(ctx.principal))
+
+
+_sign_out = through("auth.logout")
+
+
+def logout(ctx: Ctx, req: NoFields) -> None:
+    """Revoke the session at AM; this process forgets it even when AM refuses."""
+    try:
+        _sign_out(ctx, req)
+    finally:
+        ctx.platform.forget(ctx.bearer or "")

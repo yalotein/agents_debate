@@ -17,6 +17,7 @@ from typing import Literal, get_args
 from pydantic import BaseModel
 
 from . import debates, doctor
+from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
 FaceReason = Literal["secret_in_or_out", "administration", "browser_transport"]
@@ -65,10 +66,82 @@ class Cap:
 
 
 ALL: frozenset[Face] = FACES
-NOT_MCP = FACES - {"mcp"}
+NOT_MCP: frozenset[Face] = FACES - {"mcp"}
 D = "/ad/v1/w/{ws}/debates"
+V, W = "/ad/v1", "/ad/v1/w/{ws}"
 
-CAPS: tuple[Cap, ...] = (
+
+def _person(
+    id: str,
+    req: type[BaseModel],
+    res: type[BaseModel] | None,
+    permission: Permission,
+    http: tuple[str, str],
+    cli: str | None,
+    mcp_reason: FaceReason,
+    *,
+    fn: Callable[..., BaseModel | None] | None = None,
+    destructive: bool = False,
+    success: int = 200,
+) -> Cap:
+    """An identity pass-through (ruling B1): never on MCP; off the CLI only for a mailed link."""
+    faces: frozenset[Face] = NOT_MCP if cli else frozenset({"http", "web"})
+    reason: dict[Face, FaceReason] = {"mcp": mcp_reason}
+    if not cli:
+        reason["cli"] = "browser_transport"
+    return Cap(
+        id, fn or idn.through(id), req, res, permission, http, cli, None, faces,
+        face_reason=MappingProxyType(reason), destructive=destructive, success=success,
+    )  # fmt: skip
+
+
+SECRET: FaceReason = "secret_in_or_out"
+ADMIN: FaceReason = "administration"
+LINK: FaceReason = "browser_transport"
+Am, No = idn.AmBody, idn.NoFields
+
+IDENTITY: tuple[Cap, ...] = (
+    _person("auth.login", idn.Login, Am, "public", ("POST", V + "/auth/session"), "auth login",
+            SECRET),
+    _person("auth.logout", No, None, "signed_in", ("DELETE", V + "/auth/session"), "auth logout",
+            ADMIN, fn=idn.logout, success=204),
+    _person("auth.whoami", No, Am, "signed_in", ("GET", V + "/me"), "auth whoami", ADMIN,
+            fn=idn.whoami),
+    _person("auth.reset_request", idn.Email, Am, "public", ("POST", V + "/auth/password-reset"),
+            None, LINK, success=202),
+    _person("auth.magic_request", idn.Email, Am, "public", ("POST", V + "/auth/magic-link"),
+            None, LINK, success=202),
+    _person("auth.password_set", idn.TokenPassword, None, "public",
+            ("POST", V + "/auth/password"), None, LINK, success=204),
+    _person("auth.reset_confirm", idn.TokenPassword, Am, "public",
+            ("POST", V + "/auth/password-reset/confirm"), None, LINK),
+    _person("auth.magic_redeem", idn.Token, Am, "public", ("POST", V + "/auth/magic-link/redeem"),
+            None, LINK),
+    _person("workspaces.list", No, Am, "signed_in", ("GET", V + "/workspaces"), "workspaces list",
+            ADMIN),
+    _person("workspaces.create", idn.WorkspaceName, Am, "signed_in", ("POST", V + "/workspaces"),
+            "workspaces create", ADMIN, success=201),
+    _person("members.list", No, Am, "member", ("GET", W + "/members"), "members list", ADMIN),
+    _person("members.add", idn.Account, Am, "owner", ("POST", W + "/members"), "members add",
+            ADMIN, success=201),
+    _person("members.remove", idn.UserRef, None, "owner", ("DELETE", W + "/members/{user_id}"),
+            "members remove", ADMIN, destructive=True, success=204),
+    _person("invites.create", idn.Account, Am, "owner", ("POST", W + "/invites"),
+            "invites create", ADMIN, success=201),
+    _person("invites.list", No, Am, "member", ("GET", W + "/invites"), "invites list", ADMIN),
+    _person("invites.revoke", idn.InviteRef, None, "owner",
+            ("DELETE", W + "/invites/{invite_id}"), "invites revoke", ADMIN, destructive=True,
+            success=204),
+    _person("invites.accept", idn.InviteRef, Am, "signed_in",
+            ("POST", V + "/invites/{invite_id}/accept"), "invites accept", ADMIN),
+    _person("keys.list", idn.KeyPage, Am, "signed_in", ("GET", V + "/keys"), "keys list", SECRET),
+    _person("keys.create", idn.KeyCreate, Am, "signed_in", ("POST", V + "/keys"), "keys create",
+            SECRET, success=201),
+    _person("keys.revoke", idn.KeyRef, None, "signed_in", ("DELETE", V + "/keys/{key_id}"),
+            "keys revoke", SECRET, destructive=True, success=204),
+)  # fmt: skip
+
+CAPS: tuple[Cap, ...] = IDENTITY + (
     Cap(
         "debates.create",
         debates.create,

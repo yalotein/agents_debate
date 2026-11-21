@@ -122,9 +122,16 @@ When memory is disabled, read/write operations return empty, false, or `None` re
 
 ### CLI
 
-`agents-debate` is one command tree built from the capability registry (`agents_debate/service/registry.py`). Each capability command is a client of the debate API below: it sends one request to `--url` (default `AGENTS_DEBATE_URL`, then `http://127.0.0.1:8010`) with the access key from `--api-key-stdin` or `AGENTS_MEMORY_API_KEY`, and prints the answer (`--json`: the response body only). Unknown words exit 2; errors exit with the codes of design 20 section 5.3 (3 validation, 4 unavailable, 5 not allowed, 6 not found, 7 conflict).
+`agents-debate` is one command tree built from the capability registry (`agents_debate/service/registry.py`). Each capability command is a client of the debate API below: it sends one request to `--url` (default `AGENTS_DEBATE_URL`, then `http://127.0.0.1:8010`) and prints the answer (`--json`: the response body only). The credential is, in order: the access key from `--api-key-stdin`, `AGENTS_MEMORY_API_KEY`, then the 8-hour session that `agents-debate auth login` saved in `~/.config/agents_debate/credentials.json` (mode 0600, used only with the API address it signed in at; `auth logout` deletes it). A password is never a flag: `auth login` and `keys create` read it from the terminal, or from the first line of stdin when there is no terminal, and `keys create` asks on every call. Unknown words exit 2; errors exit with the codes of design 20 section 5.3 (3 validation, 4 unavailable, 5 not allowed, 6 not found, 7 conflict).
 
 ```bash
+agents-debate auth login --email ana@example.test   # asks for the password; prints "Signed in as ..."
+agents-debate auth whoami | auth logout
+agents-debate workspaces list | workspaces create "Team T"
+agents-debate --workspace TEAM members list | members add USER [--role owner|member] | members remove USER --yes
+agents-debate --workspace TEAM invites create USER | invites list | invites revoke INVITE --yes
+agents-debate invites accept INVITE
+agents-debate keys list | keys create --label laptop [--pin TEAM] [--expires-days N] | keys revoke KEY --yes
 agents-debate debates create "Should we adopt a four-day work week?" \
     --seat Ana:support:claude_code --seat Ben:oppose:claude_code --judge claude_code
 agents-debate --json debates list --limit 20
@@ -167,6 +174,20 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only) | 200 |
 | `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |
 | `GET /ad/v1/doctor` | `system.doctor` | 200 |
+
+Identity belongs to agents_memory: the routes below pass the call on to one allowed agents_memory route with your own credential and return its answer and its errors unchanged. `USER` is an email or an account id. None of them is an MCP tool: a model's tool call must not carry a password, mint a key or change who has access.
+
+| Method and path | Capability | Success |
+| --- | --- | --- |
+| `POST /ad/v1/auth/session`, `DELETE /ad/v1/auth/session` | `auth.login` (no credential needed), `auth.logout` | 200, 204 |
+| `GET /ad/v1/me` | `auth.whoami` | 200 |
+| `POST /ad/v1/auth/password`, `POST /ad/v1/auth/password-reset`, `POST /ad/v1/auth/password-reset/confirm`, `POST /ad/v1/auth/magic-link`, `POST /ad/v1/auth/magic-link/redeem` | the mailed-link steps (no credential needed; HTTP and web only) | 204, 202, 200, 202, 200 |
+| `GET /ad/v1/workspaces`, `POST /ad/v1/workspaces` | `workspaces.list`, `workspaces.create` | 200, 201 |
+| `GET`, `POST /ad/v1/w/{ws}/members`, `DELETE /ad/v1/w/{ws}/members/{user_id}` | `members.list`, `members.add` (`user`, `role`), `members.remove` | 200, 201, 204 |
+| `POST`, `GET /ad/v1/w/{ws}/invites`, `DELETE /ad/v1/w/{ws}/invites/{invite_id}`, `POST /ad/v1/invites/{invite_id}/accept` | `invites.create` (`user`, `role`), `invites.list`, `invites.revoke`, `invites.accept` | 201, 200, 204, 200 |
+| `GET /ad/v1/keys?limit=&cursor=`, `POST /ad/v1/keys`, `DELETE /ad/v1/keys/{key_id}` | `keys.list`, `keys.create` (`label`, `pin`, `expires_days`, `password`: a session and the password on every mint, never a key), `keys.revoke` | 200, 201 (the key is shown once), 204 |
+
+The browser sends no bearer: it signs in with `POST /ad/v1/auth/session` and the header `X-AD-Client: web`, which sets the `ad_session` cookie (HttpOnly, Secure, SameSite=Strict) and returns no token in the body. A cookie request that is not GET must carry `X-AD-Client: web`. Signing out clears the cookie, also when agents_memory cannot be reached. AD remembers who a credential belongs to for 30 seconds, so a key or session revoked elsewhere may still open AD for up to 30 seconds; a sign-out through AD takes effect at once.
 
 Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_doctor`; delete is not an MCP tool).
 

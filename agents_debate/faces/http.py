@@ -8,6 +8,9 @@ routes, which are not capabilities: ``/health``, ``/ready``, ``/ad/v1/meta``, ``
 
 Every route: a 1 MiB body cap before parsing, the reader language (``X-AD-Lang``, then
 ``Accept-Language``, then ``en``), and AM's error envelope with ``message_zh`` always set.
+A public capability (sign-in, the mailed-link steps) takes no credential. A sign-in sent with
+``X-AD-Client: web`` becomes the ``ad_session`` cookie and its body holds no token; signing out
+clears the cookie, also when agents_memory refuses or cannot be reached.
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from ..identity import Platform
 from ..service.context import run
 from ..service.doctor import store_checks
 from ..service.registry import CAPS, Cap
-from ..web_session import credential
+from ..web_session import SESSION_CAPS, clear_session_cookie, credential, is_web, session_answer
 
 logger = logging.getLogger(__name__)
 
@@ -165,22 +168,40 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
             req = cap.req.model_validate({**data, **path_values})
         except ValidationError as exc:
             return _validation(request, exc.errors())  # type: ignore[arg-type]
-        result = run(
-            cap,
-            req,
-            platform=platform,
-            bearer=credential(request),
-            workspace=workspace,
-            lang=reader_lang(request),
-            request_id=request_id(request),
-        )
+        try:
+            result = run(
+                cap,
+                req,
+                platform=platform,
+                bearer=None if cap.permission == "public" else credential(request),
+                workspace=workspace,
+                lang=reader_lang(request),
+                request_id=request_id(request),
+                client_ip=request.client.host if request.client else None,
+            )
+        except ApiError as exc:
+            if cap.id != "auth.logout":
+                raise
+            failed = _error_response(request, exc)
+            clear_session_cookie(failed)  # signing out always ends the browser's session
+            return failed
+        response: Response
         if result is None:
-            return Response(status_code=cap.success)
-        headers = {}
-        if cap.success == 201 and hasattr(result, "id"):
-            headers["Location"] = f"{request.url.path}/{result.id}"
-        content = result.model_dump(mode="json")
-        return JSONResponse(content, status_code=cap.success, headers=headers)
+            response = Response(status_code=cap.success)
+        else:
+            headers = {}
+            if cap.success == 201 and hasattr(result, "id"):
+                headers["Location"] = f"{request.url.path}/{result.id}"
+            content = result.model_dump(mode="json")
+            if cap.id in SESSION_CAPS:  # on the web the session becomes the cookie, never a body
+                cookie = Response()
+                content = session_answer(content, web=is_web(request), response=cookie)
+                if "set-cookie" in cookie.headers:
+                    headers["set-cookie"] = cookie.headers["set-cookie"]
+            response = JSONResponse(content, status_code=cap.success, headers=headers)
+        if cap.id == "auth.logout":
+            clear_session_cookie(response)
+        return response
 
     endpoint.__signature__ = inspect.Signature(params)  # type: ignore[attr-defined]
     app.add_api_route(

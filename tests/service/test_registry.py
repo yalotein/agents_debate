@@ -6,6 +6,7 @@ import pytest
 
 from agents_debate.service import debates
 from agents_debate.service.registry import BY_ID, CAPS, FACES, Cap
+from agents_debate.web_session import PASS_THROUGH
 
 
 def cap(**changes):
@@ -51,7 +52,7 @@ def test_ids_cli_paths_and_tool_names_are_unique_and_wave_4_is_complete():
     for attribute in ("id", "cli", "mcp", "http"):
         values = [getattr(c, attribute) for c in CAPS if getattr(c, attribute)]
         assert len(values) == len(set(values)), attribute
-    assert set(BY_ID) == {
+    assert set(BY_ID) == set(PASS_THROUGH) | {
         "debates.create", "debates.list", "debates.get", "debates.update", "debates.delete",
         "system.doctor",
     }  # fmt: skip
