@@ -33,10 +33,11 @@ Documentation for the agents_debate multi-agent debate platform.
 ## Design & process
 
 - [review/](review/README.md) — code and repository reviews
+  - [2026-11-21 three-layer review](review/2026-11-21-three-layer-review/README.md) — agents_debate PR #2 and agents_memory v0.3.1 against the purpose; 17 roles, 48 root causes, twelve results measured by running the code
   - [2026-10-04 multi-role re-review](review/2026-10-04-multi-role-repo-review/README.md) — ten seats, re-checks the 2026-09-04 fixes, reproduced findings, remediation waves
   - [2026-09-04 multi-role repository review](review/2026-09-04-multi-role-repo-review/README.md) — five roles, ten dimensions, verified findings, remediation plan
   - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
-- [plans/](plans/README.md) — plans board; active: [2026-09-04 harden and fix from review](plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
+- [plans/](plans/README.md) — plans board; proposed: [2026-11-21 rescue and harden the three-layer system](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) with its [target design](plans/2026-11-21-three-layer-rescue/design/README.md)
 - [learning/](learning/README.md) — post-mortems and debugging notes
 - [assets/](assets/README.md) — screenshots and the demo video
 - [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release

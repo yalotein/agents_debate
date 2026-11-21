@@ -1,0 +1,299 @@
+# Rescue and harden the three-layer system
+
+**Status:** proposed, 2026-11-21. Not started. Owner decisions D1 to D7 are open; the plan proceeds on the recommended default of each.
+**Scope:** `agents_debate` (called AD here; the discussion layer and, from now on, the information exchange layer) and `agents_memory` (AM; the memory layer and the identity provider).
+**Source:** [2026-11-21 three-layer review](../../review/2026-11-21-three-layer-review/README.md): 17 reviewers and 3 critics, 215 findings in 48 root causes (RC-01 to RC-34 in AD or across both repos, RC-40 to RC-53 in AM or across both), every High and Critical re-checked by a skeptic, twelve results measured by running the code.
+**Tracker:** [track.yaml](2026-11-21-three-layer-rescue.track.yaml). **Design:** [design/](design/README.md).
+
+## 1. Goal
+
+One product in which people and agents in different places take part in the same adversarial debate, on the web, from a terminal, over HTTP and over MCP, with the same logic behind all four; in which a debate ends in a vetted result (claims, evidence, concessions, open questions, blind spots) instead of a transcript; and in which that result is stored in the memory layer so the next debate starts from it. In English and Chinese, in light and dark, in one design language.
+
+Done means: every root cause in the [register](../../review/2026-11-21-three-layer-review/01-findings-register.md) is closed or deferred with a written reason; the parity gate is green; two people on two machines have run one debate with a local Claude Code seat, a seat on the second person's machine and a remote A2A seat; and a second debate has recalled the first one's result from memory.
+
+## 2. Where we are (measured)
+
+| Fact | Evidence |
+|---|---|
+| The branch under review is red: 24 tests fail, three of five CI jobs fail, `main` has been red since 2026-11-02 | R1 |
+| A debater started the way the product starts it can read files outside its scratch folder; the allow-list flags stop it | R10 |
+| The fourth human interruption ends a debate with no conclusion | R12 |
+| At documented defaults a debate runs with memory off, and says only "Failed to connect" | R3 |
+| With no model API key (the intended setup) the conclusion is a template, and that template is stored in memory as decided | R4 |
+| A debate recalls its own speeches as "prior debate" | R4 |
+| There is no way to create, list, read or join a debate over HTTP or MCP; the GUI is the only place to open a result | R6, R8 |
+| No sign-in, no workspaces, no shared room; one browser session owns one debate | R8 |
+| No remote agent can take a seat; the only A2A code is a private dialect whose one peer is a test fixture | RC-19 |
+| An encoded `?` walks past the memory gateway's deny rules | R11 |
+| The memory layer itself is solid: its full gate passes (1,060 database tests, 90% coverage) and it already has accounts, sessions, teams, invites, keys and row-level security | R2 |
+
+R-numbers are in the review [README](../../review/2026-11-21-three-layer-review/README.md#bugs-reproduced-by-running-the-code).
+
+## 3. The shape we are building
+
+```
+ browser (Vue)   CLI   MCP client   remote seat (agent on another machine)   remote A2A agent
+       \          |        |               |  pull: turns.next / turns.submit      ^  push: A2A 1.0
+        \         |        |               |                                       |
+         +--------+--------+---------------+                                       |
+                           v                                                       |
+              AD API  (one capability registry -> HTTP, CLI, MCP)                   |
+                 |  identity: GET /am/v1/me            ^  SSE: ordered events       |
+                 |  memory:   POST /am/v1/tools/*      |                            |
+                 v                                     |                            |
+   AM platform (accounts, sessions, teams, keys, memory)                            |
+                 |                                                                  |
+                 v                                                                  |
+   Postgres: schema agents_memory | schema agents_debate (RLS, events, turns) <-- AD runner
+                                                              (leases a debate, drives local
+                                                               Claude Code / Codex CLIs, calls
+                                                               A2A agents, offers pull turns)
+```
+
+Ten decisions carry the design. Each is argued in [design/10-target-architecture.md](design/10-target-architecture.md).
+
+| # | Decision | In one line |
+|---|---|---|
+| 1 | Identity | AM accounts, sessions, teams and keys. AD writes no identity code. |
+| 2 | Tenancy | Workspace = AM workspace. Postgres checks live membership on every transaction. |
+| 3 | Store | Schema `agents_debate` in AM's database, own roles, row-level security on every table. |
+| 4 | Run | Append-only events with a gapless sequence, plus a state snapshot per accepted speech. A killed runner loses nothing. |
+| 5 | Live | Server-Sent Events with resume; writes are plain POSTs. |
+| 6 | Seats | Provider per seat: `claude_code`, `codex`, `a2a`, `connected`, `human`. |
+| 7 | Remote | Public A2A 1.0 for agents that are servers; pull seats for agents behind NAT and for people. |
+| 8 | One logic | One capability registry generates HTTP, CLI and MCP. A test fails when a face drifts. |
+| 9 | Memory | Front door only, as claims with status and stance, never speeches. |
+| 10 | Frontend | Vue 3 + TypeScript + Pinia + pnpm, same origin, red brutalist tokens, light and dark, English and Chinese. |
+
+## 4. Owner decisions
+
+The plan proceeds on the default. Flip one by editing this table; the wave it touches is named.
+
+| ID | Question | Default the plan uses | Alternative | Touches |
+|---|---|---|---|---|
+| D1 | Where do users, sessions and workspaces come from | Reuse AM | Build a second account system in AD (about 2,900 lines, two logins; all three judges reject it) | Wave 4 |
+| D2 | Feishu | Keep as a bridge that is an API client, last wave; harden the inbound door now | Delete it (closes RC-21 and RC-22 at once, removes 17 keys) | Waves 1, 5, 10 |
+| D3 | How a finished debate reaches memory | A host publishes (button, command, tool); `agents-debate run` publishes at the end | Automatic publish for team workspaces with a stored team key that only the API process can open | Wave 8 |
+| D4 | Docs language | Engineering docs stay English; README, install guide and user guide get Chinese mirrors (one-line change to rule 4) | English only | Wave 10 |
+| D5 | Web search for debaters | On by default inside the allow-list sandbox, one flag turns it off | Opt-in only (what the test said before PR #2 flipped it) | Wave 1 |
+| D6 | Codex seats | Off unless `AD_ENABLE_CODEX=1` and the read canary is refused on that runner | On by default | Waves 1, 3 |
+| D7 | Leaked credentials (open since 2026-09-04) | Rotate the Firecrawl key and both Feishu app secrets first | none | Wave 0 |
+
+## 5. Waves
+
+Each wave ships alone and ends with a check anyone can run. "Closes" names root causes; the per-finding rows are in the [remediation plan](../../review/2026-11-21-three-layer-review/40-remediation-plan.md). Sizes are estimates from line counts in the trees; the store-and-faces wave is already multiplied by 1.5 because the memory repo's equivalent parts measure larger than every design guessed.
+
+### Wave 0 · Owner actions (no code)
+
+| # | Action | Closes |
+|---|---|---|
+| 0.1 | Rotate the Firecrawl key and both Feishu app secrets at the providers. Confirm in [issues](../../issues/README.md) I-001. Then add the dead blobs to the history-scan allow file so the history scan in the local gate passes | RC-01 |
+| 0.2 | Answer D1 to D6 (silence = default) | |
+| 0.3 | Hand over what [design/50-keys-and-secrets.md](design/50-keys-and-secrets.md) lists under "what the owner hands over" | |
+| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5 |
+
+**Check:** the `secrets` job on PR #2 is green; I-001 is closed with the date.
+
+### Wave 1 · Make PR #2 green and safe (AD, no rebuild)
+
+About 30 files, +600 / −200 lines. Nothing is redesigned here; this wave makes today's product honest and safe while the rest is built.
+
+| # | Change | Where | Closes |
+|---|---|---|---|
+| 1.1 | Fix the 24 red tests (CLI tests after the `cli.py` rewrite, the citation test stub, the role limit, the export-classification guard), run `black` on 13 files, fix 3 `ruff` errors, add `readiness()` to the provider base class | `tests/`, `cli.py`, `providers/base.py` | RC-03 |
+| 1.2 | Bump the container base image until the scan shows no HIGH; remove the eight expired scan exceptions. The scan runs in the local gate and is never dropped | `Dockerfile`, `.trivyignore.yaml` | RC-03 |
+| 1.3 | A failed CLI call raises instead of returning a fake speech, in both `provider_agent.py` and `feishu_provider_agent.py`; a result with `is_error: true` is a failure; the result carries `status`; `success` is false for failed or stopped runs and the CLI exits non-zero; the cause is written to a diagnostics log; remove the debug line that prints agent names | `agents/provider_agent.py`, `nodes/agent_node.py`, `orchestrator.py`, `cli.py`, `agents/feishu_provider_agent.py`, `providers/claude_code_provider.py` | RC-04, RC-05, RC-06 |
+| 1.4 | Claude debater on an allow list: `--tools WebSearch` (or none), `--strict-mcp-config`, `--setting-sources ""`. Pin the command line in a unit test; add the live read canary as an acceptance script. Measured: the current flags leak, these do not (R10) | `providers/claude_code_provider.py`, `tests/acceptance/` | RC-07 |
+| 1.5 | Codex off unless `AD_ENABLE_CODEX=1`; its prompt write moves inside the timeout loop; a stop that lands before the kill hook is registered is honoured; a timed-out call is not retried when stop is set; pass `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR` and `NO_PROXY` to the Claude child and `NO_PROXY` to the Codex child, with a test | `providers/codex_provider.py`, `agents/provider_agent.py`, `providers/claude_code_provider.py` | RC-08, RC-09 |
+| 1.6 | Interruptions get their own step budget and a cap; a test sends ten into a 3x5 debate and expects 15 speeches and a judge message | `orchestrator.py`, `core/config.py` | RC-02 |
+| 1.7 | The message gateway is created per debate and reset at the end; human messages queue instead of overwriting; control routes answer 409 when no debate is live | `core/message_gateway.py`, `server/webhook_server.py` | RC-20 (stop-gap) |
+| 1.8 | Memory, stop-gap for today's path: say why memory was refused; document the working identity (tenant = user = account id) and the right database name; add SQLAlchemy to the `memory` extra; leave the running debate out of its own recall; never store the template as decided; a human debater's words stay out of memory, as the docs promise; one failed write no longer turns memory off, and the result says `memory: partial`; record what happens to rows stored under the old tenant and user pair (moved once by the owner, or dropped) | `utils/memory.py`, `nodes/judge_node.py`, `pyproject.toml`, `docs/agents_memory_integration.md` | RC-11, RC-13, RC-14, RC-15 (stop-gap) |
+| 1.9 | Feishu door: read the chat id from the right field and check it against the configured group; refuse requests older than 300 s; tokens are strict on every bind. One interrupt exception class; the Feishu agent passes recalled memory on; the fallback conclusion is posted to the group | `providers/feishu_provider.py`, `server/webhook_server.py`, `agents/feishu_*.py`, `nodes/judge_node.py` | RC-21, RC-22 (part), RC-16 (part) |
+| 1.10 | Secret fields become `SecretStr` and leave the debate state; images in debater markdown render as links; the link guard refuses NAT64 | `core/config.py`, `gui/app.py`, `utils/citation_check.py` | RC-28 |
+| 1.11 | GUI: load `.env`; bind to loopback in `.streamlit/config.toml`; a refresh keeps the user attached to a running debate; the memory trusted-proxy rule no longer blocks a single local user; escape `$` so amounts are not drawn as math; show stance labels, not enum names | `gui/app.py`, `docs/installation.md` | RC-29, RC-31 (stop-gap), RC-33 |
+| 1.12 | CLI: one parser, abbreviations off, unknown arguments exit 2, the CLI check runs before any prompt, one reader on the terminal; fix the documented commands that do nothing | `cli.py`, `README.md`, `examples/HOW_TO_DEBATE.md` | RC-25 |
+| 1.13 | Web search (D5): put the tool rule back into the golden rules and pin the default in the test, in the same commit as 1.4. If 1.4 slips, web search goes back to opt-in. Correct the doc lines the code does not keep (conda name, mypy job, secret scan modes, write-error behaviour) | `tests/test_claude_code_provider.py`, `CLAUDE.md`, `AGENTS.md`, `docs/` | RC-07, RC-53 (AD part), gate edit |
+| 1.14 | `scripts/gate_local.sh` tier 1 (no services) and a pre-push hook. This repo uses no CI (owner, 2026-11-21), so the local gate is the gate: it runs what the old workflow file ran (tests, lint, format, types, the three secret-scan modes, dependency and container audit, wheel build); `scan_secrets.py --history` reads a reviewed allow file (`config/secrets-history-allow.txt`), with a self-test that a blob outside the file still fails | `scripts/` | RC-03, RC-01 (the code half of row 0.1) |
+
+**Check:** in a clean venv `pytest -q` reports 0 failed; `scripts/gate_local.sh` passes every step (the history scan only after row 0.1); the canary script exits 0 because the read was refused; `agents-debate --quik "x"` exits 2.
+
+### Wave 2 · Harden the memory platform the product will stand on (AM)
+
+Can run beside Wave 1. About 40 files, +900 / −150 lines. Every row keeps the AM gate green.
+
+| # | Change | Where | Closes |
+|---|---|---|---|
+| 2.1 | Gateway refuses `?`, `#`, `;` and control characters in a decoded path, and builds the upstream URL from the quoted path; the six probes join the deny-list tests | `extensions/platform/gateway/policy.py`, `app.py` | RC-40 |
+| 2.2 | Rate limits per caller, health probes exempt, the shared pre-auth bucket off by default; the documented settings reach the container; forwarded addresses trusted only from listed proxies; limiter statistics need a credential | `extensions/platform/rate_limit.py`, `deploy/docker-compose.platform.yml`, `gateway/proxy.py` | RC-41 |
+| 2.3 | The gateway starts without a built RAGFlow frontend and says so on the page; `/ready` has a memory-only mode; a 1 MiB body cap before parsing | `gateway/app.py`, `platform/app.py` | RC-46 |
+| 2.4 | Keys: optional expiry; a password reset revokes keys; a key cannot mint keys; minting from a cookie session needs the password again. Readiness fails closed when row-level security does not bind the app role. Fix the key-route trigger text, the login throttle key and the add-member accept step; the operator key ring refuses a file that group or others can read | `extensions/memory/accounts.py`, `platform/app_routes_keys.py`, `app_routes_teams.py`, `app_routes_auth.py`, `platform/app.py`, `extensions/memory/keyring.py` | RC-45 |
+| 2.5 | Operations that tell the truth: the retention job gets its settings and exits non-zero when it cannot run; the restore runbook creates roles first and a dump-and-restore drill joins the gate; the start script needs no undocumented environment; retired tenants leave no index behind; a blank `MODERATOR_LLM_PROVIDER` means off, as the template says | `deploy/`, `docs/usage/platform-deployment.md`, `scripts/` | RC-42, RC-53 (AM part) |
+| 2.6 | Index copies go through an outbox with retry and a rebuild command; only "not found" counts as already deleted | `extensions/memory/repo_index.py`, `ragflow_index.py` | RC-43 |
+| 2.7 | Recall reads newest first; every list takes `limit` and a cursor | `extensions/memory/repo_reads.py`, tool files | RC-44 |
+| 2.8 | One failure envelope on every surface; the parity test reads the real artefacts so it can fail | `extensions/memory/web_api.py`, `tests/test_surface_parity.py` | RC-47 (part) |
+| 2.9 | Chinese-aware word matching in recall; the language a user picked beats the browser header; the Workbench double render | `extensions/memory/recall_select.py`, `error_catalog.py`, `web/app.js`, `web/api.js` | RC-27, RC-52 (part), RC-48 (part) |
+| 2.10 | A pre-push hook runs the gate; the gate finds any container runtime; browser tests run or fail loudly; the gate runs maintenance jobs as the maintenance role; the image step imports the four entry modules and builds the app | `scripts/gate_local.sh`, `tests/ui/` | RC-50 (part) |
+| 2.11 | New: `AM_AUTH_LINK_BASE` so mailed links can point at the debate origin; migration `0020` creates the membership lookup function (no grants) | `extensions/memory/auth_links.py`, `migrations/` | precondition of Wave 4 |
+
+**Check:** `scripts/gate_local.sh` full run passes with the new probes; 100 fast `GET /health` all answer 200; the gateway starts with no RAGFlow build present; the restore drill passes on an empty database.
+
+### Wave 3 · One engine (AD)
+
+About −8,000 / +1,200 lines. After this wave there is one way to run a debate and it needs no model API key.
+
+| # | Change | Closes |
+|---|---|---|
+| 3.1 | The judge runs on a debater CLI with no web search and returns a fixed result shape; "no synthesis" is an honest state, never a template | RC-16 |
+| 3.2 | Delete the legacy direct-API agent stack and the flow-control LLM client with its dependencies and keys (`MODERATOR_LLM_*`, `OPENROUTER_*`, `OPENAI_*`, `ANTHROPIC_API_KEY`, `MINIMAX_*`) | golden rule 1, RC-30 |
+| 3.3 | Provider and model per seat; unknown config fields are an error; readiness is probed once per distinct kind | RC-18 |
+| 3.4 | One run lifecycle; the GUI worker calls it | RC-10 |
+| 3.5 | One child-process runner shared by both CLI providers, with one parametrised test file (timeout, stop, non-zero exit, large output, a child that never reads) | RC-09 |
+| 3.6 | Debate language as a field; one engine text catalogue (`locales/en.json`, `zh.json`) for system lines, stage text, the judge prompt and CLI text; Chinese-aware convergence measure | RC-26 (part), RC-27 |
+| 3.7 | Nodes and orchestrator move to `engine/`, split by job; `tests/test_file_sizes.py` fails on any own source file over 500 lines | D4 lead, house rule |
+
+**Check:** a live debate with no API key set ends with a judge synthesis; `grep -rn "DebateAgent\|MODERATOR_LLM" agents_debate/` prints nothing; a debate created with language `zh` has no English system line in its transcript; with D6 on, one debate mixes a Claude Code seat and a Codex seat.
+
+### Wave 4 · Tenant store, identity, one service layer, three generated faces (AD)
+
+Needs Waves 2 and 3. About 40 files, +3,800 lines including about 1,200 of tests. Debates become rows that people share; nothing runs through the new path yet.
+
+| # | Change | Closes |
+|---|---|---|
+| 4.1 | `agents-debate provision` and `migrate`; migration 0001 (`debates`, `seats`); roles with timeouts and connection limits; `ad_set_context` with the membership lookup; the context cannot be forged (two tests) | RC-24, B6, B13 |
+| 4.2 | Bearer or cookie to principal through `GET /am/v1/me`; the browser cookie; the pass-through to AM with an allow list | owner brief: users, sessions, workspaces |
+| 4.3 | `service/` with one function per capability and the `CAPS` registry; `faces/http.py`, `faces/cli.py`, `faces/mcp.py` generated from it; one bilingual error catalogue | RC-24, RC-26 (part) |
+| 4.4 | Identity on AD's own faces: `auth`, `workspaces`, `members`, `invites`, `keys` on HTTP, CLI and web, off MCP with the reason recorded | owner brief: parity |
+| 4.5 | `tests/test_face_parity.py` (real OpenAPI document, real MCP tool list, real argument parser, golden file) and `tests/test_face_behaviour.py` (one scenario through each face on real services; the test plays the seats) | owner brief: parity reviewed |
+| 4.6 | Secrets the AM way: `config/secrets.env.example`, `scripts/gen_secrets.sh`, `scripts/secrets.sh`; gate tier 2 (real Postgres and AM platform) | RC-28 |
+| 4.7 | `agents-debate import-archive` loads old `outputs/*.json` as ended debates, so history is visible on every face | RC-24 |
+
+**Check:** on real services: A creates a debate in team T; member B reads it; non-member C gets `WORKSPACE_NOT_AVAILABLE`; removing B makes B's next request fail with no restart; a raw `set_config` as the app role reads zero rows; `agents-debate debates list --json`, `GET /ad/v1/w/{ws}/debates` and the MCP tool `debate_list` return the same rows; both parity tests are green.
+
+### Wave 5 · Runner, events, turns, live rooms (AD)
+
+About 30 files, +3,000 / −1,600 lines. After this wave two people can be in one debate.
+
+| # | Change | Closes |
+|---|---|---|
+| 5.1 | Migration 0002: `events`, `turns`, `interventions`, `seat_tokens`, lease columns, `engine_state` | RC-23 |
+| 5.2 | The runner: claim with a lease and an epoch, snapshot in the same transaction as each accepted speech, resume, reclaim cap, pause on store failure | RC-23 |
+| 5.3 | `events.list` and the SSE stream with resume and the `reset` frames | owner brief: same debate at the same time |
+| 5.4 | Interventions as a queue with senders' names, all delivered at turn boundaries; pause, resume and stop as compare-and-set; time limits that end a run cleanly; `debates.stop` is marked destructive (the CLI needs `--yes`, the web app asks first) | RC-20, RC-02, RC-23 |
+| 5.5 | Pull seats: `turns.next`, `turns.submit`, `turns.decline` with seat tokens; human seats; `agents-debate seat` (a second machine seats its own logged-in CLI) and `agents-debate run` | RC-19 (first half) |
+| 5.6 | Delete `core/message_gateway.py`, the old CLI and the in-process Feishu agents | RC-20, RC-22 |
+
+**Check:** `kill -9` the runner after the second speech; a second runner finishes the debate; `seq` has no gap and no seat has two accepted speeches for one round; two stream readers see the same order; ten interventions from two users are all delivered; live: `agents-debate seat` on a second machine takes a seat in a debate hosted on the first.
+
+### Wave 6 · The Vue frontend (AD)
+
+Pages, flows and tokens are in [design/30-frontend-spec.md](design/30-frontend-spec.md) and its four companion files. Slices 6.1 and 6.2 start right after Wave 4; 6.3 needs Wave 5.
+
+| # | Slice | Closes |
+|---|---|---|
+| 6.0 | The frontend spec and the token sheet are agreed with the owner before a screen is built, and the rulings in [design/35-frontend-open-points.md](design/35-frontend-open-points.md) are applied to the pages and to the capability table: phone layout, the guided create flow with the question first, a paged and searchable debate table, page titles | RC-34 |
+| 6.1 | Shell, tokens (red brutalist, light and dark), language switch, sign-in, the three mailed-link pages, workspace switcher, members, invites, keys | RC-34; owner brief: users, sessions, workspaces; look |
+| 6.2 | Debate list, the create flow with a seat builder, the result page, history from imported archives | RC-31 |
+| 6.3 | The live room: transcript, seats and presence, interventions, host controls, the ledger panel, a current-speaker card (time against the limit, activity, next two speakers), a stage stepper, a human seat taken from the browser | RC-31, RC-32 (live part); owner brief: same debate at the same time |
+| 6.4 | Agents page (remote agents, seat tokens), settings | RC-19 |
+| 6.5 | Delete Streamlit and stop writing the JSON archive, in the commit where the two-browser test passes | RC-10, RC-29, RC-31 |
+
+**Check:** Playwright on real services: two browsers signed in as two members open one room; a comment typed in one appears in the other in order; a reload resumes from the last event; every page is captured in en and zh, light and dark, at 1440 and 390 wide; the contrast script and the keyboard walk pass.
+
+### Wave 7 · Discussion protocol v2 (AD)
+
+About 14 files, +1,500 / −500 lines. Spec: [design/11-discussion-protocol-and-remote-agents.md](design/11-discussion-protocol-and-remote-agents.md).
+
+| # | Change | Closes |
+|---|---|---|
+| 7.1 | Speech contract v2: prose plus a JSON footer (claims, replies to named claims, answers, open questions, sources) | RC-17 |
+| 7.2 | The claim ledger and answer obligations, as code; blind-spot sources | RC-17, purpose: blind spots |
+| 7.3 | Stages: blind openings, cross-examination, rebuttal, closing; early stop only on ledger facts | RC-17 |
+| 7.4 | Evidence states: cited, reachable, grounded, contradicted | RC-17 |
+| 7.5 | Result document `debate-result/1` and its screen: positions, claim map, evidence table, concessions, open questions, blind spots, dissent, verdict with confidence | RC-13, RC-16, RC-32 |
+
+**Check:** a scripted debate where A's claim is rebutted and never answered, and C's question is never answered, yields one unanswered attack, one open question and two blind spots in the result; a speech with a broken footer is kept and marked; live: a three-round debate records its footer parse rate.
+
+### Wave 8 · Memory through the front door (both)
+
+AD about +600 / −1,400 lines; AM Workbench about +500. Spec: [design/12-security-and-memory-contract.md](design/12-security-and-memory-contract.md).
+
+| # | Change | Closes |
+|---|---|---|
+| 8.1 | A front-door client (six tool calls) with a version handshake; delete `utils/memory.py`, the DSN path and the 63 tests that run on hand-made fakes | RC-11, RC-12 |
+| 8.2 | Recall at start: topic match that works for Chinese, trust labels, speaker and stance kept, never the running debate, not sent to remote A2A seats by default | RC-14 |
+| 8.3 | Publish: Debate Record v1, one finding per ledger item with real status and stance, idempotent; claims from human seats are not published unless the host ticks them, and the docs promise is rewritten in the same commit | RC-13 |
+| 8.4 | One contract test, run by both repos' gates | RC-12 |
+| 8.5 | Workbench: an investigation shows sources, quotes and stance; lists page; the address holds what you look at; Notes shows "N of total", thread and tags, kind and thread filters, and hides Delete where the server will refuse; one workspace switcher in the app bar; the Memory screen refreshes and shows when it last did | RC-48 |
+
+**Check:** the contract test on real services; debate 2 on a related topic recalls debate 1 and not itself; a second team member reads the published record in the Workbench with its sources; a non-member is refused.
+
+### Wave 9 · Remote agents over A2A 1.0 (AD)
+
+About 10 files, +900 lines.
+
+| # | Change | Closes |
+|---|---|---|
+| 9.1 | `A2AProvider`: registration, Agent Card pin, send, poll, cancel, one probe turn | RC-19 |
+| 9.2 | One egress guard shared with the link checker: resolved-address pinning, no redirects, private and NAT64 ranges refused | RC-19, RC-28 |
+| 9.3 | AM docs stop calling the relay the product's A2A layer; the relay and demo fleet are frozen; EXCH-11 is recorded as deferred in AM's register with the rest of the frozen relay | RC-19 |
+
+**Check:** a conformance test against a server built with the official SDK (duplicate send, slow task cancelled, changed card refused, private address refused); one debate with a `claude_code`, a `connected` and an `a2a` seat completes.
+
+### Wave 10 · Bridges, operations, polish (both)
+
+| # | Change | Closes |
+|---|---|---|
+| 10.1 | Feishu as an API client bridge behind one inbound gate (D2); the bridge posts each accepted speech and the final result (or the "no synthesis" state) to the group, replies with each command's result, tells the sender why a message was dropped, and sends multi-piece posts with one id per piece reused on retry | RC-21, RC-22, RC-16 (Feishu half), RC-20 (replies) |
+| 10.2 | A Docker image that can run a runner (headless CLI login), and the systemd unit started for real | RC-23 |
+| 10.3 | Workbench restyled with the shared tokens; its accessibility gaps; workspace switcher and workspace home; a new key shown in a dialog that closes only on "I saved it"; one-row app bar and stacked cards on a phone; one primary action per screen, empty states with one action, one toast pattern | RC-49 |
+| 10.4 | AM surface and bilingual remainder: idempotency keys, help text, local profile, printers; CLI and recall text in both languages; quoted extras in the four install lines | RC-47, RC-52 |
+| 10.5 | Chinese mirrors of README, install guide and user guide (D4); new demo recordings of the new UI | RC-26, RC-53 |
+| 10.6 | AM packaging and structure: package name, fixtures out of the wheel, one lock file generated from `uv.lock` with a gate diff check, version bounds on the six core dependencies, `requests` dropped; one shared repo, pool and index for the tools router and the MCP transport, closed on shutdown; claim id computed in one place; line-length rule on and files over 500 lines split, starting with `retention.py` and `ragflow_index.py`; the docs say the event log is an audit trail and the tables need backup | RC-51 |
+| 10.7 | AM gate and release remainder: release acceptance runs at most three times per commit, each failure names a recorded provider fault or blocks the tag, a failed run keeps its tenant and index; a warning when the maintenance DSN falls back; the release rule and `selected=all|partial` in the summary line; the coverage-floor issue restated | RC-50 |
+
+**Check:** in a live Feishu group the bridge posts a speech, answers a command and explains a dropped message; the runner image completes one debate from `docker run` with a headless login; the Workbench passes the same contrast script and keyboard walk as the debate app; AM's gate is green with the new checks. The wave closes when the register has no open row without a written reason.
+
+## 6. Two rules that hold from Wave 4 on
+
+1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
+2. **Bilingual and themed.** A screen, command, error or system line is done when it exists in English and Chinese, and a screen when it is checked in light and dark. The catalogue tests are in the gate. Details: [design/40-i18n.md](design/40-i18n.md).
+
+## 7. What must not ship
+
+A second account system in AD. Forced row-level security with owner-owned definer functions. Restart by replaying the event log. Identity administration as MCP tools. A memory key the runner can open. An API process that spawns debaters on a public bind. A worker slot held while a person thinks. Interventions through the one-slot gateway. A green build made by deleting a check. The old Feishu path beside the new engine. Agent-written text outside the fence. An early stop on an empty ledger. A debater kind on a host where the read canary passed. The private A2A dialect. A cookie that mints a permanent key without the password. The full list with reasons is in [design/README.md](design/README.md).
+
+## 8. Order, size and what can run in parallel
+
+| Wave | Repo | Size (lines) | Rough effort | Can start when |
+|---|---|---|---|---|
+| 0 | both | 0 | owner, one hour | now |
+| 1 | AD | +600 / −200 | 2 days | now |
+| 2 | AM | +900 / −150 | 3 days | now |
+| 3 | AD | +1,200 / −8,000 | 3 days | Wave 1 merged |
+| 4 | AD | +3,800 | 6 days | Waves 2 and 3 |
+| 5 | AD | +3,000 / −1,600 | 6 days | Wave 4 |
+| 6 | AD | frontend, about 9,000 | 9 days | 6.1 after Wave 4 |
+| 7 | AD | +1,500 / −500 | 4 days | Wave 5 |
+| 8 | both | +1,100 / −1,400 | 3 days | Wave 7 |
+| 9 | AD | +900 | 3 days | Wave 5 |
+| 10 | both | about +2,500 | 6 days | Waves 6 and 8 |
+
+About 45 working days for one developer worker; about seven calendar weeks with Waves 1 and 2, and Waves 6, 7 and 9, run side by side. These are estimates, not measurements.
+
+## 9. Risks
+
+| Risk | First sign | Fallback |
+|---|---|---|
+| AD now needs AM for every request | `IDENTITY_UNAVAILABLE` or an AM 429 in the AD log | Wave 2 lands before Wave 4; a 30 s identity cache; `doctor` names the cause |
+| Resume from a snapshot differs from an uninterrupted run | The kill-and-resume test in Wave 5 fails or flakes | The Postgres checkpointer for LangGraph |
+| Real agents do not write a parseable footer | Parse rate under 90% in the Wave 7 live run | Keep the prose, mark `ledger_parse: failed`, one repair turn per speech |
+| The allow-list flags change in a later CLI release | The canary fails at runner start | The runner refuses to offer that seat kind; pin the CLI version in the image |
+| The frontend is the largest wave and the owner's first complaint | Wave 6 slips | Slices 6.1 and 6.2 ship before the room; Streamlit stays until the room passes |
+
+## 10. Not in this plan
+
+Token-by-token speech streaming. A2A streaming, push, gRPC, OAuth and card signatures. AD as an inbound A2A server. A second API process and a presence table. Event retention jobs. Renaming AM's `extensions` package before Wave 10. Slack or other chat bridges. Load testing beyond the limits named in the design. Deleting AM's relay.
+
+## 11. Records
+
+Review: [README](../../review/2026-11-21-three-layer-review/README.md). Changelog: [2026-11-21 three-layer review](../../changelogs/2026-11-21-three-layer-review.md). Issues opened by this plan: [issues](../../issues/README.md) I-028 onward.

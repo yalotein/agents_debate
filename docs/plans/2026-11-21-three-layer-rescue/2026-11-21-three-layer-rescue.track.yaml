@@ -1,0 +1,56 @@
+version: 2
+task: Rescue and harden the three-layer system (memory, discussion, information exchange) after the 2026-11-21 review
+coordinator: root
+history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
+main:
+  outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
+  owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
+  status: proposed - review and plan written 2026-11-21, nothing implemented, nothing committed
+  next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
+dependencies:
+  - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
+  - Wave 2 (agents_memory) runs beside Wave 1
+  - Wave 3 after Wave 1 is merged
+  - Wave 4 after Waves 2 and 3
+  - Wave 5 after Wave 4
+  - Wave 6 slices 6.1 and 6.2 after Wave 4; 6.3 after Wave 5; Streamlit deleted only in 6.5
+  - Wave 7 after Wave 5
+  - Wave 8 after Wave 7
+  - Wave 9 after Wave 5
+  - Wave 10 after Waves 6 and 8
+updated_at: '2026-11-21T09:54:45Z'
+plan:
+- step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
+  owner: Frank
+  status: pending
+- step: 'Wave 1 make PR #2 green and safe: 24 red tests, allow-list sandbox, honest failure and exit codes, interruption budget, memory and Feishu stop-gaps, CLI and GUI traps'
+  owner: dev worker
+  status: pending
+- step: 'Wave 2 harden agents_memory: gateway path check, per-caller rate limits, memory-only readiness, key rules, truthful ops jobs, index outbox, list limits, one error envelope'
+  owner: dev worker
+  status: pending
+- step: 'Wave 3 one engine: judge on a debater CLI, legacy stack and model keys deleted, provider per seat, one lifecycle, debate language, engine/ split'
+  owner: dev worker
+  status: pending
+- step: 'Wave 4 tenant store, identity through agents_memory, service layer, generated HTTP + CLI + MCP, parity gate, secrets pattern'
+  owner: dev worker
+  status: pending
+- step: 'Wave 5 runner, events, turns, live rooms, pull seats and seat tokens'
+  owner: dev worker
+  status: pending
+- step: 'Wave 6 Vue frontend in the red brutalist language, light and dark, English and Chinese; Streamlit deleted when the two-browser test passes'
+  owner: dev worker
+  status: pending
+- step: 'Wave 7 discussion protocol v2: speech footer, claim ledger, obligations, stages, evidence states, result document'
+  owner: dev worker
+  status: pending
+- step: 'Wave 8 memory through the front door: Debate Record v1, recall with trust labels, publish, contract test in both gates, Workbench evidence view'
+  owner: dev worker
+  status: pending
+- step: 'Wave 9 remote agents over A2A 1.0 and a mixed-seat debate'
+  owner: dev worker
+  status: pending
+- step: 'Wave 10 Feishu bridge (D2), runner image, Workbench restyle, remaining Medium and Low rows, Chinese doc mirrors (D4)'
+  owner: dev worker + Frank
+  status: pending
+side_tracks: []
