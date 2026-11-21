@@ -183,12 +183,15 @@ class MessageGateway:
             print("Queued message for agent")
             return True
 
-    def get_pending_messages(self, agent_name: str, max_age_seconds: int = 3600) -> list:
+    def get_pending_messages(
+        self, agent_name: str, max_age_seconds: int = 3600, limit: Optional[int] = None
+    ) -> list:
         """Get pending messages for an agent with timeout filtering
 
         Args:
             agent_name: Name of agent
             max_age_seconds: Maximum age of messages (default 1 hour)
+            limit: Take at most this many; the rest stay queued for a later turn
 
         Returns:
             List of pending messages (filtered by age)
@@ -217,9 +220,10 @@ class MessageGateway:
                     # Messages without timestamp are always valid
                     valid_messages.append(msg)
 
-            # Clear queue and return only valid messages
-            self.pending_messages[agent_name] = []
-            return valid_messages
+            # Expired messages are dropped; untaken valid ones stay queued.
+            taken = valid_messages if limit is None else valid_messages[:limit]
+            self.pending_messages[agent_name] = valid_messages[len(taken) :]
+            return taken
 
     def has_pending_messages(self, agent_name: str) -> bool:
         """Check if agent has pending messages (without clearing)

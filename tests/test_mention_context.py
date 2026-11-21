@@ -129,3 +129,23 @@ def test_aborted_mention_reply_is_discarded_and_keeps_the_human_note():
     authors = [m["agent_name"] for m in result.update["messages"]]
     assert authors == ["Human"]
     assert "agents" not in result.update  # no speech counted
+
+
+def test_every_queued_note_gets_its_own_reply():
+    """NEW-007: the first reply must not clear the second note from the queue."""
+    reset_message_gateway()
+    gateway = get_message_gateway()
+    agent, provider, state = _agent_and_state()
+    agent.message_gateway = gateway
+    gateway.request_human_intervention("first note", target_agent="Bot_1")
+    gateway.request_human_intervention("second note", target_agent="Bot_1")
+    node = create_agent_node(agent, memory_client=None, message_gateway=gateway)
+
+    node(state)
+    assert gateway.has_pending_messages("Bot_1"), "the second note must stay queued"
+    node(state)
+
+    assert len(provider.instructions) == 2
+    assert "first note" in provider.instructions[0]
+    assert "second note" in provider.instructions[1]
+    assert not gateway.has_pending_messages("Bot_1")

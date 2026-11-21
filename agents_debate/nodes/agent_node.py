@@ -341,10 +341,12 @@ Keep your response focused and relevant."""
             interrupt = message_gateway.check_interrupt()
             print_info(f"Interrupt pending: {interrupt is not None}")
 
-        # Check if this agent has pending @mention messages
-        pending_messages = None
-        if message_gateway:
-            pending_messages = message_gateway.get_pending_messages(agent_name)
+        def take_mention() -> list:
+            # One queued @mention per speech; the rest stay queued and the
+            # moderator routes this agent back for each of them.
+            return (
+                message_gateway.get_pending_messages(agent_name, limit=1) if message_gateway else []
+            )
 
         # Interrupt messages already taken off the gateway; a failed or
         # aborted speech must still put them in the transcript.
@@ -388,6 +390,7 @@ Keep your response focused and relevant."""
                     )
 
                 # Check if this agent was @mentioned (has pending messages)
+                pending_messages = take_mention()
                 if pending_messages:
                     print_info("Mentioned agent is responding")
                     # Process the @mention message instead of just adding interrupt message
@@ -408,6 +411,7 @@ Keep your response focused and relevant."""
                     )
 
             # If there are pending @mention messages (even without interrupt flag)
+            pending_messages = take_mention()
             if pending_messages:
                 print_info("Agent has a pending mention and is responding")
                 return _handle_pending_mention(
@@ -501,7 +505,7 @@ Keep your response focused and relevant."""
 
                     # If this agent was @mentioned, handle the mention
                     if message_gateway and message_gateway.has_pending_messages(agent_name):
-                        pending = message_gateway.get_pending_messages(agent_name)
+                        pending = take_mention()
                         if pending:
                             print_info("Mentioned agent is responding")
                             # Process mention but don't count current response (ghost mode for current response)
