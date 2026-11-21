@@ -112,6 +112,23 @@ def test_gui_memory_scope_does_not_require_identity_when_no_backend_is_configure
     )
 
 
+def test_gui_memory_scope_is_single_user_without_proxy_settings():
+    config = DebateConfig(
+        topic="scope",
+        memory={"enabled": True, "dsn": "postgresql://db", "tenant": "acct-1", "user": "acct-1"},
+    )
+
+    assert bind_authenticated_memory_scope(
+        config,
+        {},
+        trusted_header="",
+        identity_secret="",
+        memory_dsn_configured=True,
+    )
+    assert config.memory.tenant == config.memory.user == "acct-1"
+    assert config.memory.semantic_index_enabled is False
+
+
 @pytest.mark.parametrize("language", ["English", "中文"])
 def test_configure_page_discloses_semantic_index_scope_without_echoing_dsn(monkeypatch, language):
     sentinel_dsn = "postgresql://private-user:private-password@example.invalid/db"
@@ -134,7 +151,9 @@ gui.page_configure()
         assert "scopes memory by the authenticated identity" in warning
         assert "disables the current tenant-only semantic index" in warning
         assert "will not start if identity is missing" in warning
+        assert "single-user" in warning
     else:
         assert "按受信任登录代理提供的用户身份隔离记忆" in warning
         assert "关闭目前仅支持 tenant 范围的语义索引" in warning
         assert "身份缺失时不会启动带记忆的辩论" in warning
+        assert "单用户模式" in warning

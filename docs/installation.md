@@ -40,6 +40,8 @@ streamlit run gui/app.py --server.port 8501
 # Open http://localhost:8501
 ```
 
+The GUI has no sign-in, so the repository's `.streamlit/config.toml` binds it to `127.0.0.1`; put an authenticating proxy in front before exposing it. The GUI reads the repository's `.env` at start. A browser refresh keeps you attached to a running debate: the page URL carries the run id and a private owner token, so do not share that URL.
+
 GUI pages:
 - **Configure** — select the debater CLI, enter a topic and shared decision brief, choose agent roles, and edit each agent's fixed system rules; advanced settings include model and web-search controls
 - **Live** — real-time debate stream with pause/resume/stop and @mention human-in-the-loop

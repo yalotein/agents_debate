@@ -14,6 +14,7 @@ import os
 import sys
 import json
 import hmac
+import secrets
 import threading
 import time
 import uuid
@@ -24,6 +25,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import streamlit as st
+from dotenv import load_dotenv
 
 from agents_debate.core.config import (
     MAX_INTERRUPT_CHARS,
@@ -46,6 +48,8 @@ from gui.auth_identity import (
     bind_authenticated_memory_scope,
     memory_user_id_from_headers,
 )
+
+_ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")
 
 # Page configuration
 st.set_page_config(
@@ -181,6 +185,9 @@ LANGUAGES = {
         "agent_count_help": "参与辩论的智能体数量（2-6）",
         "agent_name_label": "名称",
         "agent_stance_label": "立场",
+        "stance_support": "支持",
+        "stance_oppose": "反对",
+        "stance_neutral": "中立",
         "agent_desc_label": "角色 / 专业视角（作为 persona 提供给 Agent）",
         "start_button": "🚀 开始辩论",
         "stop_button": "⏹️ 停止辩论",
@@ -207,7 +214,7 @@ LANGUAGES = {
         "debater_provider": "辩手 CLI",
         "codex_research_note": "网页搜索使用 Codex CLI 的联网搜索工具；只读沙箱仍限制文件写入。",
         "timing_estimate": "⏱️ 时间预估：每次发言约 1–5 分钟，整场辩论通常需要 15–60 分钟。",
-        "memory_semantic_scope_warning": "已配置 agents_memory。网页端将按受信任登录代理提供的用户身份隔离记忆，并关闭目前仅支持 tenant 范围的语义索引。必须配置可信身份请求头和服务端身份密钥；身份缺失时不会启动带记忆的辩论。",
+        "memory_semantic_scope_warning": "已配置 agents_memory。网页端关闭目前仅支持 tenant 范围的语义索引。未配置可信身份请求头和服务端身份密钥时，网页端为单用户模式，使用配置的 tenant 和 user。配置后，网页端将按受信任登录代理提供的用户身份隔离记忆，身份缺失时不会启动带记忆的辩论。",
         "persona_hint": "角色可以代表不同专业视角。写清它要分析什么、重点检查什么；尽量不要在角色描述里预先规定结论。",
         "agent_rules_section": "固定规则（此辩手）",
         "agent_rules_input": "System Prompt 固定规则",
@@ -281,6 +288,8 @@ LANGUAGES = {
         "export_ok": "已导出到 {path}",
         "archive_save_failed": "辩论已完成，但结果归档失败。请检查磁盘空间和 outputs 目录权限，修复后可在结果页重试导出。",
         "debate_setup_failed": "无法启动辩论。请检查配置、CLI 登录状态和流控模型配置后重试。",
+        "proxy_identity_missing": "可信登录代理身份缺失或无效；辩论未启动。",
+        "memory_identity_missing": "共享记忆需要可信登录代理身份。辩论未启动；请配置可信身份请求头和密钥。",
         "debate_error": "辩论失败，敏感异常详情已省略。请检查配置、供应商状态后重试。",
         "archive_load_failed": "无法读取这条归档；它可能已损坏或格式不受支持。",
         "archive_export_failed": "无法导出辩论归档。请检查磁盘空间和 outputs 目录权限。",
@@ -365,6 +374,9 @@ LANGUAGES = {
         "agent_count_help": "Number of agents in the debate (2-6)",
         "agent_name_label": "Name",
         "agent_stance_label": "Stance",
+        "stance_support": "Support",
+        "stance_oppose": "Oppose",
+        "stance_neutral": "Neutral",
         "agent_desc_label": "Role / expertise perspective (passed to the agent as persona)",
         "start_button": "🚀 Start Debate",
         "stop_button": "⏹️ Stop Debate",
@@ -391,7 +403,7 @@ LANGUAGES = {
         "debater_provider": "Debater CLI",
         "codex_research_note": "Web research uses Codex CLI's live search tool; the read-only sandbox still restricts file writes.",
         "timing_estimate": "⏱️ Timing: each speech takes roughly 1-5 minutes; a full debate typically runs 15-60 minutes.",
-        "memory_semantic_scope_warning": "agents_memory is configured. The web app scopes memory by the authenticated identity supplied by a trusted login proxy and disables the current tenant-only semantic index. Configure the trusted identity header and server-side identity secret; debates that request memory will not start if identity is missing.",
+        "memory_semantic_scope_warning": "agents_memory is configured. The web app disables the current tenant-only semantic index. Without a trusted identity header and server-side identity secret it is single-user and uses the configured tenant and user. With them, it scopes memory by the authenticated identity supplied by a trusted login proxy, and debates that request memory will not start if identity is missing.",
         "persona_hint": "Roles provide different areas of expertise. Say what each role should analyze and check; avoid telling it what conclusion to reach in advance.",
         "agent_rules_section": "Fixed rules (this debater)",
         "agent_rules_input": "Fixed System Prompt Rules",
@@ -465,6 +477,8 @@ LANGUAGES = {
         "export_ok": "Exported to {path}",
         "archive_save_failed": "Debate finished, but its archive could not be saved. Check disk space and outputs-directory permissions, then retry export from Results.",
         "debate_setup_failed": "Unable to start the debate. Check configuration, CLI login status, and flow-control model settings, then retry.",
+        "proxy_identity_missing": "The trusted login proxy identity is missing or invalid; debate was not started.",
+        "memory_identity_missing": "Shared memory requires a trusted authenticated proxy identity. The debate was not started; configure the trusted identity header and secret.",
         "debate_error": "Debate failed; sensitive exception details were omitted. Check configuration and provider status, then retry.",
         "archive_load_failed": "This archive could not be loaded; it may be corrupt or use an unsupported format.",
         "archive_export_failed": "Could not export the debate archive. Check disk space and outputs-directory permissions.",
@@ -656,12 +670,14 @@ def select_runtime_for_session(
     preferred_key: Optional[str] = None,
     run_id: Optional[str] = None,
     authenticated_principal_id: Optional[str] = None,
+    owner_token: Optional[str] = None,
 ) -> tuple[Optional[str], Optional[Dict[str, Any]]]:
     """Select a runtime owned by this session or trusted authenticated user.
 
     A run id is only a locator. When a runtime has a trusted proxy principal,
-    the current request must have the same principal; otherwise legacy local
-    runs remain bound to their originating Streamlit session.
+    the current request must have the same principal; otherwise a local run
+    belongs to its originating Streamlit session or to whoever holds its
+    unguessable owner token (kept in the URL so a refresh reattaches).
     """
 
     def owned_by_current_request(runtime: Dict[str, Any]) -> bool:
@@ -671,7 +687,12 @@ def select_runtime_for_session(
                 authenticated_principal_id
                 and hmac.compare_digest(owner_principal, authenticated_principal_id)
             )
-        return bool(current_session_id and runtime.get("owner_session_id") == current_session_id)
+        if current_session_id and runtime.get("owner_session_id") == current_session_id:
+            return True
+        expected_token = runtime.get("owner_token")
+        return bool(
+            owner_token and expected_token and hmac.compare_digest(expected_token, owner_token)
+        )
 
     if run_id:
         for run_key, runtime in runs.items():
@@ -739,6 +760,7 @@ def initialize_session_state():
         reset_debate_state()
         st.session_state._runtime_key = None
         st.session_state._debate_run_id = None
+        st.session_state._debate_owner_token = None
     st.session_state.authenticated_principal_id = authenticated_principal_id
 
     # Runtime objects (orchestrator / runner / gateway) live in a SERVER-level
@@ -749,8 +771,9 @@ def initialize_session_state():
     runtime_registry = get_runtime_store()
     try:
         query_run_id = st.query_params.get("debate")
+        query_owner_token = st.query_params.get("owner")
     except Exception:
-        query_run_id = None
+        query_run_id = query_owner_token = None
     with runtime_registry["lock"]:
         runtime_key, runtime = select_runtime_for_session(
             runtime_registry["runs"],
@@ -758,6 +781,7 @@ def initialize_session_state():
             st.session_state.get("_runtime_key"),
             query_run_id,
             st.session_state.authenticated_principal_id,
+            query_owner_token or st.session_state.get("_debate_owner_token"),
         )
     st.session_state._runtime_unavailable = bool(query_run_id and runtime is None)
     if runtime is not None and runtime_key != st.session_state.gui_session_id:
@@ -768,6 +792,7 @@ def initialize_session_state():
         st.session_state.debate_runner = runtime["runner"]
         st.session_state.debate_thread_cfg = runtime["thread_cfg"]
         st.session_state._debate_run_id = runtime.get("run_id")
+        st.session_state._debate_owner_token = runtime.get("owner_token")
         st.session_state.message_gateway = runtime["orchestrator"].message_gateway
         runner = runtime["runner"]
         still_running = runner is not None and runner.status == "running"
@@ -850,7 +875,7 @@ def start_debate(
         or os.getenv("AGENTS_DEBATE_USER_ID_SECRET", "").strip()
     )
     if proxy_identity_configured and not st.session_state.get("authenticated_principal_id"):
-        st.error("The trusted login proxy identity is missing or invalid; debate was not started.")
+        st.error(get_text(st.session_state.get("language", "中文"), "proxy_identity_missing"))
         return False
     if not bind_authenticated_memory_scope(
         config,
@@ -859,10 +884,7 @@ def start_debate(
         identity_secret=os.getenv("AGENTS_DEBATE_USER_ID_SECRET", ""),
         memory_dsn_configured=bool(os.getenv("AGENTS_MEMORY_DSN", "").strip()),
     ):
-        st.error(
-            "Shared memory requires a trusted authenticated proxy identity. "
-            "Memory was not started; configure the trusted identity header and secret."
-        )
+        st.error(get_text(st.session_state.get("language", "中文"), "memory_identity_missing"))
         return False
 
     runtime_registry = get_runtime_store()
@@ -891,8 +913,10 @@ def start_debate(
         st.session_state.orchestrator = orchestrator
         st.session_state.message_gateway = orchestrator.message_gateway
         run_id = uuid.uuid4().hex
+        owner_token = secrets.token_urlsafe(32)
         st.session_state._runtime_key = session_id
         st.session_state._debate_run_id = run_id
+        st.session_state._debate_owner_token = owner_token
         archive_dir = _gui_archive_dir()
         with runtime_registry["lock"]:
             prune_completed_runtimes(runtime_registry["runs"])
@@ -904,13 +928,15 @@ def start_debate(
                 "owner_principal_id": st.session_state.get("authenticated_principal_id"),
                 "archive_output_dir": str(archive_dir) if archive_dir is not None else None,
                 "run_id": run_id,
+                "owner_token": owner_token,
                 "max_rounds": config.termination.max_rounds,
                 "started_at": time.monotonic(),
             }
         try:
             # Streamlit assigns a new session id after a full reload. The
-            # opaque run id selects this debate without granting control.
+            # run id selects this debate; the owner token keeps control.
             st.query_params["debate"] = run_id
+            st.query_params["owner"] = owner_token
         except Exception:
             pass
         st.session_state.debate_running = True
@@ -1027,6 +1053,7 @@ def run_debate_thread(config: DebateConfig):
             "owner_principal_id": st.session_state.get("authenticated_principal_id"),
             "archive_output_dir": str(archive_dir) if archive_dir is not None else None,
             "run_id": st.session_state.get("_debate_run_id"),
+            "owner_token": st.session_state.get("_debate_owner_token"),
             "max_rounds": st.session_state.max_rounds,
             "started_at": time.monotonic(),
         }
@@ -1197,15 +1224,15 @@ def web_research_label(activity: Dict[str, Any], lang_code: str) -> str:
     return get_text(lang_code, "search_status_unknown")
 
 
-def no_images(text: Any) -> str:
-    """Keep debater markdown from loading remote images: `![a](u)` renders as a link."""
-    return str(text).replace("![", "!\\[")
+def plain_markdown(text: Any) -> str:
+    """Debater markdown: `![a](u)` renders as a link and `$` as a dollar sign, not math."""
+    return str(text).replace("![", "!\\[").replace("$", "\\$")
 
 
 def render_message(msg: Dict[str, Any]) -> None:
     """Render a single debate message as a chat bubble"""
     agent_name = msg.get("agent_name", "Unknown")
-    content = no_images(msg.get("content", ""))
+    content = plain_markdown(msg.get("content", ""))
     role = msg.get("role", "")
     timestamp = msg.get("timestamp", "")
     lang = getattr(st, "session_state", {}).get("language", "中文")
@@ -1241,22 +1268,22 @@ def render_message(msg: Dict[str, Any]) -> None:
         if agent_name == "Judge":
             with st.chat_message("assistant", avatar="⚖️"):
                 st.markdown(f"**⚖️ Judge** `[{time_str}]`", unsafe_allow_html=False)
-            if stage_caption:
-                st.caption(stage_caption)
+                if stage_caption:
+                    st.caption(stage_caption)
                 st.markdown(content, unsafe_allow_html=False)
         else:
             with st.chat_message("assistant", avatar="🎯"):
                 st.markdown(f"**🎯 Moderator** `[{time_str}]`", unsafe_allow_html=False)
-            if stage_caption:
-                st.caption(stage_caption)
+                if stage_caption:
+                    st.caption(stage_caption)
                 st.markdown(content, unsafe_allow_html=False)
     elif agent_name == "Human":
         with st.chat_message("user", avatar="🧑"):
             st.markdown(content, unsafe_allow_html=False)
     else:
-        stance = msg.get("agent_stance") or ""
+        stance = getattr(msg.get("agent_stance"), "value", msg.get("agent_stance")) or ""
         avatar = {"support": "👍", "oppose": "👎", "neutral": "🤔"}.get(stance, "💬")
-        stance_tag = f"`{stance}` " if stance else ""
+        stance_tag = f"`{get_text(lang, f'stance_{stance}')}` " if stance else ""
         with st.chat_message("assistant", avatar=avatar):
             st.markdown(f"**{agent_name}** {stance_tag}`[{time_str}]`", unsafe_allow_html=False)
             if stage_caption:
@@ -1699,6 +1726,9 @@ def page_live():
             # this debate instead of guessing among concurrent runs.
             if st.query_params.get("debate") != run_id:
                 st.query_params["debate"] = run_id
+            owner_token = st.session_state.get("_debate_owner_token")
+            if owner_token and st.query_params.get("owner") != owner_token:
+                st.query_params["owner"] = owner_token
         except Exception:
             pass
     lang_code = st.session_state.language
@@ -2246,7 +2276,7 @@ def page_result():
         st.json(summary)
 
     with st.expander(t("conclusion_label"), expanded=True):
-        st.markdown(no_images(result.get("conclusion", "")), unsafe_allow_html=False)
+        st.markdown(plain_markdown(result.get("conclusion", "")), unsafe_allow_html=False)
 
     # Memory recall: shown only when the debate actually used agents_memory
     memory_info = result.get("memory") or {}
@@ -2276,7 +2306,7 @@ def page_result():
                 badge_tag = f" {badge}" if badge else ""
                 st.markdown(
                     f"**{who}**{stage_tag}{round_tag}{badge_tag}: "
-                    f"{no_images(msg.get('content', ''))}",
+                    f"{plain_markdown(msg.get('content', ''))}",
                     unsafe_allow_html=False,
                 )
 
@@ -2459,6 +2489,7 @@ def page_feishu():
 
 
 def main():
+    load_dotenv(_ENV_FILE)
     initialize_session_state()
 
     # Interpreter-exit reaper: debater CLI subprocesses and their scratch

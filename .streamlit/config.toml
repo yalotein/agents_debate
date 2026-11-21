@@ -1,2 +1,7 @@
 [browser]
 gatherUsageStats = false
+
+[server]
+# Loopback only: the GUI has no sign-in. Put an authenticating proxy in front
+# before exposing it.
+address = "127.0.0.1"

@@ -161,3 +161,60 @@ def test_agent_config_default_and_custom_modes_render(language):
     assert all(
         select.options == ["👍 support", "👎 oppose", "🤔 neutral"] for select in stance_selects
     )
+
+
+def test_gui_entry_point_loads_dotenv(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("AD_GUI_DOTENV_PROBE=loaded\n", encoding="utf-8")
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    monkeypatch.delenv("AD_GUI_DOTENV_PROBE", raising=False)
+    script = f"""
+from gui import app as gui
+gui._ENV_FILE = {str(env_file)!r}
+gui.main()
+"""
+    try:
+        app = AppTest.from_string(script, default_timeout=20).run()
+        assert not app.exception
+        assert os.environ.get("AD_GUI_DOTENV_PROBE") == "loaded"
+    finally:
+        os.environ.pop("AD_GUI_DOTENV_PROBE", None)
+
+
+def test_refreshed_session_with_owner_token_reattaches_to_running_debate():
+    script = """
+import streamlit as st
+from types import SimpleNamespace
+from agents_debate.core.message_gateway import MessageGateway
+from gui import app as gui
+
+runs = gui.get_runtime_store()["runs"]
+runs["old-session"] = {
+    "orchestrator": SimpleNamespace(message_gateway=MessageGateway()),
+    "runner": SimpleNamespace(status="running"),
+    "thread_cfg": {},
+    "owner_session_id": "old-session",
+    "owner_principal_id": None,
+    "run_id": "run-1",
+    "owner_token": "secret-owner-token",
+    "max_rounds": 3,
+    "started_at": 0,
+}
+gui.initialize_session_state()
+runs.pop("old-session")  # the runtime store outlives this test
+"""
+    app = AppTest.from_string(script, default_timeout=20)
+    app.query_params["debate"] = "run-1"
+    app.query_params["owner"] = "secret-owner-token"
+    app.run()
+    assert not app.exception
+    assert app.session_state["debate_running"] is True
+    assert app.session_state["_runtime_key"] == "old-session"
+
+    stranger = AppTest.from_string(script, default_timeout=20)
+    stranger.query_params["debate"] = "run-1"
+    stranger.query_params["owner"] = "wrong-token"
+    stranger.run()
+    assert not stranger.exception
+    assert stranger.session_state["debate_running"] is False
+    assert stranger.session_state["_runtime_unavailable"] is True

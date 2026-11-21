@@ -60,7 +60,11 @@ def bind_authenticated_memory_scope(
     identity_secret: str,
     memory_dsn_configured: bool,
 ) -> bool:
-    """Bind GUI memory to the authenticated proxy subject, or fail closed."""
+    """Bind GUI memory to the authenticated proxy subject, or fail closed.
+
+    With neither the trusted header nor the identity secret configured, the GUI
+    is single-user and keeps the configured tenant and user.
+    """
     memory_config = getattr(config, "memory", None)
     if memory_config is None:
         return True
@@ -72,6 +76,13 @@ def bind_authenticated_memory_scope(
     if not memory_requested:
         return True
 
+    # agents_memory's public semantic search is tenant-only. Use the
+    # user-scoped DB fallback until upstream search supports user filtering.
+    memory_config.semantic_index_enabled = False
+    if not (trusted_header.strip() or identity_secret.strip()):
+        # No login proxy configured: one local user keeps the configured scope.
+        return True
+
     memory_user = memory_user_id_from_headers(
         headers, header_name=trusted_header, secret=identity_secret
     )
@@ -80,7 +91,4 @@ def bind_authenticated_memory_scope(
 
     # agents_memory accepts a personal scope only when tenant equals user.
     memory_config.tenant = memory_config.user = memory_user
-    # agents_memory's public semantic search is tenant-only. Use the
-    # user-scoped DB fallback until upstream search supports user filtering.
-    memory_config.semantic_index_enabled = False
     return True

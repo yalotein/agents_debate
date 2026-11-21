@@ -36,7 +36,7 @@ from agents_debate.core.config import (
     TerminationConfig,
     WorkspaceConfig,
 )
-from agents_debate.core.state import create_initial_state, create_message
+from agents_debate.core.state import AgentStance, create_initial_state, create_message
 from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.utils import export as export_module
 from agents_debate.utils.export import DebateExporter, get_outputs_dir
@@ -774,6 +774,42 @@ class TestHtmlInjectionBoundaries:
 
         assert calls[-1] == "see !\\[x](https://evil.test/p.png)"
 
+    def test_message_dollars_render_as_text_and_stance_as_label(self, gui, monkeypatch):
+        calls = []
+        fake_streamlit = SimpleNamespace(
+            session_state={"language": "English"},
+            chat_message=lambda *_args, **_kwargs: nullcontext(),
+            markdown=lambda *args, **kwargs: calls.append(args[0]),
+            caption=lambda *_args, **_kwargs: None,
+        )
+        monkeypatch.setattr(gui, "st", fake_streamlit)
+
+        gui.render_message(
+            {
+                "agent_name": "A",
+                "content": "prices of $3 per million input and $15 per million output",
+                "role": "assistant",
+                "agent_stance": AgentStance.SUPPORT,
+            }
+        )
+
+        assert "AgentStance" not in calls[0] and "`Support`" in calls[0]
+        assert calls[-1] == "prices of \\$3 per million input and \\$15 per million output"
+
+    def test_judge_body_renders_inside_bubble_without_stage(self, gui, monkeypatch):
+        calls = []
+        fake_streamlit = SimpleNamespace(
+            chat_message=lambda *_args, **_kwargs: nullcontext(),
+            markdown=lambda *args, **kwargs: calls.append(args[0]),
+        )
+        monkeypatch.setattr(gui, "st", fake_streamlit)
+
+        gui.render_message(
+            {"agent_name": "Judge", "content": "Verdict", "role": "moderator", "timestamp": ""}
+        )
+
+        assert calls[-1] == "Verdict"
+
     def test_message_shows_localized_stage_and_round(self, gui, monkeypatch):
         captions = []
         fake_streamlit = SimpleNamespace(
@@ -970,6 +1006,14 @@ class TestRuntimeSessionBoundary:
         assert gui.select_runtime_for_session(runs, "owner", "owner") == ("owner", owner_run)
         assert gui.select_runtime_for_session(runs, "foreign-session") == (None, None)
         assert gui.select_runtime_for_session(runs, "refreshed", run_id="run-owner") == (None, None)
+        # A refresh gets a new session id; the run's owner token keeps control.
+        owner_run["owner_token"] = "t" * 43
+        assert gui.select_runtime_for_session(
+            runs, "refreshed", run_id="run-owner", owner_token="t" * 43
+        ) == ("owner", owner_run)
+        assert gui.select_runtime_for_session(
+            runs, "refreshed", run_id="run-owner", owner_token="x" * 43
+        ) == (None, None)
         assert gui.select_runtime_for_session(runs, "owner", run_id="run-owner") == (
             "owner",
             owner_run,
@@ -1038,6 +1082,14 @@ class TestRuntimeSessionBoundary:
         ) == (None, None)
         assert gui.select_runtime_for_session(
             runs, "other-browser-session", run_id="alice-run"
+        ) == (None, None)
+        owned["owner_token"] = "t" * 43
+        assert gui.select_runtime_for_session(
+            runs,
+            "other-browser-session",
+            run_id="alice-run",
+            authenticated_principal_id="principal-bob",
+            owner_token="t" * 43,
         ) == (None, None)
 
     def test_missing_runtime_owner_metadata_fails_closed(self, gui):

@@ -51,6 +51,7 @@ EXPOSE 8501
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
 
-# Run Streamlit app
+# Run Streamlit app. Inside the container it listens on every interface so the
+# published port works; docker-compose.yml publishes it on host loopback only.
 ENTRYPOINT ["streamlit", "run"]
-CMD ["gui/app.py", "--server.headless", "true", "--server.port", "8501"]
+CMD ["gui/app.py", "--server.headless", "true", "--server.address", "0.0.0.0", "--server.port", "8501"]

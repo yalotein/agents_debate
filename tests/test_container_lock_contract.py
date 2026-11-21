@@ -21,6 +21,11 @@ def test_gui_container_syncs_locked_gui_dependencies_without_shipping_uv():
     assert "STREAMLIT_BROWSER_GATHER_USAGE_STATS=false" in dockerfile
     assert "COPY .streamlit/ ./.streamlit/" in dockerfile
     assert "[browser]\ngatherUsageStats = false" in streamlit_config
+    # The GUI has no sign-in: a bare `streamlit run` binds loopback; only the
+    # container listens wider, behind a loopback-only published port.
+    assert "[server]\n" in streamlit_config
+    assert 'address = "127.0.0.1"' in streamlit_config
+    assert '"--server.address", "0.0.0.0"' in dockerfile
     assert 'pip install --no-cache-dir ".[gui]"' not in dockerfile
     assert "apt-get update" not in dockerfile
     assert "apt-get install" not in dockerfile
