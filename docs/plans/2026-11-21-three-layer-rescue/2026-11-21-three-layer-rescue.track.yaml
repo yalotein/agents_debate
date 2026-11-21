@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1-3 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Wave 4 next
+  status: in progress - Waves 1-4 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Wave 5 next
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-21T20:05:36Z'
+updated_at: '2026-11-21T23:37:37Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -44,7 +44,8 @@ plan:
   evidence: 'agents_debate 1c1f1d3: gate_local all PASS except secrets-history (owner 0.1), 1053 passed; grep DebateAgent|MODERATOR_LLM in agents_debate/ prints nothing; live zh debate (haiku, no agents_debate model key) status completed, synthesis method judge_seat, 0 English system lines; read canary REFUSED. Mixed Claude+Codex SKIPPED: codex login (owner 0.4). Review fix-up 4086209; close-out 3e9a0b1..1c1f1d3 (ruling F18: CLI login variables pass; readiness probes a sandboxed call).'
 - step: 'Wave 4 tenant store, identity through agents_memory, service layer, generated HTTP + CLI + MCP, parity gate, secrets pattern'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'agents_debate a2ab397: gate_local --tier 2 on a throwaway Postgres and the agents_memory platform: tests 1181 passed; tier2 59 passed, including tests/test_face_behaviour.py (A creates in team T, member B reads, non-member C WORKSPACE_NOT_AVAILABLE, B removed then refused on HTTP, CLI and MCP with no restart, the three faces list the same rows) and tests/store/test_context_forgery.py (raw set_config as ad_app reads zero rows); parity tests green; every step PASS except secrets-history (owner 0.1). Review fix-up a2ab397. Rulings F25-F31.'
 - step: 'Wave 5 runner, events, turns, live rooms, pull seats and seat tokens'
   owner: dev worker
   status: pending

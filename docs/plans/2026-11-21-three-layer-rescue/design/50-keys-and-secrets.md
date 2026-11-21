@@ -378,7 +378,7 @@ Prepare these once. Nothing here is sent by chat or mail; values go straight int
 
 No tier needs a model API key, a mail key, RAGFlow, DashScope, Feishu, a TLS certificate or a real AM database. AD copies AM's guard: a test DSN is refused unless its host is loopback and its database name contains `qa` or `test` (`AM/config/secrets.env.example:414-416`). Seats in tiers 1 and 2 are played by the test through the API, not by fake CLIs (must-not-ship 16). The gate lands in Wave 1 with tier 1 and the `secrets` step; tier 2 joins in Wave 4. It closes part of RC-50 (MTO-06) and RC-12 (MEMA-07).
 
-Check (Wave 4): on a host with no secrets file and no login, `sh scripts/gate_local.sh` runs tier 1, then either runs tier 2 or prints its `SKIPPED:` line, prints the tier 3 `SKIPPED:` lines, and exits 0.
+Check (Wave 4, as built under ruling F25): `sh scripts/gate_local.sh` runs tier 1 only. `sh scripts/gate_local.sh --tier 2` adds tier 2; a tier 2 that cannot run prints its `SKIPPED:` line and the result is INCOMPLETE (non-zero), never a pass. Tier 3 prints its `SKIPPED:` lines until a live login is present.
 
 ## Left out on purpose
 

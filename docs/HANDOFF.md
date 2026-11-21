@@ -3,7 +3,7 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-3 done)
+## State (as of 2026-11-22, rescue plan Waves 1-4 done)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
@@ -12,8 +12,12 @@ Current state of the repository for whoever picks it up next. Replace the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
   agents_memory rows 8.5, 10.4 and 10.7. There is one engine and no model API key anywhere in
   this repository: the judge is a seat on the debate's own agent CLI. Debate language (`en`,
-  `zh`) is a config field. The code lives under `agents_debate/engine/`. 24 of 48 root
-  causes are closed (status column in the
+  `zh`) is a config field. The code lives under `agents_debate/engine/`. Since Wave 4,
+  debates are rows in schema `agents_debate` inside agents_memory's Postgres, behind
+  row-level security; identity comes from agents_memory; `agents-debate serve` serves HTTP and
+  MCP, and the CLI, HTTP and MCP are generated from one registry (`service/`, `faces/`) with a
+  parity test. Nothing runs a debate through the new path yet: that is Wave 5's runner. The
+  old CLI modes run as `agents-debate legacy`. 25 of 48 root causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
 - **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
   `secrets-history`, which waits on I-001. Install the hook once:
@@ -24,8 +28,10 @@ Current state of the repository for whoever picks it up next. Replace the
   (ruling F18).
 - **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
   `codex login`, which the mixed Claude+Codex checks wait on.
-- **Next:** Wave 4 (debates as shared rows in agents_memory's Postgres, identity through
-  agents_memory, one service layer generating HTTP, CLI and MCP, the parity test).
+- **Tier 2 gate:** `AD_GATE_AM_ROOT=<agents_memory checkout> bash scripts/gate_local.sh --tier 2`
+  starts a throwaway Postgres and the memory platform, provisions both, runs the tier-2 tests
+  and tears down.
+- **Next:** Wave 5 (the runner, the event stream, turns and seat tokens, live rooms).
 - **New findings while working:**
   [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (105, 5 open,
   all Low, each with its plan row). Rulings F1-F24 are in the
@@ -35,6 +41,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue Wave 4: tenant store in agents_memory's database, identity through agents_memory, one service layer generating HTTP, CLI and MCP, parity and behaviour tests, tier-2 gate, import-archive | [changelog](changelogs/2026-11-22-rescue-wave-4.md) |
 | 2026-11-22 | Rescue Wave 3: one engine, judge on the debater CLI, model API stack deleted, provider per seat, debate language, `engine/`; agents_memory Workbench evidence view, saved account language, release acceptance | [changelog](changelogs/2026-11-22-rescue-wave-3.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-21 | Rescue Waves 1 and 2: PR #2 green and safe (allow-list sandbox, interruption budget, honest failures, memory and Feishu stop-gaps, local gate); agents_memory hardened (gateway bypass, rate limits, keys, operations) | [changelog](changelogs/2026-11-21-rescue-waves-1-2.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-21 | Three-layer review (this repository and agents_memory) and the rescue plan; no code changed | [review](review/2026-11-21-three-layer-review/README.md) · [plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) · [changelog](changelogs/2026-11-21-three-layer-review.md) · [board](issues/README.md) |

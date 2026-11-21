@@ -168,4 +168,11 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F22 | CLI text: plan row 3.6 said Wave 3, design 40 section 11 said Wave 4 (NEW-092) | Wave 3 (the plan row); the reader language comes from `--lang`, `AGENTS_DEBATE_LANG`, then the locale |
 | F23 | Do tests count under the 500-line rule (NEW-093, NEW-104) | Yes. Files a later wave deletes sit in a frozen ceiling list in `tests/test_file_sizes.py` that may only shrink |
 | F24 | Per-seat provider in the frozen Streamlit GUI (NEW-086) | Not added (B18). Per-seat providers work from the CLI and Python now; the web seat builder is row 6.2 |
+| F25 | Does the default gate run tier 2 (design 50 section 9 against B21) | No. The default is tier 1; `--tier 2` must be asked for, and a tier 2 that cannot run is INCOMPLETE, not a pass |
+| F26 | `AM_PG_OWNER_DSN` in AD's secrets example (design 10 against design 50) | Never in the file. It is typed in the shell of the one `agents-debate provision` command |
+| F27 | `provision` creates the schema with `AUTHORIZATION ad_migrate`, which needs a superuser owner | Accepted, the same need as agents_memory's own provision. Managed Postgres without a superuser is not supported until someone needs it |
+| F28 | The `tenant.denied` audit act cannot be written by `ad_app` | Write it through a definer function `agents_debate.ad_audit_denied(tenant, user)` owned by `ad_migrate`, with the one-row-per-user-per-workspace-per-minute cap inside; EXECUTE for `ad_app` only. Lands in migration 0002 (row 5.1) |
+| F29 | Imported history needs event types the catalogue lacks | `debate.imported` and `speech.imported` join the event catalogue (design 10 section 4) and its test (row 5.3) |
+| F30 | Seats of imported debates from the deleted direct-API stack | Kind stays `claude_code` (they never run again); `seats.meta.imported_provider` keeps the original provider and the history page shows "imported" (row 6.2) |
+| F31 | Re-guessing the debate language when only the topic changes | Not done. The language is settled at create, or again by an explicit null (`--language auto`) |
 

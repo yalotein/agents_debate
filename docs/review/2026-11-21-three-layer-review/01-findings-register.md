@@ -45,11 +45,11 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-15 | Medium | AD | One failed memory call turns memory off for the rest of the debate and the run still reports success | ADV-08, MEMA-09 | 1.8 | closed (rows 1.8) |
 | RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | open 7.1, 7.2, 7.3, 7.4 |
 | RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | open 5.1, 5.2, 5.4, 10.2 |
-| RC-24 | Medium | AD | No service layer: only the GUI can list or open a debate, no stable id, each surface builds its own config, no HTTP API and no MCP | DIFC-02, DIFC-09, DIFC-10 | 4.1, 4.3, 4.7 | open 4.1, 4.3, 4.7 |
+| RC-24 | Medium | AD | No service layer: only the GUI can list or open a debate, no stable id, each surface builds its own config, no HTTP API and no MCP | DIFC-02, DIFC-09, DIFC-10 | 4.1, 4.3, 4.7 | closed (rows 4.1, 4.3, 4.7) |
 | RC-25 | Medium | AD | CLI traps: typos exit 0 and run nothing, two readers on one terminal, documented commands that do nothing | DIFC-05, USER-09, DIFC-08, DTR-12, DIFC-11, USER-10 | 1.12 | closed (rows 1.12) |
-| RC-26 | Medium | AD | Only the GUI labels are bilingual: no debate language, hardcoded mixed-language system text, CLI and Feishu English or Chinese only | I18N-03, I18N-04, I18N-07, USER-11, DIFC-12, ARCH-12, I18N-08, I18N-09, I18N-12, DUI-09 | 3.6, 4.3, 10.5 | done 3.6; open 4.3, 10.5 |
+| RC-26 | Medium | AD | Only the GUI labels are bilingual: no debate language, hardcoded mixed-language system text, CLI and Feishu English or Chinese only | I18N-03, I18N-04, I18N-07, USER-11, DIFC-12, ARCH-12, I18N-08, I18N-09, I18N-12, DUI-09 | 3.6, 4.3, 10.5 | done 3.6, 4.3; open 10.5 |
 | RC-27 | Medium | both | Text matching assumes spaces between words, so it fails silently on Chinese | I18N-01, DCQ-10, I18N-02 | 2.9, 3.6 | closed (rows 2.9, 3.6) |
-| RC-28 | Medium | AD | Secrets sit in config and state as plain strings; debater markdown can load remote images; NAT64 passes the link guard | DSEC-10, DSEC-09, DSEC-11 | 1.10, 4.6, 9.2 | done 1.10; open 4.6, 9.2 |
+| RC-28 | Medium | AD | Secrets sit in config and state as plain strings; debater markdown can load remote images; NAT64 passes the link guard | DSEC-10, DSEC-09, DSEC-11 | 1.10, 4.6, 9.2 | done 1.10, 4.6; open 9.2 |
 | RC-30 | Medium | AD | Dependencies: two unused core packages and one imported package that is not declared | DCQ-12 | 3.2 | closed (rows 3.2) |
 | RC-32 | Medium | AD | The live and result pages show a transcript, not an argument: no claim links, no map of who answered whom, a paragraph as the result | DUI-03, DUI-04, DUI-07 | 6.3, 7.5 | open 6.3, 7.5 |
 | RC-33 | Medium | AD | GUI rendering bugs: dollar amounts are drawn as math, raw enum names reach the screen | DUI-05, DUI-13 | 1.11 | closed (rows 1.11) |
@@ -63,7 +63,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**24 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**25 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 
