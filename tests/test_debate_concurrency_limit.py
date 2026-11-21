@@ -106,7 +106,7 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
 
     original_export = DebateExporter.export_to_json
 
-    def export_to_topic_file(state, output_path=None, pretty=True, aborted=False):
+    def export_to_topic_file(state, output_path=None, pretty=True, aborted=False, output_dir=None):
         # Keep the real serializer and filesystem write, but route each run to
         # its own deterministic path rather than the timestamp-based default.
         destination = tmp_path / f"{state['topic']}.json"

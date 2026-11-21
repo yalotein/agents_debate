@@ -468,11 +468,14 @@ class DebateOrchestrator:
                     print_warning("Failed to clean up provider; exception details omitted")
                     log_failure(logger, "Provider cleanup failed")
 
-    def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
-        """Run debate
+    def run_debate(
+        self, config: Optional[DebateConfig] = None, output_dir: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Run debate: the one run lifecycle the CLI and GUI share.
 
         Args:
             config: Debate configuration, if None use already set configuration
+            output_dir: Archive folder (the GUI's per-user folder); default outputs/
 
         Returns:
             Debate result, containing state, conclusion, etc.
@@ -552,7 +555,9 @@ class DebateOrchestrator:
 
             # Export to JSON
             try:
-                export_path = DebateExporter.export_to_json(final_state, aborted=partial_run)
+                export_path = DebateExporter.export_to_json(
+                    final_state, aborted=partial_run, output_dir=output_dir
+                )
                 if partial_run:
                     print_info(f"Partial debate exported to: {export_path}")
                 else:
@@ -577,6 +582,9 @@ class DebateOrchestrator:
             return result
 
         except Exception:
+            # A stop kills the in-flight CLI and can unwind the graph with an
+            # exception; that is a stop, not a crash. Read before end_debate resets it.
+            stopped = self.message_gateway.check_stop()
             print_error("Debate run failed; exception details omitted")
             log_failure(logger, "Debate run failed")
 
@@ -584,19 +592,30 @@ class DebateOrchestrator:
             # speech delivered so far. Export that partial transcript
             # instead of losing it, tagged aborted so it cannot masquerade
             # as a completed debate's archive (review 2026-10-04 M-08).
+            partial_state: Optional[Dict[str, Any]] = None
             try:
                 snapshot = self.graph.get_state(self.thread_config())
                 partial_state = getattr(snapshot, "values", None)
                 if partial_state and partial_state.get("messages"):
                     from agents_debate.utils.export import DebateExporter
 
-                    export_path = DebateExporter.export_to_json(partial_state, aborted=True)
+                    export_path = DebateExporter.export_to_json(
+                        partial_state, aborted=True, output_dir=output_dir
+                    )
                     print_info(f"Partial debate exported to: {export_path}")
             except Exception:
                 print_warning("Failed to export partial debate; exception details omitted")
                 log_failure(logger, "Partial debate export failed")
 
             self._debate_active = False
+            if stopped:
+                return {
+                    "success": False,
+                    "status": "stopped",
+                    "state": partial_state or {},
+                    "error": "Debate stopped before completion",
+                    "export_path": export_path,
+                }
             return {
                 "success": False,
                 "status": "failed",
@@ -608,6 +627,8 @@ class DebateOrchestrator:
             # Both success and crash paths must release provider subprocesses
             # and scratch dirs; nothing else owns them.
             self.stop_all_providers()
+            if self.memory_client:
+                self.memory_client.close()
             _release_debate_slot()
             end_debate(self.message_gateway)
 

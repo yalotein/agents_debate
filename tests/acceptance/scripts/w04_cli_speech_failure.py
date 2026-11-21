@@ -141,7 +141,9 @@ def main() -> int:
                     rounds.press("Home")
                     page.get_by_role("button", name=re.compile("Start Debate|开始辩论")).click()
                     page.wait_for_url(re.compile(r".*/app_live(?:\?.*)?$"), timeout=10000)
-                    terminal_label = "Finished" if locale == "en-US" else "已完成"
+                    # The status metric, not any text: the zh controls help
+                    # also contains 已完成 and matched while the debate ran.
+                    terminal_label = "🏁 " + ("Finished" if locale == "en-US" else "已完成")
                     page.get_by_test_id("stMainBlockContainer").get_by_text(
                         terminal_label, exact=False
                     ).wait_for(timeout=20000)
@@ -183,12 +185,11 @@ def main() -> int:
         expected_fallback_lines = [
             line
             for line in server_error_like
-            if "conclusion (exception details omitted)" in line
-            or "Failed to generate conclusion; using a state-derived fallback" in line
             # Sanitized diagnostics (utils/diagnostics.py): the fixed cause, no stderr.
-            or "Provider speech failed; cause: Claude Code CLI exited with status 23" in line
+            if "Provider speech failed; cause: Claude Code CLI exited with status 23" in line
             or "Agent failed to speak; " in line
-            or "Flow-control LLM init failed; " in line
+            # The judge runs on the same failing CLI (row 3.1): a fixed notice.
+            or "[Judge] Judge CLI call failed; exception details omitted" in line
         ]
         unexplained_server_errors = [
             line for line in server_error_like if line not in expected_fallback_lines

@@ -10,8 +10,8 @@ Three behaviors from the 2026-10-04 review (M-15 and the outputs/ scatter):
   controls it; other sessions spectate read-only.
 - authenticated GUI archives are stored under the trusted principal scope and
   cannot be loaded across users.
-- finished-on-stop: a stop-requested kill in the GUI worker thread is a
-  normal finish, not an error.
+- finished-on-stop: a stopped debate ends through judge_node, not as an
+  error (the GUI worker runs run_debate; see test_gui_run_lifecycle.py).
 
 gui/app.py renders at import time (bare-mode streamlit calls), so only its
 pure decision helpers are exercised here, against fakes.
@@ -155,7 +155,8 @@ class TestOutputsAnchoring:
         assert [a["topic"] for a in archives] == ["archived topic"]
 
     def test_finished_debate_exposes_archive_write_failure(self, gui, monkeypatch):
-        result = {"success": True, "state": make_state(), "summary": {}}
+        # run_debate reports export_path None when its archive write failed.
+        result = {"success": True, "state": make_state(), "summary": {}, "export_path": None}
         runner = SimpleNamespace(status="finished", final_synced=False, result=result)
         session_state = SimpleNamespace(
             debate_runner=runner,
@@ -172,11 +173,6 @@ class TestOutputsAnchoring:
             archive_save_error=False,
         )
         monkeypatch.setattr(gui, "st", SimpleNamespace(session_state=session_state))
-        monkeypatch.setattr(
-            DebateExporter,
-            "export_to_json",
-            lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("disk full")),
-        )
 
         assert gui.sync_debate_messages() is True
         assert session_state.debate_result["success"] is True
@@ -935,13 +931,16 @@ class TestRuntimeSessionBoundary:
         assert session.current_round == 1
         assert session.current_stage == "concluded"
 
-    def test_completed_runtime_refresh_saves_archive_once(self, gui, tmp_path, monkeypatch):
+    def test_completed_runtime_refresh_reports_the_run_archive_and_writes_none(
+        self, gui, tmp_path, monkeypatch
+    ):
+        """run_debate writes the archive once; a refresh only reports it."""
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        state = make_state(topic="finished before refresh")
+        written = str(tmp_path / "debate_x.json")
         runtime = {
             "runner": SimpleNamespace(
                 status="finished",
-                result={"success": True, "state": state},
+                result={"success": True, "state": make_state(), "export_path": written},
             ),
             "max_rounds": 1,
         }
@@ -956,18 +955,20 @@ class TestRuntimeSessionBoundary:
                 max_rounds=1,
                 current_round=0,
                 current_stage="init",
-                archive_save_error=False,
+                archive_save_error=True,
             )
 
-        first = session()
+        first, second = session(), session()
         assert gui.restore_completed_runtime_session(first, runtime) is True
-        second = session()
         assert gui.restore_completed_runtime_session(second, runtime) is True
-
-        archives = list(tmp_path.glob("*.json"))
-        assert len(archives) == 1
-        assert first.last_export_path == second.last_export_path == str(archives[0])
+        assert list(tmp_path.glob("*.json")) == []
+        assert first.last_export_path == second.last_export_path == written
         assert first.archive_save_error is second.archive_save_error is False
+
+        runtime["runner"].result["export_path"] = None
+        third = session()
+        gui.restore_completed_runtime_session(third, runtime)
+        assert third.archive_save_error is True
 
     def test_runtime_selection_keeps_owner_and_rejects_other_sessions(self, gui):
         owner_run = {
@@ -1154,49 +1155,12 @@ class TestResultPresentationData:
         assert gui.result_resources(result) == [source]
 
 
-class FakeGateway:
-    def __init__(self, stop_requested):
-        self.stop_requested = stop_requested
-
-    def check_stop(self):
-        return self.stop_requested
-
-
-class FakeCheckpointGraph:
-    def __init__(self, values=None, raise_on_get=False):
-        self.values = values if values is not None else {}
-        self.raise_on_get = raise_on_get
-
-    def get_state(self, config):
-        if self.raise_on_get:
-            raise RuntimeError("checkpoint gone")
-        return SimpleNamespace(values=self.values)
-
-
-class FakeOrchestrator:
-    def __init__(self, graph, stop_requested, summary_raises_on_empty=False):
-        self.graph = graph
-        self.message_gateway = FakeGateway(stop_requested)
-        self.summary_raises_on_empty = summary_raises_on_empty
-
-    def _extract_conclusion(self, state):
-        return "synthetic conclusion"
-
-    def _create_summary(self, state):
-        # The real _create_summary does state["agents"]/state["topic"] and
-        # raises on an empty (unreadable-checkpoint) state.
-        if self.summary_raises_on_empty and not state:
-            raise KeyError("agents")
-        return {"rounds": state.get("current_round", 0)}
-
-
 class TestFinishedOnStop:
     def test_graph_stop_path_completes_normally(self, monkeypatch, tmp_path):
         """Stop clicked mid-debate must unwind through judge_node, not crash.
 
-        This is the path the GUI worker mirrors: graph.invoke returning
-        normally is what makes runner.status "finished" and the UI show the
-        finished banner. The agent requests stop mid-generation, like the
+        The GUI worker runs this same run_debate; a "stopped" status is what
+        makes runner.status "finished" and the UI show the finished banner. The agent requests stop mid-generation, like the
         GUI's stop button killing the in-flight speech.
         """
         import contextlib
@@ -1243,55 +1207,6 @@ class TestFinishedOnStop:
         speeches = [m for m in result["state"]["messages"] if m["agent_name"] in ("A0", "A1")]
         assert len(speeches) < 2 * 5, "stop did not end the debate early"
         assert any(m["agent_name"] == "Judge" for m in result["state"]["messages"])
-
-    def test_stop_requested_exception_becomes_finished(self, gui):
-        state = {"messages": ["m1"], "current_round": 2}
-        orch = FakeOrchestrator(FakeCheckpointGraph(state), stop_requested=True)
-        status, result, error = gui.finalize_worker_after_exception(orch, {}, "killpg broke")
-        assert status == "finished"
-        assert error is None
-        assert result["success"] is True
-        assert result["state"] == state
-        assert result["conclusion"] == "synthetic conclusion"
-
-    def test_real_crash_stays_error(self, gui):
-        orch = FakeOrchestrator(FakeCheckpointGraph(), stop_requested=False)
-        secret = "PRIVATE_PROVIDER_EXCEPTION_CANARY"
-        status, result, error = gui.finalize_worker_after_exception(orch, {}, secret)
-        assert status == "error"
-        assert result is None
-        assert secret not in error
-        assert error == "Debate run failed; exception details omitted"
-
-    def test_real_crash_archives_the_partial_transcript(self, gui, tmp_path):
-        """RC-02 / DTR-01: a GUI crash used to leave no archive at all."""
-        orch = FakeOrchestrator(FakeCheckpointGraph(make_state("kept")), stop_requested=False)
-        runtime = {"archive_output_dir": str(tmp_path)}
-        status, result, _ = gui.finalize_worker_after_exception(orch, {}, "boom", runtime)
-        assert (status, result) == ("error", None)
-        archive = Path(runtime["archive_path"])
-        assert archive.parent == tmp_path and archive.stem.endswith("_aborted")
-        assert json.loads(archive.read_text())["metadata"]["topic"] == "kept"
-
-    def test_missing_message_gateway_stays_error(self, gui):
-        secret = "PRIVATE_WORKER_EXCEPTION_CANARY"
-        status, result, error = gui.finalize_worker_after_exception(SimpleNamespace(), {}, secret)
-        assert status == "error"
-        assert result is None
-        assert secret not in error
-        assert error == "Debate run failed; exception details omitted"
-
-    def test_unreadable_checkpoint_still_finished(self, gui):
-        orch = FakeOrchestrator(
-            FakeCheckpointGraph(raise_on_get=True),
-            stop_requested=True,
-            summary_raises_on_empty=True,
-        )
-        status, result, error = gui.finalize_worker_after_exception(orch, {}, "x")
-        assert status == "finished"
-        assert error is None
-        assert result["state"] == {}
-        assert result["summary"] == {}
 
 
 class TestSensitiveGuiErrors:

@@ -55,9 +55,9 @@ def test_memory_client_gets_plain_dsn_from_config_dump():
     assert init.call_args.kwargs["api_key"] == "k"
 
 
-def test_gui_worker_initial_state_also_drops_secret_fields():
-    """Review F3: the GUI builds its own initial state; its config dump must
-    exclude SECRET_FIELDS too, or a typed key lands in every checkpoint."""
+def test_gui_worker_builds_no_initial_state_of_its_own():
+    """Review F3, RC-10: the GUI worker runs run_debate, whose initial state
+    drops SECRET_FIELDS (test above); a second copy in the GUI could not."""
     import ast
     from pathlib import Path
 
@@ -69,4 +69,4 @@ def test_gui_worker_initial_state_also_drops_secret_fields():
         for keyword in node.keywords
         if keyword.arg == "config"
     ]
-    assert dumps == ["config.model_dump(exclude=SECRET_FIELDS)"]
+    assert dumps == []

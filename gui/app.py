@@ -14,6 +14,7 @@ import os
 import sys
 import json
 import hmac
+import logging
 import secrets
 import threading
 import time
@@ -31,7 +32,6 @@ from agents_debate.core.config import (
     MAX_INTERRUPT_CHARS,
     MAX_ROLE_CHARS,
     MAX_TOPIC_CHARS,
-    SECRET_FIELDS,
     AgentConfig,
     DebateConfig,
     TerminationConfig,
@@ -40,6 +40,7 @@ from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
 from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
     get_default_provider_system_rules,
@@ -50,6 +51,7 @@ from gui.auth_identity import (
     memory_user_id_from_headers,
 )
 
+logger = logging.getLogger(__name__)
 _ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")
 
 # Page configuration
@@ -609,11 +611,7 @@ def restore_completed_runtime_session(session_state, runtime: Dict[str, Any]) ->
     if runner.status == "finished":
         result = runner.result or {}
         final_state = result.get("state") or {}
-        gateway = getattr(runtime.get("orchestrator"), "message_gateway", None)
-        archive_path, archive_error = persist_runtime_archive(runtime, final_state, gateway)
-        if archive_path:
-            session_state.last_export_path = archive_path
-        session_state.archive_save_error = archive_error
+        apply_archive_outcome(session_state, result)
         session_state.max_rounds = restored_max_rounds(runtime, session_state.max_rounds)
         session_state.debate_messages = (
             final_state.get("messages", []) or session_state.debate_messages
@@ -625,32 +623,12 @@ def restore_completed_runtime_session(session_state, runtime: Dict[str, Any]) ->
     return True
 
 
-def persist_runtime_archive(
-    runtime: Dict[str, Any], final_state: Dict[str, Any], gateway=None, aborted: bool = False
-):
-    """Persist a finished or crashed run once, including when a refreshed session restores it."""
-    lock = get_runtime_store()["lock"]
-    with lock:
-        if runtime.get("archive_save_attempted"):
-            return runtime.get("archive_path"), bool(runtime.get("archive_save_error"))
-        runtime["archive_save_attempted"] = True
-        try:
-            from agents_debate.utils.export import DebateExporter, debate_state_is_aborted
-
-            aborted = (
-                aborted
-                or debate_state_is_aborted(final_state)
-                or bool(gateway and gateway.check_stop())
-            )
-            runtime["archive_path"] = DebateExporter.export_to_json(
-                final_state,
-                aborted=aborted,
-                output_dir=runtime.get("archive_output_dir"),
-            )
-            runtime["archive_save_error"] = False
-        except Exception:
-            runtime["archive_save_error"] = True
-        return runtime.get("archive_path"), bool(runtime.get("archive_save_error"))
+def apply_archive_outcome(session_state, result: Dict[str, Any]) -> None:
+    """Show the archive the run lifecycle wrote (run_debate exports it once)."""
+    path = (result or {}).get("export_path")
+    if path:
+        session_state.last_export_path = path
+    session_state.archive_save_error = not path
 
 
 def select_runtime_for_session(
@@ -941,73 +919,17 @@ def memory_recall_info(orchestrator) -> Dict[str, Any]:
     Empty dict when memory was disabled (the result-page expander is hidden).
     """
     client = getattr(orchestrator, "memory_client", None)
-    if not (client and getattr(client, "enabled", False)):
+    # run_debate closes the client (enabled turns False); an opened
+    # investigation still shows the debate used memory.
+    if not (
+        client and (getattr(client, "enabled", False) or getattr(client, "investigation_id", None))
+    ):
         return {}
     return {
         "enabled": True,
         "investigation_id": getattr(client, "investigation_id", None),
         "context_used": getattr(client, "last_memory_summary", "") or "",
     }
-
-
-def finalize_worker_after_exception(orchestrator, thread_cfg, error: str, runtime=None):
-    """Map a worker-thread exception onto the runner's terminal state.
-
-    The stop button kills the in-flight CLI subprocess, and the graph can
-    unwind with an exception even though the user asked for a normal stop
-    (e.g. the kill races a node that was not checking stop). A
-    stop-requested exception is finished-on-stop — partial state from the
-    checkpoint, success=True, so the UI shows the finished banner — while
-    anything else is a real crash.
-
-    Returns (status, result, error): status "finished" or "error"; result is
-    the debate_result dict for finished, else None; error is None for
-    finished, else a fixed sanitized failure message. A real crash still
-    archives the checkpoint's partial transcript as aborted into *runtime*.
-    """
-    gateway = getattr(orchestrator, "message_gateway", None)
-    stop_requested = False
-    if gateway is not None:
-        try:
-            stop_requested = bool(gateway.check_stop())
-        except Exception:
-            stop_requested = False
-
-    if not stop_requested:
-        if runtime is not None:
-            try:
-                partial = getattr(orchestrator.graph.get_state(thread_cfg), "values", None) or {}
-            except Exception:
-                partial = {}
-            if partial.get("messages"):
-                persist_runtime_archive(runtime, partial, gateway, aborted=True)
-        return "error", None, "Debate run failed; exception details omitted"
-
-    final_state: Dict[str, Any] = {}
-    try:
-        snap = orchestrator.graph.get_state(thread_cfg)
-        final_state = getattr(snap, "values", None) or {}
-    except Exception:
-        final_state = {}
-    # These read state["agents"]/state["topic"] and raise on the empty
-    # fallback state; finalize itself must never raise, or the worker thread
-    # dies with the runner stuck on "running".
-    try:
-        conclusion = orchestrator._extract_conclusion(final_state)
-    except Exception:
-        conclusion = "(Failed to generate conclusion)"
-    try:
-        summary = orchestrator._create_summary(final_state)
-    except Exception:
-        summary = {}
-    result = {
-        "success": True,
-        "state": final_state,
-        "conclusion": conclusion,
-        "summary": summary,
-        "memory": memory_recall_info(orchestrator),
-    }
-    return "finished", result, None
 
 
 def run_debate_thread(config: DebateConfig):
@@ -1047,41 +969,26 @@ def run_debate_thread(config: DebateConfig):
         }
 
     def debate_worker():
+        # The transcript and conclusion are rendered in the browser. Do not
+        # echo private debate text into shared Streamlit service logs.
+        from agents_debate.utils.display import suppress_debate_content_output
+
         try:
-            from agents_debate.core.state import create_initial_state
-
-            initial_state = create_initial_state(
-                topic=config.topic,
-                agents=[agent.model_dump() for agent in config.agents],
-                config=config.model_dump(exclude=SECRET_FIELDS),
-            )
-            initial_state["config"]["termination"] = config.termination.model_dump()
-
-            # The transcript and conclusion are rendered in the browser. Do
-            # not echo private debate text into shared Streamlit service logs.
-            from agents_debate.utils.display import suppress_debate_content_output
-
             with suppress_debate_content_output():
-                orchestrator.graph.invoke(initial_state, config=thread_cfg)
-
-            snap = orchestrator.graph.get_state(thread_cfg)
-            final_state = snap.values or {}
-            runner.result = {
-                "success": True,
-                "state": final_state,
-                "conclusion": orchestrator._extract_conclusion(final_state),
-                "summary": orchestrator._create_summary(final_state),
-                "memory": memory_recall_info(orchestrator),
-            }
+                result = orchestrator.run_debate(output_dir=runtime.get("archive_output_dir"))
+        except Exception:
+            # run_debate handles graph failures; this guards its set-up so the
+            # runner never stays "running".
+            log_failure(logger, "GUI debate worker failed")
+            result = {"success": False, "status": "failed", "export_path": None}
+            result["error"] = "Debate run failed; exception details omitted"
+        result["memory"] = memory_recall_info(orchestrator)
+        runner.result = result
+        if result.get("status") in ("completed", "stopped", "aborted"):
             runner.status = "finished"
-        except Exception as e:
-            status, result, err = finalize_worker_after_exception(
-                orchestrator, thread_cfg, str(e), runtime
-            )
-            runner.status = status
-            if result is not None:
-                runner.result = result
-            runner.error = err
+        else:
+            runner.error = result.get("error")
+            runner.status = "error"
 
     st.session_state.debate_thread_cfg = thread_cfg
     thread = threading.Thread(target=debate_worker, daemon=True)
@@ -1146,18 +1053,7 @@ def sync_debate_messages() -> bool:
             )
             stage = final_state.get("current_stage", st.session_state.current_stage)
             st.session_state.current_stage = getattr(stage, "value", stage)
-            # Persist the finished debate so it survives page refreshes and
-            # shows up in the Result page's history list.
-            runtime_store = get_runtime_store()
-            runtime_key = getattr(st.session_state, "_runtime_key", None)
-            with runtime_store["lock"]:
-                runtime = runtime_store["runs"].get(runtime_key, {})
-            path, save_error = persist_runtime_archive(
-                runtime, final_state, getattr(st.session_state, "message_gateway", None)
-            )
-            if path:
-                st.session_state.last_export_path = path
-            st.session_state.archive_save_error = save_error
+            apply_archive_outcome(st.session_state, runner.result)
         else:
             st.session_state.debate_result = {"success": False, "error": runner.error}
 
@@ -2127,14 +2023,7 @@ def page_result():
         status = result.get("status", "unknown")
         show_status, status_text = status_messages.get(status, status_messages["unknown"])
         show_status(status_text)
-    elif result.get("success") and (
-        (result.get("state") or {}).get("termination_status", {}).get("reason")
-        == "Human requested stop via message gateway"
-        or any(
-            str(message.get("content", "")).startswith("(Speech failed;")
-            for message in (result.get("state") or {}).get("messages", [])
-        )
-    ):
+    elif result.get("status") in ("stopped", "aborted"):
         st.warning(t("archive_aborted_status"))
     elif result.get("success"):
         st.success(t("success_banner"))

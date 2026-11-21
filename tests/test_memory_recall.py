@@ -100,6 +100,9 @@ class FakeMemoryClient:
 
     status = "ok"
 
+    def close(self):
+        pass  # shared across both debates in a test; run_debate closes it
+
     def close_investigation(self, conclusion=None, decided=True):
         self.closed.append(conclusion)
         self.closed_decided.append(decided)

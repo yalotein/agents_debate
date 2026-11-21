@@ -49,7 +49,11 @@ sanitized `error`; a stop requested before execution returns
 `"Stop requested via message gateway"` without an archive. A process-wide
 concurrency refusal returns `"At most 2 debates may run concurrently in this
 process"` and `export_path=None`. A `failed` run includes `export_path` when an
-aborted transcript was saved. Raw provider exceptions are not returned; their
+aborted transcript was saved. A stop that kills an in-flight speech and unwinds
+the graph with an exception is `stopped`, not `failed`, and carries the partial
+`state` and `export_path`. `output_dir` sets the archive folder (the GUI passes
+its per-user folder); the default is `outputs/`. The GUI worker calls
+`run_debate()` too, so a GUI debate joins its process's live set like any other. Raw provider exceptions are not returned; their
 type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
 `RuntimeError`. The `agents-debate` CLI exits 0 for `completed`, 3 for
@@ -69,7 +73,7 @@ Current public call signatures (arguments and defaults; annotations omitted):
 ```text
 DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
 DebateOrchestrator.setup(config, prebuilt_agents=None)
-DebateOrchestrator.run_debate(config=None)
+DebateOrchestrator.run_debate(config=None, output_dir=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None)
 MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user=None, semantic_index_enabled=True)
 MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
