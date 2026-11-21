@@ -18,7 +18,12 @@ from agents_debate.engine import shutdown
 from agents_debate.engine.judge import JudgeNode
 from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.engine.speaker import create_agent_node
-from agents_debate.providers import AgentProvider, create_provider, provider_config_for
+from agents_debate.providers import (
+    AgentProvider,
+    create_provider,
+    provider_config_for,
+    provider_kind,
+)
 from agents_debate.utils import citation_check
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_success, print_warning
@@ -82,6 +87,7 @@ class DebateGraph:
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
         self._debate_active = False
+        self._output_dir: Optional[str] = None  # run_debate's archive folder
         # Weak registry so signal/atexit reapers can find live debates.
         shutdown.register(self)
 
@@ -114,7 +120,9 @@ class DebateGraph:
                 return None
             from agents_debate.utils.export import DebateExporter
 
-            export_path = DebateExporter.export_to_json(cast(DebateState, state), aborted=True)
+            export_path = DebateExporter.export_to_json(
+                cast(DebateState, state), aborted=True, output_dir=self._output_dir
+            )
             return export_path if isinstance(export_path, str) else None
         except Exception:
             return None
@@ -159,17 +167,23 @@ class DebateGraph:
         # The judge is a seat on the debate's own CLI, web search off, default
         # sandbox (B19). Each seat runs its own CLI kind (AgentConfig.provider).
         # Readiness is probed once per distinct kind, before anything starts: a
-        # logged-out CLI would fail every speech of that kind. Prebuilt agents
-        # are test/injection boundaries that bypass the external CLI (the
-        # judge is then absent).
+        # logged-out CLI would fail every speech of that kind. Prebuilt seats
+        # (the Feishu bots) count by the CLI their provider runs; scripted test
+        # seats run none, and the judge is then absent.
         self.judge_provider = None
         shared_config = config.provider_config or {}
-        seat_kinds = {
-            agent.provider or self.provider_type for agent in config.agents if not agent.is_human
-        }
-        if prebuilt_agents is None and seat_kinds:
+        if prebuilt_agents is None:
+            seat_kinds = {
+                agent.provider or self.provider_type
+                for agent in config.agents
+                if not agent.is_human
+            }
+        else:
+            kinds = (provider_kind(getattr(a, "provider", None)) for a in prebuilt_agents.values())
+            seat_kinds = {kind for kind in kinds if kind}
+        if seat_kinds:
             judge_config = {
-                **provider_config_for(self.provider_type, shared_config),
+                **provider_config_for(self.provider_type, shared_config, self.provider_type),
                 "web_search": False,
             }
             judge_config.pop("allowed_tools", None)
@@ -178,7 +192,9 @@ class DebateGraph:
             for kind in [self.provider_type, *sorted(seat_kinds - {self.provider_type})]:
                 probe = self.judge_provider
                 if kind != self.provider_type:
-                    probe = create_provider(kind, **provider_config_for(kind, shared_config))
+                    probe = create_provider(
+                        kind, **provider_config_for(kind, shared_config, self.provider_type)
+                    )
                 try:
                     ready, reason = probe.readiness()
                 finally:
@@ -229,7 +245,7 @@ class DebateGraph:
                         stance=agent_config.stance,
                         provider_type=kind,
                         provider_config=provider_config_for(
-                            kind, shared_config, agent_config.model
+                            kind, shared_config, self.provider_type, agent_config.model
                         ),
                         system_rules=agent_config.system_rules,
                     )

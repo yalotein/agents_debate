@@ -53,7 +53,7 @@ aborted transcript was saved. A stop that kills an in-flight speech and unwinds
 the graph with an exception is `stopped`, not `failed`, and carries the partial
 `state` and `export_path`. `output_dir` sets the archive folder (the GUI passes
 its per-user folder); the default is `outputs/`. The GUI worker calls
-`run_debate()` too, so a GUI debate joins its process's live set like any other. Raw provider exceptions are not returned; their
+`run_debate()` too, so a GUI debate joins its process's live set like any other, and a shutdown's partial archive also lands in `output_dir`. A stop kills the judge's call in flight as it does a speech. Raw provider exceptions are not returned; their
 type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
 `RuntimeError`. The `agents-debate` CLI exits 0 for `completed`, 3 for
@@ -66,7 +66,7 @@ does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
 structured summary when found, or `{"error": ...}` when unavailable/not started;
 `get_debate_memory_summary()` returns a string (empty when no memory is available).
 
-`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat; a key no CLI takes raises `ValueError`. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` (the Feishu bots) count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); a key no CLI takes raises `ValueError`. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
 

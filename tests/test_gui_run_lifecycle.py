@@ -137,3 +137,59 @@ def test_stop_that_unwinds_with_an_exception_is_a_stop(monkeypatch, tmp_path):
     result = orch.run_debate(output_dir=str(tmp_path))
     assert result["status"] == "stopped" and result["success"] is False
     assert CANARY not in result["error"]
+
+
+def test_a_refused_start_opens_no_memory_investigation_and_closes_the_client(
+    gui, monkeypatch, tmp_path
+):
+    """F6: a third GUI user past the slot cap leaked an investigation and an engine."""
+    memory = FakeMemoryClient()
+    started, closed = [], []
+    memory.start_investigation = lambda topic: started.append(topic) or "inv-1"
+    memory.close = lambda: closed.append(True)
+    held = [try_acquire_debate_slot() for _ in range(MAX_CONCURRENT_DEBATES)]
+    try:
+        _orch, runner = start_gui_run(gui, monkeypatch, tmp_path, [Seat("A0")], memory)
+    finally:
+        for acquired in held:
+            if acquired:
+                release_debate_slot()
+    assert runner.result["status"] == "refused"
+    assert started == [] and closed == [True]
+
+
+def test_a_stop_before_the_first_speech_is_no_archive_save_failure(gui):
+    """F7: no speech means no archive, not a disk or permission problem."""
+    for result in (
+        {"success": False, "status": "stopped", "error": "Stop requested via message gateway"},
+        {"success": False, "status": "stopped", "state": {}, "export_path": None},
+    ):
+        session = SessionState(archive_save_error=True)
+        gui.apply_archive_outcome(session, result)
+        assert session.archive_save_error is False
+
+
+def test_the_shutdown_reaper_writes_into_the_runs_own_folder(monkeypatch, tmp_path):
+    """F5: a SIGTERM partial export of a GUI debate stays in the user's folder."""
+    shared, own = tmp_path / "shared", tmp_path / "users" / "alice"
+    own.mkdir(parents=True)
+    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(shared))
+    reset_message_gateway()
+    reaped = []
+
+    class Reaped(Seat):
+        def generate_response(self, state, memory_context=None):
+            if self.name == "A1":
+                reaped.append(orch.export_partial_checkpoint())
+            return super().generate_response(state, memory_context)
+
+    config = DebateConfig(
+        topic="reaper folder",
+        agents=[AgentConfig(name=n, role="participant") for n in ("A0", "A1")],
+        termination=TerminationConfig(max_rounds=1),
+    )
+    orch = DebateOrchestrator()
+    orch.setup(config, prebuilt_agents={n: Reaped(n) for n in ("A0", "A1")})
+    orch.run_debate(output_dir=str(own))
+    assert reaped and reaped[0] and Path(reaped[0]).parent == own
+    assert not shared.exists() or list(shared.glob("*.json")) == []

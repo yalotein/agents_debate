@@ -65,34 +65,40 @@ class DebateOrchestrator(DebateGraph):
         print()
         print_stage_header("init", "Starting debate")
 
-        # A stop before start must not open a memory investigation first.
+        # The reaper's partial export lands in the same (per-user) folder.
+        self._output_dir = output_dir
+
+        # A stop before start, or a refused slot, must not open a memory
+        # investigation; both release what setup() created.
+        refusal: Optional[Dict[str, Any]] = None
         if self.message_gateway.check_stop():
             print_info("Debate stop requested before start")
-            end_debate(self.message_gateway)
-            return {
+            refusal = {
                 "success": False,
                 "status": "stopped",
                 "error": "Stop requested via message gateway",
             }
-
-        # Start memory investigation
-        if self.memory_client and self.memory_client.enabled:
-            investigation_id = self.memory_client.start_investigation(self.config.topic)
-            if investigation_id:
-                print_info(f"Created memory investigation: {investigation_id}")
-
-        # Run workflow
-        if not _try_acquire_debate_slot():
-            self.stop_all_providers()
-            end_debate(self.message_gateway)
-            return {
+        elif not _try_acquire_debate_slot():
+            refusal = {
                 "success": False,
                 "status": "refused",
                 "error": f"At most {MAX_CONCURRENT_DEBATES} debates may run concurrently in this process",
                 "export_path": None,
             }
+        if refusal is not None:
+            self.stop_all_providers()
+            if self.memory_client:
+                self.memory_client.close()
+            end_debate(self.message_gateway)
+            return refusal
+
         export_path: Optional[str] = None
         try:
+            if self.memory_client and self.memory_client.enabled:
+                investigation_id = self.memory_client.start_investigation(self.config.topic)
+                if investigation_id:
+                    print_info(f"Created memory investigation: {investigation_id}")
+
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
             self._debate_active = True
@@ -221,8 +227,8 @@ class DebateOrchestrator(DebateGraph):
                 "is_active": agent_state["is_active"],
             }
 
-        # Keep transcript-derived round overlap separate from the early-stop
-        # score; the GUI labels the former as overlap, not agreement.
+        # Round vocabulary overlap, not agreement; 0.0 when it cannot be
+        # measured (the GUI labels it as overlap).
         consensus = measured_consensus(state)
 
         return {
@@ -266,10 +272,11 @@ def quick_debate(
         Debate result
     """
     if agents is None:
+        # No role: DebateConfig gives each the debate language's default role.
         agents = [
-            {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
-            {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
-            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"},
+            {"name": "Alice", "stance": "support"},
+            {"name": "Bob", "stance": "oppose"},
+            {"name": "Charlie", "stance": "neutral"},
         ]
 
     agent_configs = [AgentConfig(**a) for a in agents]

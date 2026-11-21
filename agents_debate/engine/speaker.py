@@ -11,7 +11,7 @@ from agents_debate.core.state import DebateState, append_messages, create_messag
 from agents_debate.engine.accept import (
     _store_speech_memory,
     failed_speech_command,
-    format_interrupt_text,
+    human_interrupt_message,
     precheck_speech,
 )
 from agents_debate.engine.termination import stop_termination_command
@@ -192,12 +192,8 @@ Keep your response focused and relevant."""
             # queued without a transcript event to drive moderator routing.
             aborted_interrupt = message_gateway.check_and_clear_interrupt()
             if aborted_interrupt and aborted_interrupt.get("requested"):
-                interrupt_message = create_message(
-                    agent_name="Human",
-                    content=(
-                        "[Interrupt] " + format_interrupt_text(aborted_interrupt.get("message", ""))
-                    ),
-                    state=state,
+                interrupt_message = human_interrupt_message(
+                    aborted_interrupt.get("message", ""), state
                 )
                 update = {"messages": append_messages(state, *earlier, interrupt_message)}
                 target_agent = aborted_interrupt.get("target_agent")
@@ -259,11 +255,7 @@ Keep your response focused and relevant."""
                     message_gateway.clear_interrupt()
 
                 # Create system message about the interrupt
-                interrupt_message = create_message(
-                    agent_name="Human",
-                    content=f"[Interrupt] {format_interrupt_text(interrupt.get('message', ''))}",
-                    state=state,
-                )
+                interrupt_message = human_interrupt_message(interrupt.get("message", ""), state)
                 consumed_human_messages.append(interrupt_message)
 
                 # If interrupt targets a specific agent, route to moderator to switch speakers
@@ -360,12 +352,8 @@ Keep your response focused and relevant."""
                     print_info("Post-generation interrupt received; processing")
 
                     # Create interrupt message
-                    interrupt_message = create_message(
-                        agent_name="Human",
-                        content=(
-                            f"[Interrupt] {format_interrupt_text(post_interrupt.get('message', ''))}"
-                        ),
-                        state=state,
+                    interrupt_message = human_interrupt_message(
+                        post_interrupt.get("message", ""), state
                     )
                     late_human_messages.append(interrupt_message)
                     consumed_human_messages.append(interrupt_message)
@@ -425,8 +413,7 @@ Keep your response focused and relevant."""
                 tag_meta = speech_tag_compliance(response, state.get("current_round"))
                 if tag_meta:
                     message["metadata"].update(tag_meta)
-
-                print_debate_message(message, state)
+            print_debate_message(message, state)
 
             # Store to memory (only if not interrupted)
             _store_speech_memory(memory_client, agent, response, resources)

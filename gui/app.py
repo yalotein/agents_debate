@@ -620,11 +620,11 @@ def restore_completed_runtime_session(session_state, runtime: Dict[str, Any]) ->
 
 
 def apply_archive_outcome(session_state, result: Dict[str, Any]) -> None:
-    """Show the archive the run lifecycle wrote (run_debate exports it once)."""
-    path = (result or {}).get("export_path")
+    """Show run_debate's archive; a run with no speech has none, which is no save failure."""
+    path, state = (result or {}).get("export_path"), (result or {}).get("state") or {}
     if path:
         session_state.last_export_path = path
-    session_state.archive_save_error = not path
+    session_state.archive_save_error = not path and bool(state.get("messages"))
 
 
 def select_runtime_for_session(
@@ -1269,7 +1269,7 @@ def render_agent_config(lang_code: str) -> List[AgentConfig]:
                 {
                     "name": base[i]["name"] if i < len(base) else f"Agent_{i+1}",
                     "stance": base[i]["stance"] if i < len(base) else "neutral",
-                    "role": base[i]["role"] if i < len(base) else "Participant",
+                    "role": base[i]["role"] if i < len(base) else "",
                     "system_rules": get_default_provider_system_rules(
                         bool(st.session_state.get("enable_research_input", True))
                     ),

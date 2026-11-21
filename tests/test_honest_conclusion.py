@@ -336,3 +336,20 @@ def test_no_synthesis_result_is_posted_to_the_feishu_group():
 
     assert sent == [("oc_group", command.update["messages"][-1]["content"])]
     assert "Chocolate wins on flavor depth" in sent[0][1]
+
+
+def test_the_summary_prints_no_early_stop_score(monkeypatch):
+    """F14: the early stop is gone (B16), so the summary names no score for it."""
+    import io
+
+    from rich.console import Console
+
+    from agents_debate.utils import display
+
+    captured = io.StringIO()
+    monkeypatch.setattr(display, "console", Console(file=captured, force_terminal=False))
+    state = create_initial_state(topic="t", agents=[{"name": "A", "stance": "neutral"}], config={})
+    state["termination_status"]["consensus_level"] = 0.37
+    display.print_debate_summary(state)
+    assert "37" not in captured.getvalue()
+    assert "Early-stop" not in captured.getvalue()

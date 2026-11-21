@@ -24,6 +24,18 @@ EXEMPT = {
     "tests/test_memory_recall.py": (845, "Wave 8: deleted with utils/memory.py"),
 }
 
+#: EXEMPT as first set, frozen: an entry may go or its ceiling drop, nothing more.
+FIRST_CEILINGS = {
+    "gui/app.py": 2354,
+    "tests/test_gui_hardening.py": 1289,
+    "agents_debate/providers/feishu_longpoll_client.py": 705,
+    "agents_debate/providers/feishu_provider.py": 590,
+    "agents_debate/server/webhook_server.py": 597,
+    "tests/test_cli_arguments.py": 602,
+    "agents_debate/utils/memory.py": 726,
+    "tests/test_memory_recall.py": 845,
+}
+
 
 def own_source_files():
     listed = subprocess.run(
@@ -62,3 +74,9 @@ def test_exempt_files_only_shrink_and_leave_the_list_when_short():
         lines = line_count(path)
         assert lines > LIMIT, f"{path} is back under {LIMIT} lines: drop its EXEMPT entry"
         assert lines <= ceiling, f"{path} grew past its ceiling {ceiling}; split it instead"
+
+
+def test_the_exempt_list_only_shrinks():
+    for path, (ceiling, _wave) in EXEMPT.items():
+        assert path in FIRST_CEILINGS, f"{path} is a new exemption; split it instead"
+        assert ceiling <= FIRST_CEILINGS[path], f"{path}'s ceiling was raised; split it instead"

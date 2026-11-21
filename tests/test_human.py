@@ -55,3 +55,22 @@ class TestHumanInState:
         alice = state["agents"]["Alice"]
         assert alice["role"] == "Proponent"
         assert alice["stance"].value == "support"
+
+
+def test_an_accepted_human_statement_reaches_the_console_transcript(monkeypatch):
+    """F8: row 3.6 moved the print under the AI-only branch; human speeches vanished."""
+    from agents_debate.engine import speaker
+
+    printed = []
+    monkeypatch.setattr(speaker, "print_debate_message", lambda m, _s: printed.append(m))
+
+    class TypedHuman(HumanAgent):
+        def generate_response(self, state, memory_context=None):
+            return "my own view", []
+
+    roster = _mixed_roster()
+    state = create_initial_state(topic="t", agents=[a.model_dump() for a in roster], config={})
+    state["current_round"] = 1
+    human = TypedHuman(name="Alice", stance="support", role="Proponent")
+    speaker.create_agent_node(human)(state)
+    assert [m["content"] for m in printed] == ["my own view"]

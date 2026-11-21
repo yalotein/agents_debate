@@ -145,7 +145,7 @@ def interactive_mode(
 
         name = parts[0]
         stance = parts[1]
-        role = parts[2] if len(parts) > 2 else "Participant"
+        role = parts[2] if len(parts) > 2 else ""  # empty: DebateConfig's default role
         is_human_str = parts[3] if len(parts) > 3 else "ai"
 
         # Check stance
@@ -153,8 +153,10 @@ def interactive_mode(
             print_warning(t("cli.wizard.bad_stance", stance=stance))
             continue
 
-        # Check if human
-        is_human = is_human_str.lower() in ["human", "h", "", ""]
+        if is_human_str.lower() not in {"ai", "human", "h"}:
+            print_warning(t("cli.wizard.bad_format"))
+            continue
+        is_human = is_human_str.lower() in {"human", "h"}
 
         agents.append({"name": name, "stance": stance, "role": role, "is_human": is_human})
 
@@ -167,9 +169,9 @@ def interactive_mode(
     if not agents:
         print_info(t("cli.wizard.default_agents"))
         agents = [
-            {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
-            {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
-            {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"},
+            {"name": "Alice", "stance": "support"},
+            {"name": "Bob", "stance": "oppose"},
+            {"name": "Charlie", "stance": "neutral"},
         ]
 
     console.print()
@@ -288,7 +290,7 @@ def quick_mode(args: argparse.Namespace | None = None):
             {
                 "name": parts[0],
                 "stance": parts[1].lower(),
-                "role": parts[2] if len(parts) > 2 and parts[2] else "Participant",
+                "role": parts[2] if len(parts) > 2 else "",
                 "is_human": len(parts) > 3 and parts[3].lower() in {"human", "h"},
                 "provider": parts[4] if len(parts) > 4 else None,
             }
@@ -307,7 +309,7 @@ def quick_mode(args: argparse.Namespace | None = None):
             {
                 "name": parts[0],
                 "stance": parts[1].lower(),
-                "role": parts[2] if len(parts) > 2 and parts[2] else "Human Participant",
+                "role": parts[2] if len(parts) > 2 else "",
                 "is_human": True,
             }
         )

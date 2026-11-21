@@ -8,6 +8,8 @@ speech or a stopped debate gives the honest "no synthesis" result.
 """
 
 import json
+import threading
+import time
 
 import pytest
 
@@ -49,6 +51,9 @@ class ScriptedJudge:
         if output is None:
             return AgentResult(success=False, result="", trajectory=[], metadata={}, error="x")
         return AgentResult(success=True, result=output, trajectory=[], metadata={})
+
+    def stop(self):
+        pass
 
     def cleanup(self):
         self.cleaned = True
@@ -193,6 +198,33 @@ def test_a_stop_during_the_judge_call_is_not_retried():
     message = judge_message(judge, gateway=gateway)
     assert len(judge.calls) == 1
     assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
+
+
+def test_a_stop_kills_a_slow_judge_call_at_once():
+    gateway = MessageGateway()
+
+    class SlowJudge(ScriptedJudge):
+        def __init__(self):
+            super().__init__()
+            self.killed = threading.Event()
+
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            self.calls.append((instruction, system_prompt))
+            threading.Timer(0.1, gateway.request_stop).start()
+            if self.killed.wait(30):
+                return AgentResult(success=False, result="", trajectory=[], metadata={}, error="x")
+            return AgentResult(success=True, result=DECIDED_OUTPUT, trajectory=[], metadata={})
+
+        def stop(self):
+            self.killed.set()
+
+    judge = SlowJudge()
+    started = time.monotonic()
+    message = judge_message(judge, gateway=gateway)
+    assert time.monotonic() - started < 5
+    assert len(judge.calls) == 1
+    assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
+    assert gateway._callbacks["stop"] == []
 
 
 def test_archive_carries_the_synthesis_and_blind_spots(tmp_path):

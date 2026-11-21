@@ -148,16 +148,12 @@ def print_debate_summary(state: DebateState):
     console.print(f"[dim]Debate rounds: {state['current_round']}[/dim]")
     console.print(f"[dim]Current stage: {state['current_stage'].value}[/dim]")
 
-    # Print termination status
+    # Print termination status. There is no early stop (B16): a debate that
+    # has not terminated has no score to show.
     term_status = state["termination_status"]
     if term_status["should_terminate"]:
         reason = term_status["reason"] or "Unknown reason"
         console.print(f"\n[yellow]⚠️ Debate terminated: {reason}[/yellow]")
-    else:
-        console.print(
-            f"\n[dim]Early-stop consensus score: {term_status['consensus_level']:.1%}[/dim]"
-        )
-        console.print(f"[dim]Convergence score: {term_status['convergence_score']:.1%}[/dim]")
 
     console.print()
 

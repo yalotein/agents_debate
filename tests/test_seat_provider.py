@@ -62,7 +62,8 @@ def test_each_seat_runs_its_own_cli_and_model_and_each_kind_is_probed_once(probe
         seats = {name: agent.provider for name, agent in orchestrator.agents.items()}
         assert isinstance(seats["A"], ClaudeCodeProvider) and seats["A"].model == "sonnet"
         assert isinstance(seats["B"], CodexProvider) and seats["B"].model == "gpt-seat"
-        assert isinstance(seats["C"], CodexProvider) and seats["C"].model == "sonnet"
+        # The shared model is a Claude Code model; the Codex seat uses its CLI default.
+        assert isinstance(seats["C"], CodexProvider) and seats["C"].model is None
         assert seats["C"].timeout == 200
         assert isinstance(seats["D"], ClaudeCodeProvider) and seats["D"].model == "haiku"
         # The judge stays on the debate's own CLI.
@@ -91,3 +92,26 @@ def test_a_provider_config_key_no_cli_takes_is_an_error(probes):
     with pytest.raises(ValueError, match="Unknown provider_config keys: timout"):
         DebateOrchestrator(provider_type="claude_code").setup(config)
     assert probes == []
+
+
+def test_prebuilt_cli_seats_still_get_the_judge_and_the_probe(probes):
+    """F1: the Feishu bots are prebuilt seats on a real CLI; they need a judge."""
+
+    class Seat:
+        def __init__(self, name):
+            self.name, self.provider = name, CodexProvider()
+
+    config = DebateConfig(
+        topic="feishu room",
+        agents=[AgentConfig(name="A"), AgentConfig(name="B")],
+        provider_config={"model": "gpt-shared"},
+    )
+    orchestrator = DebateOrchestrator(provider_type="codex")
+    orchestrator.setup(config, prebuilt_agents={n: Seat(n) for n in ("A", "B")})
+    try:
+        assert probes == ["CodexProvider"]
+        judge = orchestrator.judge_provider
+        assert isinstance(judge, CodexProvider) and judge.model == "gpt-shared"
+        assert judge.web_search is False
+    finally:
+        orchestrator.stop_all_providers()

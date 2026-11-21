@@ -154,9 +154,11 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=max_rounds),
         shuffle_speakers=True,
+        provider_config=provider_config,  # the judge takes the model; it never searches
     )
 
     orchestrator = DebateOrchestrator(
+        provider_type=provider_type,  # the judge runs on the seats' CLI
         feishu_chat_id=chat_id,
         feishu_bot_manager=bot_manager,
         bot_name_mapping=bot_name_mapping,

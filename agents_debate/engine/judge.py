@@ -257,19 +257,34 @@ class JudgeNode:
 
     def _ask_judge(self, prompt: str) -> Optional[str]:
         """The judge CLI's answer, or None after JUDGE_ATTEMPTS failures or a stop."""
-        for _ in range(JUDGE_ATTEMPTS):
-            if self._stopped() or self.provider is None:
-                return None
-            try:
-                result = enforce_agent_result_contract(
-                    self.provider.call_agent(prompt, system_prompt=JUDGE_SYSTEM_PROMPT)
-                )
-            except Exception:
-                log_failure(logger, "Judge CLI call raised")
-                continue
-            if result.success:
-                return result.result
-            print_info("[Judge] Judge CLI call failed; exception details omitted")
+        provider = self.provider
+        if provider is None:
+            return None
+
+        # A stop kills the call in flight, as it does a speech (ProviderAgent).
+        def stop_call(_event):
+            provider.stop()
+
+        gateway = self.message_gateway
+        if gateway is not None:
+            gateway.register_callback("stop", stop_call)
+        try:
+            for _ in range(JUDGE_ATTEMPTS):
+                if self._stopped():
+                    return None
+                try:
+                    result = enforce_agent_result_contract(
+                        provider.call_agent(prompt, system_prompt=JUDGE_SYSTEM_PROMPT)
+                    )
+                except Exception:
+                    log_failure(logger, "Judge CLI call raised")
+                    continue
+                if result.success:
+                    return result.result
+                print_info("[Judge] Judge CLI call failed; exception details omitted")
+        finally:
+            if gateway is not None:
+                gateway.unregister_callback("stop", stop_call)
         return None
 
     def __call__(self, state: DebateState) -> Command[Literal["__end__"]]:

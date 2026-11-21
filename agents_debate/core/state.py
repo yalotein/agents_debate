@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from typing_extensions import NotRequired, Required, TypedDict
 
+from agents_debate.utils.prompt_boundary import format_interrupt_text
+
 
 class DebateStage(str, Enum):
     """Debate Stage"""
@@ -274,7 +276,10 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
             }.get(stance, "")
             agent_info = f" {stance_emoji} [{msg['agent_name']}]"
 
-        history_parts.append(f"{role_emoji}{agent_info}: {msg['content']}")
+        content = msg["content"]
+        if msg.get("metadata", {}).get("interrupt"):
+            content = f"[Interrupt] {format_interrupt_text(content)}"
+        history_parts.append(f"{role_emoji}{agent_info}: {content}")
 
     return "\n".join(history_parts)
 

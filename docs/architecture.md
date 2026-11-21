@@ -82,7 +82,7 @@ Responsibilities:
 
 The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu and the graph. Each debate gets its own; `run_debate()`, the one run lifecycle the CLI and the GUI worker both call, makes it the process's current gateway (so CLI and Feishu commands reach it) while the debate runs and resets it at the end. Interrupts queue in arrival order (at most 50 per debate). Any message typed mid-debate becomes either:
 
-- an **interrupt** — the current agent's in-flight response is discarded and the moderator reroutes, or
+- an **interrupt** — the current agent's in-flight response is discarded and the moderator reroutes; the transcript keeps the human's own words, and `get_debate_history` fences them as data when it builds an agent's prompt, or
 - an **@mention** — the mentioned agent is moved to the front of the speaking order.
 
 ### Memory (`utils/memory.py`)

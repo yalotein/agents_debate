@@ -157,6 +157,17 @@ class ChineseSeat:
         return f"第{state['current_round']}轮，我认为成本和风险都需要重新评估。", []
 
 
+class InterruptedSeat(ChineseSeat):
+    """While it speaks in round 1, a human types into the interrupt box (F4)."""
+
+    gateway = None
+
+    def generate_response(self, state, memory_context=None, extra_context=None):
+        if state["current_round"] == 1:
+            assert self.gateway.request_human_intervention(message="请回应成本问题")
+        return super().generate_response(state, memory_context, extra_context)
+
+
 class BrokenSeat(ChineseSeat):
     def generate_response(self, state, memory_context=None, extra_context=None):
         raise RuntimeError("provider down")
@@ -184,8 +195,9 @@ def run_zh_debate(judge=None):
         agents=[AgentConfig(name=name) for name in names],
         termination=TerminationConfig(max_rounds=3),
     )
-    seats = {"Pro": ChineseSeat("Pro"), "Con": ChineseSeat("Con"), "Down": BrokenSeat("Down")}
+    seats = {"Pro": InterruptedSeat("Pro"), "Con": ChineseSeat("Con"), "Down": BrokenSeat("Down")}
     orchestrator = DebateOrchestrator(post_speech_delay=0)
+    seats["Pro"].gateway = orchestrator.message_gateway
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(config, prebuilt_agents=seats)
         if judge is not None:
@@ -210,7 +222,8 @@ def test_a_zh_debate_with_no_synthesis_has_no_english_system_line(tmp_path, monk
     result = run_zh_debate()
     messages = result["state"]["messages"]
     kinds = {message["agent_name"] for message in messages}
-    assert {"Moderator", "Judge", "System", "Down"} <= kinds  # opening, facts, circuit, failure
+    # opening, facts, circuit, failure, and the human's interrupt
+    assert {"Moderator", "Judge", "System", "Down", "Human"} <= kinds
     assert messages[-1]["content"].startswith(tr("transcript.judge.no_synthesis", "zh"))
     assert result["status"] == "aborted"  # a failed speech still marks the run, in any language
     assert_no_english_system_line(messages)
