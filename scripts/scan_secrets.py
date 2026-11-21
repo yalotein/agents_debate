@@ -3,7 +3,8 @@
 
 This repository has shipped two real credentials before: a Firecrawl API key
 in `.mcp.json` and Feishu app secrets pasted into a deployment guide. Both
-passed review because nobody was looking. CI runs this on every push.
+passed review because nobody was looking. The local gate
+(scripts/gate_local.sh) runs every mode of this before each push.
 
 Placeholders are not secrets: a value made of one repeated character
 (`xxxxxxxx`), or one that lacks the mixed case and digits every real token
@@ -13,6 +14,7 @@ Usage:
     python3 scripts/scan_secrets.py          # scan tracked files
     python3 scripts/scan_secrets.py --candidate  # include untracked and ignored files
     python3 scripts/scan_secrets.py --history    # scan blobs reachable from local refs
+                                                 # (minus the reviewed allow file below)
     python3 scripts/scan_secrets.py --self-test
 
 Exit codes:
@@ -94,6 +96,10 @@ ALLOWED_HOSTS = {
 }
 
 MAX_ARTIFACT_MEMBER_BYTES = 100 * 1024 * 1024
+
+# Reviewed `<full blob id> <path>` rows the history scan skips. Only blobs whose
+# credentials are rotated (dead) belong here; see docs/issues I-001.
+HISTORY_ALLOW_FILE = "config/secrets-history-allow.txt"
 
 
 def looks_like_placeholder(value: str) -> bool:
@@ -220,6 +226,26 @@ def history_blobs(repo_root: Path) -> list[tuple[str, str, bytes]]:
     return blobs
 
 
+def parse_history_allow(text: str) -> set[tuple[str, str]]:
+    """Parse allow rows; a malformed row fails closed instead of being ignored."""
+    allowed = set()
+    for number, line in enumerate(text.splitlines(), start=1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        object_id, _, path = line.partition(" ")
+        path = path.strip()
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", object_id) or not path:
+            raise SystemExit(f"{HISTORY_ALLOW_FILE}:{number}: expected '<full blob id> <path>'")
+        allowed.add((object_id, path))
+    return allowed
+
+
+def load_history_allow(repo_root: Path) -> set[tuple[str, str]]:
+    path = repo_root / HISTORY_ALLOW_FILE
+    return parse_history_allow(path.read_text(encoding="utf-8")) if path.exists() else set()
+
+
 def scan_text(text: str) -> list[tuple[int, str, str]]:
     """Return (line number, finding name, matched value) for one file."""
     findings = []
@@ -267,7 +293,10 @@ def scan_repo(repo_root: Path, *, candidate: bool = False) -> list[tuple[str, in
 
 def scan_history(repo_root: Path) -> list[tuple[str, str, int, str, str]]:
     findings = []
+    allowed = load_history_allow(repo_root)
     for object_id, path, data in history_blobs(repo_root):
+        if (object_id, path) in allowed:
+            continue
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
@@ -281,7 +310,7 @@ def scan_history(repo_root: Path) -> list[tuple[str, str, int, str, str]]:
                 and value == "gateway.internal-vpce-08x.io"
             ):
                 continue
-            findings.append((object_id[:12], path, number, name, value))
+            findings.append((object_id, path, number, name, value))
     return findings
 
 
@@ -370,6 +399,16 @@ def self_test() -> None:
         assert not scan_text(ok), f"legitimate endpoint flagged: {ok}"
     assert scan_text("LOCAL_TEST_BASE_URL=http://" + "user:secret" + "@localhost:1234")
 
+    listed = "a" * 40
+    assert parse_history_allow(f"# reviewed\n{listed} .mcp.json\n") == {(listed, ".mcp.json")}
+    for bad in ("abc123 .mcp.json", f"{listed}"):
+        try:
+            parse_history_allow(bad)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError(f"malformed allow row accepted: {bad}")
+
     assert should_skip(".env.example") and should_skip("docs/review/x/report.md")
     assert not should_skip("docs/DEPLOYMENT.md")
     print("scan_secrets.py self-test passed")
@@ -439,6 +478,11 @@ def main() -> int:
         "environment reference, then re-run.",
         file=sys.stderr,
     )
+    if args.history:
+        print(
+            f"Once a value is dead, add its '<blob id> <path>' row to {HISTORY_ALLOW_FILE}.",
+            file=sys.stderr,
+        )
     return 1
 
 

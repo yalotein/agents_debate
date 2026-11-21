@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import threading
+from typing import Any
 
 from dotenv import load_dotenv
 from rich.console import Console
@@ -131,7 +132,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
     console.print("[dim]         Bob,oppose,Opposing Expert,ai[/dim]")
     console.print("[dim]         (enter empty line to finish)[/dim]")
 
-    agents = []
+    agents: list[dict[str, Any]] = []
     while True:
         agent_input = console.input("> ").strip()
         if not agent_input:
@@ -306,14 +307,10 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
         print_error("Environment configuration incomplete, cannot run")
         sys.exit(1)
 
-    # If no agents, use default (all AI)
-    if not agents:
-        agents = None  # Use default
-
     try:
         result = quick_debate(
             args.topic,
-            agents,
+            agents or None,  # no agents: use the default (all AI)
             args.rounds,
             description=args.description,
             provider_type=args.provider,

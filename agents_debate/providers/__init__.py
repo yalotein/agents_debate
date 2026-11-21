@@ -28,7 +28,7 @@ def create_provider(provider_type: str, **kwargs) -> AgentProvider:
     Raises:
         ValueError: Unsupported Provider type
     """
-    providers = {
+    providers: dict[str, type[AgentProvider]] = {
         "claude_code": ClaudeCodeProvider,
         "codex": CodexProvider,
     }

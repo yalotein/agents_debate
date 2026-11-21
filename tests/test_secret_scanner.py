@@ -166,6 +166,39 @@ def test_history_scan_finds_removed_secret_without_printing_value(tmp_path: Path
     assert fake_secret not in result.stdout + result.stderr
 
 
+def test_history_allow_file_skips_only_listed_blobs(tmp_path: Path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "--quiet")
+    git(repo, "config", "user.name", "Secret Scanner Test")
+    git(repo, "config", "user.email", "scanner-test@example.invalid")
+    for name, tail in (("dead.txt", "Dd1"), ("live.txt", "Ll2")):
+        fake_secret = "Kq7" + "zR4mWp9xTn2vLb8" + tail
+        (repo / name).write_text(f"SERVICE_API_KEY={fake_secret}\n", encoding="utf-8")
+    git(repo, "add", "dead.txt", "live.txt")
+    git(repo, "commit", "--quiet", "-m", "add fabricated credentials")
+    dead_blob = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD:dead.txt"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    allow = repo / SCANNER.HISTORY_ALLOW_FILE
+    allow.parent.mkdir()
+    allow.write_text(f"# reviewed\n{dead_blob} dead.txt\n", encoding="utf-8")
+
+    paths = {path for _, path, _, _, _ in SCANNER.scan_history(repo)}
+    assert paths == {"live.txt"}
+    result = subprocess.run(
+        [sys.executable, str(SCANNER_PATH), "--history", "--root", str(repo)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "live.txt" in result.stderr and "dead.txt" not in result.stderr
+
+
 def test_artifact_scan_finds_wheel_and_sdist_secrets_without_extracting(tmp_path: Path):
     fake_secret = "Kq7" + "zR4mWp9xTn2vLb8" * 2
     wheel = tmp_path / "agents_debate-0.0.0-py3-none-any.whl"

@@ -48,6 +48,9 @@ python examples/quick_start.py
 # Run tests
 pytest tests/
 
+# The local gate (this repo has no CI); see CONTRIBUTING.md for the pre-push hook
+bash scripts/gate_local.sh
+
 # Code formatting
 black agents_debate/
 

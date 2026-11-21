@@ -254,8 +254,11 @@ class OpenRouterClient(LLMClient):
                 continue
             url_citation = citation.get("url_citation", citation)
             url = url_citation.get("url") if isinstance(url_citation, dict) else None
-            is_http_url = isinstance(url, str) and url.startswith(("https://", "http://"))
-            if is_http_url and url not in sources:
+            if (
+                isinstance(url, str)
+                and url.startswith(("https://", "http://"))
+                and url not in sources
+            ):
                 sources.append(url)
         return content, sources
 

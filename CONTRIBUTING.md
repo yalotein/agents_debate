@@ -26,18 +26,26 @@ See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed environment information.
 
 ## Before you push
 
-Run tests locally:
+This repo has no CI; the local gate is the gate. It runs tests, ruff, black,
+mypy, the three secret-scan modes, the dependency and container audits and the
+wheel build, and ends with a summary:
 
 ```bash
-# Run tests
-pytest tests/
-
-# Code formatting
-black agents_debate/
-
-# Type checking
-mypy agents_debate/
+bash scripts/gate_local.sh
 ```
+
+Install the pre-push hook once per clone so every push runs it:
+
+```bash
+git config core.hooksPath scripts/hooks
+```
+
+The gate needs the dev extra plus `pip install pip-audit build`, a running
+Docker for the container audit, and network access. A step whose tool is
+missing prints `SKIPPED: <step>` and the result is `INCOMPLETE`, not `PASS`.
+Until the leaked credentials are rotated (issue I-001), `secrets-history` fails
+by name; after rotation the owner adds the dead blobs to
+`config/secrets-history-allow.txt`.
 
 ## Conventions
 

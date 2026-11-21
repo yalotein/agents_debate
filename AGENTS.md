@@ -33,7 +33,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
    scratch working directory because debate text is untrusted input.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
-   `python3 scripts/scan_secrets.py` runs the same check CI does.
+   `python3 scripts/scan_secrets.py` runs the same check the local gate (`scripts/gate_local.sh`) does.
 4. **Translation** - All documentation should be in English.
 
 ## Commands
