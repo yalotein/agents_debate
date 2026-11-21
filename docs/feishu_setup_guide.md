@@ -129,7 +129,7 @@ FEISHU_GROUP_CHAT_ID=oc_xxxxxxxxxxxxxxxxx
 
 ## Restart and duplicate-delivery behavior
 
-Webhook replay detection, long-poll processed-message IDs, and pending gateway controls are process-local and reset on restart; the default long-poll mode ignores messages older than the new process's startup timestamp. Do not treat restarts as exactly-once delivery or debate resume. See the detailed [Feishu delivery/restart limitations](../FEISHU_PERMISSIONS.md#delivery-deduplication-and-restart-behavior) before deploying multiple workers.
+Both transports act only on messages from the `FEISHU_GROUP_CHAT_ID` group created in the last five minutes; other chats, older messages and messages without a creation time are ignored, and with no group configured nothing is trusted. Webhook replay detection, long-poll processed-message IDs, and pending gateway controls are process-local and reset on restart; the default long-poll mode ignores messages older than the new process's startup timestamp. Do not treat restarts as exactly-once delivery or debate resume. See the detailed [Feishu delivery/restart limitations](../FEISHU_PERMISSIONS.md#delivery-deduplication-and-restart-behavior) before deploying multiple workers.
 
 ## Step 9 — Add the bots to your group
 

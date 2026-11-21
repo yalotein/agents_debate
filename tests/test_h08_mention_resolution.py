@@ -143,7 +143,8 @@ def test_longpoll_rich_text_post_preserves_content_and_custom_target(monkeypatch
             },
             "mentions": [{"id": "ou_researcher", "name": "研究员"}],
             "sender": {"sender_type": "user", "id": "ou_user"},
-            "chat_id": "oc_synthetic",
+            "chat_id": "oc_test",
+            "create_time": str(int(time.time() * 1000)),
         }
     )
 

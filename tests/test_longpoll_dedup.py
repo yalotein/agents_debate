@@ -7,6 +7,7 @@ evicted and processed again (duplicate interrupt).
 
 import logging
 import json
+import time
 
 from agents_debate.providers.feishu_longpoll_client import (
     DEFAULT_BOT_NAME_MAPPING,
@@ -97,6 +98,8 @@ def test_longpoll_ignores_bot_messages_to_prevent_feedback_loop(monkeypatch):
         "msg_type": "text",
         "body": {"content": json.dumps({"text": "human follow-up"})},
         "sender": {"sender_type": "user"},
+        "chat_id": "oc_test",
+        "create_time": str(int(time.time() * 1000)),
     }
 
     client._handle_message(bot_message)
@@ -125,7 +128,8 @@ def test_longpoll_routes_four_custom_bot_names_without_legacy_role_targets(monke
             "msg_type": "text",
             "body": {"content": json.dumps({"text": "@支持者 and @研究员 please respond"})},
             "sender": {"sender_type": "user", "id": "ou_user"},
-            "chat_id": "oc_synthetic",
+            "chat_id": "oc_test",
+            "create_time": str(int(time.time() * 1000)),
         }
     )
 
@@ -152,7 +156,8 @@ def test_longpoll_default_fourth_bot_alias_routes_to_bot_four(monkeypatch):
             "msg_type": "text",
             "body": {"content": json.dumps({"text": "@研究员 请核查这个观点"})},
             "sender": {"sender_type": "user", "id": "ou_user"},
-            "chat_id": "oc_synthetic",
+            "chat_id": "oc_test",
+            "create_time": str(int(time.time() * 1000)),
         }
     )
 
@@ -177,6 +182,8 @@ def test_longpoll_does_not_route_unknown_name_as_an_agent(monkeypatch):
             "msg_type": "text",
             "body": {"content": json.dumps({"text": "@不存在的人，请看一下"})},
             "sender": {"sender_type": "user", "id": "ou_user"},
+            "chat_id": "oc_test",
+            "create_time": str(int(time.time() * 1000)),
         }
     )
 

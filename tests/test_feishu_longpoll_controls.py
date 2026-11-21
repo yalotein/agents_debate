@@ -2,6 +2,7 @@
 
 import json
 import threading
+import time
 
 from agents_debate import commands
 from agents_debate.core.message_gateway import MessageGateway
@@ -17,7 +18,8 @@ def _message(message_id: str, text: str, mentions=None):
         "msg_type": "text",
         "body": {"content": json.dumps(payload)},
         "sender": {"sender_type": "user", "id": "user-open-id"},
-        "chat_id": "test-chat",
+        "chat_id": "oc_test",
+        "create_time": str(int(time.time() * 1000)),
     }
 
 
@@ -166,3 +168,22 @@ def test_longpoll_routes_actual_neutral_app_name_to_its_configured_slot(monkeypa
     assert interrupt["target_agent"] == "Bot_2"
     assert gateway.has_pending_messages("Bot_2")
     assert not gateway.has_pending_messages("Bot_3")
+
+
+def test_longpoll_ignores_other_chats_and_stale_messages_like_the_webhook(monkeypatch):
+    gateway = MessageGateway()
+    monkeypatch.setattr(longpoll, "get_message_gateway", lambda: gateway)
+    client = longpoll.FeishuLongPollClient("cli-test", "synthetic")
+
+    client._handle_message({**_message("other-chat", "steer"), "chat_id": "oc_other"})
+    client._handle_message({**_message("replayed", "steer"), "create_time": "1000"})
+    client._handle_message({**_message("no-time", "steer"), "create_time": None})
+    assert gateway.check_interrupt() is None
+
+    monkeypatch.delenv("FEISHU_GROUP_CHAT_ID")  # no configured group trusts no chat
+    client._handle_message(_message("unconfigured", "steer"))
+    assert gateway.check_interrupt() is None
+
+    monkeypatch.setenv("FEISHU_GROUP_CHAT_ID", "oc_test")
+    client._handle_message(_message("fresh", "steer"))
+    assert gateway.check_interrupt()["message"] == "steer"

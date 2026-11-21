@@ -10,7 +10,6 @@ import hashlib
 import json
 import os
 import threading
-import time
 from collections import OrderedDict
 from datetime import datetime, timezone
 from hmac import compare_digest
@@ -30,7 +29,10 @@ except ImportError:
 
 from agents_debate.core.config import MAX_INTERRUPT_CHARS
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway, live_gateways
-from agents_debate.providers.feishu_provider import MAX_EVENT_AGE_SECONDS, MultiFeishuBotManager
+from agents_debate.providers.feishu_provider import (
+    MultiFeishuBotManager,
+    is_debate_group_message,
+)
 
 
 class FeishuWebhookEvent(BaseModel):
@@ -151,18 +153,6 @@ def token_matches(provided: str, expected: str) -> bool:
     provided_bytes = provided.encode("utf-8", errors="surrogatepass")
     expected_bytes = expected.encode("utf-8", errors="surrogatepass")
     return compare_digest(provided_bytes, expected_bytes)
-
-
-def _is_stale_message(create_time: Any) -> bool:
-    """True for a message created more than MAX_EVENT_AGE_SECONDS ago.
-
-    Feishu sends ``create_time`` in milliseconds; a replayed event keeps it.
-    A missing or unparseable time counts as stale (fail closed).
-    """
-    try:
-        return time.time() - int(create_time) / 1000 > MAX_EVENT_AGE_SECONDS
-    except (TypeError, ValueError):
-        return True
 
 
 def _is_wildcard_host(host: str) -> bool:
@@ -383,12 +373,10 @@ def create_app(
             try:
                 message_data = bot.receive_message(event.model_dump())
 
-                group_chat_id = cast(str, app.state.group_chat_id)
-                if message_data and (
-                    # No configured group means no chat is trusted (fail closed).
-                    not group_chat_id
-                    or message_data.get("chat_id") != group_chat_id
-                    or _is_stale_message(message_data.get("create_time"))
+                if message_data and not is_debate_group_message(
+                    message_data.get("chat_id"),
+                    message_data.get("create_time"),
+                    cast(str, app.state.group_chat_id),
                 ):
                     return {"code": 0, "msg": "success"}
 

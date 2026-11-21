@@ -4,6 +4,7 @@ Implements long polling to receive Feishu events without needing a public webhoo
 """
 
 import json
+import os
 import logging
 import threading
 import time
@@ -17,6 +18,7 @@ except ImportError:
     REQUESTS_AVAILABLE = False
 
 from agents_debate.core.message_gateway import get_message_gateway
+from agents_debate.providers.feishu_provider import is_debate_group_message
 from agents_debate.providers.feishu_message_content import parse_post_content
 
 logger = logging.getLogger(__name__)
@@ -269,6 +271,15 @@ class FeishuLongPollClient:
             # Raw message dumps live at DEBUG (DEBATE_DEBUG=1): they carry
             # user content and full payloads.
             logger.debug("Received Feishu message")
+
+            # Same door as the webhook: configured group only, no stale replays.
+            if not is_debate_group_message(
+                message.get("chat_id"),
+                message.get("create_time"),
+                (os.getenv("FEISHU_GROUP_CHAT_ID") or "").strip(),
+            ):
+                logger.info("Ignoring message outside the debate group or too old")
+                return
 
             # Check if this is a reply message
             parent_id = message.get("parent_id")

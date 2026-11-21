@@ -19,6 +19,27 @@ from agents_debate.providers.feishu_message_content import parse_post_content
 MAX_EVENT_AGE_SECONDS = 300
 
 
+def is_stale_message(create_time: Any) -> bool:
+    """True for a message created more than MAX_EVENT_AGE_SECONDS ago.
+
+    Feishu sends ``create_time`` in milliseconds; a replayed event keeps it.
+    A missing or unparseable time counts as stale (fail closed).
+    """
+    try:
+        return time.time() - int(create_time) / 1000 > MAX_EVENT_AGE_SECONDS
+    except (TypeError, ValueError):
+        return True
+
+
+def is_debate_group_message(chat_id: Any, create_time: Any, group_chat_id: str) -> bool:
+    """Only a fresh message from the configured group may steer the debate.
+
+    No configured group means no chat is trusted (fail closed). Shared by the
+    webhook and the long-poll transport (review RC-21, row 1.9).
+    """
+    return bool(group_chat_id) and chat_id == group_chat_id and not is_stale_message(create_time)
+
+
 def _response_json_object(response: Any) -> Dict[str, Any]:
     """Decode a Feishu response and reject non-object JSON payloads."""
     data = response.json()
