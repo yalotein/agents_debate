@@ -4,8 +4,9 @@ Provides interface for human intervention and external commands.
 """
 
 import threading
+from collections import deque
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from agents_debate.core.config import MAX_INTERRUPT_CHARS, MAX_INTERVENTIONS_PER_DEBATE
 
@@ -22,10 +23,9 @@ class MessageGateway:
     def __init__(self):
         """Initialize message gateway"""
         self.stop_requested: bool = False
-        self.interrupt_requested = False
-        self.interrupt_message = None
-        self.interrupt_source = None
-        self.interrupt_target = None  # Track target agent for @mention interrupt
+        # Human interrupts wait in arrival order; a second one no longer
+        # overwrites the first. The intervention cap keeps it below maxlen.
+        self._interrupts: deque = deque(maxlen=MAX_INTERVENTIONS_PER_DEBATE)
         self.current_speaker = None  # Track current speaker for @trigger
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
         self.interventions_accepted = 0  # capped so the graph step budget holds
@@ -60,14 +60,8 @@ class MessageGateway:
             # control/message events masquerade as work for that stopped run.
             if self.stop_requested or not self._take_intervention_slot():
                 return False
-            self.interrupt_requested = True
-            self.interrupt_message = message
-            self.interrupt_source = source
-            self.interrupt_target = target_agent  # Store target agent
             print("[MessageGateway] Interrupt requested")
-            self._trigger_callbacks(
-                "interrupt", {"message": message, "source": source, "target_agent": target_agent}
-            )
+            self._enqueue_interrupt(message, source, target_agent)
             return True
 
     def request_human_intervention(
@@ -109,14 +103,19 @@ class MessageGateway:
                     }
                 )
 
-            self.interrupt_requested = True
-            self.interrupt_message = message
-            self.interrupt_source = source
-            self.interrupt_target = target_agent
-            self._trigger_callbacks(
-                "interrupt", {"message": message, "source": source, "target_agent": target_agent}
-            )
+            self._enqueue_interrupt(message, source, target_agent)
             return True
+
+    @property
+    def interrupt_requested(self) -> bool:
+        """True while at least one human interrupt waits to be delivered."""
+        return bool(self._interrupts)
+
+    def _enqueue_interrupt(self, message: str, source: str, target_agent: Optional[str]) -> None:
+        """Queue one interrupt and notify listeners (caller holds lock)."""
+        item = {"message": message, "source": source, "target_agent": target_agent}
+        self._interrupts.append(item)
+        self._trigger_callbacks("interrupt", dict(item))
 
     def _take_intervention_slot(self) -> bool:
         """Count one accepted intervention; False once the cap is used up (caller holds lock)."""
@@ -278,13 +277,7 @@ class MessageGateway:
             if self.stop_requested or (message and not self._take_intervention_slot()):
                 return False
             if message:
-                self.interrupt_requested = True
-                self.interrupt_message = message
-                self.interrupt_source = source
-                self.interrupt_target = None
-                self._trigger_callbacks(
-                    "interrupt", {"message": message, "source": source, "target_agent": None}
-                )
+                self._enqueue_interrupt(message, source, None)
             self.pause_event.set()
             return True
 
@@ -302,51 +295,40 @@ class MessageGateway:
             return True
 
     def check_interrupt(self) -> Optional[Dict[str, Any]]:
-        """Check for interrupt WITHOUT clearing flag (for ghost mode)
+        """Peek at the oldest queued interrupt WITHOUT removing it (for ghost mode)
 
         Returns:
             Dict with interrupt info if interrupt was requested, None otherwise
         """
         with self._lock:
-            if self.interrupt_requested:
-                return {
-                    "requested": True,
-                    "message": self.interrupt_message,
-                    "source": self.interrupt_source,
-                    "target_agent": self.interrupt_target,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                }
-            return None
+            if not self._interrupts:
+                return None
+            return {
+                "requested": True,
+                **self._interrupts[0],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
 
     def clear_interrupt(self) -> None:
-        """Clear interrupt flag without returning data"""
+        """Drop the oldest queued interrupt without returning data"""
         with self._lock:
-            self.interrupt_requested = False
-            self.interrupt_message = None
-            self.interrupt_source = None
-            self.interrupt_target = None
+            if self._interrupts:
+                self._interrupts.popleft()
 
     def check_and_clear_interrupt(self) -> Optional[Dict[str, Any]]:
-        """Check for interrupt and clear flag (called by coordinator)
+        """Take the oldest queued interrupt (called by coordinator)
 
         Returns:
             Dict with interrupt info if interrupt was requested, None otherwise
         """
         with self._lock:
-            if self.interrupt_requested:
-                result = {
-                    "requested": True,
-                    "message": self.interrupt_message,
-                    "source": self.interrupt_source,
-                    "target_agent": self.interrupt_target,  # Include target agent
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                }
-                self.interrupt_requested = False
-                self.interrupt_message = None
-                self.interrupt_source = None
-                self.interrupt_target = None
-                return result
-            return None
+            if not self._interrupts:
+                return None
+            return {
+                "requested": True,
+                **self._interrupts.popleft(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
 
     def wait_if_paused(self, poll_seconds: float = 0.5) -> bool:
         """Block while paused, until resumed or stopped.
@@ -407,10 +389,7 @@ class MessageGateway:
     def reset(self):
         """Reset all flags (used when starting new debate)"""
         with self._lock:
-            self.interrupt_requested = False
-            self.interrupt_message = None
-            self.interrupt_source = None
-            self.interrupt_target = None  # Reset target agent
+            self._interrupts.clear()
             self.stop_requested = False
             self.current_speaker = None
             self.pending_messages.clear()
@@ -435,8 +414,12 @@ class MessageGateway:
             }
 
 
-# Global message gateway instance
+# Global message gateway instance: the gateway of the debate that started
+# last in this process, so CLI and Feishu commands reach the live debate.
 _message_gateway: Optional[MessageGateway] = None
+# Gateways of debates running now (run_debate registers and unregisters them).
+_live_gateways: List[MessageGateway] = []
+_registry_lock = threading.Lock()
 
 
 def get_message_gateway() -> MessageGateway:
@@ -456,4 +439,31 @@ def reset_message_gateway():
     global _message_gateway
     if _message_gateway:
         _message_gateway.reset()
-    _message_gateway = None
+    with _registry_lock:
+        _message_gateway = None
+        _live_gateways.clear()
+
+
+def begin_debate(gateway: MessageGateway) -> None:
+    """Mark *gateway* live and make it the process's current gateway."""
+    global _message_gateway
+    with _registry_lock:
+        _live_gateways.append(gateway)
+        _message_gateway = gateway
+
+
+def end_debate(gateway: MessageGateway) -> None:
+    """Reset *gateway* and drop it from the live set, so no stop or message sticks."""
+    global _message_gateway
+    gateway.reset()
+    with _registry_lock:
+        if gateway in _live_gateways:
+            _live_gateways.remove(gateway)
+        if _message_gateway is gateway:
+            _message_gateway = _live_gateways[-1] if _live_gateways else None
+
+
+def live_gateways() -> List[MessageGateway]:
+    """Gateways of the debates running in this process right now."""
+    with _registry_lock:
+        return list(_live_gateways)

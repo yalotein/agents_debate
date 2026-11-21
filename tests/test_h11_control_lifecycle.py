@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("fastapi", reason="H11 control lifecycle requires FastAPI")
 from fastapi.testclient import TestClient
 
-from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.message_gateway import MessageGateway, begin_debate
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.server import webhook_server
 
@@ -13,7 +13,7 @@ from agents_debate.server import webhook_server
 @pytest.fixture
 def stopped_control_client(monkeypatch):
     gateway = MessageGateway()
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)  # control routes act only on a live debate
     manager = MultiFeishuBotManager([{"app_id": "test", "app_secret": "secret"}])
     app = webhook_server.create_app(
         bot_manager=manager,

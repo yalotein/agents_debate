@@ -17,7 +17,7 @@ from collections import Counter
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
+from agents_debate.core.message_gateway import MessageGateway, reset_message_gateway
 from agents_debate.core.state import DebateStage
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
@@ -230,8 +230,7 @@ class TestRecursionLimit:
 
     def test_ten_interruptions_still_reach_the_judge(self):
         """RC-02: the fourth interruption used to exhaust the step budget."""
-        reset_message_gateway()
-        gateway = get_message_gateway()
+        gateway = MessageGateway()
         sent = []
         original = gateway.set_current_speaker
 
@@ -247,13 +246,14 @@ class TestRecursionLimit:
             agents=[AgentConfig(name=n, role="participant") for n in names],
             termination=TerminationConfig(max_rounds=5, enable_early_termination=False),
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True, post_speech_delay=0)
+        orchestrator = DebateOrchestrator(
+            use_provider_agent=True, post_speech_delay=0, message_gateway=gateway
+        )
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
                 config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}
             )
             result = orchestrator.run_debate()
-        reset_message_gateway()
 
         assert sent == [True] * 10
         assert result["success"], result.get("error")

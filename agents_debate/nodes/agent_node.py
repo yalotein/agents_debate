@@ -461,6 +461,7 @@ Keep your response focused and relevant."""
 
             # Check for interrupt AFTER generating (ghost mode check)
             post_interrupt = None
+            late_human_messages = []  # an untargeted late interrupt follows the speech
             if message_gateway:
                 post_interrupt = message_gateway.check_interrupt()
                 if post_interrupt and post_interrupt.get("requested"):
@@ -478,6 +479,7 @@ Keep your response focused and relevant."""
                         ),
                         state=state,
                     )
+                    late_human_messages.append(interrupt_message)
 
                     # If interrupt targets a different agent, enter GHOST MODE
                     if target_agent and target_agent != agent_name:
@@ -553,7 +555,10 @@ Keep your response focused and relevant."""
 
             # Return Command jumping back to moderator
             return Command(
-                update={"messages": append_messages(state, message), "agents": updated_agents},
+                update={
+                    "messages": append_messages(state, message, *late_human_messages),
+                    "agents": updated_agents,
+                },
                 goto="moderator",
             )
 

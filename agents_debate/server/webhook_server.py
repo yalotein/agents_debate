@@ -27,7 +27,7 @@ try:
 except ImportError:
     FASTAPI_AVAILABLE = False
 
-from agents_debate.core.message_gateway import get_message_gateway
+from agents_debate.core.message_gateway import MessageGateway, get_message_gateway, live_gateways
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 
 
@@ -461,10 +461,20 @@ def create_app(
 
         return {"code": 0, "msg": "success"}
 
+    def live_gateway() -> MessageGateway:
+        """Gateway of the one debate running in this process, else 409."""
+        gateways = live_gateways()
+        if not gateways:
+            raise HTTPException(status_code=409, detail="no_active_debate")
+        if len(gateways) > 1:
+            # Which debate a bare control call means is ambiguous; act on none.
+            raise HTTPException(status_code=409, detail="multiple_active_debates")
+        return gateways[0]
+
     @app.post("/api/control/pause", dependencies=[Depends(require_control_token)])
     async def control_pause():
         """Pause the debate (same co-hosted-gateway scope as /api/control/stop)."""
-        gateway = get_message_gateway()
+        gateway = live_gateway()
         if not gateway.request_pause():
             raise HTTPException(status_code=409, detail="Debate has already been stopped")
         return {"status": "pause_requested"}
@@ -485,7 +495,7 @@ def create_app(
             data = {}
         message = str(data.get("message") or "")[:2000]
 
-        gateway = get_message_gateway()
+        gateway = live_gateway()
         if not gateway.resume_with_message(message, source="control_resume"):
             raise HTTPException(status_code=409, detail="Debate has already been stopped")
 
@@ -496,12 +506,12 @@ def create_app(
         """Stop the debate.
 
         Scope (review 2026-10-04 M-31): every control route acts on the
-        message gateway co-hosted in this process — the one the GUI/CLI
-        run registered. They cannot reach a gateway in another process or
-        on another machine; this server hosts no cross-process control
-        plane.
+        debate that ``run_debate`` is running in this process and answers
+        409 when none (or more than one) is live. They cannot reach a debate
+        in another process or on another machine; this server hosts no
+        cross-process control plane.
         """
-        gateway = get_message_gateway()
+        gateway = live_gateway()
         gateway.request_stop()
         return {"status": "stop_requested"}
 

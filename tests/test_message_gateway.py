@@ -171,13 +171,26 @@ class TestInterrupt:
         assert gateway.request_interrupt(secret_marker) is True
         assert secret_marker not in capsys.readouterr().out
 
+    def test_second_interrupt_queues_instead_of_overwriting(self, gateway):
+        assert gateway.request_interrupt("first", source="human") is True
+        assert gateway.request_human_intervention("second", target_agent="Alice") is True
+        assert gateway.resume_with_message("third", source="cli_resume") is True
+
+        assert gateway.check_interrupt()["message"] == "first"  # peek keeps the head
+        taken = [gateway.check_and_clear_interrupt() for _ in range(3)]
+
+        assert [item["message"] for item in taken] == ["first", "second", "third"]
+        assert taken[1]["target_agent"] == "Alice"
+        assert gateway.interrupt_requested is False
+
     def test_interventions_past_the_cap_are_refused(self, gateway):
         from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE
 
         for index in range(MAX_INTERVENTIONS_PER_DEBATE):
             submit = gateway.request_interrupt if index % 2 else gateway.request_human_intervention
             assert submit(f"note {index}") is True
-        gateway.check_and_clear_interrupt()
+        while gateway.check_and_clear_interrupt():  # all 50 stay queued; drain them
+            pass
         assert gateway.request_interrupt("one too many") is False
         assert gateway.request_human_intervention("one too many") is False
         assert gateway.resume_with_message("one too many") is False
@@ -228,3 +241,34 @@ def test_singleton_resets_between_debates():
     second = get_message_gateway()
     assert second is not first
     assert second.wait_if_paused(poll_seconds=POLL) is False
+
+
+def test_run_debate_gives_each_debate_its_own_gateway_and_resets_it_at_the_end():
+    """RC-20: one process-wide gateway let a stop from one run abort the next."""
+    from types import SimpleNamespace
+
+    from agents_debate.core.config import DebateConfig
+    from agents_debate.core.message_gateway import live_gateways
+    from agents_debate.orchestrator import DebateOrchestrator
+
+    get_message_gateway().request_stop()  # stale stop left by an earlier run
+    orchestrator = DebateOrchestrator()
+    assert orchestrator.message_gateway is not get_message_gateway()
+    orchestrator.config = DebateConfig(topic="gateway lifecycle")
+    seen = {}
+
+    def invoke(state, config):
+        seen["live"] = live_gateways()
+        seen["current"] = get_message_gateway()
+        get_message_gateway().request_stop()  # e.g. a CLI /stop mid-run
+        get_message_gateway().request_interrupt("late human note")
+        return {**state, "messages": []}
+
+    orchestrator.graph = SimpleNamespace(invoke=invoke)
+    orchestrator.run_debate()
+
+    gateway = orchestrator.message_gateway
+    assert seen == {"live": [gateway], "current": gateway}
+    assert live_gateways() == []
+    assert gateway.check_stop() is False and gateway.check_interrupt() is None
+    assert get_message_gateway() is not gateway

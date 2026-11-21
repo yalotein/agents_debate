@@ -149,10 +149,17 @@ open).
 | `POST /api/control/stop` | stop the debate |
 | `GET /api/status` | current gateway status |
 
-These routes act on the message gateway **co-hosted in the same process**
-— the one the GUI or CLI run registered. They cannot drive a gateway in
-another process or on another machine; there is no cross-process control
-plane (review 2026-10-04 M-31).
+These routes act on the debate that `run_debate()` is running **in the same
+process**. Each orchestrator owns its own message gateway (pass one with
+`message_gateway=` to share it); `run_debate()` registers it while the debate
+runs and resets it when the run ends, so no stop or message carries over to the
+next debate. With no debate running, pause, resume and stop answer
+`409 {"detail": "no_active_debate"}`; with two running they answer
+`409 {"detail": "multiple_active_debates"}` and touch neither. The GUI drives
+its graph directly and is not reachable here. Human messages queue in arrival
+order (at most 50 per debate); a second one no longer replaces the first.
+These routes cannot drive a debate in another process or on another machine;
+there is no cross-process control plane (review 2026-10-04 M-31).
 
 ## Feishu integration API
 

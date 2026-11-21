@@ -79,7 +79,7 @@ class TestGhostModeAbort:
         )
         agent.provider = FailingProvider()
         gateway = get_message_gateway()
-        gateway.interrupt_requested = True
+        gateway.request_interrupt("human note")
 
         with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
             agent.generate_response(_state())
@@ -116,7 +116,7 @@ class TestGhostModeAbort:
             provider=FailingProvider(),
         )
         gateway = get_message_gateway()
-        gateway.interrupt_requested = True
+        gateway.request_interrupt("human note")
 
         with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
             agent.generate_response(_state())
@@ -166,3 +166,28 @@ class TestGhostModeAbort:
         # Ghost mode: the aborted speech leaves nothing behind — no failure
         # utterance, no state change (a non-ghost path would carry messages).
         assert not result.update
+
+    def test_untargeted_late_interrupt_is_kept_after_the_speech(self):
+        """RC-20 (DTR-05): an interrupt that lands while the speech is finishing
+        was cleared from the gateway but never written to the transcript."""
+        from agents_debate.core.message_gateway import MessageGateway
+        from agents_debate.nodes.agent_node import create_agent_node
+
+        gateway = MessageGateway()
+
+        class LateInterruptAgent:
+            name = "Bot_1"
+            stance = "support"
+            role = "Proponent"
+
+            def generate_response(self, state, memory_context=None, extra_context=None):
+                gateway.request_interrupt("please cover costs", source="human")
+                return "my speech", []
+
+        node = create_agent_node(LateInterruptAgent(), memory_client=None, message_gateway=gateway)
+        result = node(_state())
+
+        contents = [(m["agent_name"], m["content"]) for m in result.update["messages"]]
+        assert contents[-2] == ("Bot_1", "my speech")
+        assert contents[-1][0] == "Human" and "please cover costs" in contents[-1][1]
+        assert gateway.check_interrupt() is None

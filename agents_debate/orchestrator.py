@@ -24,7 +24,7 @@ from agents_debate.core.config import (
     DebateConfig,
     TerminationConfig,
 )
-from agents_debate.core.message_gateway import MessageGateway, get_message_gateway
+from agents_debate.core.message_gateway import MessageGateway, begin_debate, end_debate
 from agents_debate.core.state import (
     DebateState,
     create_initial_state,
@@ -204,7 +204,8 @@ class DebateOrchestrator:
         self.memory_client: Optional[MemoryClient] = None
         self.use_provider_agent = use_provider_agent
         self.provider_type = provider_type
-        self.message_gateway = message_gateway or get_message_gateway()
+        # One gateway per debate; run_debate makes it the process's current one.
+        self.message_gateway = message_gateway or MessageGateway()
         self.feishu_chat_id = feishu_chat_id
         self.feishu_bot_manager = feishu_bot_manager
         self.bot_name_mapping = bot_name_mapping or {}
@@ -593,24 +594,26 @@ class DebateOrchestrator:
         print()
         print_stage_header("init", "Starting debate")
 
-        # Start memory investigation
-        if self.memory_client and self.memory_client.enabled:
-            investigation_id = self.memory_client.start_investigation(self.config.topic)
-            if investigation_id:
-                print_info(f"Created memory investigation: {investigation_id}")
-
-        # Check for initial interrupt
+        # A stop before start must not open a memory investigation first.
         if self.message_gateway.check_stop():
             print_info("Debate stop requested before start")
+            end_debate(self.message_gateway)
             return {
                 "success": False,
                 "status": "stopped",
                 "error": "Stop requested via message gateway",
             }
 
+        # Start memory investigation
+        if self.memory_client and self.memory_client.enabled:
+            investigation_id = self.memory_client.start_investigation(self.config.topic)
+            if investigation_id:
+                print_info(f"Created memory investigation: {investigation_id}")
+
         # Run workflow
         if not _try_acquire_debate_slot():
             self.stop_all_providers()
+            end_debate(self.message_gateway)
             return {
                 "success": False,
                 "status": "refused",
@@ -622,6 +625,7 @@ class DebateOrchestrator:
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
             self._debate_active = True
+            begin_debate(self.message_gateway)
             final_state = self.graph.invoke(initial_state, config=self.thread_config())
             self._debate_active = False
 
@@ -698,6 +702,7 @@ class DebateOrchestrator:
             # and scratch dirs; nothing else owns them.
             self.stop_all_providers()
             _release_debate_slot()
+            end_debate(self.message_gateway)
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""

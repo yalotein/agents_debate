@@ -176,7 +176,6 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
     secret = "PRIVATE_PROVIDER_EXCEPTION_CANARY"
     orchestrator = DebateOrchestrator()
     orchestrator.config = DebateConfig(topic="return-shape test")
-    orchestrator.message_gateway = SimpleNamespace(check_stop=lambda: False)
 
     def fail_invoke(*_args, **_kwargs):
         raise RuntimeError(secret)

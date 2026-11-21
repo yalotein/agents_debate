@@ -1868,11 +1868,9 @@ def render_speaker_indicator(t):
         status = {}
 
     interrupt_info = None
-    if status.get("interrupt_requested"):
-        interrupt_info = {
-            "target": gw.interrupt_target,
-            "message": gw.interrupt_message,
-        }
+    head = gw.check_interrupt() if status.get("interrupt_requested") else None
+    if head:
+        interrupt_info = {"target": head.get("target_agent"), "message": head.get("message")}
 
     # Find who has queued @mention messages (they'll speak next with priority)
     queued_speaker = None

@@ -158,7 +158,6 @@ class TestAbortPathExport:
 
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
         reset_message_gateway()
-        gateway = get_message_gateway()
 
         class StopOnSecondAgent:
             def __init__(self, name):
@@ -169,7 +168,9 @@ class TestAbortPathExport:
 
             def generate_response(self, state, memory_context=None):
                 if self.name == "B":
-                    gateway.request_stop()
+                    # A CLI or Feishu /stop reaches the running debate through
+                    # the process's current gateway, which run_debate registers.
+                    get_message_gateway().request_stop()
                 return f"speech from {self.name}", []
 
         config = DebateConfig(

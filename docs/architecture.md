@@ -71,7 +71,7 @@ The single entry point. Responsibilities:
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 
-The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu and the graph. Any message typed mid-debate becomes either:
+The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu and the graph. Each debate gets its own; `run_debate()` makes it the process's current gateway (so CLI and Feishu commands reach it) while the debate runs and resets it at the end. Interrupts queue in arrival order (at most 50 per debate). Any message typed mid-debate becomes either:
 
 - an **interrupt** — the current agent's in-flight response is discarded and the moderator reroutes, or
 - an **@mention** — the mentioned agent is moved to the front of the speaking order.

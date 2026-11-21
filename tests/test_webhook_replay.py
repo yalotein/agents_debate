@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("fastapi", reason="webhook server needs fastapi")
 from fastapi.testclient import TestClient
 
-from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.message_gateway import MessageGateway, begin_debate
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.server import webhook_server
 
@@ -136,6 +136,7 @@ def test_concurrent_control_requests_finish_and_stop_remains_effective(monkeypat
     token = "control-replay-test-token"
     client, _ = make_client(monkeypatch, control_token=token)
     gateway = webhook_server.get_message_gateway()
+    begin_debate(gateway)  # control routes act only on a live debate
     paths = ["/api/control/pause", "/api/control/resume", "/api/control/stop"] * 8
 
     def post(path):

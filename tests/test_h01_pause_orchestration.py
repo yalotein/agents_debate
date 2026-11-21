@@ -9,14 +9,13 @@ import io
 import threading
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
+from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.orchestrator import DebateOrchestrator
 
 
 def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     first_entered = threading.Event()
     release_first = threading.Event()
     second_checkpoint = threading.Event()
@@ -59,7 +58,7 @@ def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch
         agents=[AgentConfig(name=name, role="participant") for name in ("A", "B")],
         termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=True)
+    orchestrator = DebateOrchestrator(use_provider_agent=True, message_gateway=gateway)
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(
             config,
@@ -100,4 +99,3 @@ def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch
             if worker.is_alive():
                 gateway.request_stop()
                 worker.join(timeout=2)
-            reset_message_gateway()
