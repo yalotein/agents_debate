@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from agents_debate.providers.base import AgentProvider
+
 
 @pytest.fixture(scope="module")
 def quick_start():
@@ -291,7 +293,7 @@ class TestResearchReportsPrintGatedToLegacyPath:
     announcing "agents will research before speaking" there was a lie.
     """
 
-    class AvailableProvider:
+    class AvailableProvider(AgentProvider):
         def get_name(self):
             return "fake"
 

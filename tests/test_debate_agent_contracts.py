@@ -91,7 +91,7 @@ def test_research_prompt_wraps_hostile_topic_as_data():
 
     prompt = llm.calls[0]["prompt"]
     assert hostile in prompt
-    assert prompt.count("<<<BEGIN EXTERNAL_INPUT_") == 4  # name, role, stance, topic
+    assert prompt.count("<<<BEGIN EXTERNAL_INPUT_") == 5  # name, role, stance, topic, brief
 
 
 def test_debate_agent_name_and_role_are_bounded_in_research_and_opening_prompts():

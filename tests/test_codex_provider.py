@@ -8,8 +8,7 @@ from agents_debate.providers.codex_provider import CodexProvider
 def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path):
     cli = tmp_path / "codex-fake"
     cli.write_text(
-        textwrap.dedent(
-            """\
+        textwrap.dedent("""\
             #!/usr/bin/env python3
             import json, pathlib, sys
             args = sys.argv[1:]
@@ -19,8 +18,7 @@ def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path):
             output.write_text(prompt, encoding='utf-8')
             print(json.dumps({'type': 'thread.started', 'thread_id': 'thread-test'}))
             print(json.dumps({'type': 'turn.completed'}))
-            """
-        ),
+            """),
         encoding="utf-8",
     )
     cli.chmod(0o755)
@@ -53,16 +51,14 @@ def test_codex_cli_uses_only_local_runtime_auth_environment(monkeypatch):
 def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(tmp_path):
     cli = tmp_path / "codex-fake"
     cli.write_text(
-        textwrap.dedent(
-            """\
+        textwrap.dedent("""\
             #!/usr/bin/env python3
             import json, pathlib, sys
             args = sys.argv[1:]
             output = pathlib.Path(args[args.index('--output-last-message') + 1])
             output.write_text(str('--search' in args) + '|' + str('web_search="disabled"' in args), encoding='utf-8')
             print(json.dumps({'type': 'turn.completed'}))
-            """
-        ),
+            """),
         encoding="utf-8",
     )
     cli.chmod(0o755)
@@ -81,7 +77,9 @@ def test_feishu_provider_agent_selects_codex_with_live_search_by_default():
     from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
 
     agent = FeishuProviderAgent(
-        name="CodexDebater", feishu_provider=object(), chat_id="test-chat",
+        name="CodexDebater",
+        feishu_provider=object(),
+        chat_id="test-chat",
         provider_type="codex",
     )
 
@@ -95,8 +93,11 @@ def test_feishu_codex_search_can_be_disabled():
     from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
 
     agent = FeishuProviderAgent(
-        name="CodexDebater", feishu_provider=object(), chat_id="test-chat",
-        provider_type="codex", provider_config={"web_search": False},
+        name="CodexDebater",
+        feishu_provider=object(),
+        chat_id="test-chat",
+        provider_type="codex",
+        provider_config={"web_search": False},
     )
 
     instruction = agent._build_instruction(

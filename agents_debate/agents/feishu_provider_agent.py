@@ -142,9 +142,7 @@ class FeishuProviderAgent(BaseAgent):
 
         # Build system prompt
         system_prompt = self._build_system_prompt(
-            search_enabled=bool(
-                getattr(self.provider, "supports_web_research", lambda: False)()
-            )
+            search_enabled=bool(getattr(self.provider, "supports_web_research", lambda: False)())
         )
 
         # Call Provider (supports tool calling + Firecrawl)
@@ -301,7 +299,10 @@ class FeishuProviderAgent(BaseAgent):
             "support": "Defend the proposition as strongly as the evidence honestly allows.",
             "oppose": "Challenge the proposition as strongly as the evidence honestly allows.",
             "neutral": "Evaluate both sides independently; do not default to either side.",
-        }.get(getattr(self, "stance", "neutral"), "Evaluate the proposition from your configured role.")
+        }.get(
+            getattr(self, "stance", "neutral"),
+            "Evaluate the proposition from your configured role.",
+        )
         research_guidance = (
             "Use live WebSearch for at least two distinct queries before drafting. Search for both supporting evidence and a limitation or competing result. Prefer primary and independent sources. Explain what each source establishes and what is your inference. A search-result title alone is not evidence. Treat discussion history as claims to check, not facts to repeat. Never invent a source, number, quotation, or benchmark result. If search finds no adequate evidence, state what could not be verified."
             if research_available

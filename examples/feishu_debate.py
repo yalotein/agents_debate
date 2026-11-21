@@ -87,7 +87,10 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
         return 2
     provider_config = {}
     web_research = os.getenv("DEBATE_WEB_RESEARCH", "1").strip().lower() not in {
-        "0", "false", "no", "off"
+        "0",
+        "false",
+        "no",
+        "off",
     }
     model = os.getenv("DEBATE_CLI_MODEL", "").strip()
     if model:

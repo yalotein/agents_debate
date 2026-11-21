@@ -74,7 +74,7 @@ def test_resume_command_without_message_only_releases_pause(monkeypatch):
 def test_main_interactive_cli_controls_the_running_orchestrator(monkeypatch):
     gateway = MessageGateway()
     monkeypatch.setattr(commands, "get_message_gateway", lambda: gateway)
-    config_inputs = iter(["A local test topic", "Alice,support,Expert,ai", "", "1"])
+    config_inputs = iter(["A local test topic", "", "Alice,support,Expert,ai", "", "1"])
     monkeypatch.setattr(
         cli,
         "console",
@@ -82,11 +82,11 @@ def test_main_interactive_cli_controls_the_running_orchestrator(monkeypatch):
     )
     command_inputs = iter(["/resume add a concern", "/stop", "exit"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(command_inputs))
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
     monkeypatch.setattr(cli.sys, "stdin", SimpleNamespace(isatty=lambda: True))
 
     class RunningOrchestrator:
-        def __init__(self):
+        def __init__(self, **_kwargs):
             self.config = None
 
         def setup(self, config):

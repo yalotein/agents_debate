@@ -818,7 +818,8 @@ def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, m
 
     class OfflineLLM:
         def generate(self, prompt, system_prompt=None, temperature=0.7):
-            if "Please conduct a quick research analysis." in prompt:
+            # Key on the research system prompt, a stable marker, not on prompt prose.
+            if (system_prompt or "").startswith("You are a research analyst"):
                 raise ConnectionError("simulated offline research failure")
             if "objective and comprehensive conclusion" in prompt:
                 return (

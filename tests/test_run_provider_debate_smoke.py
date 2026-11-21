@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.providers.base import AgentResult
+from agents_debate.providers.base import AgentProvider, AgentResult
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,7 +67,7 @@ def test_auxiliary_provider_selection_without_keys_uses_heuristics(monkeypatch):
 
 
 def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch):
-    class FakeProvider:
+    class FakeProvider(AgentProvider):
         def get_name(self):
             return "local-fixture"
 
@@ -120,7 +120,7 @@ def test_run_provider_debate_warns_once_and_completes_without_memory_package(
     """A configured but unavailable optional memory package must not block CLI use."""
     import builtins
 
-    class FakeProvider:
+    class FakeProvider(AgentProvider):
         def get_name(self):
             return "local-fixture"
 

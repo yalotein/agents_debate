@@ -5,7 +5,7 @@ Define a unified interface for provider integrations.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from agents_debate.utils.display import print_warning
 
@@ -56,6 +56,12 @@ class AgentProvider(ABC):
     @abstractmethod
     def is_available(self) -> bool:
         """Check if Provider is available"""
+
+    def readiness(self) -> Tuple[bool, str]:
+        """Return (ready, reason). CLI providers override this with a real probe."""
+        if self.is_available():
+            return True, "ready"
+        return False, f"{self.get_name()} is not available"
 
     def stop(self) -> None:
         """Interrupt an in-flight call_agent (no-op by default).

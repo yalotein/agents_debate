@@ -211,9 +211,7 @@ class ModeratorNode:
                     displayed_brief[:2_000]
                     + "\n… (opening notice shortened; the full brief is still provided to agents)"
                 )
-            announcement_lines.extend(
-                ["🎯 Human decision brief:", displayed_brief]
-            )
+            announcement_lines.extend(["🎯 Human decision brief:", displayed_brief])
 
         # Add participants list
         participants = []

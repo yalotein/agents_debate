@@ -95,9 +95,7 @@ def main(argv=None):
         provider_config = {
             "allowed_tools": ["WebSearch"],
             "disallowed_tools": [
-                tool
-                for tool in ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS
-                if tool != "WebSearch"
+                tool for tool in ClaudeCodeProvider.DEFAULT_DISALLOWED_TOOLS if tool != "WebSearch"
             ],
         }
 

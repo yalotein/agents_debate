@@ -63,7 +63,7 @@ def test_configure_text_limits_match_model_validation(tmp_path, monkeypatch):
     expected_limits = {
         "topic_input": 2_000,
         "agent_name_0": 80,
-        "agent_role_0": 500,
+        "agent_role_0": 3000,
         "flow_llm_model_input": 200,
         "flow_llm_key_input": 4_096,
     }

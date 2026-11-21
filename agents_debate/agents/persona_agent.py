@@ -114,9 +114,7 @@ class PersonaAgent(BaseAgent):
             round=current_round,
             speak_count=speak_count,
             description=(
-                decision_brief_block(description)
-                if description
-                else "(No decision brief supplied)"
+                decision_brief_block(description) if description else "(No decision brief supplied)"
             ),
         )
         if extra_context:

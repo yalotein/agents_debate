@@ -83,8 +83,11 @@ def test_cli_flow_llm_warning_requires_selected_provider_key(
         def readiness(self):
             return True, "ready"
 
+        def cleanup(self):
+            pass
+
     warnings = []
-    monkeypatch.setattr(cli, "ClaudeCodeProvider", ReadyClaudeProvider)
+    monkeypatch.setattr(cli, "create_provider", lambda *_a, **_k: ReadyClaudeProvider())
     monkeypatch.setattr(cli, "print_warning", warnings.append)
 
     assert cli.check_environment() is True
@@ -178,14 +181,14 @@ def test_quick_cli_accepts_valid_round_and_participant_combinations(
 
     calls = []
     monkeypatch.setattr(sys, "argv", ["agents-debate", *arguments])
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
     monkeypatch.setattr(cli, "print_banner", lambda: None)
     monkeypatch.setattr(cli, "print_success", lambda *_args: None)
     monkeypatch.setattr(cli, "console", SimpleNamespace(print=lambda *_args, **_kwargs: None))
     monkeypatch.setattr(
         cli,
         "quick_debate",
-        lambda topic, agents, rounds: calls.append((topic, agents, rounds))
+        lambda topic, agents, rounds, **_kwargs: calls.append((topic, agents, rounds))
         or {"success": True, "conclusion": "local fixture"},
     )
 

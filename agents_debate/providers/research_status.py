@@ -69,11 +69,7 @@ def normalize_search_activity(trajectory: List[Dict[str, Any]], enabled: bool) -
     ]
     # Codex records a web_search_call item with lifecycle events; count one
     # call per item id instead of counting both started and completed events.
-    call_ids = {
-        str(node.get("id"))
-        for node in calls
-        if node.get("id") is not None
-    }
+    call_ids = {str(node.get("id")) for node in calls if node.get("id") is not None}
     call_count = len(call_ids) if call_ids else len(calls)
 
     result_nodes = [

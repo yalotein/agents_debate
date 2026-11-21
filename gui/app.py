@@ -1446,7 +1446,8 @@ def page_configure():
     st.header(t("config_section"))
 
     provider_type = st.selectbox(
-        t("debater_provider"), options=["claude_code", "codex"],
+        t("debater_provider"),
+        options=["claude_code", "codex"],
         format_func=lambda value: "Claude Code CLI" if value == "claude_code" else "Codex CLI",
         key="debater_provider_input",
     )
@@ -1511,14 +1512,22 @@ def page_configure():
         with col1:
             if provider_type == "claude_code":
                 cli_model = st.selectbox(
-                    t("model_label"), options=["sonnet", "opus", "haiku"],
-                    index=0, key="cli_model_input",
+                    t("model_label"),
+                    options=["sonnet", "opus", "haiku"],
+                    index=0,
+                    key="cli_model_input",
                 )
             else:
-                cli_model = st.text_input(
-                    t("model_label"), value="", placeholder="Codex CLI default",
-                    max_chars=200, key="codex_model_input",
-                ).strip() or None
+                cli_model = (
+                    st.text_input(
+                        t("model_label"),
+                        value="",
+                        placeholder="Codex CLI default",
+                        max_chars=200,
+                        key="codex_model_input",
+                    ).strip()
+                    or None
+                )
             enable_research = st.checkbox(
                 t("enable_research_label"),
                 value=True,
@@ -2463,9 +2472,7 @@ def main():
             "language": "Language",
         }
     )
-    pg_home = st.Page(
-        page_home, title=nav["home"], icon="🏠", url_path="app_home", default=True
-    )
+    pg_home = st.Page(page_home, title=nav["home"], icon="🏠", url_path="app_home", default=True)
     pg_configure = st.Page(
         page_configure, title=nav["configure"], icon="⚙️", url_path="app_configure"
     )

@@ -67,7 +67,7 @@ def test_cli_does_not_print_secret_from_configuration_validation_error(monkeypat
         DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
 
     monkeypatch.setattr(sys, "argv", ["agents-debate", "topic"])
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
 
     def raise_configuration_error(*_args):
         raise captured_error.value
@@ -96,7 +96,7 @@ def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, capl
         DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
 
     monkeypatch.setattr(cli, "print_banner", lambda: None)
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
     monkeypatch.setattr(cli, "console", SimpleNamespace(print=lambda *_a, **_k: None))
     monkeypatch.setattr(
         cli,
@@ -105,7 +105,7 @@ def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, capl
     )
 
     if entrypoint == "interactive":
-        inputs = iter(["topic", "", ""])
+        inputs = iter(["topic", "", "", ""])
         monkeypatch.setattr(
             cli,
             "console",
@@ -113,6 +113,9 @@ def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, capl
         )
 
         class BrokenOrchestrator:
+            def __init__(self, **_kwargs):
+                pass
+
             def setup(self, _config):
                 raise captured_error.value
 

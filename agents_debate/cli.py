@@ -67,9 +67,7 @@ def check_environment(provider_type: str = "claude_code") -> bool:
         command = "codex login status" if provider_type == "codex" else "claude auth status"
         console.print(f"  [red]✗[/red] {provider.get_name()} must be installed and logged in")
         console.print()
-        console.print(
-            f"[dim]Install the selected CLI, then check with `{command}`[/dim]"
-        )
+        console.print(f"[dim]Install the selected CLI, then check with `{command}`[/dim]")
         return False
 
     # quick_debate defaults DebateConfig.ai_provider to OpenRouter. If a flow
@@ -112,12 +110,16 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
         print_error("Topic cannot be empty")
         return
 
-    console.print("[bold cyan]Optional decision background and goal (leave blank to skip):[/bold cyan]")
-    description = console.input("> ").strip() or None
-
     if not check_environment(provider_type):
-        console.print("\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n")
+        console.print(
+            "\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n"
+        )
         sys.exit(1)
+
+    console.print(
+        "[bold cyan]Optional decision background and goal (leave blank to skip):[/bold cyan]"
+    )
+    description = console.input("> ").strip() or None
 
     console.print()
 
@@ -228,11 +230,11 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
         help="Shared decision brief: background, constraints, priorities, and desired outcome",
     )
     parser.add_argument("--rounds", "-r", type=int, default=5, help="Maximum rounds")
+    parser.add_argument("--provider", choices=["claude_code", "codex"], default=provider_default)
     parser.add_argument(
-        "--provider", choices=["claude_code", "codex"], default=provider_default
-    )
-    parser.add_argument(
-        "--no-web-search", action="store_true", default=not web_research_default,
+        "--no-web-search",
+        action="store_true",
+        default=not web_research_default,
         help="Disable live web research for debater turns",
     )
     parser.add_argument(
@@ -310,7 +312,10 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
 
     try:
         result = quick_debate(
-            args.topic, agents, args.rounds, description=args.description,
+            args.topic,
+            agents,
+            args.rounds,
+            description=args.description,
             provider_type=args.provider,
             provider_config=_provider_config(args.provider, not args.no_web_search),
         )
@@ -367,7 +372,9 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
         return
 
     if not check_environment(provider_type):
-        print_error("Demo requires the selected CLI to be installed and logged in; refusing to continue.")
+        print_error(
+            "Demo requires the selected CLI to be installed and logged in; refusing to continue."
+        )
         sys.exit(1)
 
     print_warning(
@@ -381,7 +388,9 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
     # Run with default agents
     try:
         result = quick_debate(
-            topic, max_rounds=5, provider_type=provider_type,
+            topic,
+            max_rounds=5,
+            provider_type=provider_type,
             provider_config=_provider_config(provider_type, web_research),
         )
 
@@ -424,11 +433,14 @@ def main():
     parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
     parser.add_argument("--quick", "-q", action="store_true", help="Quick mode")
     parser.add_argument(
-        "--provider", choices=["claude_code", "codex"], default="claude_code",
+        "--provider",
+        choices=["claude_code", "codex"],
+        default="claude_code",
         help="Debater CLI provider",
     )
     parser.add_argument(
-        "--no-web-search", action="store_true",
+        "--no-web-search",
+        action="store_true",
         help="Disable live web research for debater turns",
     )
 
@@ -445,9 +457,7 @@ def main():
                 web_research_default=not args.no_web_search,
             )
         else:
-            interactive_mode(
-                provider_type=args.provider, web_research=not args.no_web_search
-            )
+            interactive_mode(provider_type=args.provider, web_research=not args.no_web_search)
     except EOFError:
         print_warning("Input closed; exiting without starting a debate.")
         sys.exit(0)

@@ -283,13 +283,14 @@ class DebateOrchestrator:
         if self.use_provider_agent and prebuilt_agents is None and needs_provider:
             provider_probe = create_provider(self.provider_type, **(config.provider_config or {}))
             try:
-                readiness = getattr(provider_probe, "readiness", None)
-                ready, reason = readiness() if callable(readiness) else (
-                    provider_probe.is_available(), "CLI installation or login check failed"
-                )
+                ready, reason = provider_probe.readiness()
                 if not ready:
                     cli_name = "Codex CLI" if self.provider_type == "codex" else "Claude Code CLI"
-                    login_check = "codex login status" if self.provider_type == "codex" else "claude auth status"
+                    login_check = (
+                        "codex login status"
+                        if self.provider_type == "codex"
+                        else "claude auth status"
+                    )
                     raise RuntimeError(
                         f"provider_type={self.provider_type!r} is not ready. "
                         f"Install and log in to {cli_name}, then check with "

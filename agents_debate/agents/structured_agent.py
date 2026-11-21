@@ -167,11 +167,7 @@ Please provide your closing statement in the structured format above."""
 
         full_prompt += (
             "\n\n## Human decision brief\n"
-            + (
-                decision_brief_block(description)
-                if description
-                else "(No decision brief supplied)"
-            )
+            + (decision_brief_block(description) if description else "(No decision brief supplied)")
             + "\nWhen supplied, use its decision goal, constraints, priorities, and requested output to focus "
             "your analysis. Verify factual claims in the brief instead of assuming they are true."
         )

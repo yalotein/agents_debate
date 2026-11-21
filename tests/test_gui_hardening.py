@@ -347,7 +347,7 @@ class TestOutputsAnchoring:
             AgentConfig: (
                 {"name", "stance", "role", "is_human", "temperature", "model"},
                 set(),
-                {"system_prompt"},
+                {"system_prompt", "system_rules"},
             ),
             TerminationConfig: (
                 {

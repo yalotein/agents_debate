@@ -21,10 +21,28 @@ from agents_debate.providers.base import AgentProvider, AgentResult
 _MAX_CODEX_OUTPUT_BYTES = 8 * 1024 * 1024
 
 _CODEX_CHILD_ENV = {
-    "PATH", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SYSTEMROOT",
-    "WINDIR", "COMSPEC", "PATHEXT", "TMP", "TEMP", "TMPDIR", "LANG",
-    "LC_ALL", "LC_CTYPE", "XDG_CONFIG_HOME", "CODEX_HOME", "OPENAI_API_KEY",
-    "HTTP_PROXY", "HTTPS_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TMP",
+    "TEMP",
+    "TMPDIR",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "XDG_CONFIG_HOME",
+    "CODEX_HOME",
+    "OPENAI_API_KEY",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
 }
 
 
@@ -94,14 +112,20 @@ class CodexProvider(AgentProvider):
             return False, "Codex CLI was not found on PATH"
         try:
             version = subprocess.run(
-                [resolved, "--version"], capture_output=True, text=True, timeout=5,
+                [resolved, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=5,
                 env=_codex_child_environment(),
             )
             if version.returncode != 0:
                 return False, "Codex CLI version check failed; update or reinstall it"
             auth = subprocess.run(
-                [resolved, "login", "status"], capture_output=True, text=True,
-                timeout=10, env=_codex_child_environment(),
+                [resolved, "login", "status"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=_codex_child_environment(),
             )
             if auth.returncode != 0:
                 return False, "Codex CLI is not logged in"
@@ -115,13 +139,19 @@ class CodexProvider(AgentProvider):
         return self.readiness()[0]
 
     def call_agent(
-        self, instruction: str, system_prompt: Optional[str] = None,
+        self,
+        instruction: str,
+        system_prompt: Optional[str] = None,
         work_dir: Optional[str] = None,
     ) -> AgentResult:
         start = datetime.now()
         scratch = self._work_dir(work_dir)
-        output_path = os.path.join(scratch, f"codex-last-message-{os.getpid()}-{time.time_ns()}.txt")
-        prompt = ((f"SYSTEM INSTRUCTIONS:\n{system_prompt}\n\n") if system_prompt else "") + instruction
+        output_path = os.path.join(
+            scratch, f"codex-last-message-{os.getpid()}-{time.time_ns()}.txt"
+        )
+        prompt = (
+            (f"SYSTEM INSTRUCTIONS:\n{system_prompt}\n\n") if system_prompt else ""
+        ) + instruction
         cmd = [self.codex_path]
         if self.web_search:
             # `--search` is a top-level Codex CLI flag, before the `exec`
@@ -132,18 +162,32 @@ class CodexProvider(AgentProvider):
             # Codex otherwise keeps cached web search available by default.
             # Disable the tool itself when the user turns research off.
             cmd.extend(["--config", 'web_search="disabled"'])
-        cmd.extend([
-            "exec", "--ignore-user-config", "--ephemeral",
-            "--sandbox", self.sandbox, "--skip-git-repo-check", "-C", scratch,
-            "--json", "--output-last-message", output_path,
-        ])
+        cmd.extend(
+            [
+                "exec",
+                "--ignore-user-config",
+                "--ephemeral",
+                "--sandbox",
+                self.sandbox,
+                "--skip-git-repo-check",
+                "-C",
+                scratch,
+                "--json",
+                "--output-last-message",
+                output_path,
+            ]
+        )
         if self.model:
             cmd.extend(["--model", self.model])
 
         try:
             proc = subprocess.Popen(
-                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, cwd=scratch, start_new_session=True,
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                cwd=scratch,
+                start_new_session=True,
                 env=_codex_child_environment(),
             )
             self._current_proc = proc
@@ -174,7 +218,9 @@ class CodexProvider(AgentProvider):
                         return self._failure("Codex CLI output exceeded the 8 MiB limit", start)
                     if time.monotonic() >= deadline:
                         self.stop()
-                        return self._failure(f"Execution timeout (exceeded {self.timeout} seconds)", start)
+                        return self._failure(
+                            f"Execution timeout (exceeded {self.timeout} seconds)", start
+                        )
                     time.sleep(0.01)
                 proc.wait(timeout=2)
                 reader.join(timeout=1)
@@ -193,7 +239,9 @@ class CodexProvider(AgentProvider):
             if proc.returncode != 0:
                 return self._failure(f"Codex CLI exited with status {proc.returncode}", start)
             try:
-                events = [json.loads(line) for line in output.decode("utf-8").splitlines() if line.strip()]
+                events = [
+                    json.loads(line) for line in output.decode("utf-8").splitlines() if line.strip()
+                ]
             except (UnicodeDecodeError, json.JSONDecodeError):
                 return self._failure("Codex CLI returned unreadable JSONL output", start)
 
@@ -213,16 +261,27 @@ class CodexProvider(AgentProvider):
                 # assistant message in JSONL but do not create -o output.
                 for event in reversed(events):
                     item = event.get("item", {})
-                    if event.get("type") == "item.completed" and item.get("type") == "agent_message":
+                    if (
+                        event.get("type") == "item.completed"
+                        and item.get("type") == "agent_message"
+                    ):
                         final = str(item.get("text", "")).strip()
                         if final:
                             break
             valid = bool(final)
             duration = int((datetime.now() - start).total_seconds() * 1000)
             return AgentResult(
-                success=valid, result=final if valid else "", trajectory=events,
-                metadata={"provider": "codex", "session_id": session_id, "output_lines": len(events)},
-                duration_ms=duration, num_turns=num_turns, session_id=session_id,
+                success=valid,
+                result=final if valid else "",
+                trajectory=events,
+                metadata={
+                    "provider": "codex",
+                    "session_id": session_id,
+                    "output_lines": len(events),
+                },
+                duration_ms=duration,
+                num_turns=num_turns,
+                session_id=session_id,
                 error=None if valid else "Codex CLI returned no valid final result",
             )
         except Exception as exc:
@@ -236,8 +295,12 @@ class CodexProvider(AgentProvider):
     @staticmethod
     def _failure(message: str, start: datetime) -> AgentResult:
         return AgentResult(
-            success=False, result="", trajectory=[], metadata={"provider": "codex"},
-            duration_ms=int((datetime.now() - start).total_seconds() * 1000), error=message,
+            success=False,
+            result="",
+            trajectory=[],
+            metadata={"provider": "codex"},
+            duration_ms=int((datetime.now() - start).total_seconds() * 1000),
+            error=message,
         )
 
     def get_available_tools(self) -> List[str]:

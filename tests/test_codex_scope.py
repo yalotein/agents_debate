@@ -41,6 +41,8 @@ def test_active_user_docs_describe_both_cli_backends():
 
     assert "Codex CLI" in readme
     assert "Codex CLI" in readme_zh
+    assert "Codex CLI" in architecture
+    assert "Codex CLI" in pitfalls
 
 
 def test_provider_example_offers_both_cli_backends():

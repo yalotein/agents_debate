@@ -63,7 +63,7 @@ def test_agent_temperature_rejects_values_outside_zero_to_one(value):
     ("factory", "field", "maximum"),
     [
         (AgentConfig, "name", 80),
-        (AgentConfig, "role", 500),
+        (AgentConfig, "role", 3000),
         (AgentConfig, "system_prompt", 12_000),
         (AgentConfig, "model", 200),
         (DebateConfig, "topic", 2_000),

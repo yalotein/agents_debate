@@ -15,11 +15,7 @@ def test_search_status_extracts_claude_tool_result_sources():
     trajectory = [
         {
             "type": "assistant",
-            "message": {
-                "content": [
-                    {"type": "tool_use", "id": "search-1", "name": "WebSearch"}
-                ]
-            },
+            "message": {"content": [{"type": "tool_use", "id": "search-1", "name": "WebSearch"}]},
         },
         {
             "type": "user",
@@ -166,19 +162,14 @@ def test_transcript_source_panel_renders_search_status_and_returned_link():
                 "enabled": True,
                 "status": "sources_returned",
                 "calls": 1,
-                "sources": [
-                    {"title": "Evidence page", "url": "https://example.org/evidence"}
-                ],
+                "sources": [{"title": "Evidence page", "url": "https://example.org/evidence"}],
             }
         },
     }
     app = AppTest.from_string(
-        "from gui.app import render_message\n"
-        f"render_message({message!r})",
+        "from gui.app import render_message\n" f"render_message({message!r})",
         default_timeout=20,
     ).run()
 
     assert not app.exception
-    assert any(
-        "观察到搜索调用，返回 1 个来源链接" in block.value for block in app.caption
-    )
+    assert any("观察到搜索调用，返回 1 个来源链接" in block.value for block in app.caption)

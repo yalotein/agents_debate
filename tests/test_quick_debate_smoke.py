@@ -5,11 +5,11 @@ import sys
 from types import SimpleNamespace
 
 from agents_debate.orchestrator import quick_debate
-from agents_debate.providers.base import AgentResult
+from agents_debate.providers.base import AgentProvider, AgentResult
 
 
 def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeypatch):
-    class FakeProvider:
+    class FakeProvider(AgentProvider):
         def get_name(self):
             return "local-fixture"
 
@@ -135,7 +135,7 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
 def test_quick_cli_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, capsys):
     """The real quick CLI/graph path warns before tenant-wide recall is injected."""
 
-    class FakeProvider:
+    class FakeProvider(AgentProvider):
         def get_name(self):
             return "local-fixture"
 
@@ -199,7 +199,7 @@ def test_quick_cli_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, cap
 
     from agents_debate import cli
 
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
     monkeypatch.setattr(
         sys,
         "argv",

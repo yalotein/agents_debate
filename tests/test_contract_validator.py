@@ -279,7 +279,16 @@ class TestGuiTagBadge:
 
 class TestCodexFailFast:
     def test_fake_unavailable_provider_raises_in_setup(self, monkeypatch):
-        class UnavailableCodex:
+        from agents_debate.providers.base import AgentProvider
+
+        class UnavailableCodex(AgentProvider):
+            # Only is_available(); readiness() comes from the base class.
+            def get_name(self):
+                return "Codex CLI"
+
+            def call_agent(self, instruction, system_prompt=None, work_dir=None):
+                raise AssertionError("not called")
+
             def is_available(self):
                 return False
 
@@ -315,3 +324,24 @@ class TestCodexFailFast:
         orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="codex")
         orchestrator.setup(config)
         assert "A" in orchestrator.agents
+
+
+def test_provider_base_readiness_defaults_to_is_available():
+    """A custom provider that only implements is_available() still answers readiness()."""
+    from agents_debate.providers.base import AgentProvider
+
+    class CustomProvider(AgentProvider):
+        def __init__(self, available):
+            self.available = available
+
+        def get_name(self):
+            return "Custom CLI"
+
+        def call_agent(self, instruction, system_prompt=None, work_dir=None):
+            raise AssertionError("not called")
+
+        def is_available(self):
+            return self.available
+
+    assert CustomProvider(True).readiness() == (True, "ready")
+    assert CustomProvider(False).readiness() == (False, "Custom CLI is not available")
