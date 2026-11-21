@@ -197,7 +197,12 @@ def test_a_child_that_never_reads_stdin_still_times_out(cli):
 
 LOGIN_NAMES = {
     # Ruling F18: the Claude CLI's own login and its endpoint reach its child.
-    "claude": {"CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"},
+    "claude": {
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CONFIG_DIR",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+    },
     "codex": {"CODEX_HOME"},
 }
 NEVER_PASSED = {

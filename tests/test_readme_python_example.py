@@ -37,7 +37,7 @@ def test_bilingual_readme_python_example_runs_unchanged_with_local_provider(tmp_
         "if sys.argv[1:] == ['--version']:\n"
         "    print('2.0.0')\n"
         "elif '-p' in sys.argv and '--append-system-prompt' not in sys.argv:  # readiness probe\n"
-        "    print('{\"type\": \"result\", \"result\": \"ok\"}')\n"
+        '    print(\'{"type": "result", "result": "ok"}\')\n'
         "elif '-p' in sys.argv:\n"
         "    sys.stdin.read()\n"
         f"    calls = Path({str(calls_file)!r})\n"

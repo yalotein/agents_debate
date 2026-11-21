@@ -24,7 +24,7 @@ class HumanAgent:
         stance: Optional[str] = None,
         role: Optional[str] = None,
         system_prompt: Optional[str] = None,
-        language: str = "en",
+        language: Optional[str] = None,
     ):
         """Initialize human participant
 
@@ -49,11 +49,11 @@ class HumanAgent:
         # Old version: use stance
         elif stance:
             self.stance = stance
-            self.role = role or tr("prompt.default_role", language)
+            self.role = role or tr("prompt.default_role", language or "en")
             self.persona = None
         else:
             # Default
-            self.persona = tr("prompt.default_role", language)
+            self.persona = tr("prompt.default_role", language or "en")
             self.role = self.persona
             self.stance = None
 

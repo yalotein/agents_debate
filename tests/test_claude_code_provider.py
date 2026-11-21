@@ -9,7 +9,6 @@ environment) is proven for every CLI provider in tests/test_cli_process.py.
 import json
 import os
 import stat
-import subprocess
 import threading
 import time
 from datetime import datetime

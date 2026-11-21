@@ -233,7 +233,7 @@ def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments, tm
     fake_claude.write_text(
         f"#!{sys.executable}\n"
         "import sys\n"
-        "print('{\"type\":\"result\",\"result\":\"ok\"}' if '-p' in sys.argv else '2.0.0')\n",
+        'print(\'{"type":"result","result":"ok"}\' if \'-p\' in sys.argv else \'2.0.0\')\n',
         encoding="utf-8",
     )
     fake_claude.chmod(fake_claude.stat().st_mode | stat.S_IXUSR)
@@ -348,7 +348,7 @@ def test_quick_cli_first_run_needs_no_optional_service_credentials(tmp_path):
         "if sys.argv[1:] == ['--version']:\n"
         "    print('2.0.0')\n"
         "elif '-p' in sys.argv and '--append-system-prompt' not in sys.argv:  # readiness probe\n"
-        "    print('{\"type\": \"result\", \"result\": \"ok\"}')\n"
+        '    print(\'{"type": "result", "result": "ok"}\')\n'
         "elif sys.argv[1] == '-p':\n"
         "    sys.stdin.read()\n"
         "    speech = '[POSITION] I support this option. [ARGUMENT] It is a useful first step. '\n"
@@ -415,7 +415,7 @@ def test_cli_signal_reaps_inflight_provider_process_tree(tmp_path, received_sign
         "if sys.argv[1:] == ['--version']:\n"
         "    print('2.0.0')\n"
         "elif '-p' in sys.argv and '--append-system-prompt' not in sys.argv:  # readiness probe\n"
-        "    print('{\"type\": \"result\", \"result\": \"ok\"}')\n"
+        '    print(\'{"type": "result", "result": "ok"}\')\n'
         "elif '-p' in sys.argv:\n"
         "    sys.stdin.read()\n"
         f"    Path({str(group_marker)!r}).write_text(str(os.getpid()), encoding='utf-8')\n"
@@ -516,7 +516,7 @@ def test_console_script_and_module_entrypoints_have_matching_behavior(tmp_path):
         "if sys.argv[1:] == ['--version']:\n"
         "    print('2.0.0')\n"
         "elif '-p' in sys.argv and '--append-system-prompt' not in sys.argv:  # readiness probe\n"
-        "    print('{\"type\": \"result\", \"result\": \"ok\"}')\n"
+        '    print(\'{"type": "result", "result": "ok"}\')\n'
         "elif '-p' in sys.argv:\n"
         "    sys.stdin.read()\n"
         "    speech = '[POSITION] This option is useful. [ARGUMENT] It is a local fixture. '\n"
