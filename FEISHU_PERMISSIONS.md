@@ -123,7 +123,7 @@ Find and enable the following permissions:
 - [ ] Add `im:message` permission
 - [ ] Add `im:message:group_at_msg` permission
 - [ ] Configure event subscription in Feishu console
-- [ ] Set `FEISHU_VERIFICATION_TOKEN_n` for each bot before enabling off-loopback access
+- [ ] Set `FEISHU_VERIFICATION_TOKEN_n` for each bot (a bot without one answers 503 on every bind)
 - [ ] Route the Feishu callback URL to the same-process webhook receiver (`python examples/feishu_debate.py webhook --confirm-live`) through a public TLS/access-controlled ingress; a standalone receiver cannot control a debate in another process
 
 ### For Long Polling Mode:

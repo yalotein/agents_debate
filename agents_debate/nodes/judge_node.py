@@ -4,7 +4,12 @@ from typing import Literal, Optional
 
 from langgraph.types import Command
 
-from agents_debate.core.state import DebateState, MessageRole, get_debate_history
+from agents_debate.core.state import (
+    DebateState,
+    MessageRole,
+    create_message,
+    get_debate_history,
+)
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
 from agents_debate.utils.display import print_conclusion, print_info
@@ -179,63 +184,35 @@ class JudgeNode:
             stances=external_input_block("\n".join(stances_summary)),
         )
 
-        try:
-            if self.llm_client is None:
-                raise RuntimeError("No flow-control LLM configured")
-            conclusion = self.llm_client.generate(
-                prompt=prompt, system_prompt=get_system_prompt("judge"), temperature=0.5
-            )
+        consensus = measured_consensus(state)
+        conclusion = None
+        if self.llm_client is not None:
+            try:
+                conclusion = self.llm_client.generate(
+                    prompt=prompt, system_prompt=get_system_prompt("judge"), temperature=0.5
+                ).strip()
+            except Exception:
+                pass  # the fallback below says so
 
-            conclusion = conclusion.strip()
-
-            # Print conclusion: a level only when the transcript measures one
-            consensus = measured_consensus(state)
-            print_conclusion(conclusion, consensus)
-
-            # Add to messages
-            from agents_debate.core.state import create_message
-
-            conclusion_message = create_message(
-                agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
-            )
-
-            # Send to Feishu if configured
-            self._send_to_feishu(conclusion)
-
+        if conclusion:
             # A judge summary can quote human debaters, whose words stay out of memory.
             has_human = any(a.get("is_human") for a in state["agents"].values())
-            self._close_memory_investigation(None if has_human else conclusion, decided=True)
-
-            # Return end
-            return Command(
-                update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
-            )
-
-        except Exception:
-            print_info("Failed to generate conclusion; using a state-derived fallback")
-
+            memory_text, decided = (None if has_human else conclusion), True
+        else:
             # No judge LLM output: derive the conclusion from state instead of
-            # posting a template no analysis produced
-            consensus = measured_consensus(state)
-            simple_conclusion = build_fallback_conclusion(state, consensus)
+            # posting a template no analysis produced. The template is no
+            # synthesis: stored as an open claim, never as decided.
+            print_info("Failed to generate conclusion; using a state-derived fallback")
+            conclusion = build_fallback_conclusion(state, consensus)
+            memory_text = build_fallback_conclusion(state, consensus, for_memory=True)
+            decided = False
 
-            print_conclusion(simple_conclusion, consensus)
-
-            # The template is no synthesis: stored as an open claim, never as decided.
-            self._close_memory_investigation(
-                build_fallback_conclusion(state, consensus, for_memory=True), decided=False
-            )
-
-            # Add fallback conclusion to state so GUI/history can show it
-            from agents_debate.core.state import create_message
-
-            conclusion_message = create_message(
-                agent_name="Judge",
-                content=simple_conclusion,
-                state=state,
-                role=MessageRole.MODERATOR,
-            )
-
-            return Command(
-                update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
-            )
+        print_conclusion(conclusion, consensus)
+        self._send_to_feishu(conclusion)
+        self._close_memory_investigation(memory_text, decided=decided)
+        conclusion_message = create_message(
+            agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
+        )
+        return Command(
+            update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
+        )

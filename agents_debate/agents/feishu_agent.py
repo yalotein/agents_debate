@@ -6,12 +6,8 @@ Integrates debate agents with Feishu group chat functionality.
 import time
 from typing import Any, Dict, Optional
 
-from agents_debate.agents.base import BaseAgent
+from agents_debate.agents.base import BaseAgent, InterruptException
 from agents_debate.core.state import DebateState
-
-
-class InterruptException(Exception):
-    """Exception raised when agent's speech should be interrupted due to @mention"""
 
 
 class FeishuAgent(BaseAgent):

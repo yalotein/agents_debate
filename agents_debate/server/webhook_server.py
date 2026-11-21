@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from collections import OrderedDict
 from datetime import datetime, timezone
 from hmac import compare_digest
@@ -28,7 +29,7 @@ except ImportError:
     FASTAPI_AVAILABLE = False
 
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway, live_gateways
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
+from agents_debate.providers.feishu_provider import MAX_EVENT_AGE_SECONDS, MultiFeishuBotManager
 
 
 class FeishuWebhookEvent(BaseModel):
@@ -151,13 +152,14 @@ def token_matches(provided: str, expected: str) -> bool:
     return compare_digest(provided_bytes, expected_bytes)
 
 
-def _is_loopback_host(host: str) -> bool:
-    normalized = host.strip().lower().rstrip(".")
-    if normalized == "localhost":
-        return True
+def _is_stale_message(create_time: Any) -> bool:
+    """True for a message created more than MAX_EVENT_AGE_SECONDS ago.
+
+    Feishu sends ``create_time`` in milliseconds; a replayed event keeps it.
+    """
     try:
-        return ipaddress.ip_address(normalized.split("%", 1)[0]).is_loopback
-    except ValueError:
+        return time.time() - int(create_time) / 1000 > MAX_EVENT_AGE_SECONDS
+    except (TypeError, ValueError):
         return False
 
 
@@ -214,9 +216,8 @@ def create_app(
                        DEBATE_CONTROL_TOKEN. When unset the control API is
                        disabled rather than left open.
         strict_bot_tokens: Fail closed for bots without a verification token
-                       (all webhook event types get 503).
-                       defaults to fail-closed for directly hosted apps;
-                       run_server explicitly disables it only on loopback.
+                       (all webhook event types get 503). On for every bind;
+                       only tests turn it off.
 
     Returns:
         FastAPI application
@@ -240,6 +241,8 @@ def create_app(
     app.state.verification_tokens = verification_tokens or {}
     app.state.bot_name_mapping = bot_name_mapping or {}
     app.state.strict_bot_tokens = strict_bot_tokens
+    # Only the debate's own group may steer it (review RC-21).
+    app.state.group_chat_id = (os.getenv("FEISHU_GROUP_CHAT_ID") or "").strip()
     app.state.control_token = (control_token or os.getenv("DEBATE_CONTROL_TOKEN") or "").strip()
     app.state.webhook_seen_lock = threading.Lock()
     app.state.webhook_seen_events = OrderedDict()
@@ -347,7 +350,7 @@ def create_app(
             raise HTTPException(
                 status_code=503,
                 detail="webhook disabled: this bot has no verification token "
-                "(set FEISHU_VERIFICATION_TOKEN_n; loopback is permissive)",
+                "(set FEISHU_VERIFICATION_TOKEN_n)",
             )
 
         # Handle URL verification challenge
@@ -374,6 +377,13 @@ def create_app(
                         seen.popitem(last=False)
             try:
                 message_data = bot.receive_message(event.model_dump())
+
+                group_chat_id = cast(str, app.state.group_chat_id)
+                if message_data and (
+                    (group_chat_id and message_data.get("chat_id") != group_chat_id)
+                    or _is_stale_message(message_data.get("create_time"))
+                ):
+                    return {"code": 0, "msg": "success"}
 
                 if message_data:
                     content = message_data.get("content", "")
@@ -548,15 +558,9 @@ def run_server(
 
     host = (host or os.getenv("WEBHOOK_HOST") or "127.0.0.1").strip()
     host = host or "127.0.0.1"
-    loopback = _is_loopback_host(host)
-    # Off-loopback, bots without verification tokens fail closed instead of
-    # accepting unauthenticated events (review 2026-10-04 H-06).
-    app = create_app(
-        bot_manager,
-        verification_tokens,
-        bot_name_mapping,
-        strict_bot_tokens=not loopback,
-    )
+    # Bots without verification tokens fail closed on every bind, loopback
+    # included: a tunnel makes a loopback bind public (review RC-21).
+    app = create_app(bot_manager, verification_tokens, bot_name_mapping, strict_bot_tokens=True)
 
     display_host = f"[{host}]" if ":" in host else host
     print(f"Starting webhook server on {host}:{port}")

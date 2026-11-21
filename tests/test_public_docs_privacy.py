@@ -46,7 +46,7 @@ def test_public_docs_do_not_contain_private_paths_or_live_feishu_ids():
 def test_public_feishu_guidance_requires_current_security_controls():
     mention_guide = (ROOT / "docs" / "FEISHU_MENTION_GUIDE.md").read_text(encoding="utf-8")
     permissions = (ROOT / "FEISHU_PERMISSIONS.md").read_text(encoding="utf-8")
-    assert "Required Off Loopback" in mention_guide
+    assert "Verification Token (Required)" in mention_guide
     assert "Do not expose the webhook over plain HTTP" in mention_guide
     assert "TLS-terminating, access-controlled" in mention_guide
     assert "verifies" in permissions

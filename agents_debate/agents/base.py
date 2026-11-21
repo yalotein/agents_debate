@@ -9,6 +9,10 @@ from agents_debate.utils.llm import LLMClient
 AgentResponse = Union[str, Tuple[str, List[Resource]]]
 
 
+class InterruptException(Exception):
+    """Exception raised when agent's speech should be interrupted due to @mention"""
+
+
 class BaseAgent(ABC):
     """Base Agent Class"""
 

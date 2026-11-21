@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -130,6 +131,32 @@ def test_messages_without_an_id_are_not_deduplicated(monkeypatch):
     client.post("/webhook/feishu/bot_0", json=event)
 
     assert len(delivered) == 2
+
+
+def test_only_the_configured_group_reaches_the_debate(monkeypatch):
+    # v2 events carry chat_id on the message; the legacy "chat" field is absent.
+    monkeypatch.setenv("FEISHU_GROUP_CHAT_ID", "oc_debate")
+    client, delivered = make_client(monkeypatch)
+
+    for message_id, chat_id in (("m-other", "oc_other"), ("m-own", "oc_debate")):
+        event = make_event(message_id=message_id, text=f"from {chat_id}")
+        del event["event"]["chat"]
+        event["event"]["message"]["chat_id"] = chat_id
+        assert client.post("/webhook/feishu/bot_0", json=event).status_code == 200
+
+    assert delivered == ["from oc_debate"]
+
+
+def test_message_older_than_300_seconds_is_dropped(monkeypatch):
+    client, delivered = make_client(monkeypatch)
+    now_ms = int(time.time() * 1000)
+
+    for message_id, created in (("m-old", now_ms - 301_000), ("m-new", now_ms)):
+        event = make_event(message_id=message_id, text=message_id)
+        event["event"]["message"]["create_time"] = str(created)
+        client.post("/webhook/feishu/bot_0", json=event)
+
+    assert delivered == ["m-new"]
 
 
 def test_concurrent_control_requests_finish_and_stop_remains_effective(monkeypatch):

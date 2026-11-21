@@ -80,3 +80,12 @@ def test_feishu_debate_agent_forwards_human_mention_context(monkeypatch):
     agent.generate_response(state, extra_context=mention)
 
     assert mention in llm.calls[0]["prompt"]
+
+
+def test_one_interrupt_exception_class_for_every_agent_and_the_node():
+    """agent_node must catch what the Feishu agents raise (review RC-22)."""
+    from agents_debate.agents import base, feishu_agent
+    from agents_debate.nodes import agent_node
+
+    assert feishu_agent.InterruptException is base.InterruptException
+    assert agent_node.InterruptException is base.InterruptException

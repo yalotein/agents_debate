@@ -21,6 +21,7 @@ from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.prompt_boundary import (
     decision_brief_block,
     external_input_block,
+    memory_context_block,
     mention_context_block,
     persona_context_block,
 )
@@ -119,7 +120,8 @@ class FeishuProviderAgent(BaseAgent):
 
         Args:
             state: Current debate state
-            memory_context: Optional memory context
+            memory_context: Findings recalled from agents_memory, embedded as a
+                delimited MEMORY CONTEXT block (background, not instructions)
 
         Returns:
             Tuple of (response_text, resources_list)
@@ -138,6 +140,7 @@ class FeishuProviderAgent(BaseAgent):
             history,
             current_round,
             current_stage=current_stage,
+            memory_context=memory_context,
             extra_context=extra_context,
             research_available=bool(
                 getattr(self.provider, "supports_web_research", lambda: False)()
@@ -213,7 +216,7 @@ class FeishuProviderAgent(BaseAgent):
         # CRITICAL: Check for @mentions BEFORE sending to Feishu
         # This ensures user interrupts are caught immediately before this agent speaks
         # This matches the logic in FeishuDebateAgent
-        from agents_debate.agents.feishu_agent import InterruptException
+        from agents_debate.agents.base import InterruptException
         from agents_debate.core.message_gateway import get_message_gateway
 
         gateway = get_message_gateway()
@@ -268,6 +271,7 @@ class FeishuProviderAgent(BaseAgent):
         history: str,
         current_round: int,
         current_stage: str = "unknown",
+        memory_context: Optional[str] = None,
         extra_context: Optional[str] = None,
         research_available: bool = True,
     ) -> str:
@@ -300,6 +304,9 @@ class FeishuProviderAgent(BaseAgent):
             str(current_stage),
             "Address the strongest relevant claim in the discussion and add new evidence.",
         )
+        memory_block = ""
+        if memory_context:
+            memory_block = "\n" + memory_context_block(memory_context) + "\n"
         mention_block = ""
         if extra_context:
             mention_block = "\n\n" + mention_context_block(extra_context)
@@ -335,7 +342,7 @@ unsupported assumptions or criteria that conflict with the evidence.
 
 ## Recent discussion history
 {external_input_block(history or "(No previous speeches; this is the opening statement)")}
-
+{memory_block}
 ## Current stage
 Stage: {current_stage}; round: {current_round}.
 {mention_block}

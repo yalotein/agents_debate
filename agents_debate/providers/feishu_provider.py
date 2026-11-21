@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 
 from agents_debate.providers.feishu_message_content import parse_post_content
 
+#: A signed request or message event older than this is a replay, not news.
+MAX_EVENT_AGE_SECONDS = 300
+
 
 def _response_json_object(response: Any) -> Dict[str, Any]:
     """Decode a Feishu response and reject non-object JSON payloads."""
@@ -237,7 +240,8 @@ class FeishuBotProvider:
         # Extract message content
         message = data.get("message", {})
         sender = data.get("sender", {})
-        chat_id = data.get("chat", {}).get("chat_id")
+        # v2 events carry chat_id on the message; "chat" is the legacy shape.
+        chat_id = message.get("chat_id") or data.get("chat", {}).get("chat_id")
 
         # Parse content based on message type
         # Feishu API: message object directly contains message_type and content
@@ -413,6 +417,11 @@ class FeishuBotProvider:
     ) -> bool:
         """Verify Feishu's SHA-256 signature over the original request body."""
         if not self.encrypt_key or not all((signature, timestamp, nonce)):
+            return False
+        try:
+            if abs(time.time() - int(timestamp)) > MAX_EVENT_AGE_SECONDS:
+                return False
+        except ValueError:
             return False
         signed = (timestamp + nonce + self.encrypt_key).encode("utf-8") + raw_body
         expected = hashlib.sha256(signed).hexdigest()

@@ -9,6 +9,7 @@ text that the next tool-enabled agent reads.
 import base64
 import hashlib
 import json
+import time
 
 import pytest
 
@@ -48,7 +49,7 @@ def make_client(*, bot_token=BOT_TOKEN, control_token=CONTROL_TOKEN):
     if bot_token:
         config["verification_token"] = bot_token
     manager = MultiFeishuBotManager([config])
-    # TestClient is loopback-only; mirror run_server's local-development policy.
+    # Token-less bots are tested here; run_server itself is always strict.
     return TestClient(
         create_app(
             bot_manager=manager,
@@ -58,9 +59,8 @@ def make_client(*, bot_token=BOT_TOKEN, control_token=CONTROL_TOKEN):
     )
 
 
-def encrypted_request(
-    payload, *, key="encrypt-key", iv=b"0123456789abcdef", timestamp="1700000000"
-):
+def encrypted_request(payload, *, key="encrypt-key", iv=b"0123456789abcdef", timestamp=None):
+    timestamp = timestamp or str(int(time.time()))
     from cryptography.hazmat.primitives import padding
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
@@ -177,6 +177,16 @@ class TestEncryptedFeishuWebhook:
 
         assert missing.status_code == invalid.status_code == 401
 
+    def test_signature_older_than_300_seconds_is_rejected(self):
+        payload = {"type": "im.message.receive_v1", "token": BOT_TOKEN, "event": {}}
+        raw_body, headers = encrypted_request(payload, timestamp=str(int(time.time()) - 301))
+
+        response = make_encrypted_client().post(
+            "/webhook/feishu/bot_0", content=raw_body, headers=headers
+        )
+
+        assert response.status_code == 401
+
     def test_encrypted_payload_without_key_is_rejected(self):
         payload = {"encrypt": "not-a-valid-envelope"}
 
@@ -282,8 +292,8 @@ class TestEncryptedFeishuWebhook:
         response = client.post("/webhook/feishu/bot_0", json={**challenge, "token": BOT_TOKEN})
         assert response.json()["challenge"] == "abc"
 
-    def test_bot_without_a_configured_token_is_unchanged_on_loopback(self):
-        """Loopback default stays permissive so local dev is never locked out."""
+    def test_bot_without_a_configured_token_passes_when_strict_mode_is_off(self):
+        """Only tests turn strict mode off; run_server never does."""
         client = make_client(bot_token=None)
         assert client.post("/webhook/feishu/bot_0", json=MESSAGE_EVENT).status_code == 200
 

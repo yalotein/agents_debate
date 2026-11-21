@@ -20,25 +20,6 @@ def test_create_app_fails_closed_by_default_for_tokenless_bots():
     assert response.status_code == 503
 
 
-@pytest.mark.parametrize(
-    ("host", "expected"),
-    [
-        ("127.0.0.1", True),
-        ("127.0.0.2", True),
-        ("localhost", True),
-        ("LOCALHOST.", True),
-        ("::1", True),
-        ("0:0:0:0:0:0:0:1", True),
-        ("0.0.0.0", False),
-        ("::", False),
-        ("192.0.2.1", False),
-        ("external.example", False),
-    ],
-)
-def test_loopback_classification_uses_address_semantics(host: str, expected: bool):
-    assert webhook_server._is_loopback_host(host) is expected
-
-
 @pytest.mark.parametrize("host", ["0.0.0.0", "::"])
 def test_run_server_warns_for_ipv4_and_ipv6_wildcard_bind(monkeypatch, capsys, host):
     captured = {}
@@ -78,7 +59,7 @@ def test_wildcard_bind_does_not_fall_back_to_tokenless_webhook(monkeypatch, host
     assert response.status_code == 503
 
 
-def test_run_server_keeps_loopback_permissive_and_defaults_to_ipv4_loopback(monkeypatch):
+def test_run_server_is_strict_on_loopback_and_defaults_to_ipv4_loopback(monkeypatch):
     captured = {}
 
     def fake_run(app, *, host, port):
@@ -91,25 +72,24 @@ def test_run_server_keeps_loopback_permissive_and_defaults_to_ipv4_loopback(monk
     webhook_server.run_server(bot_manager=manager)
 
     assert captured["host"] == "127.0.0.1"
-    assert captured["app"].state.strict_bot_tokens is False
+    # A tunnel makes a loopback bind public, so tokens are strict here too.
+    assert captured["app"].state.strict_bot_tokens is True
 
 
 @pytest.mark.parametrize(
     ("configured_host", "expected_host", "strict"),
     [
-        (None, "127.0.0.1", False),
-        ("", "127.0.0.1", False),
-        ("127.0.0.2", "127.0.0.2", False),
-        ("::1", "::1", False),
+        (None, "127.0.0.1", True),
+        ("", "127.0.0.1", True),
+        ("127.0.0.2", "127.0.0.2", True),
+        ("::1", "::1", True),
         ("0.0.0.0", "0.0.0.0", True),
         ("::", "::", True),
         ("192.0.2.10", "192.0.2.10", True),
         ("webhook.example.test", "webhook.example.test", True),
     ],
 )
-def test_environment_bind_failures_never_enable_tokenless_off_loopback_webhooks(
-    monkeypatch, configured_host, expected_host, strict
-):
+def test_no_bind_enables_tokenless_webhooks(monkeypatch, configured_host, expected_host, strict):
     captured = {}
 
     def fake_run(app, *, host, port):

@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from langgraph.types import Command
 
+from agents_debate.agents.base import InterruptException
 from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import (
     DebateStage,
@@ -19,10 +20,6 @@ from agents_debate.utils.speech_compliance import speech_tag_compliance
 from agents_debate.utils.prompt_boundary import external_input_block
 
 logger = logging.getLogger(__name__)
-
-
-class InterruptException(Exception):
-    """Exception raised when agent's speech should be interrupted due to @mention"""
 
 
 #: Consecutive speech failures before an agent is deactivated. A dead

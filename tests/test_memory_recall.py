@@ -166,6 +166,19 @@ class TestProviderMemoryContext:
         assert "<<<BEGIN EXTERNAL_INPUT_" in instruction
         assert "<<<END EXTERNAL_INPUT_" in instruction
 
+    def test_feishu_provider_agent_passes_recalled_memory_on(self):
+        provider = ScriptedProvider(["point one"])
+        agent = object.__new__(FeishuProviderAgent)
+        agent.name, agent.stance, agent.full_persona = "Bot_1", "support", "economist"
+        agent.provider, agent.chat_id, agent.post_speech_delay = provider, "oc_test", 0
+        agent.feishu = SimpleNamespace(send_message=lambda **kwargs: None)
+        state = create_initial_state("4-day work week", _agent_dicts("Bot_1"), {})
+
+        agent.generate_response(state, memory_context=f"PRIOR FACT: {DISTINCTIVE_FACT}")
+
+        assert MEMORY_BLOCK_LABEL in provider.instructions[-1]
+        assert DISTINCTIVE_FACT in provider.instructions[-1]
+
     def test_no_memory_block_without_memory_context(self):
         provider = ScriptedProvider(["point one"])
         agent = ProviderAgent(name="Bot_1", persona="economist", provider=provider)

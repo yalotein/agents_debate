@@ -308,3 +308,24 @@ def test_llm_conclusion_is_not_stored_when_a_human_took_a_seat():
     memory = _ClosingMemory()
     JudgeNode(llm_client=Client(), memory_client=memory)(make_state(stop_after_round=1))
     assert memory.closed == [("Synthesis that may quote the human debater.", True)]
+
+
+def test_fallback_conclusion_is_posted_to_the_feishu_group():
+    """Without a judge LLM the derived conclusion still reaches the group (RC-16)."""
+    sent = []
+
+    class Bot:
+        def send_message(self, chat_id, content, msg_type="text"):
+            sent.append((chat_id, content))
+
+    class Bots:
+        def get_all_bots(self):
+            return {"bot_0": Bot()}
+
+    state = make_state(stop_after_round=1)
+    command = JudgeNode(llm_client=None, feishu_chat_id="oc_group", feishu_bot_manager=Bots())(
+        state
+    )
+
+    assert sent == [("oc_group", command.update["messages"][-1]["content"])]
+    assert "Chocolate wins on flavor depth" in sent[0][1]
