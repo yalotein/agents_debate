@@ -31,7 +31,8 @@ Strict verdict rules:
 - HITL interrupt, mention, pause, resume, stop, and ghost mode.
 - Structured argument, round/evidence tags, URL/DOI extraction, and existence checks.
 - JSON export, archives, refresh-time browsing, and error/abort export.
-- Heuristic early stop; no model API key anywhere (the flow-control LLM was deleted in rescue row 3.2).
+- No early stop (rescue row 3.6, decision B16); no model API key anywhere (the flow-control LLM was deleted in rescue row 3.2).
+- Debate language (`en`/`zh`, left out: from the topic) for every system line, stage name and the judge's labels.
 - The boundary integration with `agents_memory`.
 - Source install, wheel/sdist, Docker/Compose claims, remote deployment, restart, upgrade, and restore.
 - Configuration, logs, privacy, security, dependencies, licensing, secrets, CI, and GitHub Release artifacts.
@@ -132,12 +133,12 @@ The final denominator comes from M0's source/document inventory. These case fami
 - E04 fixed and shuffled order; per-round speaking counts.
 - E05 mention priority without corrupting round accounting.
 - E06 max-round termination.
-- E07 consensus termination.
-- E08 convergence/early-stop termination.
-- E09 heuristic early stop (the only early-stop rule).
+- E07 retired: the overlap early stop was deleted (rescue row 3.6, B16).
+- E08 retired with E07; a repetitive debate runs every round.
+- E09 retired with E07.
 - E10 retired: the flow-control provider was deleted (rescue row 3.2).
 - E11 retired with E10.
-- E12 Judge conclusion, disagreements, early-stop consensus score versus the separate round-vocabulary-overlap indicator, and sources.
+- E12 Judge conclusion, disagreements, the round-vocabulary-overlap indicator (shown, never acted on), and sources.
 - E13 no fabricated certainty when evidence is insufficient.
 - E14 recursion limit scales with agents and rounds.
 - E15 concurrent debate thread/message/conclusion/output isolation.

@@ -71,7 +71,9 @@ import agents_debate.nodes.moderator_node
 import agents_debate.providers.claude_code_provider
 from agents_debate.server import webhook_server
 assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'
-from agents_debate import DebateConfig, TerminationConfig, MemoryConfig
+from agents_debate import AgentConfig, DebateConfig, TerminationConfig, MemoryConfig
+role = DebateConfig(topic='t', language='zh', agents=[AgentConfig()]).agents[0].role
+assert role != 'prompt.default_role', 'the wheel did not ship the locale files'
 print('wheel imports cleanly:', agents_debate.__version__)
 "
     )

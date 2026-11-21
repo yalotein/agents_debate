@@ -25,7 +25,7 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 │                          │ (termination   │   · who speaks next     │
 │                          │  check inside) │   · stage ladder        │
 │                          └───┬────────┬───┘   · max-rounds /        │
-│              Command(goto=…)  │        │       overlap /            │
+│              Command(goto=…)  │        │       stop / muted         │
 │                    ┌─────────┘        │  Command(goto="judge_node") │
 │                    ▼                  └──────────┐                  │
 │        ┌─────────────────────…                   ▼                  │
@@ -58,13 +58,13 @@ The single entry point. Responsibilities:
 | `HumanAgent` | A human participant via CLI/GUI input |
 | `FeishuAgent` / `FeishuProviderAgent` | Debaters that speak through Feishu bots |
 
-> ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator's early stop is a measured heuristic.
+> ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator has no early stop (decision B16).
 
 ### Nodes (`agents_debate/nodes/`)
 
 - **AgentNode** — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
-- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / configured round-overlap threshold / convergence heuristic) at every hop — there is no separate termination node.
-- **JudgeNode** — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement; the moderator's early-stop scores are separate.
+- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and ends the debate after the last complete round — there is no early stop and no separate termination node. Its system lines come from the locale catalogue in the debate language.
+- **JudgeNode** — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 
@@ -88,7 +88,7 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 1. **Setup** — config validated, agents created, memory investigation opened.
 2. **Opening** — each agent states its position. CLI providers use their configured search tools while generating a speech.
 3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
-4. **Termination check** — inside the moderator, every round: max rounds, configured overlap threshold, or convergence heuristic.
+4. **Termination** — inside the moderator: after the last complete round, a human stop, or every seat muted. No early stop.
 5. **Judgment** — JudgeNode summarizes; a separate adjacent-round vocabulary-overlap indicator may be reported when measurable; transcript exported.
 
 ## State

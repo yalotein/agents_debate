@@ -27,8 +27,10 @@ def debate_state_is_aborted(state: DebateState) -> bool:
     termination = state.get("termination_status", {})
     if termination.get("reason") == USER_STOP_REASON:
         return True
+    # The text check covers states and archives made before the flag (row 3.6).
     return any(
-        str(message.get("content", "")).startswith("(Speech failed;")
+        (message.get("metadata") or {}).get("speech_failed")
+        or str(message.get("content", "")).startswith("(Speech failed;")
         for message in state.get("messages", [])
     )
 
@@ -147,18 +149,9 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
                 if key in agent
             }
         )
-    safe_termination = {
-        key: termination[key]
-        for key in (
-            "max_rounds",
-            "consensus_threshold",
-            "convergence_threshold",
-            "idle_rounds",
-            "enable_early_termination",
-        )
-        if key in termination
-    }
+    safe_termination = {key: termination[key] for key in ("max_rounds",) if key in termination}
     return {
+        "language": config.get("language"),
         "agents": safe_agents,
         "termination": safe_termination,
         "shuffle_speakers": config.get("shuffle_speakers", False),

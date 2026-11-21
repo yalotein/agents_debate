@@ -34,6 +34,7 @@ from agents_debate.debate_slots import (
     release_debate_slot as _release_debate_slot,
     try_acquire_debate_slot as _try_acquire_debate_slot,
 )
+from agents_debate.i18n import Lang
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate.nodes.judge_node import JudgeNode, measured_consensus, synthesis_of
 from agents_debate.nodes.moderator_node import ModeratorNode
@@ -497,6 +498,7 @@ class DebateOrchestrator:
 
         # Add termination configuration
         initial_state["config"]["termination"] = self.config.termination.model_dump()
+        self.message_gateway.language = self.config.language or "en"
 
         print()
         print_stage_header("init", "Starting debate")
@@ -686,12 +688,14 @@ def quick_debate(
     description: Optional[str] = None,
     provider_type: str = "claude_code",
     provider_config: Optional[Dict[str, Any]] = None,
+    language: Optional[Lang] = None,
 ) -> Dict[str, Any]:
     """Quick debate
 
     Args:
         topic: Debate topic
         description: Optional human decision brief shared with participants and Judge
+        language: "en" or "zh"; None settles it from the topic
         agents: Agent list, format: [{"name": "...", "stance": "...", "role": "..."}]
                If None, will create default 3 agents
         max_rounds: Maximum rounds
@@ -699,7 +703,6 @@ def quick_debate(
     Returns:
         Debate result
     """
-    # Create default agents (if not provided)
     if agents is None:
         agents = [
             {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
@@ -707,7 +710,6 @@ def quick_debate(
             {"name": "Charlie", "stance": "neutral", "role": "Neutral Advisor"},
         ]
 
-    # Create configuration
     agent_configs = [AgentConfig(**a) for a in agents]
     config = DebateConfig(
         topic=topic,
@@ -715,9 +717,9 @@ def quick_debate(
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=max_rounds),
         provider_config=provider_config or {},
+        language=language,
     )
 
-    # Run debate
     orchestrator = DebateOrchestrator(provider_type=provider_type)
     orchestrator.setup(config)
     return orchestrator.run_debate()

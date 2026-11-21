@@ -18,6 +18,7 @@ except ImportError:
     REQUESTS_AVAILABLE = False
 
 from agents_debate.core.message_gateway import get_message_gateway
+from agents_debate.i18n import tr
 from agents_debate.providers.feishu_provider import is_debate_group_message
 from agents_debate.providers.feishu_message_content import parse_post_content
 
@@ -352,7 +353,6 @@ class FeishuLongPollClient:
                 handle_command(content)
                 return
 
-            # Check root level mentions
             if "mentions" in message:
                 for mention in message.get("mentions", []):
                     mentions.append(
@@ -363,8 +363,6 @@ class FeishuLongPollClient:
                         }
                     )
 
-            # IMPORTANT: Fallback to text-based @ detection
-            # This allows @mentions to work even for non-Feishu-members
             if not mentions and content:
                 import re
 
@@ -393,7 +391,6 @@ class FeishuLongPollClient:
                         }
                     )
 
-            # Fallback: parse @mentions from text (original regex)
             if not mentions:
                 mentions = self._parse_at_mentions(content, message)
 
@@ -430,7 +427,12 @@ class FeishuLongPollClient:
                         if target_agent != current_speaker:
                             gateway.queue_message_for_agent(target_agent, message_data)
                     gateway.request_interrupt(
-                        message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
+                        message=tr(
+                            "bridge.feishu.notice.mentioned_current",
+                            gateway.language,
+                            name=current_speaker_display or current_speaker,
+                            content=content,
+                        ),
                         source="at_trigger",
                         target_agent=current_speaker,  # Pass target agent
                     )
@@ -458,7 +460,11 @@ class FeishuLongPollClient:
                     )
 
                     gateway.request_interrupt(
-                        message=f"@{target_display} 被艾特，轮到他们发言",
+                        message=tr(
+                            "bridge.feishu.notice.mentioned_next",
+                            gateway.language,
+                            name=target_display,
+                        ),
                         source="at_trigger",
                         target_agent=target_agent,  # Pass target agent
                     )

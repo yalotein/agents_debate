@@ -47,6 +47,7 @@ def test_demo_discloses_live_provider_quota_before_running_real_debate(monkeypat
             "max_rounds": 5,
             "provider_type": "claude_code",
             "provider_config": {"web_search": True},
+            "language": None,
         },
     )
 

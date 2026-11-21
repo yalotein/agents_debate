@@ -12,7 +12,14 @@ from scripts.verify_artifact_boundary import archive_members, validate_members
 REQUIRED = {
     "agents_debate/utils/prompt_boundary.py",
     "agents_debate/providers/feishu_message_content.py",
+    "agents_debate/locales/en.json",
+    "agents_debate/locales/zh.json",
 }
+
+
+def test_a_wheel_without_the_locale_files_is_rejected():
+    errors = validate_members("agents_debate.whl", REQUIRED - {"agents_debate/locales/zh.json"})
+    assert errors == ["missing required member: agents_debate/locales/zh.json"]
 
 
 def test_valid_wheel_and_sdist_members_meet_the_release_boundary():

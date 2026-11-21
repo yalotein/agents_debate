@@ -23,30 +23,6 @@ def test_termination_max_rounds_rejects_values_outside_boundaries(value):
         TerminationConfig(max_rounds=value)
 
 
-@pytest.mark.parametrize("field", ["consensus_threshold", "convergence_threshold"])
-@pytest.mark.parametrize("value", [0.0, 1.0])
-def test_termination_thresholds_accept_zero_and_one(field, value):
-    assert getattr(TerminationConfig(**{field: value}), field) == value
-
-
-@pytest.mark.parametrize("field", ["consensus_threshold", "convergence_threshold"])
-@pytest.mark.parametrize("value", [-0.000001, 1.000001])
-def test_termination_thresholds_reject_values_outside_zero_to_one(field, value):
-    with pytest.raises(ValidationError):
-        TerminationConfig(**{field: value})
-
-
-@pytest.mark.parametrize("value", [1, 5])
-def test_idle_rounds_accepts_both_inclusive_boundaries(value):
-    assert TerminationConfig(idle_rounds=value).idle_rounds == value
-
-
-@pytest.mark.parametrize("value", [0, 6])
-def test_idle_rounds_rejects_values_outside_boundaries(value):
-    with pytest.raises(ValidationError):
-        TerminationConfig(idle_rounds=value)
-
-
 @pytest.mark.parametrize(
     ("factory", "field", "maximum"),
     [

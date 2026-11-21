@@ -130,7 +130,7 @@ def test_human_mention_is_retained_without_memory_write():
     assert result.update["messages"][-1]["agent_name"] == "Human"
     assert (
         result.update["messages"][-1]["content"]
-        == "收到 Observer 的艾特: Please consider household costs."
+        == "Received a mention from Observer: Please consider household costs."
     )
     assert memory.findings == []
     assert memory.citations == []

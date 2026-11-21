@@ -179,8 +179,6 @@ LANGUAGES = {
         "max_rounds_help": "辩论的最大轮数（1-20）",
         "shuffle_speakers_label": "每轮随机发言顺序",
         "shuffle_speakers_help": "随机调整每轮智能体发言顺序，减少顺序偏差",
-        "early_termination_label": "允许提前终止",
-        "early_termination_help": "达到轮间词汇重合阈值时提前终止辩论。词汇重合不等于观点一致。",
         "agent_mode_label": "智能体设置",
         "agent_mode_default": "默认（3 个：支持 / 反对 / 中立）",
         "agent_mode_custom": "自定义",
@@ -362,8 +360,6 @@ LANGUAGES = {
         "max_rounds_help": "Maximum number of debate rounds (1-20)",
         "shuffle_speakers_label": "Shuffle speaker order each round",
         "shuffle_speakers_help": "Randomize the speaker order each round to reduce order bias",
-        "early_termination_label": "Allow early termination",
-        "early_termination_help": "End early when the round-overlap threshold is reached. Vocabulary overlap is not agreement.",
         "agent_mode_label": "Agent Setup",
         "agent_mode_default": "Default (3 agents: Support / Oppose / Neutral)",
         "agent_mode_custom": "Custom",
@@ -1334,7 +1330,6 @@ def build_debate_config(
     agents: List[AgentConfig],
     max_rounds: int,
     shuffle_speakers: bool,
-    enable_early_termination: bool,
     description: Optional[str] = None,
 ) -> DebateConfig:
     """Build the run configuration from the visible setup controls."""
@@ -1342,10 +1337,7 @@ def build_debate_config(
         topic=topic,
         description=(description or "").strip() or None,
         agents=agents,
-        termination=TerminationConfig(
-            max_rounds=max_rounds,
-            enable_early_termination=enable_early_termination,
-        ),
+        termination=TerminationConfig(max_rounds=max_rounds),
         shuffle_speakers=shuffle_speakers,
     )
 
@@ -1466,12 +1458,6 @@ def page_configure():
             )
             if provider_type == "codex":
                 st.caption(t("codex_research_note"))
-            enable_early_termination = st.checkbox(
-                t("early_termination_label"),
-                value=True,
-                key="early_termination_input",
-                help=t("early_termination_help"),
-            )
         with col2:
             speech_timeout = st.slider(
                 t("timeout_label"),
@@ -1511,7 +1497,6 @@ def page_configure():
             agents=agents,
             max_rounds=max_rounds,
             shuffle_speakers=shuffle_speakers,
-            enable_early_termination=enable_early_termination,
             description=decision_brief,
         )
 

@@ -27,6 +27,7 @@ class MessageGateway:
         # overwrites the first. The intervention cap keeps it below maxlen.
         self._interrupts: deque = deque(maxlen=MAX_INTERVENTIONS_PER_DEBATE)
         self.current_speaker = None  # Track current speaker for @trigger
+        self.language = "en"  # the debate language; bridge notices are written in it
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
         self.interventions_accepted = 0  # capped so the graph step budget holds
         # Pause is a threading.Event: set = running, cleared = paused.

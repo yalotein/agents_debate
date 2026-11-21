@@ -31,7 +31,7 @@ def audit_touch_controls(page, locale: str) -> int:
     shuffle = "Shuffle speaker order each round" if english else "每轮随机发言顺序"
     custom = "Custom" if english else "自定义"
     advanced = "Advanced Settings" if english else "高级设置"
-    early_termination = "Allow early termination" if english else "允许提前终止"
+    research = "Allow Web Research" if english else "允许 Agent 联网检索"
 
     # Mobile starts with the sidebar overlaying the app, so expose the route
     # link, navigate, and collapse it before touching the underlying form.
@@ -67,25 +67,25 @@ def audit_touch_controls(page, locale: str) -> int:
     page.wait_for_function(
         """() => [...document.querySelectorAll('[data-testid="stExpanderDetails"]')]
           .some(element => !element.hasAttribute('inert') &&
-            (element.innerText.includes('Allow early termination') ||
-             element.innerText.includes('允许提前终止')))""",
+            (element.innerText.includes('Allow Web Research') ||
+             element.innerText.includes('允许 Agent 联网检索')))""",
         timeout=5000,
     )
 
-    early_box = page.get_by_role("checkbox", name=early_termination)
-    initial_early = early_box.is_checked()
-    page.get_by_text(early_termination, exact=True).tap(timeout=5000)
+    research_box = page.get_by_role("checkbox", name=research)
+    initial_research = research_box.is_checked()
+    page.get_by_text(research, exact=True).tap(timeout=5000)
     page.wait_for_function(
         """({label, expected}) => {
           const control = [...document.querySelectorAll('input[type="checkbox"]')]
             .find(element => element.getAttribute('aria-label') === label);
           return control && control.checked === expected;
         }""",
-        arg={"label": early_termination, "expected": not initial_early},
+        arg={"label": research, "expected": not initial_research},
         timeout=5000,
     )
-    if early_box.is_checked() == initial_early:
-        raise AssertionError(f"{locale}: early-termination checkbox did not toggle by touch")
+    if research_box.is_checked() == initial_research:
+        raise AssertionError(f"{locale}: web-research checkbox did not toggle by touch")
     return 6
 
 

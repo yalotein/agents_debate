@@ -63,7 +63,7 @@ class VariedAgent:
 
 
 class RepetitiveAgent:
-    """Repeats itself, which is what convergence detection is for."""
+    """Repeats itself word for word; the overlap is 1.0, which never stops a debate (B16)."""
 
     def __init__(self, name: str, seed: int = 0):
         self.name = name
@@ -79,7 +79,6 @@ def run_debate(
     agent_count: int,
     max_rounds: int,
     *,
-    early_stop=False,
     shuffle_speakers=False,
     shuffle_seed=None,
     agent_cls=VariedAgent,
@@ -90,7 +89,7 @@ def run_debate(
     config = DebateConfig(
         topic="test topic",
         agents=[AgentConfig(name=n, role="participant") for n in names],
-        termination=TerminationConfig(max_rounds=max_rounds, enable_early_termination=early_stop),
+        termination=TerminationConfig(max_rounds=max_rounds),
         shuffle_speakers=shuffle_speakers,
         shuffle_seed=shuffle_seed,
     )
@@ -244,7 +243,7 @@ class TestRecursionLimit:
         config = DebateConfig(
             topic="t",
             agents=[AgentConfig(name=n, role="participant") for n in names],
-            termination=TerminationConfig(max_rounds=5, enable_early_termination=False),
+            termination=TerminationConfig(max_rounds=5),
         )
         orchestrator = DebateOrchestrator(post_speech_delay=0, message_gateway=gateway)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -266,16 +265,16 @@ class TestRecursionLimit:
         assert len(speeches(result, names)) == 120
 
 
-class TestConvergence:
-    def test_repetitive_debate_stops_early_with_a_reason(self):
-        result, names = run_debate(3, 10, early_stop=True, agent_cls=RepetitiveAgent)
+class TestNoEarlyStop:
+    def test_repetitive_debate_runs_every_round_and_only_reports_the_overlap(self):
+        result, names = run_debate(3, 10, agent_cls=RepetitiveAgent)
         status = result["state"]["termination_status"]
-        assert len(speeches(result, names)) < 30
-        assert "converged" in (status.get("reason") or "")
-        assert status["consensus_level"] > 0.85
+        assert len(speeches(result, names)) == 30
+        assert status["code"] == "max_rounds"
+        assert status["consensus_level"] == 1.0
 
     def test_varied_debate_runs_to_max_rounds(self):
-        result, names = run_debate(3, 5, early_stop=True)
+        result, names = run_debate(3, 5)
         assert len(speeches(result, names)) == 15
         # Consensus is measured, not the old hardcoded 0.5.
         assert 0.0 < result["state"]["termination_status"]["consensus_level"] <= 1.0

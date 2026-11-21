@@ -28,7 +28,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 1. **Agents MUST use the ProviderAgent architecture (local CLI), NOT direct LLM API calls.**
    Debate agents and the judge are full agent backends driven through their CLI. The code has no direct model API path and reads no model API key (no API keys exist for OpenRouter/OpenAI/etc. on this deployment, and that is intentional).
-   - Do NOT add UI or config surfaces for LLM API providers/api keys. The Moderator stops early only on its measured heuristic; the Judge runs on the debate's CLI — keep it that way. `tests/test_no_model_api_surface.py` pins this.
+   - Do NOT add UI or config surfaces for LLM API providers/api keys. The Moderator has no early stop (B16; it returns on ledger facts in Wave 7); the Judge runs on the debate's CLI — keep it that way. `tests/test_no_model_api_surface.py` pins this.
    - Claude Code CLI is the default. Codex CLI (`create_provider("codex", ...)`) is off unless `AD_ENABLE_CODEX=1`: its read-only sandbox blocks writes, not reads or its shell, so enable it only on a runner where a home-directory read canary is refused.
    - Debate text is untrusted input. Keep each CLI invocation in an isolated scratch working directory; retain the Codex read-only sandbox.
    - Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""` when web search is off), `--strict-mcp-config` and `--setting-sources ""`, so no shell, file, MCP or operator-settings tool exists for them; the deny list is a second lock. Web search is on by default and `--no-web-search` turns it off. `tests/test_claude_code_provider.py` pins the command line; `tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must print REFUSED.
@@ -67,8 +67,9 @@ installed and available before the debate starts.
 
 The judge is a seat on the debate's own CLI with web search off. It writes a
 verdict with a JSON footer; without a readable verdict the result says "no
-synthesis" and nothing is stored as decided. The moderator stops early only
-on a measured convergence heuristic; no model API key is read anywhere.
+synthesis" and nothing is stored as decided. The moderator has no early stop;
+no model API key is read anywhere. A debate's `language` (`en`/`zh`, left out:
+from the topic) picks its system lines from `agents_debate/locales/`.
 
 Access control, when the Feishu webhook server is exposed: set
 `DEBATE_CONTROL_TOKEN` (the `/api/*` routes return 503 until you do) and

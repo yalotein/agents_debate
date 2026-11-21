@@ -16,6 +16,7 @@ from agents_debate.core.config import (
     DebateConfig,
     TerminationConfig,
 )
+from agents_debate.i18n import Lang, lang_code, pick_lang, tr
 from agents_debate.orchestrator import DebateOrchestrator, quick_debate
 from agents_debate.providers import create_provider
 from agents_debate.utils.diagnostics import log_failure
@@ -29,6 +30,26 @@ from agents_debate.utils.display import (
 logger = logging.getLogger(__name__)
 
 console = Console()
+
+#: The reader language of this terminal; main() sets it before the parser is built.
+_lang = "en"
+
+
+def t(key: str, **params: object) -> str:
+    """Catalogue text in the reader language."""
+    return tr(key, _lang, **params)
+
+
+def reader_lang(argv: list[str]) -> str:
+    """``--lang`` from argv, then ``AGENTS_DEBATE_LANG``, then ``LANG``, else ``en``."""
+    explicit = None
+    for index, arg in enumerate(argv):
+        if arg == "--lang" and index + 1 < len(argv):
+            explicit = argv[index + 1]
+        elif arg.startswith("--lang="):
+            explicit = arg.split("=", 1)[1]
+    env = [os.getenv("AGENTS_DEBATE_LANG"), os.getenv("LANG")]
+    return pick_lang(explicit, next((value for value in env if lang_code(value)), None))
 
 
 def configure_logging() -> None:
@@ -47,25 +68,15 @@ def exit_code(result: dict) -> int:
     return 3 if result.get("status") in ("aborted", "stopped") else 1
 
 
-def report_failure(what: str, result: dict) -> None:
+def report_failure(key: str, result: dict) -> None:
     """Print why a run did not complete and exit non-zero."""
-    print_error(f"{what} {result.get('status', 'failed')}; see the diagnostics log")
+    print_error(t(key, status=result.get("status", "failed")))
     sys.exit(exit_code(result))
 
 
 def print_banner():
     """Print banner"""
-    banner = """
-╔════════════════════════════════════════════════════════════╗
-║                                                              ║
-║        🗣️  agents_debate - Multi-Agent Debate Platform     ║
-║                                                              ║
-║        Multi-Agent Discussion & Decision System             ║
-║        Based on LangGraph                                    ║
-║                                                              ║
-╚════════════════════════════════════════════════════════════╝
-    """
-    console.print(banner)
+    console.print(Panel(f"{t('cli.banner.title')}\n{t('cli.banner.subtitle')}", expand=False))
 
 
 def check_environment(provider_type: str = "claude_code") -> bool:
@@ -80,9 +91,9 @@ def check_environment(provider_type: str = "claude_code") -> bool:
     if not ready:
         print_error(reason)
         command = "codex login status" if provider_type == "codex" else "claude auth status"
-        console.print(f"  [red]✗[/red] {provider.get_name()} must be installed and logged in")
+        console.print(f"  [red]✗[/red] {t('cli.env.must_login', name=provider.get_name())}")
         console.print()
-        console.print(f"[dim]Install the selected CLI, then check with `{command}`[/dim]")
+        console.print(f"[dim]{t('cli.env.check_with', command=command)}[/dim]")
         return False
 
     return True
@@ -93,39 +104,33 @@ def _provider_config(_provider_type: str, web_research: bool) -> dict:
     return {"web_search": web_research}
 
 
-def interactive_mode(provider_type: str = "claude_code", web_research: bool = True):
+def interactive_mode(
+    provider_type: str = "claude_code", web_research: bool = True, language: Lang | None = None
+):
     """Interactive mode"""
     print_banner()
 
     # The CLI check runs before any question is asked (review DTR-12).
     if not check_environment(provider_type):
-        console.print(
-            "\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n"
-        )
+        console.print(f"\n[yellow]{t('cli.wizard.cli_missing')}[/yellow]\n")
         sys.exit(1)
 
     # Input topic
-    console.print("[bold cyan]Please enter debate topic:[/bold cyan]")
+    console.print(f"[bold cyan]{t('cli.wizard.topic')}[/bold cyan]")
     topic = console.input("> ").strip()
 
     if not topic:
-        print_error("Topic cannot be empty")
+        print_error(t("cli.wizard.topic_empty"))
         return
 
-    console.print(
-        "[bold cyan]Optional decision background and goal (leave blank to skip):[/bold cyan]"
-    )
+    console.print(f"[bold cyan]{t('cli.wizard.brief')}[/bold cyan]")
     description = console.input("> ").strip() or None
 
     console.print()
 
     # Input agents
-    console.print(
-        "[bold cyan]Please enter participating agents (format: name,stance,role,is_human):[/bold cyan]"
-    )
-    console.print("[dim]Example: Alice,support,Supporting Expert,human[/dim]")
-    console.print("[dim]         Bob,oppose,Opposing Expert,ai[/dim]")
-    console.print("[dim]         (enter empty line to finish)[/dim]")
+    console.print(f"[bold cyan]{t('cli.wizard.agents')}[/bold cyan]")
+    console.print(f"[dim]{t('cli.wizard.agents_example')}[/dim]")
 
     agents: list[dict[str, Any]] = []
     while True:
@@ -135,7 +140,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
 
         parts = [p.strip() for p in agent_input.split(",")]
         if len(parts) < 2:
-            print_warning("Incorrect format, please use: name,stance,role,is_human")
+            print_warning(t("cli.wizard.bad_format"))
             continue
 
         name = parts[0]
@@ -145,7 +150,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
 
         # Check stance
         if stance not in ["support", "oppose", "neutral"]:
-            print_warning(f"Invalid stance: {stance}, should be support/oppose/neutral")
+            print_warning(t("cli.wizard.bad_stance", stance=stance))
             continue
 
         # Check if human
@@ -154,11 +159,13 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
         agents.append({"name": name, "stance": stance, "role": role, "is_human": is_human})
 
         human_marker = "👤" if is_human else "🤖"
-        console.print(f"[dim]Added: {human_marker} {name} ({stance})[/dim]")
+        console.print(
+            f"[dim]{t('cli.wizard.added', marker=human_marker, name=name, stance=stance)}[/dim]"
+        )
 
     # Use default agents (if none entered)
     if not agents:
-        print_info("Using default agent configuration")
+        print_info(t("cli.wizard.default_agents"))
         agents = [
             {"name": "Alice", "stance": "support", "role": "Supporting Expert"},
             {"name": "Bob", "stance": "oppose", "role": "Opposing Expert"},
@@ -168,7 +175,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
     console.print()
 
     # Input max rounds
-    console.print("[bold cyan]Maximum debate rounds (default 5):[/bold cyan]")
+    console.print(f"[bold cyan]{t('cli.wizard.rounds')}[/bold cyan]")
     rounds_input = console.input("> ").strip()
     max_rounds = int(rounds_input) if rounds_input.isdigit() else 5
 
@@ -183,6 +190,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
             agents=agent_configs,
             termination=TerminationConfig(max_rounds=max_rounds),
             provider_config=_provider_config(provider_type, web_research),
+            language=language,
         )
 
         announce_size(len(agent_configs), max_rounds)
@@ -191,19 +199,14 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
         if any(a.is_human for a in agent_configs):
             # One reader on the terminal: a human debater's turn prompt reads
             # stdin, so a control loop beside it would swallow the statement.
-            console.print(
-                "[dim]Controls are off because a human debater types in this terminal.[/dim]"
-            )
+            console.print(f"[dim]{t('cli.controls.off_human')}[/dim]")
         elif getattr(sys.stdin, "isatty", lambda: False)():
             # Keep CLI controls in this process so commands share the exact
             # MessageGateway used by the running orchestrator. A separate
             # `python -m agents_debate.commands` process has an isolated state.
             from agents_debate.commands import interactive_command_loop
 
-            console.print(
-                "[dim]During the debate, use /pause, /resume <message>, /status, "
-                "or /stop. Type exit or Ctrl+D to leave the control prompt.[/dim]"
-            )
+            console.print(f"[dim]{t('cli.controls.help')}[/dim]")
             threading.Thread(
                 target=interactive_command_loop,
                 name="debate-cli-controls",
@@ -213,56 +216,43 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
 
         if result.get("success"):
             console.print()
-            print_success("Debate completed!")
+            print_success(t("cli.debate.completed"))
         else:
-            report_failure("Debate", result)
+            report_failure("cli.debate.not_completed", result)
 
     except Exception:
-        print_error("Run failed; see sanitized application logs")
+        print_error(t("cli.run_failed"))
         log_failure(logger, "Interactive run failed")
         sys.exit(1)
 
 
 def announce_size(agent_count: int, rounds: int) -> None:
     """Say how big the run is before it starts (review USER-09)."""
-    print_info(
-        f"Up to {agent_count * rounds} speeches ({agent_count} agents x {rounds} rounds); "
-        "expect a few minutes per speech"
-    )
+    print_info(t("cli.size", speeches=agent_count * rounds, agents=agent_count, rounds=rounds))
 
 
 def build_parser() -> argparse.ArgumentParser:
     """The one CLI parser. Abbreviations are off and unknown words exit 2."""
     parser = argparse.ArgumentParser(
-        description="agents_debate - Multi-Agent Debate Platform",
-        allow_abbrev=False,
-        epilog="A topic runs one debate; no topic starts the wizard; --demo runs a preset.",
+        description=t("cli.banner.title"), allow_abbrev=False, epilog=t("cli.parser.epilog")
     )
-    parser.add_argument("topic", nargs="?", help="Debate topic (runs quick mode)")
-    parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
-    parser.add_argument("--quick", "-q", action="store_true", help="Quick mode (needs a topic)")
-    parser.add_argument("--provider", choices=["claude_code", "codex"], default="claude_code")
+    parser.add_argument("topic", nargs="?", help=t("cli.flag.topic"))
+    parser.add_argument("--demo", "-d", action="store_true", help=t("cli.flag.demo"))
+    parser.add_argument("--quick", "-q", action="store_true", help=t("cli.flag.quick"))
     parser.add_argument(
-        "--no-web-search", action="store_true", help="Disable live web research for debater turns"
+        "--provider",
+        choices=["claude_code", "codex"],
+        default="claude_code",
+        help=t("cli.flag.provider"),
     )
-    parser.add_argument(
-        "--description",
-        help="Shared decision brief: background, constraints, priorities, and desired outcome",
-    )
-    parser.add_argument("--rounds", "-r", type=int, help="Maximum rounds, 1..20 (default 5)")
-    parser.add_argument(
-        "--agents",
-        "-a",
-        nargs="+",
-        help="Agent list (format: name:stance:role:ai|human|h:claude_code|codex); "
-        "the last field picks that seat's CLI (default: --provider)",
-    )
-    parser.add_argument(
-        "--human",
-        "-H",
-        action="append",
-        help="Add human participant (format: name:stance, can be used multiple times)",
-    )
+    parser.add_argument("--no-web-search", action="store_true", help=t("cli.flag.no_web_search"))
+    parser.add_argument("--description", help=t("cli.flag.description"))
+    parser.add_argument("--rounds", "-r", type=int, help=t("cli.flag.rounds"))
+    parser.add_argument("--agents", "-a", nargs="+", help=t("cli.flag.agents"))
+    parser.add_argument("--human", "-H", action="append", help=t("cli.flag.human"))
+    parser.add_argument("--language", choices=["en", "zh"], help=t("cli.flag.language"))
+    # Read by reader_lang() before the parser exists; declared so help lists it.
+    parser.add_argument("--lang", choices=["en", "zh"], help=t("cli.flag.lang"))
     return parser
 
 
@@ -275,11 +265,11 @@ def quick_mode(args: argparse.Namespace | None = None):
     if args is None:
         args = parser.parse_args()
     if not args.topic:
-        parser.error("quick mode needs a topic")
+        parser.error(t("cli.error.quick_needs_topic"))
     rounds = 5 if args.rounds is None else args.rounds
 
     if not 1 <= rounds <= 20:
-        parser.error("--rounds must be between 1 and 20")
+        parser.error(t("cli.error.rounds_range"))
 
     valid_stances = {"support", "oppose", "neutral"}
     agents = []
@@ -293,10 +283,7 @@ def quick_mode(args: argparse.Namespace | None = None):
             or (len(parts) > 3 and parts[3].lower() not in {"ai", "human", "h"})
             or (len(parts) > 4 and parts[4] not in {"claude_code", "codex"})
         ):
-            parser.error(
-                f"invalid --agents value {agent_str!r}; expected "
-                "name:support|oppose|neutral[:role[:ai|human|h[:claude_code|codex]]]"
-            )
+            parser.error(t("cli.error.bad_agents", value=repr(agent_str)))
         agents.append(
             {
                 "name": parts[0],
@@ -315,10 +302,7 @@ def quick_mode(args: argparse.Namespace | None = None):
             or not parts[0].strip()
             or parts[1].lower() not in valid_stances
         ):
-            parser.error(
-                f"invalid --human value {human_str!r}; expected "
-                "name:support|oppose|neutral[:role]"
-            )
+            parser.error(t("cli.error.bad_human", value=repr(human_str)))
         agents.append(
             {
                 "name": parts[0],
@@ -331,7 +315,7 @@ def quick_mode(args: argparse.Namespace | None = None):
     print_banner()
 
     if not check_environment(args.provider):
-        print_error("Environment configuration incomplete, cannot run")
+        print_error(t("cli.env.incomplete"))
         sys.exit(1)
 
     announce_size(len(agents) or 3, rounds)  # quick_debate's default is three agents
@@ -343,69 +327,59 @@ def quick_mode(args: argparse.Namespace | None = None):
             description=args.description,
             provider_type=args.provider,
             provider_config=_provider_config(args.provider, not args.no_web_search),
+            language=args.language,
         )
 
         if result.get("success"):
             console.print()
-            print_success("Debate completed!")
-
-            # Print conclusion
+            print_success(t("cli.debate.completed"))
             console.print(
                 Panel(
-                    result.get("conclusion", "No conclusion"),
-                    title="🏁 Final Conclusion",
+                    result.get("conclusion") or t("cli.conclusion.none"),
+                    title=t("cli.conclusion.title"),
                     border_style="green",
                 )
             )
         else:
-            report_failure("Debate", result)
+            report_failure("cli.debate.not_completed", result)
 
     except Exception:
-        print_error("Run failed; see sanitized application logs")
+        print_error(t("cli.run_failed"))
         log_failure(logger, "Quick run failed")
         sys.exit(1)
 
 
-def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
+def demo_mode(
+    provider_type: str = "claude_code", web_research: bool = True, language: Lang | None = None
+):
     """Demo mode - run a real debate on one of the preset topics."""
     print_banner()
 
     if not check_environment(provider_type):
-        print_error(
-            "Demo requires the selected CLI to be installed and logged in; refusing to continue."
-        )
+        print_error(t("cli.demo.cli_missing"))
         sys.exit(1)
 
-    # Preset examples
-    demo_topics = [
-        "Should 4-day work week be implemented?",
-        "Will AI replace human jobs?",
-        "Is remote work more efficient than office work?",
-        "Should plastic bags be completely banned?",
-    ]
+    # Preset topics in the reader language; the debate language follows the topic.
+    demo_topics = [t(f"cli.demo.topic.{i}") for i in range(1, 5)]
 
-    console.print("[bold cyan]Please select demo topic:[/bold cyan]")
+    console.print(f"[bold cyan]{t('cli.demo.select')}[/bold cyan]")
     for i, topic in enumerate(demo_topics, 1):
         console.print(f"  {i}. {topic}")
 
-    choice = console.input("\nPlease enter option (1-4): ").strip()
+    choice = console.input("\n" + t("cli.demo.option")).strip()
 
     try:
         choice_idx = int(choice) - 1
         if 0 <= choice_idx < len(demo_topics):
             topic = demo_topics[choice_idx]
         else:
-            print_error("Invalid option")
+            print_error(t("cli.demo.invalid_option"))
             return
     except ValueError:
-        print_error("Invalid input")
+        print_error(t("cli.demo.invalid_input"))
         return
 
-    print_warning(
-        "Demo mode runs a real CLI-backed debate (not a prerecorded simulation); "
-        "it may use the authenticated provider account's quota. Runtime depends on "
-        "the provider and debate settings."
-    )
+    print_warning(t("cli.demo.cost"))
 
     console.print()
 
@@ -416,31 +390,34 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
             max_rounds=5,
             provider_type=provider_type,
             provider_config=_provider_config(provider_type, web_research),
+            language=language,
         )
 
         if result.get("success"):
             console.print()
-            print_success("Demo completed!")
+            print_success(t("cli.demo.completed"))
         else:
-            report_failure("Demo", result)
+            report_failure("cli.demo.not_completed", result)
 
     except Exception:
-        print_error("Run failed; exception details omitted")
+        print_error(t("cli.run_failed"))
         log_failure(logger, "Demo run failed")
         sys.exit(1)
 
 
 def main():
     """Main entry point"""
+    global _lang
+    _lang = reader_lang(sys.argv[1:])  # before the parser, so help and errors use it
     parser = build_parser()
     args = parser.parse_args()
     quick_options = ["--" + name for name in QUICK_ONLY_OPTIONS if getattr(args, name) is not None]
     if args.demo and (args.quick or args.topic or quick_options):
-        parser.error("--demo takes no topic and no quick-mode options")
+        parser.error(t("cli.error.demo_options"))
     if args.quick and not args.topic:
-        parser.error("--quick needs a topic")
+        parser.error(t("cli.error.quick_flag_needs_topic"))
     if not args.topic and quick_options:
-        parser.error(f"{', '.join(quick_options)}: only valid with a topic")
+        parser.error(t("cli.error.topic_only", options=", ".join(quick_options)))
 
     # Loading a repository-local .env is an entry-point concern. Importing
     # agents_debate.cli as a library must not mutate the caller's environment.
@@ -457,13 +434,17 @@ def main():
 
     try:
         if args.demo:
-            demo_mode(provider_type=args.provider, web_research=not args.no_web_search)
+            demo_mode(args.provider, not args.no_web_search, args.language)
         elif args.topic:
             quick_mode(args)
         else:
-            interactive_mode(provider_type=args.provider, web_research=not args.no_web_search)
+            interactive_mode(
+                provider_type=args.provider,
+                web_research=not args.no_web_search,
+                language=args.language,
+            )
     except EOFError:
-        print_warning("Input closed; exiting without starting a debate.")
+        print_warning(t("cli.input_closed"))
         sys.exit(2)
 
 

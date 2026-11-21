@@ -55,7 +55,8 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 ### 1. 辩论引擎
 - LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
 - 主持人路由：发言轮换、可选乱序、@mention 优先插队
-- 终止条件：最大轮数 / 根据逐字稿计算的轮间词汇重合阈值；Judge 输出结论，界面另行显示轮间词汇重合度（不代表共识）
+- 终止条件：辩论会跑完全部轮次，除非你手动停止（没有提前终止）；Judge 输出结论，界面另行显示轮间词汇重合度（不代表共识）
+- 辩论语言：`--language en|zh`；不填时跟随辩题（含中文字符即为 `zh`）。系统消息、阶段名称和裁判的标签都跟随辩论语言；`--lang` 设置终端自身的语言
 
 ### 2. 人的控制权（Human-in-the-loop）
 - 打断：辩论中发消息即切断当前发言（进程组 kill + ghost mode 丢弃）
@@ -84,7 +85,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
 
-主持人仅依据启发式提前终止判断决定是否提前结束辩论。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+辩论没有提前终止：除非有人停止，否则会跑完全部轮次。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
 ### 三步启动
 
@@ -196,7 +197,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
-        TER["Termination（启发式）<br/>+ Judge（辩手 CLI）"]
+        TER["Termination（最大轮数或停止）<br/>+ Judge（辩手 CLI）"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
     DB[("outputs/*.json<br/>辩论存档")]

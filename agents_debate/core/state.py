@@ -110,7 +110,8 @@ class TerminationStatus(TypedDict):
     """Termination Status"""
 
     should_terminate: bool  # Whether should terminate
-    reason: Optional[str]  # Termination reason
+    reason: Optional[str]  # Termination reason (English, for logs and archives)
+    code: NotRequired[str]  # max_rounds / all_muted / stopped: picks the transcript text
     consensus_level: float  # Consensus level (0-1)
     convergence_score: float  # Convergence score (0-1)
 
@@ -385,9 +386,12 @@ def extract_resources_from_text(text: str) -> List[Resource]:
         )
 
     # Pattern 5: HTTP/HTTPS URLs (general)
-    url_pattern = r"https?://[^\s,;\)]+(?:\.[a-z]{2,})(?:/[^\s,;\)]*)?"
+    # ASCII link characters only (RFC 3986, without , ; ( ) that end a link in
+    # prose), so a Chinese full stop or the next clause never joins the link.
+    link_chars = r"[A-Za-z0-9\-._~:/?#\[\]@!$&'*+=%]"
+    url_pattern = rf"https?://{link_chars}+(?:\.[a-z]{{2,}})(?:/{link_chars}*)?"
     for match in re.finditer(url_pattern, text):
-        url = match.group(0)
+        url = match.group(0).rstrip(".,;:!?*")
         # Skip if already captured by other patterns
         if any(r.get("url") == url for r in resources):
             continue

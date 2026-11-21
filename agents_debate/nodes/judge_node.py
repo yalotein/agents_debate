@@ -13,6 +13,7 @@ from agents_debate.core.state import (
     create_message,
     get_debate_history,
 )
+from agents_debate.i18n import state_lang, tr, tr_n
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
@@ -41,10 +42,8 @@ def measured_consensus(state: DebateState) -> Optional[float]:
     return ModeratorNode.round_overlap(state, round_number)
 
 
-#: The honest "no synthesis" line (B19): it never stands in for a verdict.
-NO_SYNTHESIS_LINE = (
-    "No synthesis was written. The sections below are computed from the debate transcript."
-)
+#: The honest "no synthesis" line (B19), English; a debate gets it in its own language.
+NO_SYNTHESIS_LINE = tr("transcript.judge.no_synthesis", "en")
 #: A judge call that fails is tried once more before the debate has no synthesis.
 JUDGE_ATTEMPTS = 2
 _FOOTER_KEYS = {"recommendation", "confidence", "decisive_claims", "blind_spots"}
@@ -131,7 +130,7 @@ def parse_judge_output(output: str) -> Tuple[str, Optional[Dict[str, Any]]]:
     return output[:start].strip(), footer
 
 
-def _last_position_line(state: DebateState, agent_name: str) -> str:
+def _last_position_line(state: DebateState, agent_name: str, lang: str) -> str:
     """One-line version of an agent's last statement."""
     for msg in reversed(state["messages"]):
         if msg.get("agent_name") == agent_name and msg.get("role") == MessageRole.AGENT:
@@ -140,8 +139,8 @@ def _last_position_line(state: DebateState, agent_name: str) -> str:
             )
             if len(first_line) > 140:
                 first_line = first_line[:137] + "..."
-            return first_line or "(empty statement)"
-    return "(no statement recorded)"
+            return first_line or tr("transcript.facts.empty_statement", lang)
+    return tr("transcript.facts.no_statement", lang)
 
 
 def build_computed_facts(state: DebateState, consensus: Optional[float]) -> str:
@@ -151,37 +150,54 @@ def build_computed_facts(state: DebateState, consensus: Optional[float]) -> str:
     position, rounds, termination reason, measured overlap. None of it is a
     recommendation (plan M5.3, B19).
     """
+    lang = state_lang(state)
     termination = state.get("termination_status", {})
-    reason = termination.get("reason") or "unknown reason"
-    stance_words = {"support": "support", "oppose": "oppose", "neutral": "neutral"}
+    code = termination.get("code")
+    max_rounds = state.get("config", {}).get("termination", {}).get("max_rounds")
+    reason = (
+        tr(f"transcript.termination.{code}", lang, max_rounds=max_rounds)
+        if code
+        else termination.get("reason") or tr("transcript.termination.unknown", lang)
+    )
     lines = [
-        f'Topic: "{state["topic"]}" — {state["current_round"]} round(s), '
-        f"{len(state['messages'])} message(s).",
-        f"Termination: {reason}.",
-        "Final positions:",
+        tr(
+            "transcript.facts.summary",
+            lang,
+            topic=state["topic"],
+            rounds=state["current_round"],
+            messages=len(state["messages"]),
+        ),
+        tr("transcript.facts.termination", lang, reason=reason),
+        tr("transcript.facts.positions", lang),
     ]
     for name, agent_state in state["agents"].items():
         stance = agent_state.get("stance")
-        stance_str = stance_words.get(getattr(stance, "value", stance), str(stance))
-        speaks = agent_state.get("speaks_count", 0)
-        position = _last_position_line(state, name)
+        stance = getattr(stance, "value", stance)
+        count = tr_n("transcript.facts.speeches", agent_state.get("speaks_count", 0), lang)
         lines.append(
-            f"- {name} ({stance_str}, {speaks} speech{'es' if speaks != 1 else ''}): {position}"
+            tr(
+                "transcript.facts.position",
+                lang,
+                name=name,
+                stance=tr(f"transcript.stance.{stance}", lang),
+                count=count,
+                position=_last_position_line(state, name, lang),
+            )
         )
     if consensus is None:
-        lines.append("Round vocabulary overlap: not measured (requires two complete rounds).")
+        lines.append(tr("transcript.facts.overlap_unmeasured", lang))
     else:
-        lines.append(f"Round vocabulary overlap (not agreement): {consensus:.0%}")
+        lines.append(tr("transcript.facts.overlap", lang, percent=f"{consensus:.0%}"))
     return "\n".join(lines)
 
 
-def _decided_text(prose: str, footer: Dict[str, Any]) -> str:
+def _decided_text(prose: str, footer: Dict[str, Any], lang: str) -> str:
     """The judge's verdict as the transcript, terminal and Feishu show it."""
-    lines = [prose, "", f"Recommendation: {footer['recommendation']}"]
-    lines.append(f"Confidence: {footer['confidence']:.0%}")
+    lines = [prose, "", tr("transcript.judge.recommendation", lang, text=footer["recommendation"])]
+    lines.append(tr("transcript.judge.confidence", lang, percent=f"{footer['confidence']:.0%}"))
     spots = footer.get("blind_spots", [])
     if spots:
-        lines += ["Blind spots:"] + [f"- {spot['text']}" for spot in spots]
+        lines += [tr("transcript.judge.blind_spots", lang)] + [f"- {s['text']}" for s in spots]
     return "\n".join(lines).strip()
 
 
@@ -293,14 +309,15 @@ class JudgeNode:
         blind_spots: list = []
         if output is None:
             synthesis = no_synthesis(reason)
-            conclusion = f"{NO_SYNTHESIS_LINE}\n\n{build_computed_facts(state, consensus)}"
+            no_synthesis_line = tr("transcript.judge.no_synthesis", state_lang(state))
+            conclusion = f"{no_synthesis_line}\n\n{build_computed_facts(state, consensus)}"
         else:
             prose, footer = parse_judge_output(output)
             text = prose[:_MAX_VERDICT_CHARS] or None
             synthesis = no_synthesis("JUDGE_FOOTER") | {"method": "judge_seat", "text": text}
             conclusion = prose
             if footer is not None:
-                conclusion = _decided_text(prose, footer)
+                conclusion = _decided_text(prose, footer, state_lang(state))
                 synthesis.update(
                     recommendation=footer["recommendation"],
                     confidence=footer["confidence"],
@@ -346,4 +363,5 @@ class JudgeNode:
             ),
             history=external_input_block(get_debate_history(state)),
             stances=external_input_block("\n".join(stances_summary)),
+            language_rule=tr("prompt.rule.judge_language", state_lang(state)),
         )

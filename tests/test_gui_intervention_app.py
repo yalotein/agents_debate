@@ -112,7 +112,7 @@ def test_gui_intervention_routes_through_graph_and_delivers_request(
             AgentConfig(name="First", stance="support", role="first"),
             AgentConfig(name="Target", stance="oppose", role="target"),
         ],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     orchestrator.setup(config, prebuilt_agents=agents)
 

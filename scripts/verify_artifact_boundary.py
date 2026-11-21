@@ -12,6 +12,8 @@ from pathlib import PurePosixPath
 REQUIRED_MEMBERS = {
     "agents_debate/utils/prompt_boundary.py",
     "agents_debate/providers/feishu_message_content.py",
+    "agents_debate/locales/en.json",
+    "agents_debate/locales/zh.json",
 }
 FORBIDDEN_COMPONENTS = {"tests", ".env", ".venv", "outputs"}
 FORBIDDEN_PATHS = {"gui/app.py", "gui/interventions.py"}

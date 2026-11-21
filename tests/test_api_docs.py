@@ -194,20 +194,10 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
 def test_documented_configuration_defaults_match_runtime_models():
     termination = TerminationConfig()
     memory = MemoryConfig()
-    assert termination.model_dump() == {
-        "max_rounds": 5,
-        "consensus_threshold": 0.95,
-        "convergence_threshold": 0.85,
-        "idle_rounds": 2,
-        "enable_early_termination": True,
-    }
+    assert termination.model_dump() == {"max_rounds": 5}
     assert memory.enabled is None
     assert "`enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out)" in DOC
     assert "`max_rounds=5` (1–20)" in DOC
-    assert "`consensus_threshold=0.95`" in DOC
-    assert "`convergence_threshold=0.85`" in DOC
-    assert "`idle_rounds=2`" in DOC
-    assert "`enable_early_termination=True`" in DOC
 
 
 def test_every_configuration_model_field_and_default_is_documented():

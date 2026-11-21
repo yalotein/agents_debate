@@ -37,16 +37,16 @@ def gui():
 
 
 class TestQuickStartEnvHonoring:
-    def test_bilingual_quick_start_documents_heuristic_stop_and_cli_judge(self):
+    def test_bilingual_quick_start_documents_no_early_stop_and_cli_judge(self):
         root = Path(__file__).resolve().parents[1]
         english = (root / "README.md").read_text(encoding="utf-8")
         chinese = (root / "README_zh.md").read_text(encoding="utf-8")
 
-        # Early stop is the heuristic alone; the judge runs on the CLI and an
-        # unreadable verdict is reported as "no synthesis", not a template (B19).
-        assert "only on heuristic early-stop checks." in english
+        # No early stop (B16); the judge runs on the CLI and an unreadable
+        # verdict is reported as "no synthesis", not a template (B19).
+        assert "A debate has no early stop" in english
         assert 'the result says "no synthesis" instead of a template' in english
-        assert "仅依据启发式提前终止判断" in chinese
+        assert "辩论没有提前终止" in chinese
         assert "而不是使用模板" in chinese
 
     def test_import_does_not_load_repository_dotenv(self, monkeypatch):

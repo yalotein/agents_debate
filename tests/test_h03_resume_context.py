@@ -79,7 +79,7 @@ def test_http_resume_message_race_does_not_let_next_agent_pass_without_context(m
     config = DebateConfig(
         topic="H03 resume context fixture",
         agents=[AgentConfig(name=name, role="participant") for name in ("A", "B")],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     orchestrator = DebateOrchestrator(message_gateway=gateway)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -188,7 +188,7 @@ def test_http_resume_without_message_preserves_real_graph_state(monkeypatch):
     config = DebateConfig(
         topic="H02 message-free resume fixture",
         agents=[AgentConfig(name=name, role="participant") for name in ("A", "B")],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     orchestrator = DebateOrchestrator(message_gateway=gateway)
     with contextlib.redirect_stdout(io.StringIO()):

@@ -25,7 +25,7 @@ result = orchestrator.run_debate()
 
 if result["success"]:
     print(result["conclusion"])          # judge's final conclusion
-    print(result["state"]["termination_status"])  # early-stop scores and termination reason
+    print(result["state"]["termination_status"])  # termination reason and round overlap
     # full transcript also exported to outputs/debate_<timestamp>.json
 ```
 
@@ -74,7 +74,7 @@ Current public call signatures (arguments and defaults; annotations omitted):
 DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None, output_dir=None)
-quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None)
+quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None, language=None)
 MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user=None, semantic_index_enabled=True)
 MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
 MemoryClient.recall_investigation(investigation_id=None)
@@ -86,15 +86,17 @@ Every configuration model rejects unknown fields with a validation error.
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
-| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
-| `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
+| `TerminationConfig` | `max_rounds=5` (1–20) |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
 
-The legacy `consensus_threshold` name is retained for configuration compatibility. The deterministic fallback compares adjacent-round vocabulary overlap; this is a repetition/topic-overlap signal, not a measure of agreement. The result's displayed round-overlap metric is calculated from the transcript and exported separately from the moderator's early-stop scores.
+A debate has no early stop: it runs `max_rounds` rounds unless a person stops it or every seat is muted (decision B16; an early stop on claim-ledger facts is planned). The adjacent-round vocabulary overlap is measured and reported, never acted on; it is a repetition/topic-overlap signal, not a measure of agreement. Chinese text counts as overlapping two-character pairs (`agents_debate.utils.text_tokens`).
 
-In JSON archives, `termination.consensus_level` remains the moderator's early-stop score for compatibility. `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
+The debate language drives every system line stored in the transcript (opening notice, failure and circuit notices, the judge's "no synthesis" facts and verdict labels), the stage name and one language rule line in each debater and judge prompt. The rest of the prompt frame stays English and speeches are never translated. The texts live in `agents_debate/locales/en.json` and `zh.json`, read through `agents_debate.i18n.tr`. The archive config records `language`.
+
+In JSON archives, `termination.consensus_level` is the adjacent-round overlap at the end of the last round (kept for compatibility). `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
 
 Full debate archives declare top-level `schema_version: 1`. Archives without `schema_version` are treated as legacy version 0 and remain readable when their required structure is valid; explicit unsupported or malformed versions are rejected with the generic unsupported-format message. The GUI does not rewrite or migrate legacy files in place. Transcript-only `export_messages_only()` output is a JSON list, not a full debate archive, and does not use this schema field.
 

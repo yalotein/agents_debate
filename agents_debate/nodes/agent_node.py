@@ -14,6 +14,7 @@ from agents_debate.core.state import (
     append_messages,
     create_message,
 )
+from agents_debate.i18n import state_lang, tr
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
 from agents_debate.utils.speech_compliance import speech_tag_compliance
@@ -112,6 +113,7 @@ def stop_termination_command() -> Command:
             "termination_status": {
                 "should_terminate": True,
                 "reason": "Human requested stop via message gateway",
+                "code": "stopped",
                 "consensus_level": 0.0,
                 "convergence_score": 0.0,
             },
@@ -212,7 +214,12 @@ def create_agent_node(
         generated_response = False
         if is_human_agent:
             # Human agent - just acknowledge
-            response = f"收到 {sender_name} 的艾特: {mention_content}"
+            response = tr(
+                "transcript.mention.received",
+                state_lang(state),
+                sender=sender_name,
+                content=mention_content,
+            )
         else:
             # AI agent - generate response. A failure or abort raises to
             # agent_node's handler; never record a canned reply as a speech.
@@ -259,7 +266,6 @@ Keep your response focused and relevant."""
             if tag_meta:
                 message["metadata"].update(tag_meta)
 
-        # Print message
         print_debate_message(message, state)
 
         # A queued mention is still an accepted AI speech. Keep its finding and
@@ -538,8 +544,7 @@ Keep your response focused and relevant."""
                 if tag_meta:
                     message["metadata"].update(tag_meta)
 
-            # Print message
-            print_debate_message(message, state)
+                print_debate_message(message, state)
 
             # Store to memory (only if not interrupted)
             _store_speech_memory(memory_client, agent, response, resources)
@@ -554,7 +559,6 @@ Keep your response focused and relevant."""
                 agent_state["circuit_state"] = "closed"
                 agent_state["circuit_reopen_round"] = None
 
-            # Return Command jumping back to moderator
             return Command(
                 update={
                     "messages": append_messages(state, message, *late_human_messages),
@@ -572,12 +576,12 @@ Keep your response focused and relevant."""
             print_warning("Agent failed to speak; exception details omitted")
             log_failure(logger, "Agent failed to speak")
 
-            # Create error message
             error_message = create_message(
                 agent_name=agent_name,
-                content="(Speech failed; see sanitized application diagnostics)",
+                content=tr("transcript.speech_failed", state_lang(state)),
                 state=state,
             )
+            error_message["metadata"]["speech_failed"] = True  # the text is in the debate language
             research_status = getattr(agent, "last_research_status", None)
             if research_status:
                 error_message["metadata"]["web_research"] = research_status
@@ -600,25 +604,20 @@ Keep your response focused and relevant."""
 
             new_messages = append_messages(state, *consumed_human_messages, error_message)
             if circuit_opened:
+                lang = state_lang(state)
                 if recovery_probe_failed:
-                    reason = "recovery probe failed; circuit reopened"
+                    reason = tr("transcript.circuit.probe_failed", lang)
                 else:
-                    reason = (
-                        f"{MAX_CONSECUTIVE_FAILURES} consecutive speech failures; " "circuit opened"
-                    )
+                    reason = tr("transcript.circuit.failures", lang, n=MAX_CONSECUTIVE_FAILURES)
                 print_warning(f"Agent circuit opened ({reason})")
                 new_messages.append(
                     create_message(
                         agent_name="System",
-                        content=(
-                            f"[System] {agent_name} circuit is open ({reason}); "
-                            "a recovery probe will be scheduled after one round."
-                        ),
+                        content=tr("transcript.circuit.open", lang, name=agent_name, reason=reason),
                         state=state,
                     )
                 )
 
-            # Return Command jumping back to moderator
             return Command(
                 update={"messages": new_messages, "agents": updated_agents}, goto="moderator"
             )

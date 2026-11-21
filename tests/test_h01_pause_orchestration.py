@@ -56,7 +56,7 @@ def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch
     config = DebateConfig(
         topic="H01 pause boundary fixture",
         agents=[AgentConfig(name=name, role="participant") for name in ("A", "B")],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     orchestrator = DebateOrchestrator(message_gateway=gateway)
     with contextlib.redirect_stdout(io.StringIO()):

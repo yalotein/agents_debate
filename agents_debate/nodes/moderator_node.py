@@ -1,7 +1,6 @@
 """Moderator Node - Control Debate Flow"""
 
 import logging
-import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -14,8 +13,10 @@ from agents_debate.core.state import (
     MessageRole,
     create_message,
 )
+from agents_debate.i18n import state_lang, tr
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info
+from agents_debate.utils.text_tokens import text_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ class ModeratorNode:
 
     Responsible for controlling debate flow:
     1. Decide next speaker
-    2. Check termination conditions
+    2. End the debate after the last round (no early stop: decision B16)
     3. Advance debate stage
     4. Shuffle speaker order (if enabled)
     5. Send moderator messages to Feishu (if configured)
@@ -146,30 +147,20 @@ class ModeratorNode:
         if current_stage == DebateStage.INIT:
             return self._start_opening(state)
 
-        # Check if should terminate
-        termination_check = self._check_termination(state)
-        if termination_check["should_terminate"]:
-            return Command(
-                update={
-                    "termination_status": termination_check,
-                    "current_stage": DebateStage.CONCLUDED,
-                },
-                goto="judge_node",
-            )
-
-        # Check round limit. The final round has to FINISH first: testing
-        # `current_round >= max_rounds` on entry cut the last round short, so a
-        # 3-agent 5-round debate delivered 13 speeches instead of 15.
-        # max_rounds lives under termination config (e.g. config["termination"]["max_rounds"])
+        # The final round has to FINISH first: testing `current_round >=
+        # max_rounds` on entry cut the last round short. Nothing else ends a
+        # debate early here (B16); the round overlap is only reported.
         max_rounds = config.get("termination", {}).get("max_rounds", config.get("max_rounds", 5))
         if current_round >= max_rounds and self._round_complete(state):
+            overlap = self.round_overlap(state, current_round)
             return Command(
                 update={
                     "termination_status": {
                         "should_terminate": True,
                         "reason": f"Reached maximum rounds ({max_rounds})",
-                        "consensus_level": termination_check.get("consensus_level", 0.0),
-                        "convergence_score": termination_check.get("convergence_score", 0.0),
+                        "code": "max_rounds",
+                        "consensus_level": overlap,
+                        "convergence_score": overlap,
                     },
                     "current_stage": DebateStage.CONCLUDED,
                 },
@@ -196,19 +187,19 @@ class ModeratorNode:
         description = state.get("description", "")
 
         # Build announcement content
+        lang = state_lang(state)
         announcement_lines = [
-            "💬 === Discussion Started ===",
-            f"📌 Topic: {topic}",
+            tr("transcript.opening.title", lang),
+            tr("transcript.opening.topic", lang, topic=topic),
         ]
 
         if description:
             displayed_brief = description
             if len(displayed_brief) > 2_000:
                 displayed_brief = (
-                    displayed_brief[:2_000]
-                    + "\n… (opening notice shortened; the full brief is still provided to agents)"
+                    displayed_brief[:2_000] + "\n" + tr("transcript.opening.brief_shortened", lang)
                 )
-            announcement_lines.extend(["🎯 Human decision brief:", displayed_brief])
+            announcement_lines.extend([tr("transcript.opening.brief", lang), displayed_brief])
 
         # Add participants list
         participants = []
@@ -219,8 +210,10 @@ class ModeratorNode:
             )
             participants.append(f"{stance_emoji} {name}")
 
-        announcement_lines.append(f"👥 Participants: {' | '.join(participants)}")
-        announcement_lines.append("💬 Let's start - please share your first thoughts.")
+        announcement_lines.append(
+            tr("transcript.opening.participants", lang, names=" | ".join(participants))
+        )
+        announcement_lines.append(tr("transcript.opening.start", lang))
 
         announcement = "\n".join(announcement_lines)
 
@@ -326,6 +319,7 @@ class ModeratorNode:
                 "termination_status": {
                     "should_terminate": True,
                     "reason": "All speakers have been muted",
+                    "code": "all_muted",
                     "consensus_level": 0.0,
                     "convergence_score": 0.0,
                 },
@@ -443,53 +437,6 @@ class ModeratorNode:
 
         return {"stage": new_stage, "round": new_round}
 
-    def _check_termination(self, state: DebateState) -> Dict[str, Any]:
-        """Check if debate should terminate
-
-        Returns:
-            {
-                "should_terminate": bool,
-                "consensus_level": float,
-                "convergence_score": float,
-                "reason": str
-            }
-        """
-        config = state["config"]
-        termination_config = config.get("termination", {})
-
-        # If early termination disabled, continue
-        if not termination_config.get("enable_early_termination", True):
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0,
-                "reason": "Early termination is disabled",
-            }
-
-        # Simple heuristic check
-        current_round = state["current_round"]
-
-        # Need at least 3 rounds before checking termination
-        if current_round < 3:
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0,
-                "reason": "Need at least three rounds before early termination checks",
-            }
-
-        # A convergence judgment applies to a complete round, not whichever
-        # agent happened to speak immediately before the moderator ran.
-        if not self._round_complete(state):
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0,
-                "reason": "Current round is incomplete; continue to remaining speakers",
-            }
-
-        return self._heuristic_termination_check(state)
-
     @staticmethod
     def round_vocabulary(state: DebateState, round_number: int) -> set:
         """Word set spoken by debaters in one round."""
@@ -500,17 +447,16 @@ class ModeratorNode:
                 and msg.get("round_number") == round_number
                 and msg["agent_name"] in state["agents"]
             ):
-                words.update(re.findall(r"\w+", msg["content"].lower()))
+                words.update(text_tokens(msg["content"]))
         return words
 
     @classmethod
     def round_overlap(cls, state: DebateState, round_number: int) -> float:
         """Jaccard overlap between this round and the one before it.
 
-        A high value means the room is repeating itself, which is the signal
-        behind ``convergence_threshold``. Returns 0.0 before round 2. The
-        judge reuses this as a round-overlap indicator; it does not measure
-        agreement or whether the agents' positions are aligned.
+        A high value means the room is repeating itself. It is shown, never
+        acted on (B16), and it does not measure agreement. Returns 0.0 before
+        round 2. Chinese counts by character pairs (``text_tokens``).
         """
         if round_number < 2:
             return 0.0
@@ -519,72 +465,3 @@ class ModeratorNode:
         if not current or not previous:
             return 0.0
         return len(current & previous) / len(current | previous)
-
-    def _heuristic_termination_check(self, state: DebateState) -> Dict[str, Any]:
-        """Heuristic termination check.
-
-        Reads ``max_rounds``, ``convergence_threshold`` and ``idle_rounds``
-        from the termination config instead of returning constants; the
-        reported ``consensus_level`` is a measured overlap, not 0.5.
-        """
-        current_round = state["current_round"]
-        config = state["config"]
-        termination_config = config.get("termination", {})
-
-        overlap = self.round_overlap(state, current_round)
-
-        # Max rounds: only once the final round has actually finished, so the
-        # last speakers are not cut off.
-        max_rounds = termination_config.get("max_rounds", 5)
-        if current_round >= max_rounds and self._round_complete(state):
-            return {
-                "should_terminate": True,
-                "consensus_level": overlap,
-                "convergence_score": overlap,
-                "reason": f"Reached maximum rounds {max_rounds}",
-            }
-
-        # Need some history before convergence means anything.
-        if len(state["messages"]) < len(state["agents"]) * 2:
-            return {
-                "should_terminate": False,
-                "consensus_level": 0.0,
-                "convergence_score": 0.0,
-                "reason": "Not enough debate history to assess convergence",
-            }
-
-        # Converged when the last `idle_rounds` rounds each repeated the round
-        # before them beyond `convergence_threshold`.
-        threshold = termination_config.get("convergence_threshold", 0.85)
-        idle_rounds = termination_config.get("idle_rounds", 2)
-        recent = [
-            self.round_overlap(state, r)
-            for r in range(current_round, current_round - idle_rounds, -1)
-            if r >= 2
-        ]
-        if len(recent) == idle_rounds and all(value >= threshold for value in recent):
-            return {
-                "should_terminate": True,
-                "consensus_level": overlap,
-                "convergence_score": overlap,
-                "reason": (
-                    f"Viewpoints converged: {idle_rounds} consecutive rounds "
-                    f"above {threshold:.0%} overlap"
-                ),
-            }
-
-        consensus_threshold = termination_config.get("consensus_threshold", 0.95)
-        if overlap >= consensus_threshold:
-            return {
-                "should_terminate": True,
-                "consensus_level": overlap,
-                "convergence_score": overlap,
-                "reason": f"Reached consensus threshold ({consensus_threshold:.0%})",
-            }
-
-        return {
-            "should_terminate": False,
-            "consensus_level": overlap,
-            "convergence_score": overlap,
-            "reason": "Continue discussion to reach clearer conclusion",
-        }

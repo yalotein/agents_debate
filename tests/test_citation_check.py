@@ -779,7 +779,7 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
             AgentConfig(name="Pro", stance="support", role="proponent"),
             AgentConfig(name="Con", stance="oppose", role="reviewer"),
         ],
-        termination=TerminationConfig(max_rounds=2, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=2),
     )
     agents = {
         "Pro": MultiRoundCitingAgent("Pro", "support", 0),
@@ -848,7 +848,7 @@ def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, c
             AgentConfig(name="Access Advocate", stance="support", role="access advocate"),
             AgentConfig(name="Operations Reviewer", stance="oppose", role="cost reviewer"),
         ],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     agents = {
         "Access Advocate": DoiCitingAgent("Access Advocate", "support"),
@@ -1042,7 +1042,7 @@ def test_disabled_checking_stays_unverified_through_debate_archive_and_badge(
             AgentConfig(name="Pro", stance="support", role="proponent"),
             AgentConfig(name="Con", stance="oppose", role="reviewer"),
         ],
-        termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+        termination=TerminationConfig(max_rounds=1),
     )
     orchestrator = DebateOrchestrator(post_speech_delay=0)
     orchestrator.setup(config, prebuilt_agents=agents)

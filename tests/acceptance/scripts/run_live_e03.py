@@ -126,13 +126,7 @@ def main(argv: list[str] | None = None) -> int:
                         ),
                     ),
                 ],
-                termination=TerminationConfig(
-                    max_rounds=5,
-                    consensus_threshold=1.0,
-                    convergence_threshold=1.0,
-                    idle_rounds=5,
-                    enable_early_termination=False,
-                ),
+                termination=TerminationConfig(max_rounds=5),
                 verbose=False,
                 provider_config={"timeout": 180, "disallowed_tools": DISALLOWED_TOOLS},
             )

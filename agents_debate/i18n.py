@@ -1,0 +1,73 @@
+"""One text catalogue for the engine (design 40, sections 2 and 3).
+
+``locales/en.json`` and ``locales/zh.json`` hold every system line, stage name,
+prompt rule line and CLI text. Two settings stay apart: the reader language
+(who is looking: CLI, later HTTP and web) and the debate language (what the
+debaters write in; stored transcript lines follow it).
+"""
+
+import json
+import logging
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, Literal, Optional, cast
+
+from agents_debate.utils.text_tokens import HAN_RUN
+
+Lang = Literal["en", "zh"]
+LANGS: tuple[Lang, ...] = ("en", "zh")
+LOCALES_DIR = Path(__file__).resolve().parent / "locales"
+
+logger = logging.getLogger(__name__)
+_missing_logged: set[str] = set()
+
+
+@lru_cache(maxsize=None)
+def catalogue(lang: Lang) -> Dict[str, str]:
+    """The flat key-to-text table of one language."""
+    table: Dict[str, str] = json.loads((LOCALES_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+    return table
+
+
+def lang_code(value: Optional[str]) -> Optional[Lang]:
+    """``zh-CN``, ``zh_TW.UTF-8``, ``EN`` and the like to ``en``/``zh``; anything else None."""
+    if not value:
+        return None
+    head = value.strip().lower().replace("_", "-").replace(".", "-").split("-")[0]
+    return cast(Lang, head) if head in LANGS else None
+
+
+def pick_lang(explicit: Optional[str], fallback: Optional[str]) -> Lang:
+    """Reader language: an explicit choice, then a header or env value, then ``en``."""
+    return lang_code(explicit) or lang_code(fallback) or "en"
+
+
+def resolve_debate_language(requested: Optional[str], topic: str) -> Lang:
+    """Debate language; None is auto: ``zh`` when the topic holds a Han character."""
+    if requested is not None:
+        if requested not in LANGS:
+            raise ValueError("language must be 'en' or 'zh'")
+        return cast(Lang, requested)
+    return "zh" if HAN_RUN.search(topic) else "en"
+
+
+def tr(key: str, lang: str, **params: object) -> str:
+    """Text for ``key``: the ``lang`` text, else English, else the key (logged once)."""
+    text = catalogue(lang_code(lang) or "en").get(key) or catalogue("en").get(key)
+    if text is None:
+        if key not in _missing_logged:
+            _missing_logged.add(key)
+            logger.warning("Missing catalogue key: %s", key)
+        return key
+    return text.format_map(params) if params else text
+
+
+def tr_n(key: str, n: int, lang: str, **params: object) -> str:
+    """Counted text: ``key.one`` for 1, else ``key.other``; ``n`` is a placeholder."""
+    return tr(f"{key}.{'one' if n == 1 else 'other'}", lang, n=n, **params)
+
+
+def state_lang(state: object) -> str:
+    """The debate language a run's state carries; ``en`` for states made before it existed."""
+    config = state.get("config") if isinstance(state, dict) else None
+    return (config or {}).get("language") or "en"

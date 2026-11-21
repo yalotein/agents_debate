@@ -326,6 +326,7 @@ class TestOutputsAnchoring:
         dispositions = {
             DebateConfig: (
                 {
+                    "language",
                     "agents",
                     "termination",
                     "shuffle_speakers",
@@ -340,17 +341,7 @@ class TestOutputsAnchoring:
                 set(),
                 {"system_prompt", "system_rules"},
             ),
-            TerminationConfig: (
-                {
-                    "max_rounds",
-                    "consensus_threshold",
-                    "convergence_threshold",
-                    "idle_rounds",
-                    "enable_early_termination",
-                },
-                set(),
-                set(),
-            ),
+            TerminationConfig: ({"max_rounds"}, set(), set()),
             MemoryConfig: (
                 set(),
                 set(),
@@ -397,7 +388,9 @@ class TestOutputsAnchoring:
         )
         archive_config = export_module._safe_config_for_export(config.model_dump())
 
+        assert archive_config["language"] == "en"
         assert set(archive_config) == {
+            "language",
             "agents",
             "termination",
             "shuffle_speakers",
@@ -407,7 +400,7 @@ class TestOutputsAnchoring:
         assert archive_config["agents"][0] == {
             "name": "Reviewer",
             "stance": "neutral",
-            "role": "辩论参与者",
+            "role": "Debate participant",
             "is_human": False,
             "provider": None,
             "model": None,
@@ -508,57 +501,11 @@ class TestOutputsAnchoring:
             ],
             max_rounds=7,
             shuffle_speakers=True,
-            enable_early_termination=False,
         )
 
         assert config.termination.max_rounds == 7
-        assert config.termination.enable_early_termination is False
         assert config.shuffle_speakers is True
         assert [agent.name for agent in config.agents] == ["Alice", "Bob"]
-
-    def test_gui_early_termination_setting_controls_compiled_debate(
-        self, gui, tmp_path, monkeypatch
-    ):
-        from agents_debate.core.config import AgentConfig
-        from agents_debate.core.message_gateway import reset_message_gateway
-
-        class RepetitiveParticipant:
-            def __init__(self, name):
-                self.name = name
-                self.stance = "neutral"
-                self.role = "participant"
-                self.provider = None
-
-            def generate_response(self, _state, memory_context=None):
-                return "the same evidence supports this conclusion", []
-
-        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        participant_names = ["Alice", "Bob"]
-        observed = {}
-        for enabled in (True, False):
-            reset_message_gateway()
-            config = gui.build_debate_config(
-                topic=f"GUI termination {enabled}",
-                agents=[AgentConfig(name=name, role="participant") for name in participant_names],
-                max_rounds=4,
-                shuffle_speakers=False,
-                enable_early_termination=enabled,
-            )
-            orchestrator = DebateOrchestrator()
-            orchestrator.setup(
-                config,
-                prebuilt_agents={name: RepetitiveParticipant(name) for name in participant_names},
-            )
-            result = orchestrator.run_debate()
-            assert result["success"], result.get("error")
-            observed[enabled] = [
-                message
-                for message in result["state"]["messages"]
-                if message["agent_name"] in participant_names
-            ]
-
-        assert len(observed[True]) < 2 * config.termination.max_rounds
-        assert len(observed[False]) == 2 * config.termination.max_rounds
 
     def test_gui_setup_validation_catches_empty_long_and_duplicate_inputs(self, gui):
         from agents_debate.core.config import MAX_TOPIC_CHARS, AgentConfig

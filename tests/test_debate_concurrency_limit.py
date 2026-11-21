@@ -122,7 +122,7 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
                 AgentConfig(name=names[0], stance="support", role="supporter"),
                 AgentConfig(name=names[1], stance="oppose", role="reviewer"),
             ],
-            termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+            termination=TerminationConfig(max_rounds=1),
         )
         agents = {
             name: IsolatedAgent(

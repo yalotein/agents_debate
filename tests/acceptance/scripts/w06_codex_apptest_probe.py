@@ -64,7 +64,6 @@ def main(argv: list[str] | None = None) -> int:
             _widget(app, "slider", "custom_agent_count").set_value(2).run()
             _widget(app, "slider", "max_rounds_input").set_value(2).run()
             _widget(app, "checkbox", "shuffle_speakers_input").set_value(True).run()
-            _widget(app, "checkbox", "early_termination_input").set_value(False).run()
             _widget(app, "text_input", "agent_name_0").set_value("Agent_1").run()
             _widget(app, "text_input", "agent_name_1").set_value("Agent_2").run()
 
@@ -136,10 +135,8 @@ def main(argv: list[str] | None = None) -> int:
             if metadata.get("shuffle_enabled") is not True:
                 raise AssertionError("the archived run lost the browser-selected shuffle setting")
             termination = (archives[0].get("config") or {}).get("termination") or {}
-            if termination.get("enable_early_termination") is not False:
-                raise AssertionError(
-                    "the archived run lost the browser-selected termination setting"
-                )
+            if termination.get("max_rounds") != 2:
+                raise AssertionError("the archived run lost the browser-selected round limit")
             shuffle_history = archives[0].get("shuffle_history") or []
             if not shuffle_history or any(
                 set(item.get("order", [])) != {"Agent_1", "Agent_2"} for item in shuffle_history

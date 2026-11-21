@@ -56,11 +56,6 @@ def audit_config_help(page, locale: str) -> int:
             if english
             else "随机调整每轮智能体发言顺序，减少顺序偏差"
         ),
-        (
-            "End early when the round-overlap threshold is reached. Vocabulary overlap is not agreement."
-            if english
-            else "达到轮间词汇重合阈值时提前终止辩论。词汇重合不等于观点一致。"
-        ),
         "Number of agents in the debate (2-6)" if english else "参与辩论的智能体数量（2-6）",
         (
             "When off, Claude cannot use WebSearch/WebFetch tools"

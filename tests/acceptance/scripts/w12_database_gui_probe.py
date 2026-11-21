@@ -68,7 +68,7 @@ if not st.session_state.get("_w12_runs_finished"):
         config = DebateConfig(
             topic=debate_topic,
             agents=[AgentConfig(name="QA-Agent", stance="support", role="test participant")],
-            termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
+            termination=TerminationConfig(max_rounds=1),
             memory=MemoryConfig(
                 enabled=True, dsn=__import__("os").environ["AGENTS_MEMORY_DSN"],
                 tenant=memory_tenant, user=user,

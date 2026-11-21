@@ -15,6 +15,7 @@ from agents_debate.core.state import (
     extract_resources_from_text,
     get_debate_history,
 )
+from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
 from agents_debate.providers.base import enforce_agent_result_contract
 from agents_debate.utils.diagnostics import log_failure
@@ -145,7 +146,8 @@ class FeishuProviderAgent(BaseAgent):
 
         # Build system prompt
         system_prompt = self._build_system_prompt(
-            search_enabled=bool(getattr(self.provider, "supports_web_research", lambda: False)())
+            search_enabled=bool(getattr(self.provider, "supports_web_research", lambda: False)()),
+            lang=state_lang(state),
         )
 
         # Call Provider (supports tool calling + Firecrawl)
@@ -364,7 +366,7 @@ template. Do not pad the speech with generic caveats, repeat the topic as a conc
 participant the same "candidate but not proven" position. Make a clear judgment from evidence.
 """
 
-    def _build_system_prompt(self, search_enabled: bool = True) -> str:
+    def _build_system_prompt(self, search_enabled: bool = True, lang: str = "en") -> str:
         """Build a system prompt that reinforces evidence use and rebuttal."""
         display_name = external_input_block(self.name)
         search_rule = (
@@ -385,6 +387,7 @@ Rules:
 - Directly answer the strongest relevant point and add evidence or analysis not already in the transcript.
 - Keep the configured role and stance, while representing opposing evidence fairly.
 - Speak plainly and substantively; avoid generic AI phrasing and repeated caveats.
+- {tr("prompt.rule.language", lang)}
 """
 
 

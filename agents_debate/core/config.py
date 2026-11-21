@@ -7,10 +7,11 @@ Configuration system:
 - All participants are user-configurable with sensible defaults
 """
 
-from enum import Enum
 from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+
+from agents_debate.i18n import resolve_debate_language, tr
 
 MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
@@ -25,46 +26,17 @@ SECRET_FIELDS: dict[str, Any] = {
 }
 
 
-class TerminationCondition(str, Enum):
-    """Termination condition type"""
-
-    CONSENSUS = "consensus"  # Consensus reached
-    MAX_ROUNDS = "max_rounds"  # Maximum rounds reached
-    CONVERGENCE = "convergence"  # Viewpoint convergence
-    EXPLICIT = "explicit"  # Explicit termination
-
-
 class TerminationConfig(BaseModel):
-    """Termination condition configuration"""
+    """Termination condition configuration.
+
+    The word-overlap early stop is gone (decision B16): a debate runs its
+    rounds unless a person stops it. Early stop returns in Wave 7 on ledger
+    facts, never on an empty ledger.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     max_rounds: int = Field(default=5, ge=1, le=20, description="Maximum debate rounds")
-    consensus_threshold: float = Field(
-        default=0.95,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "High single-round overlap threshold (0-1); sustained lower overlap is "
-            "controlled separately by convergence_threshold and idle_rounds"
-        ),
-    )
-    convergence_threshold: float = Field(
-        default=0.85,
-        ge=0.0,
-        le=1.0,
-        description="Convergence threshold (0-1), above this value indicates viewpoints have converged",
-    )
-    idle_rounds: int = Field(
-        default=2,
-        ge=1,
-        le=5,
-        description="Terminate after this many consecutive rounds with no new viewpoints",
-    )
-    enable_early_termination: bool = Field(
-        default=True,
-        description="Allow early termination (when consensus or convergence is reached)",
-    )
 
 
 class AgentConfig(BaseModel):
@@ -85,9 +57,9 @@ class AgentConfig(BaseModel):
         default="neutral", description="Stance: support, oppose, neutral (default: neutral)"
     )
     role: str = Field(
-        default="辩论参与者",
+        default="",
         max_length=MAX_ROLE_CHARS,
-        description="Role description (default: generic participant)",
+        description="Role description (empty: the debate language's generic participant)",
     )
     is_human: bool = Field(
         default=False,
@@ -193,6 +165,11 @@ class DebateConfig(BaseModel):
         description="Human decision brief: decision goal, context, constraints, priorities, and requested output",
     )
 
+    language: Optional[Literal["en", "zh"]] = Field(
+        default=None,
+        description="Debate language; left out it is settled from the topic (Han character: zh)",
+    )
+
     # Agent configuration
     agents: List[AgentConfig] = Field(
         default_factory=list, description="List of agents participating in the debate"
@@ -244,8 +221,12 @@ class DebateConfig(BaseModel):
         if len(self.agents) > MAX_AGENTS:
             raise ValueError(f"agents must contain at most {MAX_AGENTS} participants")
 
+        # Settled once, here: the reply and the stored state carry en or zh.
+        self.language = resolve_debate_language(self.language, self.topic)
         for index, agent in enumerate(self.agents, start=1):
             agent.name = agent.name.strip() or f"Agent_{index}"
+            if not agent.role.strip():
+                agent.role = tr("prompt.default_role", self.language)
 
         normalized_names = [agent.name.casefold() for agent in self.agents]
         if len(normalized_names) != len(set(normalized_names)):

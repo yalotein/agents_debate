@@ -72,6 +72,9 @@ Issues = "https://github.com/yalotein/agents_debate/issues"
 [tool.setuptools.packages.find]
 include = ["agents_debate*"]
 
+[tool.setuptools.package-data]
+agents_debate = ["locales/*.json"]
+
 # The enforced lint contract. ruff 0.16 expanded its default rule set beyond
 # this repo's original E4/E7/E9/F; pin the scope here so tool upgrades cannot
 # silently widen it. Adopting the wider set (418 findings, mostly pyupgrade)

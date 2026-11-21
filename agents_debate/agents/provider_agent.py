@@ -15,6 +15,7 @@ from agents_debate.core.state import (
     get_debate_history,
 )
 from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
 from agents_debate.providers.base import AgentProvider, AgentResult, enforce_agent_result_contract
 from agents_debate.providers.research_status import normalize_search_activity
@@ -140,6 +141,7 @@ class ProviderAgent(BaseAgent):
         current_stage = getattr(current_stage, "value", current_stage)
         current_round = state["current_round"]
         history = get_debate_history(state, max_messages=10)
+        lang = state_lang(state)
 
         # Build instruction
         instruction = self._build_instruction(
@@ -150,10 +152,11 @@ class ProviderAgent(BaseAgent):
             current_stage=current_stage,
             memory_context=memory_context,
             extra_context=extra_context,
+            lang=lang,
         )
 
         # Build system prompt (for setting persona)
-        system_prompt = self._build_system_prompt()
+        system_prompt = self._build_system_prompt(lang)
 
         gateway = getattr(self, "message_gateway", None)
         if gateway is None:
@@ -232,8 +235,9 @@ class ProviderAgent(BaseAgent):
         current_stage: str = "unknown",
         memory_context: Optional[str] = None,
         extra_context: Optional[str] = None,
+        lang: str = "en",
     ) -> str:
-        """Build instruction to send to Agent"""
+        """Build instruction to send to Agent; the stage name is in the debate language."""
         stage_guidance = _STAGE_GUIDANCE.get(
             current_stage,
             "State your position clearly and respond to the available discussion context.",
@@ -283,7 +287,7 @@ assumption is unsupported or the criteria conflict, point that out clearly.
 {external_input_block(history or "(No previous messages yet, you are speaking first)")}
 {memory_block}
 ## Current Status
-Current stage: {current_stage}
+Current stage: {tr(f"transcript.stage.{current_stage}", lang)}
 Current round: {current_round}
 
 ## Stage-specific objective
@@ -347,8 +351,8 @@ Please output your statement directly, followed by the structured references sec
         "oppose": "You argue AGAINST the topic. Make the strongest honest case against it.",
     }
 
-    def _build_system_prompt(self) -> str:
-        """Build shared fixed rules plus this agent's identity/persona/stance."""
+    def _build_system_prompt(self, lang: str = "en") -> str:
+        """Shared fixed rules, the debate-language line, and this agent's identity/persona/stance."""
         stance_line = self._STANCE_INSTRUCTIONS.get(self.stance, "")
         stance_block = f"\n{stance_line}\n" if stance_line else ""
         display_name = external_input_block(self.name)
@@ -359,6 +363,7 @@ Configured persona context:
 {persona_context_block(self.full_persona)}
 {stance_block}
 {self.system_rules}
+{tr("prompt.rule.language", lang)}
 """
 
     def get_description(self) -> str:

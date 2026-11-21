@@ -102,7 +102,6 @@ def main(argv: list[str] | None = None) -> int:
             _widget(app, "radio", "agent_mode").set_value("custom").run()
             _widget(app, "slider", "custom_agent_count").set_value(2).run()
             _widget(app, "slider", "max_rounds_input").set_value(1).run()
-            _widget(app, "checkbox", "early_termination_input").set_value(False).run()
             _widget(app, "text_input", "agent_name_0").set_value("Agent_1").run()
             _widget(app, "text_input", "agent_name_1").set_value("Agent_2").run()
 

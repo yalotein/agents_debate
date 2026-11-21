@@ -29,6 +29,7 @@ except ImportError:
 
 from agents_debate.core.config import MAX_INTERRUPT_CHARS
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway, live_gateways
+from agents_debate.i18n import tr
 from agents_debate.providers.feishu_provider import (
     MultiFeishuBotManager,
     is_debate_group_message,
@@ -393,23 +394,19 @@ def create_app(
                     gateway = live_gateway()
 
                     if content.startswith("/"):
-                        # Handle command
                         from agents_debate.commands import handle_command
 
                         handle_command(content)
 
-                        # Optionally send response back
                         chat_id = message_data.get("chat_id")
                         if chat_id:
-                            bot.send_message(chat_id=chat_id, content="Command received")
+                            reply = tr("bridge.feishu.reply.command_received", gateway.language)
+                            bot.send_message(chat_id=chat_id, content=reply)
                     else:
-                        # Get current speaker if debate is running
                         current_speaker = getattr(gateway, "current_speaker", None)
 
-                        # Get reverse mapping (display name -> internal name)
                         name_mapping = cast(Dict[str, str], app.state.bot_name_mapping)
 
-                        # Check if anyone was @mentioned
                         if mentions:
                             mentioned_names = [m.get("user_name", "") for m in mentions]
 
@@ -419,14 +416,12 @@ def create_app(
                                 mentioned_names, name_mapping
                             )
 
-                            # Also convert current_speaker from internal to display for comparison
                             current_speaker_display = (
                                 name_mapping.get(current_speaker, current_speaker)
                                 if current_speaker
                                 else None
                             )
 
-                            # Check if current speaker was mentioned (either by internal or display name)
                             was_mentioned = current_speaker in mentioned_internal_names
 
                             if current_speaker and was_mentioned:
@@ -436,7 +431,12 @@ def create_app(
                                     if target != current_speaker:
                                         gateway.queue_message_for_agent(target, message_data)
                                 gateway.request_interrupt(
-                                    message=f"@{current_speaker_display or current_speaker} 被艾特 - {content}",
+                                    message=tr(
+                                        "bridge.feishu.notice.mentioned_current",
+                                        gateway.language,
+                                        name=current_speaker_display or current_speaker,
+                                        content=content,
+                                    ),
                                     source="at_trigger",
                                     target_agent=current_speaker,  # Pass target agent
                                 )
@@ -446,7 +446,11 @@ def create_app(
                                 target_agent = mentioned_internal_names[0]
                                 target_display = name_mapping.get(target_agent, target_agent)
                                 gateway.request_interrupt(
-                                    message=f"@{target_display} 被艾特，轮到他们发言",
+                                    message=tr(
+                                        "bridge.feishu.notice.mentioned_next",
+                                        gateway.language,
+                                        name=target_display,
+                                    ),
                                     source="at_trigger",
                                     target_agent=target_agent,  # Pass target agent
                                 )
@@ -455,7 +459,6 @@ def create_app(
                                 # content as a normal untargeted human interrupt.
                                 gateway.request_interrupt(content, source="at_trigger")
                         else:
-                            # Regular message without @ - standard interrupt
                             gateway.request_interrupt(content)
 
             except HTTPException:
@@ -463,8 +466,6 @@ def create_app(
             except Exception:
                 # Exception text and traceback can include webhook payloads.
                 print("Error processing Feishu webhook message")
-                # Don't raise - ensure Feishu gets success response
-                # Log error for monitoring
 
         return {"code": 0, "msg": "success"}
 
