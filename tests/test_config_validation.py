@@ -120,7 +120,9 @@ def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, capl
                 raise captured_error.value
 
         monkeypatch.setattr(cli, "DebateOrchestrator", BrokenOrchestrator)
-        cli.interactive_mode()
+        with pytest.raises(SystemExit) as exit_info:
+            cli.interactive_mode()
+        assert exit_info.value.code == 1
     else:
         inputs = iter(["1"])
         monkeypatch.setattr(

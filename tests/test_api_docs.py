@@ -100,7 +100,13 @@ def test_api_docs_place_provider_config_on_debate_config():
 
 def test_documented_result_and_precondition_error_shapes_match_runtime():
     normalized_doc = " ".join(DOC.splitlines())
-    assert "`success` (`True`), `state`, `conclusion`, `summary`, and `export_path`" in DOC
+    assert "`state`, `conclusion`, `summary`, and `export_path`" in normalized_doc
+    assert (
+        "`status` is one of `completed`, `aborted` (a speech failed), `stopped` "
+        "(a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only "
+        "for `completed`." in normalized_doc
+    )
+    assert "exits 0 for `completed`, 3 for `aborted` or `stopped`, and 1" in normalized_doc
     assert "Calling `run_debate()` before `setup()` raises `RuntimeError`." in normalized_doc
     assert "`MemoryClient.record_finding()` returns a boolean." in DOC
 
@@ -126,7 +132,11 @@ def test_prestart_stop_matches_documented_failure_contract():
     gateway.request_stop()
     result = _configured_orchestrator(gateway).run_debate()
 
-    assert result == {"success": False, "error": "Stop requested via message gateway"}
+    assert result == {
+        "success": False,
+        "status": "stopped",
+        "error": "Stop requested via message gateway",
+    }
 
 
 def test_capacity_refusal_matches_documented_result_and_cleans_provider(monkeypatch):
@@ -154,6 +164,7 @@ def test_capacity_refusal_matches_documented_result_and_cleans_provider(monkeypa
 
     assert result == {
         "success": False,
+        "status": "refused",
         "error": "At most 2 debates may run concurrently in this process",
         "export_path": None,
     }
@@ -176,8 +187,9 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
     )
     result = orchestrator.run_debate()
 
-    assert set(result) == {"success", "error", "export_path"}
+    assert set(result) == {"success", "status", "error", "export_path"}
     assert result["success"] is False
+    assert result["status"] == "failed"
     assert result["error"] == "Debate run failed; exception details omitted"
     assert secret not in str(result)
 

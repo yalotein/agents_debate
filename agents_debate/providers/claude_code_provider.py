@@ -4,6 +4,7 @@ Call Claude Code Agent through CLI.
 """
 
 import json
+import logging
 import os
 import shutil
 import signal
@@ -15,6 +16,8 @@ from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
+
+logger = logging.getLogger(__name__)
 
 _MAX_CLAUDE_OUTPUT_BYTES = 8 * 1024 * 1024
 _MAX_CLAUDE_TIMEOUT_RETRIES = 1
@@ -246,7 +249,7 @@ class ClaudeCodeProvider(AgentProvider):
             cmd,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             cwd=self._work_dir(work_dir),
             start_new_session=True,
             env=_claude_child_environment(),
@@ -268,6 +271,16 @@ class ClaudeCodeProvider(AgentProvider):
                     return
                 stdout_buffer.extend(chunk)
 
+        stderr_tail = bytearray()
+
+        def drain_stderr() -> None:
+            # Keep the last 2 KB only; it is logged at DEBUG when the CLI fails.
+            stream = proc.stderr
+            assert stream is not None
+            for chunk in iter(lambda: stream.read(4096), b""):
+                stderr_tail.extend(chunk)
+                del stderr_tail[:-2048]
+
         def send_instruction() -> None:
             assert proc.stdin is not None
             try:
@@ -283,7 +296,9 @@ class ClaudeCodeProvider(AgentProvider):
 
         stdout_reader = threading.Thread(target=drain_stdout, daemon=True)
         stdin_writer = threading.Thread(target=send_instruction, daemon=True)
+        stderr_reader = threading.Thread(target=drain_stderr, daemon=True)
         stdout_reader.start()
+        stderr_reader.start()
         stdin_writer.start()
         deadline = time.monotonic() + self.timeout
         try:
@@ -327,6 +342,10 @@ class ClaudeCodeProvider(AgentProvider):
                 )
             stdout = bytes(stdout_buffer).decode("utf-8")
             if proc.returncode != 0:
+                stderr_reader.join(timeout=1)
+                logger.debug(
+                    "Claude Code CLI stderr tail: %s", bytes(stderr_tail).decode(errors="replace")
+                )
                 return None, f"Claude Code CLI exited with status {proc.returncode}"
             return stdout, None
         except UnicodeDecodeError:
@@ -436,6 +455,16 @@ class ClaudeCodeProvider(AgentProvider):
                     session_id = data.get("session_id")
 
                 elif msg_type == "result":
+                    if data.get("is_error"):
+                        # An error envelope's `result` is an error text, not a speech.
+                        subtype = str(data.get("subtype", "unknown"))[:64]
+                        return AgentResult(
+                            success=False,
+                            result="",
+                            trajectory=trajectory,
+                            metadata={"provider": "claude_code"},
+                            error=f"Claude Code CLI reported an error ({subtype})",
+                        )
                     # Final result
                     final_result = data.get("result", "")
                     # `--output-format json` returns one result envelope with

@@ -31,15 +31,21 @@ if result["success"]:
 
 #### Return and error contracts
 
-`run_debate()` and `quick_debate()` return a dictionary. A completed run contains
-`success` (`True`), `state`, `conclusion`, `summary`, and `export_path` (a path or
-`None` if export failed). A run that stops or fails contains `success` (`False`)
-and a sanitized `error`; a stop requested before execution returns
+`run_debate()` and `quick_debate()` return a dictionary with `success` and
+`status`. `status` is one of `completed`, `aborted` (a speech failed), `stopped`
+(a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only
+for `completed`. A run that reached the end of the graph (`completed`, `aborted`,
+or `stopped` mid-run) also contains `state`, `conclusion`, `summary`, and
+`export_path` (a path or `None` if export failed). Every other status carries a
+sanitized `error`; a stop requested before execution returns
 `"Stop requested via message gateway"` without an archive. A process-wide
 concurrency refusal returns `"At most 2 debates may run concurrently in this
-process"` and `export_path=None`. Other failures include `export_path` when an
-aborted transcript was saved. Raw provider exceptions are not returned. Calling
-`run_debate()` before `setup()` raises `RuntimeError`.
+process"` and `export_path=None`. A `failed` run includes `export_path` when an
+aborted transcript was saved. Raw provider exceptions are not returned; their
+type and stack frames go to the `agents_debate` logger (the message text only
+with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
+`RuntimeError`. The `agents-debate` CLI exits 0 for `completed`, 3 for
+`aborted` or `stopped`, and 1 for any other failure.
 
 `MemoryClient.record_finding()` returns a boolean. Disabled or unavailable memory
 does not abort a debate: `recall_investigation()` returns `{}` when disabled, a

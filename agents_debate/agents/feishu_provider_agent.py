@@ -4,6 +4,7 @@ Combines Feishu communication with Provider Agent (Claude Code) capabilities.
 Supports tool calling and real web search via Firecrawl MCP.
 """
 
+import logging
 import threading
 from typing import List, Optional, Tuple
 
@@ -16,12 +17,15 @@ from agents_debate.core.state import (
 )
 from agents_debate.providers import create_provider
 from agents_debate.providers.base import enforce_agent_result_contract
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.prompt_boundary import (
     decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class FeishuProviderAgent(BaseAgent):
@@ -196,7 +200,10 @@ class FeishuProviderAgent(BaseAgent):
             gateway = get_message_gateway()
             if gateway is not None and (gateway.interrupt_requested or gateway.stop_requested):
                 raise RuntimeError("speech aborted by interrupt")
-            return f"({self.name} failed to speak; see sanitized diagnostics)", []
+            # Raise, never return a fake speech (it would reach the group and
+            # the transcript as if it were real, and the breaker never trips).
+            log_failure(logger, "Provider speech failed", result.error)
+            raise RuntimeError("provider speech failed")
 
         response = result.result
 
@@ -244,6 +251,7 @@ class FeishuProviderAgent(BaseAgent):
                 time.sleep(self.post_speech_delay)
 
         except Exception:
+            log_failure(logger, "Feishu send failed")
             # A speech the group never received must not enter the transcript
             # as if it had (review 2026-10-04 H-10): raise so the node records
             # a visible failure instead of a silently divergent archive.

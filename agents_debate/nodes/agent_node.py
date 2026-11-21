@@ -1,5 +1,6 @@
 """Agent Node - Handle single agent's speech"""
 
+import logging
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from langgraph.types import Command
@@ -12,9 +13,12 @@ from agents_debate.core.state import (
     append_messages,
     create_message,
 )
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
 from agents_debate.utils.speech_compliance import speech_tag_compliance
 from agents_debate.utils.prompt_boundary import external_input_block
+
+logger = logging.getLogger(__name__)
 
 
 class InterruptException(Exception):
@@ -58,6 +62,7 @@ def _store_speech_memory(
         )
     except Exception:
         print("[dim]Warning: Failed to store to memory; exception details omitted[/dim]")
+        log_failure(logger, "Failed to store speech to memory")
 
     for resource in resources:
         mapped = citation_for_resource(resource)
@@ -80,6 +85,7 @@ def _store_speech_memory(
             )
         except Exception:
             print("[dim]Warning: Failed to record citation; exception details omitted[/dim]")
+            log_failure(logger, "Failed to record citation")
 
 
 def format_interrupt_text(raw: str) -> str:
@@ -314,9 +320,6 @@ Keep your response focused and relevant."""
         pending_messages = None
         if message_gateway:
             pending_messages = message_gateway.get_pending_messages(agent_name)
-            print_info(
-                f"[DEBUG] {agent_name} pending_messages: {len(pending_messages) if pending_messages else 0} items"
-            )
 
         # Different prompt messages
         if is_human_agent:
@@ -556,6 +559,7 @@ Keep your response focused and relevant."""
 
         except Exception:
             print_warning("Agent failed to speak; exception details omitted")
+            log_failure(logger, "Agent failed to speak")
 
             # Create error message
             error_message = create_message(

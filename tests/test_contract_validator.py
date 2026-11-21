@@ -104,18 +104,15 @@ class TestCallPathDegrades:
 
     def test_success_with_empty_result_degrades_to_failed_speech(self):
         agent = make_agent(ContractBreakingProvider(valid_success(result_text="")))
-        response, resources = agent.generate_response(agent_state())
-        assert response == "(Pro failed to speak; see sanitized diagnostics)"
-        assert "non-empty" not in response
-        assert resources == []
+        with pytest.raises(RuntimeError, match="^provider speech failed$"):
+            agent.generate_response(agent_state())
 
     def test_failure_without_error_degrades_with_message_not_none(self):
         broken = valid_failure()
         broken.error = None
         agent = make_agent(ContractBreakingProvider(broken))
-        response, _ = agent.generate_response(agent_state())
-        assert response == "(Pro failed to speak; see sanitized diagnostics)"
-        assert "None" not in response
+        with pytest.raises(RuntimeError, match="^provider speech failed$"):
+            agent.generate_response(agent_state())
 
     def test_valid_result_passes_through_untouched(self):
         agent = make_agent(ContractBreakingProvider(valid_success("my honest speech")))
@@ -127,10 +124,10 @@ class TestCallPathDegrades:
         result.error = "PRIVATE_PROVIDER_ERROR_CANARY"
         agent = make_agent(ContractBreakingProvider(result))
 
-        response, _ = agent.generate_response(agent_state())
+        with pytest.raises(RuntimeError) as raised:
+            agent.generate_response(agent_state())
 
-        assert response == "(Pro failed to speak; see sanitized diagnostics)"
-        assert "PRIVATE_PROVIDER_ERROR_CANARY" not in response
+        assert "PRIVATE_PROVIDER_ERROR_CANARY" not in str(raised.value)
 
 
 class TestSpeechTagCompliance:

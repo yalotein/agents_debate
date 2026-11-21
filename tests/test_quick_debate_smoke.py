@@ -43,8 +43,9 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
         max_rounds=1,
     )
 
-    assert set(result) == {"success", "state", "conclusion", "summary", "export_path"}
+    assert set(result) == {"success", "status", "state", "conclusion", "summary", "export_path"}
     assert result["success"] is True
+    assert result["status"] == "completed"
     assert isinstance(result["conclusion"], str) and result["conclusion"]
     assert {
         "topic",

@@ -1,6 +1,7 @@
 """Debate Orchestrator - Main Execution Engine"""
 
 import atexit
+import logging
 import os
 import signal
 import threading
@@ -33,6 +34,7 @@ from agents_debate.nodes.judge_node import JudgeNode, measured_consensus
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.providers import create_provider
 from agents_debate.utils import citation_check
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
     print_debate_summary,
     print_error,
@@ -46,6 +48,8 @@ from agents_debate.utils.llm import create_llm_client
 from agents_debate.utils.memory import create_memory_client
 from agents_debate.utils.llm import LLMClient
 from agents_debate.utils.memory import MemoryClient
+
+logger = logging.getLogger(__name__)
 
 
 def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
@@ -363,6 +367,7 @@ class DebateOrchestrator:
                     )
 
         except Exception:
+            log_failure(logger, "Flow-control LLM init failed")
             # If using ProviderAgent and LLM init fails, give warning but continue
             if self.use_provider_agent:
                 print_warning(
@@ -520,6 +525,7 @@ class DebateOrchestrator:
             self.graph = workflow.compile(checkpointer=self.checkpointer)
             print_info("Workflow graph built")
         except ValueError:
+            log_failure(logger, "Graph validation failed")
             # Print all nodes in graph to help debug
             print_warning("Graph validation failed; exception details omitted")
             print_info("Nodes in graph:")
@@ -547,6 +553,7 @@ class DebateOrchestrator:
                     provider.cleanup()
                 except Exception:
                     print_warning("Failed to clean up provider; exception details omitted")
+                    log_failure(logger, "Provider cleanup failed")
 
     def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
         """Run debate
@@ -587,13 +594,18 @@ class DebateOrchestrator:
         # Check for initial interrupt
         if self.message_gateway.check_stop():
             print_info("Debate stop requested before start")
-            return {"success": False, "error": "Stop requested via message gateway"}
+            return {
+                "success": False,
+                "status": "stopped",
+                "error": "Stop requested via message gateway",
+            }
 
         # Run workflow
         if not _try_acquire_debate_slot():
             self.stop_all_providers()
             return {
                 "success": False,
+                "status": "refused",
                 "error": f"At most {MAX_CONCURRENT_DEBATES} debates may run concurrently in this process",
                 "export_path": None,
             }
@@ -608,11 +620,22 @@ class DebateOrchestrator:
             # Print summary
             print_debate_summary(final_state)
 
+            from agents_debate.utils.export import (
+                USER_STOP_REASON,
+                DebateExporter,
+                debate_state_is_aborted,
+            )
+
+            partial_run = debate_state_is_aborted(final_state)
+            if not partial_run:
+                status = "completed"
+            elif final_state.get("termination_status", {}).get("reason") == USER_STOP_REASON:
+                status = "stopped"
+            else:
+                status = "aborted"  # one or more speeches failed
+
             # Export to JSON
             try:
-                from agents_debate.utils.export import DebateExporter, debate_state_is_aborted
-
-                partial_run = debate_state_is_aborted(final_state)
                 export_path = DebateExporter.export_to_json(final_state, aborted=partial_run)
                 if partial_run:
                     print_info(f"Partial debate exported to: {export_path}")
@@ -620,17 +643,23 @@ class DebateOrchestrator:
                     print_info(f"Debate result exported to: {export_path}")
             except Exception:
                 print_warning("Failed to export debate result; exception details omitted")
+                log_failure(logger, "Debate export failed")
 
-            return {
-                "success": True,
+            result: Dict[str, Any] = {
+                "success": not partial_run,
+                "status": status,
                 "state": final_state,
                 "conclusion": self._extract_conclusion(final_state),
                 "summary": self._create_summary(final_state),
                 "export_path": export_path,
             }
+            if partial_run:
+                result["error"] = f"Debate {status} before completion"
+            return result
 
         except Exception:
             print_error("Debate run failed; exception details omitted")
+            log_failure(logger, "Debate run failed")
 
             # The graph crashed mid-run, but the checkpointer holds every
             # speech delivered so far. Export that partial transcript
@@ -646,10 +675,12 @@ class DebateOrchestrator:
                     print_info(f"Partial debate exported to: {export_path}")
             except Exception:
                 print_warning("Failed to export partial debate; exception details omitted")
+                log_failure(logger, "Partial debate export failed")
 
             self._debate_active = False
             return {
                 "success": False,
+                "status": "failed",
                 "error": "Debate run failed; exception details omitted",
                 "export_path": export_path,
             }

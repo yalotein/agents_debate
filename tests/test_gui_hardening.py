@@ -1189,7 +1189,8 @@ class TestFinishedOnStop:
             # not leak it into later API/CLI tests in the same pytest worker.
             reset_message_gateway()
 
-        assert result["success"], result.get("error")
+        assert result["success"] is False
+        assert result["status"] == "stopped"
         status = result["state"]["termination_status"]
         assert "stop" in (status.get("reason") or "").lower()
         speeches = [m for m in result["state"]["messages"] if m["agent_name"] in ("A0", "A1")]

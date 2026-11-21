@@ -3,6 +3,7 @@
 Generate statements through an implemented Provider Agent integration.
 """
 
+import logging
 import threading
 from typing import List, Optional, Tuple
 
@@ -21,12 +22,15 @@ from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
     get_default_provider_system_rules,
 )
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.prompt_boundary import (
     decision_brief_block,
     external_input_block,
     mention_context_block,
     persona_context_block,
 )
+
+logger = logging.getLogger(__name__)
 
 _STAGE_GUIDANCE = {
     "opening": "Establish your position and main reasons; set a clear framework for the debate.",
@@ -206,7 +210,10 @@ class ProviderAgent(BaseAgent):
             # enters ghost mode and silently discards it.
             if gateway is not None and (gateway.interrupt_requested or gateway.stop_requested):
                 raise RuntimeError("speech aborted by interrupt")
-            return f"({self.name} failed to speak; see sanitized diagnostics)", []
+            # Raise, never return a fake speech: agent_node counts the failure,
+            # opens the circuit and the export marks the run aborted.
+            log_failure(logger, "Provider speech failed", result.error)
+            raise RuntimeError("provider speech failed")
 
         response = result.result
 

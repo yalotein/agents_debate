@@ -148,8 +148,8 @@ def main() -> int:
                     page.locator('a[href*="app_result"]').first.click()
                     page.wait_for_url(re.compile(r".*/app_result(?:\?.*)?$"), timeout=10000)
                     page.get_by_text(
-                        "failed to speak; see sanitized diagnostics", exact=False
-                    ).first.wait_for(timeout=10000)
+                        "Speech failed; see sanitized application diagnostics", exact=False
+                    ).filter(visible=True).first.wait_for(timeout=10000)
                     body = page.locator("body").inner_text()
                     if CANARY in body:
                         raise AssertionError(f"{locale} leaked private CLI stderr to the browser")
@@ -166,7 +166,7 @@ def main() -> int:
                     serialized = json.dumps(payload, ensure_ascii=False)
                     if CANARY in serialized:
                         raise AssertionError(f"private CLI stderr leaked into {archive.name}")
-                    if "failed to speak; see sanitized diagnostics" not in serialized:
+                    if "Speech failed; see sanitized application diagnostics" not in serialized:
                         raise AssertionError(f"sanitized failure missing from {archive.name}")
                     checks += 1
             finally:
@@ -185,6 +185,10 @@ def main() -> int:
             for line in server_error_like
             if "conclusion (exception details omitted)" in line
             or "Failed to generate conclusion; using a state-derived fallback" in line
+            # Sanitized diagnostics (utils/diagnostics.py): the fixed cause, no stderr.
+            or "Provider speech failed; cause: Claude Code CLI exited with status 23" in line
+            or "Agent failed to speak; " in line
+            or "Flow-control LLM init failed; " in line
         ]
         unexplained_server_errors = [
             line for line in server_error_like if line not in expected_fallback_lines

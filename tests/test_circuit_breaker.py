@@ -7,6 +7,8 @@ agent gets one half-open probe after one round, then closes on success or
 reopens on failure.
 """
 
+from agents_debate.agents.provider_agent import ProviderAgent
+from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.core.state import DebateStage
 from agents_debate.nodes.agent_node import (
@@ -14,6 +16,7 @@ from agents_debate.nodes.agent_node import (
     create_agent_node,
 )
 from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.providers.base import AgentResult
 
 
 class FakeAgent:
@@ -38,7 +41,9 @@ def make_state(names=("Broken",)):
 
 
 def run_times(agent, state, n):
-    node = create_agent_node(agent)
+    gateway = MessageGateway()
+    agent.message_gateway = gateway  # production wiring (orchestrator.setup)
+    node = create_agent_node(agent, message_gateway=gateway)
     for _ in range(n):
         command = node(state)
         for key, value in command.update.items():
@@ -68,6 +73,29 @@ def test_agent_deactivated_after_three_consecutive_failures():
     assert state["agents"]["Broken"]["circuit_state"] == "open"
     opened = [m for m in state["messages"] if "circuit is open" in m["content"]]
     assert opened, "no system message announced the open circuit"
+
+
+def test_failed_cli_call_opens_the_circuit_through_a_real_provider_agent(capsys):
+    class FailingProvider:
+        def call_agent(self, instruction, system_prompt=None, **kwargs):
+            return AgentResult(
+                success=False,
+                result="",
+                trajectory=[],
+                metadata={},
+                error="Claude Code CLI exited with status 1",
+            )
+
+        def stop(self):
+            pass
+
+    agent = ProviderAgent(name="Broken", persona="a tester", provider=FailingProvider())
+    state = run_times(agent, make_state(), MAX_CONSECUTIVE_FAILURES)
+
+    speeches = [m["content"] for m in state["messages"] if m["agent_name"] == "Broken"]
+    assert speeches and all(c.startswith("(Speech failed;") for c in speeches)
+    assert not any("failed to speak" in c for c in speeches)
+    assert state["agents"]["Broken"]["circuit_state"] == "open"
 
 
 def test_two_failures_stay_active():

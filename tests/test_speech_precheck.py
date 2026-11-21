@@ -97,7 +97,7 @@ class TestGhostModeAbort:
         with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
             agent.generate_response(_state())
 
-    def test_feishu_agent_failure_without_interrupt_stays_a_failure_tuple(self):
+    def test_feishu_agent_failure_without_interrupt_raises(self):
         agent = FeishuProviderAgent(
             name="Bot_1",
             feishu_provider=object(),
@@ -106,10 +106,8 @@ class TestGhostModeAbort:
         )
         agent.provider = FailingProvider()
 
-        response, resources = agent.generate_response(_state())
-
-        assert response == "(Bot_1 failed to speak; see sanitized diagnostics)"
-        assert resources == []
+        with pytest.raises(RuntimeError, match="^provider speech failed$"):
+            agent.generate_response(_state())
 
     def test_claude_path_contract_is_the_same_message(self):
         agent = ProviderAgent(

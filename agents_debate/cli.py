@@ -17,6 +17,7 @@ from agents_debate.core.config import (
 )
 from agents_debate.orchestrator import DebateOrchestrator, quick_debate
 from agents_debate.providers import create_provider
+from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
     print_error,
     print_info,
@@ -36,6 +37,19 @@ def configure_logging() -> None:
     DEBUG in the library modules; only this entry point turns it on.
     """
     logging.basicConfig(level=logging.DEBUG if os.getenv("DEBATE_DEBUG") == "1" else logging.INFO)
+
+
+def exit_code(result: dict) -> int:
+    """Process exit code: 0 completed, 3 aborted or stopped, 1 any other failure."""
+    if result.get("success"):
+        return 0
+    return 3 if result.get("status") in ("aborted", "stopped") else 1
+
+
+def report_failure(what: str, result: dict) -> None:
+    """Print why a run did not complete and exit non-zero."""
+    print_error(f"{what} {result.get('status', 'failed')}; see the diagnostics log")
+    sys.exit(exit_code(result))
 
 
 def print_banner():
@@ -213,11 +227,12 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
             console.print()
             print_success("Debate completed!")
         else:
-            print_error("Debate failed; see sanitized application diagnostics")
+            report_failure("Debate", result)
 
     except Exception:
         print_error("Run failed; see sanitized application logs")
-        logger.error("Interactive run failed")
+        log_failure(logger, "Interactive run failed")
+        sys.exit(1)
 
 
 def quick_mode(provider_default: str = "claude_code", web_research_default: bool = True):
@@ -330,12 +345,11 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
                 )
             )
         else:
-            print_error("Debate failed; see sanitized application diagnostics")
-            sys.exit(1)
+            report_failure("Debate", result)
 
     except Exception:
         print_error("Run failed; see sanitized application logs")
-        logger.error("Quick run failed")
+        log_failure(logger, "Quick run failed")
         sys.exit(1)
 
 
@@ -395,11 +409,11 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
             console.print()
             print_success("Demo completed!")
         else:
-            print_error("Demo failed; see sanitized application diagnostics")
-            sys.exit(1)
+            report_failure("Demo", result)
 
     except Exception:
         print_error("Run failed; exception details omitted")
+        log_failure(logger, "Demo run failed")
         sys.exit(1)
 
 

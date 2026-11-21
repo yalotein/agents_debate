@@ -186,7 +186,8 @@ class TestAbortPathExport:
         )
         result = orchestrator.run_debate()
 
-        assert result["success"] is True
+        assert result["success"] is False
+        assert result["status"] == "stopped"
         archive = json.loads(Path(result["export_path"]).read_text(encoding="utf-8"))
         assert archive["metadata"]["status"] == "aborted"
         assert "_aborted" in Path(result["export_path"]).name
@@ -215,7 +216,8 @@ class TestAbortPathExport:
         orchestrator.setup(config, prebuilt_agents={"Broken": AlwaysFailsAgent()})
         result = orchestrator.run_debate()
 
-        assert result["success"] is True
+        assert result["success"] is False
+        assert result["status"] == "aborted"
         archive = json.loads(Path(result["export_path"]).read_text(encoding="utf-8"))
         assert archive["metadata"]["status"] == "aborted"
         assert any("Speech failed" in message["content"] for message in archive["messages"])

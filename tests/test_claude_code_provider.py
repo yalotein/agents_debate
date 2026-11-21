@@ -665,6 +665,7 @@ def test_during_speech_interrupt_kills_provider_and_discards_stale_transcript(
     provider = ClaudeCodeProvider(claude_path="claude", timeout=30)
     agent = ProviderAgent(name="Speaking", persona="Debater", provider=provider)
     gateway = MessageGateway()
+    agent.message_gateway = gateway  # production wiring (orchestrator.setup)
     state = create_initial_state(
         "interrupt latency", agents=[{"name": "Speaking", "stance": "neutral"}], config={}
     )
