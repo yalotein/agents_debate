@@ -90,8 +90,7 @@ AgentConfig(
 
 ```python
 from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-import os
+from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
 # Create orchestrator
 orchestrator = DebateOrchestrator(
@@ -107,8 +106,6 @@ config = DebateConfig(
         AgentConfig(name="Safety Expert", stance="neutral", role="..."),
         AgentConfig(name="Policy Maker", stance="neutral", role="..."),
     ],
-    ai_provider=AIProvider.MINIMAX,
-    api_key=os.getenv("MINIMAX_API_KEY"),
     termination=TerminationConfig(max_rounds=3)
 )
 

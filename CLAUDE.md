@@ -44,8 +44,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Activate conda environment
 conda activate agents-debate
 
-# Run a quick debate
-python examples/quick_start.py
+# Run a quick debate (without --confirm-live it only explains itself and exits 2)
+python examples/quick_start.py --confirm-live
 
 # Run tests
 pytest tests/

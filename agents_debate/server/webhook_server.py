@@ -28,6 +28,7 @@ try:
 except ImportError:
     FASTAPI_AVAILABLE = False
 
+from agents_debate.core.config import MAX_INTERRUPT_CHARS
 from agents_debate.core.message_gateway import MessageGateway, get_message_gateway, live_gateways
 from agents_debate.providers.feishu_provider import MAX_EVENT_AGE_SECONDS, MultiFeishuBotManager
 
@@ -248,7 +249,9 @@ def create_app(
     app.state.webhook_seen_events = OrderedDict()
     app.state.webhook_seen_capacity = 1000
 
-    def require_control_token(x_debate_token: str = Header(default="")) -> None:
+    def require_control_token(
+        x_debate_token: str = Header(default=""), authorization: str = Header(default="")
+    ) -> None:
         """Guard every /api/* route.
 
         These endpoints stop a debate and inject text that the next
@@ -261,7 +264,8 @@ def create_app(
                 status_code=503,
                 detail="Control API disabled: set DEBATE_CONTROL_TOKEN to enable it",
             )
-        if not token_matches(x_debate_token, configured_control_token):
+        bearer = authorization[7:] if authorization[:7].lower() == "bearer " else ""
+        if not token_matches(x_debate_token or bearer, configured_control_token):
             raise HTTPException(status_code=401, detail="Invalid control token")
 
     @app.get("/")
@@ -493,17 +497,20 @@ def create_app(
     async def control_resume(request: Request):
         """Resume debate with an optional message.
 
-        The body is optional: an empty POST just resumes. Non-object JSON
-        is ignored rather than crashing with a 500, and the message is
-        capped because it is replayed into agent prompts as an interrupt.
+        The body is optional: an empty POST just resumes. A body that is not
+        a JSON object is 422 and a message over MAX_INTERRUPT_CHARS is 413,
+        never silently dropped or cut (review DIFC-11).
         """
+        raw = await request.body()
         try:
-            data = await request.json()
-        except Exception:
+            data = json.loads(raw) if raw.strip() else {}
+        except ValueError:
             data = None
-        if not isinstance(data, dict):
-            data = {}
-        message = str(data.get("message") or "")[:2000]
+        if not isinstance(data, dict) or not isinstance(data.get("message") or "", str):
+            raise HTTPException(status_code=422, detail="Body must be a JSON object")
+        message = data.get("message") or ""
+        if len(message) > MAX_INTERRUPT_CHARS:
+            raise HTTPException(status_code=413, detail="message is too long")
 
         gateway = live_gateway()
         if not gateway.resume_with_message(message, source="control_resume"):

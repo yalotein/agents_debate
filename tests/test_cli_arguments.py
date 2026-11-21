@@ -226,7 +226,17 @@ def test_interactive_and_demo_exit_nonzero_when_backend_is_missing(arguments):
 
 
 @pytest.mark.parametrize("arguments", [[], ["--demo"]])
-def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments):
+def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments, tmp_path):
+    # The CLI check now runs before the first prompt, so a logged-in fake CLI
+    # is needed to reach the prompt. Closed input is a usage error: exit 2.
+    fake_claude = tmp_path / "claude"
+    fake_claude.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "print('{\"loggedIn\":true}' if sys.argv[1:] == ['auth', 'status'] else '2.0.0')\n",
+        encoding="utf-8",
+    )
+    fake_claude.chmod(fake_claude.stat().st_mode | stat.S_IXUSR)
     result = subprocess.run(
         [sys.executable, "-m", "agents_debate", *arguments],
         capture_output=True,
@@ -234,11 +244,97 @@ def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments):
         check=False,
         timeout=15,
         input="",
+        env={**os.environ, "PATH": f"{tmp_path}:/usr/bin", "PYTHON_DOTENV_DISABLED": "1"},
     )
 
-    assert result.returncode == 0
+    assert result.returncode == 2
     assert "Input closed; exiting without starting a debate." in result.stdout
     assert "Traceback" not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_error"),
+    [
+        (["--quik", "topic", "--rounds", "1"], "unrecognized arguments: --quik"),
+        (["--qui", "topic"], "unrecognized arguments: --qui"),
+        (["--version"], "unrecognized arguments: --version"),
+        (["--rounds", "3"], "--rounds: only valid with a topic"),
+        (["--quick"], "--quick needs a topic"),
+        (["--demo", "topic"], "--demo takes no topic"),
+        (["topic", "--rounds", "0"], "--rounds must be between 1 and 20"),  # bare topic = quick
+    ],
+)
+def test_cli_rejects_unknown_or_misplaced_arguments_with_exit_2(arguments, expected_error):
+    """Review RC-25 / R5: a typo used to exit 0 and run nothing."""
+    result = subprocess.run(
+        [sys.executable, "-m", "agents_debate", *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=CLI_SUBPROCESS_TIMEOUT_SECONDS,
+        stdin=subprocess.DEVNULL,
+    )
+
+    assert result.returncode == 2
+    assert expected_error in result.stderr
+    assert "agents_debate - Multi-Agent Debate Platform" not in result.stdout
+
+
+@pytest.mark.parametrize("mode", ["interactive_mode", "demo_mode"])
+def test_cli_check_runs_before_any_prompt(monkeypatch, mode):
+    """Review DTR-12: no question is asked when the CLI is missing."""
+    from types import SimpleNamespace
+
+    from agents_debate import cli
+
+    monkeypatch.setattr(cli, "print_banner", lambda: None)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: False)
+    monkeypatch.setattr(
+        cli,
+        "console",
+        SimpleNamespace(
+            print=lambda *_a, **_k: None, input=lambda *_a: pytest.fail("prompted first")
+        ),
+    )
+
+    with pytest.raises(SystemExit) as exited:
+        getattr(cli, mode)()
+
+    assert exited.value.code == 1
+
+
+def test_interactive_with_human_debater_starts_no_control_reader(monkeypatch):
+    """Review DIFC-08: one reader on the terminal when a human debates."""
+    from types import SimpleNamespace
+
+    from agents_debate import cli
+
+    inputs = iter(["topic", "", "Alice,support,Expert,human", "Bob,oppose,Critic,ai", "", "1"])
+    monkeypatch.setattr(cli, "print_banner", lambda: None)
+    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
+    monkeypatch.setattr(
+        cli,
+        "console",
+        SimpleNamespace(print=lambda *_a, **_k: None, input=lambda *_a: next(inputs)),
+    )
+    monkeypatch.setattr(cli.sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(
+        cli.threading, "Thread", lambda *_a, **_k: pytest.fail("control reader started")
+    )
+
+    class Orchestrator:
+        def __init__(self, **_kwargs):
+            pass
+
+        def setup(self, _config):
+            pass
+
+        def run_debate(self):
+            return {"success": True}
+
+    monkeypatch.setattr(cli, "DebateOrchestrator", Orchestrator)
+
+    cli.interactive_mode()
 
 
 def test_quick_cli_first_run_needs_no_optional_service_credentials(tmp_path):

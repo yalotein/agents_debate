@@ -113,7 +113,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1 --provider codex`）和使用预设辩题的实时演示（`agents-debate --demo`）。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。Codex 的工作区仍处于只读沙箱中。
+安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1 --provider codex`）和使用预设辩题的实时演示（`agents-debate --demo`）。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human` 值，也支持重复传入 `--human name:stance`。只给辩题（`agents-debate "辩题"`）同样运行快速模式。选项不接受缩写：未知或拼错的选项、或交互向导中输入被关闭，都会以退出码 2 结束且不启动辩论。交互向导和演示会在提问之前先检查 CLI；有人类辩手时，交互向导不启动 `/pause` `/resume` `/stop` 控制提示，终端只有一个读取者。Codex 的工作区仍处于只读沙箱中。
 
 ```bash
 python examples/quick_start.py --confirm-live --provider codex
@@ -147,7 +147,7 @@ print(result["conclusion"])
 开通 `im:message` 系列权限，把 `FEISHU_APP_ID_1..4` 填入 `.env`，然后：
 
 ```bash
-python examples/feishu_debate.py
+python examples/feishu_debate.py longpoll --confirm-live
 ```
 
 设置 `DEBATE_PROVIDER=codex` 可让飞书入口使用 Codex CLI；默认值为 `claude_code`。默认启用联网搜索；设置 `DEBATE_WEB_RESEARCH=0` 可关闭。Codex 的工作区仍在只读沙箱中。

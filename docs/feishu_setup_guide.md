@@ -140,13 +140,13 @@ In the Feishu group: **Settings (⚙️) → Group bots (群机器人) → Add b
 With at least one bot in the group:
 
 ```bash
-python examples/get_chat_id.py
+python examples/get_chat_id.py --confirm-live
 ```
 
 This lists the groups your bot has joined with their `chat_id` (`oc_...`). Put it in `.env` as `FEISHU_GROUP_CHAT_ID`, then start the debate:
 
 ```bash
-python examples/feishu_debate.py
+python examples/feishu_debate.py longpoll --confirm-live
 ```
 
 The bots will debate in the group. Any member can **@ a bot** mid-debate — that agent is promoted to speak next and answers the question. See [FEISHU_MENTION_GUIDE.md](FEISHU_MENTION_GUIDE.md) for the interrupt mechanics.

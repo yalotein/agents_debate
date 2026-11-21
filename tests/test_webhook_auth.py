@@ -16,6 +16,7 @@ import pytest
 fastapi = pytest.importorskip("fastapi", reason="webhook server needs fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from agents_debate.core.config import MAX_INTERRUPT_CHARS  # noqa: E402
 from agents_debate.core.message_gateway import (  # noqa: E402
     MessageGateway,
     begin_debate,
@@ -522,12 +523,30 @@ class TestControlResumeBodyGuard:
         assert response.status_code == 200
         assert response.json()["status"] == "resume_requested"
 
-    def test_resume_with_non_object_body_resumes(self, live_debate):
+    @pytest.mark.parametrize("body", ["[1, 2]", "{not json", '{"message": 5}'])
+    def test_resume_with_non_object_body_is_422(self, live_debate, body):
+        # Review DIFC-11: a malformed body used to be ignored with 200.
         client = make_client()
         response = client.post(
             "/api/control/resume",
-            content="[1, 2]",
+            content=body,
             headers={"X-Debate-Token": CONTROL_TOKEN},
+        )
+        assert response.status_code == 422
+
+    def test_resume_with_overlong_message_is_413_not_cut(self, live_debate):
+        client = make_client()
+        response = client.post(
+            "/api/control/resume",
+            json={"message": "x" * (MAX_INTERRUPT_CHARS + 1)},
+            headers={"X-Debate-Token": CONTROL_TOKEN},
+        )
+        assert response.status_code == 413
+
+    def test_resume_accepts_bearer_token(self, live_debate):
+        client = make_client()
+        response = client.post(
+            "/api/control/resume", headers={"Authorization": f"Bearer {CONTROL_TOKEN}"}
         )
         assert response.status_code == 200
 

@@ -45,7 +45,9 @@ aborted transcript was saved. Raw provider exceptions are not returned; their
 type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
 `RuntimeError`. The `agents-debate` CLI exits 0 for `completed`, 3 for
-`aborted` or `stopped`, and 1 for any other failure.
+`aborted` or `stopped`, and 1 for any other failure. A usage error (unknown
+option, a quick-mode option without a topic, closed input in the wizard) exits
+2 before any debate starts.
 
 `MemoryClient.record_finding()` returns a boolean. Disabled or unavailable memory
 does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
@@ -139,13 +141,14 @@ automatic Swagger, ReDoc, and OpenAPI endpoints are disabled.
 
 The webhook server exposes control routes, guarded by a shared secret:
 set `DEBATE_CONTROL_TOKEN` and send it as the `X-Debate-Token` header
+or as `Authorization: Bearer <token>`
 (the control API returns 503 while the token is unset — it never fails
 open).
 
 | Route | Effect |
 |---|---|
 | `POST /api/control/pause` | pause after the current speech |
-| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first |
+| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first. A body that is not a JSON object (or a non-string `message`) gets 422; a message over 2,000 characters gets 413 and is not cut |
 | `POST /api/control/stop` | stop the debate |
 | `GET /api/status` | current gateway status |
 

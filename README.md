@@ -115,7 +115,7 @@ crash mid-debate still exports the transcript so far, tagged `aborted`.
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode; live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options.
+The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode; live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options. A bare topic (`agents-debate "topic"`) also runs quick mode. Options are never abbreviated: an unknown or misspelt option, or closed input in the wizard, exits 2 without starting a debate. The wizard and demo check the CLI before they ask anything; when a human debater is seated, the wizard's `/pause` `/resume` `/stop` prompt stays off so only one reader uses the terminal.
 
 ```bash
 python examples/quick_start.py --confirm-live --provider codex
@@ -148,7 +148,7 @@ print(result["conclusion"])
 Create 2–4 custom apps on [open.feishu.cn](https://open.feishu.cn/) (each = one debate bot), grant the `im:message` scopes, fill `FEISHU_APP_ID_1..4` into `.env`, then:
 
 ```bash
-python examples/feishu_debate.py
+python examples/feishu_debate.py longpoll --confirm-live
 ```
 
 Set `DEBATE_PROVIDER=codex` to have the Feishu transport use the Codex CLI; the default is `claude_code`. Live web research is on by default; set `DEBATE_WEB_RESEARCH=0` to disable it. Codex still runs in a read-only workspace sandbox.

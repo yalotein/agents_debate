@@ -1,5 +1,6 @@
 """Command Line Interface"""
 
+import argparse
 import logging
 import os
 import sys
@@ -117,6 +118,13 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
     """Interactive mode"""
     print_banner()
 
+    # The CLI check runs before any question is asked (review DTR-12).
+    if not check_environment(provider_type):
+        console.print(
+            "\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n"
+        )
+        sys.exit(1)
+
     # Input topic
     console.print("[bold cyan]Please enter debate topic:[/bold cyan]")
     topic = console.input("> ").strip()
@@ -124,12 +132,6 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
     if not topic:
         print_error("Topic cannot be empty")
         return
-
-    if not check_environment(provider_type):
-        console.print(
-            "\n[yellow]Install and log in to the selected CLI, then run this again.[/yellow]\n"
-        )
-        sys.exit(1)
 
     console.print(
         "[bold cyan]Optional decision background and goal (leave blank to skip):[/bold cyan]"
@@ -204,9 +206,16 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
             provider_config=_provider_config(provider_type, web_research),
         )
 
+        announce_size(len(agent_configs), max_rounds)
         orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
         orchestrator.setup(config)
-        if getattr(sys.stdin, "isatty", lambda: False)():
+        if any(a.is_human for a in agent_configs):
+            # One reader on the terminal: a human debater's turn prompt reads
+            # stdin, so a control loop beside it would swallow the statement.
+            console.print(
+                "[dim]Controls are off because a human debater types in this terminal.[/dim]"
+            )
+        elif getattr(sys.stdin, "isatty", lambda: False)():
             # Keep CLI controls in this process so commands share the exact
             # MessageGateway used by the running orchestrator. A separate
             # `python -m agents_debate.commands` process has an isolated state.
@@ -235,24 +244,33 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
         sys.exit(1)
 
 
-def quick_mode(provider_default: str = "claude_code", web_research_default: bool = True):
-    """Quick mode"""
-    import argparse
+def announce_size(agent_count: int, rounds: int) -> None:
+    """Say how big the run is before it starts (review USER-09)."""
+    print_info(
+        f"Up to {agent_count * rounds} speeches ({agent_count} agents x {rounds} rounds); "
+        "expect a few minutes per speech"
+    )
 
-    parser = argparse.ArgumentParser(description="agents_debate - Multi-Agent Debate Platform")
-    parser.add_argument("topic", help="Debate topic")
+
+def build_parser() -> argparse.ArgumentParser:
+    """The one CLI parser. Abbreviations are off and unknown words exit 2."""
+    parser = argparse.ArgumentParser(
+        description="agents_debate - Multi-Agent Debate Platform",
+        allow_abbrev=False,
+        epilog="A topic runs one debate; no topic starts the wizard; --demo runs a preset.",
+    )
+    parser.add_argument("topic", nargs="?", help="Debate topic (runs quick mode)")
+    parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
+    parser.add_argument("--quick", "-q", action="store_true", help="Quick mode (needs a topic)")
+    parser.add_argument("--provider", choices=["claude_code", "codex"], default="claude_code")
+    parser.add_argument(
+        "--no-web-search", action="store_true", help="Disable live web research for debater turns"
+    )
     parser.add_argument(
         "--description",
         help="Shared decision brief: background, constraints, priorities, and desired outcome",
     )
-    parser.add_argument("--rounds", "-r", type=int, default=5, help="Maximum rounds")
-    parser.add_argument("--provider", choices=["claude_code", "codex"], default=provider_default)
-    parser.add_argument(
-        "--no-web-search",
-        action="store_true",
-        default=not web_research_default,
-        help="Disable live web research for debater turns",
-    )
+    parser.add_argument("--rounds", "-r", type=int, help="Maximum rounds, 1..20 (default 5)")
     parser.add_argument(
         "--agents",
         "-a",
@@ -265,10 +283,22 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
         action="append",
         help="Add human participant (format: name:stance, can be used multiple times)",
     )
+    return parser
 
-    args = parser.parse_args()
 
-    if not 1 <= args.rounds <= 20:
+QUICK_ONLY_OPTIONS = ("description", "rounds", "agents", "human")
+
+
+def quick_mode(args: argparse.Namespace | None = None):
+    """Quick mode: one debate on the topic given on the command line."""
+    parser = build_parser()
+    if args is None:
+        args = parser.parse_args()
+    if not args.topic:
+        parser.error("quick mode needs a topic")
+    rounds = 5 if args.rounds is None else args.rounds
+
+    if not 1 <= rounds <= 20:
         parser.error("--rounds must be between 1 and 20")
 
     valid_stances = {"support", "oppose", "neutral"}
@@ -322,11 +352,12 @@ def quick_mode(provider_default: str = "claude_code", web_research_default: bool
         print_error("Environment configuration incomplete, cannot run")
         sys.exit(1)
 
+    announce_size(len(agents) or 3, rounds)  # quick_debate's default is three agents
     try:
         result = quick_debate(
             args.topic,
             agents or None,  # no agents: use the default (all AI)
-            args.rounds,
+            rounds,
             description=args.description,
             provider_type=args.provider,
             provider_config=_provider_config(args.provider, not args.no_web_search),
@@ -357,6 +388,12 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
     """Demo mode - run a real debate on one of the preset topics."""
     print_banner()
 
+    if not check_environment(provider_type):
+        print_error(
+            "Demo requires the selected CLI to be installed and logged in; refusing to continue."
+        )
+        sys.exit(1)
+
     # Preset examples
     demo_topics = [
         "Should 4-day work week be implemented?",
@@ -381,12 +418,6 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
     except ValueError:
         print_error("Invalid input")
         return
-
-    if not check_environment(provider_type):
-        print_error(
-            "Demo requires the selected CLI to be installed and logged in; refusing to continue."
-        )
-        sys.exit(1)
 
     print_warning(
         "Demo mode runs a real CLI-backed debate (not a prerecorded simulation); "
@@ -419,7 +450,15 @@ def demo_mode(provider_type: str = "claude_code", web_research: bool = True):
 
 def main():
     """Main entry point"""
-    import argparse
+    parser = build_parser()
+    args = parser.parse_args()
+    quick_options = ["--" + name for name in QUICK_ONLY_OPTIONS if getattr(args, name) is not None]
+    if args.demo and (args.quick or args.topic or quick_options):
+        parser.error("--demo takes no topic and no quick-mode options")
+    if args.quick and not args.topic:
+        parser.error("--quick needs a topic")
+    if not args.topic and quick_options:
+        parser.error(f"{', '.join(quick_options)}: only valid with a topic")
 
     # Loading a repository-local .env is an entry-point concern. Importing
     # agents_debate.cli as a library must not mutate the caller's environment.
@@ -434,44 +473,16 @@ def main():
 
     install_signal_reapers()
 
-    parser = argparse.ArgumentParser(
-        description="agents_debate - Multi-Agent Debate Platform",
-        epilog=(
-            'Quick mode: --quick "topic" [--rounds 1..20] '
-            "[--agents name:stance:role:ai|human ...] [--human name:stance]"
-        ),
-    )
-    parser.add_argument("--demo", "-d", action="store_true", help="Demo mode")
-    parser.add_argument("--quick", "-q", action="store_true", help="Quick mode")
-    parser.add_argument(
-        "--provider",
-        choices=["claude_code", "codex"],
-        default="claude_code",
-        help="Debater CLI provider",
-    )
-    parser.add_argument(
-        "--no-web-search",
-        action="store_true",
-        help="Disable live web research for debater turns",
-    )
-
-    args, remaining = parser.parse_known_args()
-
     try:
         if args.demo:
             demo_mode(provider_type=args.provider, web_research=not args.no_web_search)
-        elif args.quick:
-            # Re-parse parameters for quick mode
-            sys.argv = [sys.argv[0]] + remaining
-            quick_mode(
-                provider_default=args.provider,
-                web_research_default=not args.no_web_search,
-            )
+        elif args.topic:
+            quick_mode(args)
         else:
             interactive_mode(provider_type=args.provider, web_research=not args.no_web_search)
     except EOFError:
         print_warning("Input closed; exiting without starting a debate.")
-        sys.exit(0)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
