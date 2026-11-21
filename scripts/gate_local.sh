@@ -92,6 +92,8 @@ import agents_debate
 import agents_debate.core.config
 import agents_debate.engine.moderator
 import agents_debate.providers.claude_code_provider
+from agents_debate import migrate, provision
+assert '0001_tenant.sql' in migrate.discover(), 'the wheel did not ship the migrations'
 from agents_debate.server import webhook_server
 assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'
 from agents_debate import AgentConfig, DebateConfig, TerminationConfig, MemoryConfig

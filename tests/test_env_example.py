@@ -37,7 +37,11 @@ def test_literal_environment_reads_are_documented():
         r"(?:os|_os)\.environ\[\s*['\"]([A-Z][A-Z0-9_]*)",
     )
     referenced = set().union(*(set(re.findall(pattern, source)) for pattern in patterns))
-    template = Path(".env.example").read_text(encoding="utf-8")
+    # The legacy modes document in .env.example; the Wave 4 services in secrets.env.example.
+    template = "\n".join(
+        Path(name).read_text(encoding="utf-8")
+        for name in (".env.example", "config/secrets.env.example")
+    )
     documented = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
 
     assert referenced <= documented

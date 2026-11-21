@@ -47,6 +47,7 @@ memory = [
 server = [
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "requests" },
     { name = "uvicorn" },
 ]
@@ -62,6 +63,7 @@ requires-dist = [
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.14.1,<2.0" },
     { name = "playwright", marker = "extra == 'dev'", specifier = ">=1.55,<2.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'memory'", specifier = ">=3" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'server'", specifier = ">=3" },
     { name = "pydantic", specifier = ">=2.11.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3.5" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.25.2" },

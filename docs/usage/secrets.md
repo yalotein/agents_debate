@@ -47,6 +47,30 @@ A personal agents_memory key (`AGENTS_MEMORY_API_KEY`) belongs in your own
 shell or `agents-debate auth login`, not in a server's `secrets.env`: the loader
 exports every line to whatever starts from that shell.
 
+## Provision and migrate the tenant store
+
+Debates live in schema `agents_debate` inside agents_memory's database, behind
+row-level security. Run once per database, after agents_memory's own migrate
+(it needs migration 0022), with `secrets.sh` sourced:
+
+```bash
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@<host>:5432/agents_memory' \
+    agents-debate provision     # or leave it unset and type it at the prompt
+agents-debate migrate           # runs as ad_migrate through AD_MIGRATE_DSN
+```
+
+- `provision` creates or updates roles `ad_migrate`, `ad_app` and `ad_runner`
+  (passwords from the three `AD_*_PASSWORD` lines, sent as SCRAM verifiers),
+  sets the limits of `ad_app` (20 connections, statement 5 s, lock 2 s, idle in
+  transaction 10 s) and `ad_runner` (10, 10 s, 2 s, 15 s), creates the schema
+  owned by `ad_migrate`, and grants `ad_migrate` alone the right to call
+  `agents_memory.am_member_role`. The owner DSN names the agents_memory
+  database, must be a superuser (or a role that may act as the three roles),
+  and is never stored.
+- `migrate` applies `agents_debate/migrations/*.sql` in one transaction and
+  refuses any role that does not own the schema. Rollback files sit in
+  `migrations/rollback/` and are run by hand.
+
 ## Rotate
 
 Database passwords: change the line, run `agents-debate provision` again, then

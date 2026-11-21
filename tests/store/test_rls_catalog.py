@@ -1,0 +1,164 @@
+"""The Postgres catalogue proves the tenant store is bound (design 12 sections 3.2 and 3.3).
+
+Modelled on agents_memory's own catalogue test. Fails when a debate table outside the exempt
+set has row-level security off or forced, or no policy for both runtime roles; when a runtime
+role is a superuser, bypasses RLS, owns an object, or holds any grant on a memory table or an
+exempt table; when events or audit_log can be changed; when a function in the schema is not a
+definer with a pinned search_path; or when the role limits of ruling B13 are missing.
+Gate tier 2 only.
+"""
+
+import pytest
+
+from agents_debate.provision import LIMITS, LOOKUP
+from tests.store.support import connect
+from tests.tier2 import requires_tier2
+
+pytestmark = requires_tier2
+
+RUNTIME = ("ad_app", "ad_runner")
+EXEMPT = {"runners", "schema_migrations", "ad_context"}
+TENANT_TABLES = {"debates", "seats", "events", "audit_log"}  # Wave 4; later waves add more
+ALL_PRIVILEGES = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"
+
+
+@pytest.fixture(scope="module")
+def owner():
+    with connect("owner") as conn:
+        yield conn
+
+
+def rows(conn, query, *params):
+    return conn.execute(query, params).fetchall()
+
+
+def test_every_tenant_table_enables_rls_and_never_forces_it(owner):
+    tables = rows(
+        owner,
+        "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = 'agents_debate' AND c.relkind IN ('r', 'p')",
+    )
+    names = {name for name, _, _ in tables}
+    assert TENANT_TABLES <= names
+    assert {name for name, enabled, _ in tables if not enabled} <= EXEMPT
+    assert [name for name, _, forced in tables if forced] == []
+
+
+def test_every_tenant_table_has_a_policy_for_both_runtime_roles(owner):
+    covered = dict(
+        rows(
+            owner,
+            "SELECT tablename, array_agg(DISTINCT r::text) FROM pg_policies, unnest(roles) r"
+            " WHERE schemaname = 'agents_debate' GROUP BY tablename",
+        )
+    )
+    enabled = {
+        name
+        for (name,) in rows(
+            owner,
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE n.nspname = 'agents_debate' AND c.relrowsecurity",
+        )
+    }
+    for table in enabled:
+        assert set(RUNTIME) <= set(covered.get(table, [])), table
+
+
+def test_no_policy_reads_a_session_setting(owner):
+    assert (
+        rows(
+            owner,
+            "SELECT tablename FROM pg_policies WHERE schemaname = 'agents_debate'"
+            " AND coalesce(qual, '') || coalesce(with_check, '') ILIKE %s",
+            "%current_setting%",
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize("role", (*RUNTIME, "ad_migrate"))
+def test_no_debate_role_is_superuser_or_bypasses_rls(owner, role):
+    assert rows(owner, "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = %s", role) == [
+        (False, False)
+    ]
+
+
+@pytest.mark.parametrize("role", RUNTIME)
+def test_runtime_roles_own_nothing(owner, role):
+    assert rows(owner, "SELECT relname FROM pg_class WHERE relowner = %s::regrole", role) == []
+    assert rows(owner, "SELECT proname FROM pg_proc WHERE proowner = %s::regrole", role) == []
+    assert rows(owner, "SELECT nspname FROM pg_namespace WHERE nspowner = %s::regrole", role) == []
+
+
+@pytest.mark.parametrize("role", RUNTIME)
+def test_runtime_roles_hold_no_grant_on_memory_or_exempt_tables(owner, role):
+    granted = rows(
+        owner,
+        "SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S')"
+        " AND (n.nspname = 'agents_memory'"
+        "      OR (n.nspname = 'agents_debate' AND c.relname = ANY(%s)))"
+        " AND has_table_privilege(%s, c.oid, %s)",
+        sorted(EXEMPT),
+        role,
+        ALL_PRIVILEGES,
+    )
+    assert granted == []
+    assert rows(
+        owner,
+        "SELECT has_schema_privilege(%s, 'agents_memory', 'USAGE'),"
+        " has_function_privilege(%s, %s, 'EXECUTE')",
+        role,
+        role,
+        LOOKUP,
+    ) == [(False, False)]
+
+
+@pytest.mark.parametrize("table", ["events", "audit_log"])
+@pytest.mark.parametrize("role", RUNTIME)
+def test_events_and_audit_log_are_append_only(owner, role, table):
+    assert rows(
+        owner,
+        "SELECT has_table_privilege(%s, %s, 'UPDATE, DELETE, TRUNCATE')",
+        role,
+        f"agents_debate.{table}",
+    ) == [(False,)]
+
+
+def test_every_function_is_a_definer_with_a_pinned_search_path(owner):
+    functions = rows(
+        owner,
+        "SELECT p.proname, p.prosecdef, p.proconfig FROM pg_proc p"
+        " JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'agents_debate'",
+    )
+    assert {"ad_set_context", "ad_tenant", "ad_user", "ad_role"} <= {f[0] for f in functions}
+    for name, definer, config in functions:
+        assert definer and "search_path=pg_catalog, pg_temp" in (config or []), name
+
+
+def test_only_the_app_may_call_the_gate_and_only_ad_migrate_the_lookup(owner):
+    gate = "agents_debate.ad_set_context(text,text)"
+    assert rows(
+        owner,
+        "SELECT has_function_privilege('ad_app', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_runner', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_migrate', %s, 'EXECUTE')",
+        gate,
+        gate,
+        LOOKUP,
+    ) == [(True, False, True)]
+
+
+@pytest.mark.parametrize("role", sorted(LIMITS))
+def test_runtime_roles_carry_their_limits(owner, role):
+    connections, statement, lock, idle = LIMITS[role]
+    [(limit, config)] = rows(
+        owner, "SELECT rolconnlimit, rolconfig FROM pg_roles WHERE rolname = %s", role
+    )
+    assert limit == connections
+    assert {
+        f"statement_timeout={statement}",
+        f"lock_timeout={lock}",
+        f"idle_in_transaction_session_timeout={idle}",
+    } <= set(config or [])

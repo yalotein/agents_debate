@@ -38,6 +38,8 @@ server = [
     "fastapi>=0.115.0",
     "uvicorn>=0.34.0",
     "requests>=2.32.3",
+    # The tenant store: provision, migrate and the API's database role (Wave 4).
+    "psycopg[binary]>=3",
 ]
 gui = [
     # 1.66.1 widens Pillow to <14 so current locked installs can use fixed Pillow 13.
@@ -73,7 +75,7 @@ Issues = "https://github.com/yalotein/agents_debate/issues"
 include = ["agents_debate*"]
 
 [tool.setuptools.package-data]
-agents_debate = ["locales/*.json"]
+agents_debate = ["locales/*.json", "migrations/*.sql", "migrations/rollback/*.sql"]
 
 # The enforced lint contract. ruff 0.16 expanded its default rule set beyond
 # this repo's original E4/E7/E9/F; pin the scope here so tool upgrades cannot

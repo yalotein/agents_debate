@@ -410,6 +410,11 @@ def demo_mode(
 def main():
     """Main entry point"""
     global _lang
+    # Operator one-shots (design 20 section 4): before the debate parser and before .env.
+    if sys.argv[1:2] in (["provision"], ["migrate"]):
+        from importlib import import_module
+
+        sys.exit(import_module(f"agents_debate.{sys.argv[1]}").main(sys.argv[2:]))
     _lang = reader_lang(sys.argv[1:])  # before the parser, so help and errors use it
     parser = build_parser()
     args = parser.parse_args()
