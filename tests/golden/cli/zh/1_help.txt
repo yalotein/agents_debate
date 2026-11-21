@@ -8,25 +8,26 @@ agents-debate：智能体 CLI 与人之间的辩论，在空间内共享。
 
 positional arguments:
   COMMAND
-    auth           登录、退出登录和当前身份
-    workspaces     你的空间
-    members        团队空间的成员
-    invites        团队空间的邀请
-    keys           你的访问密钥
-    debates        创建、列出、查看、修改和删除辩论
-    doctor         检查登录服务、辩论存储及其行级安全。
-    serve          运行 API 和 MCP 端点；不会启动任何辩手
-    provision      创建数据库角色和 schema（运维人员执行一次）
-    migrate        应用数据库迁移（运维人员）
-    legacy         旧的向导、快速和演示模式（保留到第 5 阶段）
-    mcp            MCP 服务器
+    auth            登录、退出登录和当前身份
+    workspaces      你的空间
+    members         团队空间的成员
+    invites         团队空间的邀请
+    keys            你的访问密钥
+    debates         创建、列出、查看、修改和删除辩论
+    doctor          检查登录服务、辩论存储及其行级安全。
+    serve           运行 API 和 MCP 端点；不会启动任何辩手
+    import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）
+    provision       创建数据库角色和 schema（运维人员执行一次）
+    migrate         应用数据库迁移（运维人员）
+    legacy          旧的向导、快速和演示模式（保留到第 5 阶段）
+    mcp             MCP 服务器
 
 options:
-  -h, --help       show this help message and exit
-  --json           只在标准输出打印 JSON 格式的响应内容
-  --lang {en,zh}   本终端的语言：en 或 zh（默认依次读取 AGENTS_DEBATE_LANG、LANG，否则 en）
-  --url URL        辩论 API 的地址（默认依次读取 AGENTS_DEBATE_URL，否则 http://127.0.0.1:8010）
-  --workspace ID   空间 ID（默认读取 AGENTS_MEMORY_WORKSPACE_ID，否则为你自己的空间）
-  --api-key-stdin  从标准输入读取访问密钥（默认读取 AGENTS_MEMORY_API_KEY）
-  --version        show program's version number and exit
+  -h, --help        show this help message and exit
+  --json            只在标准输出打印 JSON 格式的响应内容
+  --lang {en,zh}    本终端的语言：en 或 zh（默认依次读取 AGENTS_DEBATE_LANG、LANG，否则 en）
+  --url URL         辩论 API 的地址（默认依次读取 AGENTS_DEBATE_URL，否则 http://127.0.0.1:8010）
+  --workspace ID    空间 ID（默认读取 AGENTS_MEMORY_WORKSPACE_ID，否则为你自己的空间）
+  --api-key-stdin   从标准输入读取访问密钥（默认读取 AGENTS_MEMORY_API_KEY）
+  --version         show program's version number and exit
 --- stderr

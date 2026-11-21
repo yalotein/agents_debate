@@ -12,7 +12,6 @@ soon as the script finishes rendering, which is why auto-refresh never fired).
 
 import os
 import sys
-import json
 import hmac
 import logging
 import secrets
@@ -40,6 +39,8 @@ from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
 from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.utils.archive import archive_status as _archive_status
+from agents_debate.utils.archive import read_archive as _read_archive_data
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
@@ -1800,31 +1801,6 @@ def render_intervention_panel(lang_code: str):
 # ===========================================================================
 
 
-def _read_archive_data(path):
-    """Load an archive, treating missing schema as legacy v0 and rejecting unknown versions."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError("Archive is unreadable or malformed") from exc
-
-    from agents_debate.utils.export import ARCHIVE_SCHEMA_VERSION
-
-    version = data.get("schema_version", 0) if isinstance(data, dict) else None
-    if type(version) is not int or version not in (0, ARCHIVE_SCHEMA_VERSION):
-        raise ValueError("Archive format is unsupported")
-
-    if (
-        not isinstance(data, dict)
-        or not isinstance(data.get("metadata"), dict)
-        or not isinstance(data.get("messages"), list)
-        or not isinstance(data.get("termination"), dict)
-        or (data.get("conclusion") is not None and not isinstance(data.get("conclusion"), dict))
-    ):
-        raise ValueError("Archive format is unsupported")
-    return data
-
-
 def _scan_archived_debates() -> tuple[list, int]:
     """Scan archives and return readable entries plus an invalid-file count."""
     out_dir = _gui_archive_dir()
@@ -1857,18 +1833,6 @@ def _scan_archived_debates() -> tuple[list, int]:
             skipped += 1
             continue
     return archives, skipped
-
-
-def _archive_status(metadata: Dict[str, Any]) -> str:
-    """Normalize archive status; legacy archives without one were completed."""
-    status = metadata.get("status")
-    if status is None:
-        return "completed"
-    return (
-        status
-        if isinstance(status, str) and status in {"completed", "aborted", "error"}
-        else "unknown"
-    )
 
 
 def _list_archived_debates() -> list:

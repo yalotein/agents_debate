@@ -71,6 +71,26 @@ agents-debate migrate           # runs as ad_migrate through AD_MIGRATE_DSN
   refuses any role that does not own the schema. Rollback files sit in
   `migrations/rollback/` and are run by hand.
 
+## Import old archives
+
+Debates run before the tenant store exist only as JSON archives
+(`outputs/debate_*.json`, or `outputs/users/<principal>/` with the trusted
+proxy). Load them as ended debates so every face lists them:
+
+```bash
+agents-debate --workspace team_<hex> import-archive outputs/   # a folder or one file
+```
+
+- The caller is whoever holds the credential (`--api-key-stdin`,
+  `AGENTS_MEMORY_API_KEY` or the saved `auth login` session); it must be a
+  member of the workspace and becomes the host of what it imports. `AD_DSN` and
+  `AD_PLATFORM_URL` come from `secrets.sh`, as for `serve`.
+- Status maps `completed` to `completed`, `aborted` to `stopped`, `error` to
+  `failed`. Each speech is stored as a `speech.imported` event.
+- The same file imported again into the same workspace, by anyone, is the same
+  debate. A file that is not a readable archive is skipped and named; the exit
+  code is then 3. `--json` prints the report.
+
 ## Rotate
 
 Database passwords: change the line, run `agents-debate provision` again, then

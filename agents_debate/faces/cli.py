@@ -10,8 +10,8 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
 Operator commands are not capabilities: ``serve``, ``provision``, ``migrate``, ``mcp serve``,
-and ``legacy`` (the old wizard, quick and demo modes, until Wave 5 deletes them). Nothing here
-imports a web framework or a database driver at module level.
+``import-archive`` and ``legacy`` (the old wizard, quick and demo modes, until Wave 5 deletes
+them). Nothing here imports a web framework or a database driver at module level.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .. import __version__
-from ..errors import error_body, exit_code
+from ..errors import ApiError, error_body, exit_code
 from ..i18n import catalogue, reader_lang, tr
 from ..service.registry import CAPS, Cap
 
@@ -147,6 +147,11 @@ def build_parser(lang: str = "en") -> Parser:
     serve.add_argument("--host", default="127.0.0.1", help=t("cli.flag.host"))
     serve.add_argument("--port", type=int, default=8010, help=t("cli.flag.port"))
     serve.set_defaults(op="serve")
+    archive = parent(()).add_parser(
+        "import-archive", help=t("cli.cmd.import_archive"), description=t("cli.cmd.import_archive")
+    )
+    archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
+    archive.set_defaults(op="import_archive")
     for name in ("provision", "migrate", "legacy"):  # main() runs these before the tree parses
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
@@ -407,6 +412,13 @@ def main(argv: list[str] | None = None) -> NoReturn:
         if getattr(ns, "op", None) == "mcp":
             mcp = import_module("agents_debate.faces.mcp")
             sys.exit(mcp.serve_stdio(client_for(ns, lang), lang))
+        if getattr(ns, "op", None) == "import_archive":
+            importer = import_module("agents_debate.import_archive")
+            workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None
+            try:
+                sys.exit(importer.run(ns.path, _token(ns, _url(ns)), workspace, lang, ns.json))
+            except ApiError as exc:
+                sys.exit(_fail(exc.envelope(lang, None), exc.status, ns.json, lang))
         if not hasattr(ns, "cap"):
             ns.help_of.print_help(sys.stderr)
             sys.exit(2)

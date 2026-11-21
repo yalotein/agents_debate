@@ -34,7 +34,9 @@ from tests.tier2 import requires_tier2
 
 GOLDEN = Path(__file__).parent / "golden" / "faces.json"
 #: CLI leaves that are not capabilities: the operator commands (design 20 section 5).
-OPERATOR = {("serve",), ("provision",), ("migrate",), ("legacy",), ("mcp", "serve")}
+OPERATOR = {
+    ("serve",), ("provision",), ("migrate",), ("legacy",), ("mcp", "serve"), ("import-archive",)
+}  # fmt: skip
 COMPOSITIONS: set[tuple[str, ...]] = set()  # `run` and `seat` arrive with Wave 5
 NOT_A_FLAG = {"password"}  # read from the terminal or stdin, never a flag (ruling F1)
 SHORTHANDS = {"judge", "rounds", "no_web_search"}  # fold into seats and config (section 5.1)

@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 MAX_BODY_BYTES = 1_048_576  # ruling B14
 MIN_CLI = __version__
 #: Stored event types this version writes (design 10 section 4).
-EVENT_TYPES = ("debate.created", "debate.updated")
+EVENT_TYPES = ("debate.created", "debate.updated", "debate.imported", "speech.imported")
 #: Paths under /ad/v1 that are transport, not capabilities (design 20 section 4.1).
 TRANSPORT = ("/ad/v1/meta", "/ad/v1/mcp")
 #: pydantic error type -> details.fields reason (design 40 section 4).
