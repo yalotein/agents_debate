@@ -25,18 +25,11 @@ dependencies = [
     # Floors include upstream security fixes (2026-10); keep to the next major
     # until an intentional compatibility review authorizes another API break.
     "langchain-core>=1.2.31,<2.0",
-    "langchain-openai>=1.1.14,<2.0",
-    "langchain-anthropic>=1.4.6,<2.0",
-    # langchain-anthropic 1.x supports the 0.x SDK; this code still uses its
-    # temperature parameter and was not migrated to anthropic 1.x semantics.
-    "anthropic>=0.52,<1.0",
     "langgraph>=1.0.10,<2.0",
     "pydantic>=2.11.1",
     "typing_extensions>=4.12",
     "python-dotenv>=1.1.0",
     "rich>=14.0.0",
-    "httpx>=0.28.1",
-    "toml>=0.10.2",
 ]
 
 [project.optional-dependencies]
@@ -58,13 +51,14 @@ memory = [
 dev = [
     "pytest>=8.3.5",
     "pytest-asyncio>=0.25.2",
+    # fastapi.testclient (webhook tests) and the uvicorn acceptance probe.
+    "httpx>=0.28.1",
     "mypy>=1.14.1,<2.0",
     "black>=26.10.1",
     # Opt-in browser acceptance probes use Playwright with a system Chromium.
     "playwright>=1.55,<2.0",
     "ruff>=0.16",
     "types-PyYAML>=6.0.12",
-    "types-toml>=0.10.8",
 ]
 
 [project.scripts]

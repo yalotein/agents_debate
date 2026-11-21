@@ -54,8 +54,7 @@ provider and external-service behavior depends on the configuration you supply.
 ### 1. Debate engine
 - LangGraph state machine: full stage progression — opening → rebuttal → counter → additional → closing
 - Moderator routing: speaker rotation, optional shuffling, @mention priority jump
-- Multiple termination conditions: max rounds / round-overlap threshold / flow-control decision; Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
-- Optional flow-control LLM: assesses whether the discussion should stop early; its termination score is distinct from the transcript-derived vocabulary-overlap indicator
+- Termination conditions: max rounds / round-overlap threshold measured from the transcript; Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
 
 ### 2. Human control (Human-in-the-loop)
 - Interrupt: send a message mid-debate to cut off the current speech (process-group kill + ghost-mode discard)
@@ -75,16 +74,16 @@ provider and external-service behavior depends on the configuration you supply.
 
 ### 5. Deployment
 - pip install from a clone, one command; self-hosted. The wheel ships the engine and webhook server (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
-- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. The optional flow-control LLM receives debate context through the provider you configure.
+- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. agents_debate itself calls no model API.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
 - Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters; no separate LLM API key needed)
+- [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters and the judge; no model API key needed)
 
-The moderator's optional flow-control LLM is separate from the debaters. If it is not configured (or its API key is unavailable), debates use heuristic early-stop checks. The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
+The moderator stops a debate early only on heuristic early-stop checks. The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
 
 ### Three steps
 
@@ -134,7 +133,7 @@ config = DebateConfig(
     termination=TerminationConfig(max_rounds=5),
 )
 
-orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+orchestrator = DebateOrchestrator(provider_type="claude_code")
 orchestrator.setup(config)
 result = orchestrator.run_debate()
 print(result["conclusion"])
@@ -201,7 +200,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
-        TER["Termination (flow-control LLM optional)<br/>+ Judge on the debater CLI"]
+        TER["Termination (measured heuristic)<br/>+ Judge on the debater CLI"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
     DB[("outputs/*.json<br/>debate archives")]

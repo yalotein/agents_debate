@@ -46,38 +46,11 @@ def _wait_for_process_exit(pid, timeout=5):
     return not _pid_is_running(pid)
 
 
-@pytest.mark.parametrize(
-    ("provider", "keys", "moderator_key", "warns"),
-    [
-        (None, {}, None, True),
-        (None, {"MINIMAX_API_KEY": "mini"}, None, True),
-        (None, {"OPENROUTER_API_KEY": "or"}, None, False),
-        ("minimax", {"MINIMAX_API_KEY": "mini"}, None, False),
-        ("openai", {"OPENROUTER_API_KEY": "or"}, None, True),
-        ("not-a-provider", {}, "explicit", False),
-        ("not-a-provider", {}, None, True),
-    ],
-)
-def test_cli_flow_llm_warning_requires_selected_provider_key(
-    monkeypatch, provider, keys, moderator_key, warns
-):
+def test_cli_environment_check_needs_only_the_cli_and_ignores_model_keys(monkeypatch):
     import agents_debate.cli as cli
 
-    for name in (
-        "OPENROUTER_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "OPENAI_API_KEY",
-        "MINIMAX_API_KEY",
-        "MODERATOR_LLM_PROVIDER",
-        "MODERATOR_LLM_API_KEY",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    for name, value in keys.items():
-        monkeypatch.setenv(name, value)
-    if provider is not None:
-        monkeypatch.setenv("MODERATOR_LLM_PROVIDER", provider)
-    if moderator_key is not None:
-        monkeypatch.setenv("MODERATOR_LLM_API_KEY", moderator_key)
+    monkeypatch.setenv("MODERATOR_LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-unused")
 
     class ReadyClaudeProvider:
         def readiness(self):
@@ -91,7 +64,7 @@ def test_cli_flow_llm_warning_requires_selected_provider_key(
     monkeypatch.setattr(cli, "print_warning", warnings.append)
 
     assert cli.check_environment() is True
-    assert any("No flow-control LLM configured" in item for item in warnings) is warns
+    assert warnings == []
 
 
 def test_quick_cli_rejects_out_of_range_rounds_before_backend_check():
@@ -391,7 +364,7 @@ def test_quick_cli_first_run_needs_no_optional_service_credentials(tmp_path):
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "No flow-control LLM configured" in result.stdout + result.stderr
+    assert "flow-control" not in (result.stdout + result.stderr).lower()
     assert "Debate completed!" in result.stdout
     archives = list(output_dir.glob("*.json"))
     assert len(archives) == 1

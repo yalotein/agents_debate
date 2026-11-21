@@ -10,10 +10,6 @@ from agents_debate.core.state import DebateState, Resource, get_debate_history
 from agents_debate.utils.display import print_info, print_warning
 
 
-class DummyLLMClient:
-    """Placeholder LLM client for human agent"""
-
-
 class HumanAgent:
     """Human Participant Agent
 
@@ -59,8 +55,6 @@ class HumanAgent:
             self.stance = None
 
         self.system_prompt = system_prompt
-        self.llm_client = DummyLLMClient()
-        self.temperature = 0.0
 
     def generate_response(
         self,
@@ -142,5 +136,4 @@ class HumanAgent:
             "stance": self.stance,
             "role": self.role,
             "is_human": True,
-            "temperature": 0.0,
         }

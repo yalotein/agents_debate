@@ -148,7 +148,7 @@ def create_agent_node(
     """Create agent node
 
     Args:
-        agent: Debate agent instance (DebateAgent or HumanAgent)
+        agent: Debate agent instance (ProviderAgent or HumanAgent)
         memory_client: agents_memory client (optional)
         message_gateway: Message gateway for human-in-the-loop (optional)
         citation_checker: shared CitationChecker for existence checks (optional)

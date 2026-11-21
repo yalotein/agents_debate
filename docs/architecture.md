@@ -47,7 +47,7 @@ The single entry point. Responsibilities:
 
 - build agents from `DebateConfig` (ProviderAgent by default, per the golden rule in CLAUDE.md)
 - construct the LangGraph graph (one node per agent + moderator + judge; routing is `Command(goto=...)`, there are no declared edges)
-- own cross-cutting services: `MessageGateway` (HITL interrupts), memory client, research storage
+- own cross-cutting services: `MessageGateway` (HITL interrupts), memory client
 - expose `setup(config)` / `run_debate()` and export the transcript to `outputs/*.json`
 
 ### Agents (`agents_debate/agents/`)
@@ -55,19 +55,16 @@ The single entry point. Responsibilities:
 | Class | Role |
 |---|---|
 | `ProviderAgent` | **Default.** Wraps the selected Claude Code or Codex CLI as a debater; available search tools depend on the provider configuration |
-| `PersonaAgent` | Persona-driven agent over a direct LLM client (legacy path) |
-| `DebateAgent` | Original stance-based agent (deprecated, warns on construction) |
 | `HumanAgent` | A human participant via CLI/GUI input |
 | `FeishuAgent` / `FeishuProviderAgent` | Debaters that speak through Feishu bots |
 
-> ProviderAgent is the architecture of record: this deployment intentionally has no OpenRouter/OpenAI API keys, and auxiliary nodes (Moderator/Judge) degrade gracefully without one.
+> ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator's early stop is a measured heuristic.
 
 ### Nodes (`agents_debate/nodes/`)
 
 - **AgentNode** — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
-- **Structured output boundary** — JSON/YAML/TOML responses must have an object root, stay within 1 MiB of input text and 64 nested map/list levels, and contain no cyclic YAML aliases. Rejected structured output is not interpreted as data; the structured agent retains the raw response as speech text.
-- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / configured round-overlap threshold / flow-control decision) at every hop — there is no separate termination node.
-- **JudgeNode** — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement; flow-control termination scores are separate.
+- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and checks termination (max rounds / configured round-overlap threshold / convergence heuristic) at every hop — there is no separate termination node.
+- **JudgeNode** — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement; the moderator's early-stop scores are separate.
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 
@@ -89,9 +86,9 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 ## Debate lifecycle
 
 1. **Setup** — config validated, agents created, memory investigation opened.
-2. **Opening** — each agent states its position. CLI providers use their configured search tools while generating a speech; the legacy direct-LLM path can generate a separate research report first.
+2. **Opening** — each agent states its position. CLI providers use their configured search tools while generating a speech.
 3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
-4. **Termination check** — inside the moderator, every round: max rounds, configured overlap/flow-control threshold, or convergence decision.
+4. **Termination check** — inside the moderator, every round: max rounds, configured overlap threshold, or convergence heuristic.
 5. **Judgment** — JudgeNode summarizes; a separate adjacent-round vocabulary-overlap indicator may be reported when measurable; transcript exported.
 
 ## State

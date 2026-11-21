@@ -14,29 +14,18 @@ EXTERNAL_EFFECT_EXAMPLES = [
     ("check_feishu_api.py", "main", "--confirm-live"),
     ("check_feishu_setup.py", "main", "--confirm-live"),
     ("check_messages.py", "main", "--confirm-live"),
-    ("debug_feishu_debate.py", "main", "--confirm-live"),
     ("demo_all_bots.py", "main", "--confirm-send"),
-    ("demo_biotech_feishu.py", "main", "--confirm-live"),
-    ("demo_debate_simple.py", "main", "--confirm-live"),
     ("demo_feishu_provider_agent.py", "main", "--confirm-live"),
-    ("demo_kimi_k3_debate.py", "main", "--confirm-live"),
-    ("demo_kimi_k3_feishu.py", "main", "--confirm-live"),
     ("demo_longpoll.py", "test_longpoll", "--confirm-live"),
     ("demo_longpoll_hitl.py", "main", "--confirm-live"),
     ("demo_mention_interrupt_live.py", "main", "--confirm-live"),
     ("demo_moderator_feishu.py", "main", "--confirm-send"),
-    ("demo_persona.py", "main", "--confirm-live"),
-    ("demo_structured_output.py", "main", "--confirm-live"),
-    ("demo_user_mention_interrupt.py", "main", "--confirm-live"),
     ("feishu_debate.py", "main", "--confirm-live"),
-    ("feishu_debate_config.py", "main", "--confirm-live"),
     ("feishu_simple_test.py", "main", "--confirm-send"),
     ("get_chat_id.py", "get_chat_id", "--confirm-live"),
     ("quick_check.py", "main", "--confirm-live"),
     ("quick_start.py", "main", "--confirm-live"),
-    ("run_feishu_hitl_test.py", "main", "--confirm-live"),
     ("run_longpoll_debug.py", "main", "--confirm-live"),
-    ("run_provider_agents.py", "main", "--confirm-live"),
     ("run_provider_debate.py", "main", "--confirm-live"),
     ("run_with_logs.py", "main", "--confirm-live"),
     ("simple_monitor.py", "main", "--confirm-live"),
@@ -117,8 +106,6 @@ def test_external_effect_example_refuses_before_credentials_or_io(
 @pytest.mark.parametrize(
     ("filename", "entrypoint", "confirmation_flag"),
     [
-        ("demo_persona.py", "main", "--confirm-live"),
-        ("demo_structured_output.py", "main", "--confirm-live"),
         ("check_feishu_api.py", "main", "--confirm-live"),
         ("demo_all_bots.py", "main", "--confirm-send"),
         ("demo_moderator_feishu.py", "main", "--confirm-send"),
@@ -150,10 +137,6 @@ def test_confirmed_examples_preflight_missing_credentials_before_client_or_reque
     monkeypatch.setattr(requests, "get", forbidden)
     monkeypatch.setattr(requests, "post", forbidden)
 
-    if filename in {"demo_persona.py", "demo_structured_output.py"}:
-        from agents_debate.utils import llm
-
-        monkeypatch.setattr(llm, "create_llm_client", forbidden)
     if filename in {"demo_all_bots.py", "demo_moderator_feishu.py", "feishu_simple_test.py"}:
         monkeypatch.setattr(
             "agents_debate.providers.feishu_provider.MultiFeishuBotManager.from_env", forbidden
@@ -200,11 +183,9 @@ def test_all_confirmed_external_examples_fail_preflight_without_credentials_or_i
 
     from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient
     from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-    from agents_debate.utils import llm
 
     monkeypatch.setattr(MultiFeishuLongPollClient, "from_env", forbidden)
     monkeypatch.setattr(MultiFeishuBotManager, "from_env", forbidden)
-    monkeypatch.setattr(llm, "create_llm_client", forbidden)
 
     from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 

@@ -296,7 +296,7 @@ class TestCodexFailFast:
         from agents_debate.core.config import AgentConfig, DebateConfig
 
         config = DebateConfig(topic="codex debate", agents=[AgentConfig(name="A")])
-        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="codex")
+        orchestrator = DebateOrchestrator(provider_type="codex")
         with pytest.raises(RuntimeError) as excinfo:
             orchestrator.setup(config)
         # The selected CLI's actionable readiness error is surfaced.
@@ -318,7 +318,7 @@ class TestCodexFailFast:
         from agents_debate.core.config import AgentConfig, DebateConfig
 
         config = DebateConfig(topic="codex debate", agents=[AgentConfig(name="A")])
-        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="codex")
+        orchestrator = DebateOrchestrator(provider_type="codex")
         orchestrator.setup(config)
         assert "A" in orchestrator.agents
 

@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `agents_debate/` - Main package directory
   - `core/` - Core data structures and configuration
-  - `agents/` - Agent implementations (DebateAgent, PersonaAgent, ProviderAgent)
+  - `agents/` - Agent implementations (ProviderAgent on an agent CLI, HumanAgent, Feishu agents)
   - `providers/` - Provider implementations for different AI services
   - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, JudgeNode)
   - `prompts/` - Prompt templates
@@ -27,9 +27,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Golden rules
 
 1. **Agents MUST use the ProviderAgent architecture (local CLI), NOT direct LLM API calls.**
-   Debate agents are full agent backends driven through their CLI — never plain `DebateAgent` + API calls (no API keys exist for OpenRouter/OpenAI/etc. on this deployment, and that is intentional).
-   - `DebateOrchestrator()` defaults to this path; `use_provider_agent=False` selects the legacy `DebateAgent` and is not the architecture of record.
-   - Do NOT add UI or config surfaces for LLM API providers/api keys. The Moderator tolerates a missing key and degrades gracefully; the Judge runs on the debate's CLI — keep it that way.
+   Debate agents and the judge are full agent backends driven through their CLI. The code has no direct model API path and reads no model API key (no API keys exist for OpenRouter/OpenAI/etc. on this deployment, and that is intentional).
+   - Do NOT add UI or config surfaces for LLM API providers/api keys. The Moderator stops early only on its measured heuristic; the Judge runs on the debate's CLI — keep it that way. `tests/test_no_model_api_surface.py` pins this.
    - Claude Code CLI is the default. Codex CLI (`create_provider("codex", ...)`) is off unless `AD_ENABLE_CODEX=1`: its read-only sandbox blocks writes, not reads or its shell, so enable it only on a runner where a home-directory read canary is refused.
    - Debate text is untrusted input. Keep each CLI invocation in an isolated scratch working directory; retain the Codex read-only sandbox.
    - Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""` when web search is off), `--strict-mcp-config` and `--setting-sources ""`, so no shell, file, MCP or operator-settings tool exists for them; the deny list is a second lock. Web search is on by default and `--no-web-search` turns it off. `tests/test_claude_code_provider.py` pins the command line; `tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must print REFUSED.
@@ -62,21 +61,14 @@ mypy agents_debate/
 
 ## Configuration
 
-**CLI-backed debaters need no separate LLM API key.** They use the selected
+**CLI-backed debaters need no model API key.** They use the selected
 Claude Code or Codex CLI; provider preflight checks that selected CLI is
 installed and available before the debate starts.
 
 The judge is a seat on the debate's own CLI with web search off. It writes a
 verdict with a JSON footer; without a readable verdict the result says "no
-synthesis" and nothing is stored as decided. An *optional* flow-control LLM
-decides early termination only; without it the moderator uses a measured
-convergence heuristic. Configure one with `MODERATOR_LLM_PROVIDER` plus its
-key: OpenRouter, Anthropic, OpenAI or MiniMax. Sourcing the agents_memory
-settings loader (`scripts/secrets.sh`) turns this model on, even with a blank
-`MODERATOR_LLM_PROVIDER`.
-Sourcing agents_memory's `scripts/secrets.sh` in a shell exports
-`MODERATOR_LLM_*` there and turns on the optional flow-control model; start
-agents_debate from a shell that did not source it.
+synthesis" and nothing is stored as decided. The moderator stops early only
+on a measured convergence heuristic; no model API key is read anywhere.
 
 Access control, when the Feishu webhook server is exposed: set
 `DEBATE_CONTROL_TOKEN` (the `/api/*` routes return 503 until you do) and

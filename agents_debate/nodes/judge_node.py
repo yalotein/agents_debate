@@ -15,7 +15,7 @@ from agents_debate.core.state import (
 )
 from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
-from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, get_system_prompt
+from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
@@ -264,7 +264,7 @@ class JudgeNode:
                 return None
             try:
                 result = enforce_agent_result_contract(
-                    self.provider.call_agent(prompt, system_prompt=get_system_prompt("judge"))
+                    self.provider.call_agent(prompt, system_prompt=JUDGE_SYSTEM_PROMPT)
                 )
             except Exception:
                 log_failure(logger, "Judge CLI call raised")

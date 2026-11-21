@@ -57,20 +57,15 @@ def audit_config_help(page, locale: str) -> int:
             else "随机调整每轮智能体发言顺序，减少顺序偏差"
         ),
         (
-            "End early when the round-overlap threshold is reached or the flow-control model judges discussion should stop. Vocabulary overlap is not agreement."
+            "End early when the round-overlap threshold is reached. Vocabulary overlap is not agreement."
             if english
-            else "达到轮间词汇重合阈值，或流控模型判断适合结束时，提前终止辩论。词汇重合不等于观点一致。"
+            else "达到轮间词汇重合阈值时提前终止辩论。词汇重合不等于观点一致。"
         ),
         "Number of agents in the debate (2-6)" if english else "参与辩论的智能体数量（2-6）",
         (
             "When off, Claude cannot use WebSearch/WebFetch tools"
             if english
             else "关闭后 Claude 将无法使用 WebSearch/WebFetch 工具"
-        ),
-        (
-            "Can also come from the {PROVIDER}_API_KEY or MODERATOR_LLM_API_KEY env vars"
-            if english
-            else "也可通过环境变量 {PROVIDER}_API_KEY 或 MODERATOR_LLM_API_KEY 提供"
         ),
     }
     icons = page.get_by_test_id("stTooltipIcon")

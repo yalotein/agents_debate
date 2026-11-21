@@ -77,14 +77,14 @@ def test_codex_cli_uses_only_local_runtime_auth_environment(monkeypatch):
     from agents_debate.providers.codex_provider import _codex_child_environment
 
     monkeypatch.setenv("CODEX_HOME", "/tmp/codex-home")
-    monkeypatch.setenv("OPENAI_API_KEY", "cli-auth-fallback")
+    monkeypatch.setenv("OPENAI_API_KEY", "must-not-leak")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "must-not-leak")
     monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1")
     env = _codex_child_environment()
 
     assert env["NO_PROXY"] == "localhost,127.0.0.1"
     assert env["CODEX_HOME"] == "/tmp/codex-home"
-    assert env["OPENAI_API_KEY"] == "cli-auth-fallback"
+    assert "OPENAI_API_KEY" not in env
     assert "ANTHROPIC_API_KEY" not in env
 
 

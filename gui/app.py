@@ -178,7 +178,7 @@ LANGUAGES = {
         "shuffle_speakers_label": "每轮随机发言顺序",
         "shuffle_speakers_help": "随机调整每轮智能体发言顺序，减少顺序偏差",
         "early_termination_label": "允许提前终止",
-        "early_termination_help": "达到轮间词汇重合阈值，或流控模型判断适合结束时，提前终止辩论。词汇重合不等于观点一致。",
+        "early_termination_help": "达到轮间词汇重合阈值时提前终止辩论。词汇重合不等于观点一致。",
         "agent_mode_label": "智能体设置",
         "agent_mode_default": "默认（3 个：支持 / 反对 / 中立）",
         "agent_mode_custom": "自定义",
@@ -227,12 +227,6 @@ LANGUAGES = {
         "search_status_sources": "观察到搜索调用，返回 {count} 个来源链接",
         "search_panel_header": "🔎 搜索记录",
         "search_results_label": "搜索工具返回的来源（不代表已引用或支持论点）",
-        "flow_llm_section": "流控 LLM（提前终止判断 + 最终总结）",
-        "flow_llm_hint": "辩论 Agent 由上方选择的 CLI 驱动，不使用此配置。此处的 LLM 仅用于评估讨论是否适合提前结束；其终止判断与界面显示的轮间词汇重合度是不同指标。不配置则使用内置规则。最终结论由裁判在上方选择的 CLI 上生成。",
-        "flow_llm_provider": "供应商",
-        "flow_llm_model": "模型",
-        "flow_llm_key": "API Key",
-        "flow_llm_key_help": "也可通过环境变量 {PROVIDER}_API_KEY 或 MODERATOR_LLM_API_KEY 提供",
         "enable_research_label": "允许 Agent 联网检索",
         "web_tools_note": "开启后会向 CLI 提供联网搜索工具，并要求 Agent 检索事实性主张；模型可能漏调工具或遇到搜索失败，因此不保证每轮都有成功的搜索记录。找到或引用链接也不代表来源支持该主张。关闭后会禁用搜索工具，并要求 Agent 不要声称检索或核验过。",
         "live_title": "实况",
@@ -288,7 +282,7 @@ LANGUAGES = {
         "export_button": "💾 导出 JSON",
         "export_ok": "已导出到 {path}",
         "archive_save_failed": "辩论已完成，但结果归档失败。请检查磁盘空间和 outputs 目录权限，修复后可在结果页重试导出。",
-        "debate_setup_failed": "无法启动辩论。请检查配置、CLI 登录状态和流控模型配置后重试。",
+        "debate_setup_failed": "无法启动辩论。请检查配置和 CLI 登录状态后重试。",
         "proxy_identity_missing": "可信登录代理身份缺失或无效；辩论未启动。",
         "memory_identity_missing": "共享记忆需要可信登录代理身份。辩论未启动；请配置可信身份请求头和密钥。",
         "debate_error": "辩论失败，敏感异常详情已省略。请检查配置、供应商状态后重试。",
@@ -367,7 +361,7 @@ LANGUAGES = {
         "shuffle_speakers_label": "Shuffle speaker order each round",
         "shuffle_speakers_help": "Randomize the speaker order each round to reduce order bias",
         "early_termination_label": "Allow early termination",
-        "early_termination_help": "End early when the round-overlap threshold is reached or the flow-control model judges discussion should stop. Vocabulary overlap is not agreement.",
+        "early_termination_help": "End early when the round-overlap threshold is reached. Vocabulary overlap is not agreement.",
         "agent_mode_label": "Agent Setup",
         "agent_mode_default": "Default (3 agents: Support / Oppose / Neutral)",
         "agent_mode_custom": "Custom",
@@ -416,12 +410,6 @@ LANGUAGES = {
         "search_status_sources": "Search call observed; {count} source links returned",
         "search_panel_header": "🔎 Search activity",
         "search_results_label": "Sources returned by search (not necessarily cited or supportive of a claim)",
-        "flow_llm_section": "Flow-control LLM (early-stop judgment + final summary)",
-        "flow_llm_hint": "Debate agents use the CLI selected above and never use this. This LLM only assesses whether discussion should stop early; its termination judgment is separate from the displayed round-vocabulary-overlap metric. Without it, built-in heuristics are used. The judge writes the final conclusion on the CLI selected above.",
-        "flow_llm_provider": "Provider",
-        "flow_llm_model": "Model",
-        "flow_llm_key": "API Key",
-        "flow_llm_key_help": "Can also come from the {PROVIDER}_API_KEY or MODERATOR_LLM_API_KEY env vars",
         "enable_research_label": "Allow Web Research",
         "web_tools_note": "When on, the CLI search tool is enabled and agents are instructed to search for factual claims. A model may skip a tool call or search may fail, so this does not guarantee a successful search in every turn. A link alone does not show that its source supports the claim. When off, the search tool is disabled and agents are told not to claim they searched or verified sources.",
         "live_title": "Live",
@@ -477,7 +465,7 @@ LANGUAGES = {
         "export_button": "💾 Export JSON",
         "export_ok": "Exported to {path}",
         "archive_save_failed": "Debate finished, but its archive could not be saved. Check disk space and outputs-directory permissions, then retry export from Results.",
-        "debate_setup_failed": "Unable to start the debate. Check configuration, CLI login status, and flow-control model settings, then retry.",
+        "debate_setup_failed": "Unable to start the debate. Check configuration and CLI login status, then retry.",
         "proxy_identity_missing": "The trusted login proxy identity is missing or invalid; debate was not started.",
         "memory_identity_missing": "Shared memory requires a trusted authenticated proxy identity. The debate was not started; configure the trusted identity header and secret.",
         "debate_error": "Debate failed; sensitive exception details were omitted. Check configuration and provider status, then retry.",
@@ -904,7 +892,6 @@ def start_debate(
     config.provider_config = provider_config or {}
 
     orchestrator = DebateOrchestrator(
-        use_provider_agent=True,
         provider_type=provider_type,
         message_gateway=MessageGateway(),
     )
@@ -1452,7 +1439,6 @@ def build_debate_config(
     max_rounds: int,
     shuffle_speakers: bool,
     enable_early_termination: bool,
-    flow_control=None,
     description: Optional[str] = None,
 ) -> DebateConfig:
     """Build the run configuration from the visible setup controls."""
@@ -1464,7 +1450,6 @@ def build_debate_config(
             max_rounds=max_rounds,
             enable_early_termination=enable_early_termination,
         ),
-        flow_control=flow_control,
         shuffle_speakers=shuffle_speakers,
     )
 
@@ -1602,52 +1587,6 @@ def page_configure():
             )
         st.caption(t("persona_hint"))
 
-        # Flow-control LLM: judges early termination and writes the final
-        # summary. Debaters never use this (they run on the Claude Code CLI).
-        st.divider()
-        st.markdown(f"**🧭 {t('flow_llm_section')}**")
-        st.caption(t("flow_llm_hint"))
-        fc_col1, fc_col2, fc_col3 = st.columns([1.2, 1.2, 1.6])
-        with fc_col1:
-            fc_provider = st.selectbox(
-                t("flow_llm_provider"),
-                options=["(none)", "openrouter", "anthropic", "openai", "minimax"],
-                index=(
-                    (_FLOW_LLM_PROVIDERS.index(_env_flow_provider()) + 1)
-                    if _env_flow_provider() in _FLOW_LLM_PROVIDERS
-                    else 0
-                ),
-                key="flow_llm_provider_input",
-            )
-        with fc_col2:
-            fc_model = st.text_input(
-                t("flow_llm_model"),
-                value=_env_flow_model(),
-                placeholder="e.g. gpt-4o-mini",
-                max_chars=200,
-                key="flow_llm_model_input",
-            )
-        with fc_col3:
-            fc_key = st.text_input(
-                t("flow_llm_key"),
-                value="",
-                type="password",
-                max_chars=4_096,
-                help=t("flow_llm_key_help"),
-                key="flow_llm_key_input",
-            )
-
-    # Flow-control LLM is optional: None unless a provider was selected.
-    flow_control = None
-    if fc_provider != "(none)":
-        from agents_debate.core.config import FlowControlConfig
-
-        flow_control = FlowControlConfig(
-            provider=fc_provider,
-            model=fc_model.strip() or None,
-            api_key=fc_key.strip() or None,
-        )
-
     provider_config = {
         "model": cli_model,
         "timeout": speech_timeout,
@@ -1677,39 +1616,12 @@ def page_configure():
             max_rounds=max_rounds,
             shuffle_speakers=shuffle_speakers,
             enable_early_termination=enable_early_termination,
-            flow_control=flow_control,
             description=decision_brief,
         )
 
         if start_debate(config, provider_config=provider_config, provider_type=provider_type):
             run_debate_thread(config)
             st.switch_page(st.session_state._pg_live)
-
-
-# Flow-control LLM defaults: prefill from the environment so a configured
-# key (e.g. MINIMAX_API_KEY in .env) just works without manual entry.
-_FLOW_LLM_PROVIDERS = ["openrouter", "anthropic", "openai", "minimax"]
-
-
-def _env_flow_provider() -> str:
-    explicit = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
-    if explicit in _FLOW_LLM_PROVIDERS:
-        return explicit
-    # Fall back to whichever legacy provider key exists in the environment.
-    for p in _FLOW_LLM_PROVIDERS:
-        if os.getenv(f"{p.upper()}_API_KEY"):
-            return p
-    return ""
-
-
-def _env_flow_model() -> str:
-    model = os.getenv("MODERATOR_LLM_MODEL", "").strip()
-    if model:
-        return model
-    # MiniMax needs its specific model name, not the debate default.
-    if _env_flow_provider() == "minimax":
-        return os.getenv("MINIMAX_MODEL", "MiniMax-M2.7-highspeed").strip()
-    return ""
 
 
 # ===========================================================================

@@ -1,8 +1,7 @@
 """User-path polish: quick_start env honoring + GUI browser-locale default (plan M5.4).
 
-- examples/quick_start.py hardwired MINIMAX as the moderator/judge LLM, so
-  MODERATOR_LLM_* env vars were ignored and the script could not run without
-  a MINIMAX key. Flow control must honor MODERATOR_LLM_* first.
+- examples/quick_start.py builds a config with no model API key; debaters
+  and the judge run on the agent CLI.
 - The GUI defaulted to Chinese for every visitor; the default language now
   derives from the browser locale, falling back to the old default (Chinese)
   when the locale is missing or maps to neither language.
@@ -38,16 +37,16 @@ def gui():
 
 
 class TestQuickStartEnvHonoring:
-    def test_bilingual_quick_start_documents_optional_flow_control_fallback(self):
+    def test_bilingual_quick_start_documents_heuristic_stop_and_cli_judge(self):
         root = Path(__file__).resolve().parents[1]
         english = (root / "README.md").read_text(encoding="utf-8")
         chinese = (root / "README_zh.md").read_text(encoding="utf-8")
 
-        # Without the flow-control LLM: heuristic early stop; the judge runs on the CLI
-        # and an unreadable verdict is reported as "no synthesis", not a template (B19).
-        assert "debates use heuristic early-stop checks." in english
+        # Early stop is the heuristic alone; the judge runs on the CLI and an
+        # unreadable verdict is reported as "no synthesis", not a template (B19).
+        assert "only on heuristic early-stop checks." in english
         assert 'the result says "no synthesis" instead of a template' in english
-        assert "辩论会改用启发式提前终止判断。" in chinese
+        assert "仅依据启发式提前终止判断" in chinese
         assert "而不是使用模板" in chinese
 
     def test_import_does_not_load_repository_dotenv(self, monkeypatch):
@@ -59,18 +58,9 @@ class TestQuickStartEnvHonoring:
 
         assert "MINIMAX_API_KEY" not in os.environ
 
-    def test_moderator_env_vars_take_priority(self, quick_start, monkeypatch):
-        monkeypatch.setenv("MODERATOR_LLM_PROVIDER", "openrouter")
-        config = quick_start.build_debate_config()
-        # No provider pinned: the orchestrator reads MODERATOR_LLM_* itself
-        assert config.flow_control is None
-        assert config.api_key is None
-
-    def test_without_env_keeps_legacy_minimax_default(self, quick_start, monkeypatch):
-        monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
-        config = quick_start.build_debate_config()
-        assert config.ai_provider.value == "minimax"
-        assert config.api_key is None  # no key required at build time
+    def test_config_has_no_model_api_fields(self, quick_start):
+        dumped = quick_start.build_debate_config().model_dump()
+        assert not {"ai_provider", "model", "api_key", "flow_control"} & set(dumped)
 
     def test_runs_without_any_minimax_key(self, quick_start, monkeypatch):
         monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
@@ -97,23 +87,15 @@ class TestExampleImportPurity:
             "check_feishu_api.py",
             "check_messages.py",
             "quick_check.py",
-            "demo_structured_output.py",
             "demo_all_bots.py",
             "demo_moderator_feishu.py",
             "feishu_simple_test.py",
             "run_longpoll_debug.py",
             "simple_monitor.py",
             "verify_memory_integration.py",
-            "debug_feishu_debate.py",
             "demo_feishu_provider_agent.py",
             "demo_mention_interrupt_live.py",
-            "run_feishu_hitl_test.py",
-            "demo_biotech_feishu.py",
-            "demo_debate_simple.py",
-            "demo_kimi_k3_debate.py",
-            "demo_kimi_k3_feishu.py",
             "feishu_debate.py",
-            "feishu_debate_config.py",
         ],
     )
     def test_import_does_not_load_dotenv_or_call_feishu(self, monkeypatch, capsys, script_name):
@@ -161,16 +143,9 @@ class TestExampleImportPurity:
                 "feishu_simple_test.py",
                 "simple_monitor.py",
                 "verify_memory_integration.py",
-                "debug_feishu_debate.py",
                 "demo_feishu_provider_agent.py",
                 "demo_mention_interrupt_live.py",
-                "run_feishu_hitl_test.py",
-                "demo_biotech_feishu.py",
-                "demo_debate_simple.py",
-                "demo_kimi_k3_debate.py",
-                "demo_kimi_k3_feishu.py",
                 "feishu_debate.py",
-                "feishu_debate_config.py",
             )
             else module.main()
         )
@@ -196,9 +171,6 @@ class TestExampleImportPurity:
         if script_name == "simple_monitor.py":
             assert module.main(["--confirm-live"]) == 2
             assert "Missing required environment variables" in capsys.readouterr().out
-        if script_name == "debug_feishu_debate.py":
-            assert module.main(["--confirm-live"]) == 2
-            assert "Missing required configuration" in capsys.readouterr().out
 
 
 class TestLoggingExampleImportPurity:
@@ -289,12 +261,9 @@ class TestGuiBrowserLocaleDefault:
         assert gui._browser_locale() is None or isinstance(gui._browser_locale(), str)
 
 
-class TestResearchReportsPrintGatedToLegacyPath:
-    """M5.4 (L-16): the research-reports print must only fire where it is true.
-
-    `enable_research` changes behavior only for legacy LLM agents; on the
-    provider path the CLI's own tool list decides what gets searched, so
-    announcing "agents will research before speaking" there was a lie.
+class TestResearchReportsNotAnnounced:
+    """M5.4 (L-16): the CLI's own tool list decides what gets searched, so
+    announcing "agents will research before speaking" would be a lie.
     """
 
     class AvailableProvider(AgentProvider):
@@ -315,25 +284,8 @@ class TestResearchReportsPrintGatedToLegacyPath:
             "agents_debate.orchestrator.create_provider",
             lambda provider_type, **kwargs: self.AvailableProvider(),
         )
-        config = DebateConfig(
-            topic="research gating", agents=[AgentConfig(name="A")], enable_research=True
-        )
-        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+        config = DebateConfig(topic="research gating", agents=[AgentConfig(name="A")])
+        orchestrator = DebateOrchestrator(provider_type="claude_code")
         orchestrator.setup(config)
 
         assert "Research reports enabled" not in capsys.readouterr().out
-
-    def test_legacy_path_still_announces_research(self, monkeypatch, capsys):
-        from agents_debate.core.config import AgentConfig, DebateConfig
-        from agents_debate.orchestrator import DebateOrchestrator
-
-        monkeypatch.setattr(
-            "agents_debate.orchestrator.create_llm_client", lambda **kwargs: object()
-        )
-        config = DebateConfig(
-            topic="research gating", agents=[AgentConfig(name="A")], enable_research=True
-        )
-        orchestrator = DebateOrchestrator(use_provider_agent=False)
-        orchestrator.setup(config)
-
-        assert "Research reports enabled" in capsys.readouterr().out

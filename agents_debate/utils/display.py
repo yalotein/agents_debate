@@ -155,7 +155,7 @@ def print_debate_summary(state: DebateState):
         console.print(f"\n[yellow]⚠️ Debate terminated: {reason}[/yellow]")
     else:
         console.print(
-            f"\n[dim]Flow-control consensus score: {term_status['consensus_level']:.1%}[/dim]"
+            f"\n[dim]Early-stop consensus score: {term_status['consensus_level']:.1%}[/dim]"
         )
         console.print(f"[dim]Convergence score: {term_status['convergence_score']:.1%}[/dim]")
 

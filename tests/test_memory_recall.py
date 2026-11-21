@@ -577,7 +577,7 @@ class TestTwoDebateRecall:
             agents=[AgentConfig(name=agent.name, role="biologist", stance="support")],
             termination=TerminationConfig(max_rounds=1),
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         with mock.patch.dict("os.environ", {"AGENTS_DEBATE_OUTPUTS_DIR": str(outputs_dir)}):
             with mock.patch(
                 "agents_debate.orchestrator.create_memory_client", return_value=self.fake
@@ -596,7 +596,7 @@ class TestTwoDebateRecall:
             termination=TerminationConfig(max_rounds=1),
             memory=MemoryConfig(enabled=True, dsn="postgresql://invalid"),
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         output = io.StringIO()
 
         with mock.patch.object(

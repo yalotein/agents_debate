@@ -33,7 +33,6 @@ def main(argv=None):
 
     from agents_debate.core.config import (
         AgentConfig,
-        AIProvider,
         DebateConfig,
         TerminationConfig,
     )
@@ -145,7 +144,6 @@ def main(argv=None):
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=5),
         shuffle_speakers=True,
-        ai_provider=AIProvider.MINIMAX,  # Only for controller nodes (Moderator/Judge)
     )
 
     # Create orchestrator

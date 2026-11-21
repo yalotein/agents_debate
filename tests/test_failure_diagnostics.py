@@ -135,7 +135,7 @@ def test_judge_moderator_and_memory_failures_log_their_cause(caplog, monkeypatch
     memory.enabled, memory._repo = True, Broken()
     judge = JudgeNode(None, feishu_chat_id="oc_test", feishu_bot_manager=Broken())
     judge.memory_client = Broken()
-    moderator = ModeratorNode(None, feishu_chat_id="oc_test", feishu_bot_manager=Broken())
+    moderator = ModeratorNode(feishu_chat_id="oc_test", feishu_bot_manager=Broken())
 
     with caplog.at_level(logging.WARNING, logger="agents_debate"):
         judge._close_memory_investigation("conclusion")

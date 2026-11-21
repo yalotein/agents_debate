@@ -94,7 +94,7 @@ def run_debate(
         shuffle_speakers=shuffle_speakers,
         shuffle_seed=shuffle_seed,
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=True)
+    orchestrator = DebateOrchestrator()
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(
             config, prebuilt_agents={n: agent_cls(n, i) for i, n in enumerate(names)}
@@ -112,7 +112,7 @@ class TestGraphShape:
         reset_message_gateway()
         names = ["Alice", "Bob"]
         config = DebateConfig(topic="t", agents=[AgentConfig(name=n, role="r") for n in names])
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
                 config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}
@@ -246,9 +246,7 @@ class TestRecursionLimit:
             agents=[AgentConfig(name=n, role="participant") for n in names],
             termination=TerminationConfig(max_rounds=5, enable_early_termination=False),
         )
-        orchestrator = DebateOrchestrator(
-            use_provider_agent=True, post_speech_delay=0, message_gateway=gateway
-        )
+        orchestrator = DebateOrchestrator(post_speech_delay=0, message_gateway=gateway)
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
                 config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}

@@ -17,9 +17,6 @@ LOCAL_FIXTURE_SMOKES = {
     "demo_mention_detection.py": [
         "tests/test_linked_examples_classification.py::test_offline_linked_example_smokes_execute_without_external_io"
     ],
-    "demo_prompt_style.py": [
-        "tests/test_linked_examples_classification.py::test_offline_linked_example_smokes_execute_without_external_io"
-    ],
     "demo_hitl_integration.py": [
         "tests/test_linked_examples_classification.py::test_local_feishu_demo_harnesses_execute_without_external_io"
     ],
@@ -35,18 +32,6 @@ LOCAL_FIXTURE_SMOKES = {
     "run_provider_debate.py": [
         "tests/test_run_provider_debate_smoke.py::test_run_provider_debate_completes_with_local_provider",
         "tests/test_run_provider_debate_smoke.py::test_run_provider_debate_warns_once_and_completes_without_memory_package",
-    ],
-    "demo_kimi_k3_debate.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "demo_persona.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "demo_structured_output.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "run_provider_agents.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
     "check_feishu_api.py": [
         "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
@@ -75,19 +60,7 @@ LOCAL_FIXTURE_SMOKES = {
     "simple_monitor.py": [
         "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
-    "debug_feishu_debate.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "demo_biotech_feishu.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "demo_debate_simple.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
     "demo_feishu_provider_agent.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "demo_kimi_k3_feishu.py": [
         "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
     "demo_longpoll.py": [
@@ -99,16 +72,7 @@ LOCAL_FIXTURE_SMOKES = {
     "demo_mention_interrupt_live.py": [
         "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
-    "demo_user_mention_interrupt.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
     "feishu_debate.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "feishu_debate_config.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
-    ],
-    "run_feishu_hitl_test.py": [
         "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
     "run_longpoll_debug.py": [

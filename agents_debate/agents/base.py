@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from agents_debate.core.state import DebateState, Resource
-from agents_debate.utils.llm import LLMClient
 
 AgentResponse = Union[str, Tuple[str, List[Resource]]]
 
@@ -21,15 +20,11 @@ class BaseAgent(ABC):
         name: str,
         stance: str,
         role: str,
-        llm_client: Optional[LLMClient],
-        temperature: float = 0.7,
         system_prompt: Optional[str] = None,
     ):
         self.name = name
         self.stance = stance
         self.role = role
-        self.llm_client = llm_client
-        self.temperature = temperature
         self.system_prompt = system_prompt
 
     @abstractmethod
@@ -55,5 +50,4 @@ class BaseAgent(ABC):
             "name": self.name,
             "stance": self.stance,
             "role": self.role,
-            "temperature": self.temperature,
         }

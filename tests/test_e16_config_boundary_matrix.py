@@ -6,7 +6,6 @@ from pydantic import SecretStr, ValidationError
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    FlowControlConfig,
     MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
@@ -48,17 +47,6 @@ def test_idle_rounds_rejects_values_outside_boundaries(value):
         TerminationConfig(idle_rounds=value)
 
 
-@pytest.mark.parametrize("value", [0.0, 1.0])
-def test_agent_temperature_accepts_zero_and_one(value):
-    assert AgentConfig(temperature=value).temperature == value
-
-
-@pytest.mark.parametrize("value", [-0.000001, 1.000001])
-def test_agent_temperature_rejects_values_outside_zero_to_one(value):
-    with pytest.raises(ValidationError):
-        AgentConfig(temperature=value)
-
-
 @pytest.mark.parametrize(
     ("factory", "field", "maximum"),
     [
@@ -68,11 +56,6 @@ def test_agent_temperature_rejects_values_outside_zero_to_one(value):
         (AgentConfig, "model", 200),
         (DebateConfig, "topic", 2_000),
         (DebateConfig, "description", 10_000),
-        (DebateConfig, "model", 200),
-        (DebateConfig, "api_key", 4_096),
-        (FlowControlConfig, "provider", 100),
-        (FlowControlConfig, "model", 200),
-        (FlowControlConfig, "api_key", 4_096),
         (MemoryConfig, "dsn", 4_096),
         (MemoryConfig, "api_key", 4_096),
         (MemoryConfig, "tenant", 128),

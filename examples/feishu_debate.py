@@ -74,9 +74,8 @@ def run_feishu_debate(bot_manager=None, bot_name_mapping=None):
     """Run a Feishu group debate on the architecture of record.
 
     Debaters are FeishuProviderAgents: local Claude Code or Codex CLI sessions
-    that speak into the group (no separate LLM API keys). The optional flow-control LLM
-    (moderator/judge) honors MODERATOR_LLM_PROVIDER and degrades to
-    heuristics without a key.
+    that speak into the group. The judge runs on the same CLI; no model API
+    key is used.
     """
 
     topic = os.getenv("DEBATE_TOPIC", "AI will surpass human intelligence within 10 years")

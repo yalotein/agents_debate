@@ -21,19 +21,8 @@ MAX_INTERRUPT_CHARS = 2_000
 MAX_INTERVENTIONS_PER_DEBATE = 50
 # Secret fields stay on the config object and never enter the debate state.
 SECRET_FIELDS: dict[str, Any] = {
-    "api_key": True,
     "memory": {"dsn", "api_key"},
-    "flow_control": {"api_key"},
 }
-
-
-class AIProvider(str, Enum):
-    """AI Provider type"""
-
-    OPENROUTER = "openrouter"
-    ANTHROPIC = "anthropic"
-    OPENAI = "openai"
-    MINIMAX = "minimax"
 
 
 class TerminationCondition(str, Enum):
@@ -109,7 +98,6 @@ class AgentConfig(BaseModel):
         max_length=12_000,
         description="Per-agent fixed system rules; defaults to the shared built-in rule text",
     )
-    temperature: float = Field(default=0.7, ge=0.0, le=1.0, description="Generation temperature")
     model: Optional[str] = Field(
         default=None,
         max_length=200,
@@ -142,28 +130,6 @@ class MemoryConfig(BaseModel):
         ),
     )
     auto_store: bool = Field(default=True, description="Automatically store important arguments")
-
-
-class FlowControlConfig(BaseModel):
-    """LLM used for debate flow control (early-stop judgment only).
-
-    Debate participants and the judge run on the agent CLI (Claude Code or
-    Codex) and never use this. A separate lightweight LLM call judges whether
-    the debate has converged (early termination). When no key is configured,
-    the moderator falls back to its built-in heuristic.
-    """
-
-    provider: str = Field(
-        default="openrouter",
-        max_length=100,
-        description="LLM provider: openrouter | anthropic | openai | minimax",
-    )
-    model: Optional[str] = Field(
-        default=None, max_length=200, description="Model name (provider-specific)"
-    )
-    api_key: Optional[SecretStr] = Field(
-        default=None, max_length=4_096, description="API key (env var takes priority)"
-    )
 
 
 class WorkspaceConfig(BaseModel):
@@ -224,16 +190,7 @@ class DebateConfig(BaseModel):
         default_factory=TerminationConfig, description="Termination condition configuration"
     )
 
-    # AI Provider configuration
-    ai_provider: AIProvider = Field(default=AIProvider.OPENROUTER, description="AI Provider")
-    model: str = Field(
-        default="anthropic/claude-3-5-sonnet:beta", max_length=200, description="Model to use"
-    )
-    api_key: Optional[SecretStr] = Field(
-        default=None,
-        max_length=4_096,
-        description="API key (environment variables take priority)",
-    )
+    # Agent CLI configuration
     provider_config: Optional[dict] = Field(
         default=None,
         description="Provider Agent configuration (e.g. {'model': 'sonnet', 'timeout': 300, 'allowed_tools': [...]})",
@@ -242,12 +199,6 @@ class DebateConfig(BaseModel):
     # Shared memory configuration
     memory: MemoryConfig = Field(
         default_factory=MemoryConfig, description="Shared memory configuration"
-    )
-
-    # Flow-control LLM configuration (early-stop judgment only)
-    flow_control: Optional[FlowControlConfig] = Field(
-        default=None,
-        description="Optional LLM for termination judgment; " "None = heuristics only",
     )
 
     # Workspace configuration
@@ -265,11 +216,6 @@ class DebateConfig(BaseModel):
     )
 
     # Other configuration
-    enable_research: bool = Field(
-        default=True,
-        description="Let agents research before speaking (web tools for ProviderAgent, "
-        "a research prompt for DebateAgent)",
-    )
     timeout: int = Field(default=300, ge=30, le=600, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 

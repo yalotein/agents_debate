@@ -29,7 +29,6 @@ def main(argv=None):
 
     from agents_debate.core.config import (
         AgentConfig,
-        AIProvider,
         DebateConfig,
         TerminationConfig,
     )
@@ -135,7 +134,6 @@ def main(argv=None):
         agents=agent_configs,
         termination=TerminationConfig(max_rounds=10),
         shuffle_speakers=True,
-        ai_provider=AIProvider.ANTHROPIC,  # Using Claude Code Provider
     )
 
     # Create orchestrator

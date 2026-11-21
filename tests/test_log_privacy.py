@@ -8,7 +8,6 @@ import pytest
 
 from agents_debate import commands
 from agents_debate.agents.human_agent import HumanAgent
-from agents_debate.core.config import AgentConfig, DebateConfig, FlowControlConfig
 from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.nodes.agent_node import create_agent_node
 from agents_debate import orchestrator as orchestrator_module
@@ -265,9 +264,8 @@ def test_agent_node_does_not_log_post_generation_interrupt_text_or_target(capsys
     assert target_marker not in output
 
 
-@pytest.mark.parametrize("agent_kind", ["feishu", "feishu_provider"])
-def test_feishu_interrupt_diagnostic_omits_agent_and_target_names(agent_kind, monkeypatch, capsys):
-    from agents_debate.agents.feishu_agent import FeishuDebateAgent, InterruptException
+def test_feishu_interrupt_diagnostic_omits_agent_and_target_names(monkeypatch, capsys):
+    from agents_debate.agents.base import InterruptException
     from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
     from agents_debate.core.state import DebateStage
 
@@ -293,28 +291,19 @@ def test_feishu_interrupt_diagnostic_omits_agent_and_target_names(agent_kind, mo
             return SimpleNamespace()
 
     monkeypatch.setattr("agents_debate.core.message_gateway.get_message_gateway", lambda: Gateway())
-    if agent_kind == "feishu":
-        agent = FeishuDebateAgent(
-            name=agent_name,
-            feishu_provider=Feishu(),
-            chat_id="chat",
-            llm_client=SimpleNamespace(generate=lambda **_kwargs: "safe response"),
-            post_speech_delay=0,
-        )
-    else:
-        module = __import__("agents_debate.agents.feishu_provider_agent", fromlist=["x"])
-        monkeypatch.setattr(module, "create_provider", lambda *_args, **_kwargs: Provider())
-        monkeypatch.setattr(
-            module,
-            "enforce_agent_result_contract",
-            lambda *_args, **_kwargs: SimpleNamespace(success=True, result="safe response"),
-        )
-        agent = FeishuProviderAgent(
-            name=agent_name,
-            feishu_provider=Feishu(),
-            chat_id="chat",
-            post_speech_delay=0,
-        )
+    module = __import__("agents_debate.agents.feishu_provider_agent", fromlist=["x"])
+    monkeypatch.setattr(module, "create_provider", lambda *_args, **_kwargs: Provider())
+    monkeypatch.setattr(
+        module,
+        "enforce_agent_result_contract",
+        lambda *_args, **_kwargs: SimpleNamespace(success=True, result="safe response"),
+    )
+    agent = FeishuProviderAgent(
+        name=agent_name,
+        feishu_provider=Feishu(),
+        chat_id="chat",
+        post_speech_delay=0,
+    )
 
     state = create_initial_state(
         "transport policy",
@@ -332,7 +321,7 @@ def test_feishu_interrupt_diagnostic_omits_agent_and_target_names(agent_kind, mo
 
 @pytest.mark.parametrize("agent_kind", ["feishu", "feishu_provider"])
 def test_feishu_send_diagnostics_omit_configured_agent_name(agent_kind, monkeypatch, capsys):
-    from agents_debate.agents.feishu_agent import FeishuDebateAgent
+    from agents_debate.agents.feishu_agent import FeishuAgent
     from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
     from agents_debate.core.state import DebateStage
 
@@ -352,13 +341,7 @@ def test_feishu_send_diagnostics_omit_configured_agent_name(agent_kind, monkeypa
     monkeypatch.setattr("agents_debate.core.message_gateway.get_message_gateway", lambda: None)
     feishu = Feishu()
     if agent_kind == "feishu":
-        agent = FeishuDebateAgent(
-            name=agent_name,
-            feishu_provider=feishu,
-            chat_id="chat",
-            llm_client=SimpleNamespace(generate=lambda **_kwargs: "safe response"),
-            post_speech_delay=0,
-        )
+        agent = FeishuAgent(name=agent_name, feishu_provider=feishu, chat_id="chat")
     else:
         module = __import__("agents_debate.agents.feishu_provider_agent", fromlist=["x"])
         monkeypatch.setattr(module, "create_provider", lambda *_args, **_kwargs: Provider())
@@ -386,28 +369,6 @@ def test_feishu_send_diagnostics_omit_configured_agent_name(agent_kind, monkeypa
     assert agent_name not in capsys.readouterr().out
 
 
-def test_flow_control_initialization_does_not_log_provider_exception(monkeypatch, capsys):
-    marker = "PRIVATE_FLOW_CONTROL_API_KEY_CANARY"
-
-    def fail_client(**_kwargs):
-        raise RuntimeError(marker)
-
-    monkeypatch.setattr(orchestrator_module, "create_llm_client", fail_client)
-    orchestrator = orchestrator_module.DebateOrchestrator(use_provider_agent=True)
-    orchestrator.setup(
-        DebateConfig(
-            topic="privacy check",
-            agents=[AgentConfig(name="Bot_1", stance="support", role="analyst")],
-            flow_control=FlowControlConfig(provider="openrouter", api_key=marker),
-        ),
-        prebuilt_agents={"Bot_1": SimpleNamespace(name="Bot_1")},
-    )
-
-    output = capsys.readouterr().out
-    assert marker not in output
-    assert "exception details omitted" in output
-
-
 def test_provider_cleanup_does_not_log_exception_details(capsys):
     marker = "PRIVATE_PROVIDER_PATH_CANARY"
 
@@ -415,7 +376,7 @@ def test_provider_cleanup_does_not_log_exception_details(capsys):
         def cleanup(self):
             raise RuntimeError(marker)
 
-    orchestrator = orchestrator_module.DebateOrchestrator(use_provider_agent=True)
+    orchestrator = orchestrator_module.DebateOrchestrator()
     orchestrator.agents = {"Bot_1": SimpleNamespace(name="Bot_1", provider=Provider())}
     orchestrator.stop_all_providers()
 

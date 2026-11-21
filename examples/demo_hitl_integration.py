@@ -2,7 +2,6 @@
 人在环中飞书集成测试
 
 测试功能:
-- C1: Prompt 风格（无辩论味）
 - C2: @艾特触发机制
 - C3: 回复消息处理
 - C4: 中断逻辑
@@ -14,36 +13,6 @@ import os
 
 # Add project to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
-def test_prompt_style():
-    """测试 C1: Prompt 风格"""
-    from agents_debate.prompts import (
-        DEFAULT_SYSTEM_PROMPT,
-        SUPPORT_SYSTEM_PROMPT,
-        OPPOSE_SYSTEM_PROMPT,
-    )
-
-    print("=" * 60)
-    print("C1: 测试 Prompt 风格")
-    print("=" * 60)
-
-    debate_terms = ["对方辩友", "反驳", "opponent", "rebuttal"]
-
-    for name, prompt in [
-        ("DEFAULT", DEFAULT_SYSTEM_PROMPT),
-        ("SUPPORT", SUPPORT_SYSTEM_PROMPT),
-        ("OPPOSE", OPPOSE_SYSTEM_PROMPT),
-    ]:
-        print(f"\n{name}:")
-        for term in debate_terms:
-            if term.lower() in prompt.lower():
-                print(f"  ❌ 包含辩论术语: {term}")
-                return False
-        print("  ✅ 不包含辩论术语")
-
-    print("\n✅ C1 通过")
-    return True
 
 
 def test_at_mentions():
@@ -228,7 +197,6 @@ def main():
     print("\n🧪 开始人在环中集成测试\n")
 
     results = {
-        "C1-Prompt风格": test_prompt_style(),
         "C2-@艾特解析": test_at_mentions(),
         "C3-回复上下文": test_reply_context(),
         "C4-中断逻辑": test_message_gateway(),

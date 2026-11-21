@@ -3,7 +3,6 @@
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    FlowControlConfig,
     TerminationConfig,
 )
 from agents_debate.core.state import (
@@ -26,7 +25,6 @@ __all__ = [
     "DebateConfig",
     "DebateMessage",
     "DebateStage",
-    "FlowControlConfig",
     "DebateState",
     "Resource",
     "ResourceType",

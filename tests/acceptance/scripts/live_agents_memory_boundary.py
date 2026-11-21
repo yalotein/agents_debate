@@ -86,7 +86,7 @@ def _run_database_backed_debate(repo, *, dsn, tenant, user, topic, reply):
         termination=TerminationConfig(max_rounds=1),
         memory=MemoryConfig(enabled=True, dsn=dsn, tenant=tenant, user=user),
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=True)
+    orchestrator = DebateOrchestrator()
     run_log = io.StringIO()
     with patch.object(MemoryClient, "_create_repo", return_value=repo):
         with contextlib.redirect_stdout(run_log), contextlib.redirect_stderr(run_log):

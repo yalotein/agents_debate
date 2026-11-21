@@ -751,15 +751,6 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
 
-    class OfflineLLM:
-        def generate(self, prompt, system_prompt=None, temperature=0.7):
-            if "objective and comprehensive conclusion" in prompt:
-                return "The local synthetic debate completed; its claims remain unverified."
-            return "Synthetic moderator response."
-
-        def generate_structured(self, prompt, schema, system_prompt=None):
-            raise AssertionError("the debate disables early termination")
-
     class MultiRoundCitingAgent:
         def __init__(self, name, stance, offset):
             self.name = name
@@ -777,7 +768,6 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
             return "A synthetic citation-heavy speech.", resources
 
     checker = CitationChecker(allow_private_networks=True)
-    monkeypatch.setattr(orchestrator_module, "create_llm_client", lambda **kwargs: OfflineLLM())
     monkeypatch.setattr(
         orchestrator_module.citation_check, "citation_checking_enabled", lambda: True
     )
@@ -790,13 +780,12 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
             AgentConfig(name="Con", stance="oppose", role="reviewer"),
         ],
         termination=TerminationConfig(max_rounds=2, enable_early_termination=False),
-        enable_research=False,
     )
     agents = {
         "Pro": MultiRoundCitingAgent("Pro", "support", 0),
         "Con": MultiRoundCitingAgent("Con", "oppose", 6),
     }
-    orchestrator = DebateOrchestrator(use_provider_agent=False, post_speech_delay=0)
+    orchestrator = DebateOrchestrator(post_speech_delay=0)
     orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 
@@ -811,10 +800,11 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
     assert len([request for request in SEEN_REQUESTS if request[0] == "HEAD"]) == 8
 
 
-def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, monkeypatch, capsys):
-    """Research/network failures are visible, but do not discard a full debate."""
+def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, capsys):
+    """Network failures are visible, but do not discard a full debate."""
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
     from agents_debate.core.message_gateway import reset_message_gateway
+    from agents_debate.core.state import extract_resources_from_text
     from agents_debate.orchestrator import DebateOrchestrator
 
     reset_message_gateway()
@@ -823,23 +813,19 @@ def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, m
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
 
-    class OfflineLLM:
-        def generate(self, prompt, system_prompt=None, temperature=0.7):
-            # Key on the research system prompt, a stable marker, not on prompt prose.
-            if (system_prompt or "").startswith("You are a research analyst"):
-                raise ConnectionError("simulated offline research failure")
-            if "objective and comprehensive conclusion" in prompt:
-                return (
-                    "The synthetic debate contains no verified attendance or cost data; "
-                    "the factual outcome remains undetermined."
-                )
-            return (
+    class DoiCitingAgent:
+        role = "fixture debater"
+
+        def __init__(self, name, stance):
+            self.name = name
+            self.stance = stance
+
+        def generate_response(self, state, memory_context=None, extra_context=None):
+            text = (
                 "A limited library-hours pilot could be considered, but this is a hypothesis, "
                 "not verified data. DOI: 10.1234/offline.1"
             )
-
-        def generate_structured(self, prompt, schema, system_prompt=None):
-            raise AssertionError("one-round offline test must not call flow termination")
+            return text, extract_resources_from_text(text)
 
     from agents_debate import orchestrator as orchestrator_module
 
@@ -851,7 +837,6 @@ def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, m
 
     checker = CitationChecker()
     monkeypatch.setattr(socket, "getaddrinfo", fail_dns)
-    monkeypatch.setattr(orchestrator_module, "create_llm_client", lambda **kwargs: OfflineLLM())
     monkeypatch.setattr(
         orchestrator_module.citation_check, "citation_checking_enabled", lambda: True
     )
@@ -864,10 +849,13 @@ def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, m
             AgentConfig(name="Operations Reviewer", stance="oppose", role="cost reviewer"),
         ],
         termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
-        enable_research=True,
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=False, post_speech_delay=0)
-    orchestrator.setup(config)
+    agents = {
+        "Access Advocate": DoiCitingAgent("Access Advocate", "support"),
+        "Operations Reviewer": DoiCitingAgent("Operations Reviewer", "oppose"),
+    }
+    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 
     assert result["success"] is True
@@ -882,7 +870,6 @@ def test_full_offline_debate_survives_research_and_citation_failures(tmp_path, m
     assert any(message["agent_name"] == "Judge" for message in state["messages"])
 
     output = capsys.readouterr().out
-    assert output.count("Research generation failed; details omitted") == 2
     assert "Citation existence checks on" in output
     assert dns_attempts == ["doi.org"]
     assert checker.requests_sent == 1  # the shared DOI cache prevents a second lookup
@@ -1026,15 +1013,6 @@ def test_disabled_checking_stays_unverified_through_debate_archive_and_badge(
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
 
-    class OfflineLLM:
-        def generate(self, prompt, system_prompt=None, temperature=0.7):
-            if "objective and comprehensive conclusion" in prompt:
-                return "Synthetic conclusion; cited sources were not fetched."
-            return "Synthetic moderator response."
-
-        def generate_structured(self, prompt, schema, system_prompt=None):
-            raise AssertionError("the debate disables early termination")
-
     def unexpected_checker():
         raise AssertionError("disabled existence checking must not create a checker")
 
@@ -1045,7 +1023,6 @@ def test_disabled_checking_stays_unverified_through_debate_archive_and_badge(
             self.stance = stance
             self.role = "fixture debater"
 
-    monkeypatch.setattr(orchestrator_module, "create_llm_client", lambda **kwargs: OfflineLLM())
     monkeypatch.setattr(orchestrator_module.citation_check, "CitationChecker", unexpected_checker)
     agents = {
         "Pro": NamedCitingAgent(
@@ -1066,9 +1043,8 @@ def test_disabled_checking_stays_unverified_through_debate_archive_and_badge(
             AgentConfig(name="Con", stance="oppose", role="reviewer"),
         ],
         termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
-        enable_research=False,
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=False, post_speech_delay=0)
+    orchestrator = DebateOrchestrator(post_speech_delay=0)
     orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 

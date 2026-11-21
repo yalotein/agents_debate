@@ -29,15 +29,12 @@ def test_secrets_stay_out_of_state_and_reach_their_clients(tmp_path, monkeypatch
     reset_message_gateway()
     config = DebateConfig(
         topic="secrets",
-        api_key="LEGACY_KEY_CANARY",
         memory={"enabled": False, "dsn": "postgresql://u:DSN_CANARY@h/db", "api_key": "MEM_CANARY"},
-        flow_control={"provider": "openrouter", "api_key": "FLOW_KEY_CANARY"},
     )
     assert "CANARY" not in repr(config)
 
     orchestrator = DebateOrchestrator()
     orchestrator.setup(config)
-    assert orchestrator.llm_client.client.api_key == "FLOW_KEY_CANARY"
     graph = CaptureGraph()
     orchestrator.graph = graph
     orchestrator.run_debate()
@@ -45,9 +42,7 @@ def test_secrets_stay_out_of_state_and_reach_their_clients(tmp_path, monkeypatch
     assert graph.state is not None
     state_config = graph.state["config"]
     assert "CANARY" not in json.dumps(state_config, default=str)
-    assert "api_key" not in state_config
     assert not {"dsn", "api_key"} & set(state_config["memory"])
-    assert "api_key" not in state_config["flow_control"]
 
 
 def test_memory_client_gets_plain_dsn_from_config_dump():

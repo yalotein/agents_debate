@@ -16,7 +16,7 @@ def make_state(*, enabled=True, seed=7, round_number=1, messages=None):
 
 
 def test_shuffle_is_a_reproducible_permutation_and_records_round():
-    node = ModeratorNode(None)
+    node = ModeratorNode()
 
     order, update = node._maybe_shuffle_order(make_state())
 
@@ -31,7 +31,7 @@ def test_shuffle_is_a_reproducible_permutation_and_records_round():
 def test_shuffle_does_not_mutate_process_global_random_state():
     random.seed(91)
     expected_next_value = random.Random(91).random()
-    node = ModeratorNode(None)
+    node = ModeratorNode()
 
     node._maybe_shuffle_order(make_state())
 
@@ -43,7 +43,7 @@ def test_shuffle_is_not_repeated_after_a_speaker_started_the_round():
         messages=[{"agent_name": "A", "round_number": 1}],
     )
 
-    order, update = ModeratorNode(None)._maybe_shuffle_order(state)
+    order, update = ModeratorNode()._maybe_shuffle_order(state)
 
     assert order == state["agent_order"]
     assert update is None
@@ -52,7 +52,7 @@ def test_shuffle_is_not_repeated_after_a_speaker_started_the_round():
 def test_shuffle_disabled_preserves_order_and_history():
     state = make_state(enabled=False)
 
-    order, update = ModeratorNode(None)._maybe_shuffle_order(state)
+    order, update = ModeratorNode()._maybe_shuffle_order(state)
 
     assert order == state["agent_order"]
     assert update is None

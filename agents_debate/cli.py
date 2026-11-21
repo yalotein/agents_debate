@@ -71,9 +71,8 @@ def print_banner():
 def check_environment(provider_type: str = "claude_code") -> bool:
     """Check that a debater backend is available.
 
-    Debaters are agent CLI sessions, not LLM API calls, so the requirement is
-    the selected local CLI. This used to demand OPENROUTER_API_KEY and refuse to
-    start on a deployment that intentionally has no LLM keys at all.
+    Debaters and the judge are agent CLI sessions, not model API calls, so the
+    only requirement is the selected local CLI, installed and logged in.
     """
     provider = create_provider(provider_type)
     ready, reason = provider.readiness()
@@ -85,26 +84,6 @@ def check_environment(provider_type: str = "claude_code") -> bool:
         console.print()
         console.print(f"[dim]Install the selected CLI, then check with `{command}`[/dim]")
         return False
-
-    # quick_debate defaults DebateConfig.ai_provider to OpenRouter. If a flow
-    # provider is selected explicitly, only that provider's key (or the
-    # explicit moderator key) can initialize it; an unrelated provider key
-    # must not suppress this warning.
-    flow_provider = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
-    supported_flow_providers = {"openrouter", "anthropic", "openai", "minimax"}
-    if flow_provider:
-        flow_key_configured = bool(os.getenv("MODERATOR_LLM_API_KEY")) or (
-            flow_provider in supported_flow_providers
-            and bool(os.getenv(f"{flow_provider.upper()}_API_KEY"))
-        )
-    else:
-        flow_key_configured = bool(os.getenv("OPENROUTER_API_KEY"))
-
-    # The flow-control LLM (early-stop judgment only) is optional; without its
-    # matching provider/key the moderator falls back to its heuristic. The
-    # judge runs on the debater CLI either way.
-    if not flow_key_configured:
-        print_warning("No flow-control LLM configured; using heuristic termination")
 
     return True
 
@@ -207,7 +186,7 @@ def interactive_mode(provider_type: str = "claude_code", web_research: bool = Tr
         )
 
         announce_size(len(agent_configs), max_rounds)
-        orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
+        orchestrator = DebateOrchestrator(provider_type=provider_type)
         orchestrator.setup(config)
         if any(a.is_human for a in agent_configs):
             # One reader on the terminal: a human debater's turn prompt reads

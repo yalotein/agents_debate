@@ -22,7 +22,6 @@ def test_codex_provider_is_registered_and_uses_cli_read_only():
 def test_provider_docstrings_describe_codex_cli_support():
     sources = (
         "agents_debate/agents/__init__.py",
-        "agents_debate/agents/debate_agent.py",
         "agents_debate/agents/provider_agent.py",
         "agents_debate/agents/feishu_provider_agent.py",
         "agents_debate/providers/base.py",
@@ -46,7 +45,7 @@ def test_active_user_docs_describe_both_cli_backends():
 
 
 def test_provider_example_offers_both_cli_backends():
-    example = (ROOT / "examples/run_provider_agents.py").read_text(encoding="utf-8")
+    example = (ROOT / "examples/run_provider_debate.py").read_text(encoding="utf-8")
 
     assert "Can easily switch to Codex Provider (to be implemented)" not in example
     assert 'choices=["claude_code", "codex"]' in example

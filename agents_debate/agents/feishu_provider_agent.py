@@ -50,7 +50,6 @@ class FeishuProviderAgent(BaseAgent):
         values: Optional[str] = None,
         perspective: Optional[str] = None,
         post_speech_delay: float = 3.0,
-        temperature: float = 0.7,
     ):
         """Initialize Feishu Provider Agent
 
@@ -67,15 +66,12 @@ class FeishuProviderAgent(BaseAgent):
             values: Values description
             perspective: Perspective description
             post_speech_delay: Delay after sending message
-            temperature: Temperature (not used for provider agents)
         """
         # Initialize BaseAgent
         super().__init__(
             name=name,
             stance=stance,
             role=role,
-            llm_client=None,  # Not used, we use Provider instead
-            temperature=temperature,
         )
 
         # Save Feishu settings
@@ -215,7 +211,6 @@ class FeishuProviderAgent(BaseAgent):
 
         # CRITICAL: Check for @mentions BEFORE sending to Feishu
         # This ensures user interrupts are caught immediately before this agent speaks
-        # This matches the logic in FeishuDebateAgent
         from agents_debate.agents.base import InterruptException
         from agents_debate.core.message_gateway import get_message_gateway
 

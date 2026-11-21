@@ -17,7 +17,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 
 - `agents_debate/` - Main package directory
   - `core/` - Core data structures and configuration
-  - `agents/` - Agent implementations (DebateAgent, PersonaAgent, ProviderAgent)
+  - `agents/` - Agent implementations (ProviderAgent on an agent CLI, HumanAgent, Feishu agents)
   - `providers/` - Provider implementations for different AI services
   - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, JudgeNode)
   - `prompts/` - Prompt templates
@@ -28,6 +28,8 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 ## Non-negotiable rules
 
 1. **Agents MUST use the ProviderAgent architecture (local CLI), NOT direct LLM API calls.**
+   The code has no direct model API path and reads no model API key; do not add
+   one, nor a UI or config field for one. The judge runs on the debate's CLI.
    `DebateOrchestrator()` defaults to Claude Code CLI. Codex CLI is off unless
    `AD_ENABLE_CODEX=1`: its read-only sandbox blocks writes, not reads or its
    shell, so enable it only where a read canary is refused. Debaters use a

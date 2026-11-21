@@ -64,7 +64,7 @@ def main(argv=None) -> int:
         termination=TerminationConfig(max_rounds=1),
     )
 
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
     try:
         orchestrator.setup(config)
         client = orchestrator.memory_client

@@ -134,7 +134,7 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
             )
             for index, name in enumerate(names)
         }
-        orchestrator = DebateOrchestrator(use_provider_agent=True, post_speech_delay=0)
+        orchestrator = DebateOrchestrator(post_speech_delay=0)
         orchestrator.setup(config, prebuilt_agents=agents)
         thread_id = orchestrator.thread_id
         result = orchestrator.run_debate()

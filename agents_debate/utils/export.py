@@ -136,7 +136,6 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
     """
     termination = config.get("termination") or {}
     agents = config.get("agents") or []
-    flow_control = config.get("flow_control") or {}
     safe_agents = []
     for agent in agents:
         if not isinstance(agent, dict):
@@ -144,7 +143,7 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
         safe_agents.append(
             {
                 key: agent[key]
-                for key in ("name", "stance", "role", "is_human", "temperature", "model")
+                for key in ("name", "stance", "role", "is_human", "model")
                 if key in agent
             }
         )
@@ -160,17 +159,11 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
         if key in termination
     }
     return {
-        "ai_provider": getattr(config.get("ai_provider"), "value", config.get("ai_provider")),
-        "model": config.get("model"),
         "agents": safe_agents,
         "termination": safe_termination,
         "shuffle_speakers": config.get("shuffle_speakers", False),
-        "enable_research": config.get("enable_research", True),
         "timeout": config.get("timeout"),
         "verbose": config.get("verbose", True),
-        "flow_control": {
-            key: flow_control[key] for key in ("provider", "model") if key in flow_control
-        },
     }
 
 
@@ -291,7 +284,7 @@ class DebateExporter:
 
         # Termination status
         termination = state.get("termination_status", {})
-        # Keep the early-stop score (which may come from a flow-control LLM)
+        # Keep the moderator's early-stop score
         # distinct from the transcript-derived round-vocabulary overlap shown
         # to users as a descriptive metric. They are not the same measure.
 

@@ -64,7 +64,7 @@ def test_cli_does_not_print_secret_from_configuration_validation_error(monkeypat
 
     secret = "CONFIG_SECRET_CANARY_8bda7d64"
     with pytest.raises(ValidationError) as captured_error:
-        DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
+        DebateConfig(topic="topic", description=secret + ("x" * 10_000))
 
     monkeypatch.setattr(sys, "argv", ["agents-debate", "topic"])
     monkeypatch.setattr(cli, "check_environment", lambda *_: True)
@@ -93,7 +93,7 @@ def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, capl
 
     secret = f"{entrypoint.upper()}_CONFIG_SECRET_CANARY"
     with pytest.raises(ValidationError) as captured_error:
-        DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
+        DebateConfig(topic="topic", description=secret + ("x" * 10_000))
 
     monkeypatch.setattr(cli, "print_banner", lambda: None)
     monkeypatch.setattr(cli, "check_environment", lambda *_: True)

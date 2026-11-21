@@ -31,7 +31,6 @@ from rich.console import Console
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    FlowControlConfig,
     MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
@@ -333,19 +332,15 @@ class TestOutputsAnchoring:
                 {
                     "agents",
                     "termination",
-                    "ai_provider",
-                    "model",
-                    "flow_control",
                     "shuffle_speakers",
-                    "enable_research",
                     "timeout",
                     "verbose",
                 },
                 {"topic", "description"},
-                {"api_key", "provider_config", "memory", "workspace", "shuffle_seed"},
+                {"provider_config", "memory", "workspace", "shuffle_seed"},
             ),
             AgentConfig: (
-                {"name", "stance", "role", "is_human", "temperature", "model"},
+                {"name", "stance", "role", "is_human", "model"},
                 set(),
                 {"system_prompt", "system_rules"},
             ),
@@ -360,7 +355,6 @@ class TestOutputsAnchoring:
                 set(),
                 set(),
             ),
-            FlowControlConfig: ({"provider", "model"}, set(), {"api_key"}),
             MemoryConfig: (
                 set(),
                 set(),
@@ -391,7 +385,6 @@ class TestOutputsAnchoring:
             description="ARCHIVE_DESCRIPTION_CANARY",
             agents=[AgentConfig(name="Reviewer", system_prompt="PRIVATE_PROMPT_CANARY")],
             termination=TerminationConfig(max_rounds=3),
-            api_key="PRIVATE_API_KEY_CANARY",
             provider_config={"token": "PRIVATE_PROVIDER_CANARY"},
             memory=MemoryConfig(
                 enabled=True,
@@ -400,52 +393,39 @@ class TestOutputsAnchoring:
                 tenant="PRIVATE_TENANT_CANARY",
                 user="PRIVATE_USER_CANARY",
             ),
-            flow_control=FlowControlConfig(
-                provider="minimax", model="safe-model", api_key="PRIVATE_FLOW_KEY_CANARY"
-            ),
             workspace=WorkspaceConfig(background_docs=["PRIVATE_WORKSPACE_CANARY"]),
             shuffle_speakers=True,
             shuffle_seed=37,
-            enable_research=False,
             timeout=90,
             verbose=False,
         )
         archive_config = export_module._safe_config_for_export(config.model_dump())
 
         assert set(archive_config) == {
-            "ai_provider",
-            "model",
             "agents",
             "termination",
             "shuffle_speakers",
-            "enable_research",
             "timeout",
             "verbose",
-            "flow_control",
         }
-        assert archive_config["ai_provider"] == config.ai_provider.value
         assert archive_config["agents"][0] == {
             "name": "Reviewer",
             "stance": "neutral",
             "role": "辩论参与者",
             "is_human": False,
-            "temperature": 0.7,
             "model": None,
         }
         assert set(archive_config["termination"]) == dispositions[TerminationConfig][0]
-        assert archive_config["flow_control"] == {"provider": "minimax", "model": "safe-model"}
         serialized = json.dumps(archive_config, ensure_ascii=False)
         for canary in (
             "ARCHIVE_TOPIC_CANARY",
             "ARCHIVE_DESCRIPTION_CANARY",
             "PRIVATE_PROMPT_CANARY",
-            "PRIVATE_API_KEY_CANARY",
             "PRIVATE_PROVIDER_CANARY",
             "PRIVATE_DSN_CANARY",
             "PRIVATE_MEMORY_KEY_CANARY",
             "PRIVATE_TENANT_CANARY",
             "PRIVATE_USER_CANARY",
-            "PRIVATE_FLOW_KEY_CANARY",
             "PRIVATE_WORKSPACE_CANARY",
         ):
             assert canary not in serialized
@@ -481,13 +461,13 @@ class TestOutputsAnchoring:
         path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "archive.json"))
         exported = json.loads(Path(path).read_text())
 
-        assert exported["config"]["model"] == state["config"].get("model")
+        assert "model" not in exported["config"]
+        assert "flow_control" not in exported["config"]
         assert exported["config"]["agents"] == [
             {
                 "name": "A",
                 "stance": "neutral",
                 "role": "participant",
-                "temperature": 0.3,
                 "model": "fixture-agent-model",
             }
         ]
@@ -567,7 +547,7 @@ class TestOutputsAnchoring:
                 shuffle_speakers=False,
                 enable_early_termination=enabled,
             )
-            orchestrator = DebateOrchestrator(use_provider_agent=True)
+            orchestrator = DebateOrchestrator()
             orchestrator.setup(
                 config,
                 prebuilt_agents={name: RepetitiveParticipant(name) for name in participant_names},
@@ -1242,7 +1222,7 @@ class TestFinishedOnStop:
             agents=[AgentConfig(name=n, role="participant") for n in ("A0", "A1")],
             termination=TerminationConfig(max_rounds=5),
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 orchestrator.setup(
@@ -1321,7 +1301,7 @@ class TestSensitiveGuiErrors:
 
         secret = "GUI_SECRET_XYZ"
         with pytest.raises(ValidationError) as captured_error:
-            DebateConfig(topic="topic", api_key=("x" * 4_097) + secret)
+            DebateConfig(topic="topic", description=("x" * 10_001) + secret)
         assert secret in str(captured_error.value)
 
         class FakeState(SimpleNamespace):

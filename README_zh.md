@@ -55,8 +55,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 ### 1. 辩论引擎
 - LangGraph 状态机：开场 → 反驳 → 反反驳 → 补充 → 总结的完整阶段推进
 - 主持人路由：发言轮换、可选乱序、@mention 优先插队
-- 多种终止条件：最大轮数 / 轮间词汇重合阈值 / 流控判断；Judge 输出结论，界面另行显示轮间词汇重合度（不代表共识）
-- 可选流控 LLM：评估讨论是否适合提前结束；其终止分数与根据逐字稿计算的词汇重合指标分开
+- 终止条件：最大轮数 / 根据逐字稿计算的轮间词汇重合阈值；Judge 输出结论，界面另行显示轮间词汇重合度（不代表共识）
 
 ### 2. 人的控制权（Human-in-the-loop）
 - 打断：辩论中发消息即切断当前发言（进程组 kill + ghost mode 丢弃）
@@ -76,16 +75,16 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 ### 5. 部署
 - 从源码检出后可用 pip 安装；wheel 包含引擎与 webhook server，Streamlit GUI 仅在源码检出中提供
-- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；可选流控 LLM 会通过你配置的供应商接收辩论上下文。
+- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；agents_debate 自身不调用任何模型 API。
 
 ## 🚀 Quick Start
 
 ### 前置要求
 
 - Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手由本机 CLI 驱动，无需单独配置 LLM API Key）
+- [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
 
-主持人的可选流控 LLM 与辩手分开配置。未配置该 LLM（或其 API Key 不可用）时，辩论会改用启发式提前终止判断。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+主持人仅依据启发式提前终止判断决定是否提前结束辩论。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
 ### 三步启动
 
@@ -132,7 +131,7 @@ config = DebateConfig(
     termination=TerminationConfig(max_rounds=5),
 )
 
-orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+orchestrator = DebateOrchestrator(provider_type="claude_code")
 orchestrator.setup(config)
 result = orchestrator.run_debate()
 print(result["conclusion"])
@@ -197,7 +196,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · interrupts · stages"]
-        TER["Termination (flow-control LLM 可选)<br/>+ Judge（辩手 CLI）"]
+        TER["Termination（启发式）<br/>+ Judge（辩手 CLI）"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
     DB[("outputs/*.json<br/>辩论存档")]

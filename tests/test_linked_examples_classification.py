@@ -27,11 +27,10 @@ def test_inventory_flags_api_credentials_and_llm_cost_signals():
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
 
-    for filename, expected_marker in (
-        ("demo_persona.py", "OpenRouter API"),
-        ("demo_structured_output.py", "MiniMax API"),
+    for source, expected_marker in (
+        ('os.getenv("OPENROUTER_API_KEY")', "OpenRouter API"),
+        ('os.getenv("MINIMAX_API_KEY")', "MiniMax API"),
     ):
-        source = (ROOT / "examples" / filename).read_text(encoding="utf-8")
         variables = generator.env_names(ast.parse(source))
         markers = generator.external_cost_markers(source, variables)
         assert expected_marker in markers
@@ -70,12 +69,7 @@ def test_inventory_separates_fixture_smokes_from_live_runtime():
         assert rows[filename]["local_fixture_smoke_evidence"] == references
         assert rows[filename]["runtime_status"] == "NOT_RUN"
 
-    for filename in (
-        "demo_kimi_k3_debate.py",
-        "demo_persona.py",
-        "demo_structured_output.py",
-        "run_provider_agents.py",
-    ):
+    for filename in ("check_feishu_api.py", "verify_memory_integration.py"):
         assert rows[filename]["local_fixture_smoke_status"] == "COVERED"
         assert rows[filename]["runtime_status"] == "NOT_RUN"
 
@@ -111,10 +105,6 @@ def test_live_gated_examples_refuse_without_confirmation(tmp_path, monkeypatch, 
     outcomes = {}
     for index, filename in enumerate(
         (
-            "demo_kimi_k3_debate.py",
-            "demo_persona.py",
-            "demo_structured_output.py",
-            "run_provider_agents.py",
             "check_feishu_api.py",
             "check_feishu_setup.py",
             "check_messages.py",
@@ -124,18 +114,11 @@ def test_live_gated_examples_refuse_without_confirmation(tmp_path, monkeypatch, 
             "demo_all_bots.py",
             "demo_moderator_feishu.py",
             "simple_monitor.py",
-            "debug_feishu_debate.py",
-            "demo_biotech_feishu.py",
-            "demo_debate_simple.py",
             "demo_feishu_provider_agent.py",
-            "demo_kimi_k3_feishu.py",
             "demo_longpoll.py",
             "demo_longpoll_hitl.py",
             "demo_mention_interrupt_live.py",
-            "demo_user_mention_interrupt.py",
             "feishu_debate.py",
-            "feishu_debate_config.py",
-            "run_feishu_hitl_test.py",
             "run_longpoll_debug.py",
             "run_with_logs.py",
             "verify_memory_integration.py",
@@ -170,7 +153,7 @@ def test_every_readme_linked_python_example_compiles_and_imports_safely(
     tmp_path, monkeypatch, capsys
 ):
     paths = _linked_python_examples()
-    assert len(paths) == 36
+    assert len(paths) == 24
     assert all((ROOT / "examples" / path).is_file() for path in paths)
 
     monkeypatch.chdir(tmp_path)
@@ -264,7 +247,7 @@ def test_local_feishu_demo_harnesses_execute_without_external_io(monkeypatch, ca
 
 
 def test_offline_linked_example_smokes_execute_without_external_io(monkeypatch, capsys):
-    """Run the three linked examples with no API, Feishu, or network boundary."""
+    """Run the two linked examples with no API, Feishu, or network boundary."""
 
     def forbidden(*_args, **_kwargs):
         raise AssertionError("offline example unexpectedly attempted external I/O")
@@ -282,7 +265,6 @@ def test_offline_linked_example_smokes_execute_without_external_io(monkeypatch, 
     monkeypatch.setattr(builtins, "input", forbidden)
 
     mention = runpy.run_path("demo_mention_detection.py", run_name="__main__")
-    prompt = runpy.run_path("demo_prompt_style.py", run_name="__main__")
     try:
         runpy.run_path("demo_ghost_mode.py", run_name="__main__")
     except SystemExit as exc:
@@ -291,10 +273,8 @@ def test_offline_linked_example_smokes_execute_without_external_io(monkeypatch, 
         raise AssertionError("ghost-mode example did not use its guarded CLI exit")
 
     assert "test_mention_detection" in mention
-    assert "test_prompts" in prompt
     output = " ".join(capsys.readouterr().out.split())
     assert "@反对者 maps to Bot_2" in output
-    assert "测试完成" in output
     assert "Ghost Mode Test Passed" in output
 
 
@@ -313,5 +293,5 @@ def test_feishu_mode_table_covers_every_feishu_example_source():
         )
     ]
 
-    assert len(feishu_scripts) == 26
+    assert len(feishu_scripts) == 19
     assert all(filename in matrix for filename in feishu_scripts)

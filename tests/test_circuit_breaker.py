@@ -134,7 +134,7 @@ def test_open_circuit_enters_half_open_at_recovery_round_and_closes_on_success()
         def has_pending_messages(_name):
             return False
 
-    command = ModeratorNode(None, message_gateway=NoMentions())._select_next_speaker(state)
+    command = ModeratorNode(message_gateway=NoMentions())._select_next_speaker(state)
     assert command.goto == "agent_Broken"
     recovered_agents = command.update["agents"]
     assert recovered_agents["Broken"]["is_active"] is True
@@ -161,7 +161,7 @@ def test_failed_half_open_probe_reopens_until_next_round():
         def has_pending_messages(_name):
             return False
 
-    command = ModeratorNode(None, message_gateway=NoMentions())._select_next_speaker(state)
+    command = ModeratorNode(message_gateway=NoMentions())._select_next_speaker(state)
     state.update(command.update)
     state = run_times(agent, state, 1)
     assert state["agents"]["Broken"]["is_active"] is False

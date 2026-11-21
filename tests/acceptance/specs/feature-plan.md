@@ -31,7 +31,7 @@ Strict verdict rules:
 - HITL interrupt, mention, pause, resume, stop, and ghost mode.
 - Structured argument, round/evidence tags, URL/DOI extraction, and existence checks.
 - JSON export, archives, refresh-time browsing, and error/abort export.
-- Optional flow-control LLM and the documented no-key fallback.
+- Heuristic early stop; no model API key anywhere (the flow-control LLM was deleted in rescue row 3.2).
 - The boundary integration with `agents_memory`.
 - Source install, wheel/sdist, Docker/Compose claims, remote deployment, restart, upgrade, and restore.
 - Configuration, logs, privacy, security, dependencies, licensing, secrets, CI, and GitHub Release artifacts.
@@ -62,7 +62,7 @@ Acceptance contract:
 - Start from a fresh clone or GitHub Release artifact without reusing the developer's venv, `.env`, Claude config, cache, or outputs.
 - Every prerequisite has version, installation, and login checks.
 - Provide one clear install path, one configuration template, one start command, and one health/preflight command.
-- Core GUI, CLI, and Python API debates run without optional memory, Feishu, or flow-control credentials.
+- Core GUI, CLI, and Python API debates run without optional memory or Feishu credentials, and with no model API key.
 - Missing Claude CLI, logged-out Claude, network failure, port conflict, unwritable output, and invalid configuration give actionable errors.
 - A real two-agent minimum debate produces real speeches, a Judge conclusion, consensus, citation states, and a JSON archive.
 - Completed archives survive application restart. In-flight recovery behaves exactly as documented and never simulates recovery.
@@ -134,10 +134,10 @@ The final denominator comes from M0's source/document inventory. These case fami
 - E06 max-round termination.
 - E07 consensus termination.
 - E08 convergence/early-stop termination.
-- E09 heuristic fallback without a flow LLM.
-- E10 real flow-control provider and structured output.
-- E11 honest fallback for timeout, 429, 5xx, malformed JSON, or empty flow output.
-- E12 Judge conclusion, disagreements, flow-control consensus score versus the separate round-vocabulary-overlap indicator, and sources.
+- E09 heuristic early stop (the only early-stop rule).
+- E10 retired: the flow-control provider was deleted (rescue row 3.2).
+- E11 retired with E10.
+- E12 Judge conclusion, disagreements, early-stop consensus score versus the separate round-vocabulary-overlap indicator, and sources.
 - E13 no fabricated certainty when evidence is insufficient.
 - E14 recursion limit scales with agents and rounds.
 - E15 concurrent debate thread/message/conclusion/output isolation.

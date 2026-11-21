@@ -127,15 +127,11 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
     assert archive["metadata"]["total_messages"] == len(archive["messages"])
     assert archive["metadata"]["total_rounds"] >= 1
     assert {
-        "ai_provider",
-        "model",
         "agents",
         "termination",
         "shuffle_speakers",
-        "enable_research",
         "timeout",
         "verbose",
-        "flow_control",
     } <= archive["config"].keys()
     assert archive["config"]["termination"]["max_rounds"] == 1
     assert archive["resources"] == {"total_count": 0, "by_type": {}, "all_resources": []}

@@ -74,7 +74,7 @@ if not st.session_state.get("_w12_runs_finished"):
                 tenant=memory_tenant, user=user,
             ),
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         orchestrators.append(orchestrator)
         result = orchestrator.setup(
             config, prebuilt_agents={{participant.name: participant}}

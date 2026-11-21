@@ -48,7 +48,6 @@ def main(argv=None) -> int:
             return 2
 
         moderator = ModeratorNode(
-            llm_client=None,
             feishu_chat_id=os.environ["FEISHU_GROUP_CHAT_ID"],
             feishu_bot_manager=bot_manager,
         )

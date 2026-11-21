@@ -18,11 +18,10 @@ def test_env_example_does_not_enable_optional_credentials_or_integrations():
     assert values["WEBHOOK_HOST"] == "127.0.0.1"
 
 
-def test_minimax_base_url_example_is_valid_if_uncommented():
-    lines = Path(".env.example").read_text(encoding="utf-8").splitlines()
-    example = next(line for line in lines if line.startswith("# MINIMAX_BASE_URL="))
-
-    assert example.split("=", 1)[1] == "https://your-minimax-endpoint.example/openai/v1"
+def test_env_example_names_no_model_api_key():
+    template = Path(".env.example").read_text(encoding="utf-8")
+    removed = r"MODERATOR_LLM|OPENROUTER_|OPENAI_|ANTHROPIC_API_KEY|MINIMAX_|AI_PROVIDER|AI_MODEL"
+    assert not re.search(removed, template)
 
 
 def test_literal_environment_reads_are_documented():

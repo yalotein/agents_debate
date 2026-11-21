@@ -98,8 +98,6 @@ class ProviderAgent(BaseAgent):
             name=name,
             stance=stance,
             role=persona,
-            llm_client=None,  # Not used: the provider owns generation
-            temperature=0.0,
         )
 
     def _build_full_persona(self) -> str:

@@ -18,9 +18,6 @@ LIVE_EXAMPLES = [
 COST_OR_POSTING_EXAMPLES = [
     ("quick_start.py", "quick_debate"),
     ("run_provider_debate.py", "run_provider_debate"),
-    ("run_provider_agents.py", "run_provider_agents"),
-    ("demo_structured_output.py", "main"),
-    ("demo_user_mention_interrupt.py", "main"),
 ]
 
 
@@ -78,11 +75,7 @@ def test_cost_or_posting_examples_require_confirmation_before_live_setup(
 
     before_path = list(sys.path)
     function = getattr(module, entrypoint)
-    result = (
-        function()
-        if entrypoint in {"quick_debate", "run_provider_debate", "run_provider_agents"}
-        else function([])
-    )
+    result = function()
 
     assert result == 2
     assert "--confirm-live" in capsys.readouterr().out

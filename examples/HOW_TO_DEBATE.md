@@ -14,7 +14,6 @@ PARTICIPANTS = [
         name="Participant Name",
         stance="neutral",  # support | oppose | neutral — reaches the debater prompt
         role="Detailed persona description: identity, background, values, perspective",
-        temperature=0.7
     ),
     # Add more participants...
 ]
@@ -24,7 +23,7 @@ MAX_ROUNDS = 3
 ```
 
 Then run (Python 3.13 environment with `pip install -r requirements.txt`;
-debaters need the `claude` CLI logged in — no LLM API keys):
+debaters and the judge need the `claude` CLI logged in — no model API keys):
 
 ```bash
 python examples/quick_start.py --confirm-live
@@ -39,8 +38,7 @@ python examples/quick_start.py --confirm-live
 AgentConfig(
     name="Dr. Economist",
     stance="neutral",
-    role="A senior economist who values efficiency, market mechanisms, and cost-benefit analysis",
-    temperature=0.7
+    role="A senior economist who values efficiency, market mechanisms, and cost-benefit analysis"
 )
 ```
 
@@ -49,8 +47,7 @@ AgentConfig(
 AgentConfig(
     name="Green Activist",
     stance="neutral",
-    role="An environmental activist focused on climate change, sustainable development, and intergenerational equity",
-    temperature=0.7
+    role="An environmental activist focused on climate change, sustainable development, and intergenerational equity"
 )
 ```
 
@@ -59,8 +56,7 @@ AgentConfig(
 AgentConfig(
     name="Tech Founder",
     stance="neutral",
-    role="A tech company founder who values innovation, competition, and business viability",
-    temperature=0.7
+    role="A tech company founder who values innovation, competition, and business viability"
 )
 ```
 
@@ -69,8 +65,7 @@ AgentConfig(
 AgentConfig(
     name="Prof. Legal",
     stance="neutral",
-    role="A law professor focused on rule of law, rights protection, and legal consequences",
-    temperature=0.7
+    role="A law professor focused on rule of law, rights protection, and legal consequences"
 )
 ```
 
@@ -79,8 +74,7 @@ AgentConfig(
 AgentConfig(
     name="Dr. Sociology",
     stance="neutral",
-    role="A social researcher concerned with social justice, group welfare, and social stability",
-    temperature=0.7
+    role="A social researcher concerned with social justice, group welfare, and social stability"
 )
 ```
 
@@ -93,10 +87,7 @@ from agents_debate.orchestrator import DebateOrchestrator
 from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
 # Create orchestrator
-orchestrator = DebateOrchestrator(
-    use_provider_agent=True,
-    provider_type="claude_code"
-)
+orchestrator = DebateOrchestrator(provider_type="claude_code")
 
 # Configure debate
 config = DebateConfig(

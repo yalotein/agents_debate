@@ -102,7 +102,7 @@ def test_gui_intervention_routes_through_graph_and_delivers_request(
     # Match DebateOrchestrator's normal (non-prebuilt) ProviderAgent wiring.
     for agent in agents.values():
         agent.message_gateway = gateway
-    orchestrator = DebateOrchestrator(use_provider_agent=True, message_gateway=gateway)
+    orchestrator = DebateOrchestrator(message_gateway=gateway)
     config = DebateConfig(
         topic="GUI target routing",
         agents=[

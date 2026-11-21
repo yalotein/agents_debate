@@ -227,7 +227,8 @@ printf '%s\\n' "${ANTHROPIC_API_KEY-unset}" "${OPENROUTER_API_KEY-unset}" "${MIN
 
     assert error is None
     assert stdout is not None
-    assert stdout.splitlines() == ["synthetic-claude-key", "unset", "unset", "unset"]
+    # No model API key reaches the debater (golden rule 1; the CLI uses its own login).
+    assert stdout.splitlines() == ["unset", "unset", "unset", "unset"]
 
 
 class TestStreamJsonParsing:

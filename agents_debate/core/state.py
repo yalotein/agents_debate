@@ -2,9 +2,7 @@
 
 Define state structures and types during the debate process.
 
-Provides two state systems:
-1. Old version: Stance-based state (AgentStance + AgentState) - Backward compatible
-2. New version: Persona-based state (AgentStateV2) - Recommended
+Participants are stance-based (AgentStance + AgentState).
 """
 
 import re
@@ -108,21 +106,6 @@ class AgentState(TypedDict):
     circuit_reopen_round: Optional[int]
 
 
-# ==================== New version: Persona-based state ====================
-
-
-class AgentStateV2(TypedDict):
-    """Single participant state (new version, persona-based)"""
-
-    name: str  # Participant name
-    persona: str  # Persona description
-    agent_type: str  # Participant type (ai/human)
-    speaks_count: int  # Speaking count
-    last_speak_time: Optional[str]  # Last speak time
-    is_active: bool  # Whether active
-    consecutive_failures: int  # Consecutive speech failures (circuit breaker)
-
-
 class TerminationStatus(TypedDict):
     """Termination Status"""
 
@@ -203,68 +186,6 @@ def create_initial_state(
             neutrals.append(name)
 
     agent_order = supporters + neutrals + opposers
-
-    return DebateState(
-        topic=topic,
-        description=config.get("description"),
-        agents=agent_states,
-        agent_order=agent_order,
-        original_agent_order=agent_order.copy(),
-        shuffle_history=[],
-        messages=[],
-        current_stage=DebateStage.INIT,
-        current_round=0,
-        current_speaker=None,
-        termination_status=TerminationStatus(
-            should_terminate=False, reason=None, consensus_level=0.0, convergence_score=0.0
-        ),
-        memory_investigation_id=None,
-        stored_claims=[],
-        workspace=config.get("workspace"),
-        start_time=datetime.now(timezone.utc).isoformat(),
-        config=config,
-    )
-
-
-def create_initial_state_v2(
-    topic: str, participants: List[Dict[str, Any]], config: Dict[str, Any]
-) -> DebateState:
-    """Create initial debate state (new version, persona-based)
-
-    Args:
-        topic: Debate topic
-        participants: Participant list (contains persona, agent_type, etc.)
-        config: Configuration
-
-    Returns:
-        Initial debate state
-    """
-
-    # Build participant states
-    agent_states: Dict[str, AgentState] = {}
-    agent_order: List[str] = []
-
-    for i, participant in enumerate(participants):
-        name = participant["name"]
-        persona = participant.get("persona", "Participant")
-
-        # For compatibility with existing DebateState structure, convert to new format
-        # But set stance to neutral (no longer used), actually use persona
-        agent_states[name] = AgentState(
-            name=name,
-            stance=AgentStance.NEUTRAL,  # Placeholder, no longer used
-            role=persona,  # Store persona in role field
-            is_human=participant.get("agent_type") == "human",
-            speaks_count=0,
-            last_speak_time=None,
-            is_active=True,
-            consecutive_failures=0,
-            circuit_state="closed",
-            circuit_reopen_round=None,
-        )
-
-        # Simple sequential order (no longer sort by stance)
-        agent_order.append(name)
 
     return DebateState(
         topic=topic,

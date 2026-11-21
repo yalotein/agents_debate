@@ -19,53 +19,6 @@ def _load_example():
     return module
 
 
-def test_auxiliary_provider_selection_keeps_provider_and_key_paired(monkeypatch):
-    module = _load_example()
-    configured = {
-        "MINIMAX_API_KEY": "minimax-test-key",
-        "ANTHROPIC_API_KEY": "anthropic-test-key",
-        "OPENAI_API_KEY": "openai-test-key",
-        "OPENROUTER_API_KEY": "openrouter-test-key",
-    }
-
-    for variable, key in configured.items():
-        monkeypatch.setenv(variable, key)
-    # Selection priority is deterministic and never returns a key for another provider.
-    provider, key = module.select_auxiliary_provider()
-    assert provider.value == "minimax"
-    assert key == configured["MINIMAX_API_KEY"]
-
-    monkeypatch.delenv("MINIMAX_API_KEY")
-    provider, key = module.select_auxiliary_provider()
-    assert provider.value == "anthropic"
-    assert key == configured["ANTHROPIC_API_KEY"]
-
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
-    provider, key = module.select_auxiliary_provider()
-    assert provider.value == "openai"
-    assert key == configured["OPENAI_API_KEY"]
-
-    monkeypatch.delenv("OPENAI_API_KEY")
-    provider, key = module.select_auxiliary_provider()
-    assert provider.value == "openrouter"
-    assert key == configured["OPENROUTER_API_KEY"]
-
-
-def test_auxiliary_provider_selection_without_keys_uses_heuristics(monkeypatch):
-    module = _load_example()
-    for variable in (
-        "MINIMAX_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "OPENAI_API_KEY",
-        "OPENROUTER_API_KEY",
-    ):
-        monkeypatch.delenv(variable, raising=False)
-
-    provider, key = module.select_auxiliary_provider()
-    assert provider.value == "openrouter"
-    assert key is None
-
-
 def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch):
     class FakeProvider(AgentProvider):
         def get_name(self):

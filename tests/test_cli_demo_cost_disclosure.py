@@ -69,7 +69,6 @@ def test_demo_quick_debate_defaults_to_real_claude_provider_path(monkeypatch):
 
     def fake_setup(instance, config):
         captured["provider_options"] = {
-            "use_provider_agent": instance.use_provider_agent,
             "provider_type": instance.provider_type,
         }
         captured["config"] = config
@@ -82,7 +81,6 @@ def test_demo_quick_debate_defaults_to_real_claude_provider_path(monkeypatch):
     result = orchestrator_module.quick_debate("A demo topic", max_rounds=5)
 
     assert result["success"] is True
-    assert captured["provider_options"]["use_provider_agent"] is True
     assert captured["provider_options"]["provider_type"] == "claude_code"
     assert len(captured["config"].agents) == 3
     assert captured["config"].termination.max_rounds == 5

@@ -67,7 +67,7 @@ config = DebateConfig(
     memory=MemoryConfig(enabled=True, dsn=os.environ["AGENTS_MEMORY_TEST_QA_DSN"], tenant=os.environ["M12_TENANT"], user=os.environ["M12_USER"]),
 )
 install_signal_reapers()
-orch = DebateOrchestrator(use_provider_agent=True, post_speech_delay=0)
+orch = DebateOrchestrator(post_speech_delay=0)
 orch.setup(config, prebuilt_agents={a.name: a for a in agents})
 orch.run_debate()
 """

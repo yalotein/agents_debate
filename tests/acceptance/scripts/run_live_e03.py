@@ -133,12 +133,10 @@ def main(argv: list[str] | None = None) -> int:
                     idle_rounds=5,
                     enable_early_termination=False,
                 ),
-                enable_research=False,
                 verbose=False,
                 provider_config={"timeout": 180, "disallowed_tools": DISALLOWED_TOOLS},
             )
             app = DebateOrchestrator(
-                use_provider_agent=True,
                 provider_type="claude_code",
                 post_speech_delay=0,
             )

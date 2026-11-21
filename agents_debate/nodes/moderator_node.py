@@ -1,7 +1,6 @@
 """Moderator Node - Control Debate Flow"""
 
 import logging
-import math
 import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -15,13 +14,8 @@ from agents_debate.core.state import (
     MessageRole,
     create_message,
 )
-from agents_debate.prompts import (
-    TERMINATION_CHECK_PROMPT as TERMINATION_CHECK_PROMPT_TEMPLATE,
-)
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info
-from agents_debate.utils.llm import LLMClient
-from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +33,10 @@ class ModeratorNode:
 
     def __init__(
         self,
-        llm_client: Optional[LLMClient],
         feishu_chat_id: Optional[str] = None,
         feishu_bot_manager=None,
         message_gateway=None,
     ):
-        self.llm_client = llm_client
         self.feishu_chat_id = feishu_chat_id
         self.feishu_bot_manager = feishu_bot_manager
         self._current_bot_index = 0  # Round-robin through available bots
@@ -496,125 +488,7 @@ class ModeratorNode:
                 "reason": "Current round is incomplete; continue to remaining speakers",
             }
 
-        # Use LLM for termination judgment when a flow-control client exists;
-        # without one, go straight to heuristics (no failed-call noise).
-        if self.llm_client is None:
-            return self._heuristic_termination_check(state)
-        try:
-            result = self._llm_termination_check(state)
-            consensus_threshold = termination_config.get("consensus_threshold", 0.95)
-            if not result["should_terminate"] and result["consensus_level"] >= consensus_threshold:
-                result = {
-                    **result,
-                    "should_terminate": True,
-                    "reason": f"Reached consensus threshold ({consensus_threshold:.0%})",
-                }
-            return result
-        except Exception:
-            print_info("LLM termination check failed; using heuristic judgment")
-
-            # Fallback to heuristic judgment
-            return self._heuristic_termination_check(state)
-
-    def _llm_termination_check(self, state: DebateState) -> Dict[str, Any]:
-        """Use LLM to check termination conditions"""
-        if self.llm_client is None:
-            raise RuntimeError("No flow-control LLM client is configured")
-        topic = state["topic"]
-        current_round = state["current_round"]
-        current_stage = state["current_stage"]
-        agents = list(state["agents"].keys())
-        history = state.get("messages", [])[-10:]
-
-        history_text = "\n".join(f"{msg['agent_name']}: {msg['content']}" for msg in history[-5:])
-
-        prompt = TERMINATION_CHECK_PROMPT_TEMPLATE.format(
-            topic=external_input_block(topic),
-            decision_brief=(
-                decision_brief_block(state.get("description") or "")
-                if state.get("description")
-                else "(No decision brief supplied)"
-            ),
-            round=current_round,
-            stage=current_stage.value,
-            agents=external_input_block(", ".join(agents)),
-            history=external_input_block(history_text),
-        )
-
-        try:
-            result = self.llm_client.generate_structured(
-                prompt=prompt,
-                schema={
-                    "type": "object",
-                    "properties": {
-                        "should_terminate": {"type": "boolean"},
-                        "consensus_level": {"type": "number"},
-                        "convergence_score": {"type": "number"},
-                        "reason": {"type": "string"},
-                    },
-                    "required": [
-                        "should_terminate",
-                        "consensus_level",
-                        "convergence_score",
-                        "reason",
-                    ],
-                },
-                system_prompt="You are a debate moderator responsible for judging whether the debate should end.",
-            )
-
-            return self._validate_termination_result(result)
-        except (TypeError, ValueError):
-            # Malformed structured content may be retried once as plain text.
-            # Transport/provider errors (timeouts, 429s, 5xx) should instead
-            # propagate to _check_termination's local heuristic fallback; a
-            # second request cannot repair an outage and burns more quota.
-            response = self.llm_client.generate(
-                prompt=prompt,
-                system_prompt="You are a debate moderator. Please output analysis in JSON format.",
-                temperature=0.3,
-            )
-
-            # Simple JSON extraction
-            import json
-            import re
-
-            json_match = re.search(r'\{[^}]*"should_terminate"[^}]*\}', response, re.DOTALL)
-            if json_match:
-                result = json.loads(json_match.group())
-                return self._validate_termination_result(result)
-
-            raise ValueError("flow-control response did not contain valid termination JSON")
-
-    @staticmethod
-    def _validate_termination_result(result: Any) -> Dict[str, Any]:
-        """Reject malformed structured output before it can change graph routing."""
-        if not isinstance(result, dict):
-            raise ValueError("flow-control result must be a JSON object")
-
-        should_terminate = result.get("should_terminate")
-        reason = result.get("reason")
-        if not isinstance(should_terminate, bool):
-            raise ValueError("flow-control should_terminate must be a boolean")
-        if not isinstance(reason, str):
-            raise ValueError("flow-control reason must be text")
-
-        scores: Dict[str, float] = {}
-        for field in ("consensus_level", "convergence_score"):
-            value = result.get(field)
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or not 0.0 <= value <= 1.0
-            ):
-                raise ValueError(f"flow-control {field} must be a finite number from 0 to 1")
-            scores[field] = float(value)
-
-        return {
-            "should_terminate": should_terminate,
-            **scores,
-            "reason": reason,
-        }
+        return self._heuristic_termination_check(state)
 
     @staticmethod
     def round_vocabulary(state: DebateState, round_number: int) -> set:

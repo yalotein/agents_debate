@@ -170,9 +170,9 @@ citation = format_resource_citation(resource)
 ### Agent Implementation
 
 ```python
-from agents_debate.agents.debate_agent import DebateAgent
+from agents_debate.agents.provider_agent import ProviderAgent
 
-# DebateAgent.generate_response() now returns:
+# ProviderAgent.generate_response() returns:
 # (response_text: str, resources: List[Resource])
 
 response, resources = agent.generate_response(state)

@@ -61,8 +61,7 @@ def test_confirmed_quick_start_runs_without_llm_api_keys(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     output = " ".join((result.stdout + result.stderr).split())
-    assert "Flow-control LLM disabled" in output
-    assert "using heuristic termination" in output
+    assert "flow-control" not in output.lower()
     assert "Debate completed!" in result.stdout
     assert calls_file.exists() and int(calls_file.read_text()) > 0
 

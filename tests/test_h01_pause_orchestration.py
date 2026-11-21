@@ -58,7 +58,7 @@ def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch
         agents=[AgentConfig(name=name, role="participant") for name in ("A", "B")],
         termination=TerminationConfig(max_rounds=1, enable_early_termination=False),
     )
-    orchestrator = DebateOrchestrator(use_provider_agent=True, message_gateway=gateway)
+    orchestrator = DebateOrchestrator(message_gateway=gateway)
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(
             config,

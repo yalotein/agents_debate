@@ -64,12 +64,13 @@ def test_configure_text_limits_match_model_validation(tmp_path, monkeypatch):
         "topic_input": 2_000,
         "agent_name_0": 80,
         "agent_role_0": 3000,
-        "flow_llm_model_input": 200,
-        "flow_llm_key_input": 4_096,
     }
     widgets = [*app.text_input, *app.text_area]
     actual = {widget.key: widget.proto.max_chars for widget in widgets}
     assert {key: actual[key] for key in expected_limits} == expected_limits
+    # No model API key field (golden rule 1, row 3.2).
+    assert not [key for key in actual if key and key.startswith("flow_llm")]
+    assert not [w for w in app.text_input if w.proto.type == w.proto.PASSWORD]
     assert not app.exception
 
 

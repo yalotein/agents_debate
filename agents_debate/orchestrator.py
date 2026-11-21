@@ -10,13 +10,10 @@ import weakref
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union, cast
 
-from pydantic import SecretStr
-
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
 from langchain_core.runnables import RunnableLambda
 
-from agents_debate.agents.debate_agent import DebateAgent
 from agents_debate.agents.base import BaseAgent
 from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.agents.provider_agent import create_provider_agent
@@ -51,11 +48,7 @@ from agents_debate.utils.display import (
     print_success,
     print_warning,
 )
-from agents_debate.utils.llm import AIProvider as UtilsAIProvider
-from agents_debate.utils.llm import create_llm_client
-from agents_debate.utils.memory import create_memory_client
-from agents_debate.utils.llm import LLMClient
-from agents_debate.utils.memory import MemoryClient
+from agents_debate.utils.memory import MemoryClient, create_memory_client
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +170,6 @@ class DebateOrchestrator:
     def __init__(
         self,
         config: Optional[DebateConfig] = None,
-        use_provider_agent: bool = True,
         provider_type: str = "claude_code",
         message_gateway: Optional[MessageGateway] = None,
         feishu_chat_id: Optional[str] = None,
@@ -189,9 +181,6 @@ class DebateOrchestrator:
 
         Args:
             config: Debate configuration, if None use default configuration
-            use_provider_agent: Drive debaters through an agent CLI (default).
-                Set False only for the legacy DebateAgent path, which needs an
-                LLM API key and is not the architecture of record.
             provider_type: Provider type ("claude_code" or "codex")
             message_gateway: Optional message gateway for human-in-the-loop
             feishu_chat_id: Optional Feishu group chat ID for sending messages
@@ -200,13 +189,11 @@ class DebateOrchestrator:
             post_speech_delay: Delay in seconds after each bot speech (default 3.0)
         """
         self.config = config
-        self.llm_client: Optional[LLMClient] = None
         self.agents: Dict[str, Union[BaseAgent, HumanAgent]] = {}
         self.graph: Any = None
         self.checkpointer = MemorySaver()
         self.memory_client: Optional[MemoryClient] = None
         self.judge_provider: Optional[AgentProvider] = None
-        self.use_provider_agent = use_provider_agent
         self.provider_type = provider_type
         # One gateway per debate; run_debate makes it the process's current one.
         self.message_gateway = message_gateway or MessageGateway()
@@ -285,7 +272,6 @@ class DebateOrchestrator:
             prebuilt_agents: Optional pre-built agents to use instead of creating from config
         """
         self.config = config
-        self.llm_client = None
         self.agents = {}
         self.graph = None
         # One checkpoint thread per debate. A constant id meant two debates in
@@ -298,7 +284,7 @@ class DebateOrchestrator:
         # boundaries that bypass the external CLI (the judge is then absent).
         self.judge_provider = None
         needs_provider = any(not getattr(agent, "is_human", False) for agent in config.agents)
-        if self.use_provider_agent and prebuilt_agents is None and needs_provider:
+        if prebuilt_agents is None and needs_provider:
             judge_config = {**(config.provider_config or {}), "web_search": False}
             judge_config.pop("allowed_tools", None)
             judge_config.pop("disallowed_tools", None)
@@ -315,83 +301,6 @@ class DebateOrchestrator:
                     f"`{login_check}`. Details: {reason}."
                 )
 
-        # Create LLM client for flow control (Moderator early-stop judgment
-        # only; the judge is a CLI seat). Two sources, in priority order:
-        #   1. config.flow_control  (explicit per-debate settings, e.g. from GUI)
-        #   2. MODERATOR_LLM_* environment variables (.env)
-        # Without either, the client stays None and the Moderator falls back
-        # to its built-in heuristic.
-        provider_map = {
-            "openrouter": UtilsAIProvider.OPENROUTER,
-            "anthropic": UtilsAIProvider.ANTHROPIC,
-            "openai": UtilsAIProvider.OPENAI,
-            "minimax": UtilsAIProvider.MINIMAX,
-        }
-
-        flow = config.flow_control
-        env_provider = os.getenv("MODERATOR_LLM_PROVIDER", "").strip().lower()
-
-        if flow is None and env_provider:
-            from agents_debate.core.config import FlowControlConfig
-
-            flow = FlowControlConfig(
-                provider=env_provider,
-                model=os.getenv("MODERATOR_LLM_MODEL"),
-                api_key=SecretStr(key) if (key := os.getenv("MODERATOR_LLM_API_KEY")) else None,
-            )
-
-        try:
-            if flow is not None:
-                fc_provider = flow.provider.strip().lower()
-                if fc_provider not in provider_map:
-                    raise ValueError(
-                        f"Unknown flow-control provider '{flow.provider}' "
-                        f"(expected one of {', '.join(provider_map)})"
-                    )
-                fc_key = (flow.api_key.get_secret_value() if flow.api_key else None) or os.getenv(
-                    f"{fc_provider.upper()}_API_KEY"
-                )
-                self.llm_client = create_llm_client(
-                    provider=provider_map[fc_provider],
-                    api_key=fc_key,
-                    model=flow.model or config.model,
-                )
-                print_info(
-                    f"Flow-control LLM ready ({flow.provider}: {flow.model or config.model})"
-                )
-            else:
-                # Legacy path: fall back to the debate-wide provider settings.
-                # Kept deliberately: user-facing entry points (examples/
-                # quick_start.py, run_provider_debate.py, the feishu demos)
-                # still configure the Moderator LLM through these
-                # DebateConfig fields.
-                api_key = (
-                    config.api_key.get_secret_value() if config.api_key else None
-                ) or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
-                self.llm_client = create_llm_client(
-                    provider=provider_map[config.ai_provider.value],
-                    api_key=api_key,
-                    model=config.model,
-                )
-                if self.use_provider_agent:
-                    print_info(f"Initialized LLM client (for flow control, model: {config.model})")
-                else:
-                    print_info(
-                        f"Initialized {config.ai_provider.value} client (model: {config.model})"
-                    )
-
-        except Exception:
-            log_failure(logger, "Flow-control LLM init failed")
-            # If using ProviderAgent and LLM init fails, give warning but continue
-            if self.use_provider_agent:
-                print_warning(
-                    "Flow-control LLM disabled (exception details omitted); "
-                    "using heuristic termination"
-                )
-            else:
-                print_error("Failed to initialize LLM client; exception details omitted")
-                raise
-
         # Create memory client (before agents, so agents can use it)
         self.memory_client = create_memory_client(config.model_dump())
 
@@ -399,21 +308,6 @@ class DebateOrchestrator:
             print_info("Shared memory enabled (agents_memory)")
         else:
             print_info("Shared memory not enabled")
-
-        # Create research storage (before agents, so agents can use it)
-        from agents_debate.utils.research import create_research_storage
-
-        self.research_storage = create_research_storage(self.memory_client)
-
-        # The research toggle only changes behavior for legacy LLM agents
-        # (the DebateAgent branch below); on the provider path the CLI's own
-        # tool list decides what gets searched, so announcing it there would
-        # be false (review 2026-10-04 L-16).
-        if not self.use_provider_agent:
-            if config.enable_research:
-                print_info("Research reports enabled - agents will research before speaking")
-            else:
-                print_info("Research reports disabled")
 
         # Create agents
         # Use prebuilt agents if provided, otherwise create from config
@@ -427,14 +321,14 @@ class DebateOrchestrator:
 
                 agent: Union[BaseAgent, HumanAgent]
                 if is_human:
-                    # Create human agent (no LLM client needed)
+                    # Create human agent (no CLI needed)
                     agent = HumanAgent(
                         name=agent_config.name,
                         stance=agent_config.stance,
                         role=agent_config.role,
                         system_prompt=agent_config.system_prompt,
                     )
-                elif self.use_provider_agent:
+                else:
                     # Create ProviderAgent (using Claude Code CLI, etc.)
                     agent = create_provider_agent(
                         name=agent_config.name,
@@ -447,18 +341,6 @@ class DebateOrchestrator:
                     # ProviderAgent checks whether a failed CLI call was
                     # interrupted or stopped; bind that check to this run.
                     agent.message_gateway = self.message_gateway
-                else:
-                    # Create AI agent (using LLM API)
-                    agent = DebateAgent(
-                        name=agent_config.name,
-                        stance=agent_config.stance,
-                        role=agent_config.role,
-                        llm_client=self.llm_client,
-                        temperature=agent_config.temperature,
-                        system_prompt=agent_config.system_prompt,
-                        research_storage=self.research_storage,
-                        enable_research=config.enable_research,
-                    )
 
                 self.agents[agent_config.name] = agent
 
@@ -479,7 +361,6 @@ class DebateOrchestrator:
 
         # Add moderator node
         moderator = ModeratorNode(
-            self.llm_client,
             feishu_chat_id=self.feishu_chat_id,
             feishu_bot_manager=self.feishu_bot_manager,
             message_gateway=self.message_gateway,
@@ -738,7 +619,7 @@ class DebateOrchestrator:
                 "is_active": agent_state["is_active"],
             }
 
-        # Keep transcript-derived round overlap separate from the flow-control
+        # Keep transcript-derived round overlap separate from the early-stop
         # score; the GUI labels the former as overlap, not agreement.
         consensus = measured_consensus(state)
 
@@ -799,6 +680,6 @@ def quick_debate(
     )
 
     # Run debate
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
+    orchestrator = DebateOrchestrator(provider_type=provider_type)
     orchestrator.setup(config)
     return orchestrator.run_debate()

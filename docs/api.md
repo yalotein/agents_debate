@@ -19,13 +19,13 @@ config = DebateConfig(
     provider_config={"model": "sonnet", "timeout": 300, "allowed_tools": ["WebSearch"]},
 )
 
-orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type="claude_code")
+orchestrator = DebateOrchestrator(provider_type="claude_code")
 orchestrator.setup(config)
 result = orchestrator.run_debate()
 
 if result["success"]:
     print(result["conclusion"])          # judge's final conclusion
-    print(result["state"]["termination_status"])  # flow-control scores and termination reason
+    print(result["state"]["termination_status"])  # early-stop scores and termination reason
     # full transcript also exported to outputs/debate_<timestamp>.json
 ```
 
@@ -67,7 +67,7 @@ structured summary when found, or `{"error": ...}` when unavailable/not started;
 Current public call signatures (arguments and defaults; annotations omitted):
 
 ```text
-DebateOrchestrator(config=None, use_provider_agent=True, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
+DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None)
@@ -80,16 +80,15 @@ MemoryClient.recall_investigation(investigation_id=None)
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `ai_provider='openrouter'` / `model='anthropic/claude-3-5-sonnet:beta'` / `api_key=None` (legacy direct-LLM settings; not the CLI debater selector), `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `flow_control=None`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `enable_research=True`, `timeout=300` (30–600 seconds), `verbose=True` |
-| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `temperature=0.7` (0–1), `model=None` (≤200 chars) |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role='辩论参与者'` (≤3,000 chars), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `model=None` (≤200 chars) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `consensus_threshold=0.95` (0–1), `convergence_threshold=0.85` (0–1), `idle_rounds=2` (1–5), `enable_early_termination=True` |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
-| `FlowControlConfig` | `provider='openrouter'`, `model=None`, `api_key=None`; supported providers: `openrouter`, `anthropic`, `openai`, `minimax` |
 
-The legacy `consensus_threshold` name is retained for configuration compatibility. The deterministic fallback compares adjacent-round vocabulary overlap; this is a repetition/topic-overlap signal, not a measure of agreement. A configured flow-control LLM supplies a separate termination judgment. The result's displayed round-overlap metric is calculated from the transcript and exported separately from flow-control scores.
+The legacy `consensus_threshold` name is retained for configuration compatibility. The deterministic fallback compares adjacent-round vocabulary overlap; this is a repetition/topic-overlap signal, not a measure of agreement. The result's displayed round-overlap metric is calculated from the transcript and exported separately from the moderator's early-stop scores.
 
-In JSON archives, `termination.consensus_level` remains the flow-control score for compatibility. `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
+In JSON archives, `termination.consensus_level` remains the moderator's early-stop score for compatibility. `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
 
 Full debate archives declare top-level `schema_version: 1`. Archives without `schema_version` are treated as legacy version 0 and remain readable when their required structure is valid; explicit unsupported or malformed versions are rejected with the generic unsupported-format message. The GUI does not rewrite or migrate legacy files in place. Transcript-only `export_messages_only()` output is a JSON list, not a full debate archive, and does not use this schema field.
 
@@ -180,7 +179,6 @@ from agents_debate.orchestrator import DebateOrchestrator
 
 manager = MultiFeishuBotManager.from_env()   # reads FEISHU_APP_ID_1..4 etc.
 orchestrator = DebateOrchestrator(
-    use_provider_agent=True,
     provider_type="claude_code",
     feishu_chat_id="oc_xxx",
     feishu_bot_manager=manager,

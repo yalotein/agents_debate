@@ -100,7 +100,7 @@ def main() -> None:
             started = time.monotonic()
             with patch.dict(os.environ, env):
                 with contextlib.redirect_stdout(logs):
-                    orchestrator = DebateOrchestrator(use_provider_agent=True, post_speech_delay=0)
+                    orchestrator = DebateOrchestrator(post_speech_delay=0)
                     orchestrator.setup(config, prebuilt_agents={"Bot_1": agent})
                     memory_disabled = (
                         orchestrator.memory_client is not None

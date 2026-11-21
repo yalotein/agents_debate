@@ -39,7 +39,6 @@ _CODEX_CHILD_ENV = {
     "LC_CTYPE",
     "XDG_CONFIG_HOME",
     "CODEX_HOME",
-    "OPENAI_API_KEY",
     "HTTP_PROXY",
     "HTTPS_PROXY",
     "NO_PROXY",

@@ -180,7 +180,7 @@ class TestAbortPathExport:
                 {"name": "B", "stance": "neutral", "role": "participant"},
             ],
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         orchestrator.setup(
             config,
             prebuilt_agents={name: StopOnSecondAgent(name) for name in ("A", "B")},
@@ -213,7 +213,7 @@ class TestAbortPathExport:
             topic="provider failure should not look completed",
             agents=[{"name": "Broken", "stance": "neutral", "role": "participant"}],
         )
-        orchestrator = DebateOrchestrator(use_provider_agent=True)
+        orchestrator = DebateOrchestrator()
         orchestrator.setup(config, prebuilt_agents={"Broken": AlwaysFailsAgent()})
         result = orchestrator.run_debate()
 
@@ -298,7 +298,7 @@ class TestSignalReapers:
                 agents=[AgentConfig(name=n, role="participant") for n in ("A", "B")],
                 termination=TerminationConfig(max_rounds=1),
             )
-            orchestrator = DebateOrchestrator(use_provider_agent=True)
+            orchestrator = DebateOrchestrator()
             a_committed = threading.Event()
             put = orchestrator.checkpointer.put
 
@@ -380,7 +380,7 @@ class TestSignalReapers:
                 agents=[AgentConfig(name=n, role="participant") for n in ("A", "B")],
                 termination=TerminationConfig(max_rounds=1),
             )
-            orchestrator = DebateOrchestrator(use_provider_agent=True)
+            orchestrator = DebateOrchestrator()
             orchestrator.setup(
                 config, prebuilt_agents={n: Agent(n) for n in ("A", "B")}
             )

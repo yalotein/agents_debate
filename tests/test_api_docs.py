@@ -8,7 +8,6 @@ import pytest
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    FlowControlConfig,
     MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
@@ -115,12 +114,11 @@ def test_documented_result_and_precondition_error_shapes_match_runtime():
 
 
 def _configured_orchestrator(gateway):
-    orchestrator = DebateOrchestrator(use_provider_agent=True, message_gateway=gateway)
+    orchestrator = DebateOrchestrator(message_gateway=gateway)
     orchestrator.setup(
         DebateConfig(
             topic="API contract branch",
             agents=[AgentConfig(name="Agent", stance="neutral")],
-            enable_research=False,
         ),
         prebuilt_agents={"Agent": SimpleNamespace(provider=None)},
     )
@@ -195,7 +193,6 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
 
 def test_documented_configuration_defaults_match_runtime_models():
     termination = TerminationConfig()
-    flow = FlowControlConfig()
     memory = MemoryConfig()
     assert termination.model_dump() == {
         "max_rounds": 5,
@@ -204,7 +201,6 @@ def test_documented_configuration_defaults_match_runtime_models():
         "idle_rounds": 2,
         "enable_early_termination": True,
     }
-    assert flow.provider == "openrouter"
     assert memory.enabled is None
     assert "`enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out)" in DOC
     assert "`max_rounds=5` (1–20)" in DOC
@@ -212,7 +208,6 @@ def test_documented_configuration_defaults_match_runtime_models():
     assert "`convergence_threshold=0.85`" in DOC
     assert "`idle_rounds=2`" in DOC
     assert "`enable_early_termination=True`" in DOC
-    assert "`provider='openrouter'`" in DOC
 
 
 def test_every_configuration_model_field_and_default_is_documented():
@@ -222,7 +217,6 @@ def test_every_configuration_model_field_and_default_is_documented():
         TerminationConfig,
         MemoryConfig,
         WorkspaceConfig,
-        FlowControlConfig,
     )
     rows = {
         model.__name__: next(
