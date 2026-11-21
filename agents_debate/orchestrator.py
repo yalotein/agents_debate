@@ -10,6 +10,8 @@ import weakref
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union, cast
 
+from pydantic import SecretStr
+
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
 from langchain_core.runnables import RunnableLambda
@@ -337,7 +339,7 @@ class DebateOrchestrator:
             flow = FlowControlConfig(
                 provider=env_provider,
                 model=os.getenv("MODERATOR_LLM_MODEL"),
-                api_key=os.getenv("MODERATOR_LLM_API_KEY"),
+                api_key=SecretStr(key) if (key := os.getenv("MODERATOR_LLM_API_KEY")) else None,
             )
 
         try:

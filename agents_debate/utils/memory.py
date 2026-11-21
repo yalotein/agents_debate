@@ -27,6 +27,8 @@ import os
 import uuid
 from typing import Any, Dict, List, Literal, Optional
 
+from pydantic import SecretStr
+
 from agents_debate.utils.display import print_warning
 
 # agents_memory maps agent stances onto a fixed triad; debate stances are
@@ -643,7 +645,9 @@ class MemoryClient:
 
 def _plain(value: Any) -> Optional[str]:
     """Unwrap a pydantic SecretStr from a DebateConfig dump; plain strings pass."""
-    return value.get_secret_value() if hasattr(value, "get_secret_value") else value
+    if isinstance(value, SecretStr):
+        return value.get_secret_value()
+    return None if value is None else str(value)
 
 
 def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:

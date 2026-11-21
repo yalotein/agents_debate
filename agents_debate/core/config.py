@@ -8,7 +8,7 @@ Configuration system:
 """
 
 from enum import Enum
-from typing import List, Literal, Optional
+from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
@@ -20,7 +20,11 @@ MAX_INTERRUPT_CHARS = 2_000
 # gateway refuses more so the step budget can never run out (RC-02).
 MAX_INTERVENTIONS_PER_DEBATE = 50
 # Secret fields stay on the config object and never enter the debate state.
-SECRET_FIELDS = {"api_key": True, "memory": {"dsn", "api_key"}, "flow_control": {"api_key"}}
+SECRET_FIELDS: dict[str, Any] = {
+    "api_key": True,
+    "memory": {"dsn", "api_key"},
+    "flow_control": {"api_key"},
+}
 
 
 class AIProvider(str, Enum):
