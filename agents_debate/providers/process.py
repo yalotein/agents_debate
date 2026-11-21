@@ -46,9 +46,16 @@ _COMMON_CHILD_ENV = frozenset(
         "SSL_CERT_FILE",
     }
 )
+# Ruling F18: how the agent CLI itself logs in may pass to its child; a model API key never does.
 CHILD_ENV = {
     "claude": _COMMON_CHILD_ENV
-    | {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"},
+    | {
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CONFIG_DIR",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+    },
     "codex": _COMMON_CHILD_ENV | {"CODEX_HOME"},
 }
 
