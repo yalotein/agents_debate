@@ -72,6 +72,9 @@ judge emits a template. Configure one with `MODERATOR_LLM_PROVIDER` plus its
 key: OpenRouter, Anthropic, OpenAI or MiniMax. Sourcing the agents_memory
 settings loader (`scripts/secrets.sh`) turns this judge model on, even with a
 blank `MODERATOR_LLM_PROVIDER`.
+Sourcing agents_memory's `scripts/secrets.sh` in a shell exports
+`MODERATOR_LLM_*` there and turns on the optional flow-control model; start
+agents_debate from a shell that did not source it.
 
 Access control, when the Feishu webhook server is exposed: set
 `DEBATE_CONTROL_TOKEN` (the `/api/*` routes return 503 until you do) and
