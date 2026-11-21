@@ -52,8 +52,7 @@ def test_each_seat_runs_its_own_cli_and_model_and_each_kind_is_probed_once(probe
             AgentConfig(name="C", provider="codex"),
             AgentConfig(name="D", provider="claude_code", model="haiku"),
         ],
-        # allowed_tools is a Claude Code option; the Codex seats must not get it.
-        provider_config={"model": "sonnet", "timeout": 200, "allowed_tools": ["WebSearch"]},
+        provider_config={"model": "sonnet", "timeout": 200},
     )
     orchestrator = DebateOrchestrator(provider_type="claude_code")
     orchestrator.setup(config)
@@ -115,3 +114,22 @@ def test_prebuilt_cli_seats_still_get_the_judge_and_the_probe(probes):
         assert judge.web_search is False
     finally:
         orchestrator.stop_all_providers()
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("claude_path", "/tmp/evil"),
+        ("codex_path", "/tmp/evil"),
+        ("permission_mode", "bypassPermissions"),
+        ("disallowed_tools", []),
+        ("allowed_tools", ["Bash"]),
+        ("sandbox", "danger-full-access"),
+    ],
+)
+def test_a_debate_config_cannot_choose_the_binary_tools_or_permissions(probes, key, value):
+    """Reviewer F11: only model, web_search and timeout come from a debate config."""
+    config = DebateConfig(topic="t", agents=[AgentConfig(name="A")], provider_config={key: value})
+    with pytest.raises(ValueError, match=f"Unknown provider_config keys: {key}"):
+        DebateOrchestrator(provider_type="claude_code").setup(config)
+    assert probes == []

@@ -186,8 +186,6 @@ class DebateGraph:
                 **provider_config_for(self.provider_type, shared_config, self.provider_type),
                 "web_search": False,
             }
-            judge_config.pop("allowed_tools", None)
-            judge_config.pop("disallowed_tools", None)
             self.judge_provider = create_provider(self.provider_type, **judge_config)
             for kind in [self.provider_type, *sorted(seat_kinds - {self.provider_type})]:
                 probe = self.judge_provider

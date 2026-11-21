@@ -252,7 +252,7 @@ def test_setup_gives_the_judge_the_debate_cli_with_web_search_off(monkeypatch):
     config = DebateConfig(
         topic="judge sandbox",
         agents=[AgentConfig(name="A"), AgentConfig(name="B")],
-        provider_config={"web_search": True, "allowed_tools": ["WebSearch"], "model": "haiku"},
+        provider_config={"web_search": True, "model": "haiku"},
     )
     orchestrator = DebateOrchestrator(provider_type="claude_code")
     orchestrator.setup(config)

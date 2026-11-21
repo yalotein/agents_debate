@@ -16,7 +16,7 @@ config = DebateConfig(
         AgentConfig(name="Con", stance="oppose", role="Culture strategist"),
     ],
     termination=TerminationConfig(max_rounds=3),
-    provider_config={"model": "sonnet", "timeout": 300, "allowed_tools": ["WebSearch"]},
+    provider_config={"model": "sonnet", "timeout": 300, "web_search": True},
 )
 
 orchestrator = DebateOrchestrator(provider_type="claude_code")
@@ -66,7 +66,7 @@ does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
 structured summary when found, or `{"error": ...}` when unavailable/not started;
 `get_debate_memory_summary()` returns a string (empty when no memory is available).
 
-`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` (the Feishu bots) count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); a key no CLI takes raises `ValueError`. Claude Code accepts its tool policy options; Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` (the Feishu bots) count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); any key other than `model`, `web_search` and `timeout` raises `ValueError` naming it, so a debate config can never choose a binary path, tools or permissions (those come only from the operator's process). Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
 
@@ -86,7 +86,7 @@ Every configuration model rejects unknown fields with a validation error.
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (selected CLI provider options), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
 | `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
 | `TerminationConfig` | `max_rounds=5` (1–20) |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |

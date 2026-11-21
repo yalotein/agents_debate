@@ -57,8 +57,13 @@ def provider_kind(provider: object) -> Optional[str]:
     return next((kind for kind, cls in PROVIDERS.items() if isinstance(provider, cls)), None)
 
 
+#: What a per-debate or per-seat config may set (reviewer F11). Binary paths,
+#: tools and permissions come only from the operator's process, never from a debate.
+DEBATE_CONFIG_KEYS = frozenset({"model", "web_search", "timeout"})
+
+
 def _accepted_keys(provider_class: type[AgentProvider]) -> set[str]:
-    return set(inspect.signature(provider_class.__init__).parameters) - {"self"}
+    return set(inspect.signature(provider_class.__init__).parameters) & DEBATE_CONFIG_KEYS
 
 
 def provider_config_for(
@@ -67,18 +72,20 @@ def provider_config_for(
     """The debate's shared provider_config cut to what one seat's CLI takes.
 
     Seats of different kinds share one provider_config, so a key one CLI
-    takes and the other does not is dropped for the other. A key no CLI
-    takes is an error. The shared ``model`` names a model of the debate's
+    takes and the other does not is dropped for the other. A key outside
+    DEBATE_CONFIG_KEYS is an error. The shared ``model`` names a model of the debate's
     own CLI (``debate_kind``), so seats of another kind do not get it.
     ``model`` (the seat's own) overrides the shared one.
     """
     accepted = _accepted_keys(_provider_class(provider_type))
     if provider_type != debate_kind:
         accepted.discard("model")
-    known = set().union(*(_accepted_keys(cls) for cls in PROVIDERS.values()))
-    unknown = set(provider_config) - known
+    unknown = set(provider_config) - DEBATE_CONFIG_KEYS
     if unknown:
-        raise ValueError(f"Unknown provider_config keys: {', '.join(sorted(unknown))}")
+        raise ValueError(
+            f"Unknown provider_config keys: {', '.join(sorted(unknown))} "
+            f"(a debate may set only {', '.join(sorted(DEBATE_CONFIG_KEYS))})"
+        )
     config = {key: value for key, value in provider_config.items() if key in accepted}
     if model:
         config["model"] = model

@@ -183,7 +183,7 @@ class DebateConfig(BaseModel):
     # Agent CLI configuration
     provider_config: Optional[dict] = Field(
         default=None,
-        description="Provider Agent configuration (e.g. {'model': 'sonnet', 'timeout': 300, 'allowed_tools': [...]})",
+        description="Debate CLI settings: only model, web_search and timeout (e.g. {'model': 'sonnet', 'timeout': 300})",
     )
 
     # Shared memory configuration
