@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("fastapi", reason="webhook mention routing needs fastapi")
 from fastapi.testclient import TestClient
 
-from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.message_gateway import MessageGateway, begin_debate
 from agents_debate.providers.feishu_longpoll_client import FeishuLongPollClient
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.providers import feishu_longpoll_client
@@ -29,7 +29,7 @@ def test_webhook_resolves_known_names_and_never_routes_unknown_names(
     monkeypatch, names, expected_targets, expected_interrupt_target
 ):
     gateway = MessageGateway()
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)
     manager = MultiFeishuBotManager(
         [{"app_id": "cli_test", "app_secret": "synthetic", "verification_token": "token"}]
     )
@@ -77,7 +77,7 @@ def test_raw_feishu_mention_payload_parses_and_routes_spaces_and_chinese(
     monkeypatch, display_name, target
 ):
     gateway = MessageGateway()
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)
     manager = MultiFeishuBotManager(
         [{"app_id": "cli_raw", "app_secret": "synthetic", "verification_token": "token"}]
     )
@@ -155,7 +155,7 @@ def test_longpoll_rich_text_post_preserves_content_and_custom_target(monkeypatch
 
 def test_webhook_rich_text_post_preserves_content_and_custom_target(monkeypatch):
     gateway = MessageGateway()
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)
     manager = MultiFeishuBotManager(
         [{"app_id": "cli_post", "app_secret": "synthetic", "verification_token": "token"}]
     )

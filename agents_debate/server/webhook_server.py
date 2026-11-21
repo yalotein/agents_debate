@@ -401,6 +401,9 @@ def create_app(
                     if sender_type == "app":
                         return {"code": 0, "msg": "success"}
 
+                    # Same 409 as the control routes; never a throwaway gateway.
+                    gateway = live_gateway()
+
                     if content.startswith("/"):
                         # Handle command
                         from agents_debate.commands import handle_command
@@ -412,9 +415,6 @@ def create_app(
                         if chat_id:
                             bot.send_message(chat_id=chat_id, content="Command received")
                     else:
-                        # Check for @ mentions
-                        gateway = get_message_gateway()
-
                         # Get current speaker if debate is running
                         current_speaker = getattr(gateway, "current_speaker", None)
 
@@ -470,6 +470,8 @@ def create_app(
                             # Regular message without @ - standard interrupt
                             gateway.request_interrupt(content)
 
+            except HTTPException:
+                raise
             except Exception:
                 # Exception text and traceback can include webhook payloads.
                 print("Error processing Feishu webhook message")

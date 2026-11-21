@@ -208,9 +208,6 @@ class TestEncryptedFeishuWebhook:
         assert response.json() == {"challenge": "challenge-test"}
 
     def test_encrypted_v2_user_message_reaches_gateway(self, monkeypatch):
-        from agents_debate.core.message_gateway import MessageGateway
-        from agents_debate.server import webhook_server
-
         received = []
         gateway = MessageGateway()
         monkeypatch.setattr(
@@ -218,7 +215,7 @@ class TestEncryptedFeishuWebhook:
             "request_interrupt",
             lambda message, *args, **kwargs: received.append(message),
         )
-        monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+        begin_debate(gateway)
         payload = {
             "schema": "2.0",
             "header": {"event_type": "im.message.receive_v1", "token": BOT_TOKEN},
@@ -447,13 +444,8 @@ class TestEventDelivery:
     """Review L-14: auth-green must also mean delivery-green."""
 
     def test_realistic_message_event_lands_in_the_gateway(self):
-        from agents_debate.core.message_gateway import (
-            get_message_gateway,
-            reset_message_gateway,
-        )
-
-        reset_message_gateway()
-        gateway = get_message_gateway()
+        gateway = MessageGateway()
+        begin_debate(gateway)
         event = {
             "type": "im.message.receive_v1",
             "token": BOT_TOKEN,
@@ -472,3 +464,24 @@ class TestEventDelivery:
         interrupt = gateway.check_interrupt()
         assert interrupt is not None
         assert "cost question" in interrupt.get("message", "")
+
+    def test_message_with_no_live_debate_is_409_and_reaches_no_gateway(self):
+        from agents_debate.core.message_gateway import get_message_gateway
+
+        event = {
+            "type": "im.message.receive_v1",
+            "token": BOT_TOKEN,
+            "event": {
+                "sender": {"sender_id": {"open_id": "ou_user"}, "sender_type": "user"},
+                "chat": {"chat_id": "oc_test"},
+                "message": {
+                    "create_time": str(int(time.time() * 1000)),
+                    "message_type": "text",
+                    "content": json.dumps({"text": "anyone there?"}),
+                },
+            },
+        }
+        response = make_client().post("/webhook/feishu/bot_0", json=event)
+        assert response.status_code == 409
+        assert response.json() == {"detail": "no_active_debate"}
+        assert get_message_gateway().check_interrupt() is None

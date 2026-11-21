@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from agents_debate import commands
 from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
 from agents_debate.agents.provider_agent import ProviderAgent
-from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.message_gateway import MessageGateway, begin_debate
 from agents_debate.core.state import create_initial_state
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
@@ -42,7 +42,7 @@ def _event(message_id, text, mentions=None):
 @pytest.fixture
 def feishu_client(monkeypatch):
     gateway = MessageGateway()
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)
     monkeypatch.setattr(commands, "get_message_gateway", lambda: gateway)
     manager = MultiFeishuBotManager(
         [

@@ -62,7 +62,7 @@ def make_client(monkeypatch, *, control_token: str | None = None):
             delivered.append(message)
 
     monkeypatch.setattr(gateway, "request_interrupt", request_interrupt)
-    monkeypatch.setattr(webhook_server, "get_message_gateway", lambda: gateway)
+    begin_debate(gateway)
     app = webhook_server.create_app(
         bot_manager=manager,
         strict_bot_tokens=False,
@@ -163,8 +163,7 @@ def test_message_older_than_300_seconds_is_dropped(monkeypatch):
 def test_concurrent_control_requests_finish_and_stop_remains_effective(monkeypatch):
     token = "control-replay-test-token"
     client, _ = make_client(monkeypatch, control_token=token)
-    gateway = webhook_server.get_message_gateway()
-    begin_debate(gateway)  # control routes act only on a live debate
+    (gateway,) = webhook_server.live_gateways()  # make_client registered the live debate
     paths = ["/api/control/pause", "/api/control/resume", "/api/control/stop"] * 8
 
     def post(path):

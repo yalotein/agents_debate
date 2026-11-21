@@ -135,7 +135,7 @@ automatic Swagger, ReDoc, and OpenAPI endpoints are disabled.
 |---|---|
 | `GET /` | Public service identity/status and timestamp; no debate or credential state |
 | `GET /health` | Public process health only; it does not prove provider, database, or debate readiness |
-| `POST /webhook/feishu/{bot_id}` | Feishu event receiver; verification is bound to the bot ID and fails closed when a token is required but missing/invalid |
+| `POST /webhook/feishu/{bot_id}` | Feishu event receiver; verification is bound to the bot ID and fails closed when a token is required but missing/invalid; a user message or `/` command from the configured group with no debate running (or two) gets the same 409 as the control routes and reaches no gateway |
 
 ## Control webhook (co-hosted scope)
 
