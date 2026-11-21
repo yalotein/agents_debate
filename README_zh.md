@@ -68,7 +68,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果 + 飞书五页
 - 配置辩手 CLI、共享讨论背景和每位辩手可编辑的 system prompt 固定规则；可在高级设置中开关联网搜索
 - 💬 **飞书群**：2–4 个机器人一场辩论，webhook / 长轮询双模式，[图文接入教程](docs/feishu_setup_guide.md)
-- ⌨️ **CLI 与 Python API**：安装软件包后可用 `agents-debate --quick "辩题"`；也可运行[带确认的示例脚本](examples/quick_start.py)或调用 Python API
+- ⌨️ **CLI 与 Python API**：安装软件包后可用 `agents-debate legacy --quick "辩题"`（以及面向辩论 API 的 `agents-debate debates ...`）；也可运行[带确认的示例脚本](examples/quick_start.py)或调用 Python API
 
 ### 4. 记忆与导出
 - [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`；故障不会中断辩论，但可能造成记录缺失。服务正常时 v0.1 支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2。多用户网页部署必须配置已认证代理提供的可信身份请求头和稳定的服务端 HMAC 密钥；GUI 用该身份隔离 memory、运行中的辩论和归档目录，缺失身份时 fail closed，并关闭仅按 tenant 检索的语义索引。公网开放前必须配置并验证 HTTPS 登录代理。CLI/飞书仍使用各自配置的 `tenant`/`user` 范围。
@@ -113,7 +113,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-安装后的命令支持交互模式（`agents-debate`）、快速模式（`agents-debate --quick "是否应实行四天工作制？" --rounds 1 --provider claude_code`）和使用预设辩题的实时演示（`agents-debate --demo`）。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI（未设置 `AD_ENABLE_CODEX=1` 时会拒绝 Codex）；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human[:claude_code|codex]` 值（可选的最后一段为该席位选择 CLI；`--provider` 是席位的默认值，也是裁判使用的 CLI），也支持重复传入 `--human name:stance`。只给辩题（`agents-debate "辩题"`）同样运行快速模式。选项不接受缩写：未知或拼错的选项、或交互向导中输入被关闭，都会以退出码 2 结束且不启动辩论。交互向导和演示会在提问之前先检查 CLI；有人类辩手时，交互向导不启动 `/pause` `/resume` `/stop` 控制提示，终端只有一个读取者。Codex 的工作区仍处于只读沙箱中。
+在辩论运行器发布之前，安装后的命令把旧模式保留在 `agents-debate legacy` 下：交互模式（`agents-debate legacy`）、快速模式（`agents-debate legacy --quick "是否应实行四天工作制？" --rounds 1 --provider claude_code`）和使用预设辩题的实时演示（`agents-debate legacy --demo`）。命令树的其余部分（`agents-debate debates create|list|show|update|delete`、`doctor`、`serve`、`mcp serve`）调用辩论 API，见 [docs/api.md](docs/api.md)。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI（未设置 `AD_ENABLE_CODEX=1` 时会拒绝 Codex）；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human[:claude_code|codex]` 值（可选的最后一段为该席位选择 CLI；`--provider` 是席位的默认值，也是裁判使用的 CLI），也支持重复传入 `--human name:stance`。只给辩题（`agents-debate legacy "辩题"`）同样运行快速模式。选项不接受缩写：未知或拼错的选项、或交互向导中输入被关闭，都会以退出码 2 结束且不启动辩论。交互向导和演示会在提问之前先检查 CLI；有人类辩手时，交互向导不启动 `/pause` `/resume` `/stop` 控制提示，终端只有一个读取者。Codex 的工作区仍处于只读沙箱中。
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code

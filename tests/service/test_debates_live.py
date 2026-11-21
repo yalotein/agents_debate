@@ -1,0 +1,241 @@
+"""The Wave 4 debate capabilities on real services (gate tier 2; plan Wave 4 check).
+
+A creates a debate in team T; member B reads it; non-member C gets WORKSPACE_NOT_AVAILABLE;
+only the host changes or deletes it, and only a draft changes; a repeated create returns the
+same debate; and the CLI, HTTP and MCP faces return the same rows for one list.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+import anyio
+import pytest
+from fastapi.testclient import TestClient
+
+from agents_debate.faces.http import create_app
+from agents_debate.faces.mcp import UNTRUSTED
+from agents_debate.migrate import discover
+from tests.service.support import join, new_team, person, serving
+from tests.store.support import connect
+from tests.tier2 import requires_tier2
+
+pytestmark = requires_tier2
+SEATS = [
+    {"name": "Ana", "stance": "support", "kind": "claude_code"},
+    {"name": "Ben", "stance": "oppose", "kind": "claude_code", "model": "sonnet"},
+]
+
+
+@pytest.fixture(scope="module")
+def api():
+    with TestClient(create_app()) as client:
+        yield client
+
+
+def auth(who) -> dict:
+    return {"Authorization": f"Bearer {who.token}"}
+
+
+def code_of(response) -> str:
+    return response.json()["error"]["code"]
+
+
+def create(api, who, ws="me", **fields):
+    body = {"topic": "Should we adopt X?", "seats": SEATS, **fields}
+    return api.post(f"/ad/v1/w/{ws}/debates", json=body, headers=auth(who))
+
+
+def set_status(debate_id: str, status: str) -> None:
+    with connect("owner") as conn:
+        conn.execute(
+            "UPDATE agents_debate.debates SET status = %s WHERE id = %s", (status, debate_id)
+        )
+
+
+def test_a_team_debate_is_shared_with_members_and_hidden_from_others(api):
+    a, b, c = person(), person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    made = create(api, a, team)
+    assert made.status_code == 201, made.text
+    debate = made.json()
+    assert made.headers["Location"] == f"/ad/v1/w/{team}/debates/{debate['id']}"
+    assert (debate["workspace_id"], debate["status"], debate["language"]) == (team, "draft", "en")
+    assert [s["name"] for s in debate["seats"]] == ["Ana", "Ben"] and debate["last_seq"] == 1
+
+    path = f"/ad/v1/w/{team}/debates/{debate['id']}"
+    assert api.get(path, headers=auth(b)).json() == debate
+    assert [
+        d["id"] for d in api.get(f"/ad/v1/w/{team}/debates", headers=auth(b)).json()["items"]
+    ] == [
+        debate["id"]
+    ]  # noqa: E501
+    for response in (
+        api.get(path, headers=auth(c)),
+        api.get(f"/ad/v1/w/{team}/debates", headers=auth(c)),
+    ):  # noqa: E501
+        assert (response.status_code, code_of(response)) == (404, "WORKSPACE_NOT_AVAILABLE")
+
+    refused = api.patch(path, json={"title": "B's"}, headers=auth(b))
+    assert (refused.status_code, code_of(refused)) == (403, "HOST_REQUIRED")
+    assert code_of(api.delete(path, headers=auth(b))) == "HOST_REQUIRED"
+    changed = api.patch(path, json={"title": "Adopt X", "language": "zh"}, headers=auth(a)).json()
+    assert (changed["title"], changed["language"], changed["last_seq"]) == ("Adopt X", "zh", 2)
+    with connect("owner") as conn:
+        events = conn.execute(
+            "SELECT seq, type, actor_id, payload FROM agents_debate.events WHERE debate_id = %s"
+            " ORDER BY seq",
+            (debate["id"],),
+        ).fetchall()
+    assert events == [
+        (1, "debate.created", a.user_id, {"status": "draft"}),
+        (2, "debate.updated", a.user_id, {"fields": ["language", "title"]}),
+    ]
+
+
+def test_create_is_idempotent_and_refuses_what_cannot_run(api):
+    a = person()
+    first = api.post("/ad/v1/w/me/debates", json={"topic": "T", "seats": SEATS},
+                     headers={**auth(a), "Idempotency-Key": "k-1"})  # fmt: skip
+    again = create(api, a, idempotency_key="k-1", title="other")
+    assert first.status_code == again.status_code == 201
+    assert again.json()["id"] == first.json()["id"] and again.json()["title"] == ""
+    assert create(api, a).json()["id"] != first.json()["id"]
+
+    codex = create(api, a, seats=[*SEATS[:1], {**SEATS[1], "kind": "codex"}])
+    assert (codex.status_code, code_of(codex)) == (503, "NO_RUNNER_FOR_KIND")
+    assert code_of(create(api, a, start=True)) == "NO_RUNNER_FOR_KIND"
+    lonely = create(api, a, seats=SEATS[:1])
+    assert code_of(lonely) == "VALIDATION_ERROR"
+    assert lonely.json()["error"]["details"]["fields"][0]["field"] == "seats"
+    assert create(api, a, topic="我们是否应该迁移到 Rust？").json()["language"] == "zh"
+
+
+def test_only_a_draft_changes_and_delete_leaves_one_audit_row(api):
+    a = person()
+    debate = create(api, a).json()
+    path = f"/ad/v1/w/me/debates/{debate['id']}"
+    set_status(debate["id"], "running")
+    for response in (api.patch(path, json={"title": "x"}, headers=auth(a)),
+                     api.delete(path, headers=auth(a))):  # fmt: skip
+        assert (response.status_code, code_of(response)) == (409, "DEBATE_STATE_CONFLICT")
+        assert response.json()["error"]["details"] == {"status": "running"}
+    set_status(debate["id"], "completed")
+    deleted = api.delete(path, headers=auth(a))
+    assert deleted.status_code == 204 and deleted.content == b""
+    assert code_of(api.get(path, headers=auth(a))) == "NOT_FOUND"
+    with connect("owner") as conn:
+        rows = conn.execute(
+            "SELECT tenant, actor_user_id, action, request_id FROM agents_debate.audit_log"
+            " WHERE target = %s",
+            (debate["id"],),
+        ).fetchall()
+    assert len(rows) == 1 and rows[0][:3] == (a.user_id, a.user_id, "debate.deleted")
+    assert rows[0][3].startswith("req_")
+
+
+def test_list_pages_with_a_cursor_and_filters(api):
+    a = person()
+    ids = [create(api, a, title=f"d{i}").json()["id"] for i in range(3)]
+    set_status(ids[0], "completed")
+    first = api.get("/ad/v1/w/me/debates?limit=2", headers=auth(a)).json()
+    assert [d["id"] for d in first["items"]] == ids[:0:-1] and first["next_cursor"]
+    rest = api.get(f"/ad/v1/w/me/debates?limit=2&cursor={first['next_cursor']}", headers=auth(a))
+    assert [d["id"] for d in rest.json()["items"]] == ids[:1] and rest.json()["next_cursor"] is None
+    drafts = api.get("/ad/v1/w/me/debates?status=draft&mine=true", headers=auth(a)).json()
+    assert {d["id"] for d in drafts["items"]} == set(ids[1:])
+    assert code_of(api.get("/ad/v1/w/me/debates?cursor=bad", headers=auth(a))) == "VALIDATION_ERROR"
+
+
+def test_doctor_and_ready_report_the_store_and_fail_closed_without_rls(api):
+    who = person()
+    report = api.get("/ad/v1/doctor", headers=auth(who)).json()
+    assert report["ok"] is True
+    assert [c["name"] for c in report["checks"]] == ["identity", "database", "schema", "rls"]
+    assert api.get("/ready").json() == {"status": "ready"}
+    with connect("owner") as conn:
+        conn.execute("ALTER TABLE agents_debate.debates DISABLE ROW LEVEL SECURITY")
+    try:
+        ready = api.get("/ready")
+        assert (ready.status_code, ready.json()["reason"]) == (503, "rls_unbound")
+        checks = api.get("/ad/v1/doctor", headers=auth(who)).json()["checks"]
+        assert checks[-1] == {"name": "rls", "ok": False, "cause": "rls_unbound"}
+    finally:
+        with connect("owner") as conn:
+            conn.execute("ALTER TABLE agents_debate.debates ENABLE ROW LEVEL SECURITY")
+    assert api.get("/ready").status_code == 200
+    with connect("owner") as conn:
+        conn.execute("COMMENT ON SCHEMA agents_debate IS '0000_older.sql'")
+    try:
+        assert api.get("/ready").json() == {"status": "not_ready", "reason": "schema_behind"}
+    finally:
+        with connect("owner") as conn:
+            conn.execute(f"COMMENT ON SCHEMA agents_debate IS '{max(discover())}'")
+
+
+async def listed(session, workspace: str) -> tuple[list, dict]:
+    await session.initialize()
+    tools = (await session.list_tools()).tools
+    bad = await session.call_tool("debate_list", {"workspace_id": workspace, "limit": 201})
+    error = bad.structuredContent["error"]
+    assert bad.isError and error["code"] == "VALIDATION_ERROR"
+    assert error["details"]["fields"] == [{"field": "limit", "reason": "too_large"}]
+    result = await session.call_tool("debate_list", {"workspace_id": workspace})
+    assert not result.isError, result.content
+    return tools, result.structuredContent
+
+
+async def mcp_list(url: str, token: str, workspace: str) -> tuple[list, dict]:
+    """Over the API's streamable HTTP endpoint."""
+    import httpx
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    http = httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}, trust_env=False)
+    async with http, streamable_http_client(f"{url}/ad/v1/mcp/", http_client=http) as streams:
+        async with ClientSession(streams[0], streams[1]) as session:
+            return await listed(session, workspace)
+
+
+async def stdio_list(env: dict, workspace: str) -> tuple[list, dict]:
+    """Over ``agents-debate mcp serve``, a thin client of the HTTP API."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    server = StdioServerParameters(
+        command=sys.executable, args=["-m", "agents_debate", "mcp", "serve"], env=env
+    )
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            return await listed(session, workspace)
+
+
+def test_cli_http_and_mcp_return_the_same_rows(api):
+    a = person()
+    team = new_team(a)
+    for title in ("one", "two"):
+        create(api, a, team, title=title)
+    by_http = api.get(f"/ad/v1/w/{team}/debates", headers=auth(a)).json()
+    with serving() as url:
+        env = {**os.environ, "AGENTS_DEBATE_URL": url, "AGENTS_MEMORY_API_KEY": a.token}
+        done = subprocess.run(
+            [sys.executable, "-m", "agents_debate", "--json", "--workspace", team, "debates", "list"],
+            capture_output=True, text=True, timeout=60, env=env,
+        )  # fmt: skip
+        tools, by_mcp = anyio.run(mcp_list, url, a.token, team)
+        stdio_tools, by_stdio = anyio.run(stdio_list, env, team)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == by_http == by_mcp == by_stdio
+    assert [tool.name for tool in stdio_tools] == [tool.name for tool in tools]
+    names = {tool.name: tool for tool in tools}
+    assert set(names) == {
+        "debate_create",
+        "debate_list",
+        "debate_get",
+        "debate_update",
+        "debate_doctor",
+    }
+    assert names["debate_list"].description.endswith(UNTRUSTED)
+    assert "workspace_id" in names["debate_get"].inputSchema["properties"]

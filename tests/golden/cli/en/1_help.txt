@@ -1,0 +1,29 @@
+exit 0
+--- stdout
+usage: agents-debate [-h] [--json] [--lang {en,zh}] [--url URL] [--workspace ID] [--api-key-stdin]
+                     [--version]
+                     COMMAND ...
+
+agents-debate: debates between agent CLIs and people, shared in a workspace.
+
+positional arguments:
+  COMMAND
+    debates        Create, list, show, change and delete debates
+    doctor         Check the sign-in service, the debate store and its row security.
+    serve          Run the API and the MCP endpoint; it never starts a debater
+    provision      Create the database roles and schema (operator, once)
+    migrate        Apply the database migrations (operator)
+    legacy         The old wizard, quick and demo modes (until Wave 5)
+    mcp            The MCP server
+
+options:
+  -h, --help       show this help message and exit
+  --json           Print the response body as JSON on stdout and nothing else
+  --lang {en,zh}   Language of this terminal: en or zh (default: AGENTS_DEBATE_LANG, then LANG,
+                   then en)
+  --url URL        Address of the debate API (default: AGENTS_DEBATE_URL, then
+                   http://127.0.0.1:8010)
+  --workspace ID   Workspace id (default: AGENTS_MEMORY_WORKSPACE_ID, then your own workspace)
+  --api-key-stdin  Read the access key from stdin (default: AGENTS_MEMORY_API_KEY)
+  --version        show program's version number and exit
+--- stderr

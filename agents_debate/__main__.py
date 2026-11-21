@@ -1,11 +1,6 @@
-"""agents_debate package entry
+"""agents_debate package entry: ``python -m agents_debate`` is the ``agents-debate`` command."""
 
-Run with:
-    python -m agents_debate
-    python -m agents_debate.cli
-"""
-
-from agents_debate.cli import main
+from agents_debate.faces.cli import main
 
 if __name__ == "__main__":
     main()

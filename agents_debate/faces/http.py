@@ -1,0 +1,279 @@
+"""The HTTP face: one route per capability in ``CAPS`` under ``/ad/v1`` (design 20 section 4).
+
+Routes are generated, never written by hand. Path values come from the path; the other request
+fields come from the JSON body (POST, PATCH, PUT) or the query (GET, DELETE). The whole request
+is then checked by the capability's own model, so every face refuses the same input. Transport
+routes, which are not capabilities: ``/health``, ``/ready``, ``/ad/v1/meta``, ``/openapi.json``,
+``/ad/v1/mcp``.
+
+Every route: a 1 MiB body cap before parsing, the reader language (``X-AD-Lang``, then
+``Accept-Language``, then ``en``), and AM's error envelope with ``message_zh`` always set.
+"""
+
+from __future__ import annotations
+
+import inspect
+import logging
+import re
+import uuid
+from contextlib import asynccontextmanager
+from typing import Annotated, Any
+
+from fastapi import Body, FastAPI, Path, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ValidationError, create_model
+from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from .. import __version__
+from ..errors import ApiError
+from ..i18n import accept_language, pick_lang, tr
+from ..identity import Platform
+from ..service.context import run
+from ..service.doctor import store_checks
+from ..service.registry import CAPS, Cap
+from ..web_session import credential
+
+logger = logging.getLogger(__name__)
+
+MAX_BODY_BYTES = 1_048_576  # ruling B14
+MIN_CLI = __version__
+#: Stored event types this version writes (design 10 section 4).
+EVENT_TYPES = ("debate.created", "debate.updated")
+#: Paths under /ad/v1 that are transport, not capabilities (design 20 section 4.1).
+TRANSPORT = ("/ad/v1/meta", "/ad/v1/mcp")
+#: pydantic error type -> details.fields reason (design 40 section 4).
+REASONS = {
+    "missing": "required",
+    "extra_forbidden": "not_allowed",
+    "literal_error": "not_allowed",
+    "string_too_long": "too_long",
+    "string_too_short": "too_short",
+    "too_long": "too_many",
+    "too_short": "too_few",
+    "greater_than_equal": "too_small",
+    "less_than_equal": "too_large",
+}
+
+
+class BodyLimit:
+    """Refuse a body over 1 MiB before any route parses it, declared or streamed."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        length = dict(scope.get("headers", [])).get(b"content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+            await _too_large(scope, receive, send)
+            return
+        seen = 0
+
+        async def limited() -> Message:
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > MAX_BODY_BYTES:  # FastAPI passes an HTTPException on as it is
+                raise HTTPException(413)
+            return message
+
+        await self.app(scope, limited, send)
+
+
+async def _too_large(scope: Scope, receive: Receive, send: Send) -> None:
+    request = Request(scope, receive)
+    error = ApiError("PAYLOAD_TOO_LARGE", {"limit_bytes": MAX_BODY_BYTES})
+    await _error_response(request, error)(scope, receive, send)
+
+
+def reader_lang(request: Request) -> str:
+    """``X-AD-Lang`` first, then ``Accept-Language``, then ``en`` (design 40 section 2.1)."""
+    return pick_lang(
+        request.headers.get("x-ad-lang"), accept_language(request.headers.get("accept-language"))
+    )
+
+
+def request_id(request: Request) -> str:
+    if not hasattr(request.state, "request_id"):
+        request.state.request_id = f"req_{uuid.uuid4().hex[:16]}"
+    return str(request.state.request_id)
+
+
+def fields_of(errors: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """``details.fields`` of a validation error: field paths and short reason codes."""
+    found = []
+    for error in errors:
+        loc = [str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path")]
+        field = "body" if error["type"] == "json_invalid" else ".".join(loc) or "body"
+        found.append({"field": field, "reason": REASONS.get(error["type"], "invalid")})
+    return found
+
+
+def _error_response(request: Request, error: ApiError) -> JSONResponse:
+    body = error.envelope(reader_lang(request), request_id(request))
+    headers = {"X-Request-ID": request_id(request)}
+    if error.code == "RATE_LIMITED" and "retry_after" in error.details:
+        headers["Retry-After"] = str(error.details["retry_after"])
+    return JSONResponse(body, status_code=error.status, headers=headers)
+
+
+def _validation(request: Request, errors: list[dict[str, Any]]) -> JSONResponse:
+    return _error_response(request, ApiError("VALIDATION_ERROR", {"fields": fields_of(errors)}))
+
+
+def _part(cap: Cap, method: str, names: list[str]) -> type[BaseModel] | None:
+    """The request fields outside the path, as their own model (keeps each field's limits)."""
+    rest = {
+        name: (info.annotation, info)
+        for name, info in cap.req.model_fields.items()
+        if name not in names
+    }
+    if not rest:
+        return None
+    model = cap.req.__name__ + ("Body" if method in ("POST", "PATCH", "PUT") else "Query")
+    config = cap.req.model_config
+    made: type[BaseModel] = create_model(model, __config__=config, **rest)  # type: ignore[call-overload]
+    return made
+
+
+def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
+    method, path = cap.http  # type: ignore[misc]
+    names = re.findall(r"{(\w+)}", path)
+    part = _part(cap, method, names)
+    keyword = inspect.Parameter.KEYWORD_ONLY
+    params = [inspect.Parameter("request", keyword, annotation=Request)]
+    for name in names:
+        kind = str if name == "ws" else cap.req.model_fields[name].annotation
+        typed = Annotated[kind, Path()]  # type: ignore[valid-type]
+        params.append(inspect.Parameter(name, keyword, annotation=typed))
+    if part is not None:
+        where = Body() if method in ("POST", "PATCH", "PUT") else Query()
+        body = Annotated[part, where]  # type: ignore[valid-type]
+        params.append(inspect.Parameter("payload", keyword, annotation=body))
+
+    def endpoint(request: Request, payload: BaseModel | None = None, **path_values: Any) -> Any:
+        data = payload.model_dump(exclude_unset=True) if payload is not None else {}
+        key = request.headers.get("idempotency-key")
+        if key and "idempotency_key" in cap.req.model_fields:
+            data.setdefault("idempotency_key", key)
+        workspace = path_values.pop("ws", None)
+        try:
+            req = cap.req.model_validate({**data, **path_values})
+        except ValidationError as exc:
+            return _validation(request, exc.errors())  # type: ignore[arg-type]
+        result = run(
+            cap,
+            req,
+            platform=platform,
+            bearer=credential(request),
+            workspace=workspace,
+            lang=reader_lang(request),
+            request_id=request_id(request),
+        )
+        if result is None:
+            return Response(status_code=cap.success)
+        headers = {}
+        if cap.success == 201 and hasattr(result, "id"):
+            headers["Location"] = f"{request.url.path}/{result.id}"
+        content = result.model_dump(mode="json")
+        return JSONResponse(content, status_code=cap.success, headers=headers)
+
+    endpoint.__signature__ = inspect.Signature(params)  # type: ignore[attr-defined]
+    app.add_api_route(
+        path,
+        endpoint,
+        methods=[method],
+        operation_id=cap.id.replace(".", "_"),
+        summary=tr(f"cap.{cap.id}.summary", "en"),
+        status_code=cap.success,
+        response_model=cap.res,
+        responses={"default": {"description": "The error envelope"}},
+    )
+
+
+def create_app(platform: Platform | None = None) -> FastAPI:
+    """The API process: the routes of ``CAPS``, the transport routes, the MCP endpoint."""
+    from .mcp import http_transport
+
+    platform = platform or Platform()
+    mcp_app, mcp_running = http_transport(platform)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        async with mcp_running():
+            yield
+
+    app = FastAPI(
+        title="agents-debate",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.add_middleware(BodyLimit)
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return _error_response(request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        return _validation(request, list(exc.errors()))
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        if exc.status_code == 413:
+            error = ApiError("PAYLOAD_TOO_LARGE", {"limit_bytes": MAX_BODY_BYTES})
+        elif exc.status_code == 400:  # a body that is not JSON
+            error = ApiError(
+                "VALIDATION_ERROR", {"fields": [{"field": "body", "reason": "invalid"}]}
+            )
+        else:  # no route at this method and path
+            error = ApiError("NOT_FOUND", {"object": "route"})
+        return _error_response(request, error)
+
+    @app.exception_handler(Exception)
+    async def internal(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled error in %s %s", request.method, request.url.path)
+        return _error_response(request, ApiError("INTERNAL_ERROR"))
+
+    for cap in CAPS:
+        if cap.http:
+            _route(app, cap, platform)
+
+    @app.get("/health", include_in_schema=False)
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/ready", include_in_schema=False)
+    def ready() -> JSONResponse:
+        """Database reachable, schema current, RLS binding ad_app; never asks agents_memory."""
+        failed = [check.cause for check in store_checks() if not check.ok]
+        if failed:
+            return JSONResponse({"status": "not_ready", "reason": failed[0]}, status_code=503)
+        return JSONResponse({"status": "ready"})
+
+    @app.get("/ad/v1/meta", include_in_schema=False)
+    def meta() -> dict:
+        events = list(EVENT_TYPES)
+        return {
+            "service": "agents-debate",
+            "version": __version__,
+            "min_cli": MIN_CLI,
+            "event_types": events,
+        }
+
+    app.mount("/ad/v1/mcp", mcp_app)
+    return app
+
+
+def serve(host: str, port: int) -> int:
+    """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process."""
+    import uvicorn
+
+    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    return 0

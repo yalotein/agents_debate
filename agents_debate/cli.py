@@ -16,7 +16,7 @@ from agents_debate.core.config import (
     DebateConfig,
     TerminationConfig,
 )
-from agents_debate.i18n import Lang, lang_code, pick_lang, tr
+from agents_debate.i18n import Lang, reader_lang, tr
 from agents_debate.engine import DebateOrchestrator, quick_debate
 from agents_debate.providers import create_provider
 from agents_debate.utils.diagnostics import log_failure
@@ -38,18 +38,6 @@ _lang = "en"
 def t(key: str, **params: object) -> str:
     """Catalogue text in the reader language."""
     return tr(key, _lang, **params)
-
-
-def reader_lang(argv: list[str]) -> str:
-    """``--lang`` from argv, then ``AGENTS_DEBATE_LANG``, then ``LANG``, else ``en``."""
-    explicit = None
-    for index, arg in enumerate(argv):
-        if arg == "--lang" and index + 1 < len(argv):
-            explicit = argv[index + 1]
-        elif arg.startswith("--lang="):
-            explicit = arg.split("=", 1)[1]
-    env = [os.getenv("AGENTS_DEBATE_LANG"), os.getenv("LANG")]
-    return pick_lang(explicit, next((value for value in env if lang_code(value)), None))
 
 
 def configure_logging() -> None:
@@ -238,7 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=t("cli.banner.title"), allow_abbrev=False, epilog=t("cli.parser.epilog")
     )
-    parser.add_argument("topic", nargs="?", help=t("cli.flag.topic"))
+    parser.add_argument("topic", nargs="?", help=t("cli.legacy.flag.topic"))
     parser.add_argument("--demo", "-d", action="store_true", help=t("cli.flag.demo"))
     parser.add_argument("--quick", "-q", action="store_true", help=t("cli.flag.quick"))
     parser.add_argument(
@@ -249,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-web-search", action="store_true", help=t("cli.flag.no_web_search"))
     parser.add_argument("--description", help=t("cli.flag.description"))
-    parser.add_argument("--rounds", "-r", type=int, help=t("cli.flag.rounds"))
+    parser.add_argument("--rounds", "-r", type=int, help=t("cli.legacy.flag.rounds"))
     parser.add_argument("--agents", "-a", nargs="+", help=t("cli.flag.agents"))
     parser.add_argument("--human", "-H", action="append", help=t("cli.flag.human"))
     parser.add_argument("--language", choices=["en", "zh"], help=t("cli.flag.language"))
@@ -410,11 +398,6 @@ def demo_mode(
 def main():
     """Main entry point"""
     global _lang
-    # Operator one-shots (design 20 section 4): before the debate parser and before .env.
-    if sys.argv[1:2] in (["provision"], ["migrate"]):
-        from importlib import import_module
-
-        sys.exit(import_module(f"agents_debate.{sys.argv[1]}").main(sys.argv[2:]))
     _lang = reader_lang(sys.argv[1:])  # before the parser, so help and errors use it
     parser = build_parser()
     args = parser.parse_args()

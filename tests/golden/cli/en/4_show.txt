@@ -1,0 +1,14 @@
+exit 0
+--- stdout
+id: <id>
+title: Adopt X
+topic: Should we adopt X?
+status: draft
+language: en
+created by: <user>
+created: <time>
+seats:
+  1. Ana (support, claude_code)
+  2. Ben (oppose, claude_code, sonnet)
+  3. Judge (judge, claude_code)
+--- stderr

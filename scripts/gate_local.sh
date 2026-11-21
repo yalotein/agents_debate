@@ -93,6 +93,8 @@ import agents_debate.core.config
 import agents_debate.engine.moderator
 import agents_debate.providers.claude_code_provider
 from agents_debate import migrate, provision
+from agents_debate.faces import cli, http, mcp  # the three faces and the mcp dependency
+assert http.create_app().openapi()['paths'], 'no generated routes'
 assert '0001_tenant.sql' in migrate.discover(), 'the wheel did not ship the migrations'
 from agents_debate.server import webhook_server
 assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'

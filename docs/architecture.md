@@ -39,6 +39,8 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 
 The Streamlit GUI lives in `gui/` and is run from a source checkout; `gui/` is not included in wheel or sdist artifacts. See the [deployment guide](DEPLOYMENT.md) for the supported package boundary.
 
+The `CLI` box above is `agents-debate legacy` (the old wizard, quick and demo modes). Beside it, a debate is also a row in schema `agents_debate` of the agents_memory database: one capability registry, `CAPS` in `agents_debate/service/registry.py`, holds one function per capability, and three loops in `agents_debate/faces/` build the HTTP routes under `/ad/v1` (`agents-debate serve`), the `agents-debate` command tree and the MCP tools from it. Every call names its caller with an agents_memory credential (`GET /am/v1/me`) and runs in one transaction behind the workspace gate `ad_set_context`, so row-level security shows each request one workspace. In this release those faces create, list, show, change and delete draft debates; the runner that plays them arrives next. See [api.md](api.md).
+
 ## Components
 
 ### DebateOrchestrator (`agents_debate/engine/`)

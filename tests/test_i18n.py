@@ -86,18 +86,25 @@ def test_cli_reader_language_order(monkeypatch):
     assert cli.reader_lang(["--lang=zh"]) == "zh"
 
 
-def test_cli_help_is_in_the_reader_language():
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        (["--help"], "智能体 CLI 与人之间的辩论"),
+        (["debates", "create", "--help"], "辩论语言：en 或 zh"),
+        (["legacy", "--help"], "多智能体辩论平台"),
+    ],
+)
+def test_cli_help_is_in_the_reader_language(words, expected):
     env = {**os.environ, "AGENTS_DEBATE_LANG": "zh"}
     result = subprocess.run(
-        [sys.executable, "-m", "agents_debate", "--help"],
+        [sys.executable, "-m", "agents_debate", *words],
         capture_output=True,
         text=True,
         env=env,
         timeout=60,
     )
     assert result.returncode == 0
-    assert "多智能体辩论平台" in result.stdout
-    assert "辩论语言：en 或 zh" in result.stdout
+    assert expected in result.stdout
 
 
 class CapturingProvider:

@@ -40,6 +40,8 @@ server = [
     "requests>=2.32.3",
     # The tenant store: provision, migrate and the API's database role (Wave 4).
     "psycopg[binary]>=3",
+    # The MCP face; agents_memory's pin, so both servers move together (design 20 section 6).
+    "mcp>=1.2,<2",
 ]
 gui = [
     # 1.66.1 widens Pillow to <14 so current locked installs can use fixed Pillow 13.
@@ -64,7 +66,7 @@ dev = [
 ]
 
 [project.scripts]
-agents-debate = "agents_debate.cli:main"
+agents-debate = "agents_debate.faces.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/yalotein/agents_debate"

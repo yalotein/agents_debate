@@ -7,8 +7,13 @@ the throwaway database. Everything after that goes through AD's pass-through.
 
 import json
 import os
+import socket
 import subprocess
+import threading
+import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -70,3 +75,28 @@ def join(owner: Person, team: str, member: Person) -> None:
     forward(
         platform, "invites.accept", bearer=member.token, path={"invite_id": invite["invite_id"]}
     )
+
+
+@contextmanager
+def serving() -> Iterator[str]:
+    """The AD API (``agents-debate serve``) on a free loopback port, for the CLI and MCP faces."""
+    import uvicorn
+
+    from agents_debate.faces.http import create_app
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 20
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert server.started, "the AD API did not start"
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(10)

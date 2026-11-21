@@ -1,6 +1,6 @@
 # agents_debate
 
-Python package for the debate engine, CLI, and commands.
+Python package for the debate engine, the capability layer and its three faces (HTTP, CLI, MCP).
 
 | Path | What it is |
 | --- | --- |
@@ -15,10 +15,13 @@ Python package for the debate engine, CLI, and commands.
 | [utils/](utils/) | Folder |
 | [__init__.py](__init__.py) | File |
 | [__main__.py](__main__.py) | File |
-| [cli.py](cli.py) | File |
+| [cli.py](cli.py) | The old wizard, quick and demo modes, run as `agents-debate legacy` until Wave 5 |
 | [commands.py](commands.py) | File |
 | [provision.py](provision.py) | `agents-debate provision`: debate roles, limits, schema, the grants on the membership lookup |
 | [migrate.py](migrate.py) | `agents-debate migrate`: applies `migrations/*.sql` as `ad_migrate` |
 | [identity.py](identity.py) | Who is calling: an agents_memory bearer to a principal through `GET /am/v1/me` (cached 30 s, refusals 5 s); the pinned-key workspace rule |
 | [web_session.py](web_session.py) | The browser cookie `ad_session` and the allow-listed pass-through of the 20 identity capabilities to agents_memory |
-| [errors.py](errors.py) | API error codes (status, exit code); errors from agents_memory pass through unchanged |
+| [errors.py](errors.py) | The one error catalogue: code, HTTP status and exit code; both texts live in `locales/`; errors from agents_memory pass through unchanged |
+| [service/](service/) | One function per capability and the `CAPS` registry (`registry.py`); `context.py` resolves the caller and opens the gated transaction |
+| [faces/](faces/) | The HTTP routes (`http.py`, `agents-debate serve`), the CLI tree (`cli.py`, the `agents-debate` command) and the MCP tools (`mcp.py`), all generated from `CAPS` |
+| [db.py](db.py) | The API's `ad_app` connection (`AD_DSN`) and the transaction that starts with the workspace gate |

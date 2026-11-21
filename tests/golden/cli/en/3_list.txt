@@ -1,0 +1,5 @@
+exit 0
+--- stdout
+ID                                    STATUS  LANG  CREATED               TITLE
+<id>  draft   en    <time>  Adopt X
+--- stderr

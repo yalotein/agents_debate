@@ -8,6 +8,7 @@ debaters write in; stored transcript lines follow it).
 
 import json
 import logging
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Literal, Optional, cast
@@ -40,6 +41,33 @@ def lang_code(value: Optional[str]) -> Optional[Lang]:
 def pick_lang(explicit: Optional[str], fallback: Optional[str]) -> Lang:
     """Reader language: an explicit choice, then a header or env value, then ``en``."""
     return lang_code(explicit) or lang_code(fallback) or "en"
+
+
+def accept_language(header: Optional[str]) -> Optional[Lang]:
+    """The first ``en`` or ``zh`` of an ``Accept-Language`` header, highest weight first."""
+    ranked = []
+    for index, part in enumerate((header or "").split(",")):
+        tag, _, params = part.partition(";")
+        weight = params.strip()
+        try:
+            q = float(weight[2:]) if weight.startswith("q=") else 1.0
+        except ValueError:
+            q = 0.0
+        if q > 0:
+            ranked.append((-q, index, tag))
+    return next((code for *_, tag in sorted(ranked) if (code := lang_code(tag))), None)
+
+
+def reader_lang(argv: list[str]) -> Lang:
+    """A terminal's language: ``--lang`` in argv, then ``AGENTS_DEBATE_LANG``, then ``LANG``."""
+    explicit = None
+    for index, arg in enumerate(argv):
+        if arg == "--lang" and index + 1 < len(argv):
+            explicit = argv[index + 1]
+        elif arg.startswith("--lang="):
+            explicit = arg.split("=", 1)[1]
+    env = [os.getenv("AGENTS_DEBATE_LANG"), os.getenv("LANG")]
+    return pick_lang(explicit, next((value for value in env if lang_code(value)), None))
 
 
 def resolve_debate_language(requested: Optional[str], topic: str) -> Lang:

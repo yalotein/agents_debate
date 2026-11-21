@@ -16,6 +16,7 @@ import sys
 from importlib.resources import files
 
 import psycopg
+from psycopg import sql
 
 SCHEMA = "agents_debate"
 
@@ -52,6 +53,14 @@ def apply_migrations(dsn: str) -> list[str]:
         for name in pending:
             conn.execute(found[name])  # no parameters: the whole file goes as one script
             conn.execute(f"INSERT INTO {SCHEMA}.schema_migrations (filename) VALUES (%s)", (name,))
+        # The schema's comment names the newest file applied, so /ready and doctor can read it
+        # as ad_app with no grant on schema_migrations (design 12 section 3.3).
+        newest = max(applied | set(pending))
+        conn.execute(
+            sql.SQL("COMMENT ON SCHEMA {} IS {}").format(
+                sql.Identifier(SCHEMA), sql.Literal(newest)
+            )
+        )
     return pending
 
 

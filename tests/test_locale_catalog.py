@@ -5,7 +5,7 @@
 3. Every literal key the code asks for exists, and every key family is whole.
 4. No visible text outside the catalogue (rule A: Han characters anywhere in
    the package; rule B: English sentences handed to a transcript sink in
-   ``engine/`` or to a terminal sink in ``cli.py``). Terminal progress lines
+   ``engine/``, or to a terminal or text sink in ``cli.py``, ``faces/`` or ``service/``). Terminal progress lines
    of the engine get the reader language with display.py in Wave 4.
 5. Chinese style and the glossary ban list.
 """
@@ -18,7 +18,9 @@ from pathlib import Path
 import pytest
 
 from agents_debate.core.state import AgentStance, DebateStage
+from agents_debate.errors import CODES
 from agents_debate.i18n import LANGS, catalogue
+from agents_debate.service.registry import CAPS
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "agents_debate"
@@ -100,6 +102,8 @@ def test_key_families_are_whole():
                         codes.add(value.value)
     assert codes == TERMINATION_CODES
     assert {f"transcript.termination.{code}" for code in codes} <= set(en)
+    assert {f"error.{code}.{part}" for code in CODES for part in ("message", "hint")} <= set(en)
+    assert {f"cap.{cap.id}.summary" for cap in CAPS} <= set(en)
 
 
 def string_constants(tree):
@@ -165,8 +169,13 @@ def sink_sentences(path: Path, calls: set, keywords: set) -> list:
     [
         (sorted((PACKAGE / "engine").glob("*.py")), {"create_message"}, TRANSCRIPT_KEYWORDS),
         ([PACKAGE / "cli.py"], TERMINAL_CALLS | {"print", "input"}, TERMINAL_KEYWORDS),
+        (
+            sorted([*(PACKAGE / "faces").glob("*.py"), *(PACKAGE / "service").glob("*.py")]),
+            TERMINAL_CALLS,
+            TERMINAL_KEYWORDS | TRANSCRIPT_KEYWORDS,
+        ),
     ],
-    ids=["transcript", "cli"],
+    ids=["transcript", "cli", "faces"],
 )
 def test_rule_b_no_english_sentence_reaches_a_sink(paths, calls, keywords):
     assert paths, "the scanned folder moved; point the scan at it"

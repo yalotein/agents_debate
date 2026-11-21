@@ -1,0 +1,7 @@
+exit 0
+--- stdout
+登录：正常
+数据库：正常
+schema：正常
+行级安全：正常
+--- stderr

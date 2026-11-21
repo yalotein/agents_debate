@@ -72,7 +72,7 @@ def test_quick_cli_rejects_out_of_range_rounds_before_backend_check():
         [
             sys.executable,
             "-m",
-            "agents_debate",
+            "agents_debate.cli",
             "--quick",
             "example topic",
             "--rounds",
@@ -104,7 +104,7 @@ def test_quick_cli_rejects_out_of_range_rounds_before_backend_check():
 )
 def test_quick_cli_rejects_invalid_agent_specs_before_backend_check(option, value, expected_error):
     result = subprocess.run(
-        [sys.executable, "-m", "agents_debate", "--quick", "example topic", option, value],
+        [sys.executable, "-m", "agents_debate.cli", "--quick", "example topic", option, value],
         capture_output=True,
         text=True,
         check=False,
@@ -210,7 +210,7 @@ def test_interactive_and_demo_exit_nonzero_when_backend_is_missing(arguments):
         environment.pop(key, None)
 
     result = subprocess.run(
-        [sys.executable, "-m", "agents_debate", *arguments],
+        [sys.executable, "-m", "agents_debate.cli", *arguments],
         capture_output=True,
         text=True,
         check=False,
@@ -238,7 +238,7 @@ def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments, tm
     )
     fake_claude.chmod(fake_claude.stat().st_mode | stat.S_IXUSR)
     result = subprocess.run(
-        [sys.executable, "-m", "agents_debate", *arguments],
+        [sys.executable, "-m", "agents_debate.cli", *arguments],
         capture_output=True,
         text=True,
         check=False,
@@ -267,7 +267,7 @@ def test_interactive_and_demo_handle_non_tty_eof_without_traceback(arguments, tm
 def test_cli_rejects_unknown_or_misplaced_arguments_with_exit_2(arguments, expected_error):
     """Review RC-25 / R5: a typo used to exit 0 and run nothing."""
     result = subprocess.run(
-        [sys.executable, "-m", "agents_debate", *arguments],
+        [sys.executable, "-m", "agents_debate.cli", *arguments],
         capture_output=True,
         text=True,
         check=False,
@@ -373,7 +373,7 @@ def test_quick_cli_first_run_needs_no_optional_service_credentials(tmp_path):
         [
             sys.executable,
             "-m",
-            "agents_debate",
+            "agents_debate.cli",
             "--quick",
             "Should a first-run install need optional integrations?",
             "--rounds",
@@ -441,7 +441,7 @@ def test_cli_signal_reaps_inflight_provider_process_tree(tmp_path, received_sign
         [
             sys.executable,
             "-m",
-            "agents_debate",
+            "agents_debate.cli",
             "--quick",
             "signal cleanup test",
             "--rounds",
@@ -535,8 +535,8 @@ def test_console_script_and_module_entrypoints_have_matching_behavior(tmp_path):
         "PYTHON_DOTENV_DISABLED": "1",
     }
     commands = {
-        "console": [str(console_script)],
-        "module": [sys.executable, "-m", "agents_debate"],
+        "console": [str(console_script), "legacy"],
+        "module": [sys.executable, "-m", "agents_debate", "legacy"],
     }
     summaries = {}
 

@@ -122,11 +122,25 @@ When memory is disabled, read/write operations return empty, false, or `None` re
 
 ### CLI
 
+`agents-debate` is one command tree built from the capability registry (`agents_debate/service/registry.py`). Each capability command is a client of the debate API below: it sends one request to `--url` (default `AGENTS_DEBATE_URL`, then `http://127.0.0.1:8010`) with the access key from `--api-key-stdin` or `AGENTS_MEMORY_API_KEY`, and prints the answer (`--json`: the response body only). Unknown words exit 2; errors exit with the codes of design 20 section 5.3 (3 validation, 4 unavailable, 5 not allowed, 6 not found, 7 conflict).
+
 ```bash
-python -m agents_debate.cli                    # interactive mode
-python examples/quick_start.py --confirm-live  # authorize provider/model activity
-agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
-agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --no-web-search
+agents-debate debates create "Should we adopt a four-day work week?" \
+    --seat Ana:support:claude_code --seat Ben:oppose:claude_code --judge claude_code
+agents-debate --json debates list --limit 20
+agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
+agents-debate doctor
+agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint
+agents-debate mcp serve                             # the MCP tools over stdio
+```
+
+In this release a debate is stored as a draft and nothing runs it yet (the runner arrives with the next release). To run a debate on this machine now, use the old modes, kept under `legacy` until then:
+
+```bash
+agents-debate legacy                                # interactive mode
+python examples/quick_start.py --confirm-live       # authorize provider/model activity
+agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
+agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --no-web-search
 ```
 
 CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is refused unless `AD_ENABLE_CODEX=1` is set. Live web research is enabled by default; `--no-web-search` disables it.
@@ -140,6 +154,23 @@ streamlit run gui/app.py --server.port 8501
 ```
 
 Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause/resume/stop and @mentions map to `MessageGateway` calls.
+
+## Debate API (`/ad/v1`)
+
+`agents-debate serve` runs it; the routes are generated from the capability registry, and `GET /openapi.json` is the reference for every request and response field. Every request names its caller with `Authorization: Bearer <ams_ session or sk_am_ access key>` from agents_memory, checked with `GET /am/v1/me`. The workspace is in the path (`me` = your own); row-level security in the database checks membership on every request.
+
+| Method and path | Capability | Success |
+| --- | --- | --- |
+| `POST /ad/v1/w/{ws}/debates` | `debates.create` (header `Idempotency-Key`: the same key returns the same debate) | 201 + `Location` |
+| `GET /ad/v1/w/{ws}/debates?status=&mine=&limit=&cursor=` | `debates.list` (newest first; `limit` 1 to 200, `next_cursor`) | 200 |
+| `GET /ad/v1/w/{ws}/debates/{debate_id}` | `debates.get` | 200 |
+| `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only) | 200 |
+| `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |
+| `GET /ad/v1/doctor` | `system.doctor` | 200 |
+
+Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_doctor`; delete is not an MCP tool).
+
+Rules on every route: a body over 1 MiB is refused before parsing (`PAYLOAD_TOO_LARGE`); the reader language is `X-AD-Lang`, then `Accept-Language`, then English; every error is `{"error": {"code", "message", "message_zh", "request_id", "details"}}`, and a validation error lists `details.fields = [{field, reason}]`. The codes, statuses and exit codes are in `agents_debate/errors.py`; the texts in `agents_debate/locales/`.
 
 ## HTTP webhook server
 

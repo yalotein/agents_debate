@@ -26,7 +26,7 @@ cp .env.example .env
 # (a plain debate works with no extra configuration)
 
 # 4. Run a quick debate with the selected CLI (real provider calls)
-agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
+agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
 ```
 
 Before starting, verify the CLI you selected with `claude --version` or `codex --version`.

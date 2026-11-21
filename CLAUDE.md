@@ -36,6 +36,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
    The local gate runs `scripts/scan_secrets.py --self-test`, the tracked-file scan and `--history`; `--history` fails until I-001 is closed. `--candidate` (reads ignored files such as `.env`) is for release freezes.
 4. **Translation** - All documentation should be in English.
+5. **Parity.** A capability exists once, in `CAPS` (`agents_debate/service/registry.py`); the HTTP routes, the CLI tree and the MCP tools are generated from it. It is done when HTTP, CLI and MCP have it, or the registry records why a face is missing (`secret_in_or_out`, `administration`, `browser_transport`). Never write a route, command or tool by hand beside the registry. Every error code lives in `agents_debate/errors.py` with both texts in `agents_debate/locales/`.
 
 ## Common commands
 
