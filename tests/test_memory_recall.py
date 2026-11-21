@@ -270,6 +270,21 @@ class TestCrossInvestigationSummary:
         assert repo.searched == [("agents_debate", "birdsong learning")]
         assert client.last_memory_summary == summary
 
+    def test_semantic_index_skips_the_running_investigation(self):
+        """Review F9: the index branch had no self-recall filter."""
+        repo = self.FakeRepo(
+            [
+                {"content": "OWN_ROUND_ONE_CLAIM", "metadata": {"thread_id": "inv-now"}},
+                {"content": DISTINCTIVE_FACT, "metadata": {"thread_id": "inv-old"}},
+            ]
+        )
+        client = self._client(repo)
+        client.investigation_id = "inv-now"
+
+        claims = [c["claim"] for c in client.get_relevant_claims("birdsong learning")]
+
+        assert claims == [DISTINCTIVE_FACT]
+
     def test_cli_warns_once_when_semantic_index_returns_claims(self, capsys):
         repo = self.FakeRepo([{"content": DISTINCTIVE_FACT}])
         client = self._client(repo)

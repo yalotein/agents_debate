@@ -120,7 +120,7 @@ def test_resume_command_does_not_log_private_input(monkeypatch, caplog):
         commands,
         "get_message_gateway",
         lambda: SimpleNamespace(
-            resume_with_message=lambda *_a, **_k: True,
+            resume_with_message=lambda *_a, **_k: "resumed",
         ),
     )
     with caplog.at_level(logging.INFO, logger=commands.__name__):

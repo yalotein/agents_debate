@@ -96,3 +96,22 @@ def test_quick_mode_exit_code_follows_status(monkeypatch, result, code):
         raise SystemExit(0)
 
     assert exited.value.code == code
+
+
+def test_streaming_call_treats_is_error_envelope_as_a_failure(monkeypatch):
+    """Review F10: call_agent_streaming used its own parser without the is_error check."""
+    events = [
+        {"type": "system", "subtype": "init", "session_id": "s"},
+        {"type": "result", "subtype": "success", "is_error": True, "result": "API Error: 529"},
+    ]
+    provider = ClaudeCodeProvider(claude_path="claude")
+    monkeypatch.setattr(
+        provider,
+        "_run_cli_with_retry",
+        lambda *_a: ("\n".join(json.dumps(e) for e in events), None),
+    )
+
+    result = provider.call_agent_streaming("speak")
+
+    assert result.success is False
+    assert "529" not in result.result

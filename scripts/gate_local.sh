@@ -16,7 +16,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
 cd "$repo_root" || exit 1
 
-STEPS="tests ruff black mypy secrets-self-test secrets-candidate secrets-history"
+STEPS="tests ruff black mypy secrets-self-test secrets-tracked secrets-history"
 STEPS="$STEPS dependency-audit container-audit wheel"
 ALLOW_FILE=config/secrets-history-allow.txt
 
@@ -95,7 +95,10 @@ for step in $STEPS; do
             if has_mod mypy; then run mypy "$PY" -m mypy agents_debate/
             else skip mypy "mypy not installed"; fi ;;
         secrets-self-test) run "$step" "$PY" scripts/scan_secrets.py --self-test ;;
-        secrets-candidate) run "$step" "$PY" scripts/scan_secrets.py --candidate ;;
+        # Tracked files are what a push sends (CI scanned a clean checkout).
+        # --candidate also reads the ignored .env, so it stays a release-freeze
+        # tool; in the hook it failed every push on a working checkout.
+        secrets-tracked) run "$step" "$PY" scripts/scan_secrets.py ;;
         secrets-history)
             run "$step" "$PY" scripts/scan_secrets.py --history
             [ "$res_secrets_history" = FAIL ] && set_res "$step" FAIL \

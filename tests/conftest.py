@@ -10,6 +10,12 @@ def isolate_debate_outputs(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def feishu_debate_group(monkeypatch):
+    """The Feishu door refuses every chat until a group is configured."""
+    monkeypatch.setenv("FEISHU_GROUP_CHAT_ID", "oc_test")
+
+
+@pytest.fixture(autouse=True)
 def fresh_global_message_gateway():
     """A stop or interrupt one test leaves on the process-wide gateway must not
     abort the next test's speech (ProviderAgent checks it before calling the CLI)."""

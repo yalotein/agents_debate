@@ -266,7 +266,7 @@ class TestStreamJsonParsing:
             },
         ]
         output = "\n".join(json.dumps(e) for e in events)
-        parsed = provider._parse_streaming_output(output, start_time=datetime.now())
+        parsed = provider._parse_output(output, start_time=datetime.now())
         assert parsed.success is True
         assert parsed.result == "final answer"
         assert parsed.session_id == "sess-1"
@@ -278,7 +278,7 @@ class TestStreamJsonParsing:
     def test_parse_skips_non_json_lines(self):
         provider = ClaudeCodeProvider()
         output = "warning noise\n" + json.dumps({"type": "result", "result": "ok"})
-        parsed = provider._parse_streaming_output(output, start_time=datetime.now())
+        parsed = provider._parse_output(output, start_time=datetime.now())
         assert parsed.success is True
         assert parsed.result == "ok"
         assert len(parsed.trajectory) == 1

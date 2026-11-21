@@ -37,8 +37,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
 RUN mkdir -p /app/outputs
 
 # Create non-root user
-RUN addgroup -S appuser && \
-    adduser -S -G appuser appuser && \
+# Pinned: docker-compose.yml mounts the home tmpfs with these ids (999 is
+# Alpine's ping group).
+RUN addgroup -S -g 10001 appuser && \
+    adduser -S -u 10001 -G appuser appuser && \
     chown -R appuser:appuser /app
 
 # Switch to non-root user

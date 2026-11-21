@@ -161,10 +161,13 @@ class MessageGateway:
         }
         max_queue_size = max(1, min(max_queue_size, 50))
         with self._lock:
-            if agent_name not in self.pending_messages:
-                if len(self.pending_messages) >= 6:
-                    return False
-                self.pending_messages[agent_name] = []
+            if agent_name not in self.pending_messages and len(self.pending_messages) >= 6:
+                return False
+            # Each queued mention becomes a speech, so it spends an
+            # intervention slot like an interrupt does (the step budget).
+            if self.stop_requested or not self._take_intervention_slot():
+                return False
+            self.pending_messages.setdefault(agent_name, [])
 
             # Check queue size limit
             if len(self.pending_messages[agent_name]) >= max_queue_size:
@@ -259,7 +262,7 @@ class MessageGateway:
             self.pause_event.set()
             return was_paused
 
-    def resume_with_message(self, message: str = "", source: str = "unknown") -> bool:
+    def resume_with_message(self, message: str = "", source: str = "unknown") -> str:
         """Atomically register resume input before releasing a paused graph.
 
         If the pause event were set before the interrupt fields were stored,
@@ -267,19 +270,23 @@ class MessageGateway:
         without seeing the human's resume argument. Both operations therefore
         happen under the same lock, with the event released last.
 
-        Returns whether the request was accepted. Empty *message* is a normal
-        message-free resume; terminal stops and invalid input are rejected.
+        Returns "resumed"; "message_refused" when the debate resumed but the
+        intervention cap refused *message*; "stopped" after a terminal stop;
+        "invalid" for bad input. Empty *message* is a message-free resume.
         """
         if not isinstance(message, str) or len(message) > MAX_INTERRUPT_CHARS:
-            return False
+            return "invalid"
 
         with self._lock:
-            if self.stop_requested or (message and not self._take_intervention_slot()):
-                return False
-            if message:
+            if self.stop_requested:
+                return "stopped"
+            status = "resumed"
+            if message and self._take_intervention_slot():
                 self._enqueue_interrupt(message, source, None)
+            elif message:
+                status = "message_refused"
             self.pause_event.set()
-            return True
+            return status
 
     def request_stop(self) -> bool:
         """Request debate stop/termination

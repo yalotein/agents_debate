@@ -110,11 +110,11 @@ When memory is disabled, read/write operations return empty, false, or `None` re
 ```bash
 python -m agents_debate.cli                    # interactive mode
 python examples/quick_start.py --confirm-live  # authorize provider/model activity
-agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex
+agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
 agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --no-web-search
 ```
 
-CLI provider-backed turns require a logged-in Claude Code or Codex CLI. Live web research is enabled by default; `--no-web-search` disables it.
+CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is refused unless `AD_ENABLE_CODEX=1` is set. Live web research is enabled by default; `--no-web-search` disables it.
 
 ### GUI
 
@@ -148,7 +148,7 @@ open).
 | Route | Effect |
 |---|---|
 | `POST /api/control/pause` | pause after the current speech |
-| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first. A body that is not a JSON object (or a non-string `message`) gets 422; a message over 2,000 characters gets 413 and is not cut |
+| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first. A body that is not a JSON object (or a non-string `message`) gets 422; a message over 2,000 characters gets 413 and is not cut. When the debate's 50-intervention cap is used up, the debate still resumes and the answer is 200 with `"message_refused": "intervention_cap"` |
 | `POST /api/control/stop` | stop the debate |
 | `GET /api/status` | current gateway status |
 

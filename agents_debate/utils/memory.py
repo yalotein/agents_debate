@@ -456,6 +456,12 @@ class MemoryClient:
                     }
                     for r in index_results
                     if isinstance(r, dict) and (r.get("content") or r.get("text"))
+                    # metadata.thread_id is the hit's investigation: never
+                    # recall the running debate as a "prior debate".
+                    and not (
+                        self.investigation_id
+                        and (r.get("metadata") or {}).get("thread_id") == self.investigation_id
+                    )
                 ]
                 if claims and not self._semantic_scope_warning_shown:
                     print_warning(

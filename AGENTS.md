@@ -39,7 +39,8 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
    The local gate (`scripts/gate_local.sh`) runs `python3 scripts/scan_secrets.py --self-test`,
-   `--candidate` and `--history`; `--history` is expected to fail until I-001 is closed.
+   the tracked-file scan and `--history`; `--history` is expected to fail until I-001 is closed.
+   `--candidate` (which also reads ignored files such as `.env`) is for release freezes.
 4. **Translation** - All documentation should be in English.
 
 ## Commands

@@ -245,6 +245,9 @@ class ClaudeCodeProvider(AgentProvider):
         timeout fired (the process group is killed first, so orphaned
         children cannot hold the stdout pipe open).
         """
+        if self._stop_requested.is_set():
+            # stop() landed before this attempt (e.g. during retry backoff).
+            return None, "Claude Code CLI call stopped before it started"
         proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -429,10 +432,7 @@ class ClaudeCodeProvider(AgentProvider):
             )
 
     def _parse_output(self, output: str, start_time: datetime) -> AgentResult:
-        """Parse Claude output
-
-        Claude's stream-json output is multi-line JSON, needs line-by-line parsing.
-        """
+        """Parse Claude output (`json` or multi-line `stream-json`), line by line."""
         trajectory = []
         final_result = ""
         session_id = None
@@ -584,68 +584,10 @@ class ClaudeCodeProvider(AgentProvider):
                     success=False, result="", trajectory=[], metadata={}, error=error
                 )
 
-            return self._parse_streaming_output(stdout or "", start_time)
+            # One parser for both formats, so an is_error envelope fails here too.
+            return self._parse_output(stdout or "", start_time)
 
         except Exception as e:
             return AgentResult(
                 success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
             )
-
-    def _parse_streaming_output(self, output: str, start_time: datetime) -> AgentResult:
-        """Parse streaming output
-
-        stream-json format contains complete execution trajectory:
-        - thinking: Thought process
-        - tool_use: Tool calls
-        - tool_result: Tool results
-        - text: Text output
-        - result: Final result
-        """
-        trajectory = []
-        final_result = ""
-        session_id = None
-        num_turns = 0
-        duration_ms = 0
-        cost_usd = 0.0
-
-        for line in output.strip().split("\n"):
-            if not line:
-                continue
-
-            try:
-                data = json.loads(line)
-                trajectory.append(data)
-
-                msg_type = data.get("type")
-
-                if msg_type == "system" and data.get("subtype") == "init":
-                    session_id = data.get("session_id")
-
-                elif msg_type == "result":
-                    final_result = data.get("result", "")
-                    num_turns = data.get("num_turns", 0)
-                    duration_ms = data.get("duration_ms", 0)
-                    cost_usd = data.get("total_cost_usd", 0.0)
-
-            except json.JSONDecodeError:
-                continue
-
-        end_time = datetime.now()
-        actual_duration_ms = int((end_time - start_time).total_seconds() * 1000)
-        valid_result = isinstance(final_result, str) and bool(final_result.strip())
-
-        return AgentResult(
-            success=valid_result,
-            result=final_result if valid_result else "",
-            trajectory=trajectory,
-            metadata={
-                "provider": "claude_code",
-                "session_id": session_id,
-                "output_lines": len(trajectory),
-            },
-            duration_ms=duration_ms or actual_duration_ms,
-            num_turns=num_turns,
-            cost_usd=cost_usd,
-            session_id=session_id,
-            error=None if valid_result else "Claude Code CLI returned no valid final result",
-        )

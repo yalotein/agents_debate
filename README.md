@@ -115,10 +115,10 @@ crash mid-debate still exports the transcript so far, tagged `aborted`.
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider codex`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode; live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options. A bare topic (`agents-debate "topic"`) also runs quick mode. Options are never abbreviated: an unknown or misspelt option, or closed input in the wizard, exits 2 without starting a debate. The wizard and demo check the CLI before they ask anything; when a human debater is seated, the wizard's `/pause` `/resume` `/stop` prompt stays off so only one reader uses the terminal.
+The installed console command supports an interactive flow (`agents-debate`), a quick flow (`agents-debate --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code`), and a live preset-topic demo (`agents-debate --demo`). Use `--provider claude_code|codex` with any CLI mode (Codex is refused unless `AD_ENABLE_CODEX=1` is set); live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human` values in one option and repeatable `--human name:stance` options. A bare topic (`agents-debate "topic"`) also runs quick mode. Options are never abbreviated: an unknown or misspelt option, or closed input in the wizard, exits 2 without starting a debate. The wizard and demo check the CLI before they ask anything; when a human debater is seated, the wizard's `/pause` `/resume` `/stop` prompt stays off so only one reader uses the terminal.
 
 ```bash
-python examples/quick_start.py --confirm-live --provider codex
+python examples/quick_start.py --confirm-live --provider claude_code
 ```
 
 ```python

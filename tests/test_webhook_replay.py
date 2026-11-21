@@ -28,6 +28,7 @@ def make_event(
     message = {
         "message_type": "text",
         "content": json.dumps({"text": text}),
+        "create_time": str(int(time.time() * 1000)),
     }
     if message_id:
         message["message_id"] = message_id
@@ -178,3 +179,32 @@ def test_concurrent_control_requests_finish_and_stop_remains_effective(monkeypat
     assert all(status in {200, 409} for status in statuses)
     assert all(statuses[index] == 200 for index in range(2, len(paths), 3))
     assert gateway.wait_if_paused(poll_seconds=0.01) is True
+
+
+def test_no_configured_group_refuses_every_chat(monkeypatch):
+    """Review F4: the group check failed open when FEISHU_GROUP_CHAT_ID was unset."""
+    monkeypatch.delenv("FEISHU_GROUP_CHAT_ID", raising=False)
+    client, delivered = make_client(monkeypatch)
+
+    assert client.post("/webhook/feishu/bot_0", json=make_event(text="inject")).status_code == 200
+
+    assert delivered == []
+
+
+def test_message_without_create_time_is_dropped(monkeypatch):
+    client, delivered = make_client(monkeypatch)
+    event = make_event(message_id="m-undated", text="undated")
+    del event["event"]["message"]["create_time"]
+
+    client.post("/webhook/feishu/bot_0", json=event)
+
+    assert delivered == []
+
+
+def test_run_server_refuses_to_start_without_a_group(monkeypatch, capsys):
+    monkeypatch.delenv("FEISHU_GROUP_CHAT_ID", raising=False)
+    monkeypatch.setattr(webhook_server.uvicorn, "run", lambda *a, **k: pytest.fail("started"))
+
+    webhook_server.run_server(bot_manager=MultiFeishuBotManager([]))
+
+    assert "FEISHU_GROUP_CHAT_ID" in capsys.readouterr().out

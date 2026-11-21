@@ -214,16 +214,16 @@ def create_agent_node(
             # Human agent - just acknowledge
             response = f"收到 {sender_name} 的艾特: {mention_content}"
         else:
-            # AI agent - generate response
-            try:
-                # Get memory context if available (topic-scoped so the
-                # cross-investigation index can contribute earlier findings)
-                memory_context = None
-                if memory_client and memory_client.enabled:
-                    memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
+            # AI agent - generate response. A failure or abort raises to
+            # agent_node's handler; never record a canned reply as a speech.
+            # Get memory context if available (topic-scoped so the
+            # cross-investigation index can contribute earlier findings)
+            memory_context = None
+            if memory_client and memory_client.enabled:
+                memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
-                # Generate response with mention context
-                context_prompt = f"""You were mentioned by {sender_name} who said: "{mention_content}"
+            # Generate response with mention context
+            context_prompt = f"""You were mentioned by {sender_name} who said: "{mention_content}"
 
 Please respond to this comment while maintaining your role in the debate.
 Your stance: {agent.stance}
@@ -231,22 +231,19 @@ Your role: {agent.role}
 
 Keep your response focused and relevant."""
 
-                # The mention text travels as delimited external input in the
-                # instruction (it used to be written to state["context"],
-                # which no agent class ever read - review 2026-10-04 H-05).
-                result = agent.generate_response(
-                    state, memory_context=memory_context, extra_context=context_prompt
-                )
-                generated_response = True
-                if isinstance(result, tuple):
-                    response, _resources = result
-                else:
-                    response, _resources = result, []
-                _resources = _verify_resources(_resources)
-                print_info(f"Generated mention response: {len(response)} chars")
-            except Exception:
-                print_warning("Failed to generate response to mention")
-                response = f"收到 {sender_name} 的艾特，谢谢你的评论！"
+            # The mention text travels as delimited external input in the
+            # instruction (it used to be written to state["context"],
+            # which no agent class ever read - review 2026-10-04 H-05).
+            result = agent.generate_response(
+                state, memory_context=memory_context, extra_context=context_prompt
+            )
+            generated_response = True
+            if isinstance(result, tuple):
+                response, _resources = result
+            else:
+                response, _resources = result, []
+            _resources = _verify_resources(_resources)
+            print_info(f"Generated mention response: {len(response)} chars")
 
         print_info("Creating mention response message")
         # Create message (carrying the resources the reply extracted).
@@ -292,6 +289,37 @@ Keep your response focused and relevant."""
             goto="moderator",
         )
 
+    def _aborted_speech_command(state: DebateState, *earlier: Any) -> Command[Any]:
+        """Discard a speech killed by a human interrupt or stop (ghost mode).
+
+        *earlier* are human messages this node already took off the gateway.
+        """
+        print_info("Speech aborted by interrupt; discarding")
+        if message_gateway and message_gateway.check_stop():
+            return stop_termination_command()
+        if message_gateway:
+            # The interrupt may arrive after the pre-speech check but before
+            # the provider is killed. Persist and consume it here too;
+            # otherwise the human input is lost and a targeted mention remains
+            # queued without a transcript event to drive moderator routing.
+            aborted_interrupt = message_gateway.check_and_clear_interrupt()
+            if aborted_interrupt and aborted_interrupt.get("requested"):
+                interrupt_message = create_message(
+                    agent_name="Human",
+                    content=(
+                        "[Interrupt] " + format_interrupt_text(aborted_interrupt.get("message", ""))
+                    ),
+                    state=state,
+                )
+                update = {"messages": append_messages(state, *earlier, interrupt_message)}
+                target_agent = aborted_interrupt.get("target_agent")
+                if target_agent and target_agent != agent.name:
+                    update["current_speaker"] = target_agent
+                return Command(update=update, goto="moderator")
+        if earlier:
+            return Command(update={"messages": append_messages(state, *earlier)}, goto="moderator")
+        return Command(goto="moderator")
+
     def agent_node(state: DebateState) -> Union[Command[Any], Dict[str, Any]]:
         """Agent speaks"""
         agent_name = agent.name
@@ -318,6 +346,10 @@ Keep your response focused and relevant."""
         if message_gateway:
             pending_messages = message_gateway.get_pending_messages(agent_name)
 
+        # Interrupt messages already taken off the gateway; a failed or
+        # aborted speech must still put them in the transcript.
+        consumed_human_messages: list = []
+
         # Different prompt messages
         if is_human_agent:
             print("[dim]→ Waiting for human input...[/dim]")
@@ -342,6 +374,7 @@ Keep your response focused and relevant."""
                     content=f"[Interrupt] {format_interrupt_text(interrupt.get('message', ''))}",
                     state=state,
                 )
+                consumed_human_messages.append(interrupt_message)
 
                 # If interrupt targets a specific agent, route to moderator to switch speakers
                 if target_agent and target_agent != agent_name:
@@ -398,40 +431,6 @@ Keep your response focused and relevant."""
             # Or if agent detects @mention for someone else during generation
             try:
                 result = agent.generate_response(state, memory_context=memory_context)
-            except RuntimeError as e:
-                # ProviderAgent raises this when the CLI was killed by a human
-                # interrupt or stop. Ghost mode: discard silently instead of
-                # letting the catch-all below post "(Speech failed: ...)" into
-                # the transcript.
-                if "speech aborted by interrupt" not in str(e):
-                    raise
-                print_info("Speech aborted by interrupt; discarding")
-                if message_gateway and message_gateway.check_stop():
-                    return stop_termination_command()
-                if message_gateway:
-                    # The interrupt may arrive after the pre-speech check but
-                    # before the provider is killed. Persist and consume it
-                    # here too; otherwise the human input is lost and a
-                    # targeted mention remains queued without a transcript
-                    # event to drive moderator routing.
-                    aborted_interrupt = message_gateway.check_and_clear_interrupt()
-                    if aborted_interrupt and aborted_interrupt.get("requested"):
-                        interrupt_message = create_message(
-                            agent_name="Human",
-                            content=(
-                                "[Interrupt] "
-                                + format_interrupt_text(aborted_interrupt.get("message", ""))
-                            ),
-                            state=state,
-                        )
-                        update = {
-                            "messages": append_messages(state, interrupt_message),
-                        }
-                        target_agent = aborted_interrupt.get("target_agent")
-                        if target_agent and target_agent != agent_name:
-                            update["current_speaker"] = target_agent
-                        return Command(update=update, goto="moderator")
-                return Command(goto="moderator")
             except InterruptException:
                 # Agent detected @mention for another agent during generation
                 print_info("Speech interrupted due to mention")
@@ -477,6 +476,7 @@ Keep your response focused and relevant."""
                         state=state,
                     )
                     late_human_messages.append(interrupt_message)
+                    consumed_human_messages.append(interrupt_message)
 
                     # If interrupt targets a different agent, enter GHOST MODE
                     if target_agent and target_agent != agent_name:
@@ -559,7 +559,12 @@ Keep your response focused and relevant."""
                 goto="moderator",
             )
 
-        except Exception:
+        except Exception as e:
+            # ProviderAgent raises this when the CLI was killed by a human
+            # interrupt or stop (ordinary or @mention speech). Ghost mode:
+            # discard silently instead of posting "(Speech failed ...)".
+            if isinstance(e, RuntimeError) and "speech aborted by interrupt" in str(e):
+                return _aborted_speech_command(state, *consumed_human_messages)
             print_warning("Agent failed to speak; exception details omitted")
             log_failure(logger, "Agent failed to speak")
 
@@ -589,7 +594,7 @@ Keep your response focused and relevant."""
                     agent_state["circuit_reopen_round"] = state.get("current_round", 0) + 1
                     agent_state["is_active"] = False
 
-            new_messages = append_messages(state, error_message)
+            new_messages = append_messages(state, *consumed_human_messages, error_message)
             if circuit_opened:
                 if recovery_probe_failed:
                     reason = "recovery probe failed; circuit reopened"

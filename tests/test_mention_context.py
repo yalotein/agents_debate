@@ -93,3 +93,39 @@ def test_mention_reply_carries_extracted_resources():
     assert reply.get("resources"), "the mention reply must carry its extracted resources"
     assert any("10.1038" in (r.get("doi") or "") for r in reply["resources"])
     assert all(r["verified"] is False for r in reply["resources"])
+
+
+def test_second_queued_note_does_not_turn_the_mention_reply_into_a_canned_speech():
+    """Review F1: a second queued interrupt made the pre-call check abort the
+    mention reply, and agent_node recorded a canned acknowledgement instead."""
+    reset_message_gateway()
+    gateway = get_message_gateway()
+    agent, provider, state = _agent_and_state()
+    agent.message_gateway = gateway
+    gateway.request_human_intervention("first note", target_agent="Bot_1")
+    gateway.request_human_intervention("second note", target_agent="Bot_1")
+
+    result = create_agent_node(agent, memory_client=None, message_gateway=gateway)(state)
+
+    assert len(provider.instructions) == 1
+    replies = [m for m in result.update["messages"] if m["agent_name"] == "Bot_1"]
+    assert len(replies) == 1 and "cost" in replies[0]["content"].lower()
+    assert "second note" in gateway.check_interrupt()["message"]
+
+
+def test_aborted_mention_reply_is_discarded_and_keeps_the_human_note():
+    reset_message_gateway()
+    gateway = get_message_gateway()
+    agent, provider, state = _agent_and_state()
+
+    def aborted(**_kw):
+        raise RuntimeError("speech aborted by interrupt")
+
+    agent.generate_response = lambda *a, **kw: aborted()
+    gateway.request_human_intervention("first note", target_agent="Bot_1")
+
+    result = create_agent_node(agent, memory_client=None, message_gateway=gateway)(state)
+
+    authors = [m["agent_name"] for m in result.update["messages"]]
+    assert authors == ["Human"]
+    assert "agents" not in result.update  # no speech counted

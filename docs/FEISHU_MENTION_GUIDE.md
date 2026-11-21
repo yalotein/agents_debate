@@ -49,8 +49,9 @@ The final path segment is this application's internal bot ID, **not** the
 Feishu App ID: use `bot_0` for `FEISHU_*_1`, `bot_1` for `FEISHU_*_2`, and so
 on. Configure the matching `FEISHU_VERIFICATION_TOKEN_n` for every bot: a bot
 without one answers 503 on every bind, loopback included. The receiver acts only
-on messages from `FEISHU_GROUP_CHAT_ID` (when set) and drops events created more
-than 300 seconds ago; with an encrypt key, a signature timestamp more than 300
+on messages from `FEISHU_GROUP_CHAT_ID` (required: without it every message is
+refused) and drops events created more than 300 seconds ago or with no creation
+time; with an encrypt key, a signature timestamp more than 300
 seconds off is refused.
 
 Use a domain with valid TLS. Do not expose the webhook over plain HTTP.

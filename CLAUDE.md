@@ -35,7 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
    - Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""` when web search is off), `--strict-mcp-config` and `--setting-sources ""`, so no shell, file, MCP or operator-settings tool exists for them; the deny list is a second lock. Web search is on by default and `--no-web-search` turns it off. `tests/test_claude_code_provider.py` pins the command line; `tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must print REFUSED.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.
 3. **No secrets** in commits. Use `.env` file for local development (see `.env.example`).
-   The local gate runs `scripts/scan_secrets.py --self-test`, `--candidate` and `--history`; `--history` fails until I-001 is closed.
+   The local gate runs `scripts/scan_secrets.py --self-test`, the tracked-file scan and `--history`; `--history` fails until I-001 is closed. `--candidate` (reads ignored files such as `.env`) is for release freezes.
 4. **Translation** - All documentation should be in English.
 
 ## Common commands

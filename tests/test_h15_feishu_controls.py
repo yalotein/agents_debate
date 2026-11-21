@@ -24,6 +24,7 @@ def _event(message_id, text, mentions=None):
         "message_id": message_id,
         "message_type": "text",
         "content": json.dumps({"text": text}),
+        "create_time": str(int(time.time() * 1000)),
     }
     if mentions:
         message["mentions"] = mentions

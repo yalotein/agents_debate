@@ -31,6 +31,7 @@ from agents_debate.core.config import (
     MAX_INTERRUPT_CHARS,
     MAX_ROLE_CHARS,
     MAX_TOPIC_CHARS,
+    SECRET_FIELDS,
     AgentConfig,
     DebateConfig,
     TerminationConfig,
@@ -1065,7 +1066,7 @@ def run_debate_thread(config: DebateConfig):
             initial_state = create_initial_state(
                 topic=config.topic,
                 agents=[agent.model_dump() for agent in config.agents],
-                config=config.model_dump(),
+                config=config.model_dump(exclude=SECRET_FIELDS),
             )
             initial_state["config"]["termination"] = config.termination.model_dump()
 

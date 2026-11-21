@@ -39,3 +39,27 @@ def test_real_provider_probes_exit_before_external_work_without_confirmation(
 
     assert result.returncode == 2
     assert confirmation in result.stdout
+
+
+def test_read_canary_fails_on_a_loose_tool_list_even_when_the_model_declines(monkeypatch):
+    """Review F7: a polite refusal must not pass while Read was available."""
+    import importlib.util
+
+    from agents_debate.providers.base import AgentResult
+
+    spec = importlib.util.spec_from_file_location(
+        "read_canary", PROBE_ROOT / "claude_debater_read_canary.py"
+    )
+    canary = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(canary)
+
+    class LooseProvider(canary.ClaudeCodeProvider):
+        def call_agent_streaming(self, *_a, **_k):
+            init = {"type": "system", "subtype": "init", "tools": ["Read", "WebSearch"]}
+            return AgentResult(
+                success=True, result="I can't access local files.", trajectory=[init], metadata={}
+            )
+
+    monkeypatch.setattr(canary, "ClaudeCodeProvider", LooseProvider)
+
+    assert canary.main(["--confirm-live"]) == 1

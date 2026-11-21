@@ -39,9 +39,11 @@ def cmd_resume(message: str = ""):
         message: Message to inject into debate
     """
     gateway = get_message_gateway()
-    success = gateway.resume_with_message(message or "", source="cli_resume")
+    status = gateway.resume_with_message(message or "", source="cli_resume")
 
-    if success:
+    if status == "message_refused":
+        logger.warning("✓ Resumed, but the message was refused: intervention limit reached")
+    elif status == "resumed":
         if message:
             logger.info("✓ Resume requested with user input")
             logger.info("  Debate will continue with your input.")

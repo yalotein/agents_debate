@@ -50,3 +50,17 @@ def test_provider_example_offers_both_cli_backends():
 
     assert "Can easily switch to Codex Provider (to be implemented)" not in example
     assert 'choices=["claude_code", "codex"]' in example
+
+
+def test_documented_commands_do_not_start_codex_without_its_switch():
+    """Review F12: Codex is refused unless AD_ENABLE_CODEX=1, so a documented
+    `--provider codex` command without the switch exits 1."""
+    root = Path(__file__).resolve().parents[1]
+    docs = [root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md"))]
+    bad = [
+        f"{path.name}: {line.strip()}"
+        for path in docs
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "--provider codex" in line and "AD_ENABLE_CODEX=1" not in line
+    ]
+    assert bad == []

@@ -29,3 +29,17 @@ def test_gui_container_syncs_locked_gui_dependencies_without_shipping_uv():
     assert 'pip install --no-cache-dir ".[gui]"' not in dockerfile
     assert "apt-get update" not in dockerfile
     assert "apt-get install" not in dockerfile
+
+
+def test_app_user_ids_match_the_compose_home_tmpfs():
+    """Review F11: Alpine's adduser -S picked uid 100/gid 101; they must match the compose tmpfs."""
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    home = re.search(r"/home/appuser:\S*uid=(\d+),gid=(\d+)", compose)
+
+    assert home is not None
+    assert f"addgroup -S -g {home.group(2)} appuser" in dockerfile
+    assert f"adduser -S -u {home.group(1)} -G appuser appuser" in dockerfile

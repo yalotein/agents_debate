@@ -157,11 +157,12 @@ def _is_stale_message(create_time: Any) -> bool:
     """True for a message created more than MAX_EVENT_AGE_SECONDS ago.
 
     Feishu sends ``create_time`` in milliseconds; a replayed event keeps it.
+    A missing or unparseable time counts as stale (fail closed).
     """
     try:
         return time.time() - int(create_time) / 1000 > MAX_EVENT_AGE_SECONDS
     except (TypeError, ValueError):
-        return False
+        return True
 
 
 def _is_wildcard_host(host: str) -> bool:
@@ -384,7 +385,9 @@ def create_app(
 
                 group_chat_id = cast(str, app.state.group_chat_id)
                 if message_data and (
-                    (group_chat_id and message_data.get("chat_id") != group_chat_id)
+                    # No configured group means no chat is trusted (fail closed).
+                    not group_chat_id
+                    or message_data.get("chat_id") != group_chat_id
                     or _is_stale_message(message_data.get("create_time"))
                 ):
                     return {"code": 0, "msg": "success"}
@@ -513,8 +516,12 @@ def create_app(
             raise HTTPException(status_code=413, detail="message is too long")
 
         gateway = live_gateway()
-        if not gateway.resume_with_message(message, source="control_resume"):
+        status = gateway.resume_with_message(message, source="control_resume")
+        if status == "stopped":
             raise HTTPException(status_code=409, detail="Debate has already been stopped")
+        if status == "message_refused":
+            # Resumed, but the message was not added: the cap is used up.
+            return {"status": "resume_requested", "message_refused": "intervention_cap"}
 
         return {"status": "resume_requested", "message": message}
 
@@ -561,6 +568,10 @@ def run_server(
     """
     if not FASTAPI_AVAILABLE:
         print("Error: FastAPI not available. Please install: pip install fastapi uvicorn")
+        return
+
+    if not (os.getenv("FEISHU_GROUP_CHAT_ID") or "").strip():
+        print("Error: set FEISHU_GROUP_CHAT_ID; without it every Feishu message is refused")
         return
 
     host = (host or os.getenv("WEBHOOK_HOST") or "127.0.0.1").strip()

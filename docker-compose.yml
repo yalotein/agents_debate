@@ -20,7 +20,7 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
-      - /home/appuser:rw,noexec,nosuid,size=16m,uid=999,gid=999,mode=0700
+      - /home/appuser:rw,noexec,nosuid,size=16m,uid=10001,gid=10001,mode=0700
     environment:
       # Python environment
       - PYTHONUNBUFFERED=1

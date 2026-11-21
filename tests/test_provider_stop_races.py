@@ -51,6 +51,14 @@ def test_timed_out_call_is_not_retried_once_stop_is_set(tmp_path, monkeypatch):
     # The stop lands in the gap between the timed-out attempt and the retry,
     # when there is no process for stop() to kill.
     monkeypatch.setattr(claude_code_provider, "_claude_retry_backoff", lambda _a: provider.stop())
+    spawns = []
+    real_popen = claude_code_provider.subprocess.Popen
+
+    def counting_popen(*args, **kwargs):
+        spawns.append(1)
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setattr(claude_code_provider.subprocess, "Popen", counting_popen)
 
     started = time.monotonic()
     result = provider.call_agent("speak")
@@ -60,6 +68,7 @@ def test_timed_out_call_is_not_retried_once_stop_is_set(tmp_path, monkeypatch):
     assert result.success is False
     assert not result.error.startswith("Execution timeout")
     assert elapsed < 2.5
+    assert spawns == [1]  # the retry never started a CLI
 
 
 def test_stop_at_the_moment_of_timeout_prevents_the_retry(monkeypatch):

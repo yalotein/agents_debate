@@ -17,7 +17,7 @@ CI_STEPS = (
     "-m black --check agents_debate/ gui/ tests/",
     "-m mypy agents_debate/",
     "scan_secrets.py --self-test",
-    "scan_secrets.py --candidate",
+    'secrets-tracked) run "$step" "$PY" scripts/scan_secrets.py ;;',
     "scan_secrets.py --history",
     "-m pip_audit --skip-editable",
     "scripts/scan_container.sh",

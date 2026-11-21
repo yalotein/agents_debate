@@ -84,7 +84,7 @@ Archives default to `outputs/` for foreground source runs. The service template 
 ```bash
 agents-debate --help
 python -m agents_debate --help
-python examples/quick_start.py --confirm-live --provider codex
+python examples/quick_start.py --confirm-live --provider claude_code
 ```
 
 The last command starts a real debate and may use quota from the selected CLI account. Completed and aborted transcripts are written under `outputs/`. Archives retain an allowlist of non-secret debate settings for review; API keys, memory DSN/credentials, custom system prompts, provider internals, and workspace payloads are excluded. Transcripts themselves may still contain private debate text.
@@ -150,7 +150,7 @@ Follow the [Feishu setup guide](feishu_setup_guide.md). The server defaults to l
 python -m agents_debate.server.webhook_server
 ```
 
-That module starts a standalone receiver only. Run it with one Uvicorn worker: webhook replay deduplication is process-local and is not shared across workers or restarts. Because the message gateway and active debate are process-local, it cannot deliver live interrupts to a debate in another process. For integrated Feishu debates, use `python examples/feishu_debate.py webhook --confirm-live` (which hosts Uvicorn and the debate in one process) or the `longpoll` mode. Use an authenticated/TLS ingress or tunnel for Feishu delivery. Webhook operation fails closed, on every bind, for bots that do not have a corresponding verification token. Only messages from `FEISHU_GROUP_CHAT_ID` (when set) reach the debate, and events older than 300 seconds are dropped. The co-hosted control API stays disabled until `DEBATE_CONTROL_TOKEN` is set.
+That module starts a standalone receiver only. Run it with one Uvicorn worker: webhook replay deduplication is process-local and is not shared across workers or restarts. Because the message gateway and active debate are process-local, it cannot deliver live interrupts to a debate in another process. For integrated Feishu debates, use `python examples/feishu_debate.py webhook --confirm-live` (which hosts Uvicorn and the debate in one process) or the `longpoll` mode. Use an authenticated/TLS ingress or tunnel for Feishu delivery. Webhook operation fails closed, on every bind, for bots that do not have a corresponding verification token. Only messages from `FEISHU_GROUP_CHAT_ID` reach the debate; it is required, and without it every message is refused and the standalone receiver does not start. Events older than 300 seconds, or with no creation time, are dropped. The co-hosted control API stays disabled until `DEBATE_CONTROL_TOKEN` is set.
 Webhook requests must use `application/json` or an `application/*+json` media type and are limited to 1 MiB by default; oversized webhook and resume-control requests receive 413, while unsupported webhook media types receive 415. Embedding applications may pass a different positive `max_request_body_bytes` value to `create_app()`.
 
 ## Optional agents_memory boundary

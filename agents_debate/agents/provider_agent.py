@@ -171,9 +171,11 @@ class ProviderAgent(BaseAgent):
         gateway.register_callback("interrupt", stop_active_provider)
         gateway.register_callback("stop", stop_active_provider)
         try:
-            # A stop or interrupt that fired before the callbacks above were
-            # registered would otherwise be missed for the whole speech.
-            if gateway.check_stop() or gateway.check_interrupt():
+            # A stop that fired before the callbacks above were registered
+            # would otherwise be missed for the whole speech. Interrupts still
+            # queued from before this speech are not a reason to abort it: an
+            # @mention reply runs while a later note waits its turn.
+            if gateway.check_stop() or interrupted.is_set():
                 raise RuntimeError("speech aborted by interrupt")
             # A Feishu interrupt/stop must terminate the active provider call,
             # not only set a flag observed after the CLI eventually returns.

@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     if chat_id:
         print(f"✅ FEISHU_GROUP_CHAT_ID: {chat_id}")
     else:
-        print("⚠️  FEISHU_GROUP_CHAT_ID not set (optional for webhook mode)")
+        print("⚠️  FEISHU_GROUP_CHAT_ID not set (required: the webhook refuses every message without it)")
 
     # Check access token
     print("\n🔐 Checking access token...")

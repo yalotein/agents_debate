@@ -174,7 +174,7 @@ class TestInterrupt:
     def test_second_interrupt_queues_instead_of_overwriting(self, gateway):
         assert gateway.request_interrupt("first", source="human") is True
         assert gateway.request_human_intervention("second", target_agent="Alice") is True
-        assert gateway.resume_with_message("third", source="cli_resume") is True
+        assert gateway.resume_with_message("third", source="cli_resume") == "resumed"
 
         assert gateway.check_interrupt()["message"] == "first"  # peek keeps the head
         taken = [gateway.check_and_clear_interrupt() for _ in range(3)]
@@ -193,11 +193,26 @@ class TestInterrupt:
             pass
         assert gateway.request_interrupt("one too many") is False
         assert gateway.request_human_intervention("one too many") is False
-        assert gateway.resume_with_message("one too many") is False
+        assert gateway.queue_message_for_agent("Alice", {"content": "one too many"}) is False
+        gateway.request_pause()
+        # The cap refuses the message but must not leave the debate paused.
+        assert gateway.resume_with_message("one too many") == "message_refused"
+        assert gateway.pause_event.is_set()
         assert gateway.check_interrupt() is None
-        assert gateway.resume_with_message("") is True  # a bare resume still works
+        assert gateway.resume_with_message("") == "resumed"  # a bare resume still works
         gateway.reset()
         assert gateway.request_interrupt("new debate") is True
+
+    def test_queued_mentions_spend_intervention_slots(self, gateway):
+        from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE
+
+        for index in range(MAX_INTERVENTIONS_PER_DEBATE):
+            assert gateway.queue_message_for_agent("Alice", {"content": f"@{index}"}) is True
+        assert gateway.request_interrupt("one too many") is False
+        assert gateway.queue_message_for_agent("Bob", {"content": "late"}) is False
+        gateway.reset()
+        gateway.request_stop()
+        assert gateway.queue_message_for_agent("Alice", {"content": "after stop"}) is False
 
     def test_pending_messages_are_queued_per_agent(self, gateway):
         gateway.queue_message_for_agent("Alice", {"content": "your turn"})

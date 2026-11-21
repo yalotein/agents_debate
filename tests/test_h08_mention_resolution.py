@@ -1,6 +1,7 @@
 """H08 webhook mention-name resolution and safe routing."""
 
 import json
+import time
 
 import pytest
 
@@ -39,6 +40,7 @@ def test_webhook_resolves_known_names_and_never_routes_unknown_names(
         "mentions": [{"user_name": name} for name in names],
         "sender_type": "user",
         "chat_id": "oc_test",
+        "create_time": str(int(time.time() * 1000)),
     }
     client = TestClient(
         webhook_server.create_app(
@@ -96,6 +98,7 @@ def test_raw_feishu_mention_payload_parses_and_routes_spaces_and_chinese(
                 "chat": {"chat_id": "oc_test"},
                 "message": {
                     "message_id": f"raw-{target}",
+                    "create_time": str(int(time.time() * 1000)),
                     "message_type": "text",
                     "content": json.dumps({"text": "please answer this"}),
                     "mentions": [{"id": "ou_mentioned", "key": "@_user_1", "name": display_name}],
@@ -173,9 +176,10 @@ def test_webhook_rich_text_post_preserves_content_and_custom_target(monkeypatch)
                     "sender_id": {"open_id": "ou_user"},
                     "sender_type": "user",
                 },
-                "chat": {"chat_id": "oc_synthetic"},
+                "chat": {"chat_id": "oc_test"},
                 "message": {
                     "message_id": "post-rich-mention",
+                    "create_time": str(int(time.time() * 1000)),
                     "message_type": "post",
                     "content": json.dumps(
                         {
