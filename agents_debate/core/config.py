@@ -10,7 +10,7 @@ Configuration system:
 from enum import Enum
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
@@ -19,6 +19,8 @@ MAX_INTERRUPT_CHARS = 2_000
 # Each accepted human interruption costs graph steps; past the cap the
 # gateway refuses more so the step budget can never run out (RC-02).
 MAX_INTERVENTIONS_PER_DEBATE = 50
+# Secret fields stay on the config object and never enter the debate state.
+SECRET_FIELDS = {"api_key": True, "memory": {"dsn", "api_key"}, "flow_control": {"api_key"}}
 
 
 class AIProvider(str, Enum):
@@ -118,10 +120,10 @@ class MemoryConfig(BaseModel):
         default=None,
         description="Enable/disable shared memory; None auto-enables when AGENTS_MEMORY_DSN is set",
     )
-    dsn: Optional[str] = Field(
+    dsn: Optional[SecretStr] = Field(
         default=None, max_length=4_096, description="Database connection string"
     )
-    api_key: Optional[str] = Field(default=None, max_length=4_096, description="API key")
+    api_key: Optional[SecretStr] = Field(default=None, max_length=4_096, description="API key")
     tenant: str = Field(default="agents_debate", max_length=128, description="Tenant name")
     user: Optional[str] = Field(
         default=None,
@@ -155,7 +157,7 @@ class FlowControlConfig(BaseModel):
     model: Optional[str] = Field(
         default=None, max_length=200, description="Model name (provider-specific)"
     )
-    api_key: Optional[str] = Field(
+    api_key: Optional[SecretStr] = Field(
         default=None, max_length=4_096, description="API key (env var takes priority)"
     )
 
@@ -223,7 +225,7 @@ class DebateConfig(BaseModel):
     model: str = Field(
         default="anthropic/claude-3-5-sonnet:beta", max_length=200, description="Model to use"
     )
-    api_key: Optional[str] = Field(
+    api_key: Optional[SecretStr] = Field(
         default=None,
         max_length=4_096,
         description="API key (environment variables take priority)",

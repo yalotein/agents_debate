@@ -39,6 +39,9 @@ DEFAULT_MAX_WORKERS = 4
 DISABLE_ENV_VAR = "AGENTS_DEBATE_CITATION_CHECK"
 
 _ARXIV_ID_IN_TITLE = re.compile(r"(\d{4}\.\d{4,5})")
+# NAT64 embeds any IPv4 (127.0.0.1, 10/8) yet ipaddress calls it global.
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_WEB_PORTS = {80, 443}
 
 
 class _Response(Protocol):
@@ -119,7 +122,11 @@ def _resolve_http_destination(
                 for item in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
             ]
         if not addresses or (
-            not allow_private_networks and any(not address.is_global for _, address in addresses)
+            not allow_private_networks
+            and (
+                port not in _WEB_PORTS
+                or any(not address.is_global or address in _NAT64 for _, address in addresses)
+            )
         ):
             return None
         return host, port, addresses[0][0]

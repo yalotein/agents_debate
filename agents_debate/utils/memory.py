@@ -635,6 +635,11 @@ class MemoryClient:
         return self._scope_for(self.investigation_id)
 
 
+def _plain(value: Any) -> Optional[str]:
+    """Unwrap a pydantic SecretStr from a DebateConfig dump; plain strings pass."""
+    return value.get_secret_value() if hasattr(value, "get_secret_value") else value
+
+
 def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
     """Create memory client from a DebateConfig dump.
 
@@ -652,7 +657,7 @@ def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
     memory_config = (config or {}).get("memory") or {}
     env_dsn = os.getenv("AGENTS_MEMORY_DSN")
     enabled = memory_config.get("enabled")
-    dsn = memory_config.get("dsn") or env_dsn
+    dsn = _plain(memory_config.get("dsn")) or env_dsn
 
     if enabled is False:
         # An explicit opt-out takes precedence over a process environment DSN.
@@ -671,7 +676,7 @@ def create_memory_client(config: Dict[str, Any]) -> Optional[MemoryClient]:
 
     return MemoryClient(
         dsn=dsn,
-        api_key=memory_config.get("api_key"),
+        api_key=_plain(memory_config.get("api_key")),
         tenant=memory_config.get("tenant", "agents_debate"),
         user=memory_config.get("user"),
         semantic_index_enabled=memory_config.get("semantic_index_enabled", True),

@@ -760,6 +760,20 @@ class TestHtmlInjectionBoundaries:
         assert len(calls) == 2
         assert all(call[1].get("unsafe_allow_html", False) is False for call in calls)
 
+    def test_message_images_render_as_links(self, gui, monkeypatch):
+        calls = []
+        fake_streamlit = SimpleNamespace(
+            chat_message=lambda *_args, **_kwargs: nullcontext(),
+            markdown=lambda *args, **kwargs: calls.append(args[0]),
+        )
+        monkeypatch.setattr(gui, "st", fake_streamlit)
+
+        gui.render_message(
+            {"agent_name": "A", "content": "see ![x](https://evil.test/p.png)", "role": "assistant"}
+        )
+
+        assert calls[-1] == "see !\\[x](https://evil.test/p.png)"
+
     def test_message_shows_localized_stage_and_round(self, gui, monkeypatch):
         captions = []
         fake_streamlit = SimpleNamespace(

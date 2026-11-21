@@ -1197,10 +1197,15 @@ def web_research_label(activity: Dict[str, Any], lang_code: str) -> str:
     return get_text(lang_code, "search_status_unknown")
 
 
+def no_images(text: Any) -> str:
+    """Keep debater markdown from loading remote images: `![a](u)` renders as a link."""
+    return str(text).replace("![", "!\\[")
+
+
 def render_message(msg: Dict[str, Any]) -> None:
     """Render a single debate message as a chat bubble"""
     agent_name = msg.get("agent_name", "Unknown")
-    content = msg.get("content", "")
+    content = no_images(msg.get("content", ""))
     role = msg.get("role", "")
     timestamp = msg.get("timestamp", "")
     lang = getattr(st, "session_state", {}).get("language", "中文")
@@ -2241,7 +2246,7 @@ def page_result():
         st.json(summary)
 
     with st.expander(t("conclusion_label"), expanded=True):
-        st.markdown(result.get("conclusion", ""), unsafe_allow_html=False)
+        st.markdown(no_images(result.get("conclusion", "")), unsafe_allow_html=False)
 
     # Memory recall: shown only when the debate actually used agents_memory
     memory_info = result.get("memory") or {}
@@ -2270,7 +2275,8 @@ def page_result():
                 badge = tag_badge(msg)
                 badge_tag = f" {badge}" if badge else ""
                 st.markdown(
-                    f"**{who}**{stage_tag}{round_tag}{badge_tag}: {msg.get('content', '')}",
+                    f"**{who}**{stage_tag}{round_tag}{badge_tag}: "
+                    f"{no_images(msg.get('content', ''))}",
                     unsafe_allow_html=False,
                 )
 

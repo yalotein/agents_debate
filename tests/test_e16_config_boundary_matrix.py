@@ -1,7 +1,7 @@
 """Inclusive lower/upper boundaries for public configuration models (E16)."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from agents_debate.core.config import (
     AgentConfig,
@@ -90,7 +90,9 @@ def test_string_field_length_boundaries_are_inclusive(factory, field, maximum):
         model = factory(**required, **{field: value})
         with pytest.raises(ValidationError):
             factory(**required, **{field: value + "x"})
-    assert getattr(model, field) == value
+    actual = getattr(model, field)
+    # Secret fields are SecretStr (RC-28); compare the wrapped value.
+    assert (actual.get_secret_value() if isinstance(actual, SecretStr) else actual) == value
 
 
 @pytest.mark.parametrize("timeout", [30, 600])

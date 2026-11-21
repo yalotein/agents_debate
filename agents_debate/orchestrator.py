@@ -20,6 +20,7 @@ from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.agents.provider_agent import create_provider_agent
 from agents_debate.core.config import (
     MAX_INTERVENTIONS_PER_DEBATE,
+    SECRET_FIELDS,
     AgentConfig,
     DebateConfig,
     TerminationConfig,
@@ -347,7 +348,9 @@ class DebateOrchestrator:
                         f"Unknown flow-control provider '{flow.provider}' "
                         f"(expected one of {', '.join(provider_map)})"
                     )
-                fc_key = flow.api_key or os.getenv(f"{fc_provider.upper()}_API_KEY")
+                fc_key = (flow.api_key.get_secret_value() if flow.api_key else None) or os.getenv(
+                    f"{fc_provider.upper()}_API_KEY"
+                )
                 self.llm_client = create_llm_client(
                     provider=provider_map[fc_provider],
                     api_key=fc_key,
@@ -362,7 +365,9 @@ class DebateOrchestrator:
                 # quick_start.py, run_provider_debate.py, the feishu demos)
                 # still configure the Moderator/Judge LLM through these
                 # DebateConfig fields.
-                api_key = config.api_key or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
+                api_key = (
+                    config.api_key.get_secret_value() if config.api_key else None
+                ) or os.getenv(f"{config.ai_provider.value.upper()}_API_KEY")
                 self.llm_client = create_llm_client(
                     provider=provider_map[config.ai_provider.value],
                     api_key=api_key,
@@ -585,7 +590,7 @@ class DebateOrchestrator:
         initial_state = create_initial_state(
             topic=self.config.topic,
             agents=[agent.model_dump() for agent in self.config.agents],
-            config=self.config.model_dump(),
+            config=self.config.model_dump(exclude=SECRET_FIELDS),
         )
 
         # Add termination configuration

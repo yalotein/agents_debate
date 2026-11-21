@@ -516,6 +516,13 @@ def test_default_transport_rejects_non_global_ip_classes_before_connect(url, mon
     assert checked[0]["verified"] is False
 
 
+def test_link_guard_refuses_nat64_and_non_web_ports():
+    # NAT64 64:ff9b::7f00:1 reaches 127.0.0.1 on a NAT64 network; ipaddress calls it global.
+    assert not citation_check._is_public_http_url("http://[64:ff9b::7f00:1]/admin")
+    assert not citation_check._is_public_http_url("http://93.184.216.34:22/")
+    assert citation_check._is_public_http_url("https://93.184.216.34/")
+
+
 def test_dns_resolving_to_private_address_is_rejected(monkeypatch):
     monkeypatch.setattr(
         socket,
