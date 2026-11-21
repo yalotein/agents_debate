@@ -2,7 +2,8 @@
 
 Each debate speech is a fresh, non-interactive ``codex exec`` invocation using
 the local Codex CLI login. The CLI runs in a read-only sandbox because debate
-prompts can contain untrusted user and agent text.
+prompts can contain untrusted user and agent text. That sandbox blocks writes,
+not reads or the shell, so Codex seats stay off unless ``AD_ENABLE_CODEX=1``.
 """
 
 import json
@@ -41,9 +42,19 @@ _CODEX_CHILD_ENV = {
     "OPENAI_API_KEY",
     "HTTP_PROXY",
     "HTTPS_PROXY",
+    "NO_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "SSL_CERT_FILE",
 }
+
+_CODEX_DISABLED = (
+    "Codex debaters are off: its read-only sandbox can still read the disk. "
+    "Set AD_ENABLE_CODEX=1 only on a runner where the read canary is refused"
+)
+
+
+def codex_enabled() -> bool:
+    return os.environ.get("AD_ENABLE_CODEX", "").strip() == "1"
 
 
 def _codex_child_environment() -> dict[str, str]:
@@ -104,6 +115,8 @@ class CodexProvider(AgentProvider):
 
     def readiness(self) -> tuple[bool, str]:
         """Check CLI installation and local login without returning account data."""
+        if not codex_enabled():
+            return False, _CODEX_DISABLED
         resolved = shutil.which(self.codex_path)
         if resolved is None:
             candidate = os.path.expanduser(self.codex_path)
@@ -145,6 +158,8 @@ class CodexProvider(AgentProvider):
         work_dir: Optional[str] = None,
     ) -> AgentResult:
         start = datetime.now()
+        if not codex_enabled():
+            return self._failure(_CODEX_DISABLED, start)
         scratch = self._work_dir(work_dir)
         output_path = os.path.join(
             scratch, f"codex-last-message-{os.getpid()}-{time.time_ns()}.txt"
@@ -205,12 +220,24 @@ class CodexProvider(AgentProvider):
                         return
                     output.extend(chunk)
 
+            def send_prompt() -> None:
+                # On its own thread: a child that never reads stdin must not
+                # block the caller past the deadline below.
+                assert proc.stdin is not None
+                try:
+                    proc.stdin.write(prompt.encode("utf-8"))
+                except OSError:
+                    pass
+                finally:
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
+
             reader = threading.Thread(target=drain, daemon=True)
             reader.start()
+            threading.Thread(target=send_prompt, daemon=True).start()
             try:
-                assert proc.stdin is not None
-                proc.stdin.write(prompt.encode("utf-8"))
-                proc.stdin.close()
                 deadline = time.monotonic() + self.timeout
                 while proc.poll() is None and reader.is_alive():
                     if too_large.is_set():

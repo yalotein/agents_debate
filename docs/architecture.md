@@ -83,7 +83,7 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 ### Providers (`agents_debate/providers/`)
 
 - `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions on an allow list (`--tools WebSearch` or none, `--strict-mcp-config`, `--setting-sources ""`).
-- `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox.
+- `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox; refuses to run unless `AD_ENABLE_CODEX=1`, because that sandbox does not block reads.
 - `feishu_provider.py` / `feishu_longpoll_client.py` — Feishu bot transport (webhook + long-polling).
 
 ## Debate lifecycle

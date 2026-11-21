@@ -30,7 +30,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
    Debate agents are full agent backends driven through their CLI — never plain `DebateAgent` + API calls (no API keys exist for OpenRouter/OpenAI/etc. on this deployment, and that is intentional).
    - `DebateOrchestrator()` defaults to this path; `use_provider_agent=False` selects the legacy `DebateAgent` and is not the architecture of record.
    - Do NOT add UI or config surfaces for LLM API providers/api keys. Auxiliary nodes (Moderator/Judge) tolerate a missing key and degrade gracefully — keep it that way.
-   - Claude Code CLI is the default; Codex CLI is also selectable through `create_provider("codex", ...)` and runs with Codex's read-only sandbox.
+   - Claude Code CLI is the default. Codex CLI (`create_provider("codex", ...)`) is off unless `AD_ENABLE_CODEX=1`: its read-only sandbox blocks writes, not reads or its shell, so enable it only on a runner where a home-directory read canary is refused.
    - Debate text is untrusted input. Keep each CLI invocation in an isolated scratch working directory; retain the Codex read-only sandbox.
    - Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""` when web search is off), `--strict-mcp-config` and `--setting-sources ""`, so no shell, file, MCP or operator-settings tool exists for them; the deny list is a second lock. Web search is on by default and `--no-web-search` turns it off. `tests/test_claude_code_provider.py` pins the command line; `tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must print REFUSED.
 2. **Keep docs true.** When you change architecture or functionality, update the relevant documentation.

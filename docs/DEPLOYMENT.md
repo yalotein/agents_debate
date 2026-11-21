@@ -19,7 +19,7 @@ Portable acceptance scripts and their safe invocation notes live in [`../tests/a
 
 - Linux x86_64 with Python 3.13
 - `pip` or `uv`
-- Claude Code CLI or Codex CLI installed and logged in
+- Claude Code CLI or Codex CLI installed and logged in (Codex also needs `AD_ENABLE_CODEX=1`; see the README)
 - Network access to the selected model provider; search services are also contacted when web research is enabled
 
 Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
@@ -70,7 +70,7 @@ Open `http://127.0.0.1:8501`. The GUI requires the source checkout because `gui/
 - a dedicated `agents-debate` user/group;
 - the source checkout and Python 3.13 virtual environment at `/srv/agents-debate`;
 - writable, service-owned archive/cache directories at `/var/lib/agents-debate/outputs` and `/var/cache/agents-debate`;
-- the authenticated Claude CLI state directory under that service account's home, readable and writable only by that service account;
+- the authenticated Claude CLI state directory under that service account's home, readable and writable only by that service account. The debater child inherits only an allow list of variables; `CLAUDE_CONFIG_DIR` (to move that state directory) and `CLAUDE_CODE_OAUTH_TOKEN` (a token from `claude setup-token`, kept in the env file below, instead of an interactive login) are on it, as are `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`;
 - optional secret-bearing environment values in `/etc/agents-debate/agents-debate.env`, provisioned separately from an approved secret store and readable only by root and the service group.
 
 The unit grants write access only to archive, cache, and Claude CLI state paths; the checkout is read-only. `ProtectHome=read-only` narrows home access while the Claude state directory is an explicit writable exception. Keep the env file out of source control, archives, and support logs. The example has syntax/path validation and a separate transient user-manager lifecycle probe; the system-level unit itself has not been installed or started under a real system manager, tested across reboot, or qualified for production. The user-manager probe does not exercise the unit's `User=`/`Group=` identity. Do not interpret this template as passing D03-D16.

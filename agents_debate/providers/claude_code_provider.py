@@ -47,9 +47,12 @@ _CLAUDE_CHILD_ENV = {
     "ANTHROPIC_BASE_URL",
     "HTTP_PROXY",
     "HTTPS_PROXY",
+    "NO_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "SSL_CERT_FILE",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_CONFIG_DIR",
 }
 
 
@@ -127,6 +130,8 @@ class ClaudeCodeProvider(AgentProvider):
         # Handle to the in-flight claude subprocess (Popen) so stop() can
         # kill a running speech immediately instead of waiting for timeout
         self._current_proc: Optional[subprocess.Popen[bytes]] = None
+        # Set by an external stop() during a call: no new attempt may start.
+        self._stop_requested = threading.Event()
         # Scratch cwd for speeches. Running in the server's checkout gave the
         # agent the repository as its working directory; a debater needs none.
         self._scratch_dir: Optional[str] = None
@@ -147,6 +152,10 @@ class ClaudeCodeProvider(AgentProvider):
         group (the CLI spawns children that inherit the stdout pipe; killing
         only the parent would leave communicate() blocked on those orphans).
         """
+        self._stop_requested.set()
+        self._kill_current()
+
+    def _kill_current(self) -> None:
         proc = self._current_proc
         if proc is not None:
             try:
@@ -243,6 +252,8 @@ class ClaudeCodeProvider(AgentProvider):
             env=_claude_child_environment(),
         )
         self._current_proc = proc
+        if self._stop_requested.is_set():
+            self._kill_current()  # stop() landed before the handle was published
         stdout_buffer = bytearray()
         output_limit_exceeded = threading.Event()
 
@@ -278,7 +289,7 @@ class ClaudeCodeProvider(AgentProvider):
         try:
             while True:
                 if output_limit_exceeded.is_set():
-                    self.stop()
+                    self._kill_current()
                     try:
                         proc.wait(timeout=2)
                     except subprocess.TimeoutExpired:
@@ -290,7 +301,7 @@ class ClaudeCodeProvider(AgentProvider):
                         f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
                     )
                 if time.monotonic() >= deadline:
-                    self.stop()
+                    self._kill_current()
                     try:
                         proc.wait(timeout=2)
                     except subprocess.TimeoutExpired:
@@ -310,7 +321,7 @@ class ClaudeCodeProvider(AgentProvider):
             # the event, so re-check after joining to preserve the bounded
             # output failure instead of parsing an empty/truncated success.
             if output_limit_exceeded.is_set():
-                self.stop()
+                self._kill_current()
                 return None, (
                     "Claude Code CLI output exceeded the " f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
                 )
@@ -333,12 +344,14 @@ class ClaudeCodeProvider(AgentProvider):
         partial stdout is discarded by ``_run_cli``; callers receive only one
         completed response, so the debate node can submit at most one speech.
         A timeout may still have consumed provider tokens before termination.
+        A stop() during the call ends it without a retry.
         """
+        self._stop_requested.clear()
         for attempt in range(_MAX_CLAUDE_TIMEOUT_RETRIES + 1):
             stdout, error = self._run_cli(cmd, instruction, work_dir)
             if error is None or not error.startswith("Execution timeout"):
                 return stdout, error
-            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES:
+            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES or self._stop_requested.is_set():
                 return None, error
             _claude_retry_backoff(attempt)
         raise AssertionError("unreachable")

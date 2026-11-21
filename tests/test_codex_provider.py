@@ -1,11 +1,49 @@
 """Behavioral tests for the local Codex CLI adapter."""
 
 import textwrap
+import time
 
 from agents_debate.providers.codex_provider import CodexProvider
 
 
-def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path):
+def _fake_codex(tmp_path, body):
+    cli = tmp_path / "codex-fake"
+    cli.write_text("#!/usr/bin/env python3\n" + textwrap.dedent(body), encoding="utf-8")
+    cli.chmod(0o755)
+    return cli
+
+
+def test_codex_is_off_unless_enabled(tmp_path, monkeypatch):
+    monkeypatch.delenv("AD_ENABLE_CODEX", raising=False)
+    marker = tmp_path / "ran"
+    cli = _fake_codex(tmp_path, f"open({str(marker)!r}, 'w').write('ran')\n")
+    provider = CodexProvider(codex_path=str(cli), timeout=10)
+
+    result = provider.call_agent("Speak")
+    ready, reason = provider.readiness()
+
+    assert result.success is False and "AD_ENABLE_CODEX=1" in result.error
+    assert ready is False and "AD_ENABLE_CODEX=1" in reason
+    assert not marker.exists()
+    provider.cleanup()
+
+
+def test_codex_timeout_fires_when_child_never_reads_stdin(tmp_path, monkeypatch):
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    cli = _fake_codex(tmp_path, "import time\ntime.sleep(60)\n")
+    provider = CodexProvider(codex_path=str(cli), timeout=1)
+
+    started = time.monotonic()
+    result = provider.call_agent("x" * (1024 * 1024))
+
+    assert time.monotonic() - started < 6
+    assert result.success is False
+    assert result.error == "Execution timeout (exceeded 1 seconds)"
+    provider.cleanup()
+
+
+def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path, monkeypatch):
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
     cli = tmp_path / "codex-fake"
     cli.write_text(
         textwrap.dedent("""\
@@ -41,14 +79,17 @@ def test_codex_cli_uses_only_local_runtime_auth_environment(monkeypatch):
     monkeypatch.setenv("CODEX_HOME", "/tmp/codex-home")
     monkeypatch.setenv("OPENAI_API_KEY", "cli-auth-fallback")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "must-not-leak")
+    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1")
     env = _codex_child_environment()
 
+    assert env["NO_PROXY"] == "localhost,127.0.0.1"
     assert env["CODEX_HOME"] == "/tmp/codex-home"
     assert env["OPENAI_API_KEY"] == "cli-auth-fallback"
     assert "ANTHROPIC_API_KEY" not in env
 
 
-def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(tmp_path):
+def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(tmp_path, monkeypatch):
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
     cli = tmp_path / "codex-fake"
     cli.write_text(
         textwrap.dedent("""\
