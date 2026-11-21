@@ -42,7 +42,7 @@ READY_NAME = "provider-b-ready"
 CHILD = r"""import os, time
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig, TerminationConfig
-from agents_debate.orchestrator import DebateOrchestrator, install_signal_reapers
+from agents_debate.engine import DebateOrchestrator, install_signal_reapers
 from agents_debate.providers.base import AgentProvider, AgentResult
 class Scripted(AgentProvider):
     def __init__(self, result=None, ready=None): self.result, self.ready = result, ready

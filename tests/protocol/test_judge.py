@@ -14,13 +14,13 @@ import pytest
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state, create_message
-from agents_debate.nodes.judge_node import (
+from agents_debate.engine.judge import (
     JUDGE_ATTEMPTS,
     NO_SYNTHESIS_LINE,
     JudgeNode,
     parse_judge_output,
 )
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.prompts import JUDGE_SYSTEM_PROMPT
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider

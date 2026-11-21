@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult
 from gui.interventions import submit_gui_intervention
 

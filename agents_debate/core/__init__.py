@@ -12,11 +12,6 @@ from agents_debate.core.state import (
     DebateState,
     Resource,
     ResourceType,
-    extract_resources_from_text,
-    format_resource_citation,
-    parse_resource_block,
-    validate_doi,
-    validate_url,
 )
 
 __all__ = [
@@ -29,9 +24,4 @@ __all__ = [
     "Resource",
     "ResourceType",
     "TerminationConfig",
-    "extract_resources_from_text",
-    "format_resource_citation",
-    "parse_resource_block",
-    "validate_doi",
-    "validate_url",
 ]

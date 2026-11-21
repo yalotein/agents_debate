@@ -6,7 +6,7 @@ external-input boundary so an interrupt saying "ignore your persona"
 stays data (review 2026-10-04 H-06).
 """
 
-from agents_debate.nodes.agent_node import format_interrupt_text
+from agents_debate.engine.accept import format_interrupt_text
 import re
 
 import pytest

@@ -32,7 +32,7 @@ from gui.app import page_result
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig, TerminationConfig
 from agents_debate.core.message_gateway import reset_message_gateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult
 
 class ScriptedProvider:

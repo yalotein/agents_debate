@@ -1,8 +1,4 @@
-"""Process-local cap for concurrent debate runs.
-
-Kept dependency-light so worker processes can inspect their own capacity without
-importing the full orchestration and GUI dependency graph.
-"""
+"""Process-local cap for concurrent debate runs."""
 
 import threading
 

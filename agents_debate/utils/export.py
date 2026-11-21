@@ -269,7 +269,8 @@ class DebateExporter:
                 }
                 export_data["blind_spots"] = msg.get("metadata", {}).get("blind_spots", [])
                 break
-        from agents_debate.nodes.judge_node import measured_consensus, synthesis_of
+        from agents_debate.engine.judge import synthesis_of
+        from agents_debate.engine.termination import measured_consensus
 
         # The judge's verdict in its fixed shape (design 11, section 8).
         export_data["synthesis"] = synthesis_of(state)

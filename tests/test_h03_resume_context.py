@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 from agents_debate.server import webhook_server
 

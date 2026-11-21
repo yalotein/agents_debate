@@ -16,9 +16,8 @@ from agents_debate.core.state import (
     ResourceType,
     create_initial_state,
     create_message,
-    extract_resources_from_text,
-    parse_resource_block,
 )
+from agents_debate.citations.resources import extract_resources_from_text, parse_resource_block
 from agents_debate.utils.export import DebateExporter
 
 

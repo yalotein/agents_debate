@@ -4,7 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentProvider, AgentResult
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,7 @@ def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch
     def provider_factory(*_args, **_kwargs):
         return FakeProvider()
 
-    monkeypatch.setattr("agents_debate.orchestrator.create_provider", provider_factory)
+    monkeypatch.setattr("agents_debate.engine.graph.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.agents.provider_agent.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.providers.ClaudeCodeProvider", FakeProvider)
     monkeypatch.setattr("dotenv.load_dotenv", lambda *_args, **_kwargs: None)
@@ -50,7 +50,7 @@ def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch
     def fast_orchestrator(**kwargs):
         return DebateOrchestrator(post_speech_delay=0, **kwargs)
 
-    monkeypatch.setattr("agents_debate.orchestrator.DebateOrchestrator", fast_orchestrator)
+    monkeypatch.setattr("agents_debate.engine.DebateOrchestrator", fast_orchestrator)
     module = _load_example()
 
     assert module.run_provider_debate(confirmed=True) == 0
@@ -111,12 +111,12 @@ def test_run_provider_debate_warns_once_and_completes_without_memory_package(
         return FakeProvider()
 
     monkeypatch.setattr("builtins.__import__", missing_memory_import)
-    monkeypatch.setattr("agents_debate.orchestrator.create_provider", provider_factory)
+    monkeypatch.setattr("agents_debate.engine.graph.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.agents.provider_agent.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.providers.ClaudeCodeProvider", FakeProvider)
     monkeypatch.setattr("dotenv.load_dotenv", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
-        "agents_debate.orchestrator.DebateOrchestrator",
+        "agents_debate.engine.DebateOrchestrator",
         lambda **kwargs: DebateOrchestrator(post_speech_delay=0, **kwargs),
     )
 

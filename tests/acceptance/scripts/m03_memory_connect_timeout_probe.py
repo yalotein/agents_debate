@@ -29,7 +29,7 @@ sys.path.insert(0, str(MEMORY_ROOT))
 from agents_debate.agents.provider_agent import ProviderAgent  # noqa: E402
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig  # noqa: E402
 from agents_debate.core.message_gateway import reset_message_gateway  # noqa: E402
-from agents_debate.orchestrator import DebateOrchestrator  # noqa: E402
+from agents_debate.engine import DebateOrchestrator  # noqa: E402
 from agents_debate.providers.base import AgentResult  # noqa: E402
 
 

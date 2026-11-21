@@ -19,8 +19,9 @@ import pytest
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway, reset_message_gateway
 from agents_debate.core.state import DebateStage
-from agents_debate.nodes.moderator_node import ModeratorNode
-from agents_debate.orchestrator import DebateOrchestrator, graph_recursion_limit
+from agents_debate.engine.moderator import ModeratorNode
+from agents_debate.engine.termination import round_complete
+from agents_debate.engine import DebateOrchestrator, graph_recursion_limit
 
 VOCABULARY = [
     "policy",
@@ -160,12 +161,12 @@ class TestRoundAccounting:
                 {"agent_name": "Human", "role": "agent", "round_number": 1, "content": "wait"},
             ],
         }
-        assert ModeratorNode._round_complete(state) is False
+        assert round_complete(state) is False
 
         state["messages"].append(
             {"agent_name": "B", "role": "agent", "round_number": 1, "content": "y"}
         )
-        assert ModeratorNode._round_complete(state) is True
+        assert round_complete(state) is True
 
     def test_configured_shuffle_changes_round_order_and_keeps_speaker_accounting(self):
         result, names = run_debate(

@@ -1,4 +1,4 @@
-"""Moderator Node - Control Debate Flow"""
+"""Moderator node: the stage and the next speaker."""
 
 import logging
 from datetime import datetime, timezone
@@ -13,10 +13,15 @@ from agents_debate.core.state import (
     MessageRole,
     create_message,
 )
+from agents_debate.engine.termination import (
+    all_muted_command,
+    max_rounds_command,
+    max_rounds_of,
+    round_complete,
+)
 from agents_debate.i18n import state_lang, tr
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info
-from agents_debate.utils.text_tokens import text_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -139,36 +144,12 @@ class ModeratorNode:
 
     def __call__(self, state: DebateState) -> Command:
         """Moderator's decision logic"""
-        current_stage = state["current_stage"]
-        current_round = state["current_round"]
-        config = state["config"]
-
         # Initialization stage: start opening statements
-        if current_stage == DebateStage.INIT:
+        if state["current_stage"] == DebateStage.INIT:
             return self._start_opening(state)
 
-        # The final round has to FINISH first: testing `current_round >=
-        # max_rounds` on entry cut the last round short. Nothing else ends a
-        # debate early here (B16); the round overlap is only reported.
-        max_rounds = config.get("termination", {}).get("max_rounds", config.get("max_rounds", 5))
-        if current_round >= max_rounds and self._round_complete(state):
-            overlap = self.round_overlap(state, current_round)
-            return Command(
-                update={
-                    "termination_status": {
-                        "should_terminate": True,
-                        "reason": f"Reached maximum rounds ({max_rounds})",
-                        "code": "max_rounds",
-                        "consensus_level": overlap,
-                        "convergence_score": overlap,
-                    },
-                    "current_stage": DebateStage.CONCLUDED,
-                },
-                goto="judge_node",
-            )
-
-        # Decide next speaker and stage
-        return self._select_next_speaker(state)
+        # Nothing else ends a debate early here (B16).
+        return max_rounds_command(state) or self._select_next_speaker(state)
 
     def _start_opening(self, state: DebateState) -> Command:
         """Start opening statement stage"""
@@ -281,11 +262,11 @@ class ModeratorNode:
         except ValueError:
             current_index = -1
 
-        round_complete = self._round_complete(state_for_selection)
+        this_round_complete = round_complete(state_for_selection)
         next_speaker = None
         max_cycles = len(agent_order) * 2  # Maximum 2 cycles
         cycles = 0
-        if not round_complete:
+        if not this_round_complete:
             # A priority mention may jump ahead in the rotation. Continue to
             # the next active participant who has not yet spoken this round,
             # rather than wrapping to someone who already took their slot.
@@ -313,21 +294,9 @@ class ModeratorNode:
                 cycles += 1
 
         if cycles >= max_cycles:
-            # All speakers inactive
-            update = {
-                "agents": agents,
-                "termination_status": {
-                    "should_terminate": True,
-                    "reason": "All speakers have been muted",
-                    "code": "all_muted",
-                    "consensus_level": 0.0,
-                    "convergence_score": 0.0,
-                },
-                "current_stage": DebateStage.CONCLUDED,
-            }
-            return Command(update=update, goto="judge_node")
+            return all_muted_command(agents)  # all speakers inactive
 
-        if round_complete:
+        if this_round_complete:
             # Everyone in this round has spoken
             new_stage = self._advance_stage(current_stage, current_round, state)
             next_order = agent_order
@@ -355,29 +324,6 @@ class ModeratorNode:
         if circuit_state_changed:
             update["agents"] = agents
         return Command(update=update, goto=f"agent_{next_speaker}")
-
-    @staticmethod
-    def _round_complete(state: DebateState) -> bool:
-        """Has every active debater spoken in the current round?
-
-        Counting distinct senders among the last N messages instead straddled
-        the previous round's tail, so the round advanced after every single
-        speech and a 3-agent 5-round debate delivered 8 speeches.
-        """
-        agents = state["agents"]
-        current_round = state["current_round"]
-        active = [name for name in state["agent_order"] if agents[name]["is_active"]]
-        if not active:
-            return False
-
-        spoke = {
-            msg["agent_name"]
-            for msg in state["messages"]
-            if msg["role"] == MessageRole.AGENT
-            and msg.get("round_number") == current_round
-            and msg["agent_name"] in agents  # excludes Human interrupts and System
-        }
-        return all(name in spoke for name in active)
 
     def _get_priority_speaker(
         self, agent_order: List[str], agents: Dict[str, AgentState]
@@ -426,8 +372,7 @@ class ModeratorNode:
         self, current_stage: DebateStage, current_round: int, state: DebateState
     ) -> Dict[str, Any]:
         """Advance to the next round and derive its stage."""
-        termination_config = state["config"].get("termination", {})
-        max_rounds = termination_config.get("max_rounds", state["config"].get("max_rounds", 5))
+        max_rounds = max_rounds_of(state["config"])
 
         new_round = current_round + 1
         new_stage = self.stage_for_round(new_round, max_rounds)
@@ -436,32 +381,3 @@ class ModeratorNode:
             print_info("Debate enters final stage: Closing statements")
 
         return {"stage": new_stage, "round": new_round}
-
-    @staticmethod
-    def round_vocabulary(state: DebateState, round_number: int) -> set:
-        """Word set spoken by debaters in one round."""
-        words = set()
-        for msg in state["messages"]:
-            if (
-                msg["role"] == MessageRole.AGENT
-                and msg.get("round_number") == round_number
-                and msg["agent_name"] in state["agents"]
-            ):
-                words.update(text_tokens(msg["content"]))
-        return words
-
-    @classmethod
-    def round_overlap(cls, state: DebateState, round_number: int) -> float:
-        """Jaccard overlap between this round and the one before it.
-
-        A high value means the room is repeating itself. It is shown, never
-        acted on (B16), and it does not measure agreement. Returns 0.0 before
-        round 2. Chinese counts by character pairs (``text_tokens``).
-        """
-        if round_number < 2:
-            return 0.0
-        current = cls.round_vocabulary(state, round_number)
-        previous = cls.round_vocabulary(state, round_number - 1)
-        if not current or not previous:
-            return 0.0
-        return len(current & previous) / len(current | previous)

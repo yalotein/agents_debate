@@ -11,7 +11,7 @@ from agents_debate.core.message_gateway import (
     reset_message_gateway,
 )
 from agents_debate.core.state import create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.engine.speaker import create_agent_node
 from agents_debate.providers.base import AgentResult
 
 

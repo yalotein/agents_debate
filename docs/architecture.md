@@ -41,9 +41,21 @@ The Streamlit GUI lives in `gui/` and is run from a source checkout; `gui/` is n
 
 ## Components
 
-### DebateOrchestrator (`agents_debate/orchestrator.py`)
+### DebateOrchestrator (`agents_debate/engine/`)
 
-The single entry point. Responsibilities:
+The single entry point, `from agents_debate import DebateOrchestrator`. The engine is split by job, every file under 500 lines (`tests/test_file_sizes.py`):
+
+| File | Job |
+|---|---|
+| `graph.py` | set-up: seats, the judge provider, one readiness probe per CLI kind, memory client, the compiled graph |
+| `run.py` | `run_debate()`, the one run lifecycle the CLI and the GUI worker share; `quick_debate()` |
+| `shutdown.py` | signal and interpreter-exit clean-up of live debates |
+| `slots.py` | the process-local cap on concurrent debates |
+| `moderator.py`, `termination.py` | the moderator node; when a debate ends |
+| `speaker.py`, `accept.py` | the agent node; what happens to a seat's answer (memory, citations, the failure circuit) |
+| `judge.py` | the judge node |
+
+Responsibilities:
 
 - build agents from `DebateConfig` (ProviderAgent by default, per the golden rule in CLAUDE.md)
 - construct the LangGraph graph (one node per agent + moderator + judge; routing is `Command(goto=...)`, there are no declared edges)
@@ -60,11 +72,11 @@ The single entry point. Responsibilities:
 
 > ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator has no early stop (decision B16).
 
-### Nodes (`agents_debate/nodes/`)
+### Nodes (`agents_debate/engine/`)
 
-- **AgentNode** — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
-- **ModeratorNode** — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and ends the debate after the last complete round — there is no early stop and no separate termination node. Its system lines come from the locale catalogue in the debate language.
-- **JudgeNode** — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
+- **AgentNode** (`speaker.py`, `accept.py`) — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), records the finding to shared memory, returns a `Command` back to the moderator.
+- **ModeratorNode** (`moderator.py`, `termination.py`) — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and ends the debate after the last complete round — there is no early stop and no separate termination node. Its system lines come from the locale catalogue in the debate language.
+- **JudgeNode** (`judge.py`) — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 

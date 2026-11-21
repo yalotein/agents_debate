@@ -39,7 +39,7 @@ MODEL_ENV_KEYS = (
 def summarize_state(state: dict[str, Any]) -> dict[str, Any]:
     """Extract only the structural E03 assertions; never return speech text."""
     from agents_debate.core.state import MessageRole
-    from agents_debate.nodes.moderator_node import ModeratorNode
+    from agents_debate.engine.moderator import ModeratorNode
 
     speeches = []
     for message in state.get("messages", []):
@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
 
     saved_env = dict(os.environ)
     app: DebateOrchestrator | None = None

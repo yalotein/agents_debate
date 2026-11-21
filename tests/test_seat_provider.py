@@ -10,7 +10,7 @@ from agents_debate.core.config import (
     TerminationConfig,
     WorkspaceConfig,
 )
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers import ClaudeCodeProvider, CodexProvider
 
 

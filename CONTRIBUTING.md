@@ -59,7 +59,7 @@ by name; after rotation the owner adds the dead blobs to
   - `core/` - Core data structures and configuration
   - `agents/` - Agent implementations
   - `providers/` - Provider implementations
-  - `nodes/` - LangGraph nodes
+  - `engine/` - Set-up, LangGraph nodes and the run lifecycle
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts

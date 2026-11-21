@@ -365,7 +365,7 @@ def test_confirmed_feishu_entrypoint_installs_bounded_shutdown_reapers(monkeypat
     script = _load_script()
     monkeypatch.setattr(script, "load_dotenv", lambda: None)
     calls = []
-    from agents_debate import orchestrator
+    from agents_debate import engine as orchestrator
 
     monkeypatch.setattr(orchestrator, "install_signal_reapers", lambda: calls.append("installed"))
     monkeypatch.setattr(script, "run_webhook_only", lambda: calls.append("webhook"))

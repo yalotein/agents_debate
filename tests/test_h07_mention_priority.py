@@ -5,8 +5,9 @@ from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state, create_message
-from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.engine.speaker import create_agent_node
+from agents_debate.engine.moderator import ModeratorNode
+from agents_debate.engine.termination import round_complete
 from agents_debate.providers.base import AgentResult
 
 
@@ -77,7 +78,7 @@ def test_mentioned_agent_is_selected_next_and_receives_mention_context():
     assert gateway.has_pending_messages("Bot_3") is False
 
     state.update(reply.update)
-    assert ModeratorNode._round_complete(state) is False
+    assert round_complete(state) is False
     next_selection = ModeratorNode(message_gateway=gateway)._select_next_speaker(state)
     assert next_selection.goto == "agent_Bot_2"
     assert next_selection.update["current_speaker"] == "Bot_2"

@@ -10,9 +10,9 @@ import pytest
 from agents_debate.core.state import (
     create_initial_state,
     create_message,
-    extract_resources_from_text,
 )
-from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.citations.resources import extract_resources_from_text
+from agents_debate.engine.termination import round_overlap
 from agents_debate.utils.text_tokens import text_tokens
 
 
@@ -45,7 +45,7 @@ def overlap(first: str, second: str) -> float:
     for round_number, text in ((1, first), (2, second)):
         state["current_round"] = round_number
         state["messages"].append(create_message("A", text, state))
-    return ModeratorNode.round_overlap(state, 2)
+    return round_overlap(state, 2)
 
 
 @pytest.mark.parametrize(

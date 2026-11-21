@@ -45,7 +45,7 @@ def main(argv=None) -> int:
             return 2
 
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
 
     config = DebateConfig(
         topic="Should AI agents share memory across debates?",

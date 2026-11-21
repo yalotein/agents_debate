@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from agents_debate import cli
-from agents_debate import orchestrator as orchestrator_module
+from agents_debate.engine import run as orchestrator_module
 
 
 def test_demo_discloses_live_provider_quota_before_running_real_debate(monkeypatch):

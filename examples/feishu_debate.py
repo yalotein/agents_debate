@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers import create_provider
 from agents_debate.providers.feishu_longpoll_client import DEFAULT_BOT_NAME_MAPPING
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
@@ -307,7 +307,7 @@ def main(argv=None):
     # This entry point can host Uvicorn and an active debate in the same
     # process. Keep SIGINT/SIGTERM cleanup bounded so a stuck archive/provider
     # shutdown cannot prevent the service process from exiting.
-    from agents_debate.orchestrator import install_signal_reapers
+    from agents_debate.engine import install_signal_reapers
 
     install_signal_reapers()
     if args.mode == "webhook":

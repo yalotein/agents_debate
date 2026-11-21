@@ -20,8 +20,8 @@ import pytest
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.core.state import create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine.speaker import create_agent_node
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult, validate_agent_result
 from agents_debate.utils.export import DebateExporter
 from agents_debate.utils.speech_compliance import speech_tag_compliance
@@ -290,7 +290,7 @@ class TestCodexFailFast:
                 return False
 
         monkeypatch.setattr(
-            "agents_debate.orchestrator.create_provider",
+            "agents_debate.engine.graph.create_provider",
             lambda provider_type, **kwargs: UnavailableCodex(),
         )
         from agents_debate.core.config import AgentConfig, DebateConfig
@@ -312,7 +312,7 @@ class TestCodexFailFast:
                 pass
 
         monkeypatch.setattr(
-            "agents_debate.orchestrator.create_provider",
+            "agents_debate.engine.graph.create_provider",
             lambda provider_type, **kwargs: ReadyCodex(),
         )
         from agents_debate.core.config import AgentConfig, DebateConfig

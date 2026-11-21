@@ -36,7 +36,7 @@ from agents_debate.core.config import (
     DebateConfig,
     TerminationConfig,
 )
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
 from agents_debate.core.message_gateway import MessageGateway
@@ -2283,7 +2283,7 @@ def main():
     # dirs must not outlive this process. Signal hooks are skipped off the
     # main thread (Streamlit script threads), but run_debate's finally
     # block plus this atexit hook cover normal and crash shutdowns.
-    from agents_debate.orchestrator import install_signal_reapers
+    from agents_debate.engine import install_signal_reapers
 
     install_signal_reapers()
 

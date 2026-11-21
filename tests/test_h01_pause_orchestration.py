@@ -10,7 +10,7 @@ import threading
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import MessageGateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 
 
 def test_pause_during_speech_holds_next_agent_until_resume(tmp_path, monkeypatch):

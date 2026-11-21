@@ -20,7 +20,7 @@ from agents_debate.providers.base import validate_agent_result
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
 from agents_debate.core.message_gateway import MessageGateway
-from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.engine.speaker import create_agent_node
 from tests.test_cli_process import pid_alive, wait_for_death, wait_for_marker
 
 GHOST_OUTPUT_SPAWNER_SCRIPT = """#!/usr/bin/env bash

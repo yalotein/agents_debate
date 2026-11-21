@@ -30,8 +30,8 @@ from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig, TerminationConfig
 from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.core.state import ResourceType, create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine.speaker import create_agent_node
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult
 from agents_debate.utils.memory import MemoryClient
 
@@ -583,7 +583,7 @@ class TestTwoDebateRecall:
         orchestrator = DebateOrchestrator()
         with mock.patch.dict("os.environ", {"AGENTS_DEBATE_OUTPUTS_DIR": str(outputs_dir)}):
             with mock.patch(
-                "agents_debate.orchestrator.create_memory_client", return_value=self.fake
+                "agents_debate.engine.graph.create_memory_client", return_value=self.fake
             ):
                 with contextlib.redirect_stdout(io.StringIO()):
                     orchestrator.setup(config, prebuilt_agents={agent.name: agent})

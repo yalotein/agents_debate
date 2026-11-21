@@ -2,7 +2,7 @@
 
 import random
 
-from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.engine.moderator import ModeratorNode
 
 
 def make_state(*, enabled=True, seed=7, round_number=1, messages=None):

@@ -1,6 +1,6 @@
 """Test Orchestrator + Provider Agent Integration
 
-Test the existing orchestrator.py using ProviderAgent.
+Test the engine's DebateOrchestrator using ProviderAgent.
 """
 
 import argparse
@@ -26,7 +26,7 @@ def run_provider_debate(
 
     load_dotenv()
 
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
     from agents_debate.providers import create_provider
 

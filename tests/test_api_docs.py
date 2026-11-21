@@ -12,9 +12,9 @@ from agents_debate.core.config import (
     TerminationConfig,
     WorkspaceConfig,
 )
-from agents_debate.orchestrator import DebateOrchestrator, quick_debate
+from agents_debate.engine import DebateOrchestrator, quick_debate
 from agents_debate.core.message_gateway import MessageGateway
-import agents_debate.orchestrator as orchestrator_module
+import agents_debate.engine.run as orchestrator_module
 from agents_debate.server.webhook_server import create_app
 from agents_debate.utils.memory import MemoryClient
 
@@ -52,7 +52,7 @@ def test_resume_route_documents_atomic_message_delivery_before_waking_graph():
     assert "next agent cannot pass its interrupt check first" in resume_contract
 
 
-def _signature_without_annotations(callable_, *, omit_self=False):
+def _signature_without_annotations(callable_, *, omit_self=False, name=None):
     signature = inspect.signature(callable_)
     params = list(signature.parameters.values())
     if omit_self and params and params[0].name == "self":
@@ -64,7 +64,7 @@ def _signature_without_annotations(callable_, *, omit_self=False):
             formatted.append(param.name)
         else:
             formatted.append(f"{param.name}={param.default!r}")
-    return f"{callable_.__qualname__}({', '.join(formatted)})"
+    return f"{name or callable_.__qualname__}({', '.join(formatted)})"
 
 
 def test_api_documented_signatures_and_defaults_match_runtime():
@@ -79,8 +79,11 @@ def test_api_documented_signatures_and_defaults_match_runtime():
     )
 
     for callable_ in public_calls:
+        # setup() is inherited from engine.graph.DebateGraph; users call it on the orchestrator.
+        owner, _, method = callable_.__qualname__.rpartition(".")
+        name = f"DebateOrchestrator.{method}" if owner == "DebateGraph" else None
         signature = _signature_without_annotations(
-            callable_, omit_self=callable_ is not DebateOrchestrator
+            callable_, omit_self=callable_ is not DebateOrchestrator, name=name
         )
         assert signature in DOC
 

@@ -19,12 +19,12 @@ import json
 
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
-from agents_debate.nodes.judge_node import (
+from agents_debate.engine.judge import (
     NO_SYNTHESIS_LINE,
     JudgeNode,
     build_computed_facts,
-    measured_consensus,
 )
+from agents_debate.engine.termination import measured_consensus
 from agents_debate.providers.base import AgentResult
 from agents_debate.utils.export import DebateExporter
 from agents_debate.utils.display import print_conclusion

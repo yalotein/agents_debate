@@ -29,6 +29,6 @@ def test_feishu_agent_sends_text_not_resource_tuple():
 def test_one_interrupt_exception_class_for_every_agent_and_the_node():
     """agent_node must catch what the agents raise (review RC-22)."""
     from agents_debate.agents import base
-    from agents_debate.nodes import agent_node
+    from agents_debate.engine import speaker as agent_node
 
     assert agent_node.InterruptException is base.InterruptException

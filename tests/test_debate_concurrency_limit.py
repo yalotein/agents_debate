@@ -8,10 +8,10 @@ from threading import Barrier, Event
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import reset_message_gateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.utils.export import DebateExporter
 
-from agents_debate.orchestrator import (
+from agents_debate.engine.run import (
     MAX_CONCURRENT_DEBATES,
     _release_debate_slot,
     _try_acquire_debate_slot,

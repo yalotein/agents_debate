@@ -13,7 +13,7 @@ from agents_debate.core.config import (
     TerminationConfig,
 )
 from agents_debate.core.state import DebateMessage, DebateStage, DebateState
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 
 __all__ = [
     "AgentConfig",

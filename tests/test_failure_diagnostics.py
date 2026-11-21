@@ -118,8 +118,8 @@ def test_streaming_call_treats_is_error_envelope_as_a_failure(monkeypatch):
 
 
 def test_judge_moderator_and_memory_failures_log_their_cause(caplog, monkeypatch):
-    from agents_debate.nodes.judge_node import JudgeNode
-    from agents_debate.nodes.moderator_node import ModeratorNode
+    from agents_debate.engine.judge import JudgeNode
+    from agents_debate.engine.moderator import ModeratorNode
     from agents_debate.utils.memory import MemoryClient
 
     monkeypatch.delenv("DEBATE_DEBUG", raising=False)

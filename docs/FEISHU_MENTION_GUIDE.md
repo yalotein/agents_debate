@@ -247,8 +247,8 @@ Check these logs to help diagnose issues.
 
 Related files:
 - `agents_debate/server/webhook_server.py` - Webhook server
-- `agents_debate/nodes/moderator_node.py` - Speaker selection
-- `agents_debate/nodes/agent_node.py` - Handle @mentions
+- `agents_debate/engine/moderator.py` - Speaker selection
+- `agents_debate/engine/speaker.py` - Handle @mentions
 - `agents_debate/core/message_gateway.py` - Message queue and interrupts
 
 ## Security Recommendations

@@ -145,7 +145,7 @@ search activity and do not verify factual accuracy.
 ### Core Functions
 
 ```python
-from agents_debate.core.state import (
+from agents_debate.citations.resources import (
     validate_doi,
     validate_url,
     extract_resources_from_text,

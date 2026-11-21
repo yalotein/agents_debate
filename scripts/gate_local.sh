@@ -67,7 +67,7 @@ wheel_check() {
         "$d/venv/bin/python" -c "
 import agents_debate
 import agents_debate.core.config
-import agents_debate.nodes.moderator_node
+import agents_debate.engine.moderator
 import agents_debate.providers.claude_code_provider
 from agents_debate.server import webhook_server
 assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'

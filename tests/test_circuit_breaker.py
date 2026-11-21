@@ -11,11 +11,9 @@ from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.core.state import DebateStage
-from agents_debate.nodes.agent_node import (
-    MAX_CONSECUTIVE_FAILURES,
-    create_agent_node,
-)
-from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.engine.accept import MAX_CONSECUTIVE_FAILURES
+from agents_debate.engine.speaker import create_agent_node
+from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.providers.base import AgentResult
 
 

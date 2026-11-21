@@ -8,12 +8,8 @@ import threading
 from typing import List, Optional, Tuple
 
 from agents_debate.agents.base import BaseAgent
-from agents_debate.core.state import (
-    DebateState,
-    Resource,
-    extract_resources_from_text,
-    get_debate_history,
-)
+from agents_debate.citations.resources import extract_resources_from_text
+from agents_debate.core.state import DebateState, Resource, get_debate_history
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider

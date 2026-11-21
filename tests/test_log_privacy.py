@@ -9,8 +9,8 @@ import pytest
 from agents_debate import commands
 from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import DebateStage, create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
-from agents_debate import orchestrator as orchestrator_module
+from agents_debate.engine.speaker import create_agent_node
+from agents_debate import engine as orchestrator_module
 from agents_debate.providers import feishu_longpoll_client
 from agents_debate.providers.feishu_longpoll_client import FeishuLongPollClient
 from agents_debate.providers.feishu_provider import FeishuBotProvider, MultiFeishuBotManager

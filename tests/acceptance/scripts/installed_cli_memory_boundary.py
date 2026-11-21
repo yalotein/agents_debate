@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 from agents_debate import cli
 from agents_debate.agents import provider_agent
-import agents_debate.orchestrator as orchestrator_module
+import agents_debate.engine.graph as orchestrator_module
 from agents_debate.providers.base import AgentResult
 from agents_debate.utils.memory import MemoryClient
 

@@ -278,10 +278,10 @@ class TestResearchReportsNotAnnounced:
 
     def test_provider_path_does_not_announce_research(self, monkeypatch, capsys):
         from agents_debate.core.config import AgentConfig, DebateConfig
-        from agents_debate.orchestrator import DebateOrchestrator
+        from agents_debate.engine import DebateOrchestrator
 
         monkeypatch.setattr(
-            "agents_debate.orchestrator.create_provider",
+            "agents_debate.engine.graph.create_provider",
             lambda provider_type, **kwargs: self.AvailableProvider(),
         )
         config = DebateConfig(topic="research gating", agents=[AgentConfig(name="A")])

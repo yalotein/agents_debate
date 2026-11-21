@@ -17,7 +17,7 @@ from agents_debate.core.config import (
     TerminationConfig,
 )
 from agents_debate.i18n import Lang, lang_code, pick_lang, tr
-from agents_debate.orchestrator import DebateOrchestrator, quick_debate
+from agents_debate.engine import DebateOrchestrator, quick_debate
 from agents_debate.providers import create_provider
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
@@ -428,7 +428,7 @@ def main():
     configure_logging()
 
     # Ctrl-C / SIGTERM must kill debater CLI subprocesses (review H-31).
-    from agents_debate.orchestrator import install_signal_reapers
+    from agents_debate.engine import install_signal_reapers
 
     install_signal_reapers()
 

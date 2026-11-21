@@ -1,4 +1,4 @@
-"""Judge Node - the judge seat on a debater CLI (B19)"""
+"""Judge node: the judge seat on a debater CLI (B19)."""
 
 import json
 import logging
@@ -13,8 +13,8 @@ from agents_debate.core.state import (
     create_message,
     get_debate_history,
 )
+from agents_debate.engine.termination import measured_consensus
 from agents_debate.i18n import state_lang, tr, tr_n
-from agents_debate.nodes.moderator_node import ModeratorNode
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
@@ -22,24 +22,6 @@ from agents_debate.utils.display import print_conclusion, print_info
 from agents_debate.utils.prompt_boundary import decision_brief_block, external_input_block
 
 logger = logging.getLogger(__name__)
-
-
-def measured_consensus(state: DebateState) -> Optional[float]:
-    """Round-vocabulary overlap of the last round, or None when unmeasurable.
-
-    The overlap needs two consecutive rounds that both carry debater
-    vocabulary. Round 1, an empty final round, or an aborted debate has no
-    round-overlap value to report — callers must say "not measured" instead
-    of printing a fabricated 0% (plan M5.3; review H-04).
-    """
-    round_number = state["current_round"]
-    if round_number < 2:
-        return None
-    if not ModeratorNode.round_vocabulary(state, round_number):
-        return None
-    if not ModeratorNode.round_vocabulary(state, round_number - 1):
-        return None
-    return ModeratorNode.round_overlap(state, round_number)
 
 
 #: The honest "no synthesis" line (B19), English; a debate gets it in its own language.

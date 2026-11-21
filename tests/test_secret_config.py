@@ -6,7 +6,7 @@ from unittest import mock
 
 from agents_debate.core.config import DebateConfig
 from agents_debate.core.message_gateway import reset_message_gateway
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.utils.memory import MemoryClient, create_memory_client
 
 

@@ -83,7 +83,7 @@ AgentConfig(
 ## Complete Example
 
 ```python
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate import DebateOrchestrator
 from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
 # Create orchestrator

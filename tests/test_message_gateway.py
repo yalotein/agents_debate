@@ -264,7 +264,7 @@ def test_run_debate_gives_each_debate_its_own_gateway_and_resets_it_at_the_end()
 
     from agents_debate.core.config import DebateConfig
     from agents_debate.core.message_gateway import live_gateways
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
 
     get_message_gateway().request_stop()  # stale stop left by an earlier run
     orchestrator = DebateOrchestrator()

@@ -14,7 +14,7 @@ from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
 from agents_debate.core.state import DebateStage, create_initial_state
-from agents_debate.nodes.agent_node import precheck_speech
+from agents_debate.engine.accept import precheck_speech
 from agents_debate.providers.base import AgentResult
 
 
@@ -147,7 +147,7 @@ class TestGhostModeAbort:
         assert warnings == []
 
     def test_node_discards_aborted_speech_without_error_message(self):
-        from agents_debate.nodes.agent_node import create_agent_node
+        from agents_debate.engine.speaker import create_agent_node
 
         class AbortedAgent:
             name = "Bot_1"
@@ -171,7 +171,7 @@ class TestGhostModeAbort:
         """RC-20 (DTR-05): an interrupt that lands while the speech is finishing
         was cleared from the gateway but never written to the transcript."""
         from agents_debate.core.message_gateway import MessageGateway
-        from agents_debate.nodes.agent_node import create_agent_node
+        from agents_debate.engine.speaker import create_agent_node
 
         gateway = MessageGateway()
 

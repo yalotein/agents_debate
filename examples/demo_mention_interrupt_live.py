@@ -32,7 +32,7 @@ def main(argv=None):
         DebateConfig,
         TerminationConfig,
     )
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.providers.feishu_provider import MultiFeishuBotManager
     from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
     from agents_debate.providers.feishu_longpoll_client import MultiFeishuLongPollClient

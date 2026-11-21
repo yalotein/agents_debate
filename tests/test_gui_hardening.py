@@ -36,7 +36,7 @@ from agents_debate.core.config import (
     WorkspaceConfig,
 )
 from agents_debate.core.state import AgentStance, create_initial_state, create_message
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.utils import export as export_module
 from agents_debate.utils.export import DebateExporter, get_outputs_dir
 

@@ -19,7 +19,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
   - `core/` - Core data structures and configuration
   - `agents/` - Agent implementations (ProviderAgent on an agent CLI, HumanAgent, Feishu agents)
   - `providers/` - Provider implementations for different AI services
-  - `nodes/` - LangGraph nodes (AgentNode, ModeratorNode, JudgeNode)
+  - `engine/` - Set-up, LangGraph nodes (speaker, moderator, judge) and the one run lifecycle
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts and usage demonstrations

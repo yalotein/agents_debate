@@ -38,7 +38,7 @@ def main(argv=None) -> int:
         return 2
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from agents_debate.nodes.moderator_node import ModeratorNode
+    from agents_debate.engine.moderator import ModeratorNode
     from agents_debate.providers.feishu_provider import MultiFeishuBotManager
 
     try:

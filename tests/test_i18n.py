@@ -22,9 +22,9 @@ from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConf
 from agents_debate.core.message_gateway import MessageGateway, reset_message_gateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.i18n import pick_lang, resolve_debate_language, tr
-from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.engine.speaker import create_agent_node
 from agents_debate.agents.human_agent import HumanAgent
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult
 
 HAN = re.compile(r"[㐀-鿿]")

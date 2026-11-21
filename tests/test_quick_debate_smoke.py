@@ -4,7 +4,7 @@ import json
 import sys
 from types import SimpleNamespace
 
-from agents_debate.orchestrator import quick_debate
+from agents_debate.engine import quick_debate
 from agents_debate.providers.base import AgentProvider, AgentResult
 
 
@@ -31,7 +31,7 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
     def factory(*_args, **_kwargs):
         return FakeProvider()
 
-    monkeypatch.setattr("agents_debate.orchestrator.create_provider", factory)
+    monkeypatch.setattr("agents_debate.engine.graph.create_provider", factory)
     monkeypatch.setattr("agents_debate.agents.provider_agent.create_provider", factory)
 
     result = quick_debate(
@@ -194,7 +194,7 @@ def test_quick_cli_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, cap
     monkeypatch.setenv("AGENTS_MEMORY_DSN", "postgresql://synthetic.invalid/db")
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
     monkeypatch.setattr(
-        "agents_debate.orchestrator.create_provider", lambda *_a, **_k: FakeProvider()
+        "agents_debate.engine.graph.create_provider", lambda *_a, **_k: FakeProvider()
     )
     monkeypatch.setattr(
         "agents_debate.agents.provider_agent.create_provider", lambda *_a, **_k: FakeProvider()

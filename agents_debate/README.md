@@ -1,12 +1,13 @@
 # agents_debate
 
-Python package for the debate orchestrator, CLI, and commands.
+Python package for the debate engine, CLI, and commands.
 
 | Path | What it is |
 | --- | --- |
 | [agents/](agents/) | Folder |
+| [citations/](citations/) | Folder |
 | [core/](core/) | Folder |
-| [nodes/](nodes/) | Folder |
+| [engine/](engine/) | Folder |
 | [prompts/](prompts/) | Folder |
 | [providers/](providers/) | Folder |
 | [server/](server/) | Folder |
@@ -15,4 +16,3 @@ Python package for the debate orchestrator, CLI, and commands.
 | [__main__.py](__main__.py) | File |
 | [cli.py](cli.py) | File |
 | [commands.py](commands.py) | File |
-| [orchestrator.py](orchestrator.py) | File |

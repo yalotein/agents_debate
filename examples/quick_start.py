@@ -48,7 +48,7 @@ def quick_debate(
     # process environment.
     load_dotenv()
 
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import AgentConfig
 
     # ==================== Configure Your Debate ====================

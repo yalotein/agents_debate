@@ -183,7 +183,7 @@ there is no cross-process control plane (review 2026-10-04 M-31).
 
 ```python
 from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate import DebateOrchestrator
 
 manager = MultiFeishuBotManager.from_env()   # reads FEISHU_APP_ID_1..4 etc.
 orchestrator = DebateOrchestrator(

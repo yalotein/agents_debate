@@ -9,7 +9,8 @@ from pydantic import ValidationError
 
 from agents_debate.core.config import TerminationConfig
 from agents_debate.core.state import create_initial_state, create_message
-from agents_debate.nodes.moderator_node import ModeratorNode
+from agents_debate.engine.moderator import ModeratorNode
+from agents_debate.engine.termination import round_overlap
 
 
 def repeated_rounds_state(current_round: int, max_rounds: int = 5):
@@ -34,7 +35,7 @@ def repeated_rounds_state(current_round: int, max_rounds: int = 5):
 
 def test_identical_rounds_do_not_end_the_debate_before_the_last_round():
     state = repeated_rounds_state(current_round=3)
-    assert ModeratorNode.round_overlap(state, 3) == 1.0
+    assert round_overlap(state, 3) == 1.0
 
     command = ModeratorNode()(state)
 

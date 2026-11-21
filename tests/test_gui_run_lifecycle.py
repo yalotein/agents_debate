@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from agents_debate import orchestrator as orchestrator_module
+from agents_debate.engine import graph as orchestrator_module
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.message_gateway import live_gateways, reset_message_gateway
-from agents_debate.debate_slots import release_debate_slot, try_acquire_debate_slot
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine.slots import (
+    MAX_CONCURRENT_DEBATES,
+    release_debate_slot,
+    try_acquire_debate_slot,
+)
+from agents_debate.engine import DebateOrchestrator
 from tests.test_memory_recall import FakeMemoryClient
 
 CANARY = "PRIVATE_SEAT_EXCEPTION_CANARY"
@@ -101,7 +105,7 @@ def test_gui_debate_is_live_and_opens_memory_on_its_topic(gui, monkeypatch, tmp_
 
 
 def test_start_past_the_slot_limit_is_refused(gui, monkeypatch, tmp_path):
-    held = [try_acquire_debate_slot() for _ in range(orchestrator_module.MAX_CONCURRENT_DEBATES)]
+    held = [try_acquire_debate_slot() for _ in range(MAX_CONCURRENT_DEBATES)]
     try:
         _orch, runner = start_gui_run(gui, monkeypatch, tmp_path, [Seat("A0"), Seat("A1")])
     finally:

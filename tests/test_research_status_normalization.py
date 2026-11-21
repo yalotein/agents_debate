@@ -2,7 +2,7 @@
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.engine.speaker import create_agent_node
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.research_status import normalize_search_activity
 from agents_debate.prompts.provider_rules import (
