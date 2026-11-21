@@ -13,8 +13,9 @@ HOOK = ROOT / "scripts" / "hooks" / "pre-push"
 # One fragment per step of .github/workflows/ci.yml.
 CI_STEPS = (
     "-m pytest -q -p no:cacheprovider tests",
-    "-m ruff check agents_debate/ tests/",
-    "-m black --check agents_debate/ gui/ tests/",
+    # examples/ is user-facing code too (NEW-080).
+    "-m ruff check agents_debate/ gui/ tests/ examples/",
+    "-m black --check agents_debate/ gui/ tests/ examples/",
     "-m mypy agents_debate/",
     "scan_secrets.py --self-test",
     'secrets-tracked) run "$step" "$PY" scripts/scan_secrets.py ;;',
