@@ -12,8 +12,11 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
 3. ``recall_investigation`` for each, ``budget_chars`` 4,000; ``decided`` and ``still_open`` only.
 
 A follow-up (``from_debate_id``, ruling B7) recalls its parent first, whatever its title, as one
-of the three; the parent's open claims and questions (``still_open`` lines with a publish label)
-are the event's ``carried`` items, which the result document repeats (B8).
+of the three, named by its own topic and end date; a parent memory does not hold (never
+published) is skipped. The parent's open claims and questions are the event's ``carried``
+items, which the result document repeats (B8): exactly the open findings its publication wrote,
+rebuilt from its stored result and ``include`` (AM's ``still_open`` adds remarks to each line,
+leaves out open findings that have a supporting source, and is cut to the budget).
 
 Each line gets a trust label, then the earlier debate's title and date, then the line as AM
 gave it, so the speaker, stance and final state that publish wrote stay (design 12 section
@@ -21,20 +24,23 @@ gave it, so the speaker, stance and final state that publish wrote stay (design 
 label was written by another tool in the workspace and is ``unlabelled``. The lines are untrusted
 text: the runner puts them inside the fence of the opening instruction only, and not to an
 ``a2a`` seat unless ``memory.share_with_remote`` is on. Any failure starts the debate without
-recall; the ``memory.recalled`` event says why.
+recall; the ``memory.recalled`` event says why. At the 5 s the work is cancelled or, once
+running, makes no further call.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as Late
 from typing import Any
 
-from ..errors import ApiError
+from ..errors import AmError, ApiError
 from ..i18n import tr
 from ..memory import front_door
+from ..protocol.result import Document
 from ..utils.text_tokens import text_tokens
 from .context import Ctx
 
@@ -129,14 +135,17 @@ def shown(row: dict, answer: Any, lang: str) -> list[str]:
     return lines
 
 
-def carried(parent: str, answer: Any) -> list[dict[str, str]]:
-    """The parent's open claims and questions, each with its label and final state."""
-    found = answer.get("still_open") if isinstance(answer, dict) else None
-    items = []
-    for line in found if isinstance(found, list) else []:
-        match = CARRIED.fullmatch(" ".join(line.split())) if isinstance(line, str) else None
+def carried(parent: Document) -> list[dict[str, str]]:
+    """The open claims and questions ``parent``'s publication wrote, each with its label and
+    final state; none when it was not published."""
+    from .publish import record
+
+    published, items = parent.memory.published, []
+    for tool, arguments in record(parent, published.include) if published else ():
+        summary = arguments.get("summary") if arguments.get("status") == "open" else None
+        match = CARRIED.fullmatch(summary) if tool == "record_finding" and summary else None
         if match:
-            items.append({"from_debate_id": parent, "label": match["label"],
+            items.append({"from_debate_id": str(parent.debate_id), "label": match["label"],
                           "state": match["state"], "text": match["text"]})  # fmt: skip
     return items
 
@@ -147,14 +156,17 @@ def failed(code: str) -> dict[str, Any]:
 
 
 def recall(
-    ctx: Ctx, debate_id: str, topic: str, lang: str, parent: str | None = None
+    ctx: Ctx, debate_id: str, topic: str, lang: str, parent: dict | None = None
 ) -> dict[str, Any]:
-    """The ``memory.recalled`` payload, less ``shared_with_remote``; never raises. A follow-up's
-    ``parent`` is recalled first, whatever its title, and its open items are ``carried``."""
-    work = _POOL.submit(_recall, ctx, debate_id, topic, lang, parent)
+    """The ``memory.recalled`` payload, less ``shared_with_remote`` and ``carried``; never
+    raises. A follow-up's ``parent`` (``id``, ``title``, ``last_activity``) is recalled first,
+    whatever its title."""
+    deadline = time.monotonic() + SECONDS
+    work = _POOL.submit(_recall, ctx, debate_id, topic, lang, parent, deadline)
     try:
         return work.result(timeout=SECONDS)
     except Late:
+        work.cancel()  # a queued recall never runs; a running one stops at its next call
         return failed("MEMORY_UNAVAILABLE")
     except ApiError as exc:  # AM's refusal or ours: its code, never its text
         return failed(exc.code)
@@ -163,11 +175,15 @@ def recall(
         return failed("MEMORY_UNAVAILABLE")
 
 
-def _recall(ctx: Ctx, own: str, topic: str, lang: str, parent: str | None) -> dict[str, Any]:
+def _recall(
+    ctx: Ctx, own: str, topic: str, lang: str, parent: dict | None, deadline: float
+) -> dict[str, Any]:
     assert ctx.bearer is not None
     door, bearer, workspace = front_door(ctx.platform), ctx.bearer, ctx.workspace
 
     def call(tool: str, **arguments: Any) -> dict:
+        if time.monotonic() >= deadline:  # the start went on without recall: no call after it
+            raise ApiError("MEMORY_UNAVAILABLE")
         return door.call(tool, bearer, workspace, arguments, lang=lang)
 
     rows = call("list_investigations", limit=LISTED).get("investigations")
@@ -177,16 +193,22 @@ def _recall(ctx: Ctx, own: str, topic: str, lang: str, parent: str | None) -> di
     except ApiError:
         picked = []  # the title match stands on its own
     method = "semantic" if picked else "title"
-    first = [next((r for r in _usable(rows, own) if r["id"] == parent), {"id": parent})]
-    rest = [r for r in picked or by_title(rows, topic, own) if r["id"] != parent]
-    recalled, lines, carry = [], [], []
-    for row in (first if parent else []) + rest[: TAKE - bool(parent)]:
-        answer = call("recall_investigation", investigation_id=row["id"], budget_chars=BUDGET_CHARS)
-        if parent is not None and row["id"] == parent:
-            carry = carried(parent, answer)
+    first = [parent] if parent else []
+    rest = [
+        r for r in picked or by_title(rows, topic, own) if not parent or r["id"] != parent["id"]
+    ]
+    recalled, lines = [], []
+    for row in first + rest[: TAKE - len(first)]:
+        try:
+            answer = call("recall_investigation", investigation_id=row["id"],
+                          budget_chars=BUDGET_CHARS)  # fmt: skip
+        except AmError as exc:
+            if exc.code != "NOT_FOUND":
+                raise
+            continue  # a parent that was never published: the other matches stand
         found = shown(row, answer, lang)
         if found:
             recalled.append({"id": row["id"], "title": row.get("title") or ""})
             lines += found
     return {"status": "ok" if lines else "none", "method": method, "investigations": recalled,
-            "lines": lines, "carried": carry}  # fmt: skip
+            "lines": lines, "carried": []}  # fmt: skip

@@ -10,7 +10,10 @@ may quote her). Publishing again over the CLI and over MCP writes nothing twice 
 same publication; the result document shows it. A second host is refused while the first owns an
 unfinished publish; a member who is not a host and a non-member are refused; a draft has nothing
 to publish, and no follow-up can start from it. A follow-up of the published debate recalls it
-first, whatever its topic, and carries its open claims and questions into its result.
+first, whatever its topic, and carries its open claims and questions into its result; a
+follow-up of a debate never published still recalls the others. A record longer than AM's
+per-credential limit (50 a minute, the default the gate runs) is published across the wait,
+each attempt resuming where the last stopped, and a retry may not change ``include``.
 """
 
 import json
@@ -23,6 +26,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from agents_debate.engine.judge import no_synthesis
+from agents_debate.faces.cli import Client
+from agents_debate.faces.compose import _publish
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
@@ -85,7 +91,8 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
     assert any(line.startswith("Ruled out: [B1] Omar (oppose): Output always falls.")
                for line in decided)  # fmt: skip
     assert any(line.startswith("[A2 contested] Lin (support): Morale rose.") for line in still_open)
-    for withheld in ("My team hated it", "Who pays", "Can I opt out", "[verdict", "Nobody asked"):
+    for withheld in ("My team hated it", "Who pays", "Can I opt out", "[verdict", "Nobody asked",
+                     "Bob"):  # fmt: skip
         assert withheld not in text, withheld
 
     def written() -> int:
@@ -125,11 +132,28 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
     (event,) = owner_rows("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
                           " AND type = 'memory.recalled'", follow["id"])[0]  # fmt: skip
     assert event["investigations"][0]["id"] == debate
-    assert [(c["label"], c["state"]) for c in event["carried"]] == [
-        ("A2", "contested"), ("Q1", "unanswered")]  # fmt: skip
+    assert [(c["label"], c["state"], c["text"]) for c in event["carried"]] == [
+        ("A2", "contested", "Lin (support): Morale rose."),
+        ("Q1", "unanswered", "Omar: What about shifts?")]  # fmt: skip
     api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(member))
     ended_follow = api.get(f"/ad/v1/w/{team}/debates/{follow['id']}/result", headers=auth(member))
     assert ended_follow.json()["carried"] == event["carried"]
+
+    # A follow-up of a debate that was never published: memory does not know the parent, and
+    # the published debate its topic matches is still recalled, under its own title.
+    unpublished = ended(api, host, team)
+    follow = api.post(f"/ad/v1/w/{team}/debates", headers=auth(host), json={
+        "topic": "The four-day week, once more", "seats": SEATS[:2],
+        "from_debate_id": unpublished, "start": True}).json()  # fmt: skip
+    (event,) = owner_rows("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+                          " AND type = 'memory.recalled'", follow["id"])[0]  # fmt: skip
+    assert (event["status"], event["carried"]) == ("ok", []), event
+    assert [i["id"] for i in event["investigations"]] == [debate]
+    title = next(i["title"] for i in event["investigations"])
+    assert title.startswith("A four-day week? ") and all(
+        f'"{title}" (20' in x for x in event["lines"]
+    )
+    api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(host))
 
 
 def test_a_second_host_is_refused_while_the_first_owns_the_publish_and_a_draft_waits(api):
@@ -154,3 +178,37 @@ def test_a_second_host_is_refused_while_the_first_owns_the_publish_and_a_draft_w
     early = api.post("/ad/v1/w/me/debates", headers=auth(host), json={
         "topic": "Too early", "seats": SEATS[:2], "from_debate_id": draft["id"]})  # fmt: skip
     assert early.json()["error"]["code"] == "DEBATE_STATE_CONFLICT"
+
+
+def test_a_record_longer_than_the_rate_limit_is_published_across_the_wait(api, capsys):
+    """W8-01, W8-06: 61 calls against AM's default 50 a minute for one credential."""
+    owner, host = person(), person()
+    team = new_team(owner)
+    join(owner, team, host)
+    claims = [{"label": f"A{n}", "seat_id": fixture.A, "round": 1, "text": f"Point {n} holds.",
+               "evidence": [], "status": "agreed", "replies": []} for n in range(1, 61)]  # fmt: skip
+    topic = f"Sixty points {uuid.uuid4().hex[:6]}"
+    debate = support.ended(api, host, team, topic, fixture.SEATS[:2],
+                           {"claims": claims, "questions": [], "blind_spots": []},
+                           no_synthesis("JUDGE_ABSENT"))[0]  # fmt: skip
+    url = f"/ad/v1/w/{team}/debates/{debate}/memory-publication"
+
+    limited = api.post(url, headers=auth(host))
+    assert limited.status_code == 429, limited.text
+    assert limited.headers["Retry-After"] == "60"
+    details = limited.json()["error"]["details"]
+    assert details["calls"] == 61 and 0 < details["done"] < 61, details
+    other = api.post(url, headers=auth(host), json={"include": ["agreed", "human_text"]})
+    assert other.status_code == 409 and other.json()["error"]["details"]["include"] == [
+        "agreed", "blind_spots", "conceded", "contested", "evidence", "open_questions",
+        "unanswered", "verdict"]  # fmt: skip
+
+    with serving() as base:  # what `agents-debate run` does at the end: it waits AM out
+        _publish(Client(base, host.token, "en"), debate, team, "en")
+    said = capsys.readouterr().err
+    assert "Memory asks to slow down" in said, said
+    assert "Published to memory: 60 findings (0 open), 0 ruled out, 0 sources." in said, said
+    listed = MemoryFrontDoor(Platform()).call(
+        "list_investigations", owner.token, team, {"limit": 9}
+    )
+    assert [i["finding_count"] for i in listed["investigations"] if i["id"] == debate] == [60]

@@ -80,3 +80,17 @@ def test_agents_debate_holds_no_memory_database_path():
     ]
     assert hits == []
     assert not (ROOT / "agents_debate" / "utils" / "memory.py").exists()
+
+
+def test_doctor_asks_memory_again_past_the_handshake_cache():
+    """W8-07: doctor notices AM going away inside the 10-minute cache an earlier start filled."""
+    from agents_debate.memory import front_door
+    from agents_debate.service.context import Ctx
+    from agents_debate.service.doctor import memory_check
+
+    platform = Platform("http://127.0.0.1:9/doctor")  # its own door: nothing answers
+    door = front_door(platform)
+    door._checked = (door._clock() + 600, None)  # a start passed the handshake a moment ago
+    door.handshake("sk_am_throwaway")  # a debate call is answered from the cache
+    ctx = Ctx(None, "en", "r", platform, None, bearer="sk_am_throwaway")
+    assert memory_check(ctx).cause == "memory_unavailable"

@@ -12,20 +12,26 @@ per item of the stored result document ``debate-result/1``, in the claim states 
 - the verdict only when the judge's synthesis is ``decided`` (never a template).
 
 Each finding's ``summary`` carries the label recall reads back (``[A1 agreed] Lin (support):
-...``). Text a person wrote (a ``human`` seat's claims and questions, the room's questions, and
-anything quoting them) is left out unless ``include`` has ``human_text``; the verdict and the
-judge's own blind spots count as quoting when the debate had a human seat.
+...``). Text a person wrote (a ``human`` seat's claims and questions, the room's questions and
+flags, and anything quoting them) is left out unless ``include`` has ``human_text``; the verdict
+and the judge's own blind spots count as quoting when the debate had a human seat.
+``human_text`` only adds to the groups named: alone it is ``VALIDATION_ERROR``.
 
 Idempotent: each call has a fixed key ``ad:<id>:...``, and the document is written once when the
 debate ends, so a retry sends the same content. The first host to publish owns it (a
-compare-and-set on ``debates.meta``); another host gets ``CONFLICT`` naming the publisher. When
-every call is done the ``memory.published`` event and audit row are written, and later calls
-return that :class:`Publication` without writing. No database transaction is open while AM is
-called. No process holds a stored memory credential (E5), so nothing publishes on its own.
+compare-and-set on ``debates.meta`` that also fixes ``include``: a retry naming other groups is
+``CONFLICT``); another host gets ``CONFLICT`` naming the publisher. A failed attempt saves how
+many calls AM acknowledged and a retry resumes after them, so AM's per-credential limit (50 a
+minute by default) only slows a long record down: its ``RATE_LIMITED`` comes back with
+``retry_after`` and how many calls are ``done`` of all ``calls``. When every call is done the
+``memory.published`` event and audit row are written, and later calls return that
+:class:`Publication` without writing. No database transaction is open while AM is called. No
+process holds a stored memory credential (E5), so nothing publishes on its own.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -33,7 +39,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from ..errors import ApiError
+from ..errors import AmError, ApiError
 from ..protocol.result import Document, Publication, PublishedCounts
 from .context import Ctx
 from .debates import DebateRef, _append_event
@@ -47,6 +53,7 @@ INCLUDE: tuple[Include, ...] = ("agreed", "contested", "unanswered", "conceded",
                                 "open_questions", "blind_spots", "evidence", "verdict")  # fmt: skip
 #: Result list -> the claim state its summary names.
 STATES = {"agreed": "agreed", "contested": "contested", "unanswered_attacks": "unanswered"}
+RETRY_AFTER = 60  # AM's rate window, the Retry-After it sends with RATE_LIMITED
 
 
 class PublishRequest(DebateRef):
@@ -126,8 +133,8 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
     for n, s in enumerate(doc.blind_spots, 1):
         if "blind_spots" not in include or left_out & set(s.basis):
             continue
-        if quoting and s.source == "judge_note":
-            continue
+        if (quoting and s.source == "judge_note") or (not people and s.source == "room_flag"):
+            continue  # the judge may quote a person; a room flag is a person's own words
         detail = {**base, "kind": "blind_spot", "source": s.source, "basis": s.basis}
         calls.append(("record_finding", {
             "summary": f"[blind spot: {s.source}] {_line(s.text)}", "status": "open",
@@ -173,20 +180,35 @@ def publish(ctx: Ctx, req: PublishRequest) -> Publication:
     from ..memory import front_door
 
     assert ctx.workspace is not None and ctx.bearer is not None
+    include: list[str] = sorted(set(req.include))
+    if include in ([], ["human_text"]):  # human_text adds to the groups named; alone it is none
+        raise ApiError("VALIDATION_ERROR", {"fields": [{"field": "include", "reason": "invalid"}]})
     with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
-        done, doc = _own(ctx, req.debate_id)
+        done, doc, include, sent = _own(ctx, req.debate_id, include)
     ctx.conn = None
     if done is not None:
         return done
     assert doc is not None
-    calls = record(doc, set(req.include))
+    calls = record(doc, include)
     door, investigation = front_door(ctx.platform), str(req.debate_id)
-    for tool, arguments in calls:  # AM's refusal or outage passes on; a retry resumes
-        door.call(tool, ctx.bearer, ctx.workspace,
-                  {"investigation_id": investigation, **arguments}, lang=ctx.lang)  # fmt: skip
+    start = sent
+    try:
+        for tool, arguments in calls[start:]:  # the record is fixed, so a retry resumes here
+            door.call(tool, ctx.bearer, ctx.workspace,
+                      {"investigation_id": investigation, **arguments}, lang=ctx.lang)  # fmt: skip
+            sent += 1
+    except ApiError as exc:  # AM's refusal or outage passes on, after saving what AM took
+        if sent > start:
+            with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+                _progress(ctx, req.debate_id, sent)
+            ctx.conn = None
+        if isinstance(exc, AmError) and exc.code == "RATE_LIMITED":
+            details = {"retry_after": RETRY_AFTER, "done": sent, "calls": len(calls)}
+            raise ApiError("RATE_LIMITED", details) from None
+        raise
     publication = Publication(
         investigation_id=req.debate_id, by=ctx.user_id, at=datetime.now(UTC),
-        include=sorted(set(req.include)), counts=counts(calls),
+        include=include, counts=counts(calls),
     )  # fmt: skip
     with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
         return _done(ctx, req.debate_id, publication)
@@ -203,26 +225,41 @@ def _memory(ctx: Ctx, debate_id: UUID) -> tuple[str, dict]:
     return row[0], row[1]
 
 
-def _own(ctx: Ctx, debate_id: UUID) -> tuple[Publication | None, Document | None]:
-    """The stored publication, or the result to publish once the caller owns the publish."""
+def _own(
+    ctx: Ctx, debate_id: UUID, include: list[str]
+) -> tuple[Publication | None, Document | None, list[str], int]:
+    """The stored publication, or the result to publish once the caller owns the publish, with
+    the groups fixed by the first attempt and how many calls AM already acknowledged."""
     from .results import get
 
     created_by, memory = _memory(ctx, debate_id)
     ctx.require_host(created_by)
     if memory.get("published"):
-        return Publication.model_validate(memory["published"]), None
+        return Publication.model_validate(memory["published"]), None, include, 0
     publisher = memory.get("publisher")
     if publisher not in (None, ctx.user_id):
         raise ApiError("CONFLICT", {"publisher": publisher})
+    if publisher is not None and memory.get("include", include) != include:
+        raise ApiError("CONFLICT", {"include": memory["include"]})  # AM holds the first's groups
     doc = get(ctx, DebateRef(debate_id=debate_id))  # RESULT_NOT_READY until the debate ended
     if publisher is None:
         ctx.conn.execute(
             "UPDATE agents_debate.debates SET meta = jsonb_set(meta, '{memory}',"
-            " coalesce(meta->'memory', '{}') || jsonb_build_object('publisher', %s::text))"
-            " WHERE id = %s",
-            (ctx.user_id, debate_id),
+            " coalesce(meta->'memory', '{}') || jsonb_build_object('publisher', %s::text,"
+            " 'include', %s::jsonb)) WHERE id = %s",
+            (ctx.user_id, json.dumps(include), debate_id),
         )
-    return None, doc
+    return None, doc, include, int(memory.get("done") or 0)
+
+
+def _progress(ctx: Ctx, debate_id: UUID, sent: int) -> None:
+    """How many calls AM acknowledged; a concurrent retry of the same host may be further."""
+    ctx.conn.execute(
+        "UPDATE agents_debate.debates SET meta = jsonb_set(meta, '{memory}',"
+        " coalesce(meta->'memory', '{}') || jsonb_build_object('done',"
+        " greatest(coalesce((meta->'memory'->>'done')::int, 0), %s))) WHERE id = %s",
+        (sent, debate_id),
+    )
 
 
 def _done(ctx: Ctx, debate_id: UUID, publication: Publication) -> Publication:

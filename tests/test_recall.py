@@ -6,15 +6,20 @@ round trip is ``tests/service/test_recall_live.py`` and the a2a body check is
 ``tests/a2a/test_a2a_recall_live.py`` (tier 2).
 """
 
+import socket
+import time
 from types import SimpleNamespace
+
+import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
+from agents_debate.errors import ApiError
 from agents_debate.identity import Platform
 from agents_debate.runner.seats import give_recall
 from agents_debate.service.context import Ctx
 from agents_debate.service.recall import (
-    by_search, by_title, carried, recall, shown, topic_tokens, trust,
+    _recall, by_search, by_title, recall, shown, topic_tokens, trust,
 )  # fmt: skip
 from tests.test_provider_memory_block import ScriptedProvider
 
@@ -125,15 +130,16 @@ def test_recalled_lines_reach_the_opening_inside_the_fence_and_a2a_seats_only_wh
     assert "ZZ-RECALLED" in opening(engine.agents["Rex"])
 
 
-def test_a_follow_up_carries_its_parents_open_claims_and_questions_with_their_labels():
-    answer = {"still_open": ["[A2 contested] Lin (support): Morale rose.",
-                             "[Q1 unanswered question] Omar: What about\nshifts?",
-                             "[blind spot: unexamined_claim] Costs are flat.", "a note", 7],
-              "decided": ["[A1 agreed] Lin (support): Sick leave fell."]}  # fmt: skip
-    assert carried("p", answer) == [
-        {"from_debate_id": "p", "label": "A2", "state": "contested",
-         "text": "Lin (support): Morale rose."},
-        {"from_debate_id": "p", "label": "Q1", "state": "unanswered",
-         "text": "Omar: What about shifts?"},
-    ]  # fmt: skip
-    assert carried("p", None) == []
+def test_a_recall_past_its_deadline_makes_no_further_call():
+    """W8-08: a recall the start stopped waiting for must not keep using the host's AM budget."""
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.setblocking(False)
+        url = "http://127.0.0.1:%d" % listener.getsockname()[1]
+        ctx = Ctx(None, "en", "r", Platform(url), "team_x", bearer="sk_am_throwaway")
+        with pytest.raises(ApiError) as late:
+            _recall(ctx, OWN, "Does remote work raise output?", "en", None, time.monotonic())
+        assert late.value.code == "MEMORY_UNAVAILABLE"
+        with pytest.raises(BlockingIOError):  # nobody connected
+            listener.accept()

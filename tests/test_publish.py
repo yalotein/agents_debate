@@ -7,9 +7,17 @@ unless the host ticks ``human_text``. Pure: the document is built by ``protocol/
 from stored-row shapes; the calls on real services are in ``service/test_publish_live.py``.
 """
 
+from datetime import UTC, datetime
+
+import pytest
+
 from agents_debate.engine.judge import no_synthesis
-from agents_debate.protocol.result import build
-from agents_debate.service.publish import INCLUDE, counts, record
+from agents_debate.errors import ApiError
+from agents_debate.identity import Platform
+from agents_debate.protocol.result import Publication, build
+from agents_debate.service.context import Ctx
+from agents_debate.service.publish import INCLUDE, PublishRequest, counts, publish, record
+from agents_debate.service.recall import carried
 
 A, B, H, J = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(1, 5))
 D = "00000000-0000-0000-0000-0000000000dd"
@@ -61,6 +69,7 @@ LEDGER = {
         {"source": "unanswered_question", "text": "Who pays?", "basis": ["Q2"]},
         {"source": "unexamined_claim", "text": "Costs are flat.", "basis": ["A3"]},
         {"source": "judge_note", "text": "Nobody asked Hana's team twice.", "basis": []},
+        {"source": "room_flag", "text": "My manager Bob is lying.", "basis": []},
     ],
 }  # fmt: skip
 
@@ -147,3 +156,43 @@ def test_only_a_decided_synthesis_is_a_verdict_and_include_filters():
     assert sorted(by_key(record(document(), ["agreed"]))) == ["claim:A1", "start"]
     assert sorted(by_key(record(document(), ["agreed", "evidence"]))) == [
         "claim:A1", "source:A1:support:S1", "start"]  # fmt: skip
+
+
+def test_a_room_flag_is_a_persons_words_and_needs_the_tick():
+    """W8-02: the room's flag becomes a blind spot with no basis, but a person wrote it."""
+    assert "Bob" not in str(record(document(), INCLUDE))
+    ticked = by_key(record(document(), [*INCLUDE, "human_text"]))
+    assert (
+        ticked["blind_spot:5"][1]["summary"] == "[blind spot: room_flag] My manager Bob is lying."
+    )
+
+
+def test_human_text_alone_names_no_group_and_is_refused_before_anything_is_written():
+    """W8-05: it would publish an empty record and store it as final."""
+    ctx = Ctx(None, "en", "r", Platform("http://127.0.0.1:9"), "team_x", bearer="sk_am_throwaway")
+    for include in (["human_text"], []):
+        with pytest.raises(ApiError) as refused:
+            publish(ctx, PublishRequest(debate_id=D, include=include))
+        assert refused.value.code == "VALIDATION_ERROR"
+
+
+def published(doc, include):
+    when = datetime(2026, 11, 22, tzinfo=UTC)
+    publication = Publication(investigation_id=D, by="u", at=when, include=sorted(include),
+                              counts=counts(record(doc, include)))  # fmt: skip
+    return doc.model_copy(
+        update={"memory": doc.memory.model_copy(update={"published": publication})}
+    )
+
+
+def test_a_follow_up_carries_exactly_the_open_claims_and_questions_its_parent_published():
+    """W8-04: from the publication, not AM's still_open (remarks added, supported ones left out)."""
+    assert carried(document()) == []  # never published: nothing to carry
+    assert carried(published(document(), INCLUDE)) == [
+        {"from_debate_id": D, "label": "A2", "state": "contested",
+         "text": "Lin (support): Morale rose."},
+        {"from_debate_id": D, "label": "Q1", "state": "unanswered", "text": "Omar: What about shifts?"},
+    ]  # fmt: skip
+    ticked = carried(published(document(), [*INCLUDE, "human_text"]))
+    assert [item["label"] for item in ticked] == ["A2", "C1", "Q1", "Q2", "Q3"]
+    assert carried(published(document(), ["agreed"])) == []

@@ -156,7 +156,7 @@ class Memory(_Doc):
 
 
 class Carried(_Doc):
-    """An item a follow-up carried from its parent: open there, as memory gave it back (B8)."""
+    """An item a follow-up carried from its parent: open there, as its publication wrote it (B8)."""
 
     from_debate_id: UUID
     label: str  # the parent's claim or question label

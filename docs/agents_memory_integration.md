@@ -19,7 +19,7 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   (`GET /am/v1/tools`, with the caller's credential) and checks that every tool and argument
   exists, that `record_finding.status` allows `open` and `decided`, and that
   `record_claim_provenance.stance` allows `support` and `contradict`. The answer is cached for
-  10 minutes. `agents-debate doctor` repeats it and shows a `memory` line.
+  10 minutes. `agents-debate doctor` repeats it, past the cache, and shows a `memory` line.
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
@@ -77,24 +77,33 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   verdict, recalled lines or sources of a conceded claim. `include` picks the groups (`agreed`,
   `contested`, `unanswered`, `conceded`, `open_questions`, `blind_spots`, `evidence`, `verdict`;
   all by default). **Text a person wrote stays out of shared memory unless the host adds
-  `human_text`:** a `human` seat's claims and questions, the room's questions, the blind spots
-  that repeat them, a rebuttal of theirs quoted in a concession (the person is named, not
-  quoted), sources only they cited, and, in a debate with a human seat, the verdict and the
+  `human_text`:** a `human` seat's claims and questions, the room's questions and flags, the
+  blind spots that repeat them, a rebuttal of theirs quoted in a concession (the person is
+  named, not quoted), sources only they cited, and, in a debate with a human seat, the verdict and the
   judge's own blind spots, which may quote them.
 
   Each call carries a fixed idempotency key (`ad:<debate id>:claim:A1`, ...), and the result is
   written once when the debate ends, so a retry sends the same content and AM stores nothing
   twice. The first host to publish owns it; another host gets `CONFLICT` naming the publisher
-  until it is done. When every call is done the `memory.published` event and an audit row are
+  until it is done. The first attempt also fixes `include` (`human_text` adds to the groups
+  named and is a `VALIDATION_ERROR` alone); a retry naming other groups gets `CONFLICT` with
+  `details.include`. A failed attempt saves how many calls AM acknowledged and the next one
+  resumes after them, so AM's per-credential limit (50 requests a minute by default) only slows
+  a long record down: `RATE_LIMITED` comes back with `retry_after`, `done` and `calls`, and
+  `agents-debate run` waits it out up to five times. When every call is done the `memory.published` event and an audit row are
   written and the result's `memory.published` shows the publication (who, when, what was
   included, counts); later calls return it and write nothing.
 
 - **Follow-ups** (rulings B7, B8). `debates create --from-debate-id ID` (`from_debate_id`)
   records an ended debate of the workspace as the new debate's parent. Its start recalls the
   parent first, whatever its title, as one of the three investigations, so a follow-up sees what
-  its parent published; the parent's open claims and questions (labelled `still_open` lines) are
+  its parent published (named by the parent's own topic and end date; a parent that was never
+  published is skipped and the other matches stand). The parent's open claims and questions are
   the `memory.recalled` event's `carried` items, and the result document repeats them as
-  `carried[]`. What to carry into the new brief is the client's choice. Their final state in the
+  `carried[]`: exactly the open claims and questions its publication wrote, rebuilt from its
+  stored result and `include`, since AM's `still_open` adds remarks to each line, leaves out an
+  open finding with a supporting source and is cut to the recall budget; none when the parent
+  was not published. What to carry into the new brief is the client's choice. Their final state in the
   follow-up and the web screens (the publish and follow-up dialogs, the lineage page) come with
   the web app.
 

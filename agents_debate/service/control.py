@@ -73,8 +73,11 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
     debate = read(ctx, req.debate_id)
     seats = debate.seats
     _refuse_unheld(seats)
-    parent = str(debate.from_debate_id) if debate.from_debate_id else None
+    parent_id = debate.from_debate_id
+    parent = _parent(ctx, parent_id) if parent_id else None
     recalled = recall(ctx, str(req.debate_id), debate.topic, debate.language or "en", parent)
+    if parent_id is not None:  # what the parent published and left open (B8)
+        recalled["carried"] = _carried(ctx, parent_id)
     share = bool(((debate.config or {}).get("memory") or {}).get("share_with_remote"))
     remote = any(s.kind == "a2a" for s in seats)
     recalled["shared_with_remote"] = share and remote and bool(recalled["lines"])
@@ -95,6 +98,29 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
         )
     _append_event(ctx, req.debate_id, "debate.queued", {})
     return read(ctx, req.debate_id)
+
+
+def _parent(ctx: Ctx, debate_id: UUID) -> dict[str, str | None]:
+    """A follow-up's parent as recall names it: its own topic and end date, whether or not memory
+    lists it."""
+    row = ctx.conn.execute(
+        "SELECT topic, ended_at FROM agents_debate.debates WHERE id = %s", (debate_id,)
+    ).fetchone()
+    topic, ended = row if row else ("", None)
+    return {"id": str(debate_id), "title": topic, "last_activity": ended and ended.isoformat()}
+
+
+def _carried(ctx: Ctx, debate_id: UUID) -> list[dict[str, str]]:
+    """What the parent published and left open (B8); nothing when it stored no result."""
+    from .recall import carried
+    from .results import get
+
+    try:
+        return carried(get(ctx, DebateRef(debate_id=debate_id)))
+    except ApiError as exc:
+        if exc.code != "RESULT_NOT_READY":
+            raise
+        return []
 
 
 def _check_remote(ctx: Ctx, agent_ids: set) -> None:

@@ -8,8 +8,9 @@ identity, checks live membership and applies its own limits.
 ``MEMORY_CONTRACT`` names each tool AD calls and every argument it may send. Before the first
 call the handshake reads AM's tool catalogue (``GET /am/v1/tools``, which needs a credential)
 and checks that each tool and argument exists and that the values AD sends are allowed. The
-answer is cached for 10 minutes. A mismatch is ``MEMORY_CONTRACT_MISMATCH``, naming the tool
-and the argument; AM not answering is ``MEMORY_UNAVAILABLE``. AM's own refusals (``CONFLICT``,
+answer is cached for 10 minutes; ``doctor`` asks again each time. A mismatch is
+``MEMORY_CONTRACT_MISMATCH``, naming the tool and the argument; AM not answering is
+``MEMORY_UNAVAILABLE``. AM's own refusals (``CONFLICT``,
 ``WORKSPACE_NOT_AVAILABLE`` ...) pass on unchanged as :class:`AmError`.
 """
 
@@ -102,12 +103,13 @@ class MemoryFrontDoor:
         self._checked: tuple[float, dict[str, str] | None] | None = None
         self._lock = threading.Lock()
 
-    def handshake(self, bearer: str, *, lang: str = "en") -> None:
-        """Check AM's catalogue against the contract (cached 10 minutes); raises on a mismatch."""
+    def handshake(self, bearer: str, *, lang: str = "en", fresh: bool = False) -> None:
+        """Check AM's catalogue against the contract (cached 10 minutes, or asked again and
+        cached anew when ``fresh``); raises on a mismatch."""
         now = self._clock()
         with self._lock:
             checked = self._checked
-        if checked is None or checked[0] <= now:
+        if fresh or checked is None or checked[0] <= now:
             body = self._send("GET", "/tools", bearer, None, lang)
             checked = (now + HANDSHAKE_TTL, contract_mismatch(body))
             with self._lock:

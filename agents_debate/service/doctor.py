@@ -72,7 +72,7 @@ def memory_check(ctx: Ctx) -> Check:
 
     assert ctx.bearer is not None
     try:
-        front_door(ctx.platform).handshake(ctx.bearer, lang=ctx.lang)
+        front_door(ctx.platform).handshake(ctx.bearer, lang=ctx.lang, fresh=True)
     except ApiError as exc:
         return Check(name="memory", ok=False, cause=exc.code.lower())
     return Check(name="memory", ok=True)

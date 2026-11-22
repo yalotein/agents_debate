@@ -27,7 +27,7 @@
    "type": "object"
   },
   "Carried": {
-   "description": "An item a follow-up carried from its parent: open there, as memory gave it back (B8).",
+   "description": "An item a follow-up carried from its parent: open there, as its publication wrote it (B8).",
    "properties": {
     "from_debate_id": {
      "format": "uuid",

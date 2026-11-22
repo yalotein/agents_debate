@@ -41,6 +41,7 @@ from .term import _clean
 SEAT_PREFIX = "sk_ad_seat_"
 END_EXIT = {"completed": 0, "stopped": 10, "failed": 11}
 RETRY_S = 5.0
+PUBLISH_WAITS = 5  # about 45 memory calls get through per wait; a later publish resumes the rest
 
 
 def add(parent: Any, t: Any) -> None:
@@ -119,8 +120,17 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
 
 
 def _publish(client: Any, debate_id: str, workspace: str | None, lang: str) -> None:
-    """``memory publish ID``; a failure is said and the debate's own exit code stands."""
-    status, body = _call(client, "memory.publish", {"debate_id": debate_id}, workspace)
+    """``memory publish ID``; a failure is said and the debate's own exit code stands. AM's rate
+    limit is waited out a few times: each retry resumes where the last one stopped."""
+    for waited in range(PUBLISH_WAITS + 1):
+        status, body = _call(client, "memory.publish", {"debate_id": debate_id}, workspace)
+        if status != 429 or waited == PUBLISH_WAITS:
+            break
+        details = body["error"].get("details") or {}
+        wait = int(details.get("retry_after") or 60)
+        _say("cli.run.publish_waiting", lang, seconds=wait, done=details.get("done", "-"),
+             calls=details.get("calls", "-"))  # fmt: skip
+        time.sleep(wait)
     if status == 200:
         _say("cli.run.published", lang, **body["counts"])
     else:
