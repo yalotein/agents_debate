@@ -1,0 +1,18 @@
+{
+  "topic": 2000,
+  "title": 200,
+  "brief": 20000,
+  "seatName": 80,
+  "seatRole": 500,
+  "debatersMin": 2,
+  "debatersMax": 8,
+  "roundsMin": 3,
+  "roundsMax": 20,
+  "roundsDefault": 5,
+  "durationMinutes": 120,
+  "speechSeconds": {
+    "local": 180,
+    "connected": 300,
+    "human": 900
+  }
+}

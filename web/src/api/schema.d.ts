@@ -741,6 +741,11 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /**
+             * Imported
+             * @default false
+             */
+            imported: boolean;
             /** Workspace Id */
             workspace_id: string;
             /** Brief */
@@ -794,6 +799,11 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /**
+             * Imported
+             * @default false
+             */
+            imported: boolean;
         };
         /** DeclineRequestBody */
         DeclineRequestBody: {
@@ -1090,6 +1100,8 @@ export interface components {
             agent_id?: string | null;
             /** User Id */
             user_id?: string | null;
+            /** Imported Provider */
+            imported_provider?: string | null;
         };
         /** SeatToken */
         SeatToken: {

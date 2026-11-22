@@ -164,7 +164,7 @@ CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is
 
 ### Web app
 
-`agents-debate serve` also serves the Vue app built into `web/dist` (`pnpm -C web build`) on the same origin as `/ad/v1`, with a Content-Security-Policy that loads only from that origin. Any path outside `/ad` and `/am` that is not a built file gets the app, whose router answers it; this includes the mailed-link landings `/workbench#/auth/invite`, `#/auth/reset` and `#/auth/magic`, which agents_memory points at this origin when its `AM_AUTH_LINK_BASE` is set. The app signs in with the `ad_session` cookie and calls only the routes below; its types are generated from `/openapi.json` (`pnpm -C web check:api`). This build has sign-in, the three mailed-link pages, the workspace switcher, members and invites, and access keys; see [`web/README.md`](../web/README.md).
+`agents-debate serve` also serves the Vue app built into `web/dist` (`pnpm -C web build`) on the same origin as `/ad/v1`, with a Content-Security-Policy that loads only from that origin. Any path outside `/ad` and `/am` that is not a built file gets the app, whose router answers it; this includes the mailed-link landings `/workbench#/auth/invite`, `#/auth/reset` and `#/auth/magic`, which agents_memory points at this origin when its `AM_AUTH_LINK_BASE` is set. The app signs in with the `ad_session` cookie and calls only the routes below; its types are generated from `/openapi.json` (`pnpm -C web check:api`). This build has sign-in, the three mailed-link pages, the workspace switcher, members and invites, access keys, the debate list and archive, the guided create flow with its seat builder, and the report of a debate (its verdict as `result.get` returns it, and the transcript); see [`web/README.md`](../web/README.md).
 
 ### GUI
 
@@ -183,7 +183,7 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | Method and path | Capability | Success |
 | --- | --- | --- |
 | `POST /ad/v1/w/{ws}/debates` | `debates.create` (header `Idempotency-Key`: the same key returns the same debate) | 201 + `Location` |
-| `GET /ad/v1/w/{ws}/debates?status=&mine=&q=&limit=&cursor=` | `debates.list` (newest first; `q`: the topic contains it, any case; `limit` 1 to 200, `next_cursor`) | 200 |
+| `GET /ad/v1/w/{ws}/debates?status=&mine=&q=&limit=&cursor=` | `debates.list` (newest first; `q`: the topic contains it, any case; `limit` 1 to 200, `next_cursor`; `imported` marks a debate made by `import-archive`, and in `debates.get` an imported seat's `imported_provider` names the provider its archive gave) | 200 |
 | `GET /ad/v1/w/{ws}/debates/{debate_id}` | `debates.get` | 200 |
 | `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only) | 200 |
 | `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |

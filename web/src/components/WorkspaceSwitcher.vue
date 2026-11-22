@@ -5,12 +5,13 @@ import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenu
 import { ChevronDown } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSession } from '../stores/session'
 import { useCurrentWorkspace } from './workspace'
 import { workspaceName } from './names'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const session = useSession()
 const { workspaces } = storeToRefs(session)
@@ -19,7 +20,8 @@ const current = computed(() => workspaces.value?.find((item) => item.workspaceId
 
 function open(id: string) {
   session.remember(id)
-  router.push(`/w/${encodeURIComponent(id)}/members`)
+  const same = /\/(members|archive)$/.exec(route.path)?.[0] ?? '' // a debate exists in one workspace only
+  router.push(`/w/${encodeURIComponent(id)}${same}`)
 }
 </script>
 

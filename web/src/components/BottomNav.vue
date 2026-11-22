@@ -12,11 +12,19 @@ const { t } = useI18n()
 const route = useRoute()
 const { me } = storeToRefs(useSession())
 const ws = useCurrentWorkspace()
-const items = computed(() => [
-  { to: '/w', key: 'nav.workspaces', icon: meaning.workspaces },
-  ...(ws.value ? [{ to: `/w/${encodeURIComponent(ws.value)}/members`, key: 'nav.members', icon: meaning.members }] : []),
-  { to: '/account/keys', key: 'nav.keys', icon: meaning.accessKey },
-])
+const items = computed(() => {
+  const home = ws.value ? `/w/${encodeURIComponent(ws.value)}` : null
+  return [
+    ...(home
+      ? [
+          { to: home, key: 'nav.debates', icon: meaning.debates },
+          { to: `${home}/archive`, key: 'nav.archive', icon: meaning.archive },
+          { to: `${home}/members`, key: 'nav.members', icon: meaning.members },
+        ]
+      : [{ to: '/w', key: 'nav.workspaces', icon: meaning.workspaces }]),
+    { to: '/account/keys', key: 'nav.keys', icon: meaning.accessKey },
+  ]
+})
 </script>
 
 <template>

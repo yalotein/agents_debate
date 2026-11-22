@@ -23,7 +23,8 @@ export default tseslint.config(
         'error',
         ...network.map(({ name, message }) => ({ object: 'window', property: name, message })),
       ],
-      // Untrusted text reaches HTML only through src/render/ (design 12 section 5); none in this build.
+      // Untrusted text reaches the page only through src/render/SafeText (design 12 section 5), which builds
+      // Vue nodes, never HTML.
       'vue/no-v-html': 'error',
       'vue/multi-word-component-names': 'off',
       'vue/max-attributes-per-line': 'off',

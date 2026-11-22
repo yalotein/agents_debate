@@ -1,0 +1,113 @@
+<script setup lang="ts">
+// The seat editor (design 32 section 7.4): name, stance, what to examine, and the part that depends on
+// the kind. A local agent picks its CLI and model; Codex is listed but not offered until its read
+// canary passes on a runner (ruling F35). A connected agent is one registered in this workspace. A
+// human seat goes to a member of the workspace. Per-seat rules and per-seat web research have no
+// request field yet, so they are not drawn (7.0); the "Advanced" panel arrives with them.
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { agents_list, type Agent } from '../../api/debates'
+import { members_list, type Member } from '../../api/identity'
+import Modal from '../../components/Modal.vue'
+import { useSession } from '../../stores/session'
+import { useDraft } from './draft'
+import { limits, MODELS, STANCES, type DraftSeat } from './plan'
+
+const props = defineProps<{ seat: DraftSeat; taken: string[] }>()
+const emit = defineEmits<{ save: [seat: DraftSeat]; close: [] }>()
+const { t } = useI18n()
+const session = useSession()
+const { me, workspaces } = storeToRefs(session)
+const draft = useDraft()
+const form = ref<DraftSeat>({ ...props.seat })
+const open = ref(true)
+const agents = ref<Agent[] | null>(null)
+const members = ref<Member[] | null>(null)
+const team = computed(() => workspaces.value?.find((w) => w.workspaceId === draft.ws)?.kind === 'team')
+const local = computed(() => form.value.kind === 'claude_code' || form.value.kind === 'codex')
+const name = computed(() => form.value.name.trim())
+const nameError = computed(() => (!name.value ? t('setup.name_required') : props.taken.includes(name.value) ? t('setup.name_taken') : null))
+const ready = computed(() => !nameError.value && (form.value.kind !== 'connected' || Boolean(form.value.agent)))
+
+onMounted(async () => {
+  try {
+    if (form.value.kind === 'connected') agents.value = (await agents_list(draft.ws)).items
+    if (form.value.kind === 'human') members.value = team.value ? (await members_list(draft.ws)).members : []
+  } catch {
+    agents.value ??= []
+    members.value ??= []
+  }
+})
+
+function close(value: boolean) {
+  if (!value) emit('close')
+}
+</script>
+
+<template>
+  <Modal :open="open" :title="t(`setup.seat_title_${seat.kind}`)" @update:open="close">
+    <form class="flex flex-col gap-4" @submit.prevent="ready && emit('save', { ...form, name })">
+      <label class="flex flex-col gap-2">
+        <span class="label">{{ t('setup.seat_name') }}</span>
+        <input v-model="form.name" class="input" :maxlength="limits.seatName" :aria-invalid="Boolean(nameError)" aria-describedby="seat-name-help" />
+        <span v-if="nameError" id="seat-name-help" class="small text-error">{{ nameError }}</span>
+      </label>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="label mb-2">{{ t('setup.stance') }}</legend>
+        <div class="segmented">
+          <button v-for="stance in STANCES" :key="stance" type="button" :aria-pressed="form.stance === stance" @click="form.stance = stance">
+            {{ t(`debate.stance_${stance}`) }}
+          </button>
+        </div>
+      </fieldset>
+      <label class="flex flex-col gap-2">
+        <span class="label">{{ t('setup.role') }}</span>
+        <textarea v-model="form.role" class="input area" rows="3" :maxlength="limits.seatRole" />
+        <span class="small text-secondary">{{ t('setup.role_help') }}</span>
+      </label>
+      <template v-if="local">
+        <label class="flex flex-col gap-2">
+          <span class="label">{{ t('setup.product') }}</span>
+          <select v-model="form.kind" class="input">
+            <option value="claude_code">{{ t('debate.product_claude_code') }}</option>
+            <option value="codex" disabled>{{ t('debate.product_codex') }} - {{ t('setup.not_enabled') }}</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-2">
+          <span class="label">{{ t('setup.model') }}</span>
+          <select v-model="form.model" class="input">
+            <option :value="null">{{ t('setup.model_default') }}</option>
+            <option v-for="model in MODELS" :key="model" :value="model">{{ model }}</option>
+          </select>
+        </label>
+      </template>
+      <label v-else-if="seat.kind === 'connected'" class="flex flex-col gap-2">
+        <span class="label">{{ t('setup.agent') }}</span>
+        <select v-model="form.agent" class="input" :disabled="!agents?.length">
+          <option :value="null" disabled>{{ t('setup.agent_choose') }}</option>
+          <option v-for="agent in agents ?? []" :key="agent.id" :value="agent.name">{{ agent.name }} ({{ agent.status }})</option>
+        </select>
+        <span v-if="agents && !agents.length" class="small text-secondary">{{ t('setup.no_agents') }}</span>
+      </label>
+      <label v-else class="flex flex-col gap-2">
+        <span class="label">{{ t('setup.holder') }}</span>
+        <select v-model="form.holder" class="input">
+          <option :value="me?.userId">{{ me?.email ?? me?.userId }} {{ t('members.you') }}</option>
+          <option v-for="member in (members ?? []).filter((m) => m.userId !== me?.userId)" :key="member.userId" :value="member.userId">
+            {{ member.email ?? member.userId }}
+          </option>
+        </select>
+        <span class="small text-secondary">{{ t('setup.holder_help') }}</span>
+      </label>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="!ready">{{ t('setup.seat_save') }}</button>
+      </div>
+    </form>
+  </Modal>
+</template>
+
+<style scoped>
+.area { padding: 8px 12px; resize: vertical; }
+</style>

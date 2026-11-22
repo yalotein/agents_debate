@@ -32,9 +32,10 @@ AGENT_KINDS = ("connected", "a2a")  # seats that name a registered agent
 LOCAL_KINDS = ("claude_code", "codex")  # the 4th --seat part is the model of these CLIs
 LIVE = ("queued", "running", "paused")  # a debate in these states is never deleted
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+IMPORTED = "coalesce(meta->>'source' = 'archive', false)"  # from import-archive (ruling F30)
 COLUMNS = (
     "id, tenant, title, topic, brief, language, config, status, status_reason, round, "
-    "created_by, created_at, started_at, ended_at, next_seq - 1"
+    "created_by, created_at, started_at, ended_at, next_seq - 1, " + IMPORTED
 )
 SUMMARY = "id, title, topic, language, status, status_reason, created_by, created_at, ended_at"
 
@@ -133,6 +134,7 @@ class SeatOut(Seat):
     agent_id: UUID | None = None
     user_id: str | None = None  # who holds a human seat
     external: str | None = None  # an a2a seat: the host its turns go to
+    imported_provider: str | None = None  # an imported seat's original provider (F30)
 
 
 class DebateSummary(BaseModel):
@@ -145,6 +147,7 @@ class DebateSummary(BaseModel):
     created_by: str
     created_at: datetime
     ended_at: datetime | None
+    imported: bool = False  # made by import-archive from an old JSON archive
 
 
 class Debate(DebateSummary):
@@ -240,8 +243,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         raise _not_found()
     seats = ctx.conn.execute(
         "SELECT s.id, s.position, s.status, s.name, s.stance, s.kind, s.role, s.model,"
-        " s.agent_id, s.user_id, a.name, a.interface_url FROM agents_debate.seats s"
-        " LEFT JOIN agents_debate.agents"
+        " s.agent_id, s.user_id, a.name, a.interface_url, s.meta->>'imported_provider'"
+        " FROM agents_debate.seats s LEFT JOIN agents_debate.agents"
         " a ON a.id = s.agent_id WHERE s.debate_id = %s ORDER BY s.position",
         (debate_id,),
     ).fetchall()
@@ -262,11 +265,13 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         started_at=row[12],
         ended_at=row[13],
         last_seq=row[14],
+        imported=row[15],
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],
                     role=s[6], model=s[7], agent_id=s[8], user_id=s[9],
                     agent=s[10] if s[5] in AGENT_KINDS else None,
-                    external=urlsplit(s[11]).hostname if s[5] == "a2a" and s[11] else None)
+                    external=urlsplit(s[11]).hostname if s[5] == "a2a" and s[11] else None,
+                    imported_provider=s[12])
             for s in seats
         ],
     )  # fmt: skip
@@ -340,11 +345,11 @@ def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
         where.append("(created_at, id) < (%s, %s)")
         params += _after(req.cursor)
     rows = ctx.conn.execute(
-        f"SELECT {SUMMARY} FROM agents_debate.debates WHERE {' AND '.join(where)}"
+        f"SELECT {SUMMARY}, {IMPORTED} FROM agents_debate.debates WHERE {' AND '.join(where)}"
         " ORDER BY created_at DESC, id DESC LIMIT %s",
         (*params, req.limit + 1),
     ).fetchall()
-    names = SUMMARY.split(", ")
+    names = [*SUMMARY.split(", "), "imported"]
     items = [DebateSummary(**dict(zip(names, row))) for row in rows[: req.limit]]
     more = len(rows) > req.limit
     return DebatePage(

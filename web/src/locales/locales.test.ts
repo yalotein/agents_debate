@@ -28,6 +28,20 @@ const FAMILIES: Record<string, string[]> = {
   'common.copy_': ['idle', 'copied', 'refused'],
   'keys.state_': ['active', 'expired', 'revoked'],
   'connect.tab_': ['cli', 'mcp', 'http', 'agent'],
+  'debate.status_': ['draft', 'queued', 'running', 'paused', 'completed', 'stopped', 'failed'],
+  'debate.stance_': ['support', 'oppose', 'neutral', 'judge'],
+  'debate.kind_': ['claude_code', 'codex', 'connected', 'human'],
+  'debate.language_': ['en', 'zh'],
+  'debate.stage_': ['opening', 'cross_examination', 'rebuttal', 'closing'],
+  'setup.step_': ['topic', 'roster', 'protocol', 'review'],
+  'setup.check_': ['topic', 'seat_count', 'names_empty', 'names_unique', 'agent_missing', 'codex_off'],
+  'setup.warn_': ['one_side', 'same_model', 'no_judge'],
+  'setup.seat_title_': ['claude_code', 'codex', 'connected', 'human'],
+  'report.level_': ['low', 'medium', 'high'],
+  'report.no_synthesis_': ['stopped', 'judge_absent', 'judge_failed', 'judge_footer', 'no_speeches'],
+  'report.ended_': ['max_rounds', 'time_limit', 'pause_limit', 'all_seats_muted', 'stopped_by_host', 'reclaim_limit', 'store_rejected'],
+  'report.event_': ['queued', 'started', 'resumed', 'round', 'paused', 'resumed_by_host', 'stop_requested', 'completed'],
+  'report.md_': ['verdict', 'judge_text', 'transcript', 'round', 'status'],
 }
 
 describe('locale catalogues', () => {

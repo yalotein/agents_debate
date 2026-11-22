@@ -107,7 +107,8 @@ def test_shell_identity_pages_in_two_browsers():
         guest.get_by_role("link", name="Sign in to accept").click()
         sign_in(guest, None, b.email)
         guest.get_by_role("button", name="Accept").click()
-        expect(guest).to_have_url(f"{base}/w/{team}/members")
+        expect(guest).to_have_url(f"{base}/w/{team}")  # accept opens the workspace's debates
+        guest.get_by_role("link", name="Members").click()
         expect(guest.get_by_text("Only owners can change members.")).to_be_visible()
         guest.get_by_role("button", name="Leave the workspace").click()
         guest.get_by_role("dialog").get_by_role("button", name="Leave the workspace").click()

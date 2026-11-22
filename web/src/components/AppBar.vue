@@ -20,9 +20,15 @@ const route = useRoute()
 const session = useSession()
 const { me } = storeToRefs(session)
 const ws = useCurrentWorkspace()
-const destinations = computed(() =>
-  ws.value ? [{ to: `/w/${encodeURIComponent(ws.value)}/members`, key: 'nav.members' }] : [],
-)
+const destinations = computed(() => {
+  if (!ws.value) return []
+  const home = `/w/${encodeURIComponent(ws.value)}`
+  return [
+    { to: home, key: 'nav.debates' },
+    { to: `${home}/archive`, key: 'nav.archive' },
+    { to: `${home}/members`, key: 'nav.members' },
+  ]
+})
 watchEffect(() => {
   if (me.value) session.loadWorkspaces().catch(() => undefined)  // the switcher shows what it has
 })

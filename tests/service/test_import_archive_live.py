@@ -72,9 +72,10 @@ def test_archives_become_ended_debates_once_on_every_face(api, tmp_path):
     assert created == datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
     debate = api.get(f"/ad/v1/w/{team}/debates/{debate_id}", headers=headers).json()
     assert (debate["round"], debate["last_seq"], debate["ended_at"] is not None) == (3, 2, True)
-    assert [(s["name"], s["kind"]) for s in debate["seats"]] == [
-        ("Ana", "claude_code"), ("Ben", "codex"), ("Kim", "human"),
+    assert [(s["name"], s["kind"], s["imported_provider"]) for s in debate["seats"]] == [
+        ("Ana", "claude_code", "claude_code"), ("Ben", "codex", "codex"), ("Kim", "human", None),
     ]  # fmt: skip
+    assert debate["imported"] and listed["items"][0]["imported"]  # the history says "imported"
 
     with serving() as url:
         env = {**os.environ, "AGENTS_DEBATE_URL": url, "AGENTS_MEMORY_API_KEY": b.token}

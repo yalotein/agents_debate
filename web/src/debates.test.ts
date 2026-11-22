@@ -1,0 +1,115 @@
+// Row 6.2's own logic: the untrusted-text renderer, the create flow's rules and the result record.
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import type { Debate, DebateEvent, Result } from './api/debates'
+import { defaultSeats, estimate, problems, stagesFor, toRequest, type DraftSeat } from './pages/setup/plan'
+import { confidenceLevel, fileName, toMarkdown, transcript, verdict } from './pages/report/record'
+import SafeText from './render/SafeText'
+
+const render = (text: string) => mount(SafeText, { props: { text } })
+
+describe('SafeText', () => {
+  it('keeps markup as text and draws only the subset', () => {
+    const view = render('<img src=x onerror=alert(1)> **bold** and *em*\n\n- one\n- two\n\n1. first\n# Title\n\n$5 and $6')
+    expect(view.find('img').exists()).toBe(false)
+    expect(view.text()).toContain('<img src=x onerror=alert(1)>')
+    expect(view.find('strong').text()).toBe('bold')
+    expect(view.find('em').text()).toBe('em')
+    expect(view.findAll('ul li').map((li) => li.text())).toEqual(['one', 'two'])
+    expect(view.find('ol li').text()).toBe('first')
+    expect(view.findAll('h1, h2, h3')).toHaveLength(0)
+    expect(view.text()).toContain('$5 and $6')
+  })
+
+  it('links only http and https, in a new tab without opener or referrer', () => {
+    const view = render('[ok](https://example.org/a) [bad](javascript:alert(1)) [data](data:text/html,x)')
+    const links = view.findAll('a')
+    expect(links).toHaveLength(1)
+    expect(links[0].attributes()).toMatchObject({ href: 'https://example.org/a', target: '_blank', rel: 'noopener noreferrer nofollow' })
+    expect(view.text()).toContain('[bad](javascript:alert(1))')
+  })
+})
+
+describe('the create flow', () => {
+  const seats = () => defaultSeats((l) => `Agent ${l}`, 'Judge')
+
+  it('follows the stages from the round count', () => {
+    expect(stagesFor(3)).toEqual(['opening', 'rebuttal', 'closing'])
+    expect(stagesFor(5)).toEqual(['opening', 'cross_examination', 'rebuttal', 'closing'])
+  })
+
+  it('starts from three sides and a judge, with only warnings about one model', () => {
+    const start = seats()
+    expect(start.map((s) => [s.name, s.stance, s.kind])).toEqual([
+      ['Agent A', 'support', 'claude_code'], ['Agent B', 'oppose', 'claude_code'],
+      ['Agent C', 'neutral', 'claude_code'], ['Judge', 'judge', 'claude_code'],
+    ])
+    expect(problems(start, 'Q?')).toEqual({ errors: [], warnings: ['same_model'] })
+    expect(estimate(start, 5)).toEqual({ seats: 3, speeches: 15, longest: 3 })
+  })
+
+  it('blocks what the service refuses and warns about the rest', () => {
+    const one: DraftSeat[] = [{ name: 'A', stance: 'support', kind: 'human', role: '' }]
+    expect(problems(one, ' ').errors).toEqual(['topic', 'seat_count'])
+    const bad: DraftSeat[] = [
+      { name: 'A', stance: 'support', kind: 'connected', role: '' },
+      { name: 'A', stance: 'support', kind: 'codex', role: '' },
+    ]
+    expect(problems(bad, 'Q').errors).toEqual(['names_unique', 'agent_missing', 'codex_off'])
+    expect(problems(bad, 'Q').warnings).toEqual(['one_side', 'no_judge'])
+  })
+
+  it('sends a model only for a local seat and an agent only for a connected one', () => {
+    const sent = toRequest([
+      { name: ' Lin ', stance: 'oppose', kind: 'human', role: 'r', model: 'opus', agent: 'x', holder: 'u1' },
+      { name: 'Bot', stance: 'support', kind: 'connected', role: '', model: 'opus', agent: 'lab' },
+      { name: 'Cl', stance: 'neutral', kind: 'claude_code', role: '', model: '' },
+    ])
+    expect(sent).toEqual([
+      { name: 'Lin', stance: 'oppose', kind: 'human', role: 'r', model: null, agent: null },
+      { name: 'Bot', stance: 'support', kind: 'connected', role: '', model: null, agent: 'lab' },
+      { name: 'Cl', stance: 'neutral', kind: 'claude_code', role: '', model: null, agent: null },
+    ])
+  })
+})
+
+describe('the result record', () => {
+  const seat = (id: string, name: string) => ({ id, name, stance: 'support', kind: 'claude_code', role: '', position: 0, status: 'active' }) as Debate['seats'][number]
+  const debate = { topic: 'Adopt X?', brief: '', status: 'stopped', seats: [seat('s1', 'Ana'), seat('s2', 'Ben')] } as unknown as Debate
+  const event = (seq: number, type: string, payload: Record<string, unknown>, seatId: string | null = null) =>
+    ({ seq, type, payload, seatId, round: 1, at: '', actor: { kind: 'runner', id: null }, v: 1, debateId: 'd' }) as DebateEvent
+
+  it('lists speeches, failures, messages and system lines in order', () => {
+    const events = [
+      event(1, 'debate.created', {}),
+      event(2, 'round.started', { stage: 'opening' }),
+      event(3, 'speech.accepted', { text: 'Yes.', stage: 'opening' }, 's1'),
+      event(4, 'speech.failed', { code: 'AGENT_TIMEOUT' }, 's2'),
+      event(5, 'intervention.posted', { sender: 'kim', kind: 'question', targetSeatId: 's2', text: 'Why?' }),
+      event(6, 'speech.imported', { speaker: 'Ben', text: 'No.', resources: [{ url: 'javascript:x' }, { url: 'https://a.org', title: 'A' }] }),
+    ]
+    const entries = transcript(debate, events)
+    expect(entries.map((e) => e.kind)).toEqual(['system', 'speech', 'failed', 'message', 'speech'])
+    expect(entries[4]).toMatchObject({ speaker: 'Ben', seat: { id: 's2' }, sources: [{ url: 'https://a.org', title: 'A' }] })
+    expect(entries[3]).toMatchObject({ target: { name: 'Ben' }, text: 'Why?' })
+  })
+
+  it('reads the verdict from result.get, or from an imported archive', () => {
+    const result = { markdown: 'Text', synthesis: { decided: true, recommendation: 'Trial', confidence: 0.5, decisiveClaims: ['A1'] } } as unknown as Result
+    expect(verdict(result, [])).toMatchObject({ decided: true, recommendation: 'Trial', confidence: 0.5, claims: ['A1'], reason: null, text: 'Text' })
+    const stopped = { markdown: 'Stopped.', synthesis: { decided: false, reason: 'STOPPED' } } as unknown as Result
+    expect(verdict(stopped, [])).toMatchObject({ decided: false, recommendation: null, reason: 'STOPPED' })
+    const imported = event(1, 'debate.imported', { synthesis: null, conclusion: { content: 'Adopt.' }, blindSpots: ['cost', { text: 'law' }] })
+    expect(verdict(null, [imported])).toMatchObject({ decided: false, reason: null, text: 'Adopt.', blindSpots: ['cost', 'law'] })
+    expect(verdict(null, [])).toBeNull()
+    const empty = event(1, 'debate.imported', { synthesis: { decided: true } }) // an old archive: decided, states nothing
+    expect(verdict(null, [empty])).toMatchObject({ decided: false, recommendation: null })
+    expect([0.39, 0.4, 0.75].map(confidenceLevel)).toEqual(['low', 'medium', 'high'])
+  })
+
+  it('names and writes the export', () => {
+    expect(fileName('Should K3 enter? 抗体', '2026-11-21T15:02:00Z', 'md')).toBe('should-k3-enter-抗体-2026-11-21.md')
+    const md = toMarkdown(debate, null, transcript(debate, [event(3, 'speech.accepted', { text: 'Yes.' }, 's1')]), (k) => k)
+    expect(md).toBe('# Adopt X?\n\nstatus: status_stopped\n\n## transcript\n\n### Ana (round 1)\n\nYes.\n')
+  })
+})

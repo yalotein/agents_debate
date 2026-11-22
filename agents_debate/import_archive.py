@@ -48,6 +48,7 @@ class Archive:
     started_at: datetime | None
     ended_at: datetime | None
     seats: list[Seat]
+    providers: list[str | None]  # each seat's original provider, kept in seats.meta (F30)
     verdict: dict[str, Any]  # synthesis, conclusion, blind_spots, termination: what was decided
     messages: list[dict[str, Any]] = field(default_factory=list)
 
@@ -78,6 +79,15 @@ def _seat(agent: dict) -> Seat:
             "model": model if isinstance(model, str) and 0 < len(model.strip()) <= 100 else None,
         }
     )
+
+
+def _provider(agent: dict) -> str | None:
+    """The archive's provider name (openrouter, claude_code, ...): a label, never run."""
+    value = agent.get("provider")
+    if agent.get("is_human") or not isinstance(value, str):
+        return None
+    value = "".join(c for c in value.strip() if c.isprintable())[:40]
+    return value or None
 
 
 def load(raw: bytes) -> Archive:
@@ -113,6 +123,7 @@ def load(raw: bytes) -> Archive:
         started_at=_when(meta.get("start_time")),
         ended_at=_when(meta.get("end_time")),
         seats=seats,
+        providers=[_provider(agent) for agent in agents],
         verdict=verdict,
         messages=[m for m in data["messages"] if isinstance(m, dict)],
     )
@@ -159,12 +170,13 @@ def store(conn: Any, workspace: str, user_id: str, item: Archive) -> tuple[str, 
         ),
     ).fetchone()[0]  # fmt: skip
     seat_ids = {}
-    for position, seat in enumerate(item.seats):
+    for position, (seat, provider) in enumerate(zip(item.seats, item.providers)):
+        meta = {"imported_provider": provider} if provider else {}
         seat_ids[seat.name] = conn.execute(
             "INSERT INTO agents_debate.seats (tenant, debate_id, position, name, stance, role,"
-            " kind, model) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " kind, model, meta) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) RETURNING id",
             (workspace, debate_id, position, seat.name, seat.stance, seat.role, seat.kind,
-             seat.model),
+             seat.model, json.dumps(meta)),
         ).fetchone()[0]  # fmt: skip
     imported = {"source": "archive", "archive_sha256": item.digest, **item.verdict}
     first = (workspace, debate_id, 1, "debate.imported", "user", user_id, None, None,

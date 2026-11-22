@@ -97,7 +97,10 @@ agents-debate --workspace team_<hex> import-archive outputs/   # a folder or one
   mix: import each `outputs/users/<principal>/` folder on its own, into that
   person's workspace. A path with no `debate_*.json` exits 3.
 - Status maps `completed` to `completed`, `aborted` to `stopped`, `error` to
-  `failed`. Each speech is stored as a `speech.imported` event.
+  `failed`. Each speech is stored as a `speech.imported` event. A seat whose
+  provider no longer exists (the old direct-API stack) becomes `claude_code`;
+  it never runs again, and the archive's provider name is kept in the seat as
+  `imported_provider`, which the web app's history shows.
 - The same file imported again into the same workspace, by anyone, is the same
   debate. A file that is not a readable archive is skipped and named; the exit
   code is then 3. `--json` prints the report.

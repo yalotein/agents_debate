@@ -62,6 +62,20 @@ def test_an_archive_maps_to_an_ended_debate_with_its_seats():
     ]
     assert item.messages[0]["content"] == HOSTILE and item.verdict["synthesis"] == {"decided": True}
     assert load(raw(archive())).digest == item.digest  # the identity used for "once"
+    assert item.providers == ["claude_code", "codex", None]  # a human seat has none
+
+
+def test_a_provider_that_no_longer_exists_is_kept_as_a_label():
+    """Ruling F30: the direct-API stack is gone, so the seat becomes claude_code, and its
+    original provider is kept, as printable text of at most 40 characters, for the history."""
+    agents = [
+        {"name": "Old", "stance": "support", "provider": "openrouter", "model": "gpt-4o"},
+        {"name": "Odd", "stance": "oppose", "provider": "\x1b[2Jx" * 20},
+        {"name": "Nil", "stance": "neutral", "provider": 7},
+    ]
+    item = load(raw(archive(config={"agents": agents})))
+    assert [s.kind for s in item.seats] == ["claude_code"] * 3
+    assert item.providers == ["openrouter", ("[2Jx" * 20)[:40], None]
 
 
 @pytest.mark.parametrize(

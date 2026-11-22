@@ -64,6 +64,7 @@ def test_a_team_debate_is_shared_with_members_and_hidden_from_others(api):
     assert made.headers["Location"] == f"/ad/v1/w/{team}/debates/{debate['id']}"
     assert (debate["workspace_id"], debate["status"], debate["language"]) == (team, "draft", "en")
     assert [s["name"] for s in debate["seats"]] == ["Ana", "Ben"] and debate["last_seq"] == 1
+    assert debate["imported"] is False and debate["seats"][0]["imported_provider"] is None
 
     path = f"/ad/v1/w/{team}/debates/{debate['id']}"
     assert api.get(path, headers=auth(b)).json() == debate

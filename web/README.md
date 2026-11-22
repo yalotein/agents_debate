@@ -15,8 +15,15 @@ pnpm -C web gen:api        # rewrite src/api/schema.d.ts from /openapi.json; che
 
 This build has the shell (app bar, language and theme switches, account menu), sign-in, the
 reset request, the mailed-link landings (`/workbench#/auth/invite|reset|magic`), invite accept,
-the workspace switcher, members and invites, and access keys. Debates, the room and the result
-arrive with plan rows 6.2 to 6.4; until then `/w/:ws` opens Members.
+the workspace switcher, members and invites, and access keys. Row 6.2 adds the debate list on
+`/w/:ws` (live band, topic search, status chips, Mine, cursor pages) and the archive
+(`/w/:ws/archive`, ended and imported debates); the guided create flow with the question first
+(`/w/:ws/debates/new`, then `/w/:ws/debates/:id/setup/topic|roster|protocol|review`) with a seat
+builder that picks the agent CLI and model per seat; and the debate's own page
+(`/w/:ws/debates/:id`, `/report`, `/transcript`), built from `debates.get`, `events.list` and
+`result.get` (an imported archive's verdict comes from its `debate.imported` event). The room,
+the claim ledger and the `debate-result/1` sections arrive with rows 6.3 and 7.5; until the room
+exists, a debate that has not ended shows its transcript so far.
 
 Rules the checks hold:
 
@@ -29,4 +36,9 @@ Rules the checks hold:
   unit test refuses a colour value in any other file. No emoji; icons come from `src/ui/meaning.ts`.
 - Every string is in `src/locales/en.json` and `zh.json`; `pnpm -C web test:locales` fails when the
   key sets, placeholders or glossary words differ, or when the code uses a missing key.
-- `v-html` is refused: untrusted text reaches HTML only through the one renderer that row 6.2 adds.
+- `v-html` is refused: untrusted text (speeches, the judge's text, topics) reaches the page only
+  through `src/render/SafeText.ts`, which builds Vue nodes from a small Markdown subset
+  (paragraphs, lists, emphasis, http and https links in a new tab without opener or referrer).
+- Numbers a page shows (field lengths, rounds, seats, speech limits) come from
+  `src/api/limits.json`, which `pnpm gen:api` writes from the schema and the runner and
+  `check:api` compares.

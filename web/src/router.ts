@@ -1,5 +1,5 @@
 // Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered: /w/:ws opens Members until the debate list (plan row 6.2) takes its place.
+// not offered: the room (row 6.3) and the agents and settings pages (row 6.4) are not here yet.
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
@@ -11,6 +11,8 @@ declare module 'vue-router' {
     public?: boolean
     /** Signed-out pages: only the language and theme switches in the bar. */
     bare?: boolean
+    /** The debate list shows ended debates only (design 33 section 7.8). */
+    archive?: boolean
   }
 }
 
@@ -30,7 +32,11 @@ const routes: RouteRecordRaw[] = [
     },
   },
   { path: '/w', component: () => import('./pages/Workspaces.vue') },
-  { path: '/w/:ws', redirect: (to) => `/w/${encodeURIComponent(String(to.params.ws))}/members` },
+  { path: '/w/:ws', component: () => import('./pages/Debates.vue') },
+  { path: '/w/:ws/archive', component: () => import('./pages/Debates.vue'), meta: { archive: true } },
+  { path: '/w/:ws/debates/new', component: () => import('./pages/setup/Setup.vue') },
+  { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: () => import('./pages/setup/Setup.vue') },
+  { path: '/w/:ws/debates/:id/:tab(report|transcript)?', component: () => import('./pages/report/Report.vue') },
   { path: '/w/:ws/members', component: () => import('./pages/Members.vue') },
   { path: '/account/keys', component: () => import('./pages/Keys.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('./pages/NotFound.vue'), meta: { public: true } },
