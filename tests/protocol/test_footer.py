@@ -190,3 +190,32 @@ def test_a_person_is_never_asked_for_json_or_reminded():
     spoken = [m for m in state["messages"] if m["agent_name"] == "Ada"]
     assert [m["metadata"]["ledger_parse"] for m in spoken] == ["absent", "absent"]
     assert not any(FENCE in i or "footer" in i.lower() for i in sent)
+
+
+def test_control_characters_are_removed_and_a_text_left_empty_fails():
+    """W7-04: the database refuses NUL, so one in a footer failed the store write and the debate."""
+    dirty = {**GOOD, "position": "Yes\u0000.", "claims": [{"text": "a\u0000b\u001b\u0085\tc\n"}]}
+    parsed = parse_speech(speech(dirty, prose="Pro\u0000se.\u0007"))
+    assert parsed.parse == "ok" and parsed.prose == "Prose."
+    assert parsed.footer["position"] == "Yes." and parsed.footer["claims"][0]["text"] == "ab\tc\n"
+    assert "\\u0000" not in json.dumps(parsed.footer)
+    empty = parse_speech(speech({**GOOD, "claims": [{"text": "\u0000"}]}))
+    assert (empty.parse, empty.code) == ("failed", "FOOTER_SCHEMA")
+
+
+def test_a_person_is_not_told_what_a_footer_must_hold():
+    """W7-11: a person writes no footer, so the stage asks it for nothing in one."""
+    provider = OfferedProvider("human")
+    sent = []
+
+    def offer(_kind, instruction, _system):
+        sent.append(instruction)
+        return AgentResult(True, "My view.", [], {})
+
+    provider.offer = offer
+    agent = ProviderAgent(name="Ada", persona="Economist", provider=provider, stance="support")
+    state = create_initial_state("A four-day week?", [{"name": "Ada", "stance": "support"}], {})
+    for stage in ("opening", "cross_exam", "rebuttal", "closing"):
+        state["current_stage"], state["current_round"] = stage, 1
+        create_agent_node(agent)(state)
+    assert len(sent) == 4 and not any("footer" in i.lower() for i in sent)

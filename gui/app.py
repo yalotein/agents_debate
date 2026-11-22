@@ -1019,16 +1019,13 @@ def source_badge(resource: Dict[str, Any], lang_code: str = "English") -> tuple:
 
 
 def tag_badge(msg: Dict[str, Any]) -> str:
-    """Badge text for a speech that broke the round+evidence tag contract.
+    """Badge text for a speech whose JSON footer was not read (speech contract v2).
 
-    The speech prompt asks every reason to end with a
-    "(R<n> | evidence: ...)" tag; the transcript records non-compliance as
-    message metadata and this surfaces it as a visible badge.
+    The engine stores the fixed ``footer_code`` (FOOTER_MISSING, FOOTER_NOT_JSON, ...) in the
+    message metadata; this surfaces it as a visible badge.
     """
-    meta = msg.get("metadata") or {}
-    if meta.get("tag_compliance") is False:
-        return "⚠️ missing (R<n> | evidence: …) tags"
-    return ""
+    code = (msg.get("metadata") or {}).get("footer_code")
+    return f"⚠️ speech footer not read ({code})" if code else ""
 
 
 def web_research_label(activity: Dict[str, Any], lang_code: str) -> str:

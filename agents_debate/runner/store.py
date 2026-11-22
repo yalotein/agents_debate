@@ -132,15 +132,27 @@ def snapshot(state: dict) -> str:
     return json.dumps(state, ensure_ascii=False, default=str)
 
 
+#: Stages a snapshot from before row 7.3 may hold; both were middle rounds, now rebuttals.
+LEGACY_STAGES = {"counter": "rebuttal", "additional": "rebuttal"}
+
+
+def _stage(value: str) -> DebateStage:
+    return DebateStage(LEGACY_STAGES.get(value, value))
+
+
 def restore(stored: dict) -> dict:
-    """The stored snapshot as engine state: the enums back in place (core/state.py)."""
+    """The stored snapshot as engine state: the enums back in place (core/state.py). A snapshot
+    from before the claim ledger gets its old stages mapped and its seat letters given in seat
+    order, as create_initial_state gives them."""
     state = dict(stored)
-    state["current_stage"] = DebateStage(state["current_stage"])
-    for agent in state["agents"].values():
+    state["current_stage"] = _stage(state["current_stage"])
+    for index, agent in enumerate(state["agents"].values()):
         agent["stance"] = AgentStance(agent["stance"])
+        if "letter" not in agent:
+            agent["letter"] = "ABCDEFGH"[index] if index < 8 else None
     for message in state["messages"]:
         message["role"] = MessageRole(message["role"])
-        message["stage"] = DebateStage(message["stage"])
+        message["stage"] = _stage(message["stage"])
         if message.get("agent_stance"):
             message["agent_stance"] = AgentStance(message["agent_stance"])
     return state

@@ -8,6 +8,7 @@ itself stands, and is never a failed speech because of its footer.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, Optional
 
@@ -17,6 +18,9 @@ FOOTER_BYTES = 16 * 1024
 FENCE = "```json"
 #: ``ledger_parse`` of a speech: its footer was read, there was none, or it was broken.
 PARSED, ABSENT, FAILED = "ok", "absent", "failed"
+#: C0 and C1 control characters but tab and newline: removed from every speech text (design 11
+#: section 11). The database refuses NUL, so one would fail the store write and the debate.
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 Label = Annotated[str, Field(pattern=r"^[A-H][1-9][0-9]?$")]
@@ -80,11 +84,11 @@ class Speech:
 def parse_speech(text: str) -> Speech:
     """Split a speech into its prose and its footer: the last fenced ``json`` block, with
     only blank space after it. Any miss fails the whole footer; nothing of it is used."""
-    body = text.rstrip()
+    body = CONTROL.sub("", text).rstrip()
     start = body.rfind(FENCE)
     inner = body[start + len(FENCE) :] if start >= 0 else ""
     if start < 0 or len(inner) < 3 or not inner.endswith("```"):
-        return Speech(text.strip(), None, ABSENT, "FOOTER_MISSING")
+        return Speech(body.strip(), None, ABSENT, "FOOTER_MISSING")
     prose, raw = body[:start].strip(), inner[:-3]
     if len(raw.encode()) > FOOTER_BYTES:
         return Speech(prose, None, FAILED, "FOOTER_TOO_LARGE")
@@ -92,11 +96,22 @@ def parse_speech(text: str) -> Speech:
         data = json.loads(raw)
     except ValueError:
         return Speech(prose, None, FAILED, "FOOTER_NOT_JSON")
-    try:
-        footer = Footer.model_validate(data)
+    try:  # a text left empty once its control characters are gone fails min_length
+        footer = Footer.model_validate(_clean(data))
     except ValidationError:
         return Speech(prose, None, FAILED, "FOOTER_SCHEMA")
     return Speech(prose, footer.model_dump(exclude_unset=True), PARSED, None)
+
+
+def _clean(value: Any) -> Any:
+    """Every string in the parsed footer without control characters (JSON escapes them)."""
+    if isinstance(value, str):
+        return CONTROL.sub("", value)
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()}
+    return value
 
 
 #: How a debater is told to end each speech; the hub reads this block, people never see it.

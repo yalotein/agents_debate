@@ -1,9 +1,9 @@
 """The claim ledger and answer obligations (design 11 section 4, plan row 7.2).
 
 The scripted case of 4.4 runs through the engine's own agent node and judge node with a
-provider that answers each turn with a fixed speech (no model, no CLI): A claims A1; B rebuts
-A1; C asks Q1 of B and claims C1; A speaks again and ignores the attack; B never answers. The
-rest pins each guard of 4.2 on the pure functions.
+provider that answers each turn with a fixed speech (no model, no CLI): in the blind opening A
+claims A1 and C claims C1; in the rebuttal B rebuts A1 and C asks Q1 of B; in the closing A
+ignores the attack and B never answers. The rest pins each guard of 4.2 on the pure functions.
 """
 
 import json
@@ -44,25 +44,25 @@ def step(state, node):
 
 def test_the_scripted_debate_ends_with_three_blind_spots_one_of_each_ledger_source():
     a = Scripted(speech(claims=[{"text": "Remote work raises output."}]), speech())
-    b = Scripted(speech(replies=[{"claim": "A1", "move": "rebut", "text": "Studies differ."}]),
+    b = Scripted(speech(), speech(replies=[{"claim": "A1", "move": "rebut", "text": "Studies differ."}]),
                  speech())  # fmt: skip
-    c = Scripted(speech(claims=[{"text": "Commutes cost hours."}],
-                        open_questions=[{"text": "Which studies?", "to": "B", "claim": "A1"}]))  # fmt: skip
+    c = Scripted(speech(claims=[{"text": "Commutes cost hours."}]),
+                 speech(open_questions=[{"text": "Which studies?", "to": "B", "claim": "A1"}]))  # fmt: skip
     seats = [("Ann", a), ("Ben", b), ("Cy", c)]
     state = create_initial_state("Remote work?", [{"name": n} for n, _ in seats], {})
-    state["current_stage"], state["current_round"] = DebateStage.OPENING, 1
     nodes = {n: create_agent_node(ProviderAgent(n, "p", provider=p)) for n, p in seats}
-    for name in ("Ann", "Ben", "Cy"):
-        state = step(state, nodes[name])
-    state["current_stage"], state["current_round"] = DebateStage.CLOSING, 2
-    state = step(state, nodes["Ann"])
-    state = step(state, nodes["Ben"])
+    for stage, round_, names in ((DebateStage.OPENING, 1, ("Ann", "Ben", "Cy")),
+                                 (DebateStage.REBUTTAL, 2, ("Ben", "Cy")),
+                                 (DebateStage.CLOSING, 3, ("Ann", "Ben"))):  # fmt: skip
+        state["current_stage"], state["current_round"] = stage, round_
+        for name in names:
+            state = step(state, nodes[name])
     state = step(state, JudgeNode(None))
 
     lines = a.instructions[1].splitlines()
     assert "You must answer: A1 (attacked by seat B)" in lines
     assert not any(line.startswith("You must answer") for line in a.instructions[0].splitlines())
-    assert "You must answer: Q1 (asked by seat C)" in b.instructions[1].splitlines()
+    assert "You must answer: Q1 (asked by seat C)" in b.instructions[2].splitlines()
     v = view(state["ledger"])
     assert {k: c["status"] for k, c in v["claims"].items()} == {"A1": "unanswered", "C1": "open"}
     assert v["questions"]["Q1"]["status"] == "unanswered"
@@ -166,3 +166,54 @@ def test_every_ledger_text_is_fenced_and_the_duty_line_holds_labels_only():
     duty = next(line for line in block.splitlines() if line.startswith("You must answer"))
     assert re.fullmatch(rf"You must answer: {ITEM}(, {ITEM})*", duty)
     assert duty == "You must answer: A1 (attacked by seat B), Q1 (asked by the room)"
+
+
+def test_a_seats_duties_stay_inside_the_fence_when_the_ledger_is_cut():
+    """W7-01: the newest items and every question used to sit past the 12,000-character cut."""
+    log = []
+    for seat in "ABC":
+        for n in range(8):
+            log = claim(log, seat=seat, text=f"{seat}{n + 1} " + "x" * 585)
+    footer = {"claims": [], "replies": [],
+              "open_questions": [{"text": "QUESTION TEXT", "to": "A", "claim": "A1"}]}  # fmt: skip
+    log += apply_footer(log, "B", 2, "cross_exam", footer, [], ACTIVE)[0]
+    told = obligations(log, "A")
+    assert told == [{"label": "Q1", "by": "B"}]
+    block = ledger_section("A", log, told)
+    assert "[... cut]" in block
+    fence = block[block.index("<<<BEGIN") :]
+    assert "QUESTION TEXT" in fence and "A1 [open] seat A" in fence
+
+
+def test_an_opener_cannot_reply_to_or_ask_about_a_claim_it_was_not_shown():
+    """W7-06: labels are predictable; a guessed B1 in the blind opening is dropped."""
+    log = claim([], seat="B")
+    footer = {"claims": [], "replies": [{"claim": "B1", "move": "rebut", "text": "r"}],
+              "open_questions": [{"text": "q", "to": "B", "claim": "B1"}]}  # fmt: skip
+    new, dropped = apply_footer(log, "A", 1, "opening", footer, [], ACTIVE)
+    assert (new, dropped) == ([], 2)
+    assert view(log)["claims"]["B1"]["status"] == "open"
+    assert apply_footer(log, "A", 2, "rebuttal", footer, [], ACTIVE)[1] == 0  # shown later
+
+
+def test_a_seat_cannot_answer_its_own_question():
+    """W7-10."""
+    asked = apply_footer([], "B", 2, "rebuttal", {"claims": [], "replies": [],
+                         "open_questions": [{"text": "q", "to": None}]}, [], ACTIVE)[0]  # fmt: skip
+    footer = {"claims": [], "replies": [], "answers": [{"question": "Q1", "text": "a"}]}
+    assert apply_footer(asked, "B", 3, "rebuttal", footer, [], ACTIVE) == ([], 1)
+    assert apply_footer(asked, "C", 3, "rebuttal", footer, [], ACTIVE)[1] == 0
+
+
+def test_an_untargeted_room_question_is_a_duty_of_the_seat_it_is_delivered_to():
+    """W7-05: it used to be put to nobody, so no seat was ever told to answer it."""
+    log = room_entries([], [{"id": "i", "kind": "question", "text": "Why?"}], "B", 2)
+    assert obligations(log, "B") == [{"label": "Q1", "by": "room"}]
+
+
+def test_a_person_is_told_its_duties_without_a_footer():
+    """W7-11: a human seat writes no footer, so it is not told to answer in one."""
+    log, _ = reply(claim([]), "B", "A1", "rebut")
+    block = ledger_section("A", log, obligations(log, "A"), human=True)
+    assert "You must answer: A1 (attacked by seat B)" in block
+    assert "footer" not in block.lower()

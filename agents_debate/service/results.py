@@ -40,7 +40,18 @@ def compose(
     ).fetchone()
     assert row is not None
     debate = dict(zip(("id", "topic", "language", "config", "started_at", "ended_at"), row))
-    debate |= {"status": status, "status_reason": reason, "rounds": rounds}
+    # An early stop is a closing turn before the last round, whatever ended the debate then.
+    (early_stop,) = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM agents_debate.turns WHERE debate_id = %s"
+        " AND stage = 'closing' AND round < %s)",
+        (debate_id, int((debate["config"] or {}).get("rounds", 5))),
+    ).fetchone() or (False,)
+    debate |= {
+        "status": status,
+        "status_reason": reason,
+        "rounds": rounds,
+        "early_stop": early_stop,
+    }
     seats = [
         dict(zip(("id", "name", "stance", "kind", "model", "speeches", "failures"), s))
         for s in conn.execute(
@@ -85,4 +96,18 @@ def get(ctx: Ctx, req: DebateRef) -> Result:
     if row is None:
         raise ApiError("RESULT_NOT_READY")
     document, text, created_at = row
+    if document.get("schema") != "debate-result/1":
+        # A row written before debate-result/1 holds only status, reason and synthesis: the
+        # document is computed from the stored rows on each read, never written back.
+        from ..engine.judge import no_synthesis
+
+        rounds = ctx.conn.execute(
+            "SELECT round FROM agents_debate.debates WHERE id = %s", (req.debate_id,)
+        ).fetchone()
+        assert rounds is not None
+        built, text = compose(
+            ctx.conn, req.debate_id, document.get("status") or "", document.get("status_reason"),
+            document.get("synthesis") or no_synthesis("JUDGE_ABSENT"), rounds[0] or 0,
+        )  # fmt: skip
+        document = built.model_dump(mode="json")
     return Result.model_validate({**document, "markdown": text, "created_at": created_at})

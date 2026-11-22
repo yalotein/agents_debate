@@ -152,3 +152,19 @@ def test_a_scripted_debate_gives_its_result_document_on_every_face(room, tmp_pat
         as_json = subprocess.run([*base, "--json", "result", "show", debate], env=env,
                                  capture_output=True, text=True, timeout=60)  # fmt: skip
         assert json.loads(as_json.stdout) == doc
+        assert doc["method"]["early_stop"] is False
+
+        # W7-02: a row stored before debate-result/1 held only status, reason and synthesis; it
+        # is computed again from the stored rows when read, not a 500. W7-09: a closing turn
+        # before the last round is an early stop, whatever reason ended the debate.
+        legacy = {k: doc[k] for k in ("status", "status_reason", "synthesis")}
+        one("UPDATE agents_debate.results SET document = %s::jsonb WHERE debate_id = %s"
+            " RETURNING debate_id", json.dumps(legacy), debate)  # fmt: skip
+        one("UPDATE agents_debate.turns SET stage = 'closing' WHERE debate_id = %s AND round = 2"
+            " RETURNING id", debate)  # fmt: skip
+        again = httpx.get(f"{url}/ad/v1/w/{team}/debates/{debate}/result", headers=auth(a.token))
+        assert again.status_code == 200, again.text
+        got = again.json()
+        assert got["schema"] == "debate-result/1" and got["method"]["early_stop"] is True
+        assert got["unanswered_attacks"] == doc["unanswered_attacks"]
+        assert got["synthesis"] == doc["synthesis"] and got["status"] == "completed"

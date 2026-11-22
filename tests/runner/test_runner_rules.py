@@ -55,3 +55,20 @@ def test_a_snapshot_comes_back_as_the_same_engine_state():
     message = back["messages"][0]
     assert message["role"] is MessageRole.AGENT and message["agent_stance"] is AgentStance.SUPPORT
     assert _stage(back) == "cross_exam"  # one of the five protocol stages of the turns table
+
+
+def test_a_snapshot_from_before_the_ledger_comes_back():
+    """W7-03: 'counter' and 'additional' left DebateStage, and old seats had no letter."""
+    state = create_initial_state("Topic", [{"name": "Ada"}, {"name": "Bo"}], {"language": "en"})
+    state["current_round"] = 3
+    state["messages"] = [create_message("Ada", "A speech.", state)]
+    stored = json.loads(snapshot(state))
+    stored["current_stage"] = stored["messages"][0]["stage"] = "counter"
+    for agent in stored["agents"].values():
+        del agent["letter"]
+
+    back = restore(stored)
+
+    assert back["current_stage"] is DebateStage.REBUTTAL
+    assert back["messages"][0]["stage"] is DebateStage.REBUTTAL
+    assert [a["letter"] for a in back["agents"].values()] == ["A", "B"]

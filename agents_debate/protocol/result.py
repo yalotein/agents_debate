@@ -180,7 +180,7 @@ def build(
     synthesis: dict, events: tuple,
 ) -> Document:  # fmt: skip
     """The document. ``debate`` holds id, topic, language, status, status_reason, started_at,
-    ended_at, rounds and config; ``seats`` are in position order with their speech and failure
+    ended_at, rounds, config and early_stop; ``seats`` are in position order with their speech and failure
     counts; ``speeches`` the ``speech.accepted`` payloads in order, each with ``seat_id`` and
     ``round``; ``ledger`` is ``ledger.get``'s body; ``events`` the first and last seq."""
     rounds = debate.get("rounds") or 0
@@ -298,7 +298,7 @@ def build(
         evidence=list(sources.values()),
         method=Method(
             stages=[*stages, *(["judge"] if asked and "judge" not in stages else [])],
-            early_stop=debate.get("status_reason") == "early_stop",
+            early_stop=bool(debate.get("early_stop")),
             web_search=bool(config.get("web_search", True)),
             judge=JudgeSeat(kind=judge["kind"], model=judge.get("model")) if judge else None,
             footers=dict(footers), misses=dict(misses),

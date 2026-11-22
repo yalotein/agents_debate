@@ -73,10 +73,10 @@ SPEECHES = [
 ]  # fmt: skip
 
 
-def document(synthesis=None, language="en") -> Document:
+def document(synthesis=None, language="en", **debate) -> Document:
     debate = {"id": "00000000-0000-0000-0000-0000000000dd", "topic": "Fast tests?",
               "language": language, "status": "completed", "status_reason": "max_rounds",
-              "rounds": 3, "config": {"web_search": False}}  # fmt: skip
+              "rounds": 3, "config": {"web_search": False}, **debate}  # fmt: skip
     return build(debate, SEATS, ["opening", "rebuttal", "closing"], SPEECHES, LEDGER,
                  synthesis or no_synthesis("JUDGE_FAILED"), (1, 40))  # fmt: skip
 
@@ -116,6 +116,12 @@ def test_positions_dissent_evidence_and_method_are_computed():
         "claude_code", "haiku", False, False)  # fmt: skip
     assert [(s.letter, s.external, s.failures) for s in doc.seats] == [
         ("A", False, 0), ("B", False, 0), ("C", True, 1), (None, False, 0)]  # fmt: skip
+
+
+def test_an_early_stop_is_reported_when_something_else_ended_the_closing_round():
+    """W7-09: it was read from status_reason, so a deadline in the closing round hid it."""
+    doc = document(status_reason="max_duration", early_stop=True)
+    assert doc.method.early_stop is True
 
 
 def test_the_stored_json_carries_the_schema_and_from_and_reads_back():

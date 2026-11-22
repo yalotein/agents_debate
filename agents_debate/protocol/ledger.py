@@ -129,8 +129,9 @@ def blind(log: list[dict], seat: str) -> list[dict]:
 
 
 def room_entries(log: list[dict], notes: list[dict], seat: str, round_: int) -> list[dict]:
-    """The room's interventions this turn carries: a question becomes a duty (``Qn``, put to
-    the seat it was posted for, or to nobody), a flag a ``room_flag`` blind spot."""
+    """The room's interventions this turn carries: a question becomes a duty (``Qn``) put to
+    ``seat``, since the runner hands a note to the seat it names and an untargeted one to the
+    next speaker; a flag a ``room_flag`` blind spot."""
     entries: list[dict] = []
     count = len(view(log)["questions"])
     for note in notes:
@@ -138,7 +139,7 @@ def room_entries(log: list[dict], notes: list[dict], seat: str, round_: int) -> 
         if note.get("kind") == "question" and count < MAX_QUESTIONS:
             count += 1
             entries.append({"type": "question.added", "label": f"Q{count}", "from": "room",
-                            "to": seat if note.get("targeted") else None, "claim": None,
+                            "to": seat, "claim": None,
                             "round": round_, "text": text, "intervention_id": note.get("id")})  # fmt: skip
         elif note.get("kind") == "flag":
             entries.append({"type": "blind_spot.added", "source": "room_flag", "text": text,
@@ -153,9 +154,14 @@ def apply_footer(
     """The entries one accepted speech adds (4.2), and how many footer items were dropped.
 
     ``told`` is what the seat's instruction listed: it is recorded even when the footer was
-    broken, so a broken footer is no way out of a duty. ``active`` are the active debaters."""
+    broken, so a broken footer is no way out of a duty. ``active`` are the active debaters.
+    In the blind opening a label the seat was not shown is dropped: it could only guess it."""
     v = view(log)
     claims, questions = v["claims"], v["questions"]
+    hidden: set[str] = set()
+    if stage == "opening":
+        shown = view(blind(log, seat))
+        hidden = {*claims, *questions} - {*shown["claims"], *shown["questions"]}
     new: list[dict] = []
     if told:
         new.append({"type": "told", "seat": seat, "labels": [i["label"] for i in told]})
@@ -178,7 +184,7 @@ def apply_footer(
                     "evidence": evidence(claim.get("sources") or [])})  # fmt: skip
     for reply in footer.get("replies") or []:
         entries = _reply(claims, seat, round_, reply, set(active))
-        if entries is None:
+        if entries is None or reply["claim"] in hidden:
             dropped += 1
             continue
         entries[0]["evidence"] = evidence(reply.get("sources") or [])
@@ -187,7 +193,13 @@ def apply_footer(
         claims = v["claims"]
     for answer in footer.get("answers") or []:
         q = questions.get(answer["question"])
-        if q is None or q["status"] != "open" or q["to"] not in (None, seat):
+        if (
+            q is None
+            or q["label"] in hidden
+            or q["status"] != "open"
+            or q["to"] not in (None, seat)
+            or q["from"] == seat  # nobody answers its own question
+        ):
             dropped += 1
             continue
         q["status"] = "answered"
@@ -200,7 +212,7 @@ def apply_footer(
             to == seat
             or count >= MAX_QUESTIONS
             or (to is not None and to not in active)
-            or (about is not None and about not in claims)
+            or (about is not None and (about not in claims or about in hidden))
         ):
             dropped += 1
             continue
@@ -276,18 +288,29 @@ def _spot(source: str, text: str, basis: list[str]) -> dict:
             "created_by": "hub"}  # fmt: skip
 
 
-def ledger_text(log: list[dict]) -> str:
-    """The ledger as data for a prompt; the caller fences it (design 11 section 11)."""
+def ledger_text(log: list[dict], first: Iterable[str] = ()) -> str:
+    """The ledger as data for a prompt; the caller fences it and may cut its end (design 11
+    section 11). So a cut drops the least needed items: the labels in ``first`` (a seat's
+    duties) and the claims their questions test come first, then open and contested items
+    oldest first, then settled ones newest first."""
     v = view(log)
-    lines = []
+    duty = set(first)
+    duty |= {q["claim"] for q in v["questions"].values() if q["label"] in duty and q["claim"]}
+    items: list[tuple[int, int, str]] = []
     for c in v["claims"].values():
-        lines.append(
-            f'{c["label"]} [{c["status"]}] seat {c["seat"]}, round {c["round"]}: {c["text"]}'
-        )
+        lines = [f'{c["label"]} [{c["status"]}] seat {c["seat"]}, round {c["round"]}: {c["text"]}']
         for r in c["replies"]:
             lines.append(f'  - seat {r["seat"]} {r["move"]}, round {r["round"]}: {r["text"]}')
+        items.append(_rank(c, c["status"] in FINAL, duty, "\n".join(lines)))
     for q in v["questions"].values():
         to = f'seat {q["to"]}' if q["to"] else "anyone"
         by = "the room" if q["from"] == "room" else f'seat {q["from"]}'
-        lines.append(f'{q["label"]} [{q["status"]}] asked by {by} of {to}: {q["text"]}')
-    return "\n".join(lines)
+        line = f'{q["label"]} [{q["status"]}] asked by {by} of {to}: {q["text"]}'
+        items.append(_rank(q, q["status"] != "open", duty, line))
+    return "\n".join(text for *_, text in sorted(items))
+
+
+def _rank(item: dict, settled: bool, duty: set, text: str) -> tuple[int, int, str]:
+    if item["label"] in duty:
+        return 0, item["n"], text
+    return (2, -item["n"], text) if settled else (1, item["n"], text)

@@ -65,9 +65,9 @@ def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[s
     return get_debate_history(cast(DebateState, {**state, "messages": messages})), log
 
 
-def ledger_section(letter: Optional[str], log: list, told: list) -> str:
+def ledger_section(letter: Optional[str], log: list, told: list, human: bool = False) -> str:
     """The seat's letter, its claims and its duties outside the fence, as labels and letters
-    only (B15); every claim, reply and question text inside it."""
+    only (B15); every claim, reply and question text inside it. A person writes no footer."""
     if not letter:
         return ""
     mine = ", ".join(own_claims(log, letter)) or "none yet"
@@ -75,10 +75,12 @@ def ledger_section(letter: Optional[str], log: list, told: list) -> str:
     if told:
         lines.append(obligation_line(told))
         lines.append(
-            "Answer each item on that line in your footer: a reply to the claim label, or an"
-            " answer to the question label."
+            "Answer each item on that line in your text, naming its label."
+            if human
+            else "Answer each item on that line in your footer: a reply to the claim label, or"
+            " an answer to the question label."
         )
-    text = ledger_text(log)
+    text = ledger_text(log, [i["label"] for i in told])  # the duties' text first, cut last
     if len(text) > LEDGER_CHARS:
         text = text[:LEDGER_CHARS] + "\n[... cut]"
     if text:
@@ -215,7 +217,12 @@ class ProviderAgent(BaseAgent):
                 extra_context=extra_context,
                 lang=lang,
                 footer_code=seat.get("footer_code") if seat else None,
-                ledger=ledger_section(letter, log, self.last_obligations),
+                ledger=ledger_section(
+                    letter,
+                    log,
+                    self.last_obligations,
+                    getattr(self.provider, "kind", None) == "human",
+                ),
             )
 
         instruction = build(history)
@@ -351,7 +358,8 @@ class ProviderAgent(BaseAgent):
             else "2. Cite only sources explicitly present in the supplied context; do not invent or imply verification.\n"
             "3. If none are supplied, say that no external sources were independently checked in this turn."
         )
-        if getattr(self.provider, "kind", None) == "human":
+        if getattr(self.provider, "kind", None) == "human":  # asked for prose, never a footer
+            stage_guidance = stage_guidance.split(" Your footer must")[0]
             footer_block = "Put each source's link in the text where you use it."
         else:
             footer_block = (

@@ -230,13 +230,27 @@ def gui():
 
 
 class TestGuiTagBadge:
-    def test_non_compliant_speech_gets_a_badge(self, gui):
-        badge = gui.tag_badge({"metadata": {"tag_compliance": False, "reason": "no tag"}})
-        assert badge, "a non-compliant speech must surface a visible badge"
-        assert "tag" in badge.lower()
+    """W7-12: the badge reads the engine's own footer mark, not the deleted tag check."""
 
-    def test_compliant_speech_gets_no_badge(self, gui):
-        assert gui.tag_badge({"metadata": {}}) == ""
+    @staticmethod
+    def message(text):
+        from types import SimpleNamespace
+
+        from agents_debate.engine.accept import speech_message
+
+        state = create_initial_state("t", [{"name": "Ada"}], {})
+        agent = SimpleNamespace(name="Ada", provider=None, last_obligations=[])
+        return speech_message(agent, text, state, [])
+
+    def test_a_speech_whose_footer_was_not_read_gets_a_badge(self, gui):
+        badge = gui.tag_badge(self.message('Prose.\n\n```json\n{"position": oops}\n```'))
+        assert "FOOTER_NOT_JSON" in badge
+
+    def test_a_speech_with_a_read_footer_gets_no_badge(self, gui):
+        footer = {"position": "p", "claims": [], "replies": []}
+        assert (
+            gui.tag_badge(self.message("Prose.\n\n```json\n" + json.dumps(footer) + "\n```")) == ""
+        )
         assert gui.tag_badge({}) == ""
 
 

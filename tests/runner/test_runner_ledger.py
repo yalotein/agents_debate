@@ -1,7 +1,8 @@
 """The runner stores the claim ledger in each speech's accept transaction (row 7.2).
 
 Design 10 section 5: from Wave 7 the ledger rows join the transaction that accepts the speech.
-Ada claims A1; Bo rebuts it and asks Ada Q1; Ada answers Q1 and ignores the attack; the close
+Ada claims A1 in the opening; Bo rebuts it and asks Ada Q1 in the next round (an opener is not
+shown A1); Ada answers Q1 and ignores the attack; the close
 then marks A1 unanswered. The rows, their events and the turn's stored obligations must agree
 with the engine's ledger, and ``ledger.get`` shows them to a member and to no one else. The
 debate is made through the API and its speeches accepted by the runner's own code. Gate tier 2.
@@ -83,12 +84,12 @@ def ledger_round_trip(api, host, outsider, team):
         say("Ada", 1, DebateStage.OPENING, footer(
             claims=[{"text": "CI time halves.", "sources": [1]}],
             sources=[{"url": "https://a.example/ci"}]))  # fmt: skip
-        say("Bo", 1, DebateStage.OPENING, footer(
+        say("Bo", 2, DebateStage.REBUTTAL, footer(
             replies=[{"claim": "A1", "move": "rebut", "text": "Only for unit tests.",
                       "sources": [1]}],
             sources=[{"url": "https://b.example/suite"}],
             open_questions=[{"text": "Which suite?", "to": "A", "claim": "A1"}]))  # fmt: skip
-        say("Ada", 2, DebateStage.REBUTTAL, footer(answers=[{"question": "Q1", "text": "All."}]))
+        say("Ada", 3, DebateStage.REBUTTAL, footer(answers=[{"question": "Q1", "text": "All."}]))
         with store.held(claim) as conn:
             booked.write(conn, claim, close(state["ledger"]), driver.letters)
 
@@ -104,7 +105,7 @@ def ledger_round_trip(api, host, outsider, team):
                     " WHERE debate_id = %s", debate) == [("unanswered_attack", ["A1"], "hub")]  # fmt: skip
         told = [{"label": "A1", "by": "B"}, {"label": "Q1", "by": "B"}]
         assert rows("SELECT obligations FROM agents_debate.turns WHERE id = %s",
-                    turns[("Ada", 2)]) == [(told,)]  # fmt: skip
+                    turns[("Ada", 3)]) == [(told,)]  # fmt: skip
         events = [t for (t,) in rows("SELECT type FROM agents_debate.events WHERE debate_id = %s"
                                      " ORDER BY seq", debate)]  # fmt: skip
         moved = ("speech.", "claim.", "reply.", "question.", "blind_spot.")
