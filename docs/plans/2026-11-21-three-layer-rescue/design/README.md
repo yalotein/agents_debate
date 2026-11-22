@@ -200,4 +200,5 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F54 | MUI-06 asks to rebuild the agents_memory Workbench in Vue 3; plan row 10.3 says restyle | Restyle stands: the existing app with the shared tokens, the same contrast script and keyboard walk. The Vue 3 house rule (A10) is about agents_debate's `web/` |
 | F55 | MUI-07 asks for dashed destructive buttons and striped confirm headers | Design 31 wins: destructive is a solid error outline that fills on hover; stripes mean the oppose stance only, dashes an open dispute |
 | F56 | agents_memory line length | `ruff format` wraps at 100; E501 at 120 catches only what the formatter cannot wrap |
+| F57 | A version of agents_debate without agents_memory (asked 2026-11-22) | None. The owner ruled agents_memory required: it is the identity provider, the store's host and the memory layer. No standalone mode, no local accounts, no second store. `serve`, `runner` and `doctor` fail clearly when it is not reachable, and the README lists it as a prerequisite |
 
