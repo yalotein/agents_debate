@@ -127,15 +127,15 @@ CAPS: tuple[Cap, ...] = (...)                 # the only list of capabilities in
 | `auth.reset_request`, `auth.magic_request` | `email` | public | | H W; C M `browser_transport` | 4 |
 | `auth.password_set`, `auth.reset_confirm`, `auth.magic_redeem` | `token, password` / `token, password` / `token` | public | | H W; C M `browser_transport` | 4 |
 | `workspaces.list`, `workspaces.create` | none / `name` | signed_in | | H C W; M `administration` | 4 |
-| `members.list`, `members.add`, `members.remove` | none / `user, role` / `user` | member / owner / owner | | H C W; M `administration` | 4 |
+| `members.list`, `members.add`, `members.remove` | none / `user, role` / `user` | member / owner / owner, or any member for their own id: leaving the workspace ([35](35-frontend-open-points.md) B3; AM's `members/me` route keeps the last owner) | | H C W; M `administration` | 4 |
 | `invites.create`, `invites.list`, `invites.revoke`, `invites.accept` | `user, role` / none / `invite_id` / `invite_id` | owner / member / owner / signed_in | | H C W; M `administration` | 4 |
 | `keys.list`, `keys.revoke` | `limit, cursor` / `key_id` | signed_in | | H C W; M `secret_in_or_out` | 4 |
 | `keys.create` | `label, pin, expires_days, password` | signed_in with a session, never with a key | | H C W; M `secret_in_or_out` | 4 |
-| `debates.create` | `topic, title, brief, language, seats, config, start, idempotency_key` | member | `debate.created` | all | 4 |
-| `debates.list`, `debates.get` | `status, mine, limit, cursor` / `debate_id` | member | | all | 4 |
+| `debates.create` | `topic, title, brief, language, seats, config, start, idempotency_key`; `from_debate_id` in Wave 8 (duplicate and follow-up, [35](35-frontend-open-points.md) B7) | member | `debate.created` | all | 4 |
+| `debates.list`, `debates.get` | `status, mine, q, limit, cursor` / `debate_id`. `q`: the topic contains it, any case ([35](35-frontend-open-points.md) B6); each row gains `outcome` in Wave 7 | member | | all | 4 |
 | `debates.update` | `debate_id` + the create fields (draft only) | host | `debate.updated` | all | 4 |
 | `debates.delete` | `debate_id` | host | | H C W; M `administration` | 4 |
-| `system.doctor` | none | signed_in | | all | 4 |
+| `system.doctor` | none (from Wave 10 it also reports the Feishu bridge, [35](35-frontend-open-points.md) B10) | signed_in | | all | 4 |
 | `debates.start` | `debate_id` | host | `memory.recalled`, `debate.queued` | all | 5 |
 | `debates.pause`, `.resume`, `.stop` | `debate_id, note` | host | `control.paused`, `control.resumed`, `control.stop_requested` | all | 5 |
 | `debates.export` | `debate_id, format` | member | | all | 5 |
@@ -148,7 +148,7 @@ CAPS: tuple[Cap, ...] = (...)                 # the only list of capabilities in
 | `agents.list`, `agents.get` | `limit, cursor` / `agent_id` | member | | all | 5 |
 | `agents.remove` | `agent_id` | owner, or the member who registered it | | H C W; M `administration` | 5 |
 | `seat_tokens.create`, `.list`, `.revoke` | `agent_id` / `agent_id` / `agent_id, token_id` | the agent's owner, or a workspace owner | | H C W; M `secret_in_or_out` | 5 |
-| `result.get` | `debate_id` | member | | all | 5 |
+| `result.get` | `debate_id` (`debate-result/1` gains `carried[]` with `from_debate_id`, [35](35-frontend-open-points.md) B8) | member | | all | 5 |
 | `ledger.get` | `debate_id` | member | | all | 7 |
 | `memory.publish` | `debate_id, include` | host | `memory.published` | all | 8 |
 | `agents.check` | `agent_id, accept_card` | member; owner with `accept_card` | | all; `mcp_omit` `accept_card` (`administration`) | 9 |
@@ -254,14 +254,14 @@ agents-debate [--json] [--lang en|zh] [--url URL] [--workspace ID] [--api-key-st
   auth login [--email E]              the password is read from the terminal or stdin, never from a flag
   auth logout | auth whoami
   workspaces list | workspaces create NAME
-  members list | members add USER [--role owner|member] | members remove USER [--yes]
+  members list | members add USER [--role owner|member] | members remove USER [--yes]   (your own id: leave)
   invites create USER [--role R] | invites list | invites revoke INVITE [--yes] | invites accept INVITE
   keys list | keys create --label L [--pin] [--expires-days N] | keys revoke KEY [--yes]
 
   debates create TOPIC [--title T] [--brief TEXT|@FILE] [--language en|zh]
                        --seat NAME:STANCE:KIND[:AGENT_OR_MODEL] ...      (repeat; split on the first three colons)
                        [--judge KIND] [--rounds N] [--no-web-search] [--config FILE] [--start]
-  debates list [--status S] [--mine] [--limit N] [--cursor C]
+  debates list [--status S] [--mine] [--q TEXT] [--limit N] [--cursor C]
   debates show ID | update ID [...] | delete ID [--yes] | export ID [--format json|md] [-o PATH]
   debates start ID | pause ID [-m NOTE] | resume ID [-m NOTE] | stop ID [-m NOTE]
   debates events ID [--after-seq SEQ] [--limit N] [--wait-s S]
@@ -402,6 +402,7 @@ Wave 6 (the shell can start after Wave 4). Closes the web half of the parity rul
 | One door | An ESLint rule forbids `fetch`, `EventSource` and `XMLHttpRequest` outside `web/src/api/`. |
 | `web/src/api/client.ts` | The one place that sends `X-AD-Client: web`, `X-AD-Lang` and `Idempotency-Key`, converts snake_case to camelCase, and turns the error envelope into one typed error. No token is ever readable by script; the cookie is HttpOnly. |
 | Operation ids | Each route's OpenAPI `operationId` is the capability id with the dot turned into an underscore (`debates_pause`). The web wrappers use those names. |
+| Page actions | Every page action names a capability of section 3.2; the table of record is section 10.3 of [34](34-frontend-components-live-parity.md), with the rulings of [35](35-frontend-open-points.md) applied (row 6.0). `members.add`, `seat_tokens.list` and `seat_tokens.revoke` have page actions (Members, agent page). A page action with no capability is not drawn. |
 | Mailed links (B4) | The app answers `/workbench#/auth/invite`, `/auth/reset` and `/auth/magic` on the shared origin and calls `auth.password_set`, `auth.reset_confirm` and `auth.magic_redeem`. AM's new setting `AM_AUTH_LINK_BASE` points the links at this origin. |
 
 Pages, states and tokens are in [30-frontend-spec.md](30-frontend-spec.md).
@@ -480,7 +481,7 @@ From Wave 4: a capability is done when HTTP, CLI and MCP have it, or the registr
 ## Left out on purpose
 
 - The interactive wizard and `--demo`. `run` with flags replaces them; the web form is the guided path.
-- `keys rotate`, team delete, ownership transfer, role change, retention and datasets. They stay in `am`. Rows are added when a debate user needs one.
+- `keys rotate`, team delete, ownership transfer, role change, a password change with the current password, retention and datasets. They stay in `am` and the memory Workbench, and the pages link there ([35](35-frontend-open-points.md) B2, B5). Listing and signing out sessions, declining an invite and the list of invites sent to me wait for Wave 10 (B1, B4); a recall preview before the start is not built (B9). Rows are added when a debate user needs one.
 - Reading the credentials file that `am` writes (`AGENTS_MEMORY_API_KEY` is the shared path); a `lang` argument on MCP tools; a store of responses for idempotency and the code `IDEMPOTENCY_KEY_REUSED` (B9).
 - A Python SDK as a fifth face. Feishu is not a face; it becomes a client of the HTTP API in Wave 10 (D2).
 - Token-by-token streaming of a speech, WebSocket, gRPC and GraphQL. No ruling asks for them. A capability or a page for the audit log: the table is in [10-target-architecture.md](10-target-architecture.md), and an owner reads it with SQL.

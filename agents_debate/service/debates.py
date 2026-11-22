@@ -121,6 +121,7 @@ class UpdateRequest(DebateRef):
 class ListRequest(Strict):
     status: Status | None = None
     mine: bool = False
+    q: str | None = Field(None, min_length=1, max_length=200)  # the topic contains it, any case
     limit: int = Field(50, ge=1, le=200)
     cursor: str | None = Field(None, max_length=200)
 
@@ -332,6 +333,9 @@ def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
     if req.mine:
         where.append("created_by = %s")
         params.append(ctx.user_id)
+    if req.q:  # strpos, not LIKE: % and _ in the search are plain text
+        where.append("strpos(lower(topic), lower(%s)) > 0")
+        params.append(req.q)
     if req.cursor:
         where.append("(created_at, id) < (%s, %s)")
         params += _after(req.cursor)

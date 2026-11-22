@@ -125,13 +125,13 @@ When memory is disabled, read/write operations return empty, false, or `None` re
 agents-debate auth login --email ana@example.test   # asks for the password; prints "Signed in as ..."
 agents-debate auth whoami | auth logout
 agents-debate workspaces list | workspaces create "Team T"
-agents-debate --workspace TEAM members list | members add USER [--role owner|member] | members remove USER --yes
+agents-debate --workspace TEAM members list | members add USER [--role owner|member] | members remove USER --yes   # your own id: leave
 agents-debate --workspace TEAM invites create USER | invites list | invites revoke INVITE --yes
 agents-debate invites accept INVITE
 agents-debate keys list | keys create --label laptop [--pin TEAM] [--expires-days N] | keys revoke KEY --yes
 agents-debate debates create "Should we adopt a four-day work week?" \
     --seat Ana:support:claude_code --seat Ben:oppose:claude_code --judge claude_code
-agents-debate --json debates list --limit 20
+agents-debate --json debates list --limit 20 [--status S] [--mine] [--q TEXT]
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
 agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
 agents-debate debates watch ID [--from SEQ]          # follow live; JSON lines with --json; exit 0 when it ends
@@ -179,7 +179,7 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | Method and path | Capability | Success |
 | --- | --- | --- |
 | `POST /ad/v1/w/{ws}/debates` | `debates.create` (header `Idempotency-Key`: the same key returns the same debate) | 201 + `Location` |
-| `GET /ad/v1/w/{ws}/debates?status=&mine=&limit=&cursor=` | `debates.list` (newest first; `limit` 1 to 200, `next_cursor`) | 200 |
+| `GET /ad/v1/w/{ws}/debates?status=&mine=&q=&limit=&cursor=` | `debates.list` (newest first; `q`: the topic contains it, any case; `limit` 1 to 200, `next_cursor`) | 200 |
 | `GET /ad/v1/w/{ws}/debates/{debate_id}` | `debates.get` | 200 |
 | `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only) | 200 |
 | `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |
@@ -210,7 +210,7 @@ Identity belongs to agents_memory: the routes below pass the call on to one allo
 | `GET /ad/v1/me` | `auth.whoami` | 200 |
 | `POST /ad/v1/auth/password`, `POST /ad/v1/auth/password-reset`, `POST /ad/v1/auth/password-reset/confirm`, `POST /ad/v1/auth/magic-link`, `POST /ad/v1/auth/magic-link/redeem` | the mailed-link steps (no credential needed; HTTP and web only) | 204, 202, 200, 202, 200 |
 | `GET /ad/v1/workspaces`, `POST /ad/v1/workspaces` | `workspaces.list`, `workspaces.create` | 200, 201 |
-| `GET`, `POST /ad/v1/w/{ws}/members`, `DELETE /ad/v1/w/{ws}/members/{user_id}` | `members.list`, `members.add` (`user`, `role`), `members.remove` | 200, 201, 204 |
+| `GET`, `POST /ad/v1/w/{ws}/members`, `DELETE /ad/v1/w/{ws}/members/{user_id}` | `members.list`, `members.add` (`user`, `role`), `members.remove` (an owner removes anyone; any member may remove their own id, which leaves the workspace; the last owner cannot) | 200, 201, 204 |
 | `POST`, `GET /ad/v1/w/{ws}/invites`, `DELETE /ad/v1/w/{ws}/invites/{invite_id}`, `POST /ad/v1/invites/{invite_id}/accept` | `invites.create` (`user`, `role`), `invites.list`, `invites.revoke`, `invites.accept` | 201, 200, 204, 200 |
 | `GET /ad/v1/keys?limit=&cursor=`, `POST /ad/v1/keys`, `DELETE /ad/v1/keys/{key_id}` | `keys.list`, `keys.create` (`label`, `pin`, `expires_days`, `password`: a session and the password on every mint, never a key), `keys.revoke` | 200, 201 (the key is shown once), 204 |
 

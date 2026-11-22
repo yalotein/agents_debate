@@ -6,23 +6,23 @@ Parts: [30 overview and information architecture](30-frontend-spec.md) (sections
 
 - Route: `/w/:ws/debates/:id/lineage`.
 - Job: show how the understanding of a topic changed from one debate to its follow-up.
-- Who: every workspace member; starting a follow-up needs a moderator.
-- Ships in slice 5. It needs a parent link on a debate and a carried-items list in the report, neither of which is in the service yet (section 10.3, [34-frontend-components-live-parity.md](34-frontend-components-live-parity.md)).
+- Who: every workspace member; starting a follow-up needs the host.
+- Ships with Wave 8: `debates.create` gains `from_debate_id` and `debate-result/1` gains `carried[]` (35 B7, B8; section 10.3, [34-frontend-components-live-parity.md](34-frontend-components-live-parity.md)). The follow-up recalls the earlier result through memory.
 
 ```
 +------------------------------------------------------------------------------------------------+
 | [REPORT] [CLAIMS 14] [EVIDENCE 9] [TRANSCRIPT 17] [MEMORY] [LINEAGE]                           |
 | LINE OF DEBATES                                              [ START A FOLLOW-UP DEBATE ]##    |
 | 1  20 Nov 2026  Should Kimi K3 enter the next round?     [FINISHED]  Not enough evidence (LOW) |
-|    |                                                     9 claims: 2 defended 4 untested ...   |
+|    |                                                     9 claims: 2 defended 4 open ...       |
 | 2  21 Nov 2026  THIS DEBATE - carried Q1, Q3, A2         [FINISHED]  Bounded trial (MEDIUM)    |
-|    |                                                     14 claims: 6 defended 2 untested ...  |
+|    |                                                     14 claims: 6 defended 2 open ...      |
 | 3  (draft)      Follow-up on Q5                          [DRAFT]                               |
 |                                                                                                |
 | WHAT WAS CARRIED INTO THIS DEBATE, AND WHAT HAPPENED TO IT                                     |
 | Q1  What does adapter training cost?     OPEN in debate 1   ->  ANSWERED in S6                 |
 | Q3  Is the licence compatible?           OPEN in debate 1   ->  UNANSWERED                     |
-| A2  K3 is cheaper to serve than baseline UNTESTED           ->  ATTACKED, then DEFENDED        |
+| A2  K3 is cheaper to serve than baseline OPEN               ->  CONTESTED: DEFENDED            |
 +------------------------------------------------------------------------------------------------+
 ```
 
@@ -30,43 +30,39 @@ Parts: [30 overview and information architecture](30-frontend-spec.md) (sections
 - Components: list rows, badge, claim card (compact), button, empty state.
 - Data per debate in the line: order, date, topic, status, verdict with confidence word, claim counts by status, what it carried from its parent. Per carried item: its id and text, its state at the end of the parent, its state at the end of this debate, and a link to where it was settled.
 - Actions: a row opens that debate; Start a follow-up opens the dialog of section 7.6 ([32-frontend-pages-core.md](32-frontend-pages-core.md)).
-- States. Empty: "This debate has no parent and no follow-up yet." with Start a follow-up for moderators. Loading: skeleton rows. Error: standard. Offline: standard; start is disabled. Permission denied: standard.
+- States. Empty: "This debate has no parent and no follow-up yet." with Start a follow-up for the host. Loading: skeleton rows. Error: standard. Offline: standard; start is disabled. Permission denied: standard.
 
-### 7.8 Archive and search
+### 7.8 Archive
 
-- Route: `/w/:ws/archive?q=&in=`.
-- Job: find a past debate, claim, source or open question by what it said, and land on the exact row.
+- Route: `/w/:ws/archive?status=&q=`.
+- Job: find a past debate by its topic and land on its report.
 - Who: owner and member.
-- Ships in slice 5. Until the search capability exists (10.3) this destination is not shown, and the debates list's topic search and FINISHED filter do the job.
+- Ships in slice 1. It is the debates list of 7.3 for ended debates: `debates.list` with `status` (completed, stopped or failed) and `q` (the topic contains it). There is no second capability (35 B6). Searching inside claims, sources and questions is not built.
 
 ```
 +------------------------------------------------------------------------------------------------+
 | ARCHIVE                                                                                        |
-| [ search topics, claims, sources and open questions...                           ] [ SEARCH ]  |
-| IN [DEBATES 3] [CLAIMS 11] [SOURCES 6] [QUESTIONS 2]                                           |
-| DATE [any v]  SEAT [any v]  CLAIM STATUS [any v]  LINK STATUS [any v]  LANGUAGE [any v]        |
-| 22 results for "LoRA"                                                     [ CLEAR FILTERS ]    |
+| Past debates of this workspace, found by their topic.                                          |
+| [FINISHED] [STOPPED] [FAILED]                     [ search the topic...            ] [MINE v]  |
 | +--------------------------------------------------------------------------------------------+ |
-| | CLAIM C2 [DEFENDED]  in "Should Kimi K3 enter the next round?"   21 Nov 2026               | |
-| | Fireworks lists K3 with LoRA fine-tuning.      C [=] Agent_3     [ OPEN IN THE REPORT ]    | |
+| | STATUS      TOPIC                           SEATS         ROUNDS  UPDATED      OUTCOME     | |
+| | [FINISHED]  Is the codon model overfit?     3 LOCAL       5/5     20 Nov 2026  Hold        | |
+| | [STOPPED]   Pricing model for v2            3 LOCAL       2/5     18 Nov 2026  Partial     | |
 | +--------------------------------------------------------------------------------------------+ |
-| | DEBATE [FINISHED] Is the codon model overfit?  Hold (MEDIUM)  20 Nov 2026  [ OPEN ]        | |
-| +--------------------------------------------------------------------------------------------+ |
-| 1 record could not be read and is not searchable.                              [ DETAILS ]    |
+| Rows 1-25                                                               [ PREVIOUS ] [ NEXT ]  |
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: the search field and the "In" chips stay; filters open in a sheet; results are full-width cards.
-- Components: search input, chips with counts, select, result card, badge, pagination, warning banner, empty state.
-- Data per result: type; the matching text with the match marked by a 2px textPrimary underline and weight 700, not by colour; the debate it belongs to; date; author with stance; status. Debates: topic, status, verdict and confidence, date. Sources: number, title, domain, link status, citing seats. Questions: text, state, whether a follow-up settled it.
-- Actions: Search (Enter or the button) updates the query string. A result opens the report at that claim, source or question. "Details" on the unreadable-records banner lists them with their request ids (owners only).
-- States. Empty (no query): the 20 most recent ended debates and the line "Search to look inside claims and sources". Empty (no match): "Nothing matches 'LoRA'" with "Search all types" and "Clear filters". Loading: six skeleton cards; the query stays editable and the previous results stay until the new ones arrive. Error: standard. Offline: standard; search is disabled and the last results stay. Permission denied: standard.
+- 390px: the chips scroll; results are full-width cards.
+- Components: the table, chips, search input, select and pagination of 7.3; empty state.
+- Data and actions: those of 7.3, one status chip at a time (FINISHED first). A row opens the report. The outcome column fills in Wave 7 (`outcome`).
+- States. Empty (no ended debate): "No ended debates yet." Empty (no match): "No ended debate has 'LoRA' in its topic" with "Clear the search". Loading: eight skeleton rows; the query stays editable. Error: standard. Offline: standard; search is disabled and the last rows stay. Permission denied: standard.
 
 ### 7.9 Memory
 
 - Routes: `/w/:ws/debates/:id/memory` (one debate) and `/w/:ws/memory` (the workspace).
 - Job: show what a debate was told from the past, what it added for the future, and what is still waiting to be published.
-- Who: owner and member read. Moderators of a debate publish it.
+- Who: owner and member read. The host of a debate publishes it.
 - Ships in slice 4.
 - This page shows and publishes. It does not edit memory: the Memory Workbench does that, and a second editor would drift. A link opens the same workspace there.
 
@@ -78,8 +74,8 @@ Debate Memory tab:
 | | Unverified claims from earlier debates.     | | Not in memory yet.                           ||
 | | Given to A, B. Not sent to remote agents.   | | Publishing would write:                      ||
 | | "Is model X ready?"           02 Oct 2026   | |   6 findings (agreed claims, verdict)        ||
-| |   FOR Agent_1: vendor benchmarks did not    | |   3 open items (questions, blind spots)      ||
-| |   hold on our tasks [CONCEDED]              | |   2 ruled out (conceded claims)              ||
+| |   SUPPORT Agent_1: vendor benchmarks did    | |   3 open items (questions, blind spots)      ||
+| |   not hold on our tasks [CONCEDED]          | |   2 ruled out (conceded claims)              ||
 | | "Move memory to halfvec?"     20 Nov 2026   | |   9 sources                                  ||
 | |   ...                                       | |                  [ PUBLISH TO MEMORY ]##     ||
 | +---------------------------------------------+ +----------------------------------------------+|
@@ -106,7 +102,7 @@ Workspace memory page:
 - Data, published: not yet, or who published and when, the investigation id, and the counts of findings, open items, ruled-out items and sources.
 - Data, workspace row: debate, ended date, how many items it recalled, its publication.
 - Actions: Publish to memory (the dialog of 7.6); open an earlier debate from a recalled line; Open the Memory Workbench (new tab, same workspace).
-- States. Empty, recalled: "Nothing was recalled into this debate" plus the reason. Empty, published, before the end: "Nothing is published until the debate ends." Empty, workspace: "No ended debates yet. A finished debate can be published to memory, and later debates recall it." Memory not connected: "Memory is not connected for this workspace" with, for owners, a link to workspace settings. Loading: skeleton rows in each column. Error: an error block inside the column whose service failed, with the note "The debate and its report do not depend on memory", so a memory outage never hides a report. Offline: standard; publish is disabled. Permission denied: standard; members who are not moderators see "Only the moderators of this debate can publish it".
+- States. Empty, recalled: "Nothing was recalled into this debate" plus the reason. Empty, published, before the end: "Nothing is published until the debate ends." Empty, workspace: "No ended debates yet. A finished debate can be published to memory, and later debates recall it." Memory not connected: "Memory is not connected for this workspace" with, for owners, a link to workspace settings. Loading: skeleton rows in each column. Error: an error block inside the column whose service failed, with the note "The debate and its report do not depend on memory", so a memory outage never hides a report. Offline: standard; publish is disabled. Permission denied: standard; members who are not the host see "Only the host of this debate can publish it".
 
 ### 7.10 Agents directory
 
@@ -154,6 +150,7 @@ Register dialog (640 wide; full screen at 390px):
 - Connected mode replaces the URL and credential fields with the next step: the dialog shows a seat token once, in a mono box with Copy, the line "This is the only time the token is shown", and the command to run on the agent's machine (`agents-debate seat --agent lin-laptop --provider claude_code`, which reads the token from `AGENTS_DEBATE_SEAT_TOKEN` or `--seat-token-stdin`). It closes only on "I saved it". The row then reads "Waiting for the agent to connect" until it does.
 - A new agent counts as ready only after one probe turn is answered. A failed check shows which step failed and the server's reason.
 - Agent page: name; connection mode and host; the agent card (description, skills with their descriptions, protocol version); who registered it and when; health now and the last check; and the actions Check now, Accept the changed card (owners; a dialog shows what changed), Remove.
+- Seat tokens, on the page of a connected agent (35, closing note): a table from `seat_tokens.list` (prefix `sk_ad_seat_...`, created, last used, expires, revoked), "New token" (`seat_tokens.create`, shown once as above), and Revoke on each live token (`seat_tokens.revoke`: a destructive dialog that names the prefix and says the agent's next call is refused). Who: the member who registered the agent, or an owner.
 - 390px: the two local cards stack; the remote table becomes cards.
 - Components: card, table, badge, dialog, input, radio group, checklist, code block with copy, button, destructive button.
 - Data per local product: name, readiness and its reason, runners online and when last seen. Per remote agent: name, connection mode, host, health (READY, OFFLINE, NOT CHECKED, CARD CHANGED, FAILED with the reason), latency, last check or last seen, who registered it.
@@ -169,34 +166,34 @@ Register dialog (640 wide; full screen at 390px):
 
 ```
 +------------------------------------------------------------------------------------------------+
-| MEMBERS   Yalotein Lab                                                  [ INVITE PEOPLE ]##    |
+| MEMBERS   Yalotein Lab                               [ ADD A MEMBER ]   [ INVITE PEOPLE ]##    |
 | [MEMBERS 8] [INVITES 2]                                                                        |
 | +--------------------------------------------------------------------------------------------+ |
 | | NAME              EMAIL               ROLE        SEATS IN OPEN DEBATES             ..     | |
-| | [DW] Diana Wu (you) diana@example.com [OWNER v]   moderator in 4                           | |
-| | [LN] Lin          lin@example.com     [MEMBER v]  debater in 1                      ..     | |
+| | [DW] Diana Wu (you) diana@example.com [OWNER]     host of 4                    [ LEAVE ]  |  |
+| | [LN] Lin          lin@example.com     [MEMBER]    debater in 1                 [ REMOVE ] |  |
 | +--------------------------------------------------------------------------------------------+ |
 | INVITES                                                                                        |
 | | ana@example.com   MEMBER   sent 20 Nov by Diana   expires 27 Nov       [ RESEND ] [ REVOKE ] |
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: rows become cards; the role select is in the card; the row menu becomes a full-width "Manage" button.
-- Components: tabs, table, select, badge, menu, dialog, button, destructive button, toast.
+- 390px: rows become cards; Remove or Leave is a full-width button in the card.
+- Roles, ownership transfer and workspace delete are not in this app: the page links to the memory Workbench, "Manage roles in the memory Workbench" (35 B2).
+- Components: tabs, table, badge, dialog, button, destructive button, link, toast.
 - Data per member: name, email, workspace role, seats held in debates that have not ended. Per invite: email, role, invited by, sent, expires, state (pending, accepted, declined, expired).
 - Actions:
 
 | Action | Who | Result |
 |---|---|---|
+| Add a member | owner | `members.add`: a dialog with one email or account id and a role, for a person who already has an account. The row appears in place, or the dialog says why not. |
 | Invite people | owner | A dialog (emails, one per line or comma-separated; role). It lists the result per address. An address with no account gets one, and a mailed link to set a password. |
-| Change role | owner | Saves on change, with a toast that names the person. The last owner cannot be demoted, and the control says why. |
 | Remove member | owner | A destructive dialog that names the person and states that their seats in open debates become empty. |
-| Resend, Revoke an invite | owner | Resend sends a new link and expiry. Revoke is a destructive dialog. |
-| Transfer ownership | owner | A dialog: pick a member and type the workspace name. |
-| Leave the workspace | member | A destructive dialog; returns to `/w`. |
+| Resend, Revoke an invite | owner | Resend is Revoke then Invite again (`invites.revoke`, `invites.create`): a new link and expiry. Revoke is a destructive dialog. |
+| Leave the workspace | any member, owners too | `members.remove` with your own id (35 B3): a destructive dialog; returns to `/w`. The last owner cannot leave (`LAST_OWNER`), and the dialog says so before it is sent. |
 
 - A personal workspace shows no table: "This is your personal workspace. Create a team to add people."
-- States. Empty: a team with only its owner shows the owner row and the hint "Invite the people you debate with"; the invites tab shows "No pending invites". Loading: skeleton rows. Error: standard; a failed role change reverts the select and says why. Offline: standard; every change is disabled. Permission denied: members see the list without selects, menus or the Invite button, under the line "Only owners can change members".
+- States. Empty: a team with only its owner shows the owner row and the hint "Invite the people you debate with"; the invites tab shows "No pending invites". Loading: skeleton rows. Error: standard. Offline: standard; every change is disabled. Permission denied: members see the list without Add, Invite or Remove, under the line "Only owners can change members"; Leave stays.
 
 ### 7.12 Accept an invite
 
@@ -213,15 +210,15 @@ Register dialog (640 wide; full screen at 390px):
 |                          | Join Yalotein Lab                        |                         |
 |                          | Invited by Diana Wu as MEMBER            |                         |
 |                          | Expires 27 Nov 2026                      |                         |
-|                          | [ DECLINE ]              [ ACCEPT ]##    |                         |
+|                          |                          [ ACCEPT ]##    |                         |
 |                          +------------------------------------------+##                        |
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: the card is full width; the buttons stack with Accept first.
+- 390px: the card and the button are full width.
 - Components: card, badge, button.
 - Data: workspace name, inviter, role offered, expiry.
-- Actions: Accept adds the membership and opens the workspace. Decline asks once and shows "Invite declined". Signed out, the one button reads "Sign in to accept".
+- Actions: Accept adds the membership and opens the workspace. There is no Decline in the first build (35 B4): an unused invite expires. Signed out, the one button reads "Sign in to accept".
 - States. Empty: not applicable. Loading: a skeleton card. Error: "Error: this invite has expired", "was revoked", or "was sent to a different address", each with "Ask Diana Wu for a new one". Offline: standard. Permission denied: the wrong-address case, with "Sign out and switch account".
 
 ### 7.13 Access keys and connection help
@@ -261,7 +258,7 @@ Register dialog (640 wide; full screen at 390px):
 |---|---|
 | Create a key | A dialog with name, workspace and expiry (30, 90, 365 days). It asks for the password every time: `keys.create` carries the password on every call, which is stricter than the five-minute window of README ruling B3. The next dialog shows the key once, in a mono box with Copy and the line "This is the only time the key is shown". It closes only on "I saved it", and survives a language or theme switch. |
 | Revoke | A destructive dialog; the key's name must be typed. A toast confirms. |
-| Rotate | A new key is shown once; the old one stops working at once. |
+| Rotate | Not in this app: a link to the memory Workbench, where a key is rotated (35 B2). Here a key is revoked and a new one created. |
 | Copy | The button reads "Copied" for 2 seconds. Where the browser refuses, the text is selected and the button reads "Select and copy by hand". |
 | Connect tabs | Each tab is three or four numbered commands with Copy. The MCP tab gives the server entry for a client configuration and the tool list. The HTTP tab gives the base URL, the authorization header, one `curl` that lists debates and one that follows a debate's event stream. The connected-agent tab points to the Agents page, because a seat uses a seat token, not an access key. Snippets contain the real workspace id and the placeholder `<key>`, never a real key. |
 
@@ -270,9 +267,9 @@ Register dialog (640 wide; full screen at 390px):
 ### 7.14 Settings
 
 - Routes: `/account/settings` and `/w/:ws/settings`.
-- Job: set how the product looks and speaks for you, see where you are signed in, and see a workspace's state.
+- Job: set how the product looks and speaks for you, sign out, and see a workspace's state.
 - Who: any signed-in person for the account page. Owners act on the workspace page; members read it.
-- Ships in slice 1; the sessions list in slice 5.
+- Ships in slice 1. The sessions list and signing out one session or every other one wait for a memory-platform route in Wave 10 (35 B1); the page has Sign out only.
 
 ```
 +------------------------------------------------------------------------------------------------+
@@ -284,10 +281,8 @@ Register dialog (640 wide; full screen at 390px):
 | | ROOM                 [x] Follow the newest speech when I open a room                       | |
 | |                      [x] Keyboard shortcuts in the room                                    | |
 | |                      Speech text size (o) 16  ( ) 18  ( ) 20                               | |
-| | PASSWORD             [ CHANGE PASSWORD ]                                                   | |
-| | SESSIONS             This browser - Chrome on macOS - now                                  | |
-| |                      Safari on iPhone - 2 days ago                           [ SIGN OUT ]  | |
-| |                                                    [ SIGN OUT EVERYWHERE ELSE ]            | |
+| | PASSWORD             Change it with a mailed reset link.   [ SEND ME A RESET LINK ]        | |
+| | SESSION              This browser                                            [ SIGN OUT ]  | |
 | +--------------------------------------------------------------------------------------------+ |
 +------------------------------------------------------------------------------------------------+
 
@@ -295,31 +290,31 @@ Workspace tab
 | WORKSPACE     Yalotein Lab   TEAM   You are an OWNER   8 members                               |
 | SERVER        [ok] Runner online, seen 10 s ago: Claude Code CLI                               |
 |               [ok] Memory connected     [ok] Remote agents: A2A 1.0                            |
-| DANGER ZONE   [ TRANSFER OWNERSHIP ]   [ DELETE THE WORKSPACE ]                                |
+| OWNERSHIP     Transfer ownership or delete the workspace in the memory Workbench.  [ OPEN ]    |
 ```
 
 - 390px: tabs become a select; each group is a full-width card with the label above the control.
-- Components: tabs, radio group, checkbox, table, button, destructive button, dialog, checklist.
-- Data: account: name, email, language, theme, room preferences, sessions (device and browser, last active, "this browser"). Workspace: name, kind, your role, member count, the server's own check (runners and the products they offer, memory, remote-agent protocol).
+- Components: tabs, radio group, checkbox, button, link, checklist.
+- Data: account: name, email, language, theme, room preferences. Workspace: name, kind, your role, member count, the server's own check (runners and the products they offer, memory, remote-agent protocol).
 - Behaviour: language, theme and room preferences are stored in this browser and apply the moment they are chosen. There is no Save button anywhere on the page.
-- Actions: Change password (a dialog: current, new, confirm). Sign out one session; Sign out everywhere else (confirmation). Transfer ownership and Delete the workspace (owners; the workspace name must be typed; delete is blocked while a debate is live).
-- States. Empty: with no other session, "No other sessions". Loading: skeleton rows; language and theme render from the browser at once. Error: standard, per group. Offline: standard; language and theme still change; everything else is disabled. Permission denied: members see the workspace tab without the danger zone, under "Only owners can change this workspace".
+- Actions: Send me a reset link (`auth.reset_request` with your own email; the mailed link opens `/auth/reset`), because a password change with the current password stays in the memory platform (35 B5). Sign out (`auth.logout`). Transfer ownership and Delete the workspace link to the memory Workbench (35 B2).
+- States. Empty: not applicable. Loading: skeleton rows; language and theme render from the browser at once. Error: standard, per group. Offline: standard; language and theme still change; everything else is disabled. Permission denied: members see the workspace tab without the ownership line, under "Only owners can change this workspace".
 
 ### 7.15 Integrations: Feishu
 
 - Route: `/w/:ws/integrations/feishu`.
 - Job: show whether debates can be followed and steered from a Feishu group, and what is missing if not.
 - Who: owners; members read the status.
-- Ships in slice 5, with the Feishu bridge.
+- Ships in Wave 10, with the Feishu bridge. The status is read from `system.doctor` (35 B10).
 
 ```
 +------------------------------------------------------------------------------------------------+
 | INTEGRATIONS / FEISHU                                   [NOT READY]         [ CHECK AGAIN ]    |
 | A Feishu group can follow a debate and send messages to it. Optional.                          |
 | CHECKS                                                                                         |
-| [ok] 2 bots configured (at least 2 are needed)                                                 |
+| [ok] Bridge client configured                                                                  |
 | [  ] Group chat id is not set                                                                  |
-| [ok] Verification tokens are set for 2 bots                                                    |
+| [ok] Verification token is set                                                                 |
 | [  ] Operator ids are not set: the bridge refuses commands until they are                      |
 | SET-UP STEPS   1 Create the apps  2 Enable the bot  3 Permissions  4 Events  5 Server variables |
 | [ SHOW THE SERVER VARIABLES ]   (names and meaning only; values are never displayed)           |
@@ -329,7 +324,7 @@ Workspace tab
 
 - 390px: checks and steps stack; the variables table becomes a definition list.
 - Components: status badge, checklist, static numbered stepper, drawer (variable names and what each is for), button, link.
-- Data: overall readiness; per check, presence only (bot count against the minimum, chat id set or not, verification tokens set or not, operator ids (`DEBATE_OPERATOR_OPEN_IDS`) set or not). No secret value, chat id or app id is ever shown.
+- Data: overall readiness; per check, presence only (the bridge client set or not, with no minimum count because the bridge is one API client (35 A11), chat id set or not, verification token set or not, operator ids (`DEBATE_OPERATOR_OPEN_IDS`) set or not). No secret value, chat id or app id is ever shown.
 - An integration that is simply not set up is NOT READY in a neutral outlined badge with unticked boxes. It is not an error and uses no error colour.
 - Actions: Check again re-reads the server's status. Show the server variables opens the reference drawer. Nothing on this page edits a secret; they are set on the server. Reason: the same rule as for model keys, and the page stays safe to show on a shared screen.
 - States. Empty: nothing configured shows every check unticked and the steps expanded. Loading: skeleton checks. Error: standard, when the status cannot be read. Offline: standard; the last status with its time. Permission denied: members see the status and the checks without the variables drawer.

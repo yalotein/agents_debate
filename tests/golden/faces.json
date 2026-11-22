@@ -128,7 +128,7 @@
    "cli": ["members add", {"user": ["USER", true], "role": ["--role", false]}]
   },
   "members.remove": {
-   "permission": "owner",
+   "permission": "member",
    "faces": ["cli", "http", "web"],
    "reasons": {"mcp": "administration"},
    "arguments": {"user_id": {"required": true}},
@@ -231,13 +231,13 @@
    "permission": "member",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"status": {"required": false, "default": null}, "mine": {"required": false, "default": false}, "limit": {"required": false, "default": 50}, "cursor": {"required": false, "default": null}},
+   "arguments": {"status": {"required": false, "default": null}, "mine": {"required": false, "default": false}, "q": {"required": false, "default": null}, "limit": {"required": false, "default": 50}, "cursor": {"required": false, "default": null}},
    "destructive": false,
    "success": 200,
    "emits": [],
-   "http": ["GET", "/ad/v1/w/{ws}/debates", "debates_list", {"status": ["query", false], "mine": ["query", false], "limit": ["query", false], "cursor": ["query", false]}],
-   "cli": ["debates list", {"status": ["--status", false], "mine": ["--mine", false], "limit": ["--limit", false], "cursor": ["--cursor", false]}],
-   "mcp": ["debate_list", {"status": false, "mine": false, "limit": false, "cursor": false, "workspace_id": false}, true]
+   "http": ["GET", "/ad/v1/w/{ws}/debates", "debates_list", {"status": ["query", false], "mine": ["query", false], "q": ["query", false], "limit": ["query", false], "cursor": ["query", false]}],
+   "cli": ["debates list", {"status": ["--status", false], "mine": ["--mine", false], "q": ["--q", false], "limit": ["--limit", false], "cursor": ["--cursor", false]}],
+   "mcp": ["debate_list", {"status": false, "mine": false, "q": false, "limit": false, "cursor": false, "workspace_id": false}, true]
   },
   "debates.get": {
    "permission": "member",

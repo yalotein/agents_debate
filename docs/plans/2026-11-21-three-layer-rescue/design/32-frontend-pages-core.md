@@ -4,9 +4,11 @@ Parts: [30 overview and information architecture](30-frontend-spec.md) (sections
 
 ## 7. Page specs
 
-Wireframe legend: `[#]` FOR tile, `[/]` AGAINST tile, `[=]` NEUTRAL tile, `##` hard shadow, `[ LABEL ]` button, `[LABEL]` badge or chip, `[value v]` select, `(o)` radio, `[x]` checkbox. The example debate has three seats: A Agent_1 (FOR, local), B Dr. Lin (AGAINST, human), C Agent_3 (NEUTRAL, remote).
+Wireframe legend: `[#]` SUPPORT tile, `[/]` OPPOSE tile, `[=]` NEUTRAL tile, `##` hard shadow, `[ LABEL ]` button, `[LABEL]` badge or chip, `[value v]` select, `(o)` radio, `[x]` checkbox. The example debate has three seats: A Agent_1 (SUPPORT, local), B Dr. Lin (OPPOSE, human), C Agent_3 (NEUTRAL, remote), five rounds, and follows protocol v2 (35 A4): blind openings in round 1, cross-examination in round 2, rebuttal in rounds 3 and 4, closing in round 5, then the judge. The first speaker moves one seat each round.
 
 ### 7.0 Shared rules for states
+
+Every page has one `h1` title and, under it, one sentence that says what the page is for (DUI-14); the browser tab reads "<title> - <workspace> - Agents Debate". The keys are `page.<name>.title` and `page.<name>.purpose`. A control or field whose capability or request field does not exist yet is not drawn: a page never offers what the service cannot do (35 B).
 
 Every page lists its own five states. Where a page says "standard", it means this:
 
@@ -63,7 +65,7 @@ Every page lists its own five states. Where a page says "standard", it means thi
 ### 7.2 Workspace switcher
 
 - Route: `/w`. Also the select in the app bar.
-- Job: choose which team's debates you are looking at, see where something is live, and deal with invites.
+- Job: choose which team's debates you are looking at and see where something is live.
 - Who: any signed-in person.
 - Ships in slice 1.
 
@@ -72,8 +74,6 @@ Every page lists its own five states. Where a page says "standard", it means thi
 | AGENTS DEBATE                                                    EN|中  [theme]  [DW]          |
 +------------------------------------------------------------------------------------------------+
 | WORKSPACES                                                              [ CREATE A TEAM ]      |
-| INVITES (1)                                                                                    |
-| | Protein Design   invited by Lin   as MEMBER   expires 28 Nov     [ DECLINE ] [ ACCEPT ]##  | |
 | +---------------------------+  +---------------------------+  +---------------------------+   |
 | | Personal                  |  | Yalotein Lab              |  | Antibody Group            |   |
 | | PERSONAL - OWNER          |  | TEAM - MEMBER - 8 people  |  | TEAM - OWNER - 3 people   |   |
@@ -86,16 +86,16 @@ Every page lists its own five states. Where a page says "standard", it means thi
 
 - 390px: cards stack in one column; "Create a team" becomes a full-width button under the title; the app-bar switcher opens a bottom sheet.
 - Components: card, badge (role, LIVE), button, dialog (create a team: one name field, 480 wide), toast.
-- Data per workspace: name, kind (personal or team), your role, member count, debate count, live count, last activity. Per invite: workspace, inviter, role, expiry.
-- Actions: Open goes to `/w/:ws` and stores it as the last workspace for this browser. A switcher item does the same and stays on the equivalent page when one exists. Create a team opens the dialog and, on success, the new workspace's Members page. Accept or Decline updates the list in place with a toast.
-- States. Empty: cannot be empty, because a personal workspace always exists; with no team and no invite a hint card says "Create a team to debate with other people". Loading: three skeleton cards. Error: standard. Offline: standard; the last loaded list is shown; create, accept and decline are disabled. Permission denied: not applicable.
+- Data per workspace: name, kind (personal or team), your role, member count, debate count, live count, last activity. An invite arrives as a mailed link and opens 7.12; the list of invites sent to you and Decline wait for Wave 10 (35 B4).
+- Actions: Open goes to `/w/:ws` and stores it as the last workspace for this browser. A switcher item does the same and stays on the equivalent page when one exists. Create a team opens the dialog and, on success, the new workspace's Members page.
+- States. Empty: cannot be empty, because a personal workspace always exists; with no team a hint card says "Create a team to debate with other people". Loading: three skeleton cards. Error: standard. Offline: standard; the last loaded list is shown; create is disabled. Permission denied: not applicable.
 
 ### 7.3 Workspace home: debates
 
 - Route: `/w/:ws`.
 - Job: show what is live now so you can walk into it, find a debate by its outcome, and start a new one.
 - Who: owner and member.
-- Ships in slice 1 (the Outcome column fills in slice 3).
+- Ships in slice 1. The Outcome column fills in Wave 7, when `debates.list` returns `outcome` (35 B6).
 
 ```
 +------------------------------------------------------------------------------------------------+
@@ -103,49 +103,52 @@ Every page lists its own five states. Where a page says "standard", it means thi
 +------------------------------------------------------------------------------------------------+
 | LIVE NOW (2)                                                                                   |
 | +--------------------------------------------+ +--------------------------------------------+ |
-| | [LIVE] ROUND 2/5 - REBUTTAL      00:41:07  | | [PAUSED] ROUND 1/3 - OPENING     00:07:12  | |
+| | [LIVE] ROUND 3/5 - REBUTTAL      00:41:07  | | [PAUSED] ROUND 1/3 - OPENING     00:07:12  | |
 | | Should Kimi K3 enter the next round?       | | 抗体亲和力数据是否足以支持二期?             | |
-| | TURN: [#] FOR Agent_1    14 here           | | Paused by Lin 2 min ago    3 here          | |
+| | TURN: [#] SUPPORT Agent_1    14 here       | | Paused by Lin 2 min ago    3 here          | |
 | | [ ENTER THE ROOM ]##                       | | [ ENTER THE ROOM ]##                       | |
 | +--------------------------------------------+ +--------------------------------------------+ |
 |                                                                                                |
-| DEBATES                                                              [ NEW DEBATE ]##          |
-| [ALL 27] [LIVE 2] [DRAFT 3] [FINISHED 20] [STOPPED 1] [FAILED 1]  [search topic...] [MINE v]  |
+| DEBATES      [ What should the debate decide?                  ]     [ NEW DEBATE ]##          |
+| [ALL] [LIVE] [PAUSED] [DRAFT] [FINISHED] [STOPPED] [FAILED]   [search the topic...] [MINE v]  |
 | +--------------------------------------------------------------------------------------------+ |
 | | STATUS      TOPIC                           SEATS         ROUND  UPDATED      OUTCOME      | |
 | | [LIVE]      Should Kimi K3 enter the ne...  1 LOCAL 1 REMOTE 1 HUMAN  2/5  3 min ago  -    | |
 | | [FINISHED]  Is the codon model overfit?     3 LOCAL       5/5    20 Nov 2026               | |
-| |             Run a bounded trial (MEDIUM) - 6 defended, 2 untested, 1 unanswered - 4 open   | |
+| |             Run a bounded trial (MEDIUM) - 2 agreed, 4 defended, 2 open, 1 unanswered      | |
 | | [DRAFT]     (no topic yet)                  -             -      19 Nov 2026  -            | |
 | | [FAILED]    Pricing model for v2            3 LOCAL       2/5    18 Nov 2026  Partial      | |
 | +--------------------------------------------------------------------------------------------+ |
-| 1-25 of 27                                                              [ PREVIOUS ] [ NEXT ]  |
+| Rows 1-25                                                               [ PREVIOUS ] [ NEXT ]  |
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: live cards stack; the table becomes a list of cards (status badge, topic, one outcome line); filters become a horizontally scrolling chip row; "New debate" is a fixed button above the bottom tab bar.
-- Components: live card, filter chips with counts, search input, select, table, badge, button, pagination, empty state.
-- Data per debate: status; topic and short title; debate language; seats by kind; round done of maximum; updated time; your role; creator; whether it is a follow-up. Finished debates add an outcome line: the judge's recommendation in one line with the confidence word, claim counts by status with their icons, and the open-question count. Live cards add: stage, elapsed time, who has the turn with stance, people here, who paused it.
+- 390px: live cards stack; the table becomes a list of cards (status badge, topic, one outcome line); filters become a horizontally scrolling chip row; the question box and "New debate" sit above the live cards, and "New debate" stays as a fixed button above the bottom tab bar.
+- Components: live card, filter chips, search input, select, table, badge, button, pagination, empty state.
+- Data per debate: status; topic and short title; debate language; seats by kind; round done of maximum; updated time; your role; creator; whether it is a follow-up. Finished debates add an outcome line (Wave 7, `outcome`): the judge's recommendation in one line with the confidence word, claim counts by status with their icons, and the open-question count. Live cards add: stage, elapsed time, who has the turn with stance, people here, who paused it.
 - Actions:
 
 | Action | Result |
 |---|---|
 | Enter the room, or a row click | Opens `/w/:ws/debates/:id`, which resolves to setup, room or report. |
-| New debate | Opens `/w/:ws/debates/new`. |
-| Filter chips, search, Mine or All | Update the list and the query string, so a filtered list can be shared. Search matches topic and title. |
-| Row menu: Duplicate as a draft | A new draft with the same topic, brief, roster and protocol. |
-| Row menu: Delete (moderators) | A destructive dialog that names the topic. Drafts and ended debates only. |
+| New debate | Opens `/w/:ws/debates/new`, step 1, with the question already filled when one was typed in the box (DUI-11). It is the one primary action of the page. |
+| Filter chips, search, Mine or All | Update the list and the query string, so a filtered list can be shared. One status chip at a time (`status`); search sends `q`, which matches text inside the topic in any case (35 B6). |
+| Previous, Next | Page by `cursor`, 25 rows a page. The service returns no total, so the pager names the rows shown and Next is disabled when `next_cursor` is empty; Previous goes back through the cursors this page has seen. |
+| Row menu: Duplicate as a draft | Wave 8 (`from_debate_id`, 35 B7): a new draft with the same topic, brief, roster and protocol. |
+| Row menu: Delete (the host) | A destructive dialog that names the topic. Drafts and ended debates only. |
 
 - Live behaviour: the live cards, the status column and the app bar's LIVE counter refresh every 15 seconds while the page is visible, and on window focus. (Shortcut: this is polling; move to a workspace event stream if polling becomes a cost.)
+- Nothing live: the LIVE NOW band is one line, "No debate running", with the question box and New debate beside it, not empty cards or zero counters (DUI-14).
 - States. Empty (no debates): the title "No debates yet", the sentence "A debate puts agents and people in one room to test a question from opposing sides, and ends in a vetted report.", the primary button "New debate", and the link "Connect an agent first". Empty (filter matches nothing): "No debates match these filters" and "Clear filters". Loading: two skeleton live cards and eight skeleton rows. Error: standard. Offline: standard; live cards show "Last known" beside the time; New debate, Duplicate and Delete are disabled. Permission denied: standard, for a person removed from the workspace.
 
 ### 7.4 New debate: guided flow, and the lobby
 
 - Routes: `/w/:ws/debates/new` and `/w/:ws/debates/:id/setup/:step` with step `topic`, `roster`, `protocol`, `review`.
-- Job: turn a question into a debate that is ready to run, in four short steps with nothing hidden in expanders. The review step is also the lobby where people gather before the start.
-- Who: owner and member create. The debate's moderators edit. Every other member sees the review step read-only.
+- Job: turn a question into a debate that is ready to run, in four guided steps with the question first. Per-seat rules sit behind one "Advanced" panel in the seat drawer; there is no engine settings page, because the product has no model key field (35 A7). The review step is also the lobby where people gather before the start.
+- Who: owner and member create. The debate's host edits. Every other member sees the review step read-only.
 - Ships in slice 1. Start, seat assignment and who is here in the lobby need Wave 5 and arrive with slice 2.
 - The draft is saved on the server from the first "Next", so the flow can be resumed on another device, a colleague can read it, and `agents-debate debates create` produces the same object.
+- The request today carries topic (2,000), title (200), brief (20,000), language, seats (name, stance, kind, role, model, agent) and `config` (rounds, web_search, interventions, limits). Per-seat rules and web research, early stop and the memory switches are drawn when their request fields exist (7.0).
 
 Frame shared by all four steps:
 
@@ -154,7 +157,7 @@ Frame shared by all four steps:
 | app bar                                                                                        |
 +------------------------------------------------------------------------------------------------+
 | NEW DEBATE                                              Saved 15:02      [ SAVE AND CLOSE ]    |
-| [1 TOPIC]====[2 ROSTER]----[3 PROTOCOL]----[4 REVIEW]                                          |
+| [1 QUESTION]====[2 ROSTER]----[3 PROTOCOL]----[4 REVIEW]                                       |
 | +-------------------------------------------------------------+ +----------------------------+ |
 | | step content (max 720 wide)                                 | | SUMMARY SO FAR             | |
 | |                                                             | | Topic: Should Kimi K3...   | |
@@ -172,25 +175,25 @@ Frame shared by all four steps:
 - Autosave: each field saves on blur; "Saved 15:02" confirms it. Leaving never loses input.
 - Components: stepper, input, textarea, select, segmented control, seat row, drawer (seat editor, 480 wide; full screen at 390px), checkbox, number input, button, warning banner, error block.
 
-Step 1, Topic and brief:
+Step 1, The question and the brief:
 
 ```
-| TOPIC                                                                 0/300 |
+| THE QUESTION                                                         0/2000 |
 | [ State the question in one sentence.                                     ] |
-| SHORT TITLE (optional, shown in lists)                                 0/80 |
+| SHORT TITLE (optional, shown in lists)                                0/200 |
 | [                                                                         ] |
-| DECISION BRIEF (every participant sees this)                       0/10000  |
+| DECISION BRIEF (every participant sees this)                       0/20000  |
 | [ Purpose of this discussion: ...                                         ] |
 | [ Known context or materials: ...                                         ] |
 | [ Scope or limits: ...   What I want answered: ...                        ] |
 | [ INSERT THE TEMPLATE ]  [ SHOW AN EXAMPLE BRIEF ]                          |
-| DEBATE LANGUAGE   (o) English  ( ) 中文                                      |
+| DEBATE LANGUAGE   [Auto: English v]   Auto, English, 中文                    |
 | PRIVACY  The topic, brief and speeches are sent to each seated agent and    |
 |          stored in this workspace. With web research on, agents send        |
 |          search queries to the search service.                              |
 ```
 
-- Fields: topic (required, one sentence, counter; helper "A specific question makes evidence easier to compare"); short title; decision brief (optional; the template lines are a placeholder and "Insert the template" writes them in); debate language. The privacy note is always visible.
+- Fields: the question, stored as `topic` (required, one sentence, counter; helper "A specific question makes evidence easier to compare"); short title; decision brief (optional; the template lines are a placeholder and "Insert the template" writes them in); debate language, a select with Auto first, then English and 中文 (35 A6). Auto names the language the server will settle from the topic ("Auto: 中文" once the question holds a Han character). The privacy note is always visible.
 - Actions: Show an example brief opens a drawer with the worked example; "Use this example" copies it in. Next validates the topic and creates the draft.
 
 Step 2, Roster:
@@ -198,18 +201,18 @@ Step 2, Roster:
 ```
 | DEBATERS (3 of 8)                                                               |
 | +-----------------------------------------------------------------------------+ |
-| | A [#] FOR      Agent_1   LOCAL   Claude Code - default model   [READY]  [..] | |
-| | B [/] AGAINST  Dr. Lin   HUMAN   lin@example.com               [SEATED] [..] | |
+| | A [#] SUPPORT  Agent_1   LOCAL   Claude Code - default model   [READY]  [..] | |
+| | B [/] OPPOSE   Dr. Lin   HUMAN   lin@example.com               [SEATED] [..] | |
 | | C [=] NEUTRAL  Agent_3   REMOTE  lab-b reviewer (endpoint)     [READY]  [..] | |
 | +-----------------------------------------------------------------------------+ |
 | [ + LOCAL AGENT ]  [ + REMOTE AGENT ]  [ + HUMAN SEAT ]                         |
-| [ USE THE DEFAULT THREE: FOR, AGAINST, NEUTRAL ]                                |
+| [ USE THE DEFAULT THREE: SUPPORT, OPPOSE, NEUTRAL ]                             |
 | JUDGE        [Claude Code CLI v]  Writes the synthesis. Web research is off.    |
-| MODERATORS   Diana Wu (creator) and the owners of this workspace.               |
+| HOST         Diana Wu (creator) and the owners of this workspace.               |
 | OBSERVERS    Every member of this workspace may watch.                          |
 ```
 
-- A seat is edited in a drawer: display name (required, unique in the debate, 80 characters); stance (a segmented control of the three tiles with their labels); role description ("Describe what to examine, not what to conclude"); fixed rules for this seat (agents only; shows the default text; "Reset to default"); web research on or off (agents only); and the part that depends on the kind:
+- A seat is edited in a drawer: display name (required, unique in the debate, 80 characters); stance (a segmented control of the three tiles with their labels); role description ("Describe what to examine, not what to conclude"); a closed "Advanced" panel with the fixed rules for this seat (agents only; shows the default text; "Reset to default") and web research on or off (agents only); and the part that depends on the kind:
   - Local agent: the CLI products the server's runners offer, each with its readiness. Claude Code has a model choice (default, sonnet, opus, haiku). A product the server has not enabled is listed disabled with the line "Not enabled on this server".
   - Remote agent: a select of the agents registered in 7.10 with their health, or "Register a new one", which opens the 7.10 dialog and returns.
   - Human: pick a workspace member, or leave the seat open ("Any member may take this seat"). To seat a person who has no account, invite them on the Members page first; the drawer links there.
@@ -220,23 +223,23 @@ Step 2, Roster:
 Step 3, Protocol and limits:
 
 ```
-| STAGES   [x] Opening  [x] Cross-examination  [x] Rebuttal  [x] Closing                |
+| STAGES                Opening (blind) > Cross-examination > Rebuttal > Closing > Judge |
 | MAX ROUNDS            [ - ] 5 [ + ]     3 to 20                                       |
-| AGENT SPEECH LIMIT    [ - ] 300 s [ + ] 60 to 600, step 30                            |
-| HUMAN TURN LIMIT      [ - ] 10 min [ + ]                                              |
-| SPEAKER ORDER         (o) Fixed  ( ) Shuffle each round                               |
+| SPEECH LIMITS         local agent 180 s - connected or remote agent 300 s - human 900 s |
+| SPEAKERS              The first speaker moves one seat each round.                    |
 | STOP EARLY            [x] End when no claim is open or under attack for two rounds    |
 | WEB RESEARCH          [x] On for agent seats (a seat can turn it off)                 |
-| MESSAGES TO THE ROOM  (o) Moderators and debaters  ( ) Every member                   |
-| MEMORY                [x] Recall findings from earlier debates   [ PREVIEW ]          |
+| MESSAGES TO THE ROOM  (o) The host only  ( ) Every member                             |
+| MEMORY                [x] Recall findings from earlier debates                        |
 |                       [ ] Also give recalled memory to remote agents                  |
 | TIME LIMIT            The debate ends after 120 minutes.                              |
 ```
 
-- Every field has a one-line helper under it. Opening and Closing cannot be removed. The limits shown (seats, rounds, seconds, minutes) come from the API schema the client types are generated from, not from numbers typed into components.
+- Every field has a one-line helper under it. Stages are read-only: they follow from the round count (3 rounds: opening, rebuttal, closing; 4 to 20: opening, cross-examination, rebuttal in the middle rounds, closing), then the judge (35 A3). There is no speaker-order control: the first speaker rotates (35 A5). Speech limits are read-only (35 A9). The limits shown (seats, rounds, seconds, minutes) come from the API schema the client types are generated from, not from numbers typed into components.
+- Messages to the room sets `config.interventions`: `hosts` (preselected) or `all`.
 - Web research helper: "A found link does not mean the source supports the claim."
-- Memory is shown only when the workspace has memory; otherwise one line says "Memory is not connected for this workspace." Preview opens a drawer of what would be recalled, under the heading "Unverified claims from earlier debates".
-- The estimate in the summary panel updates as values change: "Up to 15 speeches (3 seats by 5 rounds). Each agent speech takes 1 to 5 minutes."
+- Memory is shown only when the workspace has memory; otherwise one line says "Memory is not connected for this workspace." There is no preview before the start (35 B9): once the debate runs, the room shows what was recalled (`memory.recalled`), under the heading "Unverified claims from earlier debates".
+- The estimate in the summary panel updates as values change: "Up to 15 speeches (3 seats by 5 rounds). A local agent speech takes up to 3 minutes, a remote one up to 5."
 
 Step 4, Review and start (the lobby):
 
@@ -246,10 +249,10 @@ Step 4, Review and start (the lobby):
 | ROSTER     A [#] Agent_1 LOCAL READY     C [=] Agent_3 REMOTE READY              |
 |            B [/] Dr. Lin HUMAN SEATED, not here yet                     [ EDIT ] |
 |            JUDGE Claude Code CLI                                                 |
-| PROTOCOL   4 stages - 5 rounds - 300 s per agent speech - fixed order   [ EDIT ] |
-| MEMORY     3 earlier findings will be recalled                          [ VIEW ] |
+| PROTOCOL   5 rounds, 4 stages - 180 s a local speech - order rotates    [ EDIT ] |
+| MEMORY     Recall on. What was recalled shows in the room.                       |
 | CHECKS     [ok] Topic  [ok] 3 seats  [ok] Agents answer  [!] Dr. Lin is not here |
-| HERE NOW   Diana Wu (moderator), Chen, Ana                                       |
+| HERE NOW   Diana Wu (host), Chen, Ana                                            |
 | [ COPY THE LINK ]                                          [ START THE DEBATE ]## |
 ```
 
@@ -258,15 +261,15 @@ Step 4, Review and start (the lobby):
 
 | Action | Who | Result |
 |---|---|---|
-| Next, Back, stepper click | moderators | Saves and moves; the URL step changes. |
-| Add, edit or remove a seat; Check all | moderators | The seat drawer opens or the seat goes; checks re-run. |
+| Next, Back, stepper click | the host | Saves and moves; the URL step changes. |
+| Add, edit or remove a seat; Check all | the host | The seat drawer opens or the seat goes; checks re-run. |
 | Take this seat (on an open human seat) | any member | The member is assigned and becomes a debater. "Leave the seat" releases it. |
 | Copy the link | all | Copies the debate URL; the toast says who can open it ("Anyone in Yalotein Lab"). |
-| Start the debate | moderators | Enabled when no blocking check fails. The debate is queued and everyone on this page moves to the room. If two debates are already running in the workspace it waits its turn and the room says so. |
-| Save and close | moderators | Returns to the debates list; the draft stays. |
-| Delete the draft | moderators | Destructive dialog; the draft is removed. |
+| Start the debate | the host | Enabled when no blocking check fails. The debate is queued and everyone on this page moves to the room. If two debates are already running in the workspace it waits its turn and the room says so. |
+| Save and close | the host | Returns to the debates list; the draft stays. |
+| Delete the draft | the host | Destructive dialog; the draft is removed. |
 
-- States. Empty: step 1 with empty fields; the roster with no seats shows "No seats yet" with "Use the default three" as the primary action. Loading: a skeleton for the step content; the stepper renders at once. Error: a save failure shows "Error: not saved" beside the "Saved" stamp with "Try again" and keeps the typed text; a refused start shows the server's reason at the top of the review step (for example "Error: this workspace already has 10 debates waiting"). Offline: standard banner; fields stay editable and are held locally with "Saved on this device"; Next and Start are disabled; on reconnect the held edits are saved. Permission denied: a member who is not a moderator sees the review step read-only under the line "Waiting for a moderator to start. Only Diana Wu and the workspace owners can change the setup."
+- States. Empty: step 1 with empty fields; the roster with no seats shows "No seats yet" with "Use the default three" as the primary action. Loading: a skeleton for the step content; the stepper renders at once. Error: a save failure shows "Error: not saved" beside the "Saved" stamp with "Try again" and keeps the typed text; a refused start shows the server's reason at the top of the review step (for example "Error: this workspace already has 10 debates waiting"). Offline: standard banner; fields stay editable and are held locally with "Saved on this device"; Next and Start are disabled; on reconnect the held edits are saved. Permission denied: a member who is not the host sees the review step read-only under the line "Waiting for the host to start. Only Diana Wu and the workspace owners can change the setup."
 
 ### 7.5 Debate room (the core page)
 
@@ -280,36 +283,36 @@ Desktop, 1280 and wider:
 ```
 +----------------------------------------------------------------------------------------------------------+
 | [<] Should Kimi K3 enter the next evaluation round?                DEBATE: EN      [ SHARE ]  [ ... ]     |
-| [LIVE]  OPENING > CROSS-EXAM > [REBUTTAL] > CLOSING > JUDGE  ROUND 2/5  00:41:07   CONNECTED   14 HERE    |
-|                                                                 [ PAUSE ]  [ STOP ]   (moderators only)   |
+| [LIVE]  OPENING > CROSS-EXAM > [REBUTTAL] > CLOSING > JUDGE  ROUND 3/5  00:41:07   CONNECTED   14 HERE    |
+|                                                                 [ PAUSE ]  [ STOP ]   (the host only)     |
 +----------------------------------------------------------------------------------------------------------+
-| TURN  A [#] FOR  Agent_1  LOCAL Claude Code   WRITING  01:12 / 05:00 [#####...............]  NEXT: B Dr. Lin|
+| TURN  A [#] SUPPORT Agent_1 LOCAL Claude Code  WRITING 01:12 / 03:00 [#########.....]  NEXT: B Lin, C Ag_3  |
 +----------------------------------------------------------+-----------------------------------------------+
 | STREAM                                  [ALL SEATS v]    | [CLAIMS 9] [EVIDENCE 7] [QUESTIONS 3] [PEOPLE 14] [MEMORY 3]
-| -- ROUND 1 - OPENING --------------------------------    | [ALL] [UNTESTED 2] [ATTACKED 2] [DEFENDED 3] [CONCEDED 1] [UNANSWERED 1]
-| |#| A [#] FOR  Agent_1  LOCAL   00:02:06   S1  [link]    | +-------------------------------------------+ |
-| |#| Yes. K3 deserves a place in the next round. The      | | A1  A [#] Agent_1            [DEFENDED]   | |
+| -- ROUND 1 - OPENING --------------------------------    | [ALL] [OPEN 2] [CONTESTED 5] [AGREED 1] [CONCEDED 1] [UNANSWERED 0]
+| |#| A [#] SUPPORT  Agent_1  LOCAL   00:02:06   S1  [link]| +-------------------------------------------+ |
+| |#| Yes. K3 deserves a place in the next round. The      | | A1  A [#] Agent_1  [CONTESTED: DEFENDED]  | |
 | |#| strongest evidence is its fit with software work     | | K3 fits software work: 77.8 on            | |
 | |#| (A1) [1] ...                                         | | ProgramBench.                             | |
 | |#| CLAIMS A1 A2    SOURCES [1 RESPONDED] [2 NOT CHECKED]| | 2 replies   1 source   made in R1         | |
-| |#| SEARCH 3 sources returned                            | |  > B [/] Dr. Lin REBUTS, R1               | |
+| |#| SEARCH 3 sources returned                            | |  > B [/] Dr. Lin REBUTS, R2               | |
 |                                                          | |    The score measures harness plus model. | |
-|     B [/] AGAINST  Dr. Lin  HUMAN   00:04:40   S2     |/|| |  > A [#] Agent_1 CLARIFIES, R2            | |
+|     B [/] OPPOSE  Dr. Lin  HUMAN   00:04:40   S2      |/|| |  > A [#] Agent_1 CLARIFIES, R2            | |
 |     I would hold K3 out until we know why this        |/|| |    The harness was the public default.    | |
 |     checkpoint deserves scarce evaluation time. (B1)  |/|| | [ ASK ABOUT THIS ]  [ SHOW IN STREAM ]    | |
-|     REBUTS A1    CLAIMS B1    SOURCES none            |/|| +-------------------------------------------+ |
+|     CLAIMS B1    SOURCES none    (blind: no replies)  |/|| +-------------------------------------------+ |
 |                                                          | +...........................................+ |
-| == MODERATOR Diana Wu - QUESTION TO B Dr. Lin - 00:05:10 | : A2  A [#] Agent_1            [UNTESTED]   : |
-|    What would change your mind on cost?    [DELIVERED]   | : K3 is cheaper to serve than baseline.     : |
-|                                                          | : Nobody has replied to this claim.         : |
-| -- ROUND 2 - REBUTTAL -------------------------------    | +...........................................+ |
+| -- ROUND 2 - CROSS-EXAMINATION: 3 speeches ---------     | : A2  A [#] Agent_1            [OPEN]       : |
+| == HOST Diana Wu - QUESTION TO B Dr. Lin - 00:31:10      | : K3 is cheaper to serve than baseline.     : |
+|    What would change your mind on cost?    [DELIVERED]   | : Nobody has replied to this claim.         : |
+| -- ROUND 3 - REBUTTAL -------------------------------    | +...........................................+ |
 | +======================================================+ | +- - - - - - - - - - - - - - - - - - - - - -+ |
-| |#| A [#] FOR  Agent_1  LOCAL   WRITING 01:12 / 05:00  | | | B1  B [/] Dr. Lin            [ATTACKED]   | |
-| |#| Must answer: the rebuttal of A1, and Q1.         _ | | | Hold K3 until the screen is done.         | |
-| +======================================================+ | | 1 reply, not answered yet                 | |
+| |#| A [#] SUPPORT Agent_1 LOCAL  WRITING 01:12 / 03:00 | | | B1  B [/] Dr. Lin   [CONTESTED: ATTACKED] | |
+| |#| Must answer: Q1 (asked by seat B).               _ | | | Hold K3 until the screen is done.         | |
+| +======================================================+ | | Rebutted by C in R3, not answered yet     | |
 |                                 [ JUMP TO LIVE - 2 NEW ] | +- - - - - - - - - - - - - - - - - - - - - -+ |
 +----------------------------------------------------------+-----------------------------------------------+
-| YOU ARE MODERATING   [COMMENT v] to [EVERYONE v]   [ type a message to the room...          0/2000 ]      |
+| YOU ARE THE HOST     [COMMENT v] to [EVERYONE v]   [ type a message to the room...          0/2000 ]      |
 |                      Delivered to the next speaker. It does not interrupt a speech.           [ SEND ]##  |
 +----------------------------------------------------------------------------------------------------------+
 ```
@@ -333,13 +336,13 @@ Room bar, field by field:
 | Elapsed | `hh:mm:ss`, tabular | Counts while live; frozen and labelled PAUSED when paused. |
 | Connection | CONNECTED, RECONNECTING, OFFLINE, with icon | Section 9.6 ([34-frontend-components-live-parity.md](34-frontend-components-live-parity.md)). A click opens connection details and "Reconnect now". |
 | Here | "14 HERE" | A click opens the People tab. |
-| Controls | Pause or Resume, and Stop | Moderators only. Others see no controls and no gap. |
+| Controls | Pause or Resume, and Stop | The host only. Others see no controls and no gap. |
 | Share | Copies the debate URL | The toast says who can open it. |
 | Overflow | Export so far, Keyboard shortcuts, Text size | |
 
-Turn strip, field by field: seat letter, stance tile and label; display name; kind and product ("LOCAL Claude Code", "REMOTE lab-b reviewer", "HUMAN"); phase; time used of the limit, with a bar that fills left to right and, in the last 30 seconds, adds `triangle-alert` and the word "ENDING"; the next speaker.
+Turn strip, field by field: seat letter, stance tile and label; display name; kind and product ("LOCAL Claude Code", "REMOTE lab-b reviewer", "HUMAN"); phase; time used of the limit (local agent 180 s, connected or remote agent 300 s, human 900 s; 35 A9), with a bar that fills left to right and, in the last 30 seconds, adds `triangle-alert` and the word "ENDING"; the next two speakers (35 A8).
 
-Phases, because a speech takes one to five minutes and arrives whole: OFFERED (the seat has been given the turn and has not picked it up; for a human, "Waiting for Dr. Lin"), SEARCHING, WRITING, then the speech appears. Between turns the strip reads "NEXT: Dr. Lin". When paused: "PAUSED by Lin at 00:41:07. Dr. Lin speaks next." While starting: "Waiting for a runner. 2 debates are running in this workspace." During the judge stage: "JUDGE Claude Code is writing the synthesis".
+Phases, because a speech takes one to five minutes and arrives whole: OFFERED (the seat has been given the turn and has not picked it up; for a human, "Waiting for Dr. Lin"), SEARCHING, WRITING, then the speech appears. Between turns the strip reads "NEXT: Dr. Lin, then Agent_3". When paused: "PAUSED by Lin at 00:41:07. Dr. Lin speaks next." While starting: "Waiting for a runner. 2 debates are running in this workspace." During the judge stage: "JUDGE Claude Code is writing the synthesis".
 
 Stream, element by element:
 
@@ -349,25 +352,25 @@ Stream, element by element:
 - **Claims-not-read badge**: when a speech did not end with a readable list of claims and replies, its footer shows a warning badge "CLAIMS NOT READ" and the Claims tab does not change. The speech itself is kept.
 - **Turn block** (the one live block): the wash, a 2px accent border, the glow, the phase and timer, the caret, and the line "Must answer:" with the claim labels and question ids the seat owes an answer to. It has no body text until the speech arrives.
 - **Failed turn**: the header as usual and an error block, "Error: Agent_3 did not answer within 300 s. Trying again (attempt 2 of 2)." or, at the end, "Agent_3 is skipped until round 4." The engine retries by itself; there is no retry button.
-- **Message block**: full width, no stance rail, 2px textPrimary top and bottom borders, a header "MODERATOR Diana Wu - QUESTION TO B Dr. Lin - 00:05:10", the text, and its state: QUEUED, DELIVERED (links to the speech that received it), or NOT DELIVERED with the reason. Kinds are labelled COMMENT, QUESTION, BLIND SPOT.
+- **Message block**: full width, no stance rail, 2px textPrimary top and bottom borders, a header "HOST Diana Wu - QUESTION TO B Dr. Lin - 00:31:10", the text, and its state: QUEUED, DELIVERED (links to the speech that received it), or NOT DELIVERED with the reason. Kinds are labelled COMMENT, QUESTION, BLIND SPOT.
 - **System line**: one centred `label` row for a stage change, pause, resume, stop, a seat taken or released, a restart ("The debate resumed after a server restart"), and memory recall ("3 earlier findings were given to the debaters").
 - **Filter**: All seats, one seat, messages only. The browser's own find-in-page works, because every block is in the document (`content-visibility: auto` keeps long transcripts fast).
 - **Follow rule**: the stream follows the newest block only while the viewer is at the bottom. Scrolling up stops following and shows "JUMP TO LIVE - 2 NEW". Nothing moves the viewer's scroll position without a click.
 
 Side panel, tab by tab. Each tab is the live form of the report section with the same name and uses the same component.
 
-1. **Claims.** A thread list, most recently replied-to first. One card per claim: label, author (letter, tile, name), status with icon and border style (2.5), the claim in one sentence, counts (replies, sources), the round it was made. Under it, indented 24 with a 2px connector, each reply with its move word (REBUTS, CLARIFIES, CONCEDES), seat, round and text. Filter chips: All, Untested, Attacked, Defended, Conceded, Unanswered. Untested and Attacked are the fastest way for a moderator to find what to press on. Selecting a claim outlines its speeches in the stream, sets `?claim=`, and offers "Show in stream" and, for those who may send messages, "Ask about this", which fills the composer with a question to the claim's owner that names the claim.
-2. **Evidence.** A table: number, title and domain, link status with its full label, the search mark (2.5), cited by (seat chips), claims it supports. A fixed note above it: "Link status says whether the URL answered. It does not say the source supports the claim." Filters: link status, seat. A row opens a drawer with the full URL, every speech that cites it, and "Open the source" in a new tab (`rel="noopener noreferrer nofollow"`).
+1. **Claims.** A thread list, most recently replied-to first. One card per claim: label, author (letter, tile, name), status with icon and border style (2.5), the claim in one sentence, counts (replies, sources), the round it was made. Under it, indented 24 with a 2px connector, each reply with its move word (REBUTS, CLARIFIES, CONCEDES), seat, round and text. Filter chips: the five ledger states All, Open, Contested, Agreed, Conceded, Unanswered, and under Contested the sub-labels Attacked and Defended (35 A1). Open and Contested: attacked are the fastest way for the host to find what to press on. Selecting a claim outlines its speeches in the stream, sets `?claim=`, and offers "Show in stream" and, for those who may send messages, "Ask about this", which fills the composer with a question to the claim's owner that names the claim.
+2. **Evidence.** A table: number, title and domain, link status with its full label ("Not checked" when the hub did not check it), the search mark (2.5), a CONTRADICTED mark when another seat brought a source against a claim this one supports (35 A12), cited by (seat chips), claims it supports. A fixed note above it: "Link status says whether the URL answered. It does not say the source supports the claim." Filters: link status, seat. A row opens a drawer with the full URL, every speech that cites it, and "Open the source" in a new tab (`rel="noopener noreferrer nofollow"`).
 3. **Questions.** Two lists. Open questions: id, text, who asked, who it is for, and state (OPEN, ANSWERED in S14, UNANSWERED). Blind spots: text, where it came from (the claim ledger, the judge, or a person's flag) and the claims it rests on.
-4. **People.** Seats in stance order: avatar by kind, letter, name, stance, product, and state (WAITING, HAS THE TURN, SEARCHING, WRITING, SKIPPED UNTIL ROUND 4, speeches made). A human seat adds "here" or "away". A connected agent adds "last seen 20 s ago". Then the judge, the moderators, and everyone watching with a count; more than 30 collapse into "and 12 more". An open human seat shows "Take this seat".
+4. **People.** Seats in stance order: avatar by kind, letter, name, stance, product, and state (WAITING, HAS THE TURN, SEARCHING, WRITING, SKIPPED UNTIL ROUND 4, speeches made). A human seat adds "here" or "away". A connected agent adds "last seen 20 s ago". Then the judge, the host, and everyone watching with a count; more than 30 collapse into "and 12 more". An open human seat shows "Take this seat".
 5. **Memory.** "Recalled into this debate": the state (given, nothing matched, memory unavailable, recall off), each earlier investigation with its title and date under the heading "Unverified claims from earlier debates", and the line "Not sent to remote agents" unless the protocol allowed it. "Published from this debate": "Nothing is published until the debate ends."
 
 Composer, by role:
 
 | Viewer | Composer |
 |---|---|
-| Observer, messages limited to moderators and debaters | One line, no input: `eye` icon, "You are observing. Moderators and debaters can speak." |
-| Moderator; debater between turns; observer when every member may send | Kind select (Comment, Question, Flag a blind spot), target select (Everyone, or one seat; a question needs a seat), text field (2,000 characters, counter), Send. The helper line says "Delivered to the next speaker. It does not interrupt a speech." |
+| Anyone but the host, when messages are limited to the host (`interventions: hosts`) | One line, no input: `eye` icon, "Only the host can send messages in this debate." A debater still speaks in their turns. |
+| The host; anyone when every member may send | Kind select (Comment, Question, Flag a blind spot), target select (Everyone, or one seat; a question needs a seat), text field (2,000 characters, counter), Send. The helper line says "Delivered to the next speaker. It does not interrupt a speech." |
 | Human debater, turn offered | The bar reads "YOUR TURN" with the accent border and the turn timer. "Start writing" opens the speech editor. |
 | Human debater, writing | The editor: the "Must answer" list at the top; the text area (8,000 characters, counter); a "Claims and replies" form (up to 8 claims with their sources; replies that pick a claim and a move: rebut, clarify, concede; up to 5 open questions); Submit and Pass. The draft is kept in the browser. At the limit the turn is passed and the draft stays. |
 | Anyone, debate ended | "This debate has ended. Read the report." with the link. |
@@ -391,7 +394,7 @@ Controls and what every viewer then sees (all confirmed by event, never optimist
 
 When the debate ends, everyone in the room sees a strip in place of the turn strip: the outcome in one line, the counts, and "READ THE REPORT". The debate URL now opens the report.
 
-States for the room. Empty: a debate that is starting shows "Waiting for the first speech" in the stream with the first speaker's name, and "Claims appear here after the first speech" in the Claims tab. Loading: the room bar renders from the debate summary at once; the stream and side panel show skeleton blocks until the stored events have loaded. Error: when loading fails, an error block in the stream with "Try again"; when one tab fails, only that tab shows the block; when the debate fails, an error block at the end of the stream names the reason in plain words (never provider internals) and offers "Open the partial report" and, for moderators, "Start a follow-up with the same setup". Offline and reconnecting: section 9.6. Room full (the limit of live connections is reached): a warning banner "This room has 50 live viewers. You are seeing a snapshot that refreshes every 15 seconds." Permission denied: standard.
+States for the room. Empty: a debate that is starting shows "Waiting for the first speech" in the stream with the first speaker's name, and "Claims appear here after the first speech" in the Claims tab. Loading: the room bar renders from the debate summary at once; the stream and side panel show skeleton blocks until the stored events have loaded. Error: when loading fails, an error block in the stream with "Try again"; when one tab fails, only that tab shows the block; when the debate fails, an error block at the end of the stream names the reason in plain words (never provider internals) and offers "Open the partial report" and, for the host from Wave 8, "Start a follow-up with the same setup". Offline and reconnecting: section 9.6. Room full (the limit of live connections is reached): a warning banner "This room has 50 live viewers. You are seeing a snapshot that refreshes every 15 seconds." Permission denied: standard.
 
 ### 7.6 Result: the vetted report
 
@@ -412,21 +415,21 @@ States for the room. Empty: a debate that is starting shows "Waiting for the fir
 | | VERDICT                                                    CONFIDENCE  [#][#][ ]  MEDIUM   | |
 | | Run a bounded one-week trial before adding K3 to the candidate list.                       | |
 | | Rests on A1 C2 C3.   Written by the judge seat (Claude Code CLI).                          | |
-| | LIMITED BY      2 untested claims - 1 unanswered attack - 1 source did not respond         | |
+| | LIMITED BY      2 open claims - 1 unanswered attack - 1 source did not respond             | |
 | | WOULD CHANGE IF adapter training cost exceeds budget (Q1) - licence terms differ (Q2)      | |
 | | Model-written analysis, not verified fact. Check the evidence and the open questions.      | |
 | +--------------------------------------------------------------------------------------------+ |
-| CLAIMS 14: 6 defended - 2 conceded - 1 unanswered - 2 untested - 3 attacked at the end         |
+| CLAIMS 14: 2 agreed - 4 defended - 2 conceded - 1 unanswered - 2 open - 3 attacked at the end  |
 | EVIDENCE 9: 7 responded - 1 no response - 1 not checked | QUESTIONS 4 | BLIND SPOTS 3 | DISSENT 1 |
 |                                                                                                |
 | POSITIONS                                                                                      |
-| +-FOR------------------------+ +-NEUTRAL--------------------+ +---------------------AGAINST-+ |
+| +-SUPPORT--------------------+ +-NEUTRAL--------------------+ +----------------------OPPOSE-+ |
 | | A [#] Agent_1   LOCAL      | | C [=] Agent_3   REMOTE     | | B [/] Dr. Lin   HUMAN       | |
 | | Opened: include K3 now     | | Opened: separate two uses  | | Opened: hold K3 out         | |
 | | Ended: include after a     | | Ended: the same            | | Ended: hold until the       | |
 | |   trial            [MOVED] | |                     [HELD] | |   screen is done     [HELD] | |
 | | Would change if: cost data | | Would change if: ...       | | Would change if: ...        | |
-| | Defended A1 A4  Conceded A3| | Defended C2 C3             | | Defended B1  Unanswered B4  | |
+| | Agreed A4 Defended A1      | | Defended C2 C3             | | Defended B1  Unanswered B4  | |
 | +----------------------------+ +----------------------------+ +-----------------------------+ |
 |                                                                                                |
 | CLAIM MAP (5 most replied-to)                                       [ OPEN ALL 14 CLAIMS ]     |
@@ -442,7 +445,7 @@ States for the room. Empty: a debate that is starting shows "Waiting for the fir
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: the header wraps to three lines; tabs scroll horizontally; the verdict card is first and full width; the count strip becomes a two-column grid; position cards stack FOR, NEUTRAL, AGAINST; tables become cards; "Follow-up" and "Export" move into a fixed bottom bar.
+- 390px: the header wraps to three lines; tabs scroll horizontally; the verdict card is first and full width; the count strip becomes a two-column grid; position cards stack SUPPORT, NEUTRAL, OPPOSE; tables become cards; "Follow-up" and "Export" move into a fixed bottom bar.
 - Components: tabs, card, confidence meter, badge, claim card, source chip, table, checkbox, button, menu (export), dialog (follow-up, publish), drawer (claim detail), toast, empty state, error block.
 
 Report tab, section by section. The order is fixed, and an empty section says so in one sentence ("No concessions were made"). A section is never hidden, because an absent section would read as "not checked".
@@ -450,7 +453,7 @@ Report tab, section by section. The order is fixed, and an empty section says so
 | Section | Fields |
 |---|---|
 | Header | Topic; status; ended time; duration; rounds run of the maximum; the roster in stance order; the debate-language chip; "Follow-up of <parent topic>" when it is one. |
-| Verdict | The judge's recommendation as the statement and its text below; confidence as three squares plus the word Low, Medium or High (under 0.4, 0.4 to under 0.75, 0.75 and over; the number is in the JSON export); the claims it rests on; who wrote it; "Limited by" (counts of untested claims, unanswered attacks, sources that did not respond or were not checked, dissent, and whether the debate was stopped or failed); "Would change if" (the seats' own statements and the open questions); the standing line "Model-written analysis, not verified fact." |
+| Verdict | The judge's recommendation as the statement and its text below; confidence as three squares plus the word Low, Medium or High (under 0.4, 0.4 to under 0.75, 0.75 and over; the number is in the JSON export); the claims it rests on; who wrote it; "Limited by" (counts of open claims, unanswered attacks, sources that did not respond or were not checked, dissent, and whether the debate was stopped or failed); "Would change if" (the seats' own statements and the open questions); the standing line "Model-written analysis, not verified fact." |
 | Count strip | Counts by claim status, by link status, questions, blind spots, dissent. Each count opens the matching tab with that filter. |
 | Positions | One card per debater in stance order: seat, name, kind; the position stated in the first speech and in the last; MOVED or HELD; what the seat said would change its mind; its claims grouped by status. Every item links to its speech. |
 | Claim map preview | The five most replied-to claims as claim cards. |
@@ -460,7 +463,7 @@ Report tab, section by section. The order is fixed, and an empty section says so
 | Open questions | The question; who asked and whom; the claims it comes from; its state; a checkbox to carry it into a follow-up. |
 | Blind spots | Each with its origin, labelled: found by the claim ledger (a question nobody answered, an attack nobody answered, a claim nobody replied to), added by the judge, or flagged by a person. Each links to its claim or question. |
 | Dissent | Each debater who does not accept the verdict, in their own words, quoted. Never summarised away. With none: "No dissent recorded." |
-| Memory | "Not in memory yet" with the Publish button for moderators, or "Published by Diana Wu on 21 Nov 2026: 6 findings, 3 ruled out, 9 sources" with a link to the Memory tab. Recalled count. |
+| Memory | "Not in memory yet" with the Publish button for the host, or "Published by Diana Wu on 21 Nov 2026: 6 findings, 3 ruled out, 9 sources" with a link to the Memory tab. Recalled count. |
 | Method | Protocol (stages, rounds run, limits); roster with kind, product, model and web research per seat; the judge; how it ended, from `status_reason` (all rounds, stopped early because no claim was open or under attack for two rounds, time limit, paused too long, stopped by a named person, every seat muted, or failed, with the reason); speeches, messages, failed and skipped turns; speeches whose claims were not read. |
 
 **Claims tab.** The same thread as the room, with final statuses, a search field and the filters Status, Seat and "Has replies". A row opens the claim drawer: the full reply chain in order with the quoted sentence from each speech and a link into the transcript, the rule that set the status ("B4 is unanswered: C rebutted it in round 3, B spoke in round 4 and did not answer"), its sources, and whether it was published to memory. In a follow-up, a carried claim also shows its status in the parent debate.
@@ -476,9 +479,9 @@ Report tab, section by section. The order is fixed, and an empty section says so
 | Action | Who | Result |
 |---|---|---|
 | Export | all | Menu: Markdown, JSON, Print. The files are named `<topic-slug>-<date>.<ext>`. Print uses a print stylesheet with the light tokens, all sections expanded, link status as words and URLs printed after link text. "Save as PDF" is the browser's; there is no server-side PDF. |
-| Start a follow-up debate | moderators | A dialog (640 wide) with three checklists: open questions (ticked ones become the focus of the new brief), untested and attacked claims to test again, unanswered attacks to press. Then "same roster and protocol" or "edit before starting". It creates a draft that records this debate as its parent and opens its review step. |
-| Follow up on the selected | moderators | The same dialog with only the ticked questions selected. |
-| Publish to memory | moderators | A dialog: what will be written, with counts and a checkbox for each group `memory.publish` takes in `include` (agreed claims, contested claims, unanswered attacks, conceded claims, open questions, blind spots, evidence, the verdict), and the sentence "Everyone in this workspace, and their agents, will be able to recall this." Confirming writes once; pressing again writes nothing twice. |
+| Start a follow-up debate | the host | Wave 8 (`debates.create` with `from_debate_id`, 35 B7). A dialog (640 wide) with three checklists: open questions, open and attacked claims to test again, unanswered attacks to press. The ticked items are written into the new brief; the follow-up also recalls this debate's result through memory. Then "same roster and protocol" or "edit before starting". It creates a draft that records this debate as its parent and opens its review step. |
+| Follow up on the selected | the host | The same dialog with only the ticked questions selected. |
+| Publish to memory | the host | A dialog: what will be written, with counts and a checkbox for each group `memory.publish` takes in `include` (agreed claims, contested claims, unanswered attacks, conceded claims, open questions, blind spots, evidence, the verdict). Claims made by human seats have their own checkbox, "Claims from human seats", unticked by default: they are published only when it is ticked (35 A13). Then the sentence "Everyone in this workspace, and their agents, will be able to recall this." Confirming writes once; pressing again writes nothing twice. |
 | Copy a link to a section, claim or source | all | Toast "Link copied". |
 
-- States. Empty: a debate that ended before any speech shows "This debate ended before anyone spoke" with the reason and, for moderators, "Start a follow-up". No judge, or the judge's turn failed: the verdict card is a warning block, "No synthesis was written", and every computed section is shown; nothing is invented in its place. Report not ready (the debate has ended and the report is still being written): the header and "The report is being written" with the transcript tab already usable. Partial record (stopped or failed): a warning banner "Partial record: this debate was stopped in round 3. The sections below cover completed speeches only." Loading: the header and tab row at once, a skeleton verdict card and skeleton sections. Error: standard, per section; an unreadable record shows the error block with the request id. Offline: standard; the loaded report stays readable and printable; follow-up and publish are disabled. Permission denied: standard.
+- States. Empty: a debate that ended before any speech shows "This debate ended before anyone spoke" with the reason and, for the host from Wave 8, "Start a follow-up". No judge, or the judge's turn failed: the verdict card is a warning block, "No synthesis was written", and every computed section is shown; nothing is invented in its place. Report not ready (the debate has ended and the report is still being written): the header and "The report is being written" with the transcript tab already usable. Partial record (stopped or failed): a warning banner "Partial record: this debate was stopped in round 3. The sections below cover completed speeches only." Loading: the header and tab row at once, a skeleton verdict card and skeleton sections. Error: standard, per section; an unreadable record shows the error block with the request id. Offline: standard; the loaded report stays readable and printable; follow-up and publish are disabled. Permission denied: standard.

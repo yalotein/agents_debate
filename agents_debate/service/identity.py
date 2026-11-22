@@ -138,6 +138,15 @@ def whoami(ctx: Ctx, req: NoFields) -> AmBody:
     return AmBody.model_validate(asdict(ctx.principal))
 
 
+_remove = through("members.remove")
+
+
+def remove_member(ctx: Ctx, req: UserRef) -> None:
+    """An owner removes anyone; any member removes themself (ruling 35 B3: leave). Your own id
+    goes to AM's ``members/me`` route, which needs no owner role and keeps the last owner."""
+    _remove(ctx, UserRef(user_id="me") if req.user_id == ctx.user_id else req)
+
+
 _sign_out = through("auth.logout")
 
 

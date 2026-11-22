@@ -125,8 +125,9 @@ IDENTITY: tuple[Cap, ...] = (
     _person("members.list", No, Am, "member", ("GET", W + "/members"), "members list", ADMIN),
     _person("members.add", idn.Account, Am, "owner", ("POST", W + "/members"), "members add",
             ADMIN, success=201),
-    _person("members.remove", idn.UserRef, None, "owner", ("DELETE", W + "/members/{user_id}"),
-            "members remove", ADMIN, destructive=True, success=204),
+    _person("members.remove", idn.UserRef, None, "member", ("DELETE", W + "/members/{user_id}"),
+            "members remove", ADMIN, fn=idn.remove_member, destructive=True,
+            success=204),  # an owner removes anyone; a member only themself (35 B3)
     _person("invites.create", idn.Account, Am, "owner", ("POST", W + "/invites"),
             "invites create", ADMIN, success=201),
     _person("invites.list", No, Am, "member", ("GET", W + "/invites"), "invites list", ADMIN),

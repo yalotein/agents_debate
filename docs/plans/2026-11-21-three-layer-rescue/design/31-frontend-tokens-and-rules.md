@@ -8,7 +8,7 @@ Token names in this document are the reference names (`bgSurface`). The CSS cust
 
 ### 2.1 What stays and what changes from the reference
 
-Kept exactly: the four background steps, textPrimary, textSecondary, the dark link, dark success and warning, the shadow colour, square corners, 2px borders, hard-offset shadows, the single glow, Space Grotesk and Inter with Source Han Sans CN, uppercase field labels, black label on the dark primary button and white on the light one.
+Kept exactly: the four background steps, textPrimary, textSecondary, the dark link, dark success and warning, the shadow colour, square corners, 2px borders, hard-offset shadows, the single glow, Space Grotesk and Inter, uppercase English field labels, black label on the dark primary button and white on the light one.
 
 Changed, each with its measured reason (ratios re-measured by `contrast_check.py`):
 
@@ -51,14 +51,14 @@ Changed, each with its measured reason (ratios re-measured by `contrast_check.py
 | onError (new) | #000000 | #FFFFFF | Label on a destructive button while it is pressed or hovered (error fill). |
 | success | #22C55E | #0F6B31 | Completed system operations and "URL responded". Never "this claim is true". |
 | warning | #F59E0B | #8A4A00 | Warning text and icon; the 2px border of a warning banner. |
-| warningFill (new) | #F59E0B | #F59E0B | Fill of warning banners and of the PAUSED, UNTESTED and UNANSWERED badges. |
+| warningFill (new) | #F59E0B | #F59E0B | Fill of warning banners and of the PAUSED, OPEN and UNANSWERED badges. |
 | onWarningFill (new) | #000000 | #000000 | Text and icon on warningFill. |
 | shadow | #000000 | rgba(0,0,0,0.15) | Hard-offset shadows. |
 | focusRing (new) | #FFFFFF | #000000 | Keyboard focus outline: 2px, with a 2px gap. Never drawn inset. |
 | overlay (new) | rgba(0,0,0,0.60) | rgba(0,0,0,0.60) | Flat scrim behind dialog and drawer. |
-| stanceSupport (new) | #99CCFF | #1F5FAD | FOR. Solid rail and solid tile. |
+| stanceSupport (new) | #99CCFF | #1F5FAD | SUPPORT. Solid rail and solid tile. |
 | onStanceSupport (new) | #000000 | #FFFFFF | Anything drawn on the support fill. |
-| stanceOppose (new) | = textPrimary | = textPrimary | AGAINST. Hatched rail and hatched tile. |
+| stanceOppose (new) | = textPrimary | = textPrimary | OPPOSE. Hatched rail and hatched tile. |
 | stanceNeutral (new) | = textSecondary | = textSecondary | NEUTRAL. Double-line rail and hollow tile. |
 
 Kind and status colours are not separate tokens. One file, `web/src/ui/meaning.ts`, maps each meaning in 2.5 to an icon, a label key, a border style and one of the tokens above.
@@ -101,13 +101,13 @@ Stance is encoded in this order: position, then shape, then label, then colour.
 
 | Stance | Position | Rail on a speech block | Tile (16px square) | Label en / zh | Colour |
 |---|---|---|---|---|---|
-| Support | Left column; first in a row | 6px solid bar on the left edge | Solid fill | FOR / 正方 | stanceSupport |
-| Oppose | Right column; last in a row | 6px bar on the right edge, 45-degree hard stripes (2px ink, 2px gap) | Hatched | AGAINST / 反方 | stanceOppose |
+| Support | Left column; first in a row | 6px solid bar on the left edge | Solid fill | SUPPORT / 支持 | stanceSupport |
+| Oppose | Right column; last in a row | 6px bar on the right edge, 45-degree hard stripes (2px ink, 2px gap) | Hatched | OPPOSE / 反对 | stanceOppose |
 | Neutral | Centre column | 6px bar on the top edge drawn as two 2px lines with a 2px gap | Hollow, 2px outline | NEUTRAL / 中立 | stanceNeutral |
 
 - The stance label is always written in textPrimary. Stance colour is used only for the rail and the tile, never as text colour and never as a chip fill.
 - The stripes are the only texture in the product. They are hard-stop stripes, not a soft gradient.
-- In wireframes the tiles are drawn `[#]` FOR, `[/]` AGAINST, `[=]` NEUTRAL.
+- In wireframes the tiles are drawn `[#]` SUPPORT, `[/]` OPPOSE, `[=]` NEUTRAL. The words are the glossary's ([40-i18n.md](40-i18n.md) section 8; 35 A2).
 - A judge seat has no stance tile. It shows the `scale` icon and the label JUDGE / 裁判.
 - A second reason for leaving green and red: in Chinese markets red means up and green means down, the reverse of the Western reading.
 
@@ -119,7 +119,7 @@ Border styles carry one meaning each across the product: **solid** is settled or
 | Kind | remote agent, endpoint (`a2a`) | `network` | Avatar, double frame | Remote agent / 远程智能体 | link |
 | Kind | remote agent, dial-in (`connected`) | `plug` | Avatar, double frame | Connected agent / 接入智能体 | link |
 | Kind | human debater (`human`) | none: initials | Avatar, inverse fill | Human / 真人 | textPrimary |
-| Role | moderator (service role `host`) | `gavel` | 4px accent bar on the avatar's bottom edge | Moderator / 主持人 | accent |
+| Role | host (service role `host`: the creator and the workspace owners) | `gavel` | 4px accent bar on the avatar's bottom edge | Host / 房主 | accent |
 | Role | observer (service role `participant`) | `eye` | Avatar, borderStrong frame | Observer / 旁听者 | textSecondary |
 | Role | judge | `scale` | Avatar, solid frame | Judge / 裁判 | textPrimary |
 | Debate | draft | `file-pen` | Outlined badge | Draft / 草稿 | textMuted |
@@ -129,26 +129,30 @@ Border styles carry one meaning each across the product: **solid** is settled or
 | Debate | completed | `flag` | Outlined badge | Finished / 已结束 | textPrimary |
 | Debate | stopped | `square` | Outlined dashed badge | Stopped, partial record / 已中止（部分记录） | textSecondary |
 | Debate | failed | `octagon-alert` | Outlined badge | Failed, partial record / 运行失败（部分记录） | error |
-| Claim | untested (ledger `open`) | `shield-question` | Dotted border; filled badge | Untested / 未经质询 | warningFill badge |
-| Claim | attacked (ledger `contested`, a rebut not yet answered) | `swords` | Dashed border | Attacked / 受到反驳 | textPrimary |
-| Claim | defended (ledger `contested`, every rebut answered) | `shield-check` | Solid border | Defended / 已答辩 | textPrimary |
-| Claim | conceded (ledger `conceded`) | `handshake` | Solid border, text in textSecondary | Conceded / 已让步 | textSecondary |
-| Claim | unanswered attack (ledger `unanswered`) | `shield-off` | Dashed border; filled badge | Unanswered / 未答辩 | warningFill badge |
+| Claim | `open` | `shield-question` | Dotted border; filled badge | Open / 未经质询 | warningFill badge |
+| Claim | `contested`, sub-label attacked (a rebut not yet answered) | `swords` | Dashed border | Contested: attacked / 有争议：受到反驳 | textPrimary |
+| Claim | `contested`, sub-label defended (every rebut answered) | `shield-check` | Dashed border | Contested: defended / 有争议：已答辩 | textPrimary |
+| Claim | `conceded` | `handshake` | Solid border, text in textSecondary | Conceded / 已让步 | textSecondary |
+| Claim | `agreed` | `check-check` | Solid border plus a 4px textPrimary bar on the left edge | Agreed / 一致认可 | textPrimary |
+| Claim | `unanswered` | `shield-off` | Dashed border; filled badge | Unanswered / 未答辩 | warningFill badge |
 | Link | `reachable: true` | `link` | Chip, solid border | URL responded, not fact-checked / URL 有响应（未核实内容） | success |
 | Link | `reachable: false` | `unlink` | Chip, dashed border | URL did not respond / URL 无响应 | error |
 | Link | `reachable: null` | `link-2` | Chip, dotted border | Not checked / 未检查 | textMuted |
 | Source | `grounded: true` | `search-check` | Small mark on the chip | From the agent's own search / 来自该智能体的检索 | textSecondary |
 | Source | `grounded: false`, web research on | `search-x` | Small mark on the chip | Not seen in its search results / 未出现在检索结果中 | warning |
+| Source | `grounded: null` (the hub cannot see the seat's search) | `search` | Small mark on the chip, dotted | Search not checked / 未检查检索 | textMuted |
+| Source | `contradicted` (another seat cites a source against a claim this one supports) | `arrow-left-right` | Small mark on the chip, dashed | Contradicted / 有反证 | textPrimary |
 
 What the claim words mean, in the words the tooltip uses:
 
-- **Untested**: nobody has replied to this claim. It is not agreement.
-- **Attacked**: another seat rebutted it and its owner has not answered yet.
-- **Defended**: it was attacked and its owner answered. Nobody ruled on who was right.
+- **Open**: nobody has replied to this claim. It is not agreement.
+- **Contested: attacked**: another seat rebutted it and its owner has not answered yet.
+- **Contested: defended**: it was attacked and its owner answered. Nobody ruled on who was right.
 - **Conceded**: its owner gave it up, in the round shown.
-- **Unanswered**: it was attacked, its owner spoke again, and did not answer.
+- **Agreed**: every other active debater conceded it. The seats agree; that is not a checked fact.
+- **Unanswered**: it was attacked, its owner was told to answer, spoke again, and did not.
 
-"Survived" in the report means defended. "Did not survive" means conceded or unanswered. "Never tested" means untested. No status is green, because green would read as "true". The ledger has five states: `open`, `contested`, `conceded`, `agreed` and `unanswered` ([11-discussion-protocol-and-remote-agents.md](11-discussion-protocol-and-remote-agents.md), section 4.1). The result document lists claims under `agreed`, `contested`, `unanswered_attacks`, `unexamined` and `conceded`. Attacked and Defended are both ledger `contested`; the client tells them apart by whether every standing rebut has an `answered_round`. The ledger state `agreed` has no word, icon or border here yet: that is an open item (section 10.3, [34-frontend-components-live-parity.md](34-frontend-components-live-parity.md)).
+"Survived" in the report means agreed, or contested and defended. "Did not survive" means conceded or unanswered. "Never tested" means open. No status is green, because green would read as "true". A source row never shows a state the hub did not measure: "not checked" is shown as not checked, never as false (35 A12). The words are the five ledger states, `open`, `contested`, `conceded`, `agreed` and `unanswered` ([11-discussion-protocol-and-remote-agents.md](11-discussion-protocol-and-remote-agents.md), section 4.1; ruling 35 A1). The result document lists claims under `agreed`, `contested`, `unanswered_attacks`, `unexamined` and `conceded`. Attacked and defended are only sub-labels of `contested`, taken from who made the last reply: the client shows "defended" when every standing rebut has an `answered_round`. The CLI and MCP print the state code; a client that prints a sub-label uses the same rule.
 
 ### 2.6 Contrast ratios (my own run)
 
@@ -309,9 +313,11 @@ Tight values to re-check if any colour changes: dark textMuted on bgSurface (4.6
 
 Font stacks:
 
-- Heading and button: `"Space Grotesk", "Source Han Sans CN", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`, weight 700, letter-spacing 0.5px.
-- Body: `"Inter", "Source Han Sans CN", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`.
-- Mono (ids, commands, keys, timers): `ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`.
+The stacks are those of [40-i18n.md](40-i18n.md) section 10, which wins on fonts (35 A10):
+
+- Heading and button: `"Space Grotesk", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif`, weight 700, letter-spacing 0.5px (0 for Chinese).
+- Body: `"Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif`.
+- Mono (ids, commands, keys, timers): `ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace`.
 
 Space Grotesk and Inter are self-hosted woff2 (weights 400, 500, 700). No Chinese webfont is shipped: a full Chinese font is over 10 MB, so the stack falls through to the installed one.
 
@@ -324,7 +330,7 @@ Space Grotesk and Inter are self-hosted woff2 (weights 400, 500, 700). No Chines
 | reading | 16 / 26 | Body 400 | Speech text and report prose only |
 | ui | 14 / 20 | Body 400 | Controls, table cells, everything else |
 | small | 13 / 20 | Body 400 | Meta lines, helper text |
-| label | 11 / 16 | Body 700, uppercase, letter-spacing 1px | Field labels, badges, column headers |
+| label | 11 / 16 | Body 700, uppercase, letter-spacing 1px; Chinese: the same size and weight, no transform, no spacing | Field labels, badges, column headers |
 | button | 14 / 20 | Heading 700, letter-spacing 0.5px | Buttons, tabs |
 | mono | 13 / 20 | Mono 400 | Ids (`A1`, `S12`, `[3]`), commands, keys |
 
@@ -399,7 +405,7 @@ Fixed meanings beyond 2.5 (do not reuse these icons for anything else):
 8. **How the language is chosen**, in order: the cookie `ad_ui_language` (`en` or `zh`, written by the language switch, kept one year); else the browser's languages, where any `zh` variant gives `zh`; else `en`. The choice is stored per browser and sent on every call as the header `X-AD-Lang`. From Wave 10 a saved account language sits between the first two steps ([40-i18n.md](40-i18n.md), sections 2.1 and 7). The switch is in the app bar on every page, including sign-in and error pages, and takes effect without a reload. `<html lang>` follows it (`en` or `zh-Hans`).
 9. **Debate language is a separate setting.** A debate has `language`, stored as `en` or `zh`. A request that leaves it out means `auto`: the server settles it once from the topic ([40-i18n.md](40-i18n.md), section 2.2). It is set in step 1 of the new-debate flow and tells the agents and the judge which language to write in. The interface language never changes it. The room bar and the report show a chip, "DEBATE: 中文". A person using the English interface can watch a Chinese debate and the reverse.
 10. **Mixed text in one transcript.** Each speech, claim and message block carries a `lang` attribute, taken from the debate language unless the server marks the block otherwise, so fonts, line breaking and screen-reader voice switch per block. The chrome around the block follows the interface language. No space is inserted or removed between Chinese and Latin text; `text-autospace: normal` is set where the browser supports it.
-11. **Chinese typography.** Reading text is 16 / 28 with `line-break: strict`. Headings have letter-spacing 0. A Chinese field label is 12 / 16, weight 600, letter-spacing 1px, with no uppercase transform. No italics and no synthesised bold (`font-synthesis: none`); emphasis is weight 700. Interface strings use full-width punctuation.
+11. **Chinese typography.** Reading text is 16 / 28 with `line-break: strict`. Headings have letter-spacing 0. A Chinese field label has the size and weight of the English one (11 / 16, weight 700), no letter spacing and no uppercase transform ([40-i18n.md](40-i18n.md) section 10; 35 A10). No italics and no synthesised bold (`font-synthesis: none`); emphasis is weight 700. Interface strings use full-width punctuation.
 12. **Line length.** English reading text: `max-inline-size: 68ch`. Chinese or mixed reading text: `38em`.
 13. **Layout tolerance.** Every button and tab holds a string 40 percent longer than the English one without clipping. Table headers wrap to two lines; they do not truncate. Every button is tested with the longer of its two strings.
 14. **Dates.** `Intl.DateTimeFormat` with the interface language and the browser's time zone, 24-hour. English `21 Nov 2026, 15:02`; Chinese `2026年11月21日 15:02`. Under 24 hours old: relative ("3 min ago", "3 分钟前") with the absolute time in the tooltip and in `<time datetime>`. Inside a room a speech's timestamp is elapsed debate time (`00:41:07`), because that is the same number for every viewer in every time zone; the wall-clock time is in the tooltip.
@@ -414,14 +420,15 @@ Fixed vocabulary, so the debate product and the memory Workbench say the same th
 | Debate | 辩论 | Rebuttal | 反驳 |
 | Room | 房间 | Evidence, source | 证据、来源 |
 | Report | 报告 | Concession | 让步 |
-| Moderator | 主持人 | Open question | 待解问题 |
+| Host (a person) | 房主 | Open question | 待解问题 |
 | Debater | 辩手 | Blind spot | 盲点 |
 | Observer | 旁听者 | Dissent | 异议 |
 | Judge | 裁判 | Verdict, confidence | 裁决、置信度 |
-| FOR / AGAINST / NEUTRAL | 正方 / 反方 / 中立 | Memory | 记忆 |
+| SUPPORT / OPPOSE / NEUTRAL | 支持 / 反对 / 中立 | Memory | 记忆 |
 | Message to the room | 向房间发言 | Publish to memory | 发布到记忆 |
 | Follow-up debate | 后续辩论 | Agent | 智能体 |
 | Live / Paused / Finished | 进行中 / 已暂停 / 已结束 | Access key | 访问密钥 |
+| Moderator (the engine only) | 主持人 | Agreed (a claim) | 一致认可 |
 
 ## 5. Theme rules
 

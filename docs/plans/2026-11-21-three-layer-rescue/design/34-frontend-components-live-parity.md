@@ -14,7 +14,7 @@ Every component has radius 0, 2px borders and the focus ring of section 2 ([31-f
 | Segmented control | 2 to 4 options, with or without an icon or a stance tile | Selected: textPrimary fill with the inverse label. Arrow keys move the selection. Used for stance, theme, the phone view switch, and on or off (there is no pill-shaped switch). |
 | Checkbox, radio | | A 20px square for both: a checkbox holds a `check`; a radio holds a smaller filled square. borderStrong; checked uses textPrimary, not accent. Checkbox also has a mixed state. |
 | Tabs | page tabs, panel tabs, with count | Selected: textPrimary label and a 4px accent bar underneath. Unselected: textSecondary. `role="tablist"`; arrow keys move, Home and End jump. A count is part of the label ("CLAIMS 14"). They scroll horizontally at 390px. |
-| Table | standard, dense | Header on bgSecondary in label style, sticky. 2px `border` row dividers. Hover row bgTertiary. Selected row: the wash with a 4px accent bar on the left. Sortable headers show `arrow-up` or `arrow-down` and set `aria-sort`. Below 768 every table becomes a list of cards with the header text as inline labels. Rows: loading, empty with a message, error with retry. Every list shows its total and pages; none is cut silently. |
+| Table | standard, dense | Header on bgSecondary in label style, sticky. 2px `border` row dividers. Hover row bgTertiary. Selected row: the wash with a 4px accent bar on the left. Sortable headers show `arrow-up` or `arrow-down` and set `aria-sort`. Below 768 every table becomes a list of cards with the header text as inline labels. Rows: loading, empty with a message, error with retry. Every list pages and names the rows it shows, with a total where the service returns one; none is cut silently. |
 | Card | plain, clickable, live, seat, summary | bgSurface, 2px border, shadowCard. Clickable adds the press behaviour and one whole-card link. Live uses the accent border. |
 | Chip | filter (clickable), value (static), claim link, seat, removable | 28 high; 2px borderStrong when clickable and `border` when static; label style. Selected filter: textPrimary fill with the inverse label. A claim chip shows the label in mono and, in a speech footer, the move word. Removable has an `x` button with its own label. |
 | Badge | debate status, claim status, link status, kind, role, count | Not interactive. An icon plus an uppercase word, always both. Filled or outlined, solid, dashed or dotted, as section 2.5 says. LIVE is the only accent-filled badge. Never a bare coloured dot. |
@@ -25,16 +25,16 @@ Every component has radius 0, 2px borders and the focus ring of section 2 ([31-f
 | Drawer | right (480 or 640), bottom sheet at 390px | The focus rules of a dialog. Used for the seat editor, claim detail, source detail, topic and brief, filters, and the side panel under 1280. |
 | Stepper | horizontal, compact ("Step 2 of 4") | Step states: done (`square-check`), current (boxed, accent bar), upcoming (textSecondary), has a problem (`triangle-alert`). Steps are links; `aria-current="step"`. |
 | Speech block | speech, turn (live), failed turn, message, system line | Structure in section 7.5 ([32-frontend-pages-core.md](32-frontend-pages-core.md)). The rail follows 2.5. The turn variant has the wash, the accent border, the glow and the caret. A message that is being sent has a dashed border and the label "SENDING" at full opacity; if it fails it shows "Error: not sent" with Retry and Discard. The header is an `h3`, so screen-reader users can move by speech. Text has its own `lang`. |
-| Claim card | thread card, compact (previews, lineage), detail (drawer) | Statuses: untested, attacked, defended, conceded, unanswered; also selected, and carried from a parent debate. Border style and icon follow 2.5. Replies are indented 24 with a 2px connector and the move word. Expand and collapse is a button with `aria-expanded` and a chevron. Selected: the 2px ring plus the wash. It is a button; Enter selects, and its actions follow in tab order. |
-| Source chip | inline (in a speech), row (evidence table) | Responded, no response, not checked, checking. "[1] github.com RESPONDED" with the status icon; the number matches the marker in the speech. The full label and the search mark are in the popover and in the `aria-label`. |
-| Presence avatar | local agent, remote agent, connected agent, human, judge; 24, 32, 48 | Square. The frame follows the kind (2.5); people show initials, agents their kind icon. A moderator has the 4px accent bottom edge. Having the turn adds the accent border. "Away" and "offline" are words next to the name, not fading. Always beside a name, or with a tooltip and `aria-label` "Lin, human, against, here". |
+| Claim card | thread card, compact (previews, lineage), detail (drawer) | Statuses: the five ledger states open, contested (sub-labels attacked and defended), conceded, agreed, unanswered (35 A1); also selected, and carried from a parent debate. Border style and icon follow 2.5. Replies are indented 24 with a 2px connector and the move word. Expand and collapse is a button with `aria-expanded` and a chevron. Selected: the 2px ring plus the wash. It is a button; Enter selects, and its actions follow in tab order. |
+| Source chip | inline (in a speech), row (evidence table) | Responded, no response, not checked, checking; the contradicted and search marks of 2.5 (35 A12). "[1] github.com RESPONDED" with the status icon; the number matches the marker in the speech. The full label and the search mark are in the popover and in the `aria-label`. |
+| Presence avatar | local agent, remote agent, connected agent, human, judge; 24, 32, 48 | Square. The frame follows the kind (2.5); people show initials, agents their kind icon. The host has the 4px accent bottom edge. Having the turn adds the accent border. "Away" and "offline" are words next to the name, not fading. Always beside a name, or with a tooltip and `aria-label` "Lin, human, oppose, here". |
 | Timer | elapsed (counts up), limit (counts toward a limit with a bar) | Mono, tabular digits. The limit variant shows used of limit and a bar filled with textPrimary; in the last 30 seconds it adds `triangle-alert` and "ENDING"; over the limit it reads "TIME" in warning. It is announced to screen readers only at 60 seconds left, 10 seconds left and at the end. Driven by server timestamps, so every viewer shows the same value. |
 | Confidence meter | low, medium, high, none | Three squares, filled with textPrimary or empty, plus the word. Never a percentage, never green or red. None reads "No verdict". |
 | Connection chip | connected, reconnecting, offline | A chip in the room bar. Icon plus word plus, when reconnecting, the attempt number and the seconds to the next try. A click opens details and "Reconnect now". `role="status"`. |
 | Empty state | first use, no results, not configured, no access, large (404) | A 24px icon (48 large), a title (`h2`), one sentence, at most one primary button and one link. |
 | Skeleton | line, block, row, card | bgTertiary, static. |
 | Code block | one line, multi-line | Mono on bgTertiary with a Copy button that reads "Copied" for 2 seconds. Scrolls inside its own box. |
-| Pagination | | Previous, "1-25 of 27", Next. |
+| Pagination | | Previous, "Rows 1-25" ("of 27" only where the service returns a total), Next. Pages by `cursor`. |
 
 ## 9. Live updates and multi-user rules
 
@@ -82,15 +82,15 @@ If the service later sends speech text in pieces, the turn block fills in as the
 
 1. The client loads the debate summary (`debates.get`: status, round, seats, the current turn, the last `seq`), then opens the stream from the start. The server sends the stored events first and switches to live with no gap.
 2. The room opens scrolled to the live turn, following it. Finished speeches are shown finished; nothing is replayed as if it were being written.
-3. Above the stream a catch-up card appears once: "You joined at 00:41:07. So far: 2 rounds, 9 speeches, 14 claims (2 untested, 2 attacked, 1 unanswered), 2 messages." with the buttons "Read from the start" and "Show what is under attack". It is dismissed by either button, by its `x`, or by scrolling.
+3. Above the stream a catch-up card appears once: "You joined at 00:41:07. So far: 2 rounds, 9 speeches, 14 claims (2 open, 5 contested, 1 unanswered), 2 messages." with the buttons "Read from the start" and "Show what is under attack". It is dismissed by either button, by its `x`, or by scrolling.
 4. The live turn shows the right phase and a timer already at the right value, because timers come from server timestamps and the offset between server and client clocks measured at connect.
 5. Everyone else sees the newcomer in People within two seconds, and the HERE count changes. There is no toast for joins and leaves: with many viewers, they are noise.
 6. An ended debate opens the same way without the live part: the Transcript tab is the replay.
 
-### 9.4 What two moderators acting at once see
+### 9.4 What two hosts acting at once see
 
 - Pause, resume and stop are compare-and-set on the debate's status. The server applies the first request and emits one event. The second request gets `DEBATE_STATE_CONFLICT` with the current status.
-- Because every client draws state from the stream, the second moderator's button has usually changed already. If they clicked in the gap: when the current status is the one they asked for, they see the same single system line as everyone and a toast "Lin paused the debate just before you"; when it is a different one (resume after someone stopped), they see "Error: the debate was stopped by Lin 2 s ago" and the controls redraw.
+- Because every client draws state from the stream, the second host's button has usually changed already. If they clicked in the gap: when the current status is the one they asked for, they see the same single system line as everyone and a toast "Lin paused the debate just before you"; when it is a different one (resume after someone stopped), they see "Error: the debate was stopped by Lin 2 s ago" and the controls redraw.
 - Every control result names its actor, in the stream and in the room bar ("PAUSED by Lin").
 - Messages never conflict. Each gets its place in the order from the server, each carries an idempotency key so a retry cannot post it twice, and every viewer sees all of them with their authors. The queue has a limit; when it is full (`INTERVENTION_QUEUE_FULL`) the sender sees "Error: too many messages are waiting. Try again after the next speech."
 - The stop dialog updates live: if someone else pauses or stops the debate while it is open, its text changes and its button is disabled.
@@ -154,9 +154,9 @@ Screen readers
 
 - [ ] Landmarks: one `header`, one `nav` per navigation, one `main`. The room's stream, side panel and composer are named `region`s.
 - [ ] One `h1` per page and no skipped levels. Speeches are `h3` under a round `h2`, so heading navigation walks the debate.
-- [ ] The stream is a `role="log"` region with `aria-live="off"`. A separate polite status region announces one line per finished speech ("Agent_1, for, finished a rebuttal, 2 minutes 41") and: stage change, pause, resume, stop, a message addressed to you, your turn, and connection changes. Errors use `role="alert"`.
+- [ ] The stream is a `role="log"` region with `aria-live="off"`. A separate polite status region announces one line per finished speech ("Agent_1, support, finished a rebuttal, 2 minutes 41") and: stage change, pause, resume, stop, a message addressed to you, your turn, and connection changes. Errors use `role="alert"`.
 - [ ] Each speech, claim and message has a `lang` attribute; `<html lang>` follows the interface language.
-- [ ] Stance, status, role and kind are in the accessible name ("Agent_1, for, local agent, has the turn"), not only in an icon. Decorative icons are `aria-hidden`.
+- [ ] Stance, status, role and kind are in the accessible name ("Agent_1, support, local agent, has the turn"), not only in an icon. Decorative icons are `aria-hidden`.
 - [ ] The claim thread is a nested list with `aria-expanded` buttons; each claim's accessible name includes its label, status, author and reply count, and each reply's includes its move word.
 - [ ] Tables have header cells with scope; sortable headers set `aria-sort`.
 - [ ] Timers are not live regions; they announce at 60 seconds, at 10 seconds and at the end.
@@ -189,7 +189,7 @@ Language and print
 - **Case.** The backend and the three programmatic clients use snake_case. The frontend uses camelCase. The conversion happens in one module at the API boundary, `web/src/api/client.ts`.
 - **Language on every face.** The CLI takes `--lang en|zh`. HTTP reads the header `X-AD-Lang`, then `Accept-Language`. MCP tool names and descriptions are English only. An error carries a code, `message` in the caller's language and `message_zh` ([40-i18n.md](40-i18n.md), sections 2.1 and 4).
 
-The "Today" column: **AM** means the route exists in the memory platform (I read the route decorators; I did not call them). **CAPS** means the capability, command and tool are named in 20, section 3.2, and are not built yet. **NEW** means this design needs something that 20 does not have; "none in 20" marks a page action with no capability. Every NEW item is listed again under "Parity gaps" and needs a capability in 20 before it is built.
+The "Today" column: **AM** means the route exists in the memory platform (I read the route decorators; I did not call them). **CAPS** means the capability, command and tool are named in 20, section 3.2; `tests/golden/faces.json` lists the ones built so far. A page action with no capability carries the ruling of [35-frontend-open-points.md](35-frontend-open-points.md) that decided it (applied by plan row 6.0): a link elsewhere, a later wave, or not built.
 
 ### 10.3 Parity table
 
@@ -202,30 +202,29 @@ Identity, workspaces, members, keys, seat tokens. None of these is an MCP tool; 
 | `auth.login` | Sign in (7.1) | `auth login [--email E]` | `POST /auth/session` | none: secret_in_or_out | AM, CAPS |
 | `auth.magic_request`, `auth.magic_redeem` | Email me a code, and its mailed link (7.1) | none: browser_transport | `POST /auth/magic-link`, `POST /auth/magic-link/redeem` | none: browser_transport | AM, CAPS |
 | `auth.reset_request`, `auth.reset_confirm` | Forgot password, and its mailed link (7.1) | none: browser_transport | `POST /auth/password-reset`, `POST /auth/password-reset/confirm` | none: browser_transport | AM, CAPS |
-| `auth.password_set` | Set a password from an invite (7.1) | none: browser_transport | `POST /auth/password` | none: browser_transport | AM, CAPS. Change password in settings (7.14) is NEW: this capability takes `token, password`, not the current password |
+| `auth.password_set` | Set a password from an invite (7.1) | none: browser_transport | `POST /auth/password` | none: browser_transport | AM, CAPS. Change password in settings (7.14) sends a reset link (`auth.reset_request`): a change with the current password stays in the memory platform (35 B5) |
 | `auth.logout` | Sign out | `auth logout` | `DELETE /auth/session` | none: administration | AM, CAPS |
 | `auth.whoami` | Account menu, profile (7.14) | `auth whoami` | `GET /me` | none: administration | AM, CAPS |
-| none in 20 | Sessions list, Sign out a session, Sign out everywhere else (7.14) | none in 20 | none in 20 | none: administration | NEW, in the memory platform too |
+| none in 20 | Sessions list, Sign out a session, Sign out everywhere else | none in 20 | none in 20 | none: administration | Not in the first build: Wave 10, after a memory-platform route (35 B1). The page has Sign out only |
 | `workspaces.list` | Workspace switcher (7.2) | `workspaces list` | `GET /workspaces` | none: administration; every tool takes `workspace_id` | AM (its tool `list_workspaces`), CAPS |
 | `workspaces.create` | Create a team (7.2) | `workspaces create NAME` | `POST /workspaces` | none: administration | AM, CAPS |
-| none in 20 | Transfer ownership, Delete the workspace (7.11, 7.14) | none in 20; they stay in `am` | none in 20 | none: administration | AM; NEW: 20 leaves them out on purpose |
-| `members.list`, `members.add`, `members.remove` | Members table, Remove member (7.11); `members.add` has no page action | `members list`, `members add USER [--role owner or member]`, `members remove USER [--yes]` | `GET` and `POST /w/{ws}/members`, `DELETE /w/{ws}/members/{user_id}` | none: administration | AM, CAPS |
-| none in 20 | Change role (7.11) | none in 20; it stays in `am` | none in 20 | none: administration | AM; NEW: 20 leaves it out on purpose |
-| none in 20 | Leave the workspace (7.11) | none in 20 | none in 20 | none: administration | AM; NEW |
-| `invites.create`, `invites.list`, `invites.revoke` | Invite people, Resend, Invites tab, Revoke (7.11) | `invites create USER [--role R]`, `invites list`, `invites revoke INVITE [--yes]` | `POST` and `GET /w/{ws}/invites`, `DELETE /w/{ws}/invites/{invite_id}` | none: administration | AM, CAPS. The list of invites sent to me (7.2) is NEW: `invites.list` reads one workspace |
+| none in 20 | Transfer ownership, Delete the workspace: a link to the memory Workbench (7.11, 7.14) | none in 20; they stay in `am` | none in 20 | none: administration | AM; no AD capability by design (35 B2) |
+| `members.list`, `members.add`, `members.remove` | Members table, Add a member, Remove member, Leave the workspace (7.11) | `members list`, `members add USER [--role owner or member]`, `members remove USER [--yes]` (your own id: leave) | `GET` and `POST /w/{ws}/members`, `DELETE /w/{ws}/members/{user_id}` | none: administration | AM, CAPS. Leave is `members.remove` with your own id, sent to AM's `members/me` (35 B3) |
+| none in 20 | Change role: a link to the memory Workbench (7.11) | none in 20; it stays in `am` | none in 20 | none: administration | AM; no AD capability by design (35 B2) |
+| `invites.create`, `invites.list`, `invites.revoke` | Invite people, Resend, Invites tab, Revoke (7.11) | `invites create USER [--role R]`, `invites list`, `invites revoke INVITE [--yes]` | `POST` and `GET /w/{ws}/invites`, `DELETE /w/{ws}/invites/{invite_id}` | none: administration | AM, CAPS. Resend is Revoke then Invite. The list of invites sent to me waits for Wave 10 (35 B4): `invites.list` reads one workspace |
 | `invites.accept` | Accept (7.2, 7.12) | `invites accept INVITE` | `POST /invites/{invite_id}/accept` | none: administration | AM, CAPS |
-| none in 20 | Decline (7.2, 7.12) | none in 20 | none in 20 | none: administration | AM; NEW |
+| none in 20 | Decline an invite | none in 20 | none in 20 | none: administration | Not in the first build: Wave 10; an unused invite expires (35 B4) |
 | `keys.list`, `keys.create`, `keys.revoke` | Access keys page (7.13) | `keys list`, `keys create --label L [--pin] [--expires-days N]`, `keys revoke KEY [--yes]` | `GET` and `POST /keys`, `DELETE /keys/{key_id}` | none: secret_in_or_out | AM, CAPS; expiry and the password check need plan row 2.4 in the memory platform |
-| none in 20 | Rotate (7.13) | none in 20; `keys rotate` stays in `am` | none in 20 | none: secret_in_or_out | AM; NEW: 20 leaves it out on purpose |
-| `seat_tokens.create`, `seat_tokens.list`, `seat_tokens.revoke` | The seat token shown once when a connected agent is registered (7.10); list and revoke have no page action | `agents token create NAME`, `agents token list NAME`, `agents token revoke NAME TOKEN [--yes]` | `POST` and `GET /w/{ws}/agents/{id}/tokens`, `DELETE /w/{ws}/agents/{id}/tokens/{token_id}` | none: secret_in_or_out | CAPS |
+| none in 20 | Rotate: a link to the memory Workbench (7.13) | none in 20; `keys rotate` stays in `am` | none in 20 | none: secret_in_or_out | AM; no AD capability by design (35 B2) |
+| `seat_tokens.create`, `seat_tokens.list`, `seat_tokens.revoke` | The seat token shown once when a connected agent is registered; the agent page lists its tokens, makes a new one and revokes one (7.10) | `agents token create NAME`, `agents token list NAME`, `agents token revoke NAME TOKEN [--yes]` | `POST` and `GET /w/{ws}/agents/{id}/tokens`, `DELETE /w/{ws}/agents/{id}/tokens/{token_id}` | none: secret_in_or_out | CAPS |
 
 Debates, the room, the report. `{d}` stands for `/w/{ws}/debates/{debate_id}`.
 
 | Capability | UI action | CLI | HTTP | MCP | Today |
 |---|---|---|---|---|---|
-| `debates.list` | Debates list, filters, live cards, LIVE counter (7.3) | `debates list [--status S] [--mine] [--limit N] [--cursor C]` | `GET /w/{ws}/debates` | `debate_list` | CAPS; topic search and the outcome line are NEW fields |
+| `debates.list` | Debates list, filters, topic search, live cards, LIVE counter (7.3); Archive, the ended debates (7.8) | `debates list [--status S] [--mine] [--q TEXT] [--limit N] [--cursor C]` | `GET /w/{ws}/debates?status=&mine=&q=` | `debate_list` | CAPS; `q` (35 B6, row 6.0); `outcome` per row in Wave 7 |
 | `debates.create` | New debate, Use the default three (7.4) | `debates create TOPIC --seat NAME:STANCE:KIND[:AGENT_OR_MODEL] ... [--judge KIND] [--start]` | `POST /w/{ws}/debates` | `debate_create` | CAPS |
-| `debates.create`, from another | Duplicate as a draft (7.3); Start a follow-up (7.6, 7.7) | `debates create --from ID [--carry Q1,A2]` | the same route with `from_debate_id` and `carry` | `debate_create` | NEW fields and flags |
+| `debates.create`, from another | Duplicate as a draft (7.3); Start a follow-up (7.6, 7.7) | `debates create --from ID` | the same route with `from_debate_id` | `debate_create` | Wave 8 (35 B7). No `carry` field: the ticked items go into the brief, and the follow-up recalls the earlier result through memory |
 | `debates.get` | Open a debate, topic drawer, review step (7.4, 7.5) | `debates show ID` | `GET {d}` | `debate_get` | CAPS |
 | `debates.update` | Edit topic, brief, seats, protocol, while a draft (7.4) | `debates update ID [...]` | `PATCH {d}` | `debate_update` | CAPS |
 | `debates.start` | Start the debate (7.4) | `debates start ID` | `POST {d}/start` | `debate_start` | CAPS |
@@ -240,43 +239,43 @@ Debates, the room, the report. `{d}` stands for `/w/{ws}/debates/{debate_id}`.
 | `turns.submit` | Submit a speech (7.5) | `turns submit TURN --token T (--text TEXT or @FILE or -)` | `POST /w/{ws}/turns/{turn_id}/speech` | `debate_turn_submit` | CAPS |
 | `turns.decline` | Pass (7.5) | `turns decline TURN --token T [--reason TEXT]` | `POST /w/{ws}/turns/{turn_id}/decline` | `debate_turn_decline` | CAPS |
 | `ledger.get` | Claims tab, Questions tab, claim drawer (7.5, 7.6) | `ledger show ID` | `GET {d}/ledger` | `debate_ledger` | CAPS (Wave 7) |
-| `result.get` | Report: verdict, positions, evidence, concessions, questions, blind spots, dissent, method (7.6); carried items (7.7) | `result show ID [--format json or md]` | `GET {d}/result` | `debate_result` | CAPS; `positions` and `dissent` are keys of `debate-result/1`. `carried` is a NEW key, and so is each seat's opening position: `positions` holds the last footer only |
+| `result.get` | Report: verdict, positions, evidence, concessions, questions, blind spots, dissent, method (7.6); carried items (7.7) | `result show ID [--format json or md]` | `GET {d}/result` | `debate_result` | CAPS; `positions` (each seat's opening and final position) and `dissent` are keys of `debate-result/1` (Wave 7); `carried[]` arrives with `from_debate_id` in Wave 8 (35 B8) |
 | `memory.publish` | Publish to memory (7.6, 7.9) | `memory publish ID [--include LIST]` | `POST {d}/memory-publication` | `debate_publish_memory` | CAPS (Wave 8) |
-| memory recalled (not a capability) | Memory tab (7.5, 7.9); recall preview (7.4) | in `debates watch` and `result show` | the `memory.recalled` event; `memory` in the result | in `debate_events` and `debate_result` | Wave 8; a preview before the start is NEW |
-| none in 20 | Archive search (7.8) | none in 20 | none in 20 | none in 20 | NEW |
+| memory recalled (not a capability) | Memory tab (7.5, 7.9) | in `debates watch` and `result show` | the `memory.recalled` event; `memory` in the result | in `debate_events` and `debate_result` | Wave 8; no preview before the start (35 B9) |
 | `agents.list`, `agents.get` | Agents directory, seat picker, agent page (7.10, 7.4) | `agents list`, `agents show NAME` | `GET /w/{ws}/agents`, `GET /w/{ws}/agents/{id}` | `debate_agent_list`, `debate_agent_get` | CAPS |
 | `agents.register` | Register a remote agent (7.10) | `agents register NAME --kind connected`, or `--kind a2a --card-url URL [--credential-stdin]` | `POST /w/{ws}/agents` | `debate_agent_register`, without the field `credential` (secret_in_or_out) | CAPS: `connected` in Wave 5, `a2a` in Wave 9 |
 | `agents.check` | Check, Check all, Check now; Accept the changed card (7.10, 7.4) | `agents check NAME [--accept-card]` | `POST /w/{ws}/agents/{id}/check` | `debate_agent_check`, without the field `accept_card` (administration) | CAPS (Wave 9) |
 | `agents.remove` | Remove (7.10) | `agents remove NAME [--yes]` | `DELETE /w/{ws}/agents/{id}` | none: administration | CAPS |
 | `system.doctor` | Local products and runners (7.10), the Server block (7.14), seat readiness (7.4) | `doctor` | `GET /doctor` | `debate_doctor` | CAPS |
-| none in 20 | Feishu checks, Check again (7.15) | none in 20 | none in 20 | none in 20 | NEW; today the GUI computes it. In 20 Feishu is a client of the HTTP API, not a face |
+| `system.doctor` | Feishu checks, Check again (7.15) | `doctor` | `GET /doctor` | `debate_doctor` | Wave 10: the report gains the Feishu bridge (35 B10). In 20 Feishu is a client of the HTTP API, not a face |
 
 Compositions (a client-side sequence of the rows above, with no logic of its own): the CLI's `run TOPIC` is `debates create --start`, `debates watch`, `memory publish`, `result show`; the CLI's `seat` is a loop of `turns next`, the local CLI and `turns submit`; the browser's "Start the debate" is `debates.start` followed by the stream.
 
 Actions with no service operation, by design: theme, language, text size, follow, filters, panel choice, copy a link, print, the shortcuts dialog, drafts kept in the browser. They change only the local view.
 
-Parity gaps this review found, each needing a capability in 20 or a recorded reason:
+Parity gaps this review found, and the ruling of [35-frontend-open-points.md](35-frontend-open-points.md) on each (applied by plan row 6.0):
 
-1. **Six identity actions are on these pages and in the platform's routes, and are not capabilities.** Transfer ownership, delete a workspace, change a role and rotate a key are left in `am` on purpose by 20 ("Left out on purpose"). Leave a workspace and decline an invite are not mentioned there. Each needs a capability, or it leaves the page.
-2. **Sessions cannot be listed or revoked anywhere.** The platform has no such route. The owner named session management as missing, so this is a build item in the memory platform, not a cut.
-3. **Eight things this design needs are in no capability**: topic search and an outcome line on `debates.list`; `from_debate_id` and `carry` on `debates.create`; `carried` and each seat's opening position in the result document; a recall preview before start; archive search; a Feishu status read; the list of invites sent to the signed-in person; a password change that takes the current password.
-4. **The claim words need one mapping.** The ledger has five states: `open`, `contested`, `conceded`, `agreed` and `unanswered` ([11-discussion-protocol-and-remote-agents.md](11-discussion-protocol-and-remote-agents.md), section 4.1). Section 2.5 uses five words for people. Two of them, attacked and defended, split `contested`, and none of them is `agreed`. The UI needs a word for `agreed`, and all clients need one rule for attacked against defended, so that the CLI, MCP and the UI print the same word.
-5. **Three capabilities with a web face have no page action**: `members.add` (the Members page invites instead), `seat_tokens.list` and `seat_tokens.revoke` (the agent page shows a token once and never lists or revokes one).
-6. **A human seat for a person with no account** takes two steps today (invite on Members, then assign). That is acceptable; a one-step "invite to this seat" would be a new capability.
+1. **Identity actions on these pages.** Transfer ownership, delete a workspace, change a role, rotate a key and a password change with the current password stay in the memory platform; the pages link there (B2, B5). Leave a workspace is `members.remove` with your own id (B3). Declining an invite and the list of invites sent to me wait for Wave 10 (B4).
+2. **Sessions cannot be listed or revoked.** Wave 10, after the memory platform gains the route (B1). Until then the page has Sign out only.
+3. **Fields the pages need.** `q` on `debates.list` (B6, built in row 6.0) and `outcome` (Wave 7); `from_debate_id` on `debates.create` and `carried[]` in the result (Wave 8, B7, B8); the archive is the debate list (B6); the Feishu status is read from `system.doctor` (Wave 10, B10); there is no recall preview (B9).
+4. **The claim words.** The five ledger states are the words (A1); attacked and defended are sub-labels of `contested`, set by one rule (section 2.5, [31-frontend-tokens-and-rules.md](31-frontend-tokens-and-rules.md)), so the CLI, MCP and the UI print the same thing.
+5. **Capabilities with a web face and no page action**: none. `members.add` is "Add a member" (7.11); `seat_tokens.list` and `seat_tokens.revoke` are on the agent page (7.10).
+6. **A human seat for a person with no account** takes two steps (invite on Members, then assign). That is acceptable; a one-step "invite to this seat" would be a new capability.
 
 ### 10.4 Left out on purpose
 
 - A node-and-edge board for the claim map. The thread is the claim map.
 - Many runs of one debate, a run picker, and run-against-run comparison. A follow-up debate and the Lineage tab cover it.
 - Interrupting a speech, skipping a speaker, adding a round, retrying a speech by hand.
-- Editing the claim map by hand (merge, relink, override a status). If claim reading proves poor, moderators will need it; that is a later decision.
-- Re-checking a link from the UI, and evidence added by a moderator as its own kind of message.
+- Editing the claim map by hand (merge, relink, override a status). If claim reading proves poor, hosts will need it; that is a later decision.
+- Re-checking a link from the UI, and evidence added by the host as its own kind of message.
 - Public links, guests who are not workspace members, and debates hidden from part of a workspace.
 - A raise-hand queue, reactions, a "someone is typing" notice.
 - A draggable panel divider and a custom find-in-stream.
 - Language and theme stored on the account. They are per browser; a saved account language arrives in Wave 10 ([40-i18n.md](40-i18n.md), section 7).
 - Workspace-level debate defaults, renaming a workspace, renaming an agent, an agent's health history.
 - A sign-up page.
+- An engine settings page (35 A7) and a speaker-order control (35 A5).
 - Server-side PDF. Print covers it.
 - Email or push notices when a debate ends.
 - A Chinese webfont.

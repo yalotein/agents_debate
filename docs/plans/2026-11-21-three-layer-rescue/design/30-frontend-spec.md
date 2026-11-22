@@ -5,7 +5,7 @@ Parts: [30 overview and information architecture](30-frontend-spec.md) (sections
 Status: one spec for build and review, proposed 2026-11-21. Section numbers run through all five parts, so "section 7.5" means the same everywhere.
 Merged from two independent specs (one built around the live room, one around the result) by a design lead; the scores of both are below. The settled architecture ([README](README.md), [10](10-target-architecture.md)) breaks every tie on names and model; where a route, capability or error name here differs from [20-interfaces-and-parity.md](20-interfaces-and-parity.md), 20 wins. Claim states, blind-spot sources and result keys follow [11-discussion-protocol-and-remote-agents.md](11-discussion-protocol-and-remote-agents.md); language rules follow [40-i18n.md](40-i18n.md).
 The reference design language is the in-house reimbursement app: square corners, 2px borders, hard offset shadows, Space Grotesk and Inter. Its gold accent is replaced by a family of reds.
-Open points between these pages and the other design files, each with a ruling: [35-frontend-open-points.md](35-frontend-open-points.md).
+Open points between these pages and the other design files, each with a ruling: [35-frontend-open-points.md](35-frontend-open-points.md). Plan row 6.0 applied rulings A1 to A13 and B1 to B10 to files 20 and 30 to 34 on 2026-11-22; a ruling is cited where it changed a page ("35 A2").
 Every contrast ratio in section 2 ([31-frontend-tokens-and-rules.md](31-frontend-tokens-and-rules.md)) comes from [contrast_check.py](contrast_check.py): 188 gated checks, 0 failures.
 
 ## Scores of the two source specs
@@ -55,7 +55,7 @@ Both designers and both audits ([debate UI audit](../../../review/2026-11-21-thr
 
 ### 0.3 What must survive
 
-Topic and decision brief with a worked example and a privacy note; rounds, speaker order, early stop; a default trio or custom seats with name, stance, role and fixed rules; web research on or off; a speech time limit; the estimate of speeches and time before start; pause, resume, stop; messages to all or to one seat; per-source link status with the wording "URL responded, not fact-checked"; the line that a conclusion is model analysis, not fact; JSON export; memory recall shown to the reader; Feishu status and setup steps; English and Chinese.
+Topic and decision brief with a worked example and a privacy note; rounds and the stages that follow from them, early stop; a default trio or custom seats with name, stance, role and fixed rules; web research on or off; a speech time limit; the estimate of speeches and time before start; pause, resume, stop; messages to all or to one seat; per-source link status with the wording "URL responded, not fact-checked"; the line that a conclusion is model analysis, not fact; JSON export; memory recall shown to the reader; Feishu status and setup steps; English and Chinese.
 
 ### 0.4 What I verified, and what I did not
 
@@ -75,12 +75,12 @@ Topic and decision brief with a worked example and a privacy note; rounds, speak
 | 4 | Room layout | Stream plus a tabbed side panel | Three fixed columns | Stream plus tabbed panel | It collapses cleanly to a drawer and to one column at 390px. |
 | 5 | Side panel contents | Claims, Evidence, People, Memory | Claim map, people, evidence, open questions, "Report so far" drawer | Claims, Evidence, Questions, People, Memory; no drawer | The tabs carry the report's section names and components, so a second copy of the report is not needed. |
 | 6 | Claim map | Thread plus node board | Thread only | Thread only | A thread reads at 390px, reads aloud, prints and costs one component. |
-| 7 | Claim status words | Standing, contested, fallen, conceded | Adds untested | Untested, attacked, defended, conceded, unanswered | The words name the ledger rule that ran, not an outcome nobody judged. |
+| 7 | Claim status words | Standing, contested, fallen, conceded | Adds untested | The five ledger states: open, contested (sub-labels attacked and defended, from who replied last), conceded, agreed, unanswered (35 A1) | The words name the ledger rule that ran, not an outcome nobody judged. |
 | 8 | Confidence | Five segments and a percentage | Three segments and a word | Three squares and a word | A judge model's 0.72 is not a measured probability. |
 | 9 | Error hue | Orchid pink, with a tinted fill | Violet, no fill | Violet, no fill | Pink is 29 delta E from the coral red text; violet is 51. The two tinted fills are 10 apart (dark) and 7 (light). |
 | 10 | Focus ring | Teal | White on dark, black on light | Ink ring, 2px, 2px gap | Teal on the red button is 1.92:1; ink is the strongest ring on every surface. |
 | 11 | Stance glyph | Triangles up and down, diamond | Square plus, minus, equal | Texture tiles: solid, hatched, double line | Triangles read as dropdown carets and plus reads as "add"; texture has no good-or-bad meaning. |
-| 12 | Stance label | PRO, CON | FOR, AGAINST | FOR, AGAINST, NEUTRAL | "CON" sits beside CONTESTED, CONCEDED, CONFIDENCE and CONNECTED on the same screen. |
+| 12 | Stance label | PRO, CON | FOR, AGAINST | SUPPORT, OPPOSE, NEUTRAL (支持, 反对, 中立; the glossary of [40](40-i18n.md) section 8, 35 A2) | "CON" sits beside CONTESTED, CONCEDED, CONFIDENCE and CONNECTED on the same screen. |
 | 13 | Neutral rail | Left edge, hollow | Top edge, solid | Top edge, double line | Position then separates all three stances. |
 | 14 | The one glow | LIVE badge, plus a red hard shadow | The now-speaking block | The now-speaking block; no red shadow | One glow, as in the reference; the red shadow token is dropped. |
 | 15 | textSecondary | Lightened in dark, darkened in light | Reference values | Reference values | It passes as given; only failing tokens change. |
@@ -95,11 +95,11 @@ Topic and decision brief with a worked example and a privacy note; rounds, speak
 | 24 | Screen-reader stream | Log is silent; toggle to read speeches | Log is polite, one line per speech | Log is silent; one status line per finished speech | One sentence per speech informs without reading five paragraphs aloud. |
 | 25 | Remote agents | Endpoint or dial-in connector, by access key | Endpoint only; owners may allow private hosts | Endpoint (A2A) or connected seat, by a seat token | A laptop has no public address; a seat process must never hold a member's key. |
 | 26 | Sending a message to the room | Note, question, redirect, challenge; "interrupt now" | Question, redirect, evidence; "interrupt" checkbox | Comment, question, flag a blind spot; nothing interrupts | These are the three kinds the service has; an interruption throws work away (DUI-06). |
-| 27 | Moderator controls | Pause, resume, stop, skip, add round, retry, edit protocol | Pause, resume, stop | Pause, resume, stop | The other four are not capabilities; the engine retries a failed speech itself. |
-| 28 | Who moderates | An editable moderator list | Owner, creator, seated moderators | The creator and the workspace owners | Roles are derived per request; there is nothing to edit. |
+| 27 | Host controls | Pause, resume, stop, skip, add round, retry, edit protocol | Pause, resume, stop | Pause, resume, stop | The other four are not capabilities; the engine retries a failed speech itself. |
+| 28 | Who hosts | An editable moderator list | Owner, creator, seated moderators | The creator and the workspace owners: the host (房主). "Moderator" names only the engine's role (35 A2) | Roles are derived per request; there is nothing to edit. |
 | 29 | Who may open a debate | "Workspace" or "seats only" | Every member | Every member | The workspace is the access boundary; a private debate belongs in its own team. |
 | 30 | Lobby | A READY status and a lobby view | A draft opens setup | The review step is the lobby | One fewer status and one fewer page. |
-| 31 | Memory writes | Written when a run ends; retract per item | Written by rule; retract and retry | A moderator publishes with one button | A person decides what enters memory; nothing holds a credential to do it on a timer. |
+| 31 | Memory writes | Written when a run ends; retract per item | Written by rule; retract and retry | The host publishes with one button | A person decides what enters memory; nothing holds a credential to do it on a timer. |
 | 32 | Workspace memory page | Reads and retracts | Full list with search | What each debate recalled and published, with a link to the Workbench | The Workbench is the memory editor; a second one would drift. |
 | 33 | Account creation | A sign-up page | A sign-up page, flagged as an open question | No sign-up page; people join by invite | The platform has no sign-up route, and an invite by email creates the account. |
 | 34 | Access keys page | `/account/keys` | `/w/:ws/keys` | `/account/keys` | A key belongs to a person and is pinned to a workspace when it is made. |
@@ -120,11 +120,11 @@ The frontend is Wave 6 of [the plan](../2026-11-21-three-layer-rescue.md), rows 
 
 | Slice | Needs | Plan rows | Pages and parts |
 |---|---|---|---|
-| 1 Shell | Wave 4 (service layer) | 6.1, 6.2, settings from 6.4 | Tokens, app bar, sign-in, the mailed-link pages, workspaces, debates list, new-debate flow, members, invites, access keys, settings, not found |
+| 1 Shell | Wave 4 (service layer) | 6.1, 6.2, settings from 6.4 | Tokens, app bar, sign-in, the mailed-link pages, workspaces, debates list with topic search and paging, archive (the same list, ended debates), new-debate flow, members, invites, access keys, settings, not found |
 | 2 Room | Wave 5 (runner, events, turns, seat tokens) | 6.3, 6.4, then 6.5 | Room: stream, now-speaking strip, people, controls, messages, human seat. Report: transcript, evidence, method, export. Agents directory: connected agents and seat tokens. Streamlit is deleted in the commit where the two-browser test passes |
 | 3 Argument | Wave 7 (claim ledger, result document) | 7.5, and the ledger panel of 6.3 | Claims and Questions tabs, catch-up card, verdict, positions, claim map, blind spots, dissent |
 | 4 Memory and remote | Waves 8 and 9 | the web side of 8.2, 8.3 and 9.1 | Memory tab and publish, workspace memory page, endpoint (A2A) agents in the agents directory |
-| 5 Reach | Wave 10, and capabilities that 20 does not have yet (section 10.3) | 10.1 for Feishu | Lineage, archive search across claims and sources, Feishu page, sessions list |
+| 5 Reach | Waves 8 and 10 (section 10.3) | the web side of 8.x for `from_debate_id`; 10.1 for Feishu | Duplicate, follow-up and lineage (Wave 8, 35 B7); Feishu page from `system.doctor` (Wave 10, B10); sessions list and invite decline (Wave 10, B1, B4) |
 
 Stack (house rules): Vue 3 with TypeScript, Vite, Pinia (always destructured with `storeToRefs`), vue-router, vue-i18n, pnpm, in `web/`. Tailwind reads the tokens of section 2 as CSS custom properties. Dialog, select, tabs, toast and tooltip behaviour comes from Reka UI (headless, so it does not fight square corners and hard shadows). No styled component kit. API types are generated from `/openapi.json`; `fetch` is allowed only in `web/src/api/`, which is also where snake_case becomes camelCase.
 
@@ -135,7 +135,7 @@ Stack (house rules): Vue 3 with TypeScript, Vite, Pinia (always destructured wit
 3. **An argument is a structure, not a scroll.** Every claim shows who attacked it and what happened next, one click from the speech that made it. The room's Claims, Evidence and Questions tabs are the unfinished form of the report sections with the same names.
 4. **Never colour alone.** Stance, participant kind, debate status, claim status, link status and errors each carry a shape or icon and a text label. Every page passes a greyscale screenshot test.
 5. **Red means brand, action or live. It never means wrong.** Errors and destructive actions use the violet `error` token, an octagon icon and the word "Error".
-6. **Say what was checked.** A status names the check that ran ("URL responded, not fact-checked", "Defended: attacked and answered by its owner"). No label, icon or colour asserts that a claim is true.
+6. **Say what was checked.** A status names the check that ran ("URL responded, not fact-checked", "Contested, defended: attacked and answered by its owner"). No label, icon or colour asserts that a claim is true.
 7. **Confirmed beats fast.** Pause, resume and stop change on screen only when the server's event arrives, and the screen names who did it.
 8. **One operation, four clients.** Every action on screen is a named service operation with a CLI command, an HTTP route and an MCP tool in section 10, or a recorded reason why not.
 9. **Every page, four ways.** A page is done when it has been built and reviewed in English and Chinese, in light and dark, at 390px and 1440px.
@@ -147,12 +147,12 @@ Stack (house rules): Vue 3 with TypeScript, Vite, Pinia (always destructured wit
 The working model is adopted. Seven changes, each with its reason:
 
 1. **Identity is not rebuilt.** Accounts, sessions, workspaces, invites, roles and access keys are the memory platform's. The debate app signs in against them and one access key works for both products. Reason: a second user table for one team would be the next "three products, three looks".
-2. **One run per debate.** A debate is run once. Going again is a **follow-up debate**: a new debate that records its parent and the items carried over (open questions, untested and unanswered claims). Reason: the settled store keeps one event log per debate; lineage gives "re-run on what is still open" without a run object, a run picker and a run segment in every URL. This is the largest change to the working model and is item 1 of "Decisions the owner should confirm" below.
-3. **Two role layers, both derived, neither edited.** Workspace roles are owner and member. In a debate: the creator and every workspace owner are **moderators**; a member assigned to a human seat is a **debater**; every other member is an **observer**. (The service's roles are `host`, `seat_holder` and `participant`: a moderator is a host, a debater is a seat holder, an observer is a participant.)
+2. **One run per debate.** A debate is run once. Going again is a **follow-up debate**: a new debate that records its parent and the items carried over (open questions, open and unanswered claims). Reason: the settled store keeps one event log per debate; lineage gives "re-run on what is still open" without a run object, a run picker and a run segment in every URL. This is the largest change to the working model and is item 1 of "Decisions the owner should confirm" below.
+3. **Two role layers, both derived, neither edited.** Workspace roles are owner and member. In a debate: the creator and every workspace owner are the **host** (房主); a member assigned to a human seat is a **debater**; every other member is an **observer**. (The service's roles are `host`, `seat_holder` and `participant`: a debater is a seat holder, an observer is a participant.) "Moderator" (主持人) names only the engine's role that keeps order, never a person (35 A2).
 4. **Every member of the workspace may open every debate in it.** There are no guest links and no public links. Reason: the workspace is the access boundary the database enforces.
 5. **A remote agent joins in one of two ways.** *Endpoint*: the service calls the agent's public A2A 1.0 URL; only an owner may register one, because debate text leaves the workspace. *Connected*: the agent's own machine dials out to the service with a seat token and pulls its turns, so a laptop behind a home router can take a seat. A seat token works for turns only and is never a member's access key.
 6. **A judge seat writes the synthesis.** It is a debater CLI with web research off, chosen in the protocol step. No language-model provider, model or key appears anywhere in the UI. With no judge, the report has every computed section and says "No synthesis was written".
-7. **A moderator publishes to memory.** Recall into a debate is automatic and shown. Writing a finished debate's findings to memory is one button, pressed by a person; until then the report says "Not in memory yet".
+7. **The host publishes to memory.** Recall into a debate is automatic and shown. Writing a finished debate's findings to memory is one button, pressed by a person; until then the report says "Not in memory yet".
 
 Ids on screen come from the server and are the same in every client: claims are a seat letter and a counter (`A1`, `B2`); speeches are `S12`; sources are `[3]`; questions are `Q2`.
 
@@ -170,13 +170,13 @@ Ids on screen come from the server and are the same in every client: claims are 
 | `/w/:ws/debates/:id` | The debate. Resolves by status: draft to setup, starting, live or paused to the room, ended to the report | 7.4 to 7.6 |
 | `/w/:ws/debates/:id/room` | Debate room | 7.5 |
 | `/w/:ws/debates/:id/report`, `/claims`, `/evidence`, `/transcript`, `/memory`, `/lineage` | Report and its tabs | 7.6, 7.7, 7.9 |
-| `/w/:ws/archive` | Archive and search | 7.8 |
+| `/w/:ws/archive` | Archive: the debate list of ended debates, searched by topic | 7.8 |
 | `/w/:ws/memory` | Workspace memory | 7.9 |
 | `/w/:ws/agents`, `/w/:ws/agents/:agentId` | Agents directory | 7.10 |
 | `/w/:ws/members` | Members, roles, invites | 7.11 |
 | `/w/:ws/integrations/feishu` | Feishu | 7.15 |
 | `/w/:ws/settings` | Workspace settings | 7.14 |
-| `/account/settings` | Personal settings and sessions | 7.14 |
+| `/account/settings` | Personal settings and sign-out | 7.14 |
 | `/account/keys` | Access keys and connection help | 7.13 |
 | any unknown path, error boundary | Not found and error | 7.16 |
 
@@ -208,23 +208,25 @@ Workspace layer:
 |---|---|---|---|
 | Open workspace home, archive, memory, agents directory | yes | yes | redirected to `/signin?next=` |
 | Create a debate | yes | yes | no |
-| Open any debate in the workspace | yes, as moderator | yes: moderator of their own, debater when seated, observer otherwise | no |
+| Open any debate in the workspace | yes, as host | yes: host of their own, debater when seated, observer otherwise | no |
 | Register a connected agent; test any agent | yes | yes | no |
 | Register an endpoint (A2A) agent; accept a changed agent card | yes | no | no |
 | Remove an agent | yes | only one they registered | no |
-| Invite and remove members, change roles, transfer ownership | yes | read-only list | no |
+| Invite, add and remove members | yes | read-only list | no |
+| Leave the workspace (`members.remove` with your own id, 35 B3) | yes, unless the last owner | yes | no |
+| Change roles, transfer ownership, delete the workspace | in the memory Workbench, linked from the page (35 B2) | no | no |
 | Workspace settings, Feishu integration | yes | read-only | no |
-| Own access keys, sessions, personal settings | yes | yes | no |
+| Own access keys, sign out, personal settings | yes | yes | no |
 
 Debate layer:
 
-| Capability | Moderator | Debater (human seat) | Observer |
+| Capability | Host | Debater (human seat) | Observer |
 |---|---|---|---|
 | Watch live; read claims, evidence, questions, people, memory | yes | yes | yes |
 | Edit topic, brief, roster, protocol (draft only) | yes | no | no |
 | Assign a member to a human seat; release a seat | yes | release their own seat | take a human seat that is still empty |
 | Start, pause, resume, stop | yes | no | no |
-| Send a comment, a question or a blind-spot flag | yes | yes | only when the debate allows "every member" (default: moderators and debaters) |
+| Send a comment, a question or a blind-spot flag | yes | only when the debate allows every member | only when the debate allows every member (`config.interventions`: `all`, the service default, or `hosts`; the create flow preselects hosts only) |
 | Write and submit a speech on their turn; pass | when also seated | yes | no |
 | Read and export the report | yes | yes | yes |
 | Publish to memory; start a follow-up; delete the debate | yes | no | no |
@@ -235,7 +237,7 @@ Rule for controls: a control the role can never use is not rendered. A control t
 
 1. **One run per debate, with follow-up debates in place of re-runs.** This changes the working product model (6.1, change 2). The alternative, many runs per debate, adds a run object to the store, a run picker to the room and the report, and a run segment to every link.
 2. **People join by invite; there is no sign-up page.** The memory platform has no sign-up route, and an invite by email already creates the account. The alternative is a new public sign-up route in the memory platform.
-3. **A moderator publishes a finished debate to memory with one button.** Until then the report says "Not in memory yet". The alternative is automatic publishing, which needs a stored credential and takes the person out of the decision.
-4. **Observers are read-only by default.** Each debate can be opened to "every member may comment, ask and flag". The service's own default is the open one; this spec chooses the stricter default because the working model calls an observer read-only.
-5. **The token set and the two colour rulings: violet for errors, and stance by texture tile (solid, hatched, hollow) with the labels FOR, AGAINST, NEUTRAL.** Both audits ask for the token page to be approved before any screen is built. `tokens.css` and section 2 are that page.
+3. **The host publishes a finished debate to memory with one button.** Until then the report says "Not in memory yet". The alternative is automatic publishing, which needs a stored credential and takes the person out of the decision.
+4. **Observers are read-only by default.** The service has two values, `config.interventions` `hosts` (only the host may comment, ask and flag) and `all` (every member). The service default is `all`; the create flow preselects `hosts` because the working model calls an observer read-only. There is no "hosts and debaters" value: a debater speaks in their turns.
+5. **The token set and the two colour rulings: violet for errors, and stance by texture tile (solid, hatched, hollow) with the labels SUPPORT, OPPOSE, NEUTRAL (支持, 反对, 中立).** Both audits ask for the token page to be approved before any screen is built. `tokens.css` and section 2 are that page.
 6. **One shell for both products, and the name on it.** The tokens are named `--ds-*` so the Memory Workbench can adopt them. Confirm whether the Workbench moves into this Vue shell or is only restyled, and confirm the wordmark "AGENTS DEBATE".
