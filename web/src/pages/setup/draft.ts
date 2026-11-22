@@ -20,6 +20,7 @@ export type Language = 'auto' | 'en' | 'zh'
 
 const settings = (): Settings => ({
   rounds: limits.roundsDefault,
+  earlyStop: true, // the service default: skip to closing once the claim ledger settles
   webSearch: true,
   interventions: 'hosts', // the create flow preselects "the host only" (design 30 section 6.4)
   limits: { maxDurationMinutes: limits.durationMinutes, maxPauseMinutes: 1440 },

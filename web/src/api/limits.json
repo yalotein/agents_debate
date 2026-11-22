@@ -40,6 +40,12 @@
     "control.resumed",
     "control.stop_requested",
     "result.ready",
-    "debate.completed"
+    "debate.completed",
+    "claim.added",
+    "claim.status_changed",
+    "reply.added",
+    "question.added",
+    "question.answered",
+    "blind_spot.added"
   ]
 }

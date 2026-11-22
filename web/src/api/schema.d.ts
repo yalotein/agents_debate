@@ -477,7 +477,7 @@ export interface paths {
         /** List the registered agents of a workspace. */
         get: operations["agents_list"];
         put?: never;
-        /** Register an agent of kind connected: an agent CLI on your own machine. */
+        /** Register an agent: kind connected, an agent CLI on your own machine; kind a2a, a remote A2A 1.0 server (workspace owners). */
         post: operations["agents_register"];
         delete?: never;
         options?: never;
@@ -498,6 +498,23 @@ export interface paths {
         post?: never;
         /** Remove a registered agent and its seat tokens. */
         delete: operations["agents_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ad/v1/w/{ws}/agents/{agent_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a remote a2a agent: fetch its card again and send it one probe turn. */
+        post: operations["agents_check"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -547,6 +564,23 @@ export interface paths {
         };
         /** Show the result of an ended debate. */
         get: operations["result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ad/v1/w/{ws}/debates/{debate_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show the claim ledger of a debate: claims, replies, questions and blind spots. */
+        get: operations["ledger_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -619,6 +653,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Card Url */
+            card_url?: string | null;
+            /** Interface Url */
+            interface_url?: string | null;
+            /** Card Sha256 */
+            card_sha256?: string | null;
         };
         /** AgentRequestBody */
         AgentRequestBody: {
@@ -627,9 +669,13 @@ export interface components {
             /**
              * Kind
              * @default connected
-             * @constant
+             * @enum {string}
              */
-            kind: "connected";
+            kind: "connected" | "a2a";
+            /** Card Url */
+            card_url?: string | null;
+            /** Credential */
+            credential?: string | null;
         };
         /** Agents */
         Agents: {
@@ -668,6 +714,24 @@ export interface components {
              */
             release: boolean;
         };
+        /** BlindSpot */
+        BlindSpot: {
+            /** Source */
+            source: string;
+            /** Text */
+            text: string;
+            /** Basis */
+            basis: string[];
+        };
+        /** Cause */
+        Cause: {
+            /** By */
+            by: string;
+            /** Round */
+            round: number;
+            /** Text */
+            text: string;
+        };
         /** Check */
         Check: {
             /** Name */
@@ -676,6 +740,54 @@ export interface components {
             ok: boolean;
             /** Cause */
             cause?: string | null;
+        };
+        /** CheckRequestBody */
+        CheckRequestBody: {
+            /**
+             * Accept Card
+             * @default false
+             */
+            accept_card: boolean;
+        };
+        /** Claim */
+        Claim: {
+            /** Label */
+            label: string;
+            /**
+             * Seat Id
+             * Format: uuid
+             */
+            seat_id: string;
+            /** Round */
+            round: number;
+            /** Text */
+            text: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Status */
+            status: string;
+            /** Replies */
+            replies: components["schemas"]["Reply"][];
+        };
+        /** ClaimItem */
+        ClaimItem: {
+            /** Label */
+            label: string;
+            /** Seat */
+            seat: string;
+            /** Round */
+            round: number;
+            /** Text */
+            text: string;
+            /** Evidence */
+            evidence: string[];
+            /** Replies */
+            replies: components["schemas"]["ReplyItem"][];
+            /** Conceded Round */
+            conceded_round?: number | null;
+            cause?: components["schemas"]["Cause"] | null;
         };
         /** ControlRequestBody */
         ControlRequestBody: {
@@ -702,7 +814,7 @@ export interface components {
             /** Language */
             language?: ("en" | "zh") | null;
             /** Seats */
-            seats: components["schemas"]["Seat"][];
+            seats: components["schemas"]["Seat-Input"][];
             config?: components["schemas"]["Settings"];
             /**
              * Start
@@ -815,6 +927,17 @@ export interface components {
              */
             reason: string;
         };
+        /** Dissent */
+        Dissent: {
+            /** Seat */
+            seat: string;
+            /** Position */
+            position: string | null;
+            /** Holds */
+            holds: string[];
+            /** Rejects */
+            rejects: string[];
+        };
         /** DoctorReport */
         DoctorReport: {
             /** Ok */
@@ -872,6 +995,13 @@ export interface components {
             /** Last Seq */
             last_seq: number;
         };
+        /** EventRange */
+        EventRange: {
+            /** First Seq */
+            first_seq: number | null;
+            /** Last Seq */
+            last_seq: number | null;
+        };
         /** Intervention */
         Intervention: {
             /**
@@ -902,6 +1032,13 @@ export interface components {
             /** Idempotency Key */
             idempotency_key?: string | null;
         };
+        /** JudgeSeat */
+        JudgeSeat: {
+            /** Kind */
+            kind: string;
+            /** Model */
+            model: string | null;
+        };
         /** KeyCreateBody */
         KeyCreateBody: {
             /** Label */
@@ -912,6 +1049,20 @@ export interface components {
             expires_days?: number | null;
             /** Password */
             password: string;
+        };
+        /** Ledger */
+        Ledger: {
+            /**
+             * Debate Id
+             * Format: uuid
+             */
+            debate_id: string;
+            /** Claims */
+            claims: components["schemas"]["Claim"][];
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            /** Blind Spots */
+            blind_spots: components["schemas"]["BlindSpot"][];
         };
         /**
          * Limits
@@ -935,6 +1086,41 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** Memory */
+        Memory: {
+            /** Recalled */
+            recalled: {
+                [key: string]: unknown;
+            }[];
+            /** Shared With Remote */
+            shared_with_remote: boolean;
+            /** Published */
+            published: string | null;
+        };
+        /** Method */
+        Method: {
+            /**
+             * Speech Contract
+             * @default speech/2
+             * @constant
+             */
+            speech_contract: "speech/2";
+            /** Stages */
+            stages: string[];
+            /** Early Stop */
+            early_stop: boolean;
+            /** Web Search */
+            web_search: boolean;
+            judge: components["schemas"]["JudgeSeat"] | null;
+            /** Footers */
+            footers: {
+                [key: string]: number;
+            };
+            /** Misses */
+            misses: {
+                [key: string]: number;
+            };
         };
         /** NewSeatToken */
         NewSeatToken: {
@@ -1017,21 +1203,141 @@ export interface components {
             /** Turn Token */
             turn_token: string;
         };
+        /** OpenQuestion */
+        OpenQuestion: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** From */
+            from: string;
+            /** To */
+            to: string | null;
+            /** Claim */
+            claim: string | null;
+            /** Status */
+            status: string;
+        };
+        /** Position */
+        Position: {
+            /** Seat */
+            seat: string;
+            /** Stance */
+            stance: string;
+            /** Position */
+            position: string;
+            /** Confidence */
+            confidence: number | null;
+            /** Would Change My Mind */
+            would_change_my_mind: string;
+            /** Round */
+            round: number;
+        };
+        /** Question */
+        Question: {
+            /** Label */
+            label: string;
+            /** Seat Id */
+            seat_id: string | null;
+            /** To Seat Id */
+            to_seat_id: string | null;
+            /** Claim */
+            claim: string | null;
+            /** Round */
+            round: number;
+            /** Text */
+            text: string;
+            /** Status */
+            status: string;
+        };
+        /** Reply */
+        Reply: {
+            /**
+             * Seat Id
+             * Format: uuid
+             */
+            seat_id: string;
+            /** Round */
+            round: number;
+            /** Move */
+            move: string;
+            /** Text */
+            text: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Answered Round */
+            answered_round: number | null;
+            /** Withdrawn Round */
+            withdrawn_round: number | null;
+        };
+        /** ReplyItem */
+        ReplyItem: {
+            /** By */
+            by: string;
+            /** Round */
+            round: number;
+            /** Move */
+            move: string;
+            /** Text */
+            text: string;
+            /** Answered Round */
+            answered_round: number | null;
+        };
         /** Result */
         Result: {
+            /**
+             * Schema
+             * @default debate-result/1
+             * @constant
+             */
+            schema: "debate-result/1";
             /**
              * Debate Id
              * Format: uuid
              */
             debate_id: string;
+            /** Topic */
+            topic: string;
+            /** Language */
+            language: string | null;
             /** Status */
             status: string;
             /** Status Reason */
             status_reason: string | null;
-            /** Synthesis */
-            synthesis: {
-                [key: string]: unknown;
-            } | null;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Rounds */
+            rounds: number;
+            /** Seats */
+            seats: components["schemas"]["Seat-Output"][];
+            synthesis: components["schemas"]["Synthesis"];
+            /** Positions */
+            positions: components["schemas"]["Position"][];
+            /** Agreed */
+            agreed: components["schemas"]["ClaimItem"][];
+            /** Contested */
+            contested: components["schemas"]["ClaimItem"][];
+            /** Unanswered Attacks */
+            unanswered_attacks: components["schemas"]["ClaimItem"][];
+            /** Unexamined */
+            unexamined: components["schemas"]["ClaimItem"][];
+            /** Conceded */
+            conceded: components["schemas"]["ClaimItem"][];
+            /** Open Questions */
+            open_questions: components["schemas"]["OpenQuestion"][];
+            /** Blind Spots */
+            blind_spots: components["schemas"]["BlindSpot"][];
+            /** Dissent */
+            dissent: components["schemas"]["Dissent"][];
+            /** Evidence */
+            evidence: components["schemas"]["Source"][];
+            method: components["schemas"]["Method"];
+            memory: components["schemas"]["Memory"];
+            events: components["schemas"]["EventRange"];
             /** Markdown */
             markdown: string;
             /**
@@ -1041,7 +1347,7 @@ export interface components {
             created_at: string;
         };
         /** Seat */
-        Seat: {
+        "Seat-Input": {
             /** Name */
             name: string;
             /**
@@ -1053,7 +1359,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "claude_code" | "codex" | "connected" | "human";
+            kind: "claude_code" | "codex" | "connected" | "human" | "a2a";
             /**
              * Role
              * @default
@@ -1063,6 +1369,30 @@ export interface components {
             model?: string | null;
             /** Agent */
             agent?: string | null;
+        };
+        /** Seat */
+        "Seat-Output": {
+            /**
+             * Seat Id
+             * Format: uuid
+             */
+            seat_id: string;
+            /** Letter */
+            letter: string | null;
+            /** Name */
+            name: string;
+            /** Stance */
+            stance: string;
+            /** Kind */
+            kind: string;
+            /** Model */
+            model: string | null;
+            /** External */
+            external: boolean;
+            /** Speeches */
+            speeches: number;
+            /** Failures */
+            failures: number;
         };
         /** SeatOut */
         SeatOut: {
@@ -1077,7 +1407,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "claude_code" | "codex" | "connected" | "human";
+            kind: "claude_code" | "codex" | "connected" | "human" | "a2a";
             /**
              * Role
              * @default
@@ -1100,6 +1430,8 @@ export interface components {
             agent_id?: string | null;
             /** User Id */
             user_id?: string | null;
+            /** External */
+            external?: string | null;
             /** Imported Provider */
             imported_provider?: string | null;
         };
@@ -1137,6 +1469,11 @@ export interface components {
              */
             rounds: number;
             /**
+             * Early Stop
+             * @default true
+             */
+            early_stop: boolean;
+            /**
              * Web Search
              * @default true
              */
@@ -1149,6 +1486,27 @@ export interface components {
             interventions: "all" | "hosts";
             limits?: components["schemas"]["Limits"];
         };
+        /** Source */
+        Source: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
+            /** Cited By */
+            cited_by: string[];
+            /** Supports */
+            supports: string[];
+            /** Against */
+            against: string[];
+            /** Reachable */
+            reachable: boolean | null;
+            /** Grounded */
+            grounded: boolean | null;
+            /** Contradicted */
+            contradicted: boolean;
+        };
         /** SubmitRequestBody */
         SubmitRequestBody: {
             /** Turn Token */
@@ -1157,6 +1515,23 @@ export interface components {
             text: string;
             /** Sources */
             sources?: string[];
+        };
+        /** Synthesis */
+        Synthesis: {
+            /** Method */
+            method: string;
+            /** Text */
+            text: string | null;
+            /** Recommendation */
+            recommendation: string | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Decisive Claims */
+            decisive_claims: string[];
+            /** Decided */
+            decided: boolean;
+            /** Reason */
+            reason: string | null;
         };
         /** TokenBody */
         TokenBody: {
@@ -1181,7 +1556,7 @@ export interface components {
             /** Language */
             language?: ("en" | "zh") | null;
             /** Seats */
-            seats?: components["schemas"]["Seat"][] | null;
+            seats?: components["schemas"]["Seat-Input"][] | null;
             config?: components["schemas"]["Settings"] | null;
         };
         /** WorkspaceNameBody */
@@ -2411,6 +2786,40 @@ export interface operations {
             };
         };
     };
+    agents_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     seat_tokens_list: {
         parameters: {
             query?: never;
@@ -2519,6 +2928,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ledger_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+                debate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ledger"];
                 };
             };
             /** @description The error envelope */

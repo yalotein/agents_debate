@@ -31,8 +31,9 @@ const limits = {
   topic: field('CreateRequestBody', 'topic').maxLength,
   title: field('CreateRequestBody', 'title').maxLength,
   brief: field('CreateRequestBody', 'brief').maxLength,
-  seatName: field('Seat', 'name').maxLength,
-  seatRole: field('Seat', 'role').maxLength,
+  // 'Seat-Input' is the service's seat; the result document's Seat (debate-result/1) is 'Seat-Output'.
+  seatName: field('Seat-Input', 'name').maxLength,
+  seatRole: field('Seat-Input', 'role').maxLength,
   agentName: field('AgentRequestBody', 'name').maxLength,
   debatersMin: field('CreateRequestBody', 'seats').minItems,
   debatersMax: field('CreateRequestBody', 'seats').maxItems - 1, // the last place is the judge's
