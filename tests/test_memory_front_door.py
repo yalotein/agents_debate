@@ -1,0 +1,82 @@
+"""The memory front door without services (plan row 8.1; design 12 sections 9.1, 9.9).
+
+The handshake check is a pure function of AM's tool catalogue; the live round trip is
+``tests/service/test_memory_front_door_live.py`` (tier 2).
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from agents_debate.errors import ApiError
+from agents_debate.identity import Platform
+from agents_debate.memory import (
+    CONTRACT_VALUES,
+    MEMORY_CONTRACT,
+    MemoryFrontDoor,
+    contract_mismatch,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def catalogue() -> dict:
+    """A catalogue that meets the contract, shaped like ``GET /am/v1/tools``."""
+    tools = []
+    for tool, arguments in MEMORY_CONTRACT.items():
+        properties: dict = {name: {"type": "string"} for name in arguments}
+        for (owner, argument), values in CONTRACT_VALUES.items():
+            if owner == tool:
+                properties[argument] = {"type": "string", "enum": [*values, "uncertain"]}
+        tools.append({"name": tool, "input_schema": {"properties": properties}})
+    return {"tools": tools}
+
+
+def test_seven_tools_and_a_catalogue_that_meets_them():
+    assert len(MEMORY_CONTRACT) == 7  # design 12 section 0: the contract needs seven, not six
+    assert contract_mismatch(catalogue()) is None
+
+
+def test_each_break_names_the_tool_and_the_argument():
+    missing_tool = catalogue()
+    missing_tool["tools"] = [t for t in missing_tool["tools"] if t["name"] != "record_ruled_out"]
+    assert contract_mismatch(missing_tool) == {"tool": "record_ruled_out", "reason": "missing_tool"}
+
+    renamed = catalogue()
+    finding = next(t for t in renamed["tools"] if t["name"] == "record_finding")
+    del finding["input_schema"]["properties"]["idempotency_key"]
+    assert contract_mismatch(renamed) == {
+        "tool": "record_finding", "argument": "idempotency_key", "reason": "missing_argument"
+    }  # fmt: skip
+
+    narrowed = catalogue()
+    source = next(t for t in narrowed["tools"] if t["name"] == "record_claim_provenance")
+    source["input_schema"]["properties"]["stance"]["enum"] = ["support"]
+    assert contract_mismatch(narrowed) == {
+        "tool": "record_claim_provenance", "argument": "stance", "reason": "value_not_allowed"
+    }  # fmt: skip
+    assert contract_mismatch({"error": "nope"}) == {"tool": "*", "reason": "no_catalog"}
+
+
+def test_an_unreachable_platform_is_memory_unavailable_and_arguments_stay_in_the_contract():
+    door = MemoryFrontDoor(Platform("http://127.0.0.1:9"))  # discard port: nothing answers
+    with pytest.raises(ApiError) as down:
+        door.handshake("sk_am_throwaway")
+    assert down.value.code == "MEMORY_UNAVAILABLE"
+    with pytest.raises(ValueError):
+        door.call("record_finding", "sk_am_throwaway", None, {"quote": "not sent"})
+    with pytest.raises(ValueError):  # the workspace travels in its own parameter
+        door.call("list_investigations", "sk_am_throwaway", None, {"workspace_id": "team_x"})
+
+
+def test_agents_debate_holds_no_memory_database_path():
+    """Design 12 TB4: no DSN, no agents_memory import, anywhere in the package."""
+    banned = re.compile(r"AGENTS_MEMORY_DSN|^\s*(from|import)\s+(extensions|agents_memory)\b", re.M)
+    hits = [
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "agents_debate").rglob("*.py")
+        if banned.search(path.read_text(encoding="utf-8"))
+    ]
+    assert hits == []
+    assert not (ROOT / "agents_debate" / "utils" / "memory.py").exists()

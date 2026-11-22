@@ -6,7 +6,6 @@ from pydantic import ValidationError
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
 )
@@ -20,7 +19,6 @@ from agents_debate.providers import ClaudeCodeProvider, CodexProvider
         lambda: AgentConfig(name="A", provder="codex"),
         lambda: DebateConfig(topic="t", flow_control={}),
         lambda: TerminationConfig(max_round=3),
-        lambda: MemoryConfig(dns="x"),
         lambda: WorkspaceConfig(docs=[]),
         lambda: AgentConfig(provider="gpt"),
     ],

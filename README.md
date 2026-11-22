@@ -37,7 +37,7 @@ You can use it as:
 - 🔎 **Recorded search activity** — each speech records whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 👥 **Shared debates** — run a debate on the debate API and everyone in the workspace follows it, steers it or takes a seat
-- 💾 **Debates with memory** — when [agents_memory](https://github.com/yalotein/agents_memory) is installed, configured, and reachable, debates are recorded as structured findings + evidence chains; write failures are non-fatal and may leave memory incomplete
+- 💾 **Memory through the front door** — [agents_memory](https://github.com/yalotein/agents_memory) is reached only over its HTTP API, with your own sign-in; recall at the start of a debate and publishing a finished debate are being rebuilt on it (until then a debate neither reads nor writes memory)
 
 ## ✨ Why agents_debate?
 
@@ -66,12 +66,12 @@ provider and external-service behavior depends on the configuration you supply.
 - ⌨️ **CLI, MCP & Python API**: `agents-debate run "topic"` and `agents-debate debates ...` against the debate API, the same capabilities as MCP tools; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy; richer retrieval is v0.2. The Python API uses its configured `tenant`/`user` scope.
+- [agents_memory](https://github.com/yalotein/agents_memory): the debate API talks to it over HTTP only (`AD_PLATFORM_URL`), with the caller's own credential; there is no memory database login and no agents_memory package to install. `agents-debate doctor` checks that the memory service speaks the seven tools this version calls. Recall at start and publishing a finished debate are being rebuilt on this front door; the old direct-database path and its per-speech writes are gone.
 - Debates on the debate API are stored in the workspace's tenant store, speech by speech; the report page exports Markdown and JSON. JSON archives written by earlier versions (`outputs/debate_*.json`) become ended debates with `agents-debate import-archive`. The Python API returns its result and writes no file
 
 ### 5. Deployment
 - pip install from a clone, one command; self-hosted. The wheel ships the engine, the debate API and the runner (`pip install agents-debate[server]`); the web app is built from a source checkout (`pnpm -C web build`) and is in the Docker image
-- Self-hosted: the API, the runner and the store run on your hosts. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. Human (HITL) text stays in the debate store and is not copied to shared memory. agents_debate itself calls no model API.
+- Self-hosted: the API, the runner and the store run on your hosts. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); nothing is written to agents_memory unless a host publishes a finished debate (being rebuilt). Human (HITL) text stays in the debate store and is not copied to shared memory. agents_debate itself calls no model API.
 
 ## 🚀 Quick Start
 
@@ -143,21 +143,10 @@ print(result["conclusion"])
 <details>
 <summary><b>Cross-debate memory (agents_memory, required)</b></summary>
 
-```bash
-# Prerequisite: the sibling agents_memory package, installed alongside
-# (pip install -e /path/to/agents_memory) — the DSN alone is not enough.
-pip install sqlalchemy "psycopg[binary]"
-# Replace <password> with a password for your local agents_memory database.
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_memory' >> .env
-```
-
-Both the sibling package and a working DSN are required. Without either,
-debates run unchanged. When enabled, each debate
-persists as structured findings + citation provenance, and later debates
-recall those findings. See
+The debate API reaches agents_memory only through its HTTP front door at
+`AD_PLATFORM_URL`, with the signed-in caller's own credential. Nothing is
+installed for it and no database login is configured. See
 [docs/agents_memory_integration.md](docs/agents_memory_integration.md).
-Important: optional semantic-index recall is tenant-scoped and shared by users
-in the same tenant; it does not enforce per-user privacy within that tenant.
 
 </details>
 
@@ -186,7 +175,7 @@ flowchart TB
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · stages"]
         TER["Termination (max rounds or stop)<br/>+ Judge on the debater CLI"]
-        MEM["MemoryClient<br/>→ agents_memory"]
+        MEM["Memory front door<br/>(HTTP, caller's credential)"]
     end
     DB[("tenant store<br/>debates · events · speeches")]
     AM[("agents_memory<br/>findings + provenance")]
@@ -208,7 +197,7 @@ flowchart TB
 ## 🧪 Tests
 
 ```bash
-pytest tests/test_basic.py tests/test_memory_integration.py   # hermetic suite
+pytest tests/test_basic.py tests/test_memory_front_door.py    # hermetic suite
 black agents_debate/ tests/                                    # formatting
 ruff check agents_debate/                                      # lint
 bash scripts/gate_local.sh --tier 2                            # the whole gate, with services

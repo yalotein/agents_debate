@@ -7,19 +7,15 @@ Configuration system:
 - All participants are user-configurable with sensible defaults
 """
 
-from typing import Any, List, Literal, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agents_debate.i18n import resolve_debate_language, tr
 
 MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
 MAX_ROLE_CHARS = 3_000
-# Secret fields stay on the config object and never enter the debate state.
-SECRET_FIELDS: dict[str, Any] = {
-    "memory": {"dsn", "api_key"},
-}
 
 
 class TerminationConfig(BaseModel):
@@ -81,35 +77,6 @@ class AgentConfig(BaseModel):
         max_length=200,
         description="Model for this seat's CLI (overrides provider_config['model'])",
     )
-
-
-class MemoryConfig(BaseModel):
-    """agents_memory configuration"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    enabled: Optional[bool] = Field(
-        default=None,
-        description="Enable/disable shared memory; None auto-enables when AGENTS_MEMORY_DSN is set",
-    )
-    dsn: Optional[SecretStr] = Field(
-        default=None, max_length=4_096, description="Database connection string"
-    )
-    api_key: Optional[SecretStr] = Field(default=None, max_length=4_096, description="API key")
-    tenant: str = Field(default="agents_debate", max_length=128, description="Tenant name")
-    user: Optional[str] = Field(
-        default=None,
-        max_length=128,
-        description="agents_memory user; None means the tenant value (tenant must equal user)",
-    )
-    semantic_index_enabled: bool = Field(
-        default=True,
-        description=(
-            "Use the optional tenant-scoped semantic index. Disable in multi-user "
-            "deployments unless the index provides a verified user filter."
-        ),
-    )
-    auto_store: bool = Field(default=True, description="Automatically store important arguments")
 
 
 class WorkspaceConfig(BaseModel):
@@ -181,11 +148,6 @@ class DebateConfig(BaseModel):
     provider_config: Optional[dict] = Field(
         default=None,
         description="Debate CLI settings: only model, web_search and timeout (e.g. {'model': 'sonnet', 'timeout': 300})",
-    )
-
-    # Shared memory configuration
-    memory: MemoryConfig = Field(
-        default_factory=MemoryConfig, description="Shared memory configuration"
     )
 
     # Workspace configuration

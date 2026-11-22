@@ -58,11 +58,6 @@ type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
 `RuntimeError`.
 
-`MemoryClient.record_finding()` returns a boolean. Disabled or unavailable memory
-does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
-structured summary when found, or `{"error": ...}` when unavailable/not started;
-`get_debate_memory_summary()` returns a string (empty when no memory is available).
-
 `provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); any key other than `model`, `web_search` and `timeout` raises `ValueError` naming it, so a debate config can never choose a binary path, tools or permissions (those come only from the operator's process). Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
@@ -72,9 +67,6 @@ DebateOrchestrator(config=None, provider_type='claude_code')
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None, language=None)
-MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user=None, semantic_index_enabled=True)
-MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
-MemoryClient.recall_investigation(investigation_id=None)
 ```
 
 ### Configuration models (`agents_debate.core.config`)
@@ -83,10 +75,9 @@ Every configuration model rejects unknown fields with a validation error.
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `memory=MemoryConfig()`, `workspace=None`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `workspace=None`, `timeout=300` (30–600 seconds), `verbose=True` |
 | `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `early_stop=True` (skip to the closing round once the claim ledger settles) |
-| `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
 
 A debate runs `max_rounds` rounds unless a person stops it or every seat is muted, except that the debate skips to its closing round only when the claim ledger has settled: from round 3 on, every active debater's footers parsed in the last two rounds, each owns a claim, nothing was added in those rounds and no claim, attack or question is open (`early_stop`, default on; never on an empty ledger). Closing and the judge still run (decision B16; `status_reason` `early_stop`). Stages follow from the round count: round 1 is a blind opening (no seat sees another seat's speech or claims), round 2 is cross-examination when there are 4 rounds or more, the middle rounds are rebuttals and the last is the closing; the first speaker moves one seat each round. A footer that lacks what its stage asks for (a claim, a cross-question, an answer to each listed duty, `would_change_my_mind`; no new claim in closing) is a miss stored in `speech.accepted.ledger.misses`, never a failed speech. The word-overlap stop is gone. The adjacent-round vocabulary overlap is measured and reported, never acted on; it is a repetition/topic-overlap signal, not a measure of agreement. Chinese text counts as overlapping two-character pairs (`agents_debate.utils.text_tokens`).
@@ -99,21 +90,13 @@ Archives written by earlier versions (`outputs/debate_*.json`, `schema_version: 
 
 `DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 4 probes per speech, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. A message to the room is capped at 2,000 characters.
 
-### MemoryClient (`agents_debate.utils.memory`)
+### Memory front door (`agents_debate.memory`)
 
-```python
-from agents_debate.utils.memory import MemoryClient
-
-client = MemoryClient()                # reads AGENTS_MEMORY_DSN
-client.enabled                         # False when agents_memory absent/unreachable
-inv = client.start_investigation(topic)
-client.record_finding(claim, agent_name="Pro", stance="support")
-client.get_debate_memory_summary()     # formatted context for agent prompts
-client.recall_investigation(inv)       # what_matters_now / decided / findings / why
-client.close()
-```
-
-When memory is disabled, read/write operations return empty, false, or `None` results as appropriate; operational failures are caught so memory outages do not abort a debate. `close()` releases the database engine; it does not close the current investigation.
+The Python API runs a debate with no memory. The debate API reaches agents_memory only through
+`MemoryFrontDoor`, which calls the seven tools of `MEMORY_CONTRACT` at
+`POST {AD_PLATFORM_URL}/am/v1/tools/{name}` with the caller's own bearer, after a version
+handshake against `GET /am/v1/tools` (cached 10 minutes). See
+[agents_memory_integration.md](agents_memory_integration.md).
 
 ### CLI
 

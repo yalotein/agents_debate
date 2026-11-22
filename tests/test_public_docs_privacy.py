@@ -40,19 +40,16 @@ def test_public_docs_do_not_contain_private_paths_or_live_feishu_ids():
     assert not violations, "\n".join(violations)
 
 
-def test_bilingual_readme_memory_example_uses_replaceable_password_and_truthful_prerequisites():
-    english = (ROOT / "README.md").read_text(encoding="utf-8")
-    chinese = (ROOT / "README_zh.md").read_text(encoding="utf-8")
-
-    example = "postgresql://am_app:<password>@localhost:5432/agents_memory"
-    assert "postgresql://am_app:pw@localhost:5432/agents_memory" not in english
-    assert "postgresql://am_app:pw@localhost:5432/agents_memory" not in chinese
-    assert english.count(example) == 1
-    assert chinese.count(example) == 1
-    assert "Both the sibling package and a working DSN are required" in english
-    assert "必须同时安装 sibling 包并配置可用 DSN" in chinese
-    assert "Without either,\ndebates run unchanged." in english
-    assert "任一条件缺失时辩论仍可正常运行" in chinese
+def test_bilingual_readme_describes_the_memory_front_door_and_no_database_login():
+    """Plan row 8.1: memory goes through agents_memory's HTTP front door; no setup doc offers
+    a memory DSN any more."""
+    docs = ("README.md", "README_zh.md", ".env.example", "docs/installation.md")
+    for name in docs:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "AGENTS_MEMORY_DSN" not in text, name
+        assert "postgresql://am_app" not in text, name
+    assert "HTTP front door" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "HTTP 前门" in (ROOT / "README_zh.md").read_text(encoding="utf-8")
 
 
 def test_public_markdown_does_not_publish_concrete_postgres_passwords():

@@ -81,7 +81,6 @@ def test_probe_budget_holds_per_speech_across_a_complete_multi_round_debate(
     from agents_debate.engine import DebateOrchestrator
     from agents_debate.engine import graph as orchestrator_module
 
-    monkeypatch.delenv("AGENTS_MEMORY_DSN", raising=False)
     monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
 
@@ -139,7 +138,6 @@ def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, c
     from agents_debate.citations.resources import extract_resources_from_text
     from agents_debate.engine import DebateOrchestrator
 
-    monkeypatch.delenv("AGENTS_MEMORY_DSN", raising=False)
     monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
 
@@ -223,7 +221,6 @@ def test_disabled_checking_stays_unverified_through_the_debate(monkeypatch):
     from agents_debate.engine import DebateOrchestrator
     from agents_debate.engine import graph as orchestrator_module
 
-    monkeypatch.delenv("AGENTS_MEMORY_DSN", raising=False)
     monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")
 

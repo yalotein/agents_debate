@@ -29,7 +29,6 @@ from typing import Any, Callable, Optional
 
 import psycopg
 
-from agents_debate.core.config import SECRET_FIELDS
 from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import synthesis_of
@@ -246,7 +245,7 @@ class Driver:
             state = create_initial_state(
                 topic=config.topic,
                 agents=[a.model_dump() for a in config.agents],
-                config=config.model_dump(exclude=SECRET_FIELDS),
+                config=config.model_dump(),
             )
             state["config"]["termination"] = config.termination.model_dump()
         self.letters = {a["letter"]: seats[n]["id"] for n, a in state["agents"].items()

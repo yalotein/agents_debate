@@ -39,8 +39,9 @@ The Vue app in `web/` needs Node 20 or newer and pnpm (`corepack enable pnpm`). 
 - `langchain-core>=1.2.31,<2.0`
 - `langgraph>=1.0.10,<2.0`
 - No model API SDK: debaters and the judge run on the agent CLI
-- `psycopg[binary]>=3` and `sqlalchemy>=2` for the optional memory extra
-- `server`, `memory`, and `dev` extras are declared in `pyproject.toml`
+- `psycopg[binary]>=3` in the `server` extra, for the debate store only
+- `server` and `dev` extras are declared in `pyproject.toml`. There is no memory extra:
+  agents_debate reaches agents_memory over HTTP only and never installs or imports it
 
 Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; CI installs the declared requirements and runs a dependency vulnerability audit against that resolution.
 
@@ -62,7 +63,7 @@ Debaters and the judge need the selected local CLI (Claude Code or Codex), logge
 | Variables | Purpose and scope |
 | --- | --- |
 | `AGENTS_DEBATE_LANG`, `LANG` | Language of the `agents-debate` terminal, `en` or `zh`. Order: the `--lang` flag, then `AGENTS_DEBATE_LANG`, then `LANG`, else English. This is the reader's language only; a debate's own language comes from `--language` or, left out, from its topic. |
-| `AGENTS_MEMORY_DSN`, `AGENTS_MEMORY_API_KEY` | Optional shared-memory connection and service credential. See [agents_memory integration](docs/agents_memory_integration.md). |
+| `AD_PLATFORM_URL`, `AGENTS_MEMORY_API_KEY` | The agents_memory platform (sign-in and the memory front door) and the CLI's own access key. Memory goes through the front door with the caller's credential; there is no memory database login. See [agents_memory integration](docs/agents_memory_integration.md). |
 | `DEBATE_DEBUG`, `AD_ENABLE_CODEX` | `DEBATE_DEBUG=1` turns on debug logs, which can contain private debate content. Codex is refused unless `AD_ENABLE_CODEX=1`, which belongs only on a runner where its read-only sandbox cannot read anything private. The Feishu bot keys, the webhook server settings and `DEBATE_CONTROL_TOKEN` went with the in-process Feishu agents and the webhook server (plan row 5.6); Feishu returns as a bridge that is a client of the debate API: `agents-debate bridge feishu` reads `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY`, `FEISHU_GROUP_CHAT_ID` and optionally `FEISHU_API_BASE` on its own host ([docs/usage/feishu-bridge.md](docs/usage/feishu-bridge.md)). |
 
 Model API keys and `MODERATOR_LLM_*` (which agents_memory's `scripts/secrets.sh` exports) are ignored: no agents_debate code reads them and the debater CLI child does not receive them.

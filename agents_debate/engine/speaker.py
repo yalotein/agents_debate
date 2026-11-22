@@ -8,7 +8,6 @@ from langgraph.types import Command
 
 from agents_debate.core.state import DebateState, append_messages
 from agents_debate.engine.accept import (
-    _store_speech_memory,
     failed_speech_command,
     ledgered,
     room_context,
@@ -25,7 +24,6 @@ logger = logging.getLogger(__name__)
 
 def create_agent_node(
     agent: Any,
-    memory_client: Optional[Any] = None,
     stop: Optional[threading.Event] = None,
     citation_checker: Optional[Any] = None,
     room: Optional[Callable[[str], list]] = None,
@@ -34,7 +32,6 @@ def create_agent_node(
 
     Args:
         agent: Debate agent instance (a ProviderAgent)
-        memory_client: agents_memory client (optional)
         stop: the run's stop (the runner sets it); a set stop ends the rounds (optional)
         citation_checker: shared CitationChecker for existence checks (optional)
         room: the runner's interventions waiting for this seat at this turn boundary (optional)
@@ -61,11 +58,6 @@ def create_agent_node(
         print("[dim]→ Agent preparing to speak...[/dim]")
 
         try:
-            # Get memory context if available (topic-scoped so the
-            # cross-investigation index can contribute earlier findings)
-            memory_context = None
-            if memory_client and memory_client.enabled:
-                memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
             # Interventions from the room ride inside this speech's instruction and land in
             # the transcript just before it; they never cut a speech off (design 10 section 6).
@@ -77,7 +69,6 @@ def create_agent_node(
             extra = {"extra_context": room_context(notes)} if notes else {}
             result = agent.generate_response(
                 cast(DebateState, {**state, "ledger": log}),
-                memory_context=memory_context,
                 **extra,
             )
             if isinstance(result, tuple):
@@ -91,14 +82,12 @@ def create_agent_node(
                 return stop_termination_command()
 
             # The prose becomes the message; a missing or broken footer is marked, never fatal.
-            # Its sources are link-checked before it lands, so transcript, memory and exports
-            # see one truth.
+            # Its sources are link-checked before it lands, so transcript and exports see one
+            # truth.
             message = speech_message(agent, response, state, resources, citation_checker)
             resources = message["resources"]
             print_debate_message(message, state)
             ledger = ledgered(agent, message, state, log)
-
-            _store_speech_memory(memory_client, agent, message["content"], resources)
 
             # Update agent state
             updated_agents = state["agents"].copy()

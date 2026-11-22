@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 EXTERNAL_EFFECT_EXAMPLES = [
     ("quick_start.py", "main", "--confirm-live"),
     ("run_provider_debate.py", "main", "--confirm-live"),
-    ("verify_memory_integration.py", "main", "--confirm-live"),
 ]
 
 
@@ -51,7 +50,6 @@ def test_external_effect_example_refuses_before_credentials_or_io(
         "OPENROUTER_API_KEY",
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
-        "AGENTS_MEMORY_DSN",
     ):
         monkeypatch.delenv(name, raising=False)
 

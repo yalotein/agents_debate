@@ -4,4 +4,5 @@ sign-in: ok
 database: ok
 schema: ok
 rls: ok
+memory: ok
 --- stderr

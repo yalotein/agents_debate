@@ -39,7 +39,7 @@
 - 🔎 **记录搜索状态** —— 每次发言都记录搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
 - 👥 **共享辩论** —— 在辩论 API 上运行的辩论，空间里的每个人都能旁听、插话或占一个席位
-- 💾 **有记忆的辩论** —— 在 [agents_memory](https://github.com/yalotein/agents_memory) 已安装、配置且服务可用时，辩论记录为结构化发现与证据链；写入失败不会终止辩论，但记忆记录可能不完整
+- 💾 **经由前门访问记忆** —— 只通过 [agents_memory](https://github.com/yalotein/agents_memory) 的 HTTP API、用你自己的登录访问记忆；辩论开始时的召回和发布已结束的辩论正在基于它重建（在此之前，辩论既不读取也不写入记忆）
 
 ## ✨ Why agents_debate?
 
@@ -67,12 +67,12 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - ⌨️ **CLI、MCP 与 Python API**：面向辩论 API 的 `agents-debate run "辩题"` 和 `agents-debate debates ...`，同样的能力也以 MCP 工具提供；[带确认的示例脚本](examples/quick_start.py)和 Python API 在本进程内运行一场辩论
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`；故障不会中断辩论，但可能造成记录缺失。服务正常时 v0.1 支持写入与跨场回忆，更丰富的检索属 v0.2。Python API 使用其配置的 `tenant`/`user` 范围。
+- [agents_memory](https://github.com/yalotein/agents_memory)：辩论 API 只通过 HTTP（`AD_PLATFORM_URL`）、用调用者自己的凭据访问它；没有记忆数据库登录，也无需安装 agents_memory 包。`agents-debate doctor` 会检查记忆服务是否提供本版本调用的七个工具。开始时的召回和发布已结束的辩论正在基于这一前门重建；旧的直连数据库路径和逐条发言写入已删除。
 - 辩论 API 上的辩论逐条发言存入工作空间的租户存储；报告页可导出 Markdown 和 JSON。旧版本写出的 JSON 存档（`outputs/debate_*.json`）可用 `agents-debate import-archive` 导入为已结束的辩论。Python API 直接返回结果，不写任何文件
 
 ### 5. 部署
 - 从源码检出后可用 pip 安装；wheel 包含引擎、辩论 API 与运行器；Web 应用在源码检出中构建（`pnpm -C web build`），Docker 镜像中已包含
-- 自托管：API、运行器和存储都在你的主机上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。人工（HITL）输入仅保留在辩论存储中，不会复制到共享记忆；agents_debate 自身不调用任何模型 API。
+- 自托管：API、运行器和存储都在你的主机上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；除非房主发布已结束的辩论（正在重建），不会向 agents_memory 写入任何内容。人工（HITL）输入仅保留在辩论存储中，不会复制到共享记忆；agents_debate 自身不调用任何模型 API。
 
 ## 🚀 Quick Start
 
@@ -141,17 +141,8 @@ print(result["conclusion"])
 <details>
 <summary><b>跨场共享记忆（agents_memory，必需）</b></summary>
 
-```bash
-pip install sqlalchemy "psycopg[binary]"
-# 前提：同环境安装 agents_memory 包（pip install -e /path/to/agents_memory），
-# 仅设置 DSN 不足以启用。
-# 将 <password> 替换为本地 agents_memory 数据库的密码。
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_memory' >> .env
-```
-
-必须同时安装 sibling 包并配置可用 DSN 才会启用记忆；任一条件缺失时辩论仍可正常运行。
-启用后，每场辩论会持久化为结构化发现 + 引用证据链。
-注意：可选语义索引按 tenant 检索，同一 tenant 的用户会共享召回结果，不提供用户级隔离。
+辩论 API 只通过 `AD_PLATFORM_URL` 上 agents_memory 的 HTTP 前门、用已登录调用者自己的凭据访问记忆。
+无需为此安装任何包，也不配置数据库登录。
 详见 [docs/agents_memory_integration.md](docs/agents_memory_integration.md)。
 
 </details>
@@ -180,7 +171,7 @@ flowchart TB
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · stages"]
         TER["Termination（最大轮数或停止）<br/>+ Judge（辩手 CLI）"]
-        MEM["MemoryClient<br/>→ agents_memory"]
+        MEM["记忆前门<br/>（HTTP，调用者凭据）"]
     end
     DB[("租户存储<br/>辩论 · 事件 · 发言")]
     AM[("agents_memory<br/>findings + provenance")]
@@ -204,7 +195,7 @@ flowchart TB
 ## 🧪 Tests
 
 ```bash
-pytest tests/test_basic.py tests/test_memory_integration.py   # hermetic 单测
+pytest tests/test_basic.py tests/test_memory_front_door.py    # hermetic 单测
 black agents_debate/ tests/                                    # 格式化
 ruff check agents_debate/                                      # 静态检查
 bash scripts/gate_local.sh --tier 2                            # 完整门禁（含服务）

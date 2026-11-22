@@ -17,7 +17,7 @@ Documentation for the agents_debate multi-agent debate platform.
 
 | Document | Content |
 |---|---|
-| [agents_memory Integration](agents_memory_integration.md) | Shared memory across debates: setup, tuning, failure behavior |
+| [agents_memory Integration](agents_memory_integration.md) | Memory through agents_memory's HTTP front door: the seven tools, the handshake, errors |
 | [Resource Citations](resource_citations.md) | How agents cite sources and how citations are stored |
 | [引用来源与状态说明](resource_citations_zh.md) | 中文说明引用格式、URL 响应状态与 JSON 导出语义 |
 | [How to Debate](../examples/HOW_TO_DEBATE.md) | `agents-debate run` and the Python API |

@@ -42,9 +42,6 @@ def test_inventory_flags_api_credentials_and_llm_cost_signals():
         'os.environ["DIRECT_API_KEY"]', names
     )
 
-    memory_source = (ROOT / "examples" / "verify_memory_integration.py").read_text(encoding="utf-8")
-    assert "AGENTS_MEMORY_DSN" in generator.env_names(ast.parse(memory_source))
-
     markers = generator.external_cost_markers("print('local only')", [])
     assert markers == []
 
@@ -66,59 +63,12 @@ def test_inventory_separates_fixture_smokes_from_live_runtime():
         assert rows[filename]["local_fixture_smoke_evidence"] == references
         assert rows[filename]["runtime_status"] == "NOT_RUN"
 
-    for filename in ("verify_memory_integration.py",):
-        assert rows[filename]["local_fixture_smoke_status"] == "COVERED"
-        assert rows[filename]["runtime_status"] == "NOT_RUN"
-
-
-def test_live_gated_examples_refuse_without_confirmation(tmp_path, monkeypatch, capsys):
-    """Paid API/CLI demos must stop before dotenv, provider, or subprocess activity."""
-    import dotenv
-
-    import requests
-
-    def forbidden(*_args, **_kwargs):
-        raise AssertionError("an unconfirmed live example attempted external activity")
-
-    monkeypatch.chdir(tmp_path)
-    for name in (
-        "OPENROUTER_API_KEY",
-        "MINIMAX_API_KEY",
-        "FEISHU_APP_ID_1",
-        "FEISHU_APP_SECRET_1",
-        "FEISHU_GROUP_CHAT_ID",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(dotenv, "load_dotenv", forbidden)
-    monkeypatch.setattr(requests, "get", forbidden)
-    monkeypatch.setattr(requests, "post", forbidden)
-    monkeypatch.setattr(socket, "create_connection", forbidden)
-    monkeypatch.setattr(socket.socket, "connect", forbidden)
-    monkeypatch.setattr(subprocess, "Popen", forbidden)
-    monkeypatch.setattr(subprocess, "run", forbidden)
-    monkeypatch.setattr(os, "system", forbidden)
-
-    outcomes = {}
-    for index, filename in enumerate(("verify_memory_integration.py",)):
-        path = ROOT / "examples" / filename
-        spec = importlib.util.spec_from_file_location(f"live_guard_example_{index}", path)
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        outcomes[filename] = module.main([])
-
-    assert set(outcomes.values()) == {2}
-    output = capsys.readouterr().out
-    assert "confirm" in output.lower() or "authorize" in output.lower()
-    assert "API key" not in output
-    assert not list((tmp_path / "archives").glob("*"))
-
 
 def test_every_readme_linked_python_example_compiles_and_imports_safely(
     tmp_path, monkeypatch, capsys
 ):
     paths = _linked_python_examples()
-    assert len(paths) == 3
+    assert len(paths) == 2
     assert all((ROOT / "examples" / path).is_file() for path in paths)
 
     monkeypatch.chdir(tmp_path)
@@ -131,7 +81,6 @@ def test_every_readme_linked_python_example_compiles_and_imports_safely(
         "OPENROUTER_API_KEY",
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
-        "AGENTS_MEMORY_DSN",
     ):
         monkeypatch.delenv(name, raising=False)
 

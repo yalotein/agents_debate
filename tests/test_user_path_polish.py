@@ -57,54 +57,6 @@ class TestQuickStartEnvHonoring:
         assert config.topic  # config builds fine with no MINIMAX key at all
 
 
-class TestExampleImportPurity:
-    @pytest.mark.parametrize("script_name", ["verify_memory_integration.py"])
-    def test_import_does_not_load_dotenv_or_make_requests(self, monkeypatch, capsys, script_name):
-        import dotenv
-        import requests
-
-        env_names = (
-            "FEISHU_APP_ID_1",
-            "FEISHU_APP_SECRET_1",
-            "FEISHU_GROUP_CHAT_ID",
-            "MINIMAX_API_KEY",
-            "OPENROUTER_API_KEY",
-            "ANTHROPIC_API_KEY",
-            "OPENAI_API_KEY",
-            "AI_PROVIDER",
-            "AGENTS_MEMORY_DSN",
-        )
-        for name in env_names:
-            monkeypatch.delenv(name, raising=False)
-
-        def reject_request(*args, **kwargs):
-            raise AssertionError("import must not make a request")
-
-        monkeypatch.setattr(requests, "post", reject_request)
-        monkeypatch.setattr(requests, "get", reject_request)
-        monkeypatch.setattr(dotenv, "load_dotenv", lambda *_args, **_kwargs: None)
-
-        path = Path(__file__).resolve().parents[1] / "examples" / script_name
-        spec = importlib.util.spec_from_file_location(f"{script_name}_import_test", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-        assert callable(module.main)
-        assert capsys.readouterr().out == ""
-
-        # Do not read the developer's real .env or contact Feishu in this test.
-        if hasattr(module, "load_dotenv"):
-            monkeypatch.setattr(module, "load_dotenv", lambda *_args, **_kwargs: None)
-        result = module.main([])
-        assert result == 2
-        assert not any(name in os.environ for name in env_names)
-        output = capsys.readouterr().out
-        assert "--confirm-live" in output
-        monkeypatch.setattr(module, "load_dotenv", lambda *_args, **_kwargs: None)
-        assert module.main(["--confirm-live"]) == 2
-        assert "Set AGENTS_MEMORY_DSN" in capsys.readouterr().out
-
-
 class TestResearchReportsNotAnnounced:
     """M5.4 (L-16): the CLI's own tool list decides what gets searched, so
     announcing "agents will research before speaking" would be a lie.

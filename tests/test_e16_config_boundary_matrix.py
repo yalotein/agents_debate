@@ -1,12 +1,11 @@
 """Inclusive lower/upper boundaries for public configuration models (E16)."""
 
 import pytest
-from pydantic import SecretStr, ValidationError
+from pydantic import ValidationError
 
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
 )
@@ -32,10 +31,6 @@ def test_termination_max_rounds_rejects_values_outside_boundaries(value):
         (AgentConfig, "model", 200),
         (DebateConfig, "topic", 2_000),
         (DebateConfig, "description", 10_000),
-        (MemoryConfig, "dsn", 4_096),
-        (MemoryConfig, "api_key", 4_096),
-        (MemoryConfig, "tenant", 128),
-        (MemoryConfig, "user", 128),
     ],
 )
 def test_string_field_length_boundaries_are_inclusive(factory, field, maximum):
@@ -50,8 +45,7 @@ def test_string_field_length_boundaries_are_inclusive(factory, field, maximum):
         with pytest.raises(ValidationError):
             factory(**required, **{field: value + "x"})
     actual = getattr(model, field)
-    # Secret fields are SecretStr (RC-28); compare the wrapped value.
-    assert (actual.get_secret_value() if isinstance(actual, SecretStr) else actual) == value
+    assert actual == value
 
 
 @pytest.mark.parametrize("timeout", [30, 600])

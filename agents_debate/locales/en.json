@@ -94,6 +94,7 @@
   "cli.confirm": "Delete it? Type yes to go on: ",
   "cli.doctor.database": "database",
   "cli.doctor.identity": "sign-in",
+  "cli.doctor.memory": "memory",
   "cli.doctor.ok": "ok",
   "cli.doctor.rls": "rls",
   "cli.doctor.schema": "schema",

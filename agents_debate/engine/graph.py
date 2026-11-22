@@ -27,7 +27,6 @@ from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 from agents_debate.utils import citation_check
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_success, print_warning
-from agents_debate.utils.memory import MemoryClient, create_memory_client
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ def graph_step_limit(agent_count: int, max_rounds: int) -> int:
 
 
 class DebateGraph:
-    """Sets up one debate: seats, judge, memory client and the compiled graph.
+    """Sets up one debate: seats, judge and the compiled graph.
 
     ``engine.run.DebateOrchestrator`` adds the one run lifecycle on top.
     """
@@ -63,7 +62,6 @@ class DebateGraph:
         self.agents: Dict[str, BaseAgent] = {}
         self.graph: Any = None
         self.checkpointer = MemorySaver()
-        self.memory_client: Optional[MemoryClient] = None
         self.judge_provider: Optional[AgentProvider] = None
         self.provider_type = provider_type
         # Set by a stop: the nodes end the rounds at the next check and the judge writes no
@@ -148,14 +146,6 @@ class DebateGraph:
                         f"provider_type={kind!r} is not ready. {how}. Details: {reason}."
                     )
 
-        # Create memory client (before agents, so agents can use it)
-        self.memory_client = create_memory_client(config.model_dump())
-
-        if self.memory_client and self.memory_client.enabled:
-            print_info("Shared memory enabled (agents_memory)")
-        else:
-            print_info("Shared memory not enabled")
-
         # Create agents
         # Use prebuilt agents if provided, otherwise create from config
         if prebuilt_agents:
@@ -215,7 +205,6 @@ class DebateGraph:
         # Add judge node
         judge = JudgeNode(
             self.judge_provider,
-            memory_client=self.memory_client,
             stop=self.stop,
         )
         workflow.add_node("judge_node", judge)
@@ -243,7 +232,7 @@ class DebateGraph:
         # Add agent nodes
         for agent_name, agent in self.agents.items():
             node_func = create_agent_node(
-                agent, self.memory_client, self.stop, citation_checker,
+                agent, self.stop, citation_checker,
                 room=lambda name: self.room(name) if self.room else [],
             )  # fmt: skip
             node_name = f"agent_{agent_name}"

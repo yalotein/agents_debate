@@ -8,13 +8,11 @@ import pytest
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    MemoryConfig,
     TerminationConfig,
     WorkspaceConfig,
 )
 from agents_debate.engine import DebateOrchestrator, quick_debate
 import agents_debate.engine.run as orchestrator_module
-from agents_debate.utils.memory import MemoryClient
 
 DOC = (Path(__file__).resolve().parents[1] / "docs" / "api.md").read_text(encoding="utf-8")
 
@@ -50,9 +48,6 @@ def test_api_documented_signatures_and_defaults_match_runtime():
         DebateOrchestrator.setup,
         DebateOrchestrator.run_debate,
         quick_debate,
-        MemoryClient,
-        MemoryClient.record_finding,
-        MemoryClient.recall_investigation,
     )
 
     for callable_ in public_calls:
@@ -65,11 +60,9 @@ def test_api_documented_signatures_and_defaults_match_runtime():
         assert signature in DOC
 
 
-def test_api_docs_use_actual_result_and_recall_shapes():
+def test_api_docs_use_actual_result_shapes():
     assert 'result["state"]["termination_status"]' in DOC
     assert 'result["termination_status"]' not in DOC
-    assert "what_matters_now / decided / findings / why" in DOC
-    assert "what_matters_now / decided / still_open / why" not in DOC
 
 
 def test_api_docs_place_provider_config_on_debate_config():
@@ -86,7 +79,6 @@ def test_documented_result_and_precondition_error_shapes_match_runtime():
         "for `completed`." in normalized_doc
     )
     assert "Calling `run_debate()` before `setup()` raises `RuntimeError`." in normalized_doc
-    assert "`MemoryClient.record_finding()` returns a boolean." in DOC
 
     with pytest.raises(RuntimeError, match=r"Please call setup\(\) first"):
         DebateOrchestrator().run_debate()
@@ -168,10 +160,7 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
 
 def test_documented_configuration_defaults_match_runtime_models():
     termination = TerminationConfig()
-    memory = MemoryConfig()
     assert termination.model_dump() == {"max_rounds": 5, "early_stop": True}
-    assert memory.enabled is None
-    assert "`enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out)" in DOC
     assert "`max_rounds=5` (1–20)" in DOC
 
 
@@ -180,7 +169,6 @@ def test_every_configuration_model_field_and_default_is_documented():
         DebateConfig,
         AgentConfig,
         TerminationConfig,
-        MemoryConfig,
         WorkspaceConfig,
     )
     rows = {
@@ -192,7 +180,6 @@ def test_every_configuration_model_field_and_default_is_documented():
     factory_defaults = {
         (DebateConfig, "agents"): "[]",
         (DebateConfig, "termination"): "TerminationConfig()",
-        (DebateConfig, "memory"): "MemoryConfig()",
         (WorkspaceConfig, "background_docs"): "[]",
         (WorkspaceConfig, "reference_links"): "[]",
         (WorkspaceConfig, "initial_facts"): "[]",

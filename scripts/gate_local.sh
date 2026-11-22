@@ -111,7 +111,7 @@ from agents_debate import migrate, provision
 from agents_debate.faces import cli, http, mcp  # the three faces and the mcp dependency
 assert http.create_app().openapi()['paths'], 'no generated routes'
 assert '0001_tenant.sql' in migrate.discover(), 'the wheel did not ship the migrations'
-from agents_debate import AgentConfig, DebateConfig, TerminationConfig, MemoryConfig
+from agents_debate import AgentConfig, DebateConfig, TerminationConfig
 role = DebateConfig(topic='t', language='zh', agents=[AgentConfig()]).agents[0].role
 assert role != 'prompt.default_role', 'the wheel did not ship the locale files'
 print('wheel imports cleanly:', agents_debate.__version__)

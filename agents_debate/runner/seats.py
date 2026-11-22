@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import psycopg
 
-from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig, TerminationConfig
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.providers.base import AgentResult
 
 from . import store
@@ -38,7 +38,9 @@ WAIT_SECONDS = 1.0
 
 
 def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
-    """The engine's config from the stored debate; memory stays off in the runner (E5)."""
+    """The engine's config from the stored debate. The runner holds no memory credential (E5):
+    recall runs at ``debates.start`` with the host's bearer, and a2a seats get recalled lines
+    only when ``memory.share_with_remote`` is on (B22)."""
     settings = row["config"] or {}
     return DebateConfig(
         topic=row["topic"],
@@ -56,9 +58,6 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
             max_rounds=settings.get("rounds", 5), early_stop=settings.get("early_stop", True)
         ),
         provider_config={"web_search": settings.get("web_search", True), "timeout": SPEECH_SECONDS},
-        # No recall in the runner yet. When row 8.2 brings it, a2a seats get no recalled memory
-        # unless memory.share_with_remote is on (default off, B22): their text leaves the host.
-        memory=MemoryConfig(enabled=False),
     )  # fmt: skip
 
 

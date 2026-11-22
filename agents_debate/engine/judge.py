@@ -197,27 +197,10 @@ class JudgeNode:
     def __init__(
         self,
         provider: Optional[AgentProvider],
-        memory_client=None,
         stop: Optional[threading.Event] = None,
     ):
         self.provider = provider
-        self.memory_client = memory_client
         self.stop = stop  # the run's stop; the runner's cancel kills the call in flight
-
-    def _close_memory_investigation(self, conclusion: Optional[str]) -> None:
-        """Persist a decided verdict and close the agents_memory investigation.
-
-        Guarded: memory is optional, and a memory outage in the judge must
-        never lose the conclusion itself (plan M5.1). Not gated on ``enabled``:
-        the client tries the final write once even after earlier failures.
-        """
-        if not self.memory_client:
-            return
-        try:
-            self.memory_client.close_investigation(conclusion, decided=True)
-        except Exception:
-            print_info("[Judge] Memory investigation close failed; exception details omitted")
-            log_failure(logger, "Judge memory investigation close failed")
 
     def _stopped(self) -> bool:
         return self.stop is not None and self.stop.is_set()
@@ -285,12 +268,7 @@ class JudgeNode:
                     for spot in footer.get("blind_spots", [])
                 ]
 
-        # Only a decided verdict reaches memory, and never when it may quote a human.
-        has_human = any(a.get("is_human") for a in state["agents"].values())
-        memory_text = conclusion if synthesis["decided"] and not has_human else None
-
         print_conclusion(conclusion, consensus)
-        self._close_memory_investigation(memory_text)
         conclusion_message = create_message(
             agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
         )

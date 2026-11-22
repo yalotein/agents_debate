@@ -49,19 +49,19 @@ The single entry point, `from agents_debate import DebateOrchestrator`. The engi
 
 | File | Job |
 |---|---|
-| `graph.py` | set-up: seats, the judge provider, one readiness probe per CLI kind, memory client, the compiled graph |
+| `graph.py` | set-up: seats, the judge provider, one readiness probe per CLI kind, the compiled graph |
 | `run.py` | `run_debate()`, the in-process run of the Python API (returns the result, writes no file); `quick_debate()` |
 | `shutdown.py` | signal and interpreter-exit clean-up of live debates |
 | `slots.py` | the process-local cap on concurrent debates |
 | `moderator.py`, `termination.py` | the moderator node; when a debate ends |
-| `speaker.py`, `accept.py` | the agent node; what happens to a seat's answer (memory, citations, the failure circuit) |
+| `speaker.py`, `accept.py` | the agent node; what happens to a seat's answer (citations, the failure circuit) |
 | `judge.py` | the judge node |
 
 Responsibilities:
 
 - build agents from `DebateConfig` (ProviderAgent by default, per the golden rule in CLAUDE.md)
 - construct the LangGraph graph (one node per agent + moderator + judge; routing is `Command(goto=...)`, there are no declared edges)
-- own cross-cutting services: the run's `stop` event (the runner sets it), the room (the runner's interventions for a seat), memory client
+- own cross-cutting services: the run's `stop` event (the runner sets it), the room (the runner's interventions for a seat)
 - expose `setup(config)` / `run_debate()`; the result carries the transcript
 
 ### Agents (`agents_debate/agents/`)
@@ -76,18 +76,18 @@ A person takes a seat through the runner: a `human` seat's turn is offered on it
 
 ### Nodes (`agents_debate/engine/`)
 
-- **AgentNode** (`speaker.py`, `accept.py`) — one node per agent: takes the room's interventions waiting for the seat (they ride fenced in its instruction and land in the transcript before its speech), generates the response, splits it into prose and its JSON footer (speech contract v2, `agents_debate/protocol/footer.py`; a missing or broken footer is kept and marked, and the seat's next instruction repeats the format with its code), applies the footer to the claim ledger (`agents_debate/protocol/ledger.py`: hub-given labels such as `A1` and `Q1`; code decides what is contested, conceded, agreed or unanswered), records the finding to shared memory, returns a `Command` back to the moderator. A set stop ends the rounds at the judge, before or after the speech.
+- **AgentNode** (`speaker.py`, `accept.py`) — one node per agent: takes the room's interventions waiting for the seat (they ride fenced in its instruction and land in the transcript before its speech), generates the response, splits it into prose and its JSON footer (speech contract v2, `agents_debate/protocol/footer.py`; a missing or broken footer is kept and marked, and the seat's next instruction repeats the format with its code), applies the footer to the claim ledger (`agents_debate/protocol/ledger.py`: hub-given labels such as `A1` and `Q1`; code decides what is contested, conceded, agreed or unanswered), returns a `Command` back to the moderator. A set stop ends the rounds at the judge, before or after the speech.
 - **ModeratorNode** (`moderator.py`, `termination.py`) — router: decides who speaks next, derives each round's stage from the round count (`stage_for_round`: blind opening, cross-examination in round 2 of 4 or more, rebuttal, closing), moves the first speaker one seat each round, and ends the debate after the closing round — the last one, or an earlier one when the claim ledger settled (`agents_debate/protocol/stages.py`: from round 3, every active debater's footers parsed in the last two rounds, each owns a claim, nothing added, nothing open; never on an empty ledger). There is no separate termination node. Its system lines come from the locale catalogue in the debate language.
 - **Claim ledger** — before each turn a seat is told its letter, its claims and, outside the fence, `You must answer: A1 (attacked by seat B), Q3 (asked by the room)`: unanswered attacks on its claims and open questions put to it, oldest first, at most 8; every claim, reply and question text stays inside the fenced ledger block. A room `question` becomes a question put to the seat it is delivered to (the seat it names, or the next speaker when it names none), a room `flag` a `room_flag` blind spot. In the blind opening a reply, answer or question that names a label the seat was not shown is dropped, and a seat cannot answer its own question. When the ledger block is longer than its cap, the seat's own duties come first and settled claims are cut first. After the last round the ledger closes: an attack its owner was told to answer and did not leaves the claim `unanswered`, an open question ends `unanswered`, a claim no other seat ever replied to is reported `unexamined` (a claim whose every rebut was withdrawn, without every other seat conceding, is `open` again but was examined); one blind spot each, plus the judge's `judge_note` ones. The runner writes the ledger rows (`claims`, `replies`, `questions`, `blind_spots`, migration 0003) and their events in the transaction that accepts the speech.
-- **JudgeNode** (`judge.py`) — the judge seat: one call on the debate's own CLI with web search off (tried twice). It reads the transcript and the closed claim ledger (fenced, seats named by letter) and writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message and the run result; `decisive_claims` are ledger labels. In the runner the verdict is one part of the result document `debate-result/1` (`protocol/result.py`), whose other sections are computed from the ledger. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
+- **JudgeNode** (`judge.py`) — the judge seat: one call on the debate's own CLI with web search off (tried twice). It reads the transcript and the closed claim ledger (fenced, seats named by letter) and writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message and the run result; `decisive_claims` are ledger labels. In the runner the verdict is one part of the result document `debate-result/1` (`protocol/result.py`), whose other sections are computed from the ledger. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
 
 ### People in the room
 
 People reach a debate through the API, never through the engine's process. A message to the room (`interventions.post`) is stored; at each turn boundary the runner hands the seat every message waiting for it, in order, and marks them delivered with the speech that carried them; a message never cuts a speech off (design 10 section 6). The transcript keeps the person's own words, and `get_debate_history` fences them as data when it builds an agent's prompt. Pause, resume and stop are `debates.pause|resume|stop`: the runner sees them on the debate row; a stop sets the engine's `stop` event and its cancel event kills the CLI child in flight.
 
-### Memory (`utils/memory.py`)
+### Memory (`memory.py`)
 
-`MemoryClient` wraps the [agents_memory](https://github.com/yalotein/agents_memory) `MemoryRepo` API. One investigation per debate; each argument is a finding (agent + stance); citations become claim provenance. Optional and fail-safe — see [agents_memory_integration.md](agents_memory_integration.md).
+The engine never touches memory. The debate API reaches [agents_memory](https://github.com/yalotein/agents_memory) only through its HTTP front door (`MemoryFrontDoor`: the seven tools of `MEMORY_CONTRACT`, the caller's own bearer, a version handshake against AM's tool catalogue); there is no database login and no agents_memory import. Recall at start and publish after the end build on it — see [agents_memory_integration.md](agents_memory_integration.md).
 
 ### Providers (`agents_debate/providers/`)
 
@@ -98,7 +98,7 @@ People reach a debate through the API, never through the engine's process. A mes
 
 ## Debate lifecycle
 
-1. **Setup** — config validated, agents created, memory investigation opened.
+1. **Setup** — config validated, agents created.
 2. **Opening** (blind) — each agent states its position and at least one claim; its instruction holds no other seat's speech or ledger entry. CLI providers use their configured search tools while generating a speech.
 3. **Cross-examination, rebuttal** — round 2 of 4 or more puts questions to named claims; rebuttals answer the listed duties; agents may cite sources; messages from the room reach the seat they are for at its next turn. An instruction holds the last two rounds in full (older rounds as ledger rows), at most 120,000 characters. A footer that lacks its stage's ask is a miss, stored with the speech.
 4. **Closing and termination** — closing asks for `would_change_my_mind` and takes no new claim; the debate ends after the closing round, a human stop, or every seat muted. The closing comes early only when the claim ledger settled (`early_stop`).

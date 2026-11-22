@@ -161,7 +161,13 @@ def test_doctor_and_ready_report_the_store_and_fail_closed_without_rls(api):
     who = person()
     report = api.get("/ad/v1/doctor", headers=auth(who)).json()
     assert report["ok"] is True
-    assert [c["name"] for c in report["checks"]] == ["identity", "database", "schema", "rls"]
+    assert [c["name"] for c in report["checks"]] == [
+        "identity",
+        "database",
+        "schema",
+        "rls",
+        "memory",
+    ]
     assert api.get("/ready").json() == {"status": "ready"}
     with connect("owner") as conn:
         conn.execute("ALTER TABLE agents_debate.debates DISABLE ROW LEVEL SECURITY")
@@ -169,7 +175,7 @@ def test_doctor_and_ready_report_the_store_and_fail_closed_without_rls(api):
         ready = api.get("/ready")
         assert (ready.status_code, ready.json()["reason"]) == (503, "rls_unbound")
         checks = api.get("/ad/v1/doctor", headers=auth(who)).json()["checks"]
-        assert checks[-1] == {"name": "rls", "ok": False, "cause": "rls_unbound"}
+        assert checks[-2] == {"name": "rls", "ok": False, "cause": "rls_unbound"}
     finally:
         with connect("owner") as conn:
             conn.execute("ALTER TABLE agents_debate.debates ENABLE ROW LEVEL SECURITY")

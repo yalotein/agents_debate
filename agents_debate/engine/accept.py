@@ -1,18 +1,17 @@
-"""What happens to a seat's answer: its footer, memory, citations, and the failure circuit."""
+"""What happens to a seat's answer: its footer, citations, and the failure circuit."""
 
 import hashlib
 import logging
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 from langgraph.types import Command
 
-from agents_debate.core.state import DebateState, Resource, append_messages, create_message
+from agents_debate.core.state import DebateState, append_messages, create_message
 from agents_debate.i18n import state_lang, tr
 from agents_debate.protocol import evidence
 from agents_debate.protocol.footer import parse_speech
 from agents_debate.protocol.ledger import apply_footer, room_entries
 from agents_debate.protocol.stages import misses
-from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_warning
 
 logger = logging.getLogger(__name__)
@@ -22,63 +21,6 @@ logger = logging.getLogger(__name__)
 #: provider otherwise loops forever: the moderator keeps selecting it and
 #: the transcript fills with "(Speech failed: ...)" (review 2026-10-04 H-04).
 MAX_CONSECUTIVE_FAILURES = 3
-
-
-def citation_for_resource(resource: Resource) -> Optional[Tuple[str, str]]:
-    """Map an extracted Resource onto MemoryClient.record_citation args.
-
-    Returns (citation_source, citation_type) — the memory client only accepts
-    url / document / data / expert — or None for a resource with nothing to
-    cite (no url, doi or title).
-    """
-    citation_source = resource.get("url") or resource.get("doi") or resource.get("title") or ""
-    if not citation_source:
-        return None
-    # ResourceType is a str enum, so the raw value compares directly.
-    citation_type = {"url": "url", "data": "data"}.get(resource.get("type", ""), "document")
-    return citation_source, citation_type
-
-
-def _store_speech_memory(
-    memory_client: Optional[Any], agent: Any, response: str, resources: list[Resource]
-) -> None:
-    """Persist one accepted AI speech and its citations when memory is enabled."""
-    if not memory_client or not memory_client.enabled:
-        return
-
-    try:
-        memory_client.record_finding(
-            claim=response[:500],
-            agent_name=agent.name,
-            stance=agent.stance,
-            status="claimed",
-        )
-    except Exception:
-        print("[dim]Warning: Failed to store to memory; exception details omitted[/dim]")
-        log_failure(logger, "Failed to store speech to memory")
-
-    for resource in resources:
-        mapped = citation_for_resource(resource)
-        if mapped is None:
-            continue
-        citation_source, citation_type = mapped
-        try:
-            memory_client.record_citation(
-                claim=response[:500],
-                agent_name=agent.name,
-                citation_source=citation_source,
-                citation_type=citation_type,
-                citation_details={
-                    "title": resource.get("title", ""),
-                    "doi": resource.get("doi"),
-                    "format_valid": resource.get("format_valid"),
-                    "verified": resource.get("verified"),
-                },
-                confidence=resource.get("confidence", 1.0),
-            )
-        except Exception:
-            print("[dim]Warning: Failed to record citation; exception details omitted[/dim]")
-            log_failure(logger, "Failed to record citation")
 
 
 def speech_message(

@@ -254,51 +254,18 @@ def test_judge_node_sends_evidence_boundaries_to_the_judge_cli():
     assert "avoid a definitive factual conclusion" in client.prompt.lower()
 
 
-class _ClosingMemory:
-    """Records what the judge hands to memory at close."""
-
-    enabled = False  # memory turned off mid-debate: the final write is still tried
-
-    def __init__(self):
-        self.closed = []
-
-    def close_investigation(self, conclusion=None, decided=True):
-        self.closed.append((conclusion, decided))
-        return True
-
-
 def _state_with_human_debater():
     state = make_state(stop_after_round=1)
     state["agents"]["Con"]["is_human"] = True
     return state
 
 
-def test_no_synthesis_stores_nothing_in_memory():
-    memory = _ClosingMemory()
+def test_no_synthesis_keeps_the_human_line_in_the_local_transcript():
     state = _state_with_human_debater()
 
-    result = JudgeNode(None, memory_client=memory)(state)
+    result = JudgeNode(None)(state)
 
-    assert memory.closed == [(None, True)], "the no-synthesis facts never reach memory"
-    # The local transcript still keeps the human's line.
     assert "Vanilla is far more versatile" in result.update["messages"][-1]["content"]
-
-
-def test_verdict_is_not_stored_when_a_human_took_a_seat():
-    verdict = 'Verdict that may quote the human.\n```json\n{"recommendation": "Pick A.", "confidence": 0.5}\n```'
-
-    class Provider:
-        def call_agent(self, instruction, system_prompt=None, work_dir=None):
-            return _answer(verdict)
-
-    memory = _ClosingMemory()
-    JudgeNode(Provider(), memory_client=memory)(_state_with_human_debater())
-    assert memory.closed == [(None, True)]
-
-    memory = _ClosingMemory()
-    JudgeNode(Provider(), memory_client=memory)(make_state(stop_after_round=1))
-    [(stored, decided)] = memory.closed
-    assert decided is True and "Verdict that may quote the human." in stored
 
 
 def test_the_summary_prints_no_early_stop_score(monkeypatch):

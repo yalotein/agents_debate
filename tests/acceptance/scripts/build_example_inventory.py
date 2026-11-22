@@ -16,10 +16,6 @@ LOCAL_FIXTURE_SMOKES = {
     ],
     "run_provider_debate.py": [
         "tests/test_run_provider_debate_smoke.py::test_run_provider_debate_completes_with_local_provider",
-        "tests/test_run_provider_debate_smoke.py::test_run_provider_debate_warns_once_and_completes_without_memory_package",
-    ],
-    "verify_memory_integration.py": [
-        "tests/test_linked_examples_classification.py::test_live_gated_examples_refuse_without_confirmation"
     ],
 }
 

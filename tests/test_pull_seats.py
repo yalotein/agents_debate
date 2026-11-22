@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig
+from agents_debate.core.config import AgentConfig, DebateConfig
 from agents_debate.core.state import create_initial_state
 from agents_debate.engine.graph import DebateGraph
 from agents_debate.faces.cli import _seat, build_parser
@@ -85,7 +85,6 @@ def test_offered_seats_run_on_offered_provider_and_no_judge_without_a_cli():
         topic="t",
         agents=[AgentConfig(name="A", stance="support", provider="connected"),
                 AgentConfig(name="B", stance="oppose", provider="human")],
-        memory=MemoryConfig(enabled=False),
     )  # fmt: skip
     engine = DebateGraph()
     engine.setup(config)

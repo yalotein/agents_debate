@@ -64,6 +64,7 @@ def test_meta_lists_the_catalogue():
     app = create_app(Platform("http://127.0.0.1:9"))
     meta = next(r for r in app.routes if getattr(r, "path", "") == "/ad/v1/meta")
     assert meta.endpoint()["event_types"] == list(EVENT_TYPES)
+    assert meta.endpoint()["memory_tools"]["record_finding"][-1] == "idempotency_key"
 
 
 def test_an_envelope_always_carries_v_and_a_frame_carries_the_envelope():

@@ -143,8 +143,6 @@ class DebateState(TypedDict):
     ledger: List[Dict[str, Any]]
     early_stop: bool  # the ledger settled early and the debate skipped to its closing round
 
-    # Shared memory
-    memory_investigation_id: Optional[str]  # Investigation ID for agents_memory
     stored_claims: List[Dict[str, Any]]  # Stored claims
 
     # Workspace
@@ -213,7 +211,6 @@ def create_initial_state(
         ),
         ledger=[],
         early_stop=False,
-        memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),
         start_time=datetime.now(timezone.utc).isoformat(),

@@ -6,8 +6,7 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 
 - **Python 3.13** — the package metadata and CI target this floor.
 - **Claude Code CLI** (`claude`) or **Codex CLI** (`codex`) — install and log in to the CLI you plan to use for debater turns. No separate LLM API key is required for CLI debaters. A debater runs with `--setting-sources ""`, so a login kept only in `~/.claude/settings.json` does not reach it: export the CLI's login variables (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`) in the shell that starts agents_debate, or set `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Readiness runs one sandboxed `claude -p` call (once per process) and says not ready when it cannot log in. Codex is off unless `AD_ENABLE_CODEX=1` is set (see the README). [Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
-- Optional:
-  - **agents_memory** — for persistent shared memory across debates
+- **agents_memory** — the platform the debate API signs people in with; memory is reached through its HTTP API, nothing is installed for it here
 
 ## Standard Installation
 
@@ -21,7 +20,6 @@ pip install -r requirements.txt
 
 # 3. Configure environment
 cp .env.example .env
-# Edit .env if you want agents_memory integration
 # (a plain debate works with no extra configuration)
 
 # 4. Run one debate in this process with the selected CLI (real provider calls)
@@ -48,25 +46,12 @@ agents-debate serve --with-runner       # loopback only; open http://127.0.0.1:8
 
 `docker compose up` builds the image of `agents-debate serve` with the built web app (run `pnpm -C web build` first) and publishes it on host loopback only. It reads `AD_DSN` and `AD_PLATFORM_URL` from your shell. It ships no agent CLI: debates are played by `agents-debate runner` on a host where the CLI is logged in.
 
-## Optional: agents_memory (shared memory)
+## agents_memory (shared memory)
 
-```bash
-pip install sqlalchemy "psycopg[binary]"
-# make agents_memory importable (either)
-pip install -e /path/to/agents_memory      # option A
-export PYTHONPATH=/path/to/agents_memory   # option B
+The debate API reaches agents_memory only through its HTTP front door at `AD_PLATFORM_URL`,
+with the signed-in caller's own credential. There is no memory database login and no
+agents_memory package to install. Full guide: [agents_memory_integration.md](agents_memory_integration.md).
 
-# point at your agents_memory Postgres
-echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<pw>@<host>:5432/agents_memory' >> .env
-```
-
-The memory adapter uses the psycopg 3 driver for these standard PostgreSQL DSN
-forms; the sibling `agents_memory` package supplies SQLAlchemy and its
-`MemoryRepo` implementation.
-
-Auto-enabled when `AGENTS_MEMORY_DSN` is present and `memory.enabled` is unset; `memory.enabled=False` explicitly opts out. Debates run unchanged if memory is unavailable. Full guide: [agents_memory_integration.md](agents_memory_integration.md).
-
-Privacy note: optional semantic-index recall is tenant-scoped and cannot isolate users in the same tenant.
 
 ## Environment notes
 

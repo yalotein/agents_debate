@@ -13,10 +13,7 @@ LIMIT = 500
 SOURCE_SUFFIXES = {".py", ".sh", ".js", ".ts", ".vue", ".css"}
 
 #: Set 2026-11-22 (Wave 3 row 3.7). path -> (line ceiling, the wave that deletes it).
-EXEMPT = {
-    "agents_debate/utils/memory.py": (726, "Wave 8: memory/front_door.py"),
-    "tests/test_memory_recall.py": (845, "Wave 8: deleted with utils/memory.py"),
-}
+EXEMPT: dict[str, tuple[int, str]] = {}
 
 #: Generated files, rewritten by a tool and checked by it: ``pnpm -C web check:api`` fails when
 #: the API types differ from /openapi.json. Each must carry its generator's header.

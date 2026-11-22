@@ -40,7 +40,7 @@ python --version
 
 Before a live run, verify the selected login with `claude --version` or `codex --version`.
 
-`requirements.txt` installs the package editable with the `server`, `memory`, and `dev` extras. Debate participants and the judge use the selected Claude Code or Codex CLI (the judge with web search off); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
+`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the selected Claude Code or Codex CLI (the judge with web search off); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
 
 Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 
@@ -143,7 +143,7 @@ The webhook server (`agents_debate.server.webhook_server`), its `/api/control/*`
 
 ## Optional agents_memory boundary
 
-The DSN alone is not enough: the sibling `agents_memory` package must also be importable. See [agents_memory integration](agents_memory_integration.md). The core debate must continue when memory is absent or unavailable, and the UI/export must not claim successful recall in that state.
+agents_debate reaches agents_memory only through its HTTP front door at `AD_PLATFORM_URL`, with the caller's own credential; no memory database login is configured and no agents_memory package is installed. See [agents_memory integration](agents_memory_integration.md). The core debate must continue when memory is unavailable, and the UI/export must not claim successful recall in that state.
 
 ## Operations and limitations
 

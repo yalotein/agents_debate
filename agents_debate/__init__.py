@@ -9,7 +9,6 @@ __author__ = "xiaozhou"
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    MemoryConfig,
     TerminationConfig,
 )
 from agents_debate.core.state import DebateMessage, DebateStage, DebateState
@@ -22,6 +21,5 @@ __all__ = [
     "DebateOrchestrator",
     "DebateStage",
     "DebateState",
-    "MemoryConfig",
     "TerminationConfig",
 ]

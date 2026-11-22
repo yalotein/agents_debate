@@ -94,6 +94,7 @@
   "cli.confirm": "确定删除吗？输入 yes 继续：",
   "cli.doctor.database": "数据库",
   "cli.doctor.identity": "登录",
+  "cli.doctor.memory": "记忆",
   "cli.doctor.ok": "正常",
   "cli.doctor.rls": "行级安全",
   "cli.doctor.schema": "schema",

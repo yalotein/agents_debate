@@ -18,8 +18,8 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      # requirements.txt installs the package editable with the server,
-      # memory and dev extras; pyproject.toml is the single dependency source.
+      # requirements.txt installs the package editable with the server and
+      # dev extras; pyproject.toml is the single dependency source.
       # Lint tools are pinned: an unpinned ruff upgrade once widened the
       # default rule set from E4/E7/E9/F to 418 findings and broke main.
       - name: Install
@@ -70,7 +70,7 @@ jobs:
           import agents_debate.providers.claude_code_provider
           from agents_debate.faces import http
           assert http.create_app().openapi()['paths'], 'server extra did not deliver fastapi'
-          from agents_debate import DebateConfig, TerminationConfig, MemoryConfig
+          from agents_debate import DebateConfig, TerminationConfig
           print('wheel imports cleanly:', agents_debate.__version__)
           "
 

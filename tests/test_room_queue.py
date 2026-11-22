@@ -11,7 +11,7 @@ import contextlib
 import io
 from datetime import datetime, timedelta, timezone
 
-from agents_debate.core.config import SECRET_FIELDS, AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.state import create_initial_state, get_debate_history
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.engine.accept import room_messages
@@ -65,7 +65,7 @@ def run(deadline: datetime | None = None) -> tuple[dict, list]:
         state = create_initial_state(
             topic="t",
             agents=[a.model_dump() for a in config.agents],
-            config=config.model_dump(exclude=SECRET_FIELDS),
+            config=config.model_dump(),
         )
         state["config"]["termination"] = config.termination.model_dump()
         if deadline:

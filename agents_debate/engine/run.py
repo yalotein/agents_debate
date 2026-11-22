@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from agents_debate.core.config import SECRET_FIELDS, AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.core.state import DebateState, create_initial_state
 from agents_debate.engine.graph import DebateGraph
 from agents_debate.engine.judge import synthesis_of
@@ -60,7 +60,7 @@ class DebateOrchestrator(DebateGraph):
         initial_state = create_initial_state(
             topic=self.config.topic,
             agents=[agent.model_dump() for agent in self.config.agents],
-            config=self.config.model_dump(exclude=SECRET_FIELDS),
+            config=self.config.model_dump(),
         )
 
         # Add termination configuration
@@ -69,8 +69,7 @@ class DebateOrchestrator(DebateGraph):
         print()
         print_stage_header("init", "Starting debate")
 
-        # A stop before start, or a refused slot, must not open a memory
-        # investigation; both release what setup() created.
+        # A stop before start, or a refused slot, releases what setup() created.
         refusal: Optional[Dict[str, Any]] = None
         if self.stop.is_set():
             print_info("Debate stop requested before start")
@@ -83,17 +82,10 @@ class DebateOrchestrator(DebateGraph):
             }
         if refusal is not None:
             self.stop_all_providers()
-            if self.memory_client:
-                self.memory_client.close()
             self.stop.clear()
             return refusal
 
         try:
-            if self.memory_client and self.memory_client.enabled:
-                investigation_id = self.memory_client.start_investigation(self.config.topic)
-                if investigation_id:
-                    print_info(f"Created memory investigation: {investigation_id}")
-
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
             final_state = self.graph.invoke(initial_state, config=self.thread_config())
@@ -116,8 +108,6 @@ class DebateOrchestrator(DebateGraph):
                 "conclusion": self._extract_conclusion(final_state),
                 "synthesis": synthesis_of(final_state),
                 "summary": self._create_summary(final_state),
-                # ok / partial (some memory writes failed) / off
-                "memory": self.memory_client.status if self.memory_client else "off",
             }
             if partial_run:
                 result["error"] = f"Debate {status} before completion"
@@ -155,8 +145,6 @@ class DebateOrchestrator(DebateGraph):
             # Both success and crash paths must release provider subprocesses
             # and scratch dirs; nothing else owns them.
             self.stop_all_providers()
-            if self.memory_client:
-                self.memory_client.close()
             _release_debate_slot()
             self.stop.clear()  # no stop sticks to the next run
 
