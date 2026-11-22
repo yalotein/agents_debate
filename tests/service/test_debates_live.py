@@ -258,6 +258,8 @@ def test_cli_http_and_mcp_return_the_same_rows(api):
         "debate_agent_get",
         "debate_agent_check",
         "debate_result",
+        "debate_ledger",
     }
     assert names["debate_list"].description.endswith(UNTRUSTED)
+    assert names["debate_ledger"].description.endswith(UNTRUSTED)
     assert "workspace_id" in names["debate_get"].inputSchema["properties"]

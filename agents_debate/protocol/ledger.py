@@ -1,0 +1,269 @@
+"""The claim ledger (design 11 section 4): claims, replies, questions and blind spots, in code.
+
+The ledger is a list of entries, each a stored event (``claim.added``, ``reply.added``,
+``claim.status_changed``, ``question.added``, ``question.answered``, ``blind_spot.added``) or a
+``told`` mark (the obligations a seat's accepted turn listed; stored in ``turns.obligations``,
+not as an event). :func:`view` folds the list into the current tables; every other function is
+pure and returns the new entries. Code, not a model, decides what is contested, conceded, agreed
+or unanswered; an item a footer cannot apply is dropped and counted, never fatal.
+
+Seats are named by letter (``A`` to ``H``), written by the hub; labels are written by the hub.
+Every text here is untrusted agent or room text: it only ever reaches a prompt inside a fence
+(:func:`ledger_text`); the obligations line holds labels and seat letters only (B15).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable, Optional
+
+FINAL = ("conceded", "agreed", "unanswered")
+MAX_OBLIGATIONS = 8
+MAX_QUESTIONS = 999  # labels Q1 to Q999; one more would break the stored label's CHECK
+TEXT = 600  # characters per stored item (design 11 section 4)
+
+
+def view(log: Iterable[dict]) -> dict[str, Any]:
+    """The tables as they stand after ``log``: ``claims`` and ``questions`` by label (each with
+    ``n``, its place in the log, for "oldest first"), ``blind_spots`` in order."""
+    claims: dict[str, dict] = {}
+    questions: dict[str, dict] = {}
+    spots: list[dict] = []
+    for n, e in enumerate(log):
+        kind = e["type"]
+        if kind == "claim.added":
+            claims[e["label"]] = dict(e, n=n, status="open", replies=[])
+        elif kind == "reply.added":
+            claim = claims[e["claim"]]
+            replies = claim["replies"]
+            for r in replies:  # the effect apply_footer() decided, on the rebuts it names
+                if e["effect"] == "answers" and _unanswered(r, claim["seat"]):
+                    r["answered_round"] = e["round"]
+                standing = r["move"] == "rebut" and r["withdrawn_round"] is None
+                if e["effect"] == "withdraws" and standing and r["seat"] == e["seat"]:
+                    r["withdrawn_round"] = e["round"]
+            replies.append(dict(e, n=n, answered_round=None, withdrawn_round=None, told=False))
+        elif kind == "claim.status_changed":
+            claims[e["label"]]["status"] = e["status"]
+        elif kind == "question.added":
+            questions[e["label"]] = dict(e, n=n, status="open")
+        elif kind == "question.answered":
+            questions[e["label"]]["status"] = "answered"
+        elif kind == "blind_spot.added":
+            spots.append(e)
+            if e["source"] == "unanswered_question":
+                questions[e["basis"][0]]["status"] = "unanswered"
+        elif kind == "told":
+            for label in e["labels"]:
+                for r in claims.get(label, {}).get("replies", []):
+                    if _unanswered(r, e["seat"]):
+                        r["told"] = True
+    return {"claims": claims, "questions": questions, "blind_spots": spots}
+
+
+def _unanswered(reply: dict, owner: str) -> bool:
+    """A standing rebut by another seat that the owner has not answered."""
+    return (
+        reply["move"] == "rebut"
+        and reply["seat"] != owner
+        and reply["withdrawn_round"] is None
+        and reply["answered_round"] is None
+    )
+
+
+def obligations(log: list[dict], seat: str) -> list[dict]:
+    """What ``seat`` must answer next (4.3): unanswered rebuts on its claims and open questions
+    put to it, oldest first, at most 8. Labels and seat letters only (``by`` is a letter or
+    ``room``)."""
+    v = view(log)
+    items: list[tuple[int, dict]] = []
+    for c in v["claims"].values():
+        if c["seat"] != seat or c["status"] in FINAL:
+            continue
+        attacks = [r for r in c["replies"] if _unanswered(r, seat)]
+        if attacks:
+            items.append((attacks[0]["n"], {"label": c["label"], "by": attacks[0]["seat"]}))
+    for q in v["questions"].values():
+        if q["status"] == "open" and q["to"] == seat:
+            items.append((q["n"], {"label": q["label"], "by": q["from"]}))
+    return [item for _, item in sorted(items, key=lambda i: i[0])][:MAX_OBLIGATIONS]
+
+
+def obligation_line(items: list[dict]) -> str:
+    """``You must answer: A2 (attacked by seat B), Q4 (asked by the room)``; empty with none."""
+    if not items:
+        return ""
+    parts = []
+    for i in items:
+        verb = "asked" if i["label"].startswith("Q") else "attacked"
+        by = "the room" if i["by"] == "room" else f"seat {i['by']}"
+        parts.append(f"{i['label']} ({verb} by {by})")
+    return "You must answer: " + ", ".join(parts)
+
+
+def own_claims(log: list[dict], seat: str) -> list[str]:
+    return [c["label"] for c in view(log)["claims"].values() if c["seat"] == seat]
+
+
+def room_entries(log: list[dict], notes: list[dict], seat: str, round_: int) -> list[dict]:
+    """The room's interventions this turn carries: a question becomes a duty (``Qn``, put to
+    the seat it was posted for, or to nobody), a flag a ``room_flag`` blind spot."""
+    entries: list[dict] = []
+    count = len(view(log)["questions"])
+    for note in notes:
+        text = str(note.get("text") or "")[:TEXT] or "-"
+        if note.get("kind") == "question" and count < MAX_QUESTIONS:
+            count += 1
+            entries.append({"type": "question.added", "label": f"Q{count}", "from": "room",
+                            "to": seat if note.get("targeted") else None, "claim": None,
+                            "round": round_, "text": text, "intervention_id": note.get("id")})  # fmt: skip
+        elif note.get("kind") == "flag":
+            entries.append({"type": "blind_spot.added", "source": "room_flag", "text": text,
+                            "basis": [], "created_by": "room", "intervention_id": note.get("id")})  # fmt: skip
+    return entries
+
+
+def apply_footer(
+    log: list[dict], seat: str, round_: int, stage: str, footer: Optional[dict],
+    told: list[dict], active: Iterable[str],
+) -> tuple[list[dict], int]:  # fmt: skip
+    """The entries one accepted speech adds (4.2), and how many footer items were dropped.
+
+    ``told`` is what the seat's instruction listed: it is recorded even when the footer was
+    broken, so a broken footer is no way out of a duty. ``active`` are the active debaters."""
+    v = view(log)
+    claims, questions = v["claims"], v["questions"]
+    new: list[dict] = []
+    if told:
+        new.append({"type": "told", "seat": seat, "labels": [i["label"] for i in told]})
+    if footer is None:
+        return new, 0
+    dropped = 0
+    sources = footer.get("sources") or []
+
+    def evidence(refs: list[int]) -> list[dict]:
+        return [sources[i - 1] for i in refs if i <= len(sources)]
+
+    mine = sum(1 for c in claims.values() if c["seat"] == seat)
+    for claim in footer.get("claims") or []:
+        if stage == "closing" or mine >= 99:  # LATE_CLAIM: nobody could examine it
+            dropped += 1
+            continue
+        mine += 1
+        new.append({"type": "claim.added", "label": f"{seat}{mine}", "seat": seat,
+                    "round": round_, "text": claim["text"],
+                    "evidence": evidence(claim.get("sources") or [])})  # fmt: skip
+    for reply in footer.get("replies") or []:
+        entries = _reply(claims, seat, round_, reply, set(active))
+        if entries is None:
+            dropped += 1
+            continue
+        entries[0]["evidence"] = evidence(reply.get("sources") or [])
+        new += entries
+        v = view([*log, *new])  # a later reply in the same footer sees this one
+        claims = v["claims"]
+    for answer in footer.get("answers") or []:
+        q = questions.get(answer["question"])
+        if q is None or q["status"] != "open" or q["to"] not in (None, seat):
+            dropped += 1
+            continue
+        q["status"] = "answered"
+        new.append({"type": "question.answered", "label": q["label"], "seat": seat,
+                    "round": round_, "text": answer["text"]})  # fmt: skip
+    count = len(questions)
+    for ask in footer.get("open_questions") or []:
+        to, about = ask.get("to"), ask.get("claim")
+        if (
+            to == seat
+            or count >= MAX_QUESTIONS
+            or (to is not None and to not in active)
+            or (about is not None and about not in claims)
+        ):
+            dropped += 1
+            continue
+        count += 1
+        new.append({"type": "question.added", "label": f"Q{count}", "from": seat, "to": to,
+                    "claim": about, "round": round_, "text": ask["text"]})  # fmt: skip
+    return new, dropped
+
+
+def _reply(claims: dict, seat: str, round_: int, reply: dict, active: set) -> Optional[list]:
+    """One reply's entries (4.2), or None when it is dropped: an unknown label, a claim in a
+    final state, or a move its guard does not allow."""
+    claim = claims.get(reply["claim"])
+    if claim is None or claim["status"] in FINAL:
+        return None
+    move, owner, status = reply["move"], claim["seat"] == seat, claim["status"]
+    effect, to = None, None
+    if owner and move == "concede":
+        to = "conceded"
+    elif owner:  # rebut or clarify of its own claim answers the attacks on it
+        if status != "contested":
+            return None
+        effect = "answers"
+    elif move == "rebut":
+        to = "contested" if status == "open" else None
+    elif move == "concede":
+        effect = "withdraws"
+        latest = {r["seat"]: r["move"] for r in claim["replies"]} | {seat: "concede"}
+        conceded = {s for s, m in latest.items() if m == "concede"}
+        if (active | {seat}) - {claim["seat"]} <= conceded:  # every other active debater
+            to = "agreed"
+    entries = [{"type": "reply.added", "claim": claim["label"], "seat": seat, "round": round_,
+                "move": move, "text": reply["text"], "effect": effect}]  # fmt: skip
+    if to:
+        entries.append({"type": "claim.status_changed", "label": claim["label"], "status": to,
+                        "round": round_})  # fmt: skip
+    return entries
+
+
+def close(log: list[dict]) -> list[dict]:
+    """After the closing round: an attack the owner was told to answer and did not leaves its
+    claim ``unanswered``; an open question ends ``unanswered``; a claim nobody tested is
+    ``unexamined``. One blind spot for each (4.4)."""
+    v = view(log)
+    new: list[dict] = []
+    for c in v["claims"].values():
+        basis = [c["label"]]
+        if c["status"] == "contested" and any(
+            r["told"] and _unanswered(r, c["seat"]) for r in c["replies"]
+        ):
+            new.append({"type": "claim.status_changed", "label": c["label"],
+                        "status": "unanswered", "round": None})  # fmt: skip
+            new.append(_spot("unanswered_attack", c["text"], basis))
+        elif c["status"] == "open":
+            new.append(_spot("unexamined_claim", c["text"], basis))
+    for q in v["questions"].values():
+        if q["status"] == "open":
+            new.append(_spot("unanswered_question", q["text"], [q["label"]]))
+    return new
+
+
+def judge_entries(spots: list[dict]) -> list[dict]:
+    """The judge's ``judge_note`` blind spots; they never change a claim's state."""
+    return [
+        {"type": "blind_spot.added", "source": "judge_note", "text": s["text"][:TEXT],
+         "basis": list(s.get("basis") or []), "created_by": "judge"}
+        for s in spots
+    ]  # fmt: skip
+
+
+def _spot(source: str, text: str, basis: list[str]) -> dict:
+    return {"type": "blind_spot.added", "source": source, "text": text, "basis": basis,
+            "created_by": "hub"}  # fmt: skip
+
+
+def ledger_text(log: list[dict]) -> str:
+    """The ledger as data for a prompt; the caller fences it (design 11 section 11)."""
+    v = view(log)
+    lines = []
+    for c in v["claims"].values():
+        lines.append(
+            f'{c["label"]} [{c["status"]}] seat {c["seat"]}, round {c["round"]}: {c["text"]}'
+        )
+        for r in c["replies"]:
+            lines.append(f'  - seat {r["seat"]} {r["move"]}, round {r["round"]}: {r["text"]}')
+    for q in v["questions"].values():
+        to = f'seat {q["to"]}' if q["to"] else "anyone"
+        by = "the room" if q["from"] == "room" else f'seat {q["from"]}'
+        lines.append(f'{q["label"]} [{q["status"]}] asked by {by} of {to}: {q["text"]}')
+    return "\n".join(lines)

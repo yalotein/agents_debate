@@ -170,7 +170,10 @@ def test_the_history_holds_the_prose_and_not_the_footer():
     provider = Scripted(speech(GOOD), speech(GOOD))
     run_turns(provider, 2)
     assert PROSE.splitlines()[-1] in provider.calls[1]
-    assert "Output per hour rose" not in provider.calls[1]
+    assert GOOD["position"] not in provider.calls[1]
+    # The claim comes back once, as a ledger row (row 7.2), never as the raw footer.
+    assert provider.calls[1].count("Output per hour rose") == 1
+    assert "A1 [open] seat A, round 1: Output per hour rose" in provider.calls[1]
 
 
 def test_a_person_is_never_asked_for_json_or_reminded():

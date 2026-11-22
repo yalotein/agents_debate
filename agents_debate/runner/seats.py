@@ -117,7 +117,9 @@ def _result(text: str | None, code: str | None) -> AgentResult:
 def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> AgentResult:
     """Offer the driver's open turn and wait for its holder's answer."""
     turn, claim = driver.turn, driver.claim
-    assert turn is not None
+    assert turn is not None and driver.engine is not None
+    # What the instruction told the seat to answer (design 11 4.3), labels and letters only.
+    told = json.dumps(getattr(driver.engine.agents.get(turn["seat"]), "last_obligations", []))
     started, offered = time.monotonic(), False
     while True:
         try:
@@ -125,18 +127,19 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
                 if not offered:
                     row = conn.execute(
                         "UPDATE agents_debate.turns SET status = 'offered', instruction = %s,"
-                        " system_prompt = %s, policy = %s::jsonb,"
+                        " system_prompt = %s, policy = %s::jsonb, obligations = %s::jsonb,"
                         " deadline_at = now() + make_interval(secs => %s)"
                         " WHERE id = %s AND status = 'pending' RETURNING deadline_at",
                         (instruction, system_prompt,
                          json.dumps({"web_search": driver.web_search and kind == "connected"}),
-                         OFFER_SECONDS[kind], turn["id"]),
+                         told, OFFER_SECONDS[kind], turn["id"]),
                     ).fetchone()  # fmt: skip
                     if row is not None:  # none: offered before a resume, still waited on
                         store.append(
                             conn, claim, "turn.offered",
                             {"turn_id": turn["id"], "stage": turn["stage"], "kind": kind,
-                             "deadline_at": row[0].isoformat()},
+                             "deadline_at": row[0].isoformat(),
+                             "obligations": json.loads(told)},
                             round_=turn["round"], seat_id=turn["seat_id"],
                         )  # fmt: skip
                     offered = True

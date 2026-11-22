@@ -10,6 +10,7 @@ from agents_debate.core.state import DebateState, Resource, append_messages, cre
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
 from agents_debate.protocol.footer import parse_speech
+from agents_debate.protocol.ledger import apply_footer, room_entries
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_warning
 
@@ -100,6 +101,34 @@ def speech_message(agent: Any, response: str, state: DebateState, resources: lis
     return message
 
 
+def letter_of(state: DebateState, name: str) -> Optional[str]:
+    seat = state["agents"].get(name)
+    return seat.get("letter") if seat else None
+
+
+def with_room(state: DebateState, name: str, notes: list) -> list:
+    """The ledger with the room's questions and flags this turn carries (design 11 4.3, 4.4)."""
+    log, letter = list(state.get("ledger") or []), letter_of(state, name)
+    return [*log, *room_entries(log, notes, letter, state["current_round"])] if letter else log
+
+
+def ledgered(agent: Any, message: Any, state: DebateState, log: list) -> list:
+    """The ledger after an accepted speech: its footer applied item by item, and the duties its
+    instruction listed recorded, so a broken footer is no way out of one (design 11 4.2)."""
+    told = list(getattr(agent, "last_obligations", None) or [])
+    meta = message["metadata"]
+    meta["obligations"] = told
+    letter = letter_of(state, agent.name)
+    if not letter:
+        return log
+    active = [str(a.get("letter")) for a in state["agents"].values() if a["is_active"]]
+    stage = getattr(message["stage"], "value", message["stage"])
+    new, meta["ledger_dropped"] = apply_footer(
+        log, letter, message["round_number"], stage, meta.get("footer"), told, active
+    )
+    return [*log, *new]
+
+
 def human_interrupt_message(raw: str, state: DebateState):
     """A human interrupt as a transcript message.
 
@@ -150,12 +179,13 @@ def precheck_speech(agent_name: str, message_gateway: Optional[Any]) -> Optional
 
 
 def failed_speech_command(
-    agent: Any, state: DebateState, consumed_human_messages: list
+    agent: Any, state: DebateState, consumed_human_messages: list, ledger: Optional[list] = None
 ) -> Command[Any]:
     """Record a failed speech in the debate language and count it for the circuit.
 
     *consumed_human_messages* are human messages already taken off the
     gateway; they still reach the transcript, ahead of the failure line.
+    *ledger* holds the room's questions and flags that turn carried.
     """
     agent_name = agent.name
     error_message = create_message(
@@ -202,4 +232,7 @@ def failed_speech_command(
             )
         )
 
-    return Command(update={"messages": new_messages, "agents": updated_agents}, goto="moderator")
+    update = {"messages": new_messages, "agents": updated_agents}
+    if ledger is not None:
+        update["ledger"] = ledger
+    return Command(update=update, goto="moderator")

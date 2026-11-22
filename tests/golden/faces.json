@@ -500,6 +500,18 @@
    "cli": ["result show", {"debate_id": ["ID", true]}],
    "mcp": ["debate_result", {"debate_id": true, "workspace_id": false}, true]
   },
+  "ledger.get": {
+   "permission": "member",
+   "faces": ["cli", "http", "mcp", "web"],
+   "reasons": {},
+   "arguments": {"debate_id": {"required": true}},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["GET", "/ad/v1/w/{ws}/debates/{debate_id}/ledger", "ledger_get", {"debate_id": ["path", true]}],
+   "cli": ["ledger show", {"debate_id": ["ID", true]}],
+   "mcp": ["debate_ledger", {"debate_id": true, "workspace_id": false}, true]
+  },
   "system.doctor": {
    "permission": "signed_in",
    "faces": ["cli", "http", "mcp", "web"],

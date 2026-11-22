@@ -18,6 +18,7 @@ positional arguments:
     turns           你所持席位的轮次
     agents          从自己机器或远程 A2A 服务器入座的代理，以及席位令牌
     result          辩论结果
+    ledger          辩论的论点账本
     doctor          检查登录服务、辩论存储及其行级安全。
     serve           运行 API 和 MCP 端点；不会启动任何辩手
     import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）

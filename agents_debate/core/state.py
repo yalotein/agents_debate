@@ -106,6 +106,7 @@ class AgentState(TypedDict):
     circuit_state: Literal["closed", "open", "half_open"]
     circuit_reopen_round: Optional[int]
     footer_code: NotRequired[Optional[str]]  # why its last speech footer was not read
+    letter: NotRequired[Optional[str]]  # its seat letter (A to H) in the claim ledger
 
 
 class TerminationStatus(TypedDict):
@@ -140,6 +141,9 @@ class DebateState(TypedDict):
     # Termination conditions
     termination_status: TerminationStatus  # Termination status
 
+    # The claim ledger (protocol/ledger.py): its entries, in order
+    ledger: List[Dict[str, Any]]
+
     # Shared memory
     memory_investigation_id: Optional[str]  # Investigation ID for agents_memory
     stored_claims: List[Dict[str, Any]]  # Stored claims
@@ -168,9 +172,10 @@ def create_initial_state(
     neutrals: List[str] = []
     opposers: List[str] = []
 
-    for agent_info in agents:
+    for index, agent_info in enumerate(agents):
         name = agent_info["name"]
         agent_states[name] = AgentState(
+            letter="ABCDEFGH"[index] if index < 8 else None,  # the ledger knows 8 seats
             name=name,
             stance=AgentStance(agent_info.get("stance", "neutral")),
             role=agent_info.get("role")
@@ -208,6 +213,7 @@ def create_initial_state(
         termination_status=TerminationStatus(
             should_terminate=False, reason=None, consensus_level=0.0, convergence_score=0.0
         ),
+        ledger=[],
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),

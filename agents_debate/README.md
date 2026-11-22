@@ -11,7 +11,7 @@ Python package for the debate engine, the capability layer and its three faces (
 | [migrations/](migrations/) | SQL migrations of schema `agents_debate` (the tenant store) and their rollback twins |
 | [net/](net/) | `egress.py`: the one egress guard for addresses nobody vetted (A2A agents, cited links): one lookup, the socket pinned to that address, non-public ranges refused, no redirects |
 | [prompts/](prompts/) | Folder |
-| [protocol/](protocol/) | The discussion protocol v2 read by code: the speech footer (`footer.py`) |
+| [protocol/](protocol/) | The discussion protocol v2 read by code: the speech footer (`footer.py`) and the claim ledger with its answer obligations and blind spots (`ledger.py`) |
 | [providers/](providers/) | Folder |
 | [utils/](utils/) | Folder |
 | [__init__.py](__init__.py) | File |
@@ -24,5 +24,5 @@ Python package for the debate engine, the capability layer and its three faces (
 | [errors.py](errors.py) | The one error catalogue: code, HTTP status and exit code; both texts live in `locales/`; errors from agents_memory pass through unchanged |
 | [service/](service/) | One function per capability and the `CAPS` registry (`registry.py`); `context.py` resolves the caller and opens the gated transaction; `events.py` reads a debate's events; `control.py` is start, pause, resume and stop as compare-and-set; `interventions.py` queues what people in the room say; `agents.py` registers connected agents and issues their seat tokens; `turns.py` is the pull-seat side of a turn (`turns.next`, `turns.submit`, `turns.decline`) and `seats.assign`; `results.py` reads a stored result; `live.py` is what one API process shares between live readers (the `LISTEN ad_events` wake-ups, presence, reader counts, per-credential rates) |
 | [faces/](faces/) | The HTTP routes (`http.py`, `agents-debate serve`), the CLI tree (`cli.py`, the `agents-debate` command) and the MCP tools (`mcp.py`), all generated from `CAPS`; `stream.py` serves `events.list` as server-sent events; `compose.py` is the two compositions `run` and `seat` |
-| [runner/](runner/) | `agents-debate runner`: the read canary, the claim loop (`__init__.py`), the store as `ad_runner` with the lease and the fenced `seq` (`store.py`), and one held debate from claim to end, pause, stop or time limit, handing waiting interventions to each speaker at its turn boundary (`drive.py`); what it builds from the stored seats and how a connected or human seat's turn is offered and waited on (`seats.py`) |
+| [runner/](runner/) | `agents-debate runner`: the read canary, the claim loop (`__init__.py`), the store as `ad_runner` with the lease and the fenced `seq` (`store.py`), and one held debate from claim to end, pause, stop or time limit, handing waiting interventions to each speaker at its turn boundary (`drive.py`); what it builds from the stored seats and how a connected or human seat's turn is offered and waited on (`seats.py`); the claim ledger's rows and events, written in the speech's accept transaction (`ledger.py`) |
 | [db.py](db.py) | The API's `ad_app` connection (`AD_DSN`) and the transaction that starts with the workspace gate |

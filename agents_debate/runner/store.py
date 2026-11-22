@@ -18,6 +18,8 @@ from typing import Any, Optional
 
 import psycopg
 
+from agents_debate.core.state import AgentStance, DebateStage, MessageRole
+
 LEASE_SECONDS = 45
 LOCAL_KINDS = ("claude_code", "codex")
 RUNNER_KINDS = (*LOCAL_KINDS, "a2a")  # seats whose turn the runner itself makes
@@ -124,3 +126,21 @@ def release(conn: psycopg.Connection, c: Claim, status_sql: str = "status") -> N
         " lease_until = NULL, current_turn_id = NULL WHERE id = %s",
         (c.debate_id,),
     )
+
+
+def snapshot(state: dict) -> str:
+    return json.dumps(state, ensure_ascii=False, default=str)
+
+
+def restore(stored: dict) -> dict:
+    """The stored snapshot as engine state: the enums back in place (core/state.py)."""
+    state = dict(stored)
+    state["current_stage"] = DebateStage(state["current_stage"])
+    for agent in state["agents"].values():
+        agent["stance"] = AgentStance(agent["stance"])
+    for message in state["messages"]:
+        message["role"] = MessageRole(message["role"])
+        message["stage"] = DebateStage(message["stage"])
+        if message.get("agent_stance"):
+            message["agent_stance"] = AgentStance(message["agent_stance"])
+    return state

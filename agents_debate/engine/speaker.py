@@ -1,7 +1,7 @@
 """Agent node: ask one seat to speak, with @mentions, interrupts and stops."""
 
 import logging
-from typing import Any, Callable, Dict, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union, cast
 
 from langgraph.types import Command
 
@@ -11,10 +11,12 @@ from agents_debate.engine.accept import (
     _store_speech_memory,
     failed_speech_command,
     human_interrupt_message,
+    ledgered,
     precheck_speech,
     room_context,
     room_messages,
     speech_message,
+    with_room,
 )
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.utils.diagnostics import log_failure
@@ -138,6 +140,8 @@ Keep your response focused and relevant."""
             messages_to_add.append(existing_message)
         messages_to_add.append(message)
 
+        ledger = ledgered(agent, message, state, list(state.get("ledger") or []))
+
         # Update agent state
         updated_agents = state["agents"].copy()
         if agent.name in updated_agents:
@@ -148,7 +152,11 @@ Keep your response focused and relevant."""
 
         # Return to moderator with the response
         return Command(
-            update={"messages": append_messages(state, *messages_to_add), "agents": updated_agents},
+            update={
+                "messages": append_messages(state, *messages_to_add),
+                "agents": updated_agents,
+                "ledger": ledger,
+            },
             goto="moderator",
         )
 
@@ -210,6 +218,7 @@ Keep your response focused and relevant."""
         # Interrupt messages already taken off the gateway; a failed or
         # aborted speech must still put them in the transcript.
         consumed_human_messages: list = []
+        log: Optional[list] = None  # the ledger with the room's questions and flags
 
         print("[dim]→ Agent preparing to speak...[/dim]")
 
@@ -284,13 +293,18 @@ Keep your response focused and relevant."""
             notes = room(agent_name) if room else []
             from_room = room_messages(notes, state)
             consumed_human_messages.extend(from_room)
+            log = with_room(state, agent_name, notes)
 
             # Generate response (always complete - LLM finishes internally)
             # But the response may be discarded if interrupt arrived during generation
             # Or if agent detects @mention for someone else during generation
             try:
                 extra = {"extra_context": room_context(notes)} if notes else {}
-                result = agent.generate_response(state, memory_context=memory_context, **extra)
+                result = agent.generate_response(
+                    cast(DebateState, {**state, "ledger": log}),
+                    memory_context=memory_context,
+                    **extra,
+                )
             except InterruptException:
                 # Agent detected @mention for another agent during generation
                 print_info("Speech interrupted due to mention")
@@ -378,6 +392,7 @@ Keep your response focused and relevant."""
             # The prose becomes the message; a missing or broken footer is marked, never fatal.
             message = speech_message(agent, response, state, resources)
             print_debate_message(message, state)
+            ledger = ledgered(agent, message, state, log)
 
             # Store to memory (only if not interrupted)
             _store_speech_memory(memory_client, agent, message["content"], resources)
@@ -397,6 +412,7 @@ Keep your response focused and relevant."""
                 update={
                     "messages": append_messages(state, *from_room, message, *late_human_messages),
                     "agents": updated_agents,
+                    "ledger": ledger,
                 },
                 goto="moderator",
             )
@@ -410,6 +426,6 @@ Keep your response focused and relevant."""
             print_warning("Agent failed to speak; exception details omitted")
             log_failure(logger, "Agent failed to speak")
 
-            return failed_speech_command(agent, state, consumed_human_messages)
+            return failed_speech_command(agent, state, consumed_human_messages, log)
 
     return agent_node

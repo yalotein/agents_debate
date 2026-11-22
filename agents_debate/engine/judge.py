@@ -15,6 +15,7 @@ from agents_debate.core.state import (
 )
 from agents_debate.engine.termination import measured_consensus
 from agents_debate.i18n import state_lang, tr, tr_n
+from agents_debate.protocol.ledger import close, judge_entries
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
@@ -305,8 +306,12 @@ class JudgeNode:
             agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
         )
         conclusion_message["metadata"] = {"synthesis": synthesis, "blind_spots": blind_spots}
+        # The ledger closes after the last round; the judge's notes join it as blind spots.
+        ledger = list(state.get("ledger") or [])
+        ledger += close(ledger) + judge_entries(blind_spots)
         return Command(
-            update={"messages": state["messages"] + [conclusion_message]}, goto="__end__"
+            update={"messages": state["messages"] + [conclusion_message], "ledger": ledger},
+            goto="__end__",
         )
 
     @staticmethod

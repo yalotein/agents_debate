@@ -16,7 +16,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
-from . import agents, control, debates, doctor, events, interventions, results, turns
+from . import agents, control, debates, doctor, events, interventions, ledger, results, turns
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -432,6 +432,17 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         ("GET", D + "/{debate_id}/result"),
         "result show",
         "debate_result",
+        ALL,
+    ),
+    Cap(
+        "ledger.get",
+        ledger.get,
+        debates.DebateRef,
+        ledger.Ledger,
+        "member",
+        ("GET", D + "/{debate_id}/ledger"),
+        "ledger show",
+        "debate_ledger",
         ALL,
     ),
     Cap(

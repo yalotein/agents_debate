@@ -30,19 +30,13 @@ from typing import Any, Callable, Optional
 import psycopg
 
 from agents_debate.core.config import SECRET_FIELDS
-from agents_debate.core.state import (
-    AgentStance,
-    DebateStage,
-    MessageRole,
-    create_initial_state,
-)
+from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import synthesis_of
 from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 
-from . import seats as seating
-from . import store
-from .store import Claim, LeaseLost
+from . import ledger as booked, seats as seating, store
+from .store import Claim, LeaseLost, restore, snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -60,24 +54,6 @@ class Abandoned(Exception):
     """The lease is lost or the runner shuts down: leave the debate as it is stored."""
 
 
-def snapshot(state: dict) -> str:
-    return json.dumps(state, ensure_ascii=False, default=str)
-
-
-def restore(stored: dict) -> dict:
-    """The stored snapshot as engine state: the enums back in place (core/state.py)."""
-    state = dict(stored)
-    state["current_stage"] = DebateStage(state["current_stage"])
-    for agent in state["agents"].values():
-        agent["stance"] = AgentStance(agent["stance"])
-    for message in state["messages"]:
-        message["role"] = MessageRole(message["role"])
-        message["stage"] = DebateStage(message["stage"])
-        if message.get("agent_stance"):
-            message["agent_stance"] = AgentStance(message["agent_stance"])
-    return state
-
-
 class Driver:
     """Runs one claimed debate to its end, a pause, a stop, or the loss of its lease."""
 
@@ -93,6 +69,8 @@ class Driver:
         self.deadline: tuple[datetime, str] = (datetime.max.replace(tzinfo=timezone.utc), "")
         self.turn: Optional[dict] = None  # the open turn, for an offered seat's wait
         self.web_search = True
+        self.letters: dict[str, str] = {}  # seat letter -> seat id, for the ledger rows
+        self.logged = 0  # ledger entries already stored
 
     # -- store -------------------------------------------------------------------------------
 
@@ -272,6 +250,9 @@ class Driver:
                 config=config.model_dump(exclude=SECRET_FIELDS),
             )
             state["config"]["termination"] = config.termination.model_dump()
+        self.letters = {a["letter"]: seats[n]["id"] for n, a in state["agents"].items()
+                        if a.get("letter")}  # fmt: skip
+        self.logged = len(state.setdefault("ledger", []))
         termination = state["config"]["termination"]
         termination["deadline_at"] = self.deadline[0].isoformat()
         termination["deadline_reason"] = self.deadline[1]
@@ -292,7 +273,9 @@ class Driver:
             before, state = state, chunk
             if turn is not None and node and node.startswith("agent_"):
                 spoken, new = turn, state["messages"][len(before["messages"]) :]
-                if not self.persist(lambda conn, r: self._speech(conn, spoken, new, state, r)):
+                paused = not self.persist(lambda conn, r: self._speech(conn, spoken, new, state, r))
+                self.logged = len(state.get("ledger") or [])
+                if paused:
                     return  # paused: the stored snapshot is where the next runner starts
                 turn = None
             ended = state["termination_status"].get("should_terminate")
@@ -363,13 +346,15 @@ class Driver:
             (row[0], turn["round"], c.debate_id),
         )
         waiting = conn.execute(  # posted before this boundary; a question waits for its seat
-            "SELECT id::text, display_name, kind, text FROM agents_debate.interventions"
+            "SELECT id::text, display_name, kind, text, target_seat_id IS NOT NULL"
+            " FROM agents_debate.interventions"
             " WHERE debate_id = %s AND status = 'queued'"
             " AND (target_seat_id IS NULL OR target_seat_id = %s) ORDER BY event_seq",
             (c.debate_id, turn["seat_id"]),
         ).fetchall()
         self.notes = {
-            turn["seat"]: [dict(zip(("id", "sender", "kind", "text"), w)) for w in waiting]
+            turn["seat"]: [dict(zip(("id", "sender", "kind", "text", "targeted"), w))
+                           for w in waiting]  # fmt: skip
         }
         return {"id": row[0]}
 
@@ -394,6 +379,7 @@ class Driver:
                      if m["metadata"].get("intervention_id")]  # fmt: skip
             self._deliver(conn, turn, heard)
             self._accept(conn, turn, mine[-1], state)
+            booked.write(conn, self.claim, (state.get("ledger") or [])[self.logged :], self.letters)
         if pause:
             self._pause(conn, pause)
 
@@ -416,7 +402,7 @@ class Driver:
         failed = bool(speech["metadata"].get("speech_failed"))
         kind = "speech.failed" if failed else "speech.accepted"
         payload: dict[str, Any] = {"turn_id": turn["id"], "stage": turn["stage"]}
-        code = None
+        code, told = None, speech["metadata"].get("obligations") or []
         if failed:  # an offered seat's decline or deadline left its code on the row
             found = conn.execute(
                 "SELECT error_code FROM agents_debate.turns WHERE id = %s", (turn["id"],)
@@ -429,14 +415,16 @@ class Driver:
             sha = meta.get("content_sha256") or hashlib.sha256(text.encode()).hexdigest()
             payload |= {"text": text, "content_sha256": sha}  # the sha covers the text as sent
             payload |= {k: meta[k] for k in ("ledger_parse", "footer_code", "footer") if k in meta}
+            payload["ledger"] = {"dropped": meta.get("ledger_dropped", 0), "obligations": told}
         c = self.claim
         seq = store.append(conn, c, kind, payload, round_=turn["round"], seat_id=turn["seat_id"])
         updated = conn.execute(
             "UPDATE agents_debate.turns SET status = %s, text = %s, sources = %s::jsonb,"
-            " speech_seq = %s, error_code = %s WHERE id = %s"
+            " speech_seq = %s, error_code = %s, obligations = %s::jsonb WHERE id = %s"
             " AND status IN ('offered', 'claimed', 'submitted')",
             ("failed" if failed else "accepted", None if failed else speech["content"],
-             json.dumps(speech.get("resources") or [], default=str), seq, code, turn["id"]),
+             json.dumps(speech.get("resources") or [], default=str), seq, code,
+             json.dumps(told), turn["id"]),
         ).rowcount  # fmt: skip
         if updated != 1:  # someone else accepted or expired this turn: we no longer hold it
             raise LeaseLost
@@ -471,6 +459,7 @@ class Driver:
         for intervention_id, _seq in sorted(dropped, key=lambda r: r[1]):
             store.append(conn, c, "intervention.dropped",
                          {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
+        booked.write(conn, c, (state.get("ledger") or [])[self.logged :], self.letters)  # the close
         store.append(conn, c, "result.ready", {"status": status}, round_=rounds)
         self._end(conn, status, reason, state)
 
