@@ -10,7 +10,7 @@ Every text here was written by an agent or a person: untrusted, for the reader t
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -19,6 +19,9 @@ from ..errors import ApiError
 from ..protocol.evidence import contradicted
 from .context import Ctx
 from .debates import DebateRef
+
+if TYPE_CHECKING:  # the CLI imports this module without the server extra
+    import psycopg
 
 
 class Reply(BaseModel):
@@ -69,8 +72,13 @@ def get(ctx: Ctx, req: DebateRef) -> Ledger:
     found = ctx.conn.execute("SELECT 1 FROM agents_debate.debates WHERE id = %s", (d,)).fetchone()
     if found is None:
         raise ApiError("NOT_FOUND", {"object": "debate"})
+    return read(ctx.conn, d)
+
+
+def read(conn: psycopg.Connection, d: UUID | str) -> Ledger:
+    """The ledger's rows; also what the result document is computed from (row 7.5)."""
     replies: dict[UUID, list[Reply]] = {}
-    for r in ctx.conn.execute(
+    for r in conn.execute(
         "SELECT claim_id, seat_id, round, move, text, evidence, answered_round, withdrawn_round"
         " FROM agents_debate.replies WHERE debate_id = %s ORDER BY event_seq",
         (d,),
@@ -86,21 +94,21 @@ def get(ctx: Ctx, req: DebateRef) -> Ledger:
     claims = [
         Claim(label=c[1], seat_id=c[2], round=c[3], text=c[4], status=c[6],
               evidence=sourced(c[2], c[5], replies.get(c[0], [])), replies=replies.get(c[0], []))
-        for c in ctx.conn.execute(
+        for c in conn.execute(
             "SELECT id, label, seat_id, round, text, evidence, status FROM agents_debate.claims"
             " WHERE debate_id = %s ORDER BY event_seq", (d,))
     ]  # fmt: skip
     questions = [
         Question(**dict(zip(Question.model_fields, q)))
-        for q in ctx.conn.execute(
+        for q in conn.execute(
             "SELECT q.label, q.seat_id, q.to_seat_id, c.label, q.round, q.text, q.status"
             " FROM agents_debate.questions q LEFT JOIN agents_debate.claims c ON c.id = q.claim_id"
             " WHERE q.debate_id = %s ORDER BY length(q.label), q.label", (d,))
     ]  # fmt: skip
     spots = [
         BlindSpot(source=s[0], text=s[1], basis=s[2])
-        for s in ctx.conn.execute(
+        for s in conn.execute(
             "SELECT source, text, basis FROM agents_debate.blind_spots WHERE debate_id = %s"
             " ORDER BY event_seq", (d,))
     ]  # fmt: skip
-    return Ledger(debate_id=d, claims=claims, questions=questions, blind_spots=spots)
+    return Ledger(debate_id=UUID(str(d)), claims=claims, questions=questions, blind_spots=spots)

@@ -24,7 +24,6 @@ import json
 import logging
 import threading
 import time
-from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
@@ -35,6 +34,7 @@ from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import synthesis_of
 from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
+from agents_debate.service.results import compose
 
 from . import ledger as booked, seats as seating, store
 from .store import Claim, LeaseLost, restore, snapshot
@@ -441,20 +441,6 @@ class Driver:
         code = state["termination_status"].get("code") or "max_rounds"
         status = "stopped" if code == "stopped" else "completed"
         reason = END_REASON.get(code, code)
-        synthesis = synthesis_of(state)
-        conclusion = next(
-            (m["content"] for m in reversed(state["messages"]) if m["agent_name"] == "Judge"), ""
-        )
-        misses = Counter(
-            m for s in state["messages"] for m in s["metadata"].get("ledger_misses", [])
-        )
-        document = {"status": status, "status_reason": reason, "synthesis": synthesis,
-                    "method": {"early_stop": code == "early_stop", "misses": dict(misses)}}  # fmt: skip
-        conn.execute(
-            "INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
-            " VALUES (%s, agents_debate.ad_tenant(), %s::jsonb, %s) ON CONFLICT DO NOTHING",
-            (c.debate_id, json.dumps(document, default=str), conclusion),
-        )
         rounds = state["current_round"]
         dropped = conn.execute(
             "UPDATE agents_debate.interventions SET status = 'dropped' WHERE debate_id = %s"
@@ -465,6 +451,13 @@ class Driver:
             store.append(conn, c, "intervention.dropped",
                          {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
         booked.write(conn, c, (state.get("ledger") or [])[self.logged :], self.letters)  # the close
+        # The document is computed from the stored ledger, seats and speeches (row 7.5).
+        document, text = compose(conn, c.debate_id, status, reason, synthesis_of(state), rounds)
+        conn.execute(
+            "INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
+            " VALUES (%s, agents_debate.ad_tenant(), %s::jsonb, %s) ON CONFLICT DO NOTHING",
+            (c.debate_id, document.model_dump_json(), text),
+        )
         store.append(conn, c, "result.ready", {"status": status}, round_=rounds)
         self._end(conn, status, reason, state)
 

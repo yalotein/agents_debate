@@ -15,7 +15,7 @@ from agents_debate.core.state import (
 )
 from agents_debate.engine.termination import measured_consensus
 from agents_debate.i18n import state_lang, tr, tr_n
-from agents_debate.protocol.ledger import close, judge_entries
+from agents_debate.protocol.ledger import close, judge_entries, ledger_text
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
@@ -317,12 +317,14 @@ class JudgeNode:
     @staticmethod
     def _prompt(state: DebateState) -> str:
         """The conclusion prompt; every agent- or person-written part is fenced."""
+        ledger = list(state.get("ledger") or [])
         stances_summary = []
         for name, agent_state in state["agents"].items():
             stance_desc = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}.get(
                 agent_state["stance"], agent_state["stance"]
             )
-            stances_summary.append(f"- {name}: {stance_desc} ({agent_state['role']})")
+            seat = f"seat {agent_state['letter']}, " if agent_state.get("letter") else ""
+            stances_summary.append(f"- {name}: {seat}{stance_desc} ({agent_state['role']})")
         return CONCLUSION_PROMPT_TEMPLATE.format(
             topic=external_input_block(state["topic"]),
             decision_brief=(
@@ -332,5 +334,6 @@ class JudgeNode:
             ),
             history=external_input_block(get_debate_history(state)),
             stances=external_input_block("\n".join(stances_summary)),
+            ledger=external_input_block(ledger_text(ledger + close(ledger)) or "(empty)"),
             language_rule=tr("prompt.rule.judge_language", state_lang(state)),
         )

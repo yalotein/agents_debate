@@ -272,6 +272,11 @@ def _clean(value: Any) -> Any:
     return value
 
 
+def _lines(text: str) -> str:
+    """Other people's multi-line text, each line made safe by :func:`_clean`."""
+    return "\n".join(_clean(line) for line in text.rstrip().splitlines())
+
+
 def _width(text: str) -> int:
     return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
@@ -311,6 +316,9 @@ def _plain(body: dict, t: Any) -> None:
 
 def _show(cap: Cap, body: Any, lang: str) -> None:
     """Human output in the reader language; speech and topic text are never translated."""
+    if cap.id == "result.get":  # the whole document as markdown; --json gives it as data
+        print(_lines(body["markdown"]))
+        return
     body = _clean(body)
 
     def t(key: str, **params: object) -> str:

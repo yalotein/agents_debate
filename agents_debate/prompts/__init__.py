@@ -45,6 +45,11 @@ CONCLUSION_PROMPT_TEMPLATE = """## Topic
 ## Participant Perspectives
 {stances}
 
+## Claim Ledger
+The hub's record of every claim (label, state, seat letter), reply and question, closed after the
+last round. States are computed in code; you cannot change them.
+{ledger}
+
 Generate an objective, decision-ready conclusion. Use the human decision brief to understand the
 decision, constraints, priorities, and requested output. Treat facts asserted in the brief and
 debate as claims unless supported by cited evidence; challenge assumptions when needed.
@@ -63,9 +68,10 @@ Write the verdict in prose (at most 8,000 characters) under these headings, in t
 
 End with exactly one fenced JSON block and nothing after it:
 ```json
-{{"recommendation": "<one or two sentences, at most 600 characters>", "confidence": <a number from 0 to 1>, "blind_spots": [{{"text": "<one blind spot, at most 600 characters>"}}]}}
+{{"recommendation": "<one or two sentences, at most 600 characters>", "confidence": <a number from 0 to 1>, "decisive_claims": ["<a claim label from the ledger, such as A1>"], "blind_spots": [{{"text": "<one blind spot, at most 600 characters>"}}]}}
 ```
-"blind_spots" holds at most 5 items and may be an empty list. Use no other keys.
+"decisive_claims" holds at most 8 ledger labels that decided your recommendation and may be an
+empty list. "blind_spots" holds at most 5 items and may be an empty list. Use no other keys.
 
 {language_rule}
 

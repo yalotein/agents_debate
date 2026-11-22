@@ -10,15 +10,14 @@ or of one nobody holds, ends it here, and the runner's gate then refuses its wri
 
 from __future__ import annotations
 
-import json
 from uuid import UUID
 
 from pydantic import Field
 
 from ..errors import ApiError
-from ..i18n import tr
 from .context import Ctx
 from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unheld, read
+from .results import compose
 
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
 
@@ -143,22 +142,23 @@ def stop(ctx: Ctx, req: ControlRequest) -> Debate:
 
 def end(ctx: Ctx, debate_id: UUID) -> None:
     """The debate ends ``stopped``; its open turns are canceled, its waiting interventions
-    dropped, and its result (no synthesis, reason ``STOPPED``) written, all in this transaction
+    dropped, and its result (no synthesis, reason ``STOPPED``, every computed section from the
+    stored ledger and speeches) written, all in this transaction
     and with no runner lease: no runner will ever finish it (NEW-141)."""
     from ..engine.judge import no_synthesis
 
     row = ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'stopped', status_reason = 'stopped_by_host',"
         " ended_at = now(), paused_at = NULL WHERE id = %s"
-        " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int,"
-        " language",
+        " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int",
         (debate_id,),
     ).fetchone()
-    document = {"status": "stopped", "status_reason": "stopped_by_host",
-                "synthesis": no_synthesis("STOPPED")}  # fmt: skip
+    document, text = compose(
+        ctx.conn, debate_id, "stopped", "stopped_by_host", no_synthesis("STOPPED"), row[0]
+    )
     ctx.conn.execute(
         "SELECT agents_debate.ad_stopped_result(%s, %s::jsonb, %s)",
-        (debate_id, json.dumps(document), tr("speech_outcome.STOPPED", row[2] or "en")),
+        (debate_id, document.model_dump_json(), text),
     )
     ctx.conn.execute(  # nobody may take or answer a turn of an ended debate
         "UPDATE agents_debate.turns SET status = 'canceled' WHERE debate_id = %s"

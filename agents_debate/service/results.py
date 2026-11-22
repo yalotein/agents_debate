@@ -1,30 +1,80 @@
-"""``result.get``: the stored result of an ended debate (design 11 section 8, Wave 5 part).
+"""``result.get``: the result document ``debate-result/1`` of an ended debate (design 11 section 8).
 
-The runner writes it once, with the run's end (``results``, PK ``debate_id``). Wave 7 grows the
-document to ``debate-result/1`` with the claim ledger; until then it holds the status, the
-reason and the judge's ``synthesis``, and ``markdown`` is the judge's text.
+Written once with the debate's end (``results``, PK ``debate_id``) by whoever ends it: the
+runner, or the API for a stop of a debate no runner holds. Both compute it here, from the claim
+ledger, the seats and the accepted speeches as stored (``protocol/result.py``), so every section
+is present when no judge ran; ``markdown`` is the same document in the debate's language.
+Every text in it was written by an agent or a person: untrusted, for the reader to fence.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from pydantic import BaseModel
-
 from ..errors import ApiError
+from ..protocol.result import Document, build, markdown
+from . import ledger
 from .context import Ctx
 from .debates import DebateRef
 
+if TYPE_CHECKING:  # the CLI imports this module without the server extra
+    import psycopg
 
-class Result(BaseModel):
-    debate_id: UUID
-    status: str
-    status_reason: str | None
-    synthesis: dict[str, Any] | None
+
+class Result(Document):
     markdown: str
     created_at: datetime
+
+
+def compose(
+    conn: psycopg.Connection, debate_id: UUID | str, status: str, reason: str | None,
+    synthesis: dict[str, Any], rounds: int,
+) -> tuple[Document, str]:  # fmt: skip
+    """The document of a debate that ends now with ``status`` and ``reason``, and its markdown."""
+    row = conn.execute(
+        "SELECT id, topic, language, config, started_at, coalesce(ended_at, now())"
+        " FROM agents_debate.debates WHERE id = %s",
+        (debate_id,),
+    ).fetchone()
+    assert row is not None
+    debate = dict(zip(("id", "topic", "language", "config", "started_at", "ended_at"), row))
+    debate |= {"status": status, "status_reason": reason, "rounds": rounds}
+    seats = [
+        dict(zip(("id", "name", "stance", "kind", "model", "speeches", "failures"), s))
+        for s in conn.execute(
+            "SELECT s.id, s.name, s.stance, s.kind, s.model,"
+            " count(t.id) FILTER (WHERE t.status = 'accepted'),"
+            " count(t.id) FILTER (WHERE t.status = 'failed')"
+            " FROM agents_debate.seats s LEFT JOIN agents_debate.turns t ON t.seat_id = s.id"
+            " WHERE s.debate_id = %s GROUP BY s.id ORDER BY s.position",
+            (debate_id,),
+        )
+    ]
+    stages = [
+        stage
+        for (stage,) in conn.execute(
+            "SELECT stage FROM agents_debate.turns WHERE debate_id = %s"
+            " GROUP BY stage ORDER BY min(round)",
+            (debate_id,),
+        )
+    ]
+    speeches = [
+        {**payload, "seat_id": seat_id, "round": round_}
+        for seat_id, round_, payload in conn.execute(
+            "SELECT seat_id, round, payload FROM agents_debate.events"
+            " WHERE debate_id = %s AND type = 'speech.accepted' ORDER BY seq",
+            (debate_id,),
+        )
+    ]
+    seqs = conn.execute(
+        "SELECT min(seq), max(seq) FROM agents_debate.events WHERE debate_id = %s", (debate_id,)
+    ).fetchone()
+    assert seqs is not None
+    book = ledger.read(conn, debate_id).model_dump()
+    document = build(debate, seats, stages, speeches, book, synthesis, tuple(seqs))
+    return document, markdown(document)
 
 
 def get(ctx: Ctx, req: DebateRef) -> Result:
@@ -34,9 +84,5 @@ def get(ctx: Ctx, req: DebateRef) -> Result:
     ).fetchone()
     if row is None:
         raise ApiError("RESULT_NOT_READY")
-    document, markdown, created_at = row
-    return Result(
-        debate_id=req.debate_id, status=document.get("status", ""),
-        status_reason=document.get("status_reason"), synthesis=document.get("synthesis"),
-        markdown=markdown, created_at=created_at,
-    )  # fmt: skip
+    document, text, created_at = row
+    return Result.model_validate({**document, "markdown": text, "created_at": created_at})

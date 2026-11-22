@@ -111,7 +111,10 @@ def assert_stopped_result(room, debate: str) -> None:
     body = got.json()
     assert (body["status"], body["status_reason"]) == ("stopped", "stopped_by_host")
     assert body["synthesis"]["method"] == "none" and body["synthesis"]["reason"] == "STOPPED"
-    assert body["markdown"] == "The debate was stopped."
+    # Row 7.5: the whole document, every computed section present with no runner and no judge.
+    assert body["schema"] == "debate-result/1" and body["unanswered_attacks"] == []
+    assert "The debate was stopped. No synthesis was written." in body["markdown"]
+    assert "## Claim map" in body["markdown"] and body["method"]["footers"] == {}
 
 
 def test_a_stop_of_a_paused_debate_its_runner_still_holds_ends_it_now(room):
@@ -155,7 +158,12 @@ def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp
     assert events(debate, "intervention.delivered") == 10
     document = one("SELECT document FROM agents_debate.results WHERE debate_id = %s", debate)[0]
     assert document["synthesis"]["method"] == "judge_seat" and document["synthesis"]["text"]
-    assert document["method"] == {"early_stop": False, "misses": {}}  # no footer, no early stop
+    method = document["method"]  # no footer, no early stop (row 7.5: the whole method block)
+    assert (method["early_stop"], method["misses"], method["footers"]) == (
+        False,
+        {},
+        {"absent": 15},
+    )
     posted = [
         str(r.json()["intervention_id"]) for r in sorted(sent, key=lambda r: r.json()["event_seq"])
     ]

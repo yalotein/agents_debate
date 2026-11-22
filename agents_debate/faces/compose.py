@@ -87,7 +87,7 @@ def _call(client: Any, cap_id: str, fields: dict, workspace: str | None) -> tupl
 
 
 def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
-    from .cli import _clean, _fail, client_for, request_fields
+    from .cli import _fail, _lines, client_for, request_fields
 
     create = BY_ID["debates.create"]
     workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None
@@ -109,7 +109,7 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
     if ns.json:
         print(json.dumps(result if status == 200 else {"debate_id": debate_id, "status": end}))
     elif status == 200:
-        print(_clean(result.get("markdown") or ""))
+        print(_lines(result.get("markdown") or ""))
     return END_EXIT.get(end, 11)
 
 
