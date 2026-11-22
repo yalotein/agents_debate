@@ -12,11 +12,12 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel
 
-from . import agents, control, debates, doctor, events, interventions, ledger, results, turns
+from . import agents, bridges, control, debates, doctor, events, interventions, ledger, results
+from . import turns
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -459,5 +460,29 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         ALL,
     ),
 )
+
+
+def _bridge(
+    id: str,
+    fn: Callable[..., BaseModel | None],
+    req: type[BaseModel],
+    res: type[BaseModel] | None,
+    method: str,
+    cli: str,
+    **more: Any,
+) -> Cap:
+    """Who in a chat speaks through a bridge, as whom: an owner's act, never an MCP tool (B2)."""
+    path = W + "/bridges/feishu/bindings" + ("" if method == "GET" else "/{external_id}")
+    return Cap(id, fn, req, res, "owner", (method, path), cli, None, NOT_MCP,
+               face_reason=MappingProxyType({"mcp": ADMIN}), **more)  # fmt: skip
+
+
+CAPS += (  # Wave 10 row 10.1 (design 12 section 7, D2)
+    _bridge("bridges.bind", bridges.bind, bridges.BindRequest, bridges.Binding, "PUT",
+            "bridges bind"),
+    _bridge("bridges.list", bridges.list_bindings, No, bridges.Bindings, "GET", "bridges list"),
+    _bridge("bridges.unbind", bridges.unbind, bridges.BindingRef, None, "DELETE",
+            "bridges unbind", destructive=True, success=204),
+)  # fmt: skip
 
 BY_ID: Mapping[str, Cap] = MappingProxyType({cap.id: cap for cap in CAPS})

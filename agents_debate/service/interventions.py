@@ -39,6 +39,8 @@ class Intervention(BaseModel):
 
 def sender_name(ctx: Ctx) -> str:
     """What the room and the debaters see: the part of the email before the @, else the id."""
+    if ctx.sender:  # a bridge speaks for a bound person: the name the owner gave
+        return ctx.sender
     email = ctx.principal.email if ctx.principal else None
     return (email or "").split("@")[0] or ctx.user_id
 
@@ -91,7 +93,8 @@ def post(ctx: Ctx, req: InterventionRequest) -> Intervention:
     seq = _append_event(
         ctx, req.debate_id, "intervention.posted",
         {"intervention_id": str(intervention_id), "kind": req.kind, "sender": name,
-         "target_seat_id": str(req.target_seat) if req.target_seat else None, "text": req.text},
+         "target_seat_id": str(req.target_seat) if req.target_seat else None, "text": req.text,
+         **({"via": ctx.channel} if ctx.channel else {})},
     )  # fmt: skip
     ctx.conn.execute(
         "UPDATE agents_debate.interventions SET event_seq = %s WHERE id = %s",

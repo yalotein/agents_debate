@@ -49,6 +49,8 @@ class Ctx:
     bearer: str | None = None
     client_ip: str | None = None  # AM counts sign-in failures per client address
     agent_id: Any = None  # set for a seat token: the one agent it speaks for
+    sender: str | None = None  # a bridge speaks for a bound person: their shown name
+    channel: str | None = None  # and the chat it came from (``bridges.act_for``)
 
     @property
     def user_id(self) -> str:
@@ -71,8 +73,10 @@ def run(
     lang: str,
     request_id: str,
     client_ip: str | None = None,
+    sender: str | None = None,
 ) -> BaseModel | None:
-    """Do one capability for the holder of ``bearer``; raises ApiError on any refusal."""
+    """Do one capability for the holder of ``bearer``; raises ApiError on any refusal.
+    ``sender``: a bridge speaks for a bound chat sender (``bridges.act_for``)."""
     from .. import db
     from ..web_session import PASS_THROUGH
 
@@ -83,6 +87,10 @@ def run(
         seat(cap, ctx, bearer, workspace)
     else:
         enter(cap, ctx, bearer, workspace)
+    if sender is not None:
+        from .bridges import act_for
+
+        act_for(cap.id, ctx, sender)
     if cap.permission not in SCOPED or cap.id in PASS_THROUGH or cap.id in OWN_TRANSACTIONS:
         return cap.fn(ctx, req)
     assert ctx.workspace is not None and ctx.principal is not None

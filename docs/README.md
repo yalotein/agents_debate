@@ -11,6 +11,7 @@ Documentation for the agents_debate multi-agent debate platform.
 | [API Reference](api.md) | Python API, configuration models, CLI, the debate API |
 | [Deployment](DEPLOYMENT.md) | Local source path, the API and runner services, package boundary, Docker image, and remote security contract |
 | [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
+| [Feishu bridge](usage/feishu-bridge.md) | `agents-debate bridge feishu`: one debate in one Feishu group, sender bindings, the inbound gate, the owner's live-group steps |
 
 ## Feature guides
 

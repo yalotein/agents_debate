@@ -70,7 +70,7 @@ Responsibilities:
 |---|---|
 | `ProviderAgent` | **Default.** Wraps the selected Claude Code or Codex CLI as a debater; available search tools depend on the provider configuration |
 
-A person takes a seat through the runner: a `human` seat's turn is offered on its row (`providers/offered.py`) and answered with `turns.submit` from any face. The terminal `HumanAgent` and the in-process Feishu agents are gone (plan row 5.6).
+A person takes a seat through the runner: a `human` seat's turn is offered on its row (`providers/offered.py`) and answered with `turns.submit` from any face. The terminal `HumanAgent` and the in-process Feishu agents are gone (plan row 5.6). A Feishu group reaches a debate through `agents-debate bridge feishu` (row 10.1), a separate process that is an ordinary API client: it follows the event stream and sends a group member's message or command for the account a workspace owner bound to that member ([usage/feishu-bridge.md](usage/feishu-bridge.md)).
 
 > ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator stops early only on claim-ledger facts (decision B16).
 

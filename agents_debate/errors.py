@@ -37,6 +37,7 @@ CODES: dict[str, tuple[int, int]] = {
     "PINNED_KEY_NOT_ALLOWED": (403, 5),
     "HOST_REQUIRED": (403, 5),
     "SEAT_NOT_YOURS": (403, 5),
+    "SENDER_NOT_BOUND": (403, 5),
     "NOT_FOUND": (404, 6),
     "WORKSPACE_NOT_AVAILABLE": (404, 6),
     "RESULT_NOT_READY": (404, 6),

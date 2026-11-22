@@ -20,6 +20,7 @@ positional arguments:
     result          The result of a debate
     ledger          The claim ledger of a debate
     doctor          Check the sign-in service, the debate store and its row security.
+    bridges         Feishu senders a bridge may speak for, and the accounts they speak as
     serve           Run the API and the MCP endpoint; it never starts a debater
     import-archive  Load old JSON archives as ended debates in a workspace (operator)
     run             Create and start a debate, follow it, take your own human seats here, then
@@ -29,6 +30,8 @@ positional arguments:
     runner          Claim queued debates and run their debater CLIs; opens no port (operator)
     provision       Create the database roles and schema (operator, once)
     migrate         Apply the database migrations (operator)
+    bridge          Follow one debate into a Feishu group and pass the group's messages back
+                    (operator)
     mcp             The MCP server
 
 options:

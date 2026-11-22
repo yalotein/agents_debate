@@ -20,9 +20,11 @@ DOC = (Path(__file__).resolve().parents[1] / "docs" / "api.md").read_text(encodi
 
 
 def test_removed_webhook_and_control_routes_are_documented_as_gone():
-    """Row 5.6: the webhook server and its control routes are deleted; the doc says so."""
+    """Row 5.6: the webhook server and its control routes are deleted; the doc says so. The
+    only Feishu code left is the bridge of row 10.1, an ordinary client of the API (D2)."""
     root = Path(__file__).resolve().parents[1] / "agents_debate"
-    assert not (root / "server").exists() and not list(root.glob("**/feishu*.py"))
+    old = [p for p in root.glob("**/feishu*.py") if p.parent != root / "bridges"]
+    assert not (root / "server").exists() and not old
     gone = DOC.split("## Removed: the webhook server")[1]
     assert "/api/control/*" in gone and "debates.stop" in gone
 

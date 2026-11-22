@@ -36,7 +36,7 @@ GOLDEN = Path(__file__).parent / "golden" / "faces.json"
 #: CLI leaves that are not capabilities: the operator commands (design 20 section 5).
 OPERATOR = {
     ("serve",), ("runner",), ("provision",), ("migrate",), ("mcp", "serve"),
-    ("import-archive",),
+    ("import-archive",), ("bridge",),
 }  # fmt: skip
 COMPOSITIONS = {
     ("run",),

@@ -20,6 +20,7 @@ positional arguments:
     result          辩论结果
     ledger          辩论的论点账本
     doctor          检查登录服务、辩论存储及其行级安全。
+    bridges         桥接可代其发言的飞书发送者，以及他们所用的账户
     serve           运行 API 和 MCP 端点；不会启动任何辩手
     import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）
     run             创建并开始辩论，跟随进程，在此为你自己的人类席位发言，最后输出结果
@@ -27,6 +28,7 @@ positional arguments:
     runner          认领排队中的辩论并运行其辩手 CLI；不开放任何端口（运维人员）
     provision       创建数据库角色和 schema（运维人员执行一次）
     migrate         应用数据库迁移（运维人员）
+    bridge          把一场辩论同步到飞书群，并把群消息传回辩论（运维人员）
     mcp             MCP 服务器
 
 options:

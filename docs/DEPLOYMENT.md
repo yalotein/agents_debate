@@ -139,7 +139,7 @@ A reverse-proxy snippet alone is not acceptance evidence. The final runbook will
 
 ## Feishu
 
-The webhook server (`agents_debate.server.webhook_server`), its `/api/control/*` routes and `DEBATE_CONTROL_TOKEN`, the in-process Feishu bot agents and the long-poll client were removed (plan row 5.6). Pause, resume and stop are `debates.pause`, `debates.resume` and `debates.stop` on the debate API. Feishu returns as a bridge that is an ordinary client of that API.
+The webhook server (`agents_debate.server.webhook_server`), its `/api/control/*` routes and `DEBATE_CONTROL_TOKEN`, the in-process Feishu bot agents and the long-poll client were removed (plan row 5.6). Pause, resume and stop are `debates.pause`, `debates.resume` and `debates.stop` on the debate API. Feishu returned as a bridge that is an ordinary client of that API (plan row 10.1): `agents-debate bridge feishu` runs on its own, holds the key of its own member account and the Feishu app's settings, no database credential, and listens on one route for Feishu's event subscription. Setup, bindings and the owner's live-group steps: [usage/feishu-bridge.md](usage/feishu-bridge.md).
 
 ## Optional agents_memory boundary
 

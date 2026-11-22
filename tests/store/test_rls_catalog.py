@@ -23,6 +23,7 @@ TENANT_TABLES = {
     *("debates", "seats", "events", "audit_log"),  # Wave 4
     *("turns", "interventions", "agents", "seat_tokens", "results"),  # Wave 5
     *("claims", "replies", "questions", "blind_spots"),  # Wave 7
+    "bridge_bindings",  # Wave 10
 }
 RUNNER_ONLY = ("engine_state", "runner_id", "lease_until", "lease_epoch", "reclaims")
 ALL_PRIVILEGES = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"

@@ -5,7 +5,7 @@
 3. Every literal key the code asks for exists, and every key family is whole.
 4. No visible text outside the catalogue (rule A: Han characters anywhere in
    the package; rule B: English sentences handed to a transcript sink in
-   ``engine/``, or to a terminal or text sink in ``faces/`` or ``service/``). Terminal progress lines
+   ``engine/``, or to a terminal or text sink in ``faces/``, ``service/`` or ``bridges/``). Terminal progress lines
    of the engine get the reader language with display.py in Wave 4.
 5. Chinese style and the glossary ban list.
 """
@@ -178,6 +178,7 @@ def sink_sentences(path: Path, calls: set, keywords: set) -> list:
         (
             sorted(
                 [*(PACKAGE / "faces").glob("*.py"), *(PACKAGE / "service").glob("*.py")]
+                + [*(PACKAGE / "bridges").glob("*.py")]
                 + [PACKAGE / f"{name}.py" for name in ("migrate", "provision", "import_archive")]
             ),
             TERMINAL_CALLS,

@@ -10,9 +10,9 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
 Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
-``mcp serve`` and ``import-archive``. ``run``, ``seat`` and ``debates watch`` are compositions
-(``compose.py``). The ``turns`` leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a
-member's key beside it.
+``bridge feishu``, ``mcp serve`` and ``import-archive``. ``run``, ``seat`` and ``debates watch``
+are compositions (``compose.py``). The ``turns`` leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it
+is set, never a member's key beside it.
 Nothing here imports a web framework or a database driver at module level.
 """
 
@@ -48,7 +48,7 @@ POSITIONAL = {
     "token_id": "TOKEN", "seat_id": "SEAT",
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
-OPERATOR = ("provision", "migrate", "runner")  # parse their own words; main() runs them
+OPERATOR = ("provision", "migrate", "runner", "bridge")  # parse their own words; main() runs
 SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
 TIMEOUT = 60
 
@@ -83,7 +83,9 @@ class Client:
     def __init__(self, url: str, token: str | None, lang: str) -> None:
         self.url, self.token, self.lang = url.rstrip("/"), token, lang
 
-    def call(self, cap: Cap, fields: dict[str, Any], workspace: str | None) -> tuple[int, Any]:
+    def call(
+        self, cap: Cap, fields: dict[str, Any], workspace: str | None, extra: dict | None = None
+    ) -> tuple[int, Any]:
         method, path = cap.http  # type: ignore[misc]
         values = dict(fields)
         path = path.replace("{ws}", quote(workspace or "me", safe=""))
@@ -95,7 +97,7 @@ class Client:
             url += f"?{urlencode(query)}" if query else ""
         else:
             data = json.dumps(values).encode()
-        headers = {"Accept": "application/json", "X-AD-Lang": self.lang}
+        headers = {"Accept": "application/json", "X-AD-Lang": self.lang, **(extra or {})}
         if data is not None:
             headers["Content-Type"] = "application/json"
         if self.token:
@@ -162,7 +164,7 @@ def build_parser(lang: str = "en") -> Parser:
     archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
     archive.set_defaults(op="import_archive")
     import_module("agents_debate.faces.compose").add(parent, t)
-    for name in ("runner", "provision", "migrate"):  # main() runs these first
+    for name in ("runner", "provision", "migrate", "bridge"):  # main() runs these first
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
     return root
@@ -462,7 +464,8 @@ def main(argv: list[str] | None = None) -> NoReturn:
     if argv[first : first + 1] and argv[first] in OPERATOR:
         word, rest = argv[first], argv[first + 1 :]
         os.environ["AGENTS_DEBATE_LANG"] = lang  # what --lang chose, for their own reader
-        sys.exit(import_module(f"agents_debate.{word}").main(rest))  # operator one-shots
+        module = "bridges" if word == "bridge" else word
+        sys.exit(import_module(f"agents_debate.{module}").main(rest))  # operator one-shots
     parser = build_parser(lang)
     ns = parser.parse_args(argv)
     try:

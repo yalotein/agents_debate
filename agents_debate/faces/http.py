@@ -221,6 +221,7 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
                 lang=reader_lang(request),
                 request_id=request_id(request),
                 client_ip=request.client.host if request.client else None,
+                sender=request.headers.get("x-ad-sender"),  # a bridge speaks for someone
             )
         except ApiError as exc:
             if cap.id != "auth.logout":

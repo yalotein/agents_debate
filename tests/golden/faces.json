@@ -523,6 +523,39 @@
    "http": ["GET", "/ad/v1/doctor", "system_doctor", {}],
    "cli": ["doctor", {}],
    "mcp": ["debate_doctor", {"workspace_id": false}, false]
+  },
+  "bridges.bind": {
+   "permission": "owner",
+   "faces": ["cli", "http", "web"],
+   "reasons": {"mcp": "administration"},
+   "arguments": {"external_id": {"required": true}, "user_id": {"required": true}, "bridge_user_id": {"required": true}, "name": {"required": false, "default": null}},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["PUT", "/ad/v1/w/{ws}/bridges/feishu/bindings/{external_id}", "bridges_bind", {"external_id": ["path", true], "user_id": ["body", true], "bridge_user_id": ["body", true], "name": ["body", false]}],
+   "cli": ["bridges bind", {"external_id": ["--external-id", false], "user_id": ["USER", true], "bridge_user_id": ["--bridge-user-id", false], "name": ["--name", false]}]
+  },
+  "bridges.list": {
+   "permission": "owner",
+   "faces": ["cli", "http", "web"],
+   "reasons": {"mcp": "administration"},
+   "arguments": {},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["GET", "/ad/v1/w/{ws}/bridges/feishu/bindings", "bridges_list", {}],
+   "cli": ["bridges list", {}]
+  },
+  "bridges.unbind": {
+   "permission": "owner",
+   "faces": ["cli", "http", "web"],
+   "reasons": {"mcp": "administration"},
+   "arguments": {"external_id": {"required": true}},
+   "destructive": true,
+   "success": 204,
+   "emits": [],
+   "http": ["DELETE", "/ad/v1/w/{ws}/bridges/feishu/bindings/{external_id}", "bridges_unbind", {"external_id": ["path", true]}],
+   "cli": ["bridges unbind", {"external_id": ["--external-id", false], "yes": ["--yes", false]}]
   }
  },
  "errors": {
@@ -549,6 +582,7 @@
   "RESULT_NOT_READY": [404, 6],
   "SEAT_NOT_YOURS": [403, 5],
   "SEAT_TAKEN": [409, 7],
+  "SENDER_NOT_BOUND": [403, 5],
   "STORE_UNAVAILABLE": [503, 4],
   "TOKEN_INVALID": [400, 3],
   "TURN_ALREADY_CLOSED": [409, 7],
@@ -559,5 +593,5 @@
  },
  "am_shared": ["CONFIRMATION_REQUIRED", "CONFLICT", "INTERNAL_ERROR", "INVALID_CREDENTIALS", "NOT_FOUND", "OWNER_REQUIRED", "PAYLOAD_TOO_LARGE", "PINNED_KEY_NOT_ALLOWED", "RATE_LIMITED", "STORE_UNAVAILABLE", "TOKEN_INVALID", "UNAUTHORIZED", "VALIDATION_ERROR", "WORKSPACE_NOT_AVAILABLE"],
  "transport": ["/ad/v1/meta", "/ad/v1/mcp"],
- "operator_commands": ["import-archive", "mcp serve", "migrate", "provision", "runner", "serve"]
+ "operator_commands": ["bridge", "import-archive", "mcp serve", "migrate", "provision", "runner", "serve"]
 }
