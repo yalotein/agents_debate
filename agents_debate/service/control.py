@@ -50,11 +50,13 @@ def _set(ctx: Ctx, debate_id: UUID, status: str, sets: str) -> None:
 
 
 def start(ctx: Ctx, req: DebateRef) -> Debate:
-    """A draft joins the queue; a runner that offers every local kind of its seats claims it."""
+    """A draft joins the queue; a runner that offers every local kind of its seats, and
+    ``a2a`` when it has one, claims it."""
     _lock(ctx, req.debate_id, ("draft",))
     seats = read(ctx, req.debate_id).seats
     _refuse_unheld(seats)
-    kinds = sorted({s.kind for s in seats if s.kind in LOCAL_KINDS})
+    _check_remote(ctx, {s.agent_id for s in seats if s.kind == "a2a"})
+    kinds = sorted({s.kind for s in seats if s.kind in (*LOCAL_KINDS, "a2a")})
     ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'queued', queued_at = now(), local_kinds = %s"
         " WHERE id = %s AND status = 'draft'",
@@ -62,6 +64,47 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
     )
     _append_event(ctx, req.debate_id, "debate.queued", {})
     return read(ctx, req.debate_id)
+
+
+def _check_remote(ctx: Ctx, agent_ids: set) -> None:
+    """Each a2a agent passed its probe and still serves the card it was pinned with (B23): the
+    cards are fetched again now, together, each in at most 5 s. A changed card makes its agent
+    ``unverified`` (stored in a transaction of its own, which this refusal does not undo)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .. import db
+    from .agents import pinned_card
+
+    def card(url: str) -> dict | ApiError:
+        try:
+            return pinned_card(url)
+        except ApiError as exc:
+            return exc
+
+    if not agent_ids:
+        return
+    rows = ctx.conn.execute(
+        "SELECT id, status, card_url, card_sha256 FROM agents_debate.agents WHERE id = ANY(%s)",
+        (list(agent_ids),),
+    ).fetchall()
+    if len(rows) != len(agent_ids) or any(row[1] != "healthy" for row in rows):
+        raise ApiError("AGENT_NOT_VERIFIED", {"reason": "not_checked"})
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        found = list(pool.map(card, [row[2] for row in rows]))
+    for result in found:
+        if isinstance(result, ApiError):
+            raise result
+    changed = [row[0] for row, new in zip(rows, found)
+               if isinstance(new, dict) and new["card_sha256"] != row[3]]  # fmt: skip
+    if changed:
+        assert ctx.workspace is not None
+        with db.tenant(ctx.workspace, ctx.user_id) as (conn, _):
+            conn.execute(
+                "UPDATE agents_debate.agents SET status = 'unverified',"
+                " last_error_code = 'AGENT_NOT_VERIFIED' WHERE id = ANY(%s)",
+                (changed,),
+            )
+        raise ApiError("AGENT_NOT_VERIFIED", {"reason": "card_changed"})
 
 
 def pause(ctx: Ctx, req: ControlRequest) -> Debate:

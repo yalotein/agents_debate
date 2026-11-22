@@ -147,9 +147,10 @@ class DebateGraph:
         self.judge_provider = None
         shared_config = config.provider_config or {}
         if prebuilt_agents is None:
-            seat_kinds = {agent.provider or self.provider_type for agent in config.agents} - set(
-                OFFERED_KINDS
-            )  # answered from outside: no CLI here
+            seat_kinds = {agent.provider or self.provider_type for agent in config.agents} - {
+                *OFFERED_KINDS,
+                "a2a",
+            }  # answered from outside: no CLI here
         else:
             kinds = (provider_kind(getattr(a, "provider", None)) for a in prebuilt_agents.values())
             seat_kinds = {kind for kind in kinds if kind}

@@ -398,13 +398,14 @@
    "permission": "member",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"name": {"required": true}, "kind": {"required": false, "default": "connected"}},
+   "arguments": {"name": {"required": true}, "kind": {"required": false, "default": "connected"}, "card_url": {"required": false, "default": null}, "credential": {"required": false, "default": null}},
    "destructive": false,
    "success": 201,
    "emits": [],
-   "http": ["POST", "/ad/v1/w/{ws}/agents", "agents_register", {"name": ["body", true], "kind": ["body", false]}],
-   "cli": ["agents register", {"name": ["NAME", true], "kind": ["--kind", false]}],
-   "mcp": ["debate_agent_register", {"name": true, "kind": false, "workspace_id": false}, false]
+   "http": ["POST", "/ad/v1/w/{ws}/agents", "agents_register", {"name": ["body", true], "kind": ["body", false], "card_url": ["body", false], "credential": ["body", false]}],
+   "cli": ["agents register", {"name": ["NAME", true], "kind": ["--kind", false], "card_url": ["--card-url", false], "credential": ["--credential-stdin", false]}],
+   "mcp": ["debate_agent_register", {"name": true, "kind": false, "card_url": false, "workspace_id": false}, false],
+   "mcp_omit": {"credential": "secret_in_or_out"}
   },
   "agents.list": {
    "permission": "member",
@@ -429,6 +430,19 @@
    "http": ["GET", "/ad/v1/w/{ws}/agents/{agent_id}", "agents_get", {"agent_id": ["path", true]}],
    "cli": ["agents show", {"agent_id": ["NAME", true]}],
    "mcp": ["debate_agent_get", {"agent_id": true, "workspace_id": false}, true]
+  },
+  "agents.check": {
+   "permission": "member",
+   "faces": ["cli", "http", "mcp", "web"],
+   "reasons": {},
+   "arguments": {"agent_id": {"required": true}, "accept_card": {"required": false, "default": false}},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["POST", "/ad/v1/w/{ws}/agents/{agent_id}/check", "agents_check", {"agent_id": ["path", true], "accept_card": ["body", false]}],
+   "cli": ["agents check", {"agent_id": ["NAME", true], "accept_card": ["--accept-card", false]}],
+   "mcp": ["debate_agent_check", {"agent_id": true, "workspace_id": false}, true],
+   "mcp_omit": {"accept_card": "administration"}
   },
   "agents.remove": {
    "permission": "member",

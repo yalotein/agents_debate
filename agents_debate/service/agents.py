@@ -1,11 +1,18 @@
-"""Registered agents of kind ``connected`` and their seat tokens (design 11 section 9.3; B5).
+"""Registered agents, of kind ``connected`` with their seat tokens (design 11 section 9.3; B5)
+and of kind ``a2a`` (section 9.2; B23).
 
 A connected agent is an agent CLI on a member's own machine that pulls its turns. The member
 registers it, then mints a seat token for the ``agents-debate seat`` process there. A token
 starts with ``sk_ad_seat_``, is shown once, is stored as its SHA-256 only, and opens nothing but
 ``turns.next``, ``turns.submit`` and ``turns.decline`` (``context.seat``). An agent is named by
-its id or by its name in the workspace; a name may not look like an id. Each act writes one ``audit_log`` row (design 12
-section 8). Kind ``a2a`` arrives with Wave 9.
+its id or by its name in the workspace; a name may not look like an id. Each act writes one
+``audit_log`` row (design 12 section 8).
+
+An a2a agent is a remote A2A 1.0 server; only a workspace owner registers one. Registration
+fetches its Agent Card, pins the card's SHA-256 and its HTTP+JSON interface, and stores the
+credential sealed with ``AD_SECRET_KEY`` through a definer; it is never returned. The agent is
+``unverified`` until ``agents.check`` gets a reply to one probe turn; a card that changed since
+it was pinned makes it ``unverified`` again until an owner accepts it with ``accept_card``.
 """
 
 from __future__ import annotations
@@ -17,19 +24,39 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 from ..errors import ApiError
 from .context import Ctx
 from .debates import Strict, Text
 
 SEAT_PREFIX = "sk_ad_seat_"
-COLUMNS = "id, name, kind, owner_user_id, status, last_seen_at, created_at"
+COLUMNS = (
+    "id, name, kind, owner_user_id, status, last_seen_at, created_at, last_error_code, card_url,"
+    " interface_url, card_sha256"
+)
+#: A2A failures the API names as they are; the rest of a refused card fetch is unreachable.
+CARD_CODES = ("AGENT_CARD_INVALID", "AGENT_PROTOCOL_UNSUPPORTED", "INTERNAL_ERROR")
+#: The pinned card: what registration and ``accept_card`` write.
+PINNED = ("card_url", "interface_url", "protocol_binding", "protocol_version", "card",
+          "card_sha256", "auth_scheme", "auth_header")  # fmt: skip
 
 
 class AgentRequest(Strict):
     name: Text = Field(min_length=1, max_length=80, pattern=r"^[^\s/]+$")
-    kind: Literal["connected"] = "connected"
+    kind: Literal["connected", "a2a"] = "connected"
+    card_url: Text | None = Field(None, min_length=1, max_length=2048)  # a2a only
+    credential: SecretStr | None = Field(
+        None, min_length=1, max_length=4096
+    )  # a2a only, never echoed
+
+    @model_validator(mode="after")
+    def _a2a_fields(self) -> "AgentRequest":
+        if (self.card_url is not None) != (self.kind == "a2a"):
+            raise ValueError("an a2a agent, and only an a2a agent, has a card_url")
+        if self.credential is not None and self.kind != "a2a":
+            raise ValueError("only an a2a agent has a credential")
+        return self
 
     @field_validator("name")
     @classmethod
@@ -45,6 +72,10 @@ class AgentRequest(Strict):
 
 class AgentRef(Strict):
     agent_id: Text = Field(min_length=1, max_length=80)  # the id or the name
+
+
+class CheckRequest(AgentRef):
+    accept_card: bool = False  # trust a card that changed since it was pinned (owner, not MCP)
 
 
 class AgentPage(Strict):
@@ -64,6 +95,10 @@ class Agent(BaseModel):
     status: str
     last_seen_at: datetime | None
     created_at: datetime
+    last_error_code: str | None = None
+    card_url: str | None = None  # a2a: where its card is read
+    interface_url: str | None = None  # a2a: where its turns go; the seat is external
+    card_sha256: str | None = None  # a2a: the pinned card
 
 
 class Agents(BaseModel):
@@ -101,13 +136,15 @@ def _audit(ctx: Ctx, action: str, target: str, **detail: object) -> None:
     )  # fmt: skip
 
 
-def find(ctx: Ctx, ref: str) -> tuple[UUID, str, str]:
-    """``(id, owner, name)`` of the workspace's agent named ``ref`` (an id or a name)."""
+def find(ctx: Ctx, ref: str, kind: str | None = None) -> tuple[UUID, str, str]:
+    """``(id, owner, name)`` of the workspace's agent named ``ref`` (an id or a name), of
+    ``kind`` when one is given."""
     row = ctx.conn.execute(
-        "SELECT id, owner_user_id, name FROM agents_debate.agents WHERE name = %s OR id::text = %s",
+        "SELECT id, owner_user_id, name, kind FROM agents_debate.agents"
+        " WHERE name = %s OR id::text = %s",
         (ref, ref),
     ).fetchone()
-    if row is None:
+    if row is None or kind not in (None, row[3]):
         raise ApiError("NOT_FOUND", {"object": "agent"})
     return row[0], row[1], row[2]
 
@@ -127,16 +164,116 @@ def _agent(ctx: Ctx, where: str, value: object) -> Agent:
     return Agent(**dict(zip(COLUMNS.split(", "), row)))
 
 
+def card_error(exc: Exception) -> ApiError:
+    code = getattr(exc, "code", "")
+    return ApiError(code if code in CARD_CODES else "AGENT_UNREACHABLE",
+                    {"reason": getattr(exc, "reason", "") or code})  # fmt: skip
+
+
+def pinned_card(card_url: str) -> dict:
+    """The card at ``card_url`` (fetched, at most 5 s) as the ``PINNED`` columns."""
+    from ..providers import a2a
+
+    try:
+        fetched, digest = a2a.fetch_card(card_url)
+        found = {"card_url": card_url, "card": json.dumps(fetched), "card_sha256": digest}
+        return found | a2a.pin(fetched, card_url)
+    except a2a.A2AError as exc:
+        raise card_error(exc) from None
+
+
 def register(ctx: Ctx, req: AgentRequest) -> Agent:
+    """A connected agent for any member; an a2a agent for a workspace owner, its card fetched
+    and pinned inside this transaction and its credential sealed."""
+    from ..providers import a2a
+
+    card: dict = {}
+    sealed = None
+    if req.kind == "a2a":
+        if ctx.role != "owner":
+            raise ApiError("OWNER_REQUIRED")
+        assert req.card_url is not None
+        if req.credential is not None:
+            try:
+                sealed = a2a.seal(req.credential.get_secret_value())
+            except a2a.A2AError as exc:
+                raise card_error(exc) from None
+        card = pinned_card(a2a.card_url_of(req.card_url))
     row = ctx.conn.execute(
-        "INSERT INTO agents_debate.agents (tenant, name, kind, owner_user_id, created_by)"
-        " VALUES (%s, %s, %s, %s, %s) ON CONFLICT (tenant, name) DO NOTHING RETURNING id",
-        (ctx.workspace, req.name, req.kind, ctx.user_id, ctx.user_id),
-    ).fetchone()
+        "INSERT INTO agents_debate.agents (tenant, name, kind, owner_user_id, created_by,"
+        f" {', '.join(PINNED)}) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s,"
+        " %s) ON CONFLICT (tenant, name) DO NOTHING RETURNING id",
+        (ctx.workspace, req.name, req.kind, ctx.user_id, ctx.user_id,
+         *(card.get(name) for name in PINNED)),
+    ).fetchone()  # fmt: skip
     if row is None:
         raise ApiError("CONFLICT", {"object": "agent", "name": req.name})
     _audit(ctx, "agent.registered", str(row[0]), kind=req.kind)
+    if sealed is not None:
+        ctx.conn.execute("SELECT agents_debate.ad_store_agent_credential(%s, %s)", (row[0], sealed))
+        _audit(ctx, "agent.credential_stored", str(row[0]))
     return _agent(ctx, "id = %s", row[0])
+
+
+def check(ctx: Ctx, req: CheckRequest) -> Agent:
+    """One probe turn to an a2a agent: a text reply within 60 s makes it ``healthy``. The card
+    is fetched again first; one that changed since it was pinned makes the agent
+    ``unverified`` (``AGENT_NOT_VERIFIED``) unless a workspace owner accepts it with
+    ``accept_card``, which pins it again. No transaction is held while the network answers."""
+    from .. import db
+    from ..providers import a2a
+
+    assert ctx.workspace is not None
+    with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+        agent_id = find(ctx, req.agent_id, "a2a")[0]
+        row = ctx.conn.execute(
+            "SELECT card_url, card_sha256, agents_debate.ad_agent_credential(id)"
+            " FROM agents_debate.agents WHERE id = %s",
+            (agent_id,),
+        ).fetchone()
+    ctx.conn = None
+    if req.accept_card and ctx.role != "owner":
+        raise ApiError("OWNER_REQUIRED")
+    card = pinned_card(row[0])
+    changed = card["card_sha256"] != row[1]
+    if changed and not req.accept_card:
+        _after_check(ctx, agent_id, "unverified", "AGENT_NOT_VERIFIED")
+        raise ApiError("AGENT_NOT_VERIFIED", {"reason": "card_changed"})
+    try:
+        credential = a2a.unseal(row[2]) if row[2] is not None else None
+        remote = a2a.Remote(card["interface_url"], card["auth_scheme"], card["auth_header"],
+                            credential)  # fmt: skip
+        ok, code = a2a.probe(remote)
+    except a2a.A2AError as exc:
+        if exc.code == "INTERNAL_ERROR":  # no AD_SECRET_KEY here
+            raise card_error(exc) from None
+        ok, code = False, exc.code
+    agent = _after_check(ctx, agent_id, "healthy" if ok else "unhealthy", code or None,
+                         card if changed else None)  # fmt: skip
+    if not ok:
+        raise ApiError("AGENT_UNREACHABLE", {"reason": code})
+    return agent
+
+
+def _after_check(
+    ctx: Ctx, agent_id: UUID, status: str, code: str | None, card: dict | None = None
+) -> Agent:
+    """Store a check's outcome (and an accepted card) in a short transaction of its own."""
+    from .. import db
+
+    assert ctx.workspace is not None
+    names = PINNED if card else ()
+    sets = "".join(f", {name} = %s" + ("::jsonb" if name == "card" else "") for name in names)
+    with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+        ctx.conn.execute(
+            "UPDATE agents_debate.agents SET status = %s, last_error_code = %s,"
+            f" last_seen_at = CASE WHEN %s::text = 'healthy' THEN now() ELSE last_seen_at END{sets}"
+            " WHERE id = %s",
+            (status, code, status, *((card or {})[name] for name in names), agent_id),
+        )
+        if card:
+            _audit(ctx, "agent.card_accepted", str(agent_id), card_sha256=card["card_sha256"])
+        return _agent(ctx, "id = %s", agent_id)
 
 
 def list_agents(ctx: Ctx, req: AgentPage) -> Agents:
@@ -160,7 +297,9 @@ def remove(ctx: Ctx, req: AgentRef) -> None:
 
 
 def token_create(ctx: Ctx, req: AgentRef) -> NewSeatToken:
-    """Random 256 bits; only the hash and 8 characters for display are stored."""
+    """Random 256 bits; only the hash and 8 characters for display are stored. A connected
+    agent's only: an a2a agent is called by the runner and pulls nothing."""
+    find(ctx, req.agent_id, "connected")
     agent_id = _owned(ctx, req.agent_id)
     token = SEAT_PREFIX + secrets.token_urlsafe(32)
     row = ctx.conn.execute(

@@ -6,6 +6,7 @@ run under ``legacy``; the tree imports with the base install only.
 """
 
 import json
+import io
 import os
 import subprocess
 import sys
@@ -103,6 +104,24 @@ def test_seats_split_on_the_first_three_colons_and_shorthands_fold_in(tmp_path):
             parser,
         )
     assert stopped.value.code == 2
+
+
+def test_an_a2a_agent_credential_is_read_from_stdin_never_from_a_flag(monkeypatch):
+    parser = build_parser()
+    words = ["agents", "register", "remote", "--kind", "a2a", "--card-url", "https://a.example"]
+    monkeypatch.setattr("sys.stdin", io.StringIO("throwaway-credential\n"))
+    ns = parser.parse_args([*words, "--credential-stdin"])
+    assert request_fields(BY_ID["agents.register"], ns, parser) == {
+        "name": "remote", "kind": "a2a", "card_url": "https://a.example",
+        "credential": "throwaway-credential",
+    }  # fmt: skip
+    assert "credential" not in request_fields(BY_ID["agents.register"],
+                                              parser.parse_args(words), parser)  # fmt: skip
+    with pytest.raises(SystemExit):
+        parser.parse_args([*words, "--credential", "on-the-command-line"])
+    seat = parser.parse_args(["debates", "create", "T", "--seat", "R:oppose:a2a:remote"])
+    seats = request_fields(BY_ID["debates.create"], seat, parser)["seats"]
+    assert seats == [{"name": "R", "stance": "oppose", "kind": "a2a", "agent": "remote"}]
 
 
 def test_other_peoples_text_reaches_the_terminal_without_control_characters(capsys):

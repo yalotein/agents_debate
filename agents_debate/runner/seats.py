@@ -7,14 +7,17 @@ turn row becomes ``offered`` with the instruction, the system prompt and a deadl
 transaction each time, so it holds no database connection and no CLI slot while it waits (E7).
 A connected seat nobody claims within 60 s is ``AGENT_OFFLINE``; a person gets the whole
 deadline. A turn past its deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
-before a resume is waited on again with its own deadline (B17).
+before a resume is waited on again with its own deadline (B17). An ``a2a`` seat's turn is made
+by the runner itself, like a local CLI's: ``bind_remotes`` gives its provider the registered
+agent (section 9.2).
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 
@@ -27,6 +30,7 @@ from .store import LeaseLost
 if TYPE_CHECKING:
     from .drive import Driver
 
+logger = logging.getLogger(__name__)
 SPEECH_SECONDS = 180  # a local CLI seat's speech deadline (design 10 section 6)
 OFFER_SECONDS = {"connected": 300, "human": 900}  # design 11 section 5
 UNCLAIMED_SECONDS = 60
@@ -50,6 +54,8 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
         ],
         termination=TerminationConfig(max_rounds=settings.get("rounds", 5)),
         provider_config={"web_search": settings.get("web_search", True), "timeout": SPEECH_SECONDS},
+        # No recall in the runner yet. When row 8.2 brings it, a2a seats get no recalled memory
+        # unless memory.share_with_remote is on (default off, B22): their text leaves the host.
         memory=MemoryConfig(enabled=False),
     )  # fmt: skip
 
@@ -60,6 +66,32 @@ def judge_kind(seats: list[dict]) -> tuple[str, bool]:
     judge = [s["kind"] for s in seats if s["stance"] == "judge"]
     local = [s["kind"] for s in seats if s["kind"] in store.LOCAL_KINDS]
     return str((judge or local or ["claude_code"])[0]), bool(judge)
+
+
+def bind_remotes(driver: Driver, engine: Any, seats: list[dict]) -> None:
+    """Each a2a seat's provider gets its agent, read under the lease with the credential opened
+    (design 12 section 2), and the open turn, whose id is the A2A message id. An agent that is
+    gone, not ``healthy``, or whose credential does not open stays unbound: its turns fail
+    ``AGENT_NOT_VERIFIED``."""
+    from agents_debate.providers.a2a import A2AError, A2AProvider, Remote, unseal
+
+    for seat in seats:
+        provider = getattr(engine.agents.get(seat["name"]), "provider", None)
+        if not isinstance(provider, A2AProvider):
+            continue
+        provider.turn = lambda: {**(driver.turn or {}), "debate_id": driver.claim.debate_id}
+        with store.held(driver.claim) as conn:
+            row = conn.execute(
+                "SELECT interface_url, auth_scheme, auth_header, credential_enc"
+                " FROM agents_debate.agents WHERE id = %s AND kind = 'a2a' AND status = 'healthy'",
+                (seat["agent_id"],),
+            ).fetchone()
+        try:
+            if row is not None:
+                credential = unseal(row[3]) if row[3] is not None else None
+                provider.remote = Remote(row[0], row[1], row[2], credential)
+        except A2AError:
+            logger.warning("a2a seat %s: its credential does not open", seat["id"])
 
 
 def _result(text: str | None, code: str | None) -> AgentResult:

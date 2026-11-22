@@ -6,11 +6,13 @@ Provide unified call interface for different Agent systems.
 import inspect
 from typing import Optional
 
+from agents_debate.providers.a2a import A2AProvider
 from agents_debate.providers.base import AgentProvider, AgentResult
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
 
 __all__ = [
+    "A2AProvider",
     "AgentProvider",
     "AgentResult",
     "ClaudeCodeProvider",
@@ -23,6 +25,7 @@ __all__ = [
 PROVIDERS: dict[str, type[AgentProvider]] = {
     "claude_code": ClaudeCodeProvider,
     "codex": CodexProvider,
+    "a2a": A2AProvider,  # bound to its registered agent by the runner
 }
 
 
@@ -30,7 +33,7 @@ def create_provider(provider_type: str, **kwargs) -> AgentProvider:
     """Create Provider instance
 
     Args:
-        provider_type: Provider type ("claude_code" or "codex").
+        provider_type: Provider type ("claude_code", "codex" or "a2a").
         **kwargs: Provider-specific configuration parameters
 
     Returns:

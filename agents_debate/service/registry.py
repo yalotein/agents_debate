@@ -333,6 +333,7 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "agents register",
         "debate_agent_register",
         ALL,
+        mcp_omit=MappingProxyType({"credential": SECRET}),  # B2: a remote agent's secret
         success=201,
     ),
     Cap(
@@ -356,6 +357,18 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "agents show",
         "debate_agent_get",
         ALL,
+    ),
+    Cap(
+        "agents.check",
+        agents.check,
+        agents.CheckRequest,
+        agents.Agent,
+        "member",
+        ("POST", A + "/{agent_id}/check"),
+        "agents check",
+        "debate_agent_check",
+        ALL,
+        mcp_omit=MappingProxyType({"accept_card": ADMIN}),  # trusting a changed card: a person
     ),
     Cap(
         "agents.remove",

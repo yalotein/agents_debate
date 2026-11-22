@@ -1,8 +1,10 @@
-"""``agents-debate runner [--kinds claude_code]``: claims queued debates and runs their debaters.
+"""``agents-debate runner [--kinds claude_code,a2a]``: claims queued debates and runs their debaters.
 
 Design 10 section 5, ruling B10. The runner opens no port and holds no user credential: it
 talks to the store as ``ad_runner`` (``AD_RUNNER_DSN``) and to agent CLIs on this machine. At
-start it runs the read canary (E13) and offers a kind only when the canary was refused. Then it
+start it runs the read canary (E13) and offers a kind only when the canary was refused; it
+offers ``a2a`` (remote agents, design 11 section 9.2) only with an ``AD_SECRET_KEY`` that opens
+their stored credentials. Then it
 claims a debate with a lease and an epoch, runs it in a thread of its own (``drive.Driver``),
 says it is alive every 15 s, and on SIGTERM kills its children and puts its debates back in
 the queue. Limits: 20 held debates, 2 CLI children at once.
@@ -44,8 +46,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kinds", default="claude_code", help=tr("cli.flag.kinds", lang))
     args = parser.parse_args(argv)
     kinds = sorted({kind.strip() for kind in args.kinds.split(",") if kind.strip()})
-    if not kinds or not set(kinds) <= set(store.LOCAL_KINDS):
+    if not kinds or not set(kinds) <= {*store.LOCAL_KINDS, "a2a"}:
         parser.error(tr("cli.runner.bad_kinds", lang))
+    if "a2a" in kinds and not secret_key_ok():
+        print(tr("cli.runner.no_secret_key", lang), file=sys.stderr)
+        return 2
     if "codex" in kinds:  # D6, E13: there is no read canary for Codex yet
         print(tr("cli.runner.codex_off", lang, prog="runner"), file=sys.stderr)
         return 2
@@ -61,6 +66,16 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: shutdown.set())
     return run(kinds, shutdown)
+
+
+def secret_key_ok() -> bool:
+    from agents_debate.providers.a2a import A2AError, fernet
+
+    try:
+        fernet()
+    except A2AError:
+        return False
+    return True
 
 
 def run(kinds: list[str], shutdown: threading.Event) -> int:

@@ -2,8 +2,9 @@
 
 Each function takes a :class:`~agents_debate.service.context.Ctx` whose transaction already
 passed the workspace gate, so row-level security scopes every statement to one workspace.
-A debate is a draft until ``debates.start`` queues it for a runner. A ``connected`` seat names
-a registered agent of the workspace; a ``human`` seat is held by its creator until
+A debate is a draft until ``debates.start`` queues it for a runner. A ``connected`` or ``a2a``
+seat names a registered agent of that kind in the workspace (an ``a2a`` seat is shown as
+``external``, with the host its turns go to); a ``human`` seat is held by its creator until
 ``seats.assign`` gives it to someone else.
 """
 
@@ -14,6 +15,7 @@ import binascii
 import json
 import os
 from datetime import datetime
+from urllib.parse import urlsplit
 from collections.abc import Sequence
 from typing import Annotated, Literal
 from uuid import UUID
@@ -25,8 +27,8 @@ from ..i18n import resolve_debate_language
 from .context import Ctx
 
 Status = Literal["draft", "queued", "running", "paused", "completed", "stopped", "failed"]
-# a2a seats arrive with Wave 9 (migration 0005).
-Kind = Literal["claude_code", "codex", "connected", "human"]
+Kind = Literal["claude_code", "codex", "connected", "human", "a2a"]
+AGENT_KINDS = ("connected", "a2a")  # seats that name a registered agent
 LOCAL_KINDS = ("claude_code", "codex")  # the 4th --seat part is the model of these CLIs
 LIVE = ("queued", "running", "paused")  # a debate in these states is never deleted
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
@@ -47,7 +49,7 @@ class Seat(Strict):
     kind: Kind
     role: Text = Field("", max_length=500)
     model: Text | None = Field(None, min_length=1, max_length=100)
-    agent: Text | None = Field(None, min_length=1, max_length=80)  # a connected seat's agent
+    agent: Text | None = Field(None, min_length=1, max_length=80)  # a connected or a2a seat's
 
 
 class Limits(Strict):
@@ -75,8 +77,8 @@ def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
         raise ValueError("seat names must be unique")
     if any(seat.model and seat.kind not in LOCAL_KINDS for seat in seats):
         raise ValueError("a model is set only on a claude_code or codex seat")
-    if any(bool(seat.agent) != (seat.kind == "connected") for seat in seats):
-        raise ValueError("a connected seat, and only a connected seat, names its agent")
+    if any(bool(seat.agent) != (seat.kind in AGENT_KINDS) for seat in seats):
+        raise ValueError("a connected or a2a seat, and only such a seat, names its agent")
     if any(seat.stance == "judge" and seat.kind not in LOCAL_KINDS for seat in seats):
         raise ValueError("the judge runs on a claude_code or codex seat")
     return seats
@@ -128,6 +130,7 @@ class SeatOut(Seat):
     status: str
     agent_id: UUID | None = None
     user_id: str | None = None  # who holds a human seat
+    external: str | None = None  # an a2a seat: the host its turns go to
 
 
 class DebateSummary(BaseModel):
@@ -203,7 +206,8 @@ def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
 
     rows = [
         (ctx.workspace, debate_id, i, s.name, s.stance, s.role, s.kind, s.model,
-         find(ctx, s.agent)[0] if s.agent else None, ctx.user_id if s.kind == "human" else None)
+         find(ctx, s.agent, s.kind)[0] if s.agent else None,
+         ctx.user_id if s.kind == "human" else None)
         for i, s in enumerate(seats)
     ]  # fmt: skip
     ctx.conn.execute("DELETE FROM agents_debate.seats WHERE debate_id = %s", (debate_id,))
@@ -234,7 +238,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         raise _not_found()
     seats = ctx.conn.execute(
         "SELECT s.id, s.position, s.status, s.name, s.stance, s.kind, s.role, s.model,"
-        " s.agent_id, s.user_id, a.name FROM agents_debate.seats s LEFT JOIN agents_debate.agents"
+        " s.agent_id, s.user_id, a.name, a.interface_url FROM agents_debate.seats s"
+        " LEFT JOIN agents_debate.agents"
         " a ON a.id = s.agent_id WHERE s.debate_id = %s ORDER BY s.position",
         (debate_id,),
     ).fetchall()
@@ -258,7 +263,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],
                     role=s[6], model=s[7], agent_id=s[8], user_id=s[9],
-                    agent=s[10] if s[5] == "connected" else None)
+                    agent=s[10] if s[5] in AGENT_KINDS else None,
+                    external=urlsplit(s[11]).hostname if s[5] == "a2a" and s[11] else None)
             for s in seats
         ],
     )  # fmt: skip

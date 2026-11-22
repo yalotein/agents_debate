@@ -16,7 +16,7 @@ positional arguments:
     debates         Create, run, steer, speak in and delete debates
     seats           Who holds a human seat
     turns           Turns of a seat you hold
-    agents          Agents that take seats from their own machine, and their seat tokens
+    agents          Agents on your own machine or on a remote A2A server, and seat tokens
     result          The result of a debate
     doctor          Check the sign-in service, the debate store and its row security.
     serve           Run the API and the MCP endpoint; it never starts a debater

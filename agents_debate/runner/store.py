@@ -20,6 +20,7 @@ import psycopg
 
 LEASE_SECONDS = 45
 LOCAL_KINDS = ("claude_code", "codex")
+RUNNER_KINDS = (*LOCAL_KINDS, "a2a")  # seats whose turn the runner itself makes
 
 
 class LeaseLost(Exception):
@@ -105,12 +106,14 @@ def append(
 
 
 def expire_lost_turns(conn: psycopg.Connection, debate_id: str) -> None:
-    """Open turns of local CLI seats died with their runner: RUNNER_LOST, no strike."""
+    """Open turns of local CLI and a2a seats died with their runner: RUNNER_LOST, no strike.
+    shortcut: an a2a turn is asked again with a new message id, not polled by its remote task
+    id (design 10 section 5); store the task id on the turn when a remote's work is costly."""
     conn.execute(
         "UPDATE agents_debate.turns t SET status = 'expired', error_code = 'RUNNER_LOST'"
         " FROM agents_debate.seats s WHERE t.debate_id = %s AND s.id = t.seat_id"
         " AND s.kind = ANY(%s) AND t.status IN ('pending', 'claimed')",
-        (debate_id, list(LOCAL_KINDS)),
+        (debate_id, list(RUNNER_KINDS)),
     )
 
 

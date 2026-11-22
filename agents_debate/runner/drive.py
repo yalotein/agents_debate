@@ -147,7 +147,8 @@ class Driver:
             else:
                 self.deadline = (deadline["deadline_at"], "time_limit")
             seats = cur.execute(
-                "SELECT id::text, name, stance, role, kind, model, rules FROM agents_debate.seats"
+                "SELECT id::text, name, stance, role, kind, model, rules, agent_id"
+                " FROM agents_debate.seats"
                 " WHERE debate_id = %s ORDER BY position",
                 (self.claim.debate_id,),
             ).fetchall()
@@ -208,6 +209,7 @@ class Driver:
             engine.judge_seat = judge_seat
             engine.setup(seating.debate_config(row, seats))
             self.web_search = bool((row["config"] or {}).get("web_search", True))
+            seating.bind_remotes(self, engine, seats)
             providers = [getattr(a, "provider", None) for a in engine.agents.values()]
             for provider in [*providers, engine.judge_provider]:
                 process = getattr(provider, "_process", None)

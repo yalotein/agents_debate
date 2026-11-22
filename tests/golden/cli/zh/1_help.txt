@@ -16,7 +16,7 @@ positional arguments:
     debates         创建、运行、控制、发言和删除辩论
     seats           人类席位由谁持有
     turns           你所持席位的轮次
-    agents          从自己机器入座的代理及其席位令牌
+    agents          从自己机器或远程 A2A 服务器入座的代理，以及席位令牌
     result          辩论结果
     doctor          检查登录服务、辩论存储及其行级安全。
     serve           运行 API 和 MCP 端点；不会启动任何辩手

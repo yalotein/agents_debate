@@ -179,6 +179,8 @@ def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
                               metavar="NAME:STANCE:KIND[:AGENT_OR_MODEL]")  # fmt: skip
         elif name == "config":
             leaf.add_argument("--config", metavar="FILE", help=help_)
+        elif name == "credential":  # agents register --kind a2a: read, never echoed
+            leaf.add_argument("--credential-stdin", dest=name, action="store_true", help=help_)
         elif name == "language":  # auto is sent as null: settled from the topic again
             leaf.add_argument(flag, dest=name, choices=["en", "zh", "auto"],
                               help=t("cli.flag.language_auto"))  # fmt: skip
@@ -226,13 +228,14 @@ def request_fields(cap: Cap, ns: argparse.Namespace, parser: Parser) -> dict[str
         data.setdefault("seats", []).append({"name": "Judge", "stance": "judge", "kind": ns.judge})
     if "email" in cap.req.model_fields and "email" not in data and sys.stdin.isatty():
         data["email"] = input(tr("cli.auth.email", parser.lang)).strip()
-    if "password" in cap.req.model_fields:  # asked on every call, also for every key (F1)
-        if sys.stdin.isatty():
-            password = getpass.getpass(tr("cli.auth.password", parser.lang))
-        else:
-            password = sys.stdin.readline().rstrip("\r\n")
-        if password:  # none: the API says the field is required
-            data["password"] = password
+    for secret in ("password", "credential"):  # never a flag value: asked, or a line of stdin
+        if secret in cap.req.model_fields and (secret == "password" or data.pop(secret, False)):
+            if sys.stdin.isatty():  # a password on every call, also for every key (F1)
+                value = getpass.getpass(tr(f"cli.auth.{secret}", parser.lang))
+            else:
+                value = sys.stdin.readline().rstrip("\r\n")
+            if value:  # none: the API says the field is required
+                data[secret] = value
     return data
 
 
@@ -246,11 +249,11 @@ def _read(path: str, parser: Parser) -> str:
 
 def _seat(spec: str, parser: Parser) -> dict[str, str]:
     """``NAME:STANCE:KIND[:AGENT_OR_MODEL]``, split on the first three colons: the fourth part
-    names a connected seat's agent, else a CLI seat's model."""
+    names a connected or a2a seat's agent, else a CLI seat's model."""
     parts = spec.split(":", 3)
     if len(parts) < 3:
         parser.error(tr("cli.error.bad_seat", parser.lang, value=spec))
-    last = "agent" if parts[2] == "connected" else "model"
+    last = "agent" if parts[2] in ("connected", "a2a") else "model"
     return dict(zip(("name", "stance", "kind", last), parts))
 
 

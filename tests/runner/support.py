@@ -74,11 +74,11 @@ def queue_debate(rounds: int = 3) -> str:
     return row[0]
 
 
-def start_runner(bin_dir: Path, log: Path) -> subprocess.Popen:
+def start_runner(bin_dir: Path, log: Path, kinds: str = "claude_code") -> subprocess.Popen:
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
     out = log.open("ab")
     return subprocess.Popen(
-        [sys.executable, "-m", "agents_debate", "runner", "--kinds", "claude_code"],
+        [sys.executable, "-m", "agents_debate", "runner", "--kinds", kinds],
         env=env, stdout=out, stderr=subprocess.STDOUT,
     )  # fmt: skip
 

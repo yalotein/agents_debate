@@ -4,6 +4,7 @@ Generate statements through an implemented Provider Agent integration.
 """
 
 import logging
+import re
 import threading
 from typing import List, Optional, Tuple
 
@@ -217,6 +218,8 @@ class ProviderAgent(BaseAgent):
             # Raise, never return a fake speech: agent_node counts the failure,
             # opens the circuit and the export marks the run aborted.
             log_failure(logger, "Provider speech failed", result.error)
+            if re.fullmatch(r"[A-Z][A-Z_]+", result.error or ""):  # an outcome code (a2a seats)
+                self.last_error_code = result.error
             raise RuntimeError("provider speech failed")
 
         response = result.result
