@@ -33,8 +33,9 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
      应该); newest first, three at most.
   2. Semantic search replaces the title match only when `search_memory` answers
      `degraded: false` with a hit in namespace `investigation` that step 1's rules keep.
-  3. `recall_investigation` (`budget_chars` 4,000) for each; only its `decided` and
-     `still_open` lines are used.
+  3. `recall_investigation` (`budget_chars` 4,000, `narrative` false, so AM's model never
+     words the three recalls inside the 5 s) for each; only its `decided` and `still_open`
+     lines are used.
 
   Each line starts with a trust label in the debate's language, then the earlier debate's
   title and date, then the line as AM gave it, so the label publish writes (seat, stance, final

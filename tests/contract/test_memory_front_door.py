@@ -139,9 +139,12 @@ def test_a_member_recalls_what_a_host_published_and_no_verdict(team, published):
     assert publication["counts"] == COUNTS
     assert rows(team.b, team.id, published.debate) == (4, 1, 2)
 
+    # As recall at start asks: no model narrative, so no NARRATIVE_FALLBACK either.
     recalled = MemoryFrontDoor(Platform()).call("recall_investigation", team.b.token, team.id,
                                                 {"investigation_id": published.debate,
-                                                 "budget_chars": 4000})  # fmt: skip
+                                                 "budget_chars": 4000,
+                                                 "narrative": False})  # fmt: skip
+    assert "warnings" not in recalled
     decided, still_open = recalled["decided"], recalled["still_open"]
     assert "[A1 agreed] Lin (support): 试点公司的病假减少了。" in decided
     assert any(line.startswith("Ruled out: [B1] Omar (oppose): 产出必然下降。") for line in decided)

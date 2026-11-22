@@ -6,8 +6,11 @@ round trip is ``tests/service/test_recall_live.py`` and the a2a body check is
 ``tests/a2a/test_a2a_recall_live.py`` (tier 2).
 """
 
+import json
 import socket
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +24,7 @@ from agents_debate.service.context import Ctx
 from agents_debate.service.recall import (
     _recall, by_search, by_title, recall, shown, topic_tokens, trust,
 )  # fmt: skip
+from tests.test_memory_front_door import catalogue
 from tests.test_provider_memory_block import ScriptedProvider
 
 OWN = "11111111-1111-4111-8111-111111111111"
@@ -143,3 +147,47 @@ def test_a_recall_past_its_deadline_makes_no_further_call():
         assert late.value.code == "MEMORY_UNAVAILABLE"
         with pytest.raises(BlockingIOError):  # nobody connected
             listener.accept()
+
+
+def test_recall_asks_memory_for_no_model_narrative():
+    """Three model-worded recalls could outrun the 5 s, so each asks for ``narrative`` false."""
+    sent: list[tuple[str, dict]] = []
+    answers = {
+        "list_investigations": {"investigations": [row("inv1", "Remote work output study")]},
+        "search_memory": {"degraded": True},
+        "recall_investigation": {"decided": ["[A1 agreed] Lin (support): Output held."]},
+    }
+
+    class AM(BaseHTTPRequestHandler):  # a real socket answering as AM's front door
+        def log_message(self, *args):
+            pass
+
+        def answer(self, body: dict) -> None:
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self.answer(catalogue())
+
+        def do_POST(self):
+            tool = self.path.rsplit("/", 1)[1]
+            sent.append((tool, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.answer(answers[tool])
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), AM)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:%d" % server.server_address[1]
+        ctx = Ctx(None, "en", "r", Platform(url), "team_x", bearer="sk_am_throwaway")
+        got = _recall(ctx, OWN, "Does remote work raise output?", "en", None, time.monotonic() + 5)
+    finally:
+        server.shutdown()
+    assert got["investigations"] == [{"id": "inv1", "title": "Remote work output study"}]
+    assert [body for tool, body in sent if tool == "recall_investigation"] == [
+        {"investigation_id": "inv1", "budget_chars": 4000, "narrative": False,
+         "workspace_id": "team_x"}
+    ]  # fmt: skip

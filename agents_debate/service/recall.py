@@ -9,7 +9,8 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
    words are dropped); newest first, three at most.
 2. Semantic search replaces 1 only when ``search_memory`` answers ``degraded: false`` with a hit
    in namespace ``investigation`` that 1's rules keep. Recall never depends on it alone (E18).
-3. ``recall_investigation`` for each, ``budget_chars`` 4,000; ``decided`` and ``still_open`` only.
+3. ``recall_investigation`` for each, ``budget_chars`` 4,000, ``narrative`` false (AM's model
+   prose for three investigations could outrun the 5 s); ``decided`` and ``still_open`` only.
 
 A follow-up (``from_debate_id``, ruling B7) recalls its parent first, whatever its title, as one
 of the three, named by its own topic and end date; a parent memory does not hold (never
@@ -201,7 +202,7 @@ def _recall(
     for row in first + rest[: TAKE - len(first)]:
         try:
             answer = call("recall_investigation", investigation_id=row["id"],
-                          budget_chars=BUDGET_CHARS)  # fmt: skip
+                          budget_chars=BUDGET_CHARS, narrative=False)  # fmt: skip
         except AmError as exc:
             if exc.code != "NOT_FOUND":
                 raise
