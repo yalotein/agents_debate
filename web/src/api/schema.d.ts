@@ -606,6 +606,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ad/v1/w/{ws}/bridges/feishu/bindings/{external_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Bind a Feishu sender to an account of this workspace, for one bridge account (owner only). */
+        put: operations["bridges_bind"];
+        post?: never;
+        /** Remove the binding of one Feishu sender (owner only). */
+        delete: operations["bridges_unbind"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ad/v1/w/{ws}/bridges/feishu/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which Feishu senders a bridge may speak for, and as whom (owner only). */
+        get: operations["bridges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -714,6 +749,40 @@ export interface components {
              */
             release: boolean;
         };
+        /** BindRequestBody */
+        BindRequestBody: {
+            /** User Id */
+            user_id: string;
+            /** Bridge User Id */
+            bridge_user_id: string;
+            /** Name */
+            name?: string | null;
+        };
+        /** Binding */
+        Binding: {
+            /** Channel */
+            channel: string;
+            /** External Id */
+            external_id: string;
+            /** User Id */
+            user_id: string;
+            /** Bridge User Id */
+            bridge_user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Bindings */
+        Bindings: {
+            /** Items */
+            items: components["schemas"]["Binding"][];
+        };
         /** BlindSpot */
         BlindSpot: {
             /** Source */
@@ -796,6 +865,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** CreateRequestBody */
         CreateRequestBody: {
@@ -2985,6 +3056,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DoctorReport"];
+                };
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bridges_bind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Binding"];
+                };
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bridges_unbind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+                external_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bridges_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bindings"];
                 };
             };
             /** @description The error envelope */
