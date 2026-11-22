@@ -115,7 +115,8 @@ def test_create_start_report_and_imported_history(tmp_path):
         assert stop.status_code == 200, stop.text
         owner.get_by_role("link", name="Read the report").first.click()  # the room saw it end
         expect(owner.get_by_text("Stopped, partial record").first).to_be_visible()
-        expect(owner.get_by_text("No synthesis was written.")).to_be_visible()
+        # the verdict card; the judge's text below it says it too since Wave 7 (row 7.5)
+        expect(owner.get_by_text("No synthesis was written.", exact=True)).to_be_visible()
         expect(owner.get_by_text("The debate was stopped.").first).to_be_visible()
         expect(owner.get_by_text("The host stopped the debate.")).to_be_visible()
 

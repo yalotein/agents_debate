@@ -110,12 +110,9 @@ def test_two_browsers_share_one_live_room(tmp_path):
             expect(member.get_by_test_id("connection")).to_have_text("Connected")
             assert messages(member) == ["first note", "second note"]
             assert member.locator("article").count() >= spoken
-            expect(member.locator("article").filter(has_text="A fake view")).to_have_count(
-                2, timeout=60000
-            )
-            expect(member.get_by_text("Your turn")).to_be_visible(
-                timeout=30000
-            )  # round 2: Lin again
+            expect(member.locator("article").filter(has_text="A fake view")).to_have_count(1)
+            # round 2 opens with Lin: the first speaker moves one seat each round (ruling A5)
+            expect(member.get_by_text("Your turn")).to_be_visible(timeout=30000)
             expect(host.get_by_test_id("next-speakers")).to_contain_text("Ana")
 
             host.get_by_role("button", name="Pause").click()
