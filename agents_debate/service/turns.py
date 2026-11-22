@@ -1,0 +1,243 @@
+"""Pull seats: ``turns.next``, ``turns.submit``, ``turns.decline`` and ``seats.assign``.
+
+Design 11 section 9.3, design 10 section 5, rulings B5 and B17. The runner offers a turn of a
+``connected`` or ``human`` seat on its row; the holder takes it with ``turns.next`` and gets a
+one-turn ``turn_token`` (only its SHA-256 is stored). A second ``turns.next`` by the same holder
+returns the same turn with a new token, and the old one answers ``SEAT_NOT_YOURS``. A turn is
+answered once: the second submit answers ``TURN_ALREADY_CLOSED``. The API stores the text and
+marks the turn ``submitted``; the runner accepts it in the transaction that stores the speech.
+
+The holder of a connected seat is its agent (a seat token, or its owner's own credential with
+``agent_id``); the holder of a human seat is the person ``seats.assign`` gave it to. A long poll
+(``wait_s``, at most 25) opens one short transaction a second and holds none while it waits.
+"""
+
+from __future__ import annotations
+
+import hmac
+import json
+import secrets
+import time
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from ..errors import ApiError
+from .agents import find, sha256
+from .context import Ctx
+from .debates import Debate, Strict, Text, _append_event, read
+
+HUMAN_MAX = 8000  # characters a person may submit (design 11 section 3)
+POLL_S = 1.0  # shortcut: a long poll reads once a second; wake on NOTIFY if load asks for it
+Url = Annotated[str, StringConstraints(max_length=2048, pattern=r"^https?://")]
+
+
+class NextRequest(Strict):
+    agent_id: Text | None = Field(None, min_length=1, max_length=80)
+    debate_id: UUID | None = None
+    seat_id: UUID | None = None
+    wait_s: int = Field(0, ge=0, le=25)
+
+
+class SubmitRequest(Strict):
+    turn_id: UUID
+    turn_token: str = Field(min_length=1, max_length=100)
+    text: Text = Field(min_length=1, max_length=65536)
+    sources: list[Url] = Field(default_factory=list, max_length=12)
+
+
+class DeclineRequest(Strict):
+    turn_id: UUID
+    turn_token: str = Field(min_length=1, max_length=100)
+    reason: Text = Field("", max_length=500)
+
+
+class AssignRequest(Strict):
+    debate_id: UUID
+    seat_id: UUID
+    user_id: Text | None = Field(None, min_length=1, max_length=128)  # left out: the caller
+    release: bool = False
+
+
+class Offered(BaseModel):
+    """One turn for its holder. ``instruction`` and ``system_prompt`` hold debate text."""
+
+    turn_id: UUID
+    debate_id: UUID
+    seat_id: UUID
+    seat: str
+    kind: str
+    round: int
+    stage: str
+    instruction: str
+    system_prompt: str
+    policy: dict
+    deadline_at: datetime
+    turn_token: str
+
+
+class Answered(BaseModel):
+    turn_id: UUID
+    status: Literal["submitted"]
+
+
+def _holder(ctx: Ctx, agent_ref: str | None) -> tuple[str, str, dict]:
+    """``(holder, SQL condition on the seat, its parameters)`` for this caller."""
+    agent = getattr(ctx, "agent_id", None)
+    if agent_ref is not None:
+        found, owner, _ = find(ctx, agent_ref)
+        if (agent and found != agent) or (not agent and owner != ctx.user_id):
+            raise ApiError("SEAT_NOT_YOURS")
+        agent = found
+    if agent:
+        ctx.conn.execute(  # the poll is the heartbeat
+            "UPDATE agents_debate.agents SET last_seen_at = now(), status = 'healthy'"
+            " WHERE id = %s",
+            (agent,),
+        )
+        return f"agent:{agent}", "s.kind = 'connected' AND s.agent_id = %(who)s", {"who": agent}
+    return f"user:{ctx.user_id}", "s.kind = 'human' AND s.user_id = %(who)s", {"who": ctx.user_id}
+
+
+def _take(ctx: Ctx, req: NextRequest) -> Offered | None:
+    holder, who, params = _holder(ctx, req.agent_id)
+    where = [who]
+    for name in ("debate_id", "seat_id"):
+        if getattr(req, name) is not None:
+            where.append(f"t.{name} = %({name})s")
+            params[name] = getattr(req, name)
+    row = ctx.conn.execute(
+        "SELECT t.id, t.debate_id, t.seat_id, s.name, s.kind, t.round, t.stage, t.instruction,"
+        " t.system_prompt, t.policy, t.deadline_at, t.status, t.attempt"
+        " FROM agents_debate.turns t JOIN agents_debate.seats s ON s.id = t.seat_id"
+        " JOIN agents_debate.debates d ON d.id = t.debate_id"
+        f" WHERE {' AND '.join(where)} AND t.error_code IS NULL AND t.deadline_at > now()"
+        " AND d.status IN ('running', 'paused')"
+        " AND (t.status = 'offered' OR (t.status = 'claimed' AND t.claimed_by = %(holder)s))"
+        " ORDER BY t.deadline_at LIMIT 1 FOR UPDATE OF t SKIP LOCKED",
+        {**params, "holder": holder},
+    ).fetchone()
+    if row is None:
+        return None
+    token = secrets.token_urlsafe(32)  # a second call rotates it (B17)
+    ctx.conn.execute(
+        "UPDATE agents_debate.turns SET status = 'claimed', claimed_by = %s,"
+        " claimed_at = coalesce(claimed_at, now()), token_sha256 = %s WHERE id = %s",
+        (holder, sha256(token), row[0]),
+    )
+    if row[11] == "offered":
+        _append_event(ctx, row[1], "turn.claimed",
+                      {"turn_id": str(row[0]), "stage": row[6], "attempt": row[12]},
+                      seat=(row[2], row[5]))  # fmt: skip
+    names = ("turn_id", "debate_id", "seat_id", "seat", "kind", "round", "stage", "instruction",
+             "system_prompt", "policy", "deadline_at")  # fmt: skip
+    return Offered(turn_token=token, **dict(zip(names, row)))
+
+
+def next_turn(ctx: Ctx, req: NextRequest) -> Offered | None:
+    """The holder's next turn, or None (HTTP 204) when none came within ``wait_s``."""
+    from .. import db
+
+    until = time.monotonic() + req.wait_s
+    assert ctx.workspace is not None
+    while True:
+        with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+            found = _take(ctx, req)
+        ctx.conn = None
+        if found is not None or time.monotonic() >= until:
+            return found
+        time.sleep(min(POLL_S, max(0.0, until - time.monotonic())))
+
+
+def _claimed(ctx: Ctx, turn_id: UUID, token: str) -> str:
+    """Lock a turn this caller holds with this token; returns the seat's kind."""
+    row = ctx.conn.execute(
+        "SELECT t.status, t.claimed_by, t.token_sha256, t.deadline_at > now(), t.error_code,"
+        " s.kind, a.owner_user_id FROM agents_debate.turns t JOIN agents_debate.seats s"
+        " ON s.id = t.seat_id LEFT JOIN agents_debate.agents a ON a.id = s.agent_id"
+        " WHERE t.id = %s FOR UPDATE OF t",
+        (turn_id,),
+    ).fetchone()
+    if row is None:
+        raise ApiError("NOT_FOUND", {"object": "turn"})
+    status, claimed_by, digest, open_, code, kind, owner = row
+    agent = getattr(ctx, "agent_id", None)
+    mine = (
+        claimed_by == f"agent:{agent}"
+        if agent
+        else claimed_by == f"user:{ctx.user_id}"
+        or (bool(claimed_by) and claimed_by.startswith("agent:") and owner == ctx.user_id)
+    )
+    if not mine:
+        raise ApiError("SEAT_NOT_YOURS")
+    if status != "claimed" or code or not open_:  # answered, timed out or taken back
+        raise ApiError("TURN_ALREADY_CLOSED")
+    if not digest or not hmac.compare_digest(digest, sha256(token)):
+        raise ApiError("SEAT_NOT_YOURS")  # a token a second turns.next replaced
+    return str(kind)
+
+
+def submit(ctx: Ctx, req: SubmitRequest) -> Answered:
+    if _claimed(ctx, req.turn_id, req.turn_token) == "human" and len(req.text) > HUMAN_MAX:
+        raise ApiError("VALIDATION_ERROR", {"fields": [{"field": "text", "reason": "too_long"}]})
+    ctx.conn.execute(
+        "UPDATE agents_debate.turns SET status = 'submitted', text = %s, sources = %s::jsonb"
+        " WHERE id = %s",
+        (req.text, _json(req.sources), req.turn_id),
+    )
+    return Answered(turn_id=req.turn_id, status="submitted")
+
+
+def decline(ctx: Ctx, req: DeclineRequest) -> Answered:
+    """``AGENT_DECLINED``: the runner records ``speech.failed`` and the breaker counts it."""
+    _claimed(ctx, req.turn_id, req.turn_token)
+    ctx.conn.execute(
+        "UPDATE agents_debate.turns SET status = 'submitted', error_code = 'AGENT_DECLINED',"
+        " meta = meta || %s::jsonb WHERE id = %s",
+        (_json({"decline_reason": req.reason}), req.turn_id),
+    )
+    return Answered(turn_id=req.turn_id, status="submitted")
+
+
+def _json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def assign(ctx: Ctx, req: AssignRequest) -> Debate:
+    """A member takes a free human seat; a host gives one to anyone or frees it."""
+    row = ctx.conn.execute(
+        "SELECT d.created_by, d.status, s.kind, s.user_id, s.position FROM agents_debate.debates d"
+        " JOIN agents_debate.seats s ON s.debate_id = d.id WHERE d.id = %s AND s.id = %s"
+        " FOR UPDATE OF d",
+        (req.debate_id, req.seat_id),
+    ).fetchone()
+    if row is None:
+        raise ApiError("NOT_FOUND", {"object": "seat"})
+    created_by, status, kind, held_by, position = row
+    if kind != "human":
+        raise ApiError("VALIDATION_ERROR", {"fields": [{"field": "seat_id", "reason": "invalid"}]})
+    if status in ("completed", "stopped", "failed"):
+        raise ApiError("DEBATE_STATE_CONFLICT", {"status": status})
+    target = None if req.release else (req.user_id or ctx.user_id)
+    host = created_by == ctx.user_id or ctx.role == "owner"
+    if not host and not (held_by in (None, ctx.user_id) and target in (None, ctx.user_id)):
+        raise ApiError("SEAT_TAKEN" if held_by not in (None, ctx.user_id) else "HOST_REQUIRED")
+    ctx.conn.execute(
+        "UPDATE agents_debate.seats SET user_id = %s WHERE id = %s", (target, req.seat_id)
+    )
+    ctx.conn.execute(  # a turn the old holder took goes back on offer for the new one
+        "UPDATE agents_debate.turns SET status = 'offered', claimed_by = NULL, token_sha256 = NULL"
+        " WHERE seat_id = %s AND status = 'claimed'",
+        (req.seat_id,),
+    )
+    _append_event(ctx, req.debate_id, "seat.assigned",
+                  {"seat_id": str(req.seat_id), "position": position, "user_id": target})  # fmt: skip
+    ctx.conn.execute(
+        "INSERT INTO agents_debate.audit_log (tenant, actor_user_id, action, target, detail,"
+        " request_id) VALUES (%s, %s, 'seat.assigned', %s, %s::jsonb, %s)",
+        (ctx.workspace, ctx.user_id, str(req.seat_id),
+         _json({"actor_kind": "user", "user_id": target}), ctx.request_id),
+    )  # fmt: skip
+    return read(ctx, req.debate_id)

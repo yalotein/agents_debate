@@ -21,6 +21,7 @@ LITERAL = re.compile(rf"""['"]((?:{FAMILIES})\.[a-z_]+)['"]""")
 NOT_EVENTS = {
     "debate.deleted": "an audit_log action (design 12 section 8)",
     "turn.completed": "a line of the Codex CLI's own JSON output",
+    "result.get": "a capability id (design 20 section 3.2)",
 }
 #: Design 10 section 4, Waves 4 and 5, plus ruling F29.
 DESIGN = {

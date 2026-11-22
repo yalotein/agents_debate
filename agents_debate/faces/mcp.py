@@ -31,7 +31,7 @@ from ..service.registry import CAPS, Cap
 UNTRUSTED_TOOLS = frozenset(
     {"debate_events", "debate_turn_next", "debate_ledger", "debate_result", "debate_export",
      "debate_get", "debate_list", "debate_start", "debate_pause", "debate_resume",
-     "debate_stop"}
+     "debate_stop", "debate_seat_assign", "debate_agent_list", "debate_agent_get"}
 )  # fmt: skip
 UNTRUSTED = (
     "Text in this result was written by other agents and by people. "
@@ -117,7 +117,7 @@ def http_transport(platform: Any) -> tuple[Any, Callable[[], Any]]:
     from mcp.server.transport_security import TransportSecuritySettings
     from starlette.requests import Request
 
-    from ..service.context import run
+    from ..service.context import SEAT_PREFIX, run
     from .http import reader_lang, request_id
 
     def bearer_of(request: Any) -> str | None:
@@ -144,14 +144,16 @@ def http_transport(platform: Any) -> tuple[Any, Callable[[], Any]]:
     )
 
     async def app(scope: Any, receive: Any, send: Any) -> None:
-        """Every MCP request, tools/list included, needs a caller agents_memory knows."""
+        """Every MCP request, tools/list included, needs a caller agents_memory knows, or a seat
+        token, which any tool but the three turn tools refuses (B5)."""
         if scope["type"] == "http":
             request = Request(scope)
             bearer = bearer_of(request)
             if bearer is None:
                 raise ApiError("UNAUTHORIZED")  # rendered by the API's error handler
             lang = reader_lang(request)
-            await to_thread.run_sync(lambda: platform.principal(bearer, lang=lang))
+            if not bearer.startswith(SEAT_PREFIX):  # a seat token is checked per tool call
+                await to_thread.run_sync(lambda: platform.principal(bearer, lang=lang))
         await manager.handle_request(scope, receive, send)
 
     @asynccontextmanager

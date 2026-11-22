@@ -1,0 +1,111 @@
+"""Pull seats without services (rescue row 5.5; design 11 sections 2 and 9.3, ruling B5).
+
+``agents-debate seat`` takes a seat token only, from stdin, a file nobody else may read, or
+``AGENTS_DEBATE_SEAT_TOKEN``, and refuses a member's key and Codex before it calls anything. A
+``connected`` seat names its agent in the fourth ``--seat`` part. The engine seats connected and
+human seats on ``OfferedProvider``, which fails when no runner bound it, and builds no judge
+when nothing runs a CLI (ruling F20). Without a store a seat token opens nothing. The same rules
+with a store and a runner: ``tests/integration/test_connected_seats.py``.
+"""
+
+import os
+import subprocess
+import sys
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig
+from agents_debate.engine.graph import DebateGraph
+from agents_debate.faces.cli import _seat, build_parser
+from agents_debate.faces.http import create_app
+from agents_debate.identity import Platform
+from agents_debate.providers.offered import OfferedProvider
+from agents_debate.service.debates import Seat
+from agents_debate.service.registry import CAPS
+
+
+def seat_cli(*args: str, stdin: str = "", **env: str) -> subprocess.CompletedProcess:
+    clean = {k: v for k, v in os.environ.items() if k != "AGENTS_DEBATE_SEAT_TOKEN"}
+    return subprocess.run(
+        [sys.executable, "-m", "agents_debate", "--lang", "en", "seat", "--agent", "box", *args],
+        input=stdin, capture_output=True, text=True, timeout=60, env={**clean, **env},
+    )  # fmt: skip
+
+
+def test_seat_refuses_a_members_key_a_readable_file_and_codex(tmp_path):
+    key = seat_cli(AGENTS_MEMORY_API_KEY="sk_am_member", AGENTS_DEBATE_SEAT_TOKEN="sk_am_member")
+    assert key.returncode == 2 and "sk_ad_seat_" in key.stderr
+    assert seat_cli("--seat-token-stdin", stdin="ams_session\n").returncode == 2
+    loose = tmp_path / "token"
+    loose.write_text("sk_ad_seat_abc\n")
+    loose.chmod(0o644)
+    done = seat_cli("--seat-token-file", str(loose))
+    assert done.returncode == 2 and "mode 600" in done.stderr
+    codex = seat_cli("--provider", "codex", AGENTS_DEBATE_SEAT_TOKEN="sk_ad_seat_abc")
+    assert codex.returncode == 2 and "Codex" in codex.stderr
+
+
+def test_run_and_seat_are_in_the_tree_and_a_connected_seat_names_its_agent():
+    parser = build_parser()
+    ns = parser.parse_args(["run", "Topic", "--seat", "A:support:claude_code:haiku",
+                            "--seat", "B:oppose:connected:ben-laptop", "--timeout", "5"])  # fmt: skip
+    assert ns.op == "run" and ns.timeout == 5
+    assert [_seat(s, parser) for s in ns.seats] == [
+        {"name": "A", "stance": "support", "kind": "claude_code", "model": "haiku"},
+        {"name": "B", "stance": "oppose", "kind": "connected", "agent": "ben-laptop"},
+    ]
+    assert parser.parse_args(["seat", "--agent", "x", "--once"]).op == "seat"
+
+
+@pytest.mark.parametrize(
+    "seat",
+    [
+        {"name": "B", "stance": "oppose", "kind": "connected"},  # no agent
+        {"name": "B", "stance": "oppose", "kind": "human", "agent": "x"},
+        {"name": "J", "stance": "judge", "kind": "connected", "agent": "x"},
+    ],
+)
+def test_a_seat_names_an_agent_only_when_connected_and_the_judge_runs_a_cli(seat):
+    first = {"name": "A", "stance": "support", "kind": "claude_code"}
+    from agents_debate.service.debates import DebateFields
+
+    with pytest.raises(ValidationError):
+        DebateFields(topic="t", seats=[Seat(**first), Seat(**seat)])
+
+
+def test_offered_seats_run_on_offered_provider_and_no_judge_without_a_cli():
+    config = DebateConfig(
+        topic="t",
+        agents=[AgentConfig(name="A", stance="support", provider="connected"),
+                AgentConfig(name="B", stance="oppose", provider="human")],
+        memory=MemoryConfig(enabled=False),
+    )  # fmt: skip
+    engine = DebateGraph()
+    engine.setup(config)
+    providers = [agent.provider for agent in engine.agents.values()]
+    assert [type(p) for p in providers] == [OfferedProvider, OfferedProvider]
+    assert engine.judge_provider is None  # nothing runs a CLI: JUDGE_ABSENT (ruling F20)
+    unbound = providers[0].call_agent("speak")
+    assert not unbound.success and unbound.error == "AGENT_OFFLINE"
+    assert providers[0].supports_web_research() and not providers[1].supports_web_research()
+
+
+def test_a_seat_token_is_refused_before_parsing_on_every_other_route(monkeypatch):
+    monkeypatch.delenv("AD_DSN", raising=False)
+    api = TestClient(create_app(Platform("http://127.0.0.1:9")))
+    headers = {"Authorization": f"Bearer sk_ad_seat_{uuid.uuid4().hex}"}
+    stream = api.get(f"/ad/v1/w/me/debates/{uuid.uuid4()}/events/stream", headers=headers)
+    assert stream.status_code == 401
+    for cap in CAPS:
+        if cap.http is None or cap.id.startswith("turns."):
+            continue
+        method, path = cap.http
+        for name in ("ws", "debate_id", "seat_id", "turn_id", "token_id"):
+            path = path.replace(f"{{{name}}}", str(uuid.uuid4()))
+        path = path.replace("{agent_id}", "a").replace("{user_id}", "u")
+        path = path.replace("{invite_id}", "i").replace("{key_id}", "k")
+        answer = api.request(method, path, json={} if method != "GET" else None, headers=headers)
+        assert (answer.status_code, answer.json()["error"]["code"]) == (401, "UNAUTHORIZED"), cap.id

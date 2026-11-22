@@ -38,7 +38,7 @@ OPERATOR = {
     ("serve",), ("runner",), ("provision",), ("migrate",), ("legacy",), ("mcp", "serve"),
     ("import-archive",),
 }  # fmt: skip
-COMPOSITIONS: set[tuple[str, ...]] = set()  # `run` and `seat` arrive with Wave 5
+COMPOSITIONS = {("run",), ("seat",)}  # client-side chains of capabilities (section 5.1)
 NOT_A_FLAG = {"password"}  # read from the terminal or stdin, never a flag (ruling F1)
 SHORTHANDS = {"judge", "rounds", "no_web_search"}  # fold into seats and config (section 5.1)
 #: Codes agents_memory also has; each keeps AM's status and exit code (ruling B25).

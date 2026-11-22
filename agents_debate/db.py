@@ -61,3 +61,17 @@ def _audit_denied(conn: psycopg.Connection, workspace: str, user_id: str) -> Non
         conn.commit()
     except psycopg.Error as exc:
         logger.warning("tenant.denied not recorded: %s", type(exc).__name__)
+
+
+def seat_token(digest: str, turn_call: bool) -> tuple | None:
+    """``(agent_id, workspace, owner)`` of a live seat token, through the definer lookup; a
+    refused use is audited there, in this short transaction of its own (B5)."""
+    try:
+        with connect() as conn:
+            return conn.execute(
+                "SELECT agent_id, tenant, owner_user_id"
+                " FROM agents_debate.ad_seat_token_lookup(%s, %s)",
+                (digest, turn_call),
+            ).fetchone()
+    except psycopg.OperationalError:
+        raise ApiError("STORE_UNAVAILABLE") from None

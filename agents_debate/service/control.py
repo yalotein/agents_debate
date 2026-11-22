@@ -16,7 +16,7 @@ from pydantic import Field
 
 from ..errors import ApiError
 from .context import Ctx
-from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unrun, read
+from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unheld, read
 
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
 
@@ -51,7 +51,7 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
     """A draft joins the queue; a runner that offers every local kind of its seats claims it."""
     _lock(ctx, req.debate_id, ("draft",))
     seats = read(ctx, req.debate_id).seats
-    _refuse_unrun(seats)
+    _refuse_unheld(seats)
     kinds = sorted({s.kind for s in seats if s.kind in LOCAL_KINDS})
     ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'queued', queued_at = now(), local_kinds = %s"

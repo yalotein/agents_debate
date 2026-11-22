@@ -11,6 +11,9 @@ boundary the seat gets every intervention waiting for it, in order; they are mar
 in the transaction that stores the speech carrying them, and the ones still waiting when the
 debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses not counted) and
 a pause that went on too long (``pause_limit``) end the rounds at the judge with that reason.
+A ``connected`` or ``human`` seat's turn opens ``pending`` and is offered to its holder; the
+runner waits on its row (``seats.offer``) and accepts the submitted text in the same
+transaction as any other speech.
 """
 
 from __future__ import annotations
@@ -25,13 +28,7 @@ from typing import Any, Callable, Optional
 
 import psycopg
 
-from agents_debate.core.config import (
-    SECRET_FIELDS,
-    AgentConfig,
-    DebateConfig,
-    MemoryConfig,
-    TerminationConfig,
-)
+from agents_debate.core.config import SECRET_FIELDS
 from agents_debate.core.state import (
     AgentStance,
     DebateStage,
@@ -40,7 +37,9 @@ from agents_debate.core.state import (
 )
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import synthesis_of
+from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 
+from . import seats as seating
 from . import store
 from .store import Claim, LeaseLost
 
@@ -52,8 +51,8 @@ STORE_TRIES, STORE_GAP, PAUSE_GAP = 6, 10.0, 30.0  # B17: 6 tries over about 60 
 #: Engine stage -> turn stage (the turns table knows the five protocol stages only).
 TURN_STAGE = {"counter": "rebuttal", "additional": "rebuttal"}
 END_REASON = {"stopped": "stopped_by_host", "all_muted": "all_seats_muted"}
-SPEECH_SECONDS = 180  # a local CLI seat's speech deadline (design 10 section 6)
 MAX_DURATION_MINUTES = 120
+OPEN = "('pending', 'offered', 'claimed', 'submitted')"  # the open states of a turn
 
 
 class Abandoned(Exception):
@@ -78,30 +77,6 @@ def restore(stored: dict) -> dict:
     return state
 
 
-def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
-    """The engine's config from the stored debate; memory stays off in the runner (E5)."""
-    unsupported = {s["kind"] for s in seats} - set(store.LOCAL_KINDS)
-    if unsupported:  # connected and human seats arrive with row 5.5
-        raise ValueError(f"seat kinds not run here yet: {sorted(unsupported)}")
-    settings = row["config"] or {}
-    return DebateConfig(
-        topic=row["topic"],
-        description=row["brief"] or None,
-        language=row["language"],
-        agents=[
-            AgentConfig(
-                name=s["name"], stance=s["stance"], role=s["role"], provider=s["kind"],
-                model=s["model"], system_rules=s["rules"] or None,
-            )
-            for s in seats
-            if s["stance"] != "judge"
-        ],
-        termination=TerminationConfig(max_rounds=settings.get("rounds", 5)),
-        provider_config={"web_search": settings.get("web_search", True), "timeout": SPEECH_SECONDS},
-        memory=MemoryConfig(enabled=False),
-    )  # fmt: skip
-
-
 class Driver:
     """Runs one claimed debate to its end, a pause, a stop, or the loss of its lease."""
 
@@ -115,6 +90,8 @@ class Driver:
         self.engine: Optional[DebateGraph] = None
         self.notes: dict[str, list] = {}  # seat name -> interventions waiting for its turn
         self.deadline: tuple[datetime, str] = (datetime.max.replace(tzinfo=timezone.utc), "")
+        self.turn: Optional[dict] = None  # the open turn, for an offered seat's wait
+        self.web_search = True
 
     # -- store -------------------------------------------------------------------------------
 
@@ -224,17 +201,22 @@ class Driver:
         watcher = threading.Thread(target=self.watch, daemon=True)
         try:
             row, seats, stored = self.load()
-            engine = DebateGraph(provider_type=_judge_kind(seats))
-            engine.setup(debate_config(row, seats))
+            kind, judge_seat = seating.judge_kind(seats)
+            engine = DebateGraph(provider_type=kind)
+            engine.judge_seat = judge_seat
+            engine.setup(seating.debate_config(row, seats))
+            self.web_search = bool((row["config"] or {}).get("web_search", True))
             providers = [getattr(a, "provider", None) for a in engine.agents.values()]
             for provider in [*providers, engine.judge_provider]:
                 process = getattr(provider, "_process", None)
                 if process is not None:
                     process.cancel = self.cancel
+                if isinstance(provider, OfferedProvider):  # its turn waits on its row
+                    provider.offer = lambda k, i, p: seating.offer(self, k, i, p)
             self.engine = engine
             engine.room = lambda seat: self.notes.pop(seat, [])
             watcher.start()  # from here a stop, a lost lease or SIGTERM reaches the turn
-            self._steps(engine, row["round"], {s["name"]: s["id"] for s in seats}, stored)
+            self._steps(engine, row["round"], {s["name"]: s for s in seats}, stored)
         except (Abandoned, LeaseLost):
             pass
         except Exception:  # dropped as is: its lease runs out, and three reclaims end it (B11)
@@ -257,7 +239,7 @@ class Driver:
         except (LeaseLost, psycopg.OperationalError):
             pass  # the lease runs out and another runner reclaims it
 
-    def _steps(self, engine: DebateGraph, round_: int, seat_ids: dict, stored: Any) -> None:
+    def _steps(self, engine: DebateGraph, round_: int, seats: dict, stored: Any) -> None:
         state: Any
         if stored:
             state = restore(stored)
@@ -296,7 +278,8 @@ class Driver:
             ended = state["termination_status"].get("should_terminate")
             if node == "moderator" and not ended:
                 turn = {"seat": state["current_speaker"], "round": state["current_round"]}
-                turn["seat_id"] = seat_ids[turn["seat"]]
+                turn["seat_id"] = seats[turn["seat"]]["id"]
+                turn["offered"] = seats[turn["seat"]]["kind"] in OFFERED_KINDS
                 turn["stage"] = _stage(state)
                 opened: dict = {}
                 if not self.persist(
@@ -307,6 +290,7 @@ class Driver:
                     return
                 round_ = turn["round"]
                 turn["id"] = opened["id"]
+                self.turn = turn
         self.persist(lambda conn, _r: self._finish(conn, state))
 
     def _open(
@@ -325,30 +309,40 @@ class Driver:
         c = self.claim
         if turn["round"] > last_round:
             store.append(conn, c, "round.started", {"stage": turn["stage"]}, round_=turn["round"])
-        conn.execute(
-            "UPDATE agents_debate.turns SET status = 'expired', error_code = 'RUNNER_LOST'"
-            " WHERE debate_id = %s AND seat_id = %s AND status IN ('pending', 'claimed')",
-            (c.debate_id, turn["seat_id"]),
-        )
-        row = conn.execute(
-            "INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage, attempt,"
-            " status, claimed_by, claimed_at) SELECT agents_debate.ad_tenant(), %s, %s, %s, %s,"
-            " coalesce(max(attempt), 0) + 1, 'claimed', %s, now() FROM agents_debate.turns"
-            " WHERE debate_id = %s AND seat_id = %s AND round = %s AND stage = %s"
-            " RETURNING id::text, attempt",
-            (c.debate_id, turn["seat_id"], turn["round"], turn["stage"], c.runner_id,
-             c.debate_id, turn["seat_id"], turn["round"], turn["stage"]),
-        ).fetchone()  # fmt: skip
-        assert row is not None
+        where = "debate_id = %s AND seat_id = %s AND round = %s AND stage = %s"
+        key = (c.debate_id, turn["seat_id"], turn["round"], turn["stage"])
+        row = None
+        if turn["offered"]:  # a turn offered before a resume keeps its row and deadline
+            row = conn.execute(
+                f"SELECT id::text, attempt FROM agents_debate.turns WHERE {where}"
+                f" AND status IN {OPEN} AND error_code IS NULL",
+                key,
+            ).fetchone()
+        if row is None:
+            conn.execute(
+                "UPDATE agents_debate.turns SET status = 'expired', error_code = 'RUNNER_LOST'"
+                f" WHERE debate_id = %s AND seat_id = %s AND status IN {OPEN}",
+                key[:2],
+            )
+            row = conn.execute(  # an offered seat's turn waits as pending until it is offered
+                "INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage,"
+                " attempt, status, claimed_by, claimed_at) SELECT agents_debate.ad_tenant(), %s,"
+                " %s, %s, %s, coalesce(max(attempt), 0) + 1, %s, %s, %s FROM agents_debate.turns"
+                f" WHERE {where} RETURNING id::text, attempt",
+                (*key, *(("pending", None, None) if turn["offered"]
+                         else ("claimed", c.runner_id, datetime.now(timezone.utc))), *key),
+            ).fetchone()  # fmt: skip
+            assert row is not None
+            if not turn["offered"]:  # an offered turn is claimed by its holder (turns.next)
+                store.append(
+                    conn, c, "turn.claimed", {"turn_id": row[0], "stage": turn["stage"],
+                                              "attempt": row[1]},
+                    round_=turn["round"], seat_id=turn["seat_id"],
+                )  # fmt: skip
         conn.execute(
             "UPDATE agents_debate.debates SET current_turn_id = %s, round = %s WHERE id = %s",
             (row[0], turn["round"], c.debate_id),
         )
-        store.append(
-            conn, c, "turn.claimed", {"turn_id": row[0], "stage": turn["stage"],
-                                      "attempt": row[1]},
-            round_=turn["round"], seat_id=turn["seat_id"],
-        )  # fmt: skip
         waiting = conn.execute(  # posted before this boundary; a question waits for its seat
             "SELECT id::text, display_name, kind, text FROM agents_debate.interventions"
             " WHERE debate_id = %s AND status = 'queued'"
@@ -368,7 +362,7 @@ class Driver:
         if not mine:  # a stop killed the speech: nothing was said
             conn.execute(
                 "UPDATE agents_debate.turns SET status = 'canceled'"
-                " WHERE id = %s AND status IN ('pending', 'claimed')",
+                f" WHERE id = %s AND status IN {OPEN}",  # an offered one too: no answer counts
                 (turn["id"],),
             )
         else:
@@ -398,8 +392,12 @@ class Driver:
         failed = bool(speech["metadata"].get("speech_failed"))
         kind = "speech.failed" if failed else "speech.accepted"
         payload: dict[str, Any] = {"turn_id": turn["id"], "stage": turn["stage"]}
-        if failed:
-            payload["code"] = "AGENT_FAILED"
+        code = None
+        if failed:  # an offered seat's decline or deadline left its code on the row
+            found = conn.execute(
+                "SELECT error_code FROM agents_debate.turns WHERE id = %s", (turn["id"],)
+            ).fetchone()
+            code = payload["code"] = (found and found[0]) or "AGENT_FAILED"
         else:
             text = speech["content"]
             payload |= {"text": text, "content_sha256": hashlib.sha256(text.encode()).hexdigest()}
@@ -407,10 +405,10 @@ class Driver:
         seq = store.append(conn, c, kind, payload, round_=turn["round"], seat_id=turn["seat_id"])
         updated = conn.execute(
             "UPDATE agents_debate.turns SET status = %s, text = %s, sources = %s::jsonb,"
-            " speech_seq = %s, error_code = %s WHERE id = %s AND status IN ('claimed', 'submitted')",
+            " speech_seq = %s, error_code = %s WHERE id = %s"
+            " AND status IN ('offered', 'claimed', 'submitted')",
             ("failed" if failed else "accepted", None if failed else speech["content"],
-             json.dumps(speech.get("resources") or [], default=str), seq,
-             "AGENT_FAILED" if failed else None, turn["id"]),
+             json.dumps(speech.get("resources") or [], default=str), seq, code, turn["id"]),
         ).rowcount  # fmt: skip
         if updated != 1:  # someone else accepted or expired this turn: we no longer hold it
             raise LeaseLost
@@ -464,9 +462,3 @@ class Driver:
 def _stage(state: dict) -> str:
     stage = str(DebateStage(state["current_stage"]).value)
     return TURN_STAGE.get(stage, stage)
-
-
-def _judge_kind(seats: list[dict]) -> str:
-    """The judge runs on the judge seat's CLI, else on the first debater's (B19)."""
-    judge = [s["kind"] for s in seats if s["stance"] == "judge"]
-    return str((judge or [s["kind"] for s in seats] or ["claude_code"])[0])

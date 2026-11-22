@@ -14,9 +14,15 @@ positional arguments:
     invites         团队空间的邀请
     keys            你的访问密钥
     debates         创建、运行、控制、发言和删除辩论
+    seats           人类席位由谁持有
+    turns           你所持席位的轮次
+    agents          从自己机器入座的代理及其席位令牌
+    result          辩论结果
     doctor          检查登录服务、辩论存储及其行级安全。
     serve           运行 API 和 MCP 端点；不会启动任何辩手
     import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）
+    run             创建并开始辩论，跟随进程，在此为你自己的人类席位发言，最后输出结果
+    seat            用席位令牌把本机已登录的代理 CLI 安排进 connected 席位
     runner          认领排队中的辩论并运行其辩手 CLI；不开放任何端口（运维人员）
     provision       创建数据库角色和 schema（运维人员执行一次）
     migrate         应用数据库迁移（运维人员）

@@ -139,6 +139,17 @@ agents-debate debates show ID | debates update ID --title T | debates delete ID 
 agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
 agents-debate debates start ID | debates pause ID [--note N] | debates resume ID | debates stop ID --yes
 agents-debate debates say ID "Who pays for this?" [--kind comment|question|flag] [--target-seat SEAT_ID]
+agents-debate result show ID
+agents-debate agents register ben-laptop --kind connected | agents list | agents show NAME | agents remove NAME --yes
+agents-debate agents token create ben-laptop        # prints sk_ad_seat_... once
+agents-debate agents token list NAME | agents token revoke NAME TOKEN --yes
+agents-debate seats assign DEBATE SEAT [--user-id USER | --release]
+agents-debate turns next [--agent-id NAME | --debate-id ID --seat-id SEAT] [--wait-s S]
+agents-debate turns submit TURN "my speech" --turn-token T    # or @FILE, or - for stdin
+agents-debate turns decline TURN --turn-token T [--reason R]
+agents-debate seat --agent ben-laptop --provider claude_code [--once] [--seat-token-stdin | --seat-token-file PATH]
+agents-debate run "Should we adopt X?" --seat Ana:support:claude_code --seat Ben:oppose:connected:ben-laptop \
+    --seat Me:neutral:human [--timeout S]           # create, start, follow; exit 0, 10 stopped, 11 failed, 12 timeout
 agents-debate doctor
 agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint; never starts a debater
 agents-debate runner --kinds claude_code            # runs queued debates; opens no port (AD_RUNNER_DSN)
@@ -146,7 +157,7 @@ agents-debate serve --with-runner                   # development only: both, on
 agents-debate mcp serve                             # the MCP tools over stdio
 ```
 
-The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. `debates start` (or `debates create --start`) queues a debate whose seats are all local CLI seats; seats of kind `connected` and `human` arrive with the next release. The old modes stay under `legacy` until then:
+The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. `debates start` (or `debates create --start`) queues a debate. A seat is `claude_code` (run by the runner), `connected` (`--seat NAME:STANCE:connected:AGENT`: an agent CLI on its holder's own machine, seated by `agents-debate seat`) or `human` (held by the debate's creator until `seats assign` gives it to another member; the holder answers with `turns next` and `turns submit` from any face, and `run` asks the creator for the speech in the terminal). `agents-debate seat` holds a seat token only, read from `--seat-token-stdin`, a `--seat-token-file` that only its owner may read (mode 600) or `AGENTS_DEBATE_SEAT_TOKEN`, and never a member's key; it runs the read canary, then loops: next turn (a 25 s long poll), the local CLI with the product's sandbox flags, submit (retried until the turn's deadline) or decline. The `turns` commands also use `AGENTS_DEBATE_SEAT_TOKEN` when it is set. A connected turn nobody takes within 60 s fails `AGENT_OFFLINE`; a turn past its deadline (connected 300 s, human 900 s) fails `AGENT_TIMEOUT`. With no `claude_code` debater and no judge seat a debate ends with no synthesis (`JUDGE_ABSENT`). The old modes stay under `legacy` until row 5.6:
 
 ```bash
 agents-debate legacy                                # interactive mode
@@ -183,7 +194,15 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | `POST /ad/v1/w/{ws}/debates/{debate_id}/start` | `debates.start` (a draft joins the queue; the host only) | 200 |
 | `POST /ad/v1/w/{ws}/debates/{debate_id}/pause`, `/resume`, `/stop` | `debates.pause`, `debates.resume`, `debates.stop` (`note`; the host only). Each is a compare-and-set: the loser of a race, or a debate in another state, gets 409 `DEBATE_STATE_CONFLICT` with `details.status`. A pause lands at the next turn boundary; a resume hands the debate back to the queue. A stop is destructive (the CLI needs `--yes`, the OpenAPI operation carries `x-destructive: true` so the web app asks first): a running debate ends `stopped` within seconds and its speech in progress is discarded | 200 |
 | `POST /ad/v1/w/{ws}/debates/{debate_id}/interventions` | `interventions.post` (`text` up to 2,000 characters, `kind`, `target_seat`; header `Idempotency-Key`). Queued in one order for everyone and handed to the next speaker at a turn boundary with the sender's name; a question to a seat waits for that seat. 50 waiting and 200 in all per debate (`INTERVENTION_QUEUE_FULL`), 10 a minute per credential | 202 |
+| `PUT /ad/v1/w/{ws}/debates/{debate_id}/seats/{seat_id}/assignee` | `seats.assign` (`user_id`, or `release`): a member takes a free human seat for herself; the host gives one to anyone or frees it (`SEAT_TAKEN` otherwise) | 200 |
+| `GET /ad/v1/w/{ws}/debates/{debate_id}/result` | `result.get` (`RESULT_NOT_READY` until the runner ends it) | 200 |
+| `POST /ad/v1/w/{ws}/turns/next` | `turns.next` (`agent_id`, or `debate_id` and `seat_id`; `wait_s` up to 25): the holder's next offered turn with its `instruction`, `system_prompt`, `policy`, `deadline_at` and a one-turn `turn_token`. A second call returns the same turn with a new token; the old one answers `SEAT_NOT_YOURS`. 30 a minute per credential | 200, or 204 when no turn came |
+| `POST /ad/v1/w/{ws}/turns/{turn_id}/speech`, `/decline` | `turns.submit` (`turn_token`, `text` up to 64 KiB, 8,000 characters for a person, `sources`), `turns.decline` (`turn_token`, `reason`). Answered once: the next answer gets 409 `TURN_ALREADY_CLOSED`. The runner accepts the text in the transaction that stores the speech. 20 a minute per credential | 200 |
+| `POST /ad/v1/w/{ws}/agents`, `GET /ad/v1/w/{ws}/agents`, `GET`, `DELETE /ad/v1/w/{ws}/agents/{agent_id}` | `agents.register` (`name`, `kind` `connected`), `agents.list`, `agents.get`, `agents.remove` (its owner or a workspace owner; not an MCP tool). `agent_id` is the id or the name | 201, 200, 200, 204 |
+| `POST`, `GET /ad/v1/w/{ws}/agents/{agent_id}/tokens`, `DELETE /ad/v1/w/{ws}/agents/{agent_id}/tokens/{token_id}` | `seat_tokens.create`, `seat_tokens.list`, `seat_tokens.revoke` (the agent's owner or a workspace owner; not MCP tools). A seat token starts with `sk_ad_seat_`, is shown once and stored as its SHA-256 | 201 (the token is shown once), 200, 204 |
 | `GET /ad/v1/doctor` | `system.doctor` | 200 |
+
+A seat token (`Authorization: Bearer sk_ad_seat_...`) opens `turns.next`, `turns.submit` and `turns.decline` for its agent, over HTTP and MCP, and nothing else: on any other route it is refused with 401 `UNAUTHORIZED` before the request is parsed, and the refusal is written to the audit log (`seat_token.refused`, one row per token a minute). It never reaches agents_memory. Every use checks that the agent's owner is still a member of the workspace. Registering, removing, issuing, revoking and assigning a seat each write one audit row.
 
 Identity belongs to agents_memory: the routes below pass the call on to one allowed agents_memory route with your own credential and return its answer and its errors unchanged. `USER` is an email or an account id. None of them is an MCP tool: a model's tool call must not carry a password, mint a key or change who has access.
 

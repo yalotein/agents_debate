@@ -111,7 +111,9 @@ def test_create_is_idempotent_and_refuses_what_cannot_run(api):
     stop = api.post(f"/ad/v1/w/me/debates/{started.json()['id']}/stop", headers=auth(a))
     assert stop.json()["status"] == "stopped"  # nothing is left queued for a later runner test
     human = [*SEATS[:1], {**SEATS[1], "kind": "human", "model": None}]
-    assert code_of(create(api, a, seats=human, start=True)) == "NO_RUNNER_FOR_KIND"
+    held = create(api, a, seats=human, start=True).json()  # its creator holds a human seat
+    assert held["status"] == "queued" and held["seats"][1]["user_id"] == a.user_id
+    api.post(f"/ad/v1/w/me/debates/{held['id']}/stop", headers=auth(a))
     lonely = create(api, a, seats=SEATS[:1])
     assert code_of(lonely) == "VALIDATION_ERROR"
     assert lonely.json()["error"]["details"]["fields"][0]["field"] == "seats"
@@ -247,6 +249,14 @@ def test_cli_http_and_mcp_return_the_same_rows(api):
         "debate_resume",
         "debate_stop",
         "debate_intervene",
+        "debate_seat_assign",
+        "debate_turn_next",
+        "debate_turn_submit",
+        "debate_turn_decline",
+        "debate_agent_register",
+        "debate_agent_list",
+        "debate_agent_get",
+        "debate_result",
     }
     assert names["debate_list"].description.endswith(UNTRUSTED)
     assert "workspace_id" in names["debate_get"].inputSchema["properties"]

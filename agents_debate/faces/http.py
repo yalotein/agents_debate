@@ -6,7 +6,8 @@ is then checked by the capability's own model, so every face refuses the same in
 routes, which are not capabilities: ``/health``, ``/ready``, ``/ad/v1/meta``, ``/openapi.json``,
 ``/ad/v1/mcp``. ``events.list`` also has a stream form, ``.../events/stream`` (``faces/stream.py``).
 
-Every route: a 1 MiB body cap before parsing, the reader language (``X-AD-Lang``, then
+Every route: a 1 MiB body cap before parsing, a seat token refused before parsing anywhere but
+the three turn routes and MCP (``SeatGate``, B5), the reader language (``X-AD-Lang``, then
 ``Accept-Language``, then ``en``), and AM's error envelope with ``message_zh`` always set.
 A public capability (sign-in, the mailed-link steps) takes no credential. A sign-in sent with
 ``X-AD-Client: web`` becomes the ``ad_session`` cookie and its body holds no token; signing out
@@ -37,7 +38,7 @@ from .. import __version__
 from ..errors import ApiError
 from ..i18n import accept_language, pick_lang, tr
 from ..identity import Platform
-from ..service.context import run
+from ..service.context import SEAT_PREFIX, refuse_seat, run
 from ..service.doctor import store_checks
 from ..service.events import EVENT_TYPES
 from ..service.registry import CAPS, Cap
@@ -47,6 +48,8 @@ from . import stream
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 1_048_576  # ruling B14
+#: Where a seat token may go: turns.next, turns.submit, turns.decline, and MCP (B5).
+SEAT_PATHS = re.compile(r"^/ad/v1/(w/[^/]+/turns/(next|[^/]+/(speech|decline))|mcp/?)$")
 MIN_CLI = __version__
 #: Paths under /ad/v1 that are transport, not capabilities (design 20 section 4.1).
 TRANSPORT = ("/ad/v1/meta", "/ad/v1/mcp")
@@ -101,6 +104,26 @@ class BodyLimit:
             return message
 
         await self.app(scope, limited, send)
+
+
+class SeatGate:
+    """A seat token opens the three turn routes and the MCP endpoint (whose tools check it per
+    call) and nothing else: anywhere else it is refused before a route parses anything (B5)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            header = dict(scope.get("headers", [])).get(b"authorization", b"")
+            token = header.decode("latin-1").partition(" ")[2].strip()
+            if token.startswith(SEAT_PREFIX) and not SEAT_PATHS.match(scope["path"]):
+                try:
+                    await run_in_threadpool(refuse_seat, token)
+                except ApiError as exc:
+                    await _error_response(Request(scope, receive), exc)(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
 
 
 async def _too_large(scope: Scope, receive: Receive, send: Send) -> None:
@@ -204,8 +227,8 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
             clear_session_cookie(failed)  # signing out always ends the browser's session
             return failed
         response: Response
-        if result is None:
-            response = Response(status_code=cap.success)
+        if result is None:  # a capability with an answer that has none now: 204 (turns.next)
+            response = Response(status_code=cap.success if cap.res is None else 204)
         else:
             headers = {}
             if cap.success == 201 and hasattr(result, "id"):
@@ -254,6 +277,7 @@ def create_app(platform: Platform | None = None) -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    app.add_middleware(SeatGate)
     app.add_middleware(BodyLimit)
 
     @app.exception_handler(ApiError)

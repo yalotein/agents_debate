@@ -14,9 +14,17 @@ positional arguments:
     invites         Invites to a team workspace
     keys            Your access keys
     debates         Create, run, steer, speak in and delete debates
+    seats           Who holds a human seat
+    turns           Turns of a seat you hold
+    agents          Agents that take seats from their own machine, and their seat tokens
+    result          The result of a debate
     doctor          Check the sign-in service, the debate store and its row security.
     serve           Run the API and the MCP endpoint; it never starts a debater
     import-archive  Load old JSON archives as ended debates in a workspace (operator)
+    run             Create and start a debate, follow it, take your own human seats here, then
+                    print the result
+    seat            Seat the agent CLI logged in on this machine in a connected seat, with a seat
+                    token
     runner          Claim queued debates and run their debater CLIs; opens no port (operator)
     provision       Create the database roles and schema (operator, once)
     migrate         Apply the database migrations (operator)

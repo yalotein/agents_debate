@@ -11,7 +11,9 @@ errors use it; ``--json`` asks the server for English so scripts see stable text
 
 Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
 ``mcp serve``, ``import-archive`` and ``legacy`` (the old wizard, quick and demo modes, until
-Wave 5 deletes them). Nothing here imports a web framework or a database driver at module level.
+Wave 5 deletes them). ``run`` and ``seat`` are compositions (``compose.py``). The ``turns``
+leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a member's key beside it.
+Nothing here imports a web framework or a database driver at module level.
 """
 
 from __future__ import annotations
@@ -40,7 +42,8 @@ from ..service.registry import CAPS, Cap
 DEFAULT_URL = "http://127.0.0.1:8010"
 POSITIONAL = {
     "topic": "TOPIC", "debate_id": "ID", "name": "NAME", "user": "USER", "user_id": "USER",
-    "invite_id": "INVITE", "key_id": "KEY", "text": "TEXT",
+    "invite_id": "INVITE", "key_id": "KEY", "text": "TEXT", "agent_id": "NAME", "turn_id": "TURN",
+    "token_id": "TOKEN", "seat_id": "SEAT",
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
 OPERATOR = ("legacy", "provision", "migrate", "runner")  # parse their own words; main() runs them
@@ -156,6 +159,7 @@ def build_parser(lang: str = "en") -> Parser:
     )
     archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
     archive.set_defaults(op="import_archive")
+    import_module("agents_debate.faces.compose").add(parent(()), t)
     for name in ("runner", "provision", "migrate", "legacy"):  # main() runs these first
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
@@ -172,7 +176,7 @@ def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
             leaf.add_argument(name, metavar=POSITIONAL[name], help=help_)
         elif name == "seats":
             leaf.add_argument("--seat", dest="seats", action="append", help=help_,
-                              metavar="NAME:STANCE:KIND[:MODEL]")  # fmt: skip
+                              metavar="NAME:STANCE:KIND[:AGENT_OR_MODEL]")  # fmt: skip
         elif name == "config":
             leaf.add_argument("--config", metavar="FILE", help=help_)
         elif name == "language":  # auto is sent as null: settled from the topic again
@@ -180,6 +184,8 @@ def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
                               help=t("cli.flag.language_auto"))  # fmt: skip
         elif info.annotation is bool:
             leaf.add_argument(flag, dest=name, action="store_true", help=help_)
+        elif getattr(info.annotation, "__origin__", None) is list:  # repeat the flag
+            leaf.add_argument(flag, dest=name, action="append", help=help_)
         else:
             kind = int if info.annotation is int else str
             leaf.add_argument(flag, dest=name, type=kind, help=help_)
@@ -199,6 +205,10 @@ def request_fields(cap: Cap, ns: argparse.Namespace, parser: Parser) -> dict[str
         data["language"] = None
     if isinstance(data.get("brief"), str) and data["brief"].startswith("@"):
         data["brief"] = _read(data["brief"][1:], parser)
+    if cap.id == "turns.submit" and data["text"].startswith("@"):  # a speech from a file
+        data["text"] = _read(data["text"][1:], parser)
+    elif cap.id == "turns.submit" and data["text"] == "-":
+        data["text"] = sys.stdin.read()
     if "seats" in data:
         data["seats"] = [_seat(spec, parser) for spec in data["seats"]]
     if "config" in data:
@@ -235,11 +245,13 @@ def _read(path: str, parser: Parser) -> str:
 
 
 def _seat(spec: str, parser: Parser) -> dict[str, str]:
-    """``NAME:STANCE:KIND[:MODEL]``, split on the first three colons."""
+    """``NAME:STANCE:KIND[:AGENT_OR_MODEL]``, split on the first three colons: the fourth part
+    names a connected seat's agent, else a CLI seat's model."""
     parts = spec.split(":", 3)
     if len(parts) < 3:
         parser.error(tr("cli.error.bad_seat", parser.lang, value=spec))
-    return dict(zip(("name", "stance", "kind", "model"), parts))
+    last = "agent" if parts[2] == "connected" else "model"
+    return dict(zip(("name", "stance", "kind", last), parts))
 
 
 def _clean(value: Any) -> Any:
@@ -380,16 +392,19 @@ def _url(ns: argparse.Namespace) -> str:
     return (ns.url or os.environ.get("AGENTS_DEBATE_URL") or DEFAULT_URL).rstrip("/")
 
 
-def _token(ns: argparse.Namespace, url: str) -> str | None:
-    """``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY``, then the saved session (design 20 5.2)."""
+def _token(ns: argparse.Namespace, url: str, seat: bool = False) -> str | None:
+    """``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY``, then the saved session (design 20 5.2);
+    for a ``turns`` leaf the seat token comes first."""
+    if seat and os.environ.get("AGENTS_DEBATE_SEAT_TOKEN", "").strip():
+        return os.environ["AGENTS_DEBATE_SEAT_TOKEN"].strip()
     if ns.api_key_stdin:
         return sys.stdin.readline().strip() or None
     return os.environ.get("AGENTS_MEMORY_API_KEY", "").strip() or _saved(url)
 
 
-def client_for(ns: argparse.Namespace, lang: str) -> Client:
+def client_for(ns: argparse.Namespace, lang: str, seat: bool = False) -> Client:
     url = _url(ns)
-    return Client(url, _token(ns, url), "en" if ns.json else lang)
+    return Client(url, _token(ns, url, seat), "en" if ns.json else lang)
 
 
 def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int:
@@ -402,7 +417,7 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
         if input(tr("cli.confirm", lang)).strip().lower() not in ("y", "yes"):
             return _fail(error_body("CONFIRMATION_REQUIRED", lang), 400, ns.json, lang)
     workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None
-    client = client_for(ns, lang)
+    client = client_for(ns, lang, seat=cap.id.startswith("turns."))
     try:
         status, body = client.call(cap, fields, workspace)
     except (URLError, OSError):
@@ -459,6 +474,9 @@ def main(argv: list[str] | None = None) -> NoReturn:
     try:
         if getattr(ns, "op", None) == "serve":
             sys.exit(_serve(ns, lang))
+        if getattr(ns, "op", None) in ("run", "seat"):
+            compose = import_module("agents_debate.faces.compose")
+            sys.exit(compose.run(ns, parser, lang) if ns.op == "run" else compose.seat(ns, lang))
         if getattr(ns, "op", None) == "mcp":
             mcp = import_module("agents_debate.faces.mcp")
             sys.exit(mcp.serve_stdio(client_for(ns, lang), lang))

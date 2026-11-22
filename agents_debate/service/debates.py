@@ -2,7 +2,9 @@
 
 Each function takes a :class:`~agents_debate.service.context.Ctx` whose transaction already
 passed the workspace gate, so row-level security scopes every statement to one workspace.
-Nothing runs in Wave 4: a debate is a draft until the runner of Wave 5 starts it.
+A debate is a draft until ``debates.start`` queues it for a runner. A ``connected`` seat names
+a registered agent of the workspace; a ``human`` seat is held by its creator until
+``seats.assign`` gives it to someone else.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ class Seat(Strict):
     kind: Kind
     role: Text = Field("", max_length=500)
     model: Text | None = Field(None, min_length=1, max_length=100)
+    agent: Text | None = Field(None, min_length=1, max_length=80)  # a connected seat's agent
 
 
 class Limits(Strict):
@@ -71,6 +74,10 @@ def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
         raise ValueError("seat names must be unique")
     if any(seat.model and seat.kind not in LOCAL_KINDS for seat in seats):
         raise ValueError("a model is set only on a claude_code or codex seat")
+    if any(bool(seat.agent) != (seat.kind == "connected") for seat in seats):
+        raise ValueError("a connected seat, and only a connected seat, names its agent")
+    if any(seat.stance == "judge" and seat.kind not in LOCAL_KINDS for seat in seats):
+        raise ValueError("the judge runs on a claude_code or codex seat")
     return seats
 
 
@@ -118,6 +125,8 @@ class SeatOut(Seat):
     id: UUID
     position: int
     status: str
+    agent_id: UUID | None = None
+    user_id: str | None = None  # who holds a human seat
 
 
 class DebateSummary(BaseModel):
@@ -154,43 +163,54 @@ def _refuse_kinds(seats: list[Seat] | None) -> None:
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
 
 
-def _refuse_unrun(seats: Sequence[Seat]) -> None:
-    """Only local CLI seats run until pull seats arrive (plan row 5.5)."""
-    for seat in seats:
-        if seat.kind not in LOCAL_KINDS:
-            raise ApiError("NO_RUNNER_FOR_KIND", {"kind": seat.kind})
+def _refuse_unheld(seats: Sequence[SeatOut]) -> None:
+    """A human seat nobody holds would wait out every deadline: assign it or drop it first."""
+    for i, seat in enumerate(seats):
+        if seat.kind == "human" and not seat.user_id:
+            raise ApiError(
+                "VALIDATION_ERROR", {"fields": [{"field": f"seats.{i}", "reason": "required"}]}
+            )
 
 
 def _not_found() -> ApiError:
     return ApiError("NOT_FOUND", {"object": "debate"})
 
 
-def _append_event(ctx: Ctx, debate_id: UUID, kind: str, payload: dict) -> int:
-    """One stored event with the next ``seq`` of its debate (design 10 section 5, API form)."""
+def _append_event(
+    ctx: Ctx, debate_id: UUID, kind: str, payload: dict, *, seat: tuple | None = None
+) -> int:
+    """One stored event with the next ``seq`` of its debate (design 10 section 5, API form).
+    ``seat`` = ``(seat_id, round)`` when a seat's holder acts."""
     row = ctx.conn.execute(
         "UPDATE agents_debate.debates SET next_seq = next_seq + 1 WHERE id = %s"
         " RETURNING next_seq - 1",
         (debate_id,),
     ).fetchone()
+    seat_id, round_ = seat or (None, None)
     ctx.conn.execute(
         "INSERT INTO agents_debate.events (tenant, debate_id, seq, type, actor_kind, actor_id,"
-        " payload) VALUES (%s, %s, %s, %s, 'user', %s, %s::jsonb)",
-        (ctx.workspace, debate_id, row[0], kind, ctx.user_id, json.dumps(payload)),
-    )
+        " round, seat_id, payload) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)",
+        (ctx.workspace, debate_id, row[0], kind, "seat" if seat else "user",
+         str(seat_id) if seat else ctx.user_id, round_, seat_id, json.dumps(payload)),
+    )  # fmt: skip
     ctx.conn.execute("SELECT pg_notify('ad_events', %s)", (str(debate_id),))  # on commit
     return int(row[0])
 
 
 def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
+    from .agents import find
+
+    rows = [
+        (ctx.workspace, debate_id, i, s.name, s.stance, s.role, s.kind, s.model,
+         find(ctx, s.agent)[0] if s.agent else None, ctx.user_id if s.kind == "human" else None)
+        for i, s in enumerate(seats)
+    ]  # fmt: skip
     ctx.conn.execute("DELETE FROM agents_debate.seats WHERE debate_id = %s", (debate_id,))
     with ctx.conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO agents_debate.seats (tenant, debate_id, position, name, stance, role,"
-            " kind, model) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            [
-                (ctx.workspace, debate_id, i, s.name, s.stance, s.role, s.kind, s.model)
-                for i, s in enumerate(seats)
-            ],
+            " kind, model, agent_id, user_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            rows,
         )
 
 
@@ -212,8 +232,9 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
     if row is None:
         raise _not_found()
     seats = ctx.conn.execute(
-        "SELECT id, position, status, name, stance, kind, role, model FROM agents_debate.seats"
-        " WHERE debate_id = %s ORDER BY position",
+        "SELECT s.id, s.position, s.status, s.name, s.stance, s.kind, s.role, s.model,"
+        " s.agent_id, s.user_id, a.name FROM agents_debate.seats s LEFT JOIN agents_debate.agents"
+        " a ON a.id = s.agent_id WHERE s.debate_id = %s ORDER BY s.position",
         (debate_id,),
     ).fetchall()
     id_, tenant, title, topic, brief, language, config, status, reason, round_ = row[:10]
@@ -235,7 +256,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         last_seq=row[14],
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],
-                    role=s[6], model=s[7])
+                    role=s[6], model=s[7], agent_id=s[8], user_id=s[9],
+                    agent=s[10] if s[5] == "connected" else None)
             for s in seats
         ],
     )  # fmt: skip
@@ -243,8 +265,6 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
 
 def create(ctx: Ctx, req: CreateRequest) -> Debate:
     _refuse_kinds(req.seats)
-    if req.start:
-        _refuse_unrun(req.seats)
     row = ctx.conn.execute(
         "INSERT INTO agents_debate.debates (tenant, title, topic, brief, language, config,"
         " created_by, idempotency_key) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)"

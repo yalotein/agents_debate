@@ -5,8 +5,11 @@ workspace from the path (``me`` = the caller's own), then the database gate in o
 for a capability that touches debate rows. A public capability (sign-in, the mailed links)
 needs no caller; an identity pass-through never opens AD's store, because agents_memory checks
 the caller and the membership itself. A known credential is counted against the capability's
-rate limit (``live.RATES``, B14) on every face. Nothing here imports a web framework or a database
-driver at module level, so the CLI imports the registry without the server extra.
+rate limit (``live.RATES``, B14) on every face. A seat token (``sk_ad_seat_``, B5) is AD's own:
+it is looked up in the store, never sent to agents_memory, opens only the three turn
+capabilities, and runs as its agent's owner, whose live membership the gate checks on every use.
+Nothing here imports a web framework or a database driver at module level, so the CLI imports
+the registry without the server extra.
 """
 
 from __future__ import annotations
@@ -25,7 +28,10 @@ if TYPE_CHECKING:
 #: Permissions that need the workspace gate; the rest only need a signed-in caller.
 SCOPED = frozenset({"member", "participant", "host", "owner", "seat_holder"})
 #: Capabilities that open their own short transactions: a long poll holds none while it waits.
-OWN_TRANSACTIONS = frozenset({"events.list"})
+OWN_TRANSACTIONS = frozenset({"events.list", "turns.next"})
+SEAT_PREFIX = "sk_ad_seat_"
+#: The only capabilities a seat token opens (B5, design 12 section 2).
+TURN_CAPS = frozenset({"turns.next", "turns.submit", "turns.decline"})
 
 
 @dataclass
@@ -41,6 +47,7 @@ class Ctx:
     conn: Any = None  # psycopg.Connection inside db.tenant()
     bearer: str | None = None
     client_ip: str | None = None  # AM counts sign-in failures per client address
+    agent_id: Any = None  # set for a seat token: the one agent it speaks for
 
     @property
     def user_id(self) -> str:
@@ -71,7 +78,10 @@ def run(
     ctx = Ctx(None, lang, request_id, platform, client_ip=client_ip)
     if cap.permission == "public":
         return cap.fn(ctx, req)
-    enter(cap, ctx, bearer, workspace)
+    if bearer and bearer.startswith(SEAT_PREFIX):
+        seat(cap, ctx, bearer, workspace)
+    else:
+        enter(cap, ctx, bearer, workspace)
     if cap.permission not in SCOPED or cap.id in PASS_THROUGH or cap.id in OWN_TRANSACTIONS:
         return cap.fn(ctx, req)
     assert ctx.workspace is not None and ctx.principal is not None
@@ -92,3 +102,42 @@ def enter(cap: Cap, ctx: Ctx, bearer: str | None, workspace: str | None) -> None
     LIMITS.check(cap.id, bearer)  # counted for known credentials only, so the table stays small
     if cap.permission in SCOPED:
         ctx.workspace = workspace_of(principal, workspace or "me")
+
+
+def refuse_seat(bearer: str) -> None:
+    """A seat token sent where it opens nothing: audited (one row a minute), then refused."""
+    from .. import db
+
+    try:
+        db.seat_token(_digest(bearer), False)
+    except ApiError:
+        pass  # no store: refused all the same
+    raise ApiError("UNAUTHORIZED")
+
+
+def _digest(bearer: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(bearer.encode()).hexdigest()
+
+
+def seat(cap: Cap, ctx: Ctx, bearer: str, workspace: str | None) -> None:
+    """A seat token: its agent, workspace and owner, or ``UNAUTHORIZED`` for anything else."""
+    from .. import db
+    from ..identity import Principal
+    from .live import LIMITS
+
+    if cap.id not in TURN_CAPS:
+        refuse_seat(bearer)
+    try:
+        found = db.seat_token(_digest(bearer), True)
+    except ApiError:  # no store: the token opens nothing
+        found = None
+    if found is None:
+        raise ApiError("UNAUTHORIZED")
+    agent_id, tenant, owner = found
+    if workspace not in (None, "me", tenant):
+        raise ApiError("WORKSPACE_NOT_AVAILABLE")
+    LIMITS.check(cap.id, bearer)
+    ctx.principal = Principal(owner, None, "seat_token", None, None, None)
+    ctx.workspace, ctx.bearer, ctx.agent_id = tenant, bearer, agent_id

@@ -10,7 +10,7 @@ from langchain_core.runnables import RunnableLambda
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.agents.human_agent import HumanAgent
-from agents_debate.agents.provider_agent import create_provider_agent
+from agents_debate.agents.provider_agent import ProviderAgent, create_provider_agent
 from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE, DebateConfig
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import DebateState
@@ -24,6 +24,7 @@ from agents_debate.providers import (
     provider_config_for,
     provider_kind,
 )
+from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 from agents_debate.utils import citation_check
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_success, print_warning
@@ -95,6 +96,8 @@ class DebateGraph:
         self._output_dir: Optional[str] = None  # run_debate's archive folder
         # The runner's interventions for a seat at a turn boundary (runner/drive.py).
         self.room: Optional[Callable[[str], list]] = None
+        # The runner seats a judge CLI also when no debater runs one (a judge seat; F20).
+        self.judge_seat = False
         # Weak registry so signal/atexit reapers can find live debates.
         shutdown.register(self)
 
@@ -184,11 +187,13 @@ class DebateGraph:
                 agent.provider or self.provider_type
                 for agent in config.agents
                 if not agent.is_human
-            }
+            } - set(
+                OFFERED_KINDS
+            )  # answered from outside: no CLI here
         else:
             kinds = (provider_kind(getattr(a, "provider", None)) for a in prebuilt_agents.values())
             seat_kinds = {kind for kind in kinds if kind}
-        if seat_kinds:
+        if seat_kinds or self.judge_seat:
             judge_config = {
                 **provider_config_for(self.provider_type, shared_config, self.provider_type),
                 "web_search": False,
@@ -233,7 +238,18 @@ class DebateGraph:
                 is_human = getattr(agent_config, "is_human", False)
 
                 agent: Union[BaseAgent, HumanAgent]
-                if is_human:
+                kind = agent_config.provider or self.provider_type
+                if kind in OFFERED_KINDS:  # the runner binds the offer to its turn rows
+                    web_search = bool(shared_config.get("web_search", True))
+                    agent = ProviderAgent(
+                        name=agent_config.name,
+                        persona=agent_config.role,
+                        provider=OfferedProvider(kind, web_search=web_search),
+                        stance=agent_config.stance,
+                        system_rules=agent_config.system_rules,
+                    )
+                    agent.message_gateway = self.message_gateway
+                elif is_human:
                     # Create human agent (no CLI needed)
                     agent = HumanAgent(
                         name=agent_config.name,
@@ -244,7 +260,6 @@ class DebateGraph:
                     )
                 else:
                     # Create ProviderAgent on this seat's CLI kind and model
-                    kind = agent_config.provider or self.provider_type
                     agent = create_provider_agent(
                         name=agent_config.name,
                         persona=agent_config.role,  # role as persona

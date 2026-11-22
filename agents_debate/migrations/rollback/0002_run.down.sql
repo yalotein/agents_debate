@@ -3,7 +3,8 @@
 -- agents_debate.schema_migrations.
 SET LOCAL lock_timeout = '5s';
 
-DROP FUNCTION IF EXISTS agents_debate.ad_audit_denied(text, text),
+DROP FUNCTION IF EXISTS agents_debate.ad_seat_token_lookup(text, boolean),
+    agents_debate.ad_audit_denied(text, text),
     agents_debate.ad_runner_seen(text, text[], text, text),
     agents_debate.ad_claim_debate(text, text[], int),
     agents_debate.ad_set_runner_context(uuid, text, int);

@@ -75,9 +75,10 @@ class AgentConfig(BaseModel):
         max_length=12_000,
         description="Per-agent fixed system rules; defaults to the shared built-in rule text",
     )
-    provider: Optional[Literal["claude_code", "codex"]] = Field(
+    provider: Optional[Literal["claude_code", "codex", "connected", "human"]] = Field(
         default=None,
-        description="Agent CLI for this seat; None uses the debate's provider",
+        description="Agent CLI for this seat; None uses the debate's provider. connected and"
+        " human seats are answered through turns.submit and run only in the runner",
     )
     model: Optional[str] = Field(
         default=None,

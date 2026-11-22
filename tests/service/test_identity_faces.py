@@ -54,10 +54,12 @@ def test_every_identity_row_is_off_mcp_with_its_reason():
 
 def test_a_key_mint_needs_the_password_and_never_a_seat_token(client):
     seat = {"Authorization": "Bearer sk_ad_seat_x"}
-    missing = client.post("/ad/v1/keys", json={"label": "x"}, headers=seat)
+    missing = client.post("/ad/v1/keys", json={"label": "x"})
     error = envelope(missing, "VALIDATION_ERROR", 400)
     assert error["details"]["fields"] == [{"field": "password", "reason": "required"}]
-    # A seat token is refused by AD itself: it never reaches agents_memory (that would be 503).
+    # A seat token is refused by AD itself, before the body is read (row 5.5's SeatGate): it
+    # never reaches agents_memory (that would be 503).
+    envelope(client.post("/ad/v1/keys", json={"label": "x"}, headers=seat), "UNAUTHORIZED", 401)
     refused = client.post("/ad/v1/keys", json={"label": "x", "password": "p"}, headers=seat)
     envelope(refused, "UNAUTHORIZED", 401)
     envelope(client.get("/ad/v1/keys", headers=seat), "UNAUTHORIZED", 401)

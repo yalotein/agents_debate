@@ -335,3 +335,45 @@ REVOKE ALL ON FUNCTION agents_debate.ad_runner_seen(text, text[], text, text),
 GRANT EXECUTE ON FUNCTION agents_debate.ad_runner_seen(text, text[], text, text),
     agents_debate.ad_claim_debate(text, text[], int),
     agents_debate.ad_set_runner_context(uuid, text, int) TO ad_runner;  -- not ad_app
+
+-- Seat tokens (B5, design 12 section 2, row 5.5). A seat process holds no AM credential, so no
+-- context exists before this lookup: the definer reads the token row by its SHA-256 and returns
+-- the agent, its workspace and its owner; the API then runs ad_set_context(workspace, owner),
+-- which checks the owner's live membership on every use. p_turn is false when the token was
+-- sent to any capability but turns.next, submit or decline: such a use, and a revoked or
+-- expired token, returns no row and is audited as seat_token.refused, one row per token a
+-- minute. EXECUTE for ad_app only.
+CREATE FUNCTION agents_debate.ad_seat_token_lookup(p_sha text, p_turn boolean)
+RETURNS TABLE (agent_id uuid, tenant text, owner_user_id text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE r record;
+BEGIN
+    SELECT t.id, t.agent_id, t.tenant, a.owner_user_id, t.revoked_at, t.expires_at INTO r
+      FROM agents_debate.seat_tokens t
+      JOIN agents_debate.agents a ON a.tenant = t.tenant AND a.id = t.agent_id
+     WHERE t.token_sha256 = p_sha;
+    IF NOT FOUND THEN
+        RETURN;  -- an unknown token names no workspace: nothing to record
+    END IF;
+    IF p_turn AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at > now()) THEN
+        UPDATE agents_debate.seat_tokens SET last_used_at = now()
+         WHERE id = r.id AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute');
+        agent_id := r.agent_id; tenant := r.tenant; owner_user_id := r.owner_user_id;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ad_seat_token_refused:' || r.id::text, 0));
+    IF NOT EXISTS (SELECT 1 FROM agents_debate.audit_log l
+                   WHERE l.tenant = r.tenant AND l.action = 'seat_token.refused'
+                     AND l.target = r.id::text
+                     AND l.created_at > clock_timestamp() - interval '1 minute') THEN
+        INSERT INTO agents_debate.audit_log (tenant, actor_user_id, action, target, detail, created_at)
+        VALUES (r.tenant, r.owner_user_id, 'seat_token.refused', r.id::text,
+                jsonb_build_object('actor_kind', 'seat', 'agent_id', r.agent_id,
+                    'reason', CASE WHEN NOT p_turn THEN 'not_a_turn_call'
+                                   WHEN r.revoked_at IS NOT NULL THEN 'revoked' ELSE 'expired' END),
+                clock_timestamp());
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION agents_debate.ad_seat_token_lookup(text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION agents_debate.ad_seat_token_lookup(text, boolean) TO ad_app;  -- not ad_runner
