@@ -82,11 +82,13 @@ def append(
     round_: Optional[int] = None,
     seat_id: Optional[str] = None,
 ) -> int:
-    """One stored event; the ``seq`` statement checks the epoch and renews the lease."""
+    """One stored event; the ``seq`` statement checks the epoch and the status (an ended debate
+    takes no more events) and renews the lease."""
     row = conn.execute(
         "UPDATE agents_debate.debates SET next_seq = next_seq + 1,"
         " lease_until = now() + make_interval(secs => %s)"
-        " WHERE id = %s AND runner_id = %s AND lease_epoch = %s RETURNING next_seq - 1",
+        " WHERE id = %s AND runner_id = %s AND lease_epoch = %s AND status IN ('running', 'paused')"
+        " RETURNING next_seq - 1",
         (LEASE_SECONDS, c.debate_id, c.runner_id, c.epoch),
     ).fetchone()
     if row is None:

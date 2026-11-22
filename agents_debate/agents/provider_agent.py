@@ -13,7 +13,12 @@ from agents_debate.core.state import DebateState, Resource, get_debate_history
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
-from agents_debate.providers.base import AgentProvider, AgentResult, enforce_agent_result_contract
+from agents_debate.providers.base import (
+    SPEECH_BYTES,
+    AgentProvider,
+    AgentResult,
+    enforce_agent_result_contract,
+)
 from agents_debate.providers.research_status import normalize_search_activity
 from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
@@ -86,6 +91,7 @@ class ProviderAgent(BaseAgent):
         }:
             self.system_rules = get_default_provider_system_rules(search_enabled)
         self.last_research_status: Optional[dict] = None
+        self.last_error_code: Optional[str] = None  # a failed speech's code for the record
         self.message_gateway: Optional[MessageGateway] = None
 
         # Build full persona
@@ -132,6 +138,7 @@ class ProviderAgent(BaseAgent):
         topic = state["topic"]
         search_enabled = bool(getattr(self.provider, "supports_web_research", lambda: False)())
         self.last_research_status = normalize_search_activity([], enabled=search_enabled)
+        self.last_error_code = None
         description = state.get("description") or ""
         current_stage = state.get("current_stage", "unknown")
         current_stage = getattr(current_stage, "value", current_stage)
@@ -213,6 +220,10 @@ class ProviderAgent(BaseAgent):
             raise RuntimeError("provider speech failed")
 
         response = result.result
+        if len(response.encode()) > SPEECH_BYTES:  # a failed speech, never a cut one
+            self.last_error_code = "SPEECH_TOO_LONG"
+            log_failure(logger, "Provider speech too long", "SPEECH_TOO_LONG")
+            raise RuntimeError("provider speech failed")
 
         # Extract resources
         resources = extract_resources_from_text(response)

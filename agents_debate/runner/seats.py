@@ -121,9 +121,11 @@ def _look(conn: psycopg.Connection, turn_id: str, kind: str, waited: float) -> A
         late = "AGENT_OFFLINE"
     if late is None:
         return None
-    closed = conn.execute(  # a submit that lands now is not overwritten
+    # A submit that lands now is not overwritten, nor a claim that lands after the read above.
+    unclaimed = " AND claimed_at IS NULL" if late == "AGENT_OFFLINE" else ""
+    closed = conn.execute(
         "UPDATE agents_debate.turns SET error_code = %s WHERE id = %s"
-        " AND status IN ('offered', 'claimed')",
+        f" AND status IN ('offered', 'claimed'){unclaimed}",
         (late, turn_id),
     ).rowcount
     return _result(None, late) if closed else None

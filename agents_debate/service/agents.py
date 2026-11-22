@@ -4,7 +4,7 @@ A connected agent is an agent CLI on a member's own machine that pulls its turns
 registers it, then mints a seat token for the ``agents-debate seat`` process there. A token
 starts with ``sk_ad_seat_``, is shown once, is stored as its SHA-256 only, and opens nothing but
 ``turns.next``, ``turns.submit`` and ``turns.decline`` (``context.seat``). An agent is named by
-its id or by its name in the workspace. Each act writes one ``audit_log`` row (design 12
+its id or by its name in the workspace; a name may not look like an id. Each act writes one ``audit_log`` row (design 12
 section 8). Kind ``a2a`` arrives with Wave 9.
 """
 
@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..errors import ApiError
 from .context import Ctx
@@ -30,6 +30,17 @@ COLUMNS = "id, name, kind, owner_user_id, status, last_seen_at, created_at"
 class AgentRequest(Strict):
     name: Text = Field(min_length=1, max_length=80, pattern=r"^[^\s/]+$")
     kind: Literal["connected"] = "connected"
+
+    @field_validator("name")
+    @classmethod
+    def _not_an_id(cls, name: str) -> str:
+        """``find`` takes an id or a name: a name shaped like an id could stand for another
+        agent (W5-05)."""
+        try:
+            UUID(name)
+        except ValueError:
+            return name
+        raise ValueError("an agent name may not look like an agent id")
 
 
 class AgentRef(Strict):

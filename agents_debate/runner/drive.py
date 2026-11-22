@@ -5,7 +5,8 @@ statement, the accept-once update on its turn, the ``speech.accepted`` event and
 snapshot (``engine_state``). A reclaimed debate starts the engine from that snapshot at the
 moderator; a turn its dead runner had open is expired with ``RUNNER_LOST``. A write that fails
 for the store's sake is tried again without asking the model again (B17); when the store stays
-away the debate is paused with ``store_unavailable``. A stop or a lost lease kills the turn's
+away the debate is paused with ``store_unavailable``; a write it refuses for good (a CHECK) ends
+the debate ``failed`` with ``store_rejected``. A stop or a lost lease kills the turn's
 CLI child through the debate's cancel event, which nothing clears (NEW-022). At each turn
 boundary the seat gets every intervention waiting for it, in order; they are marked delivered
 in the transaction that stores the speech carrying them, and the ones still waiting when the
@@ -199,6 +200,7 @@ class Driver:
 
     def run(self) -> None:
         watcher = threading.Thread(target=self.watch, daemon=True)
+        watcher.start()  # renews the lease from the claim on: set-up may probe a CLI for 60 s
         try:
             row, seats, stored = self.load()
             kind, judge_seat = seating.judge_kind(seats)
@@ -214,11 +216,19 @@ class Driver:
                 if isinstance(provider, OfferedProvider):  # its turn waits on its row
                     provider.offer = lambda k, i, p: seating.offer(self, k, i, p)
             self.engine = engine
+            if self.stopping:  # a stop seen during set-up
+                engine.message_gateway.request_stop()
+            if self.abandoned.is_set():
+                raise Abandoned
             engine.room = lambda seat: self.notes.pop(seat, [])
-            watcher.start()  # from here a stop, a lost lease or SIGTERM reaches the turn
-            self._steps(engine, row["round"], {s["name"]: s for s in seats}, stored)
+            self._steps(engine, {s["name"]: s for s in seats}, stored)
         except (Abandoned, LeaseLost):
             pass
+        except (psycopg.IntegrityError, psycopg.DataError) as exc:  # refused on every retry
+            # the type only: the error's detail can quote the debate's text
+            logger.error("debate %s refused by the store: %s", self.claim.debate_id,
+                         type(exc).__name__)  # fmt: skip
+            self._fail()
         except Exception:  # dropped as is: its lease runs out, and three reclaims end it (B11)
             logger.exception("debate %s dropped", self.claim.debate_id)
         finally:
@@ -227,6 +237,14 @@ class Driver:
                 self.engine.stop_all_providers()
         if self.shutdown.is_set() and not self.stopping:
             self._requeue()
+
+    def _fail(self) -> None:
+        """End the debate ``failed`` at once rather than leave it to three reclaims (W5-01)."""
+        try:
+            with store.held(self.claim) as conn:
+                self._end(conn, "failed", "store_rejected")
+        except (LeaseLost, psycopg.Error) as exc:
+            logger.warning("debate %s not ended: %s", self.claim.debate_id, type(exc).__name__)
 
     def _requeue(self) -> None:
         """SIGTERM: the debate goes back to the queue; that is not a reclaim (design 10)."""
@@ -239,7 +257,7 @@ class Driver:
         except (LeaseLost, psycopg.OperationalError):
             pass  # the lease runs out and another runner reclaims it
 
-    def _steps(self, engine: DebateGraph, round_: int, seats: dict, stored: Any) -> None:
+    def _steps(self, engine: DebateGraph, seats: dict, stored: Any) -> None:
         state: Any
         if stored:
             state = restore(stored)
@@ -282,42 +300,41 @@ class Driver:
                 turn["offered"] = seats[turn["seat"]]["kind"] in OFFERED_KINDS
                 turn["stage"] = _stage(state)
                 opened: dict = {}
-                if not self.persist(
-                    lambda conn, r: opened.update(self._open(conn, turn, round_, r))
-                ):
+                if not self.persist(lambda conn, r: opened.update(self._open(conn, turn, r))):
                     return
                 if opened.get("paused"):
                     return
-                round_ = turn["round"]
                 turn["id"] = opened["id"]
                 self.turn = turn
         self.persist(lambda conn, _r: self._finish(conn, state))
 
-    def _open(
-        self, conn: psycopg.Connection, turn: dict, last_round: int, pause: Optional[str]
-    ) -> dict:
-        """A turn boundary: a pause lets go of the debate; otherwise the seat's turn opens."""
+    def _open(self, conn: psycopg.Connection, turn: dict, pause: Optional[str]) -> dict:
+        """A turn boundary: a pause lets go of the debate; otherwise the seat's turn opens. Safe
+        to run again after a commit whose answer was lost (W5-04): the stored round and the
+        open turn say what already happened."""
         if pause:
             self._pause(conn, pause)
             return {"paused": True}
         status = conn.execute(
-            "SELECT status FROM agents_debate.debates WHERE id = %s", (self.claim.debate_id,)
+            "SELECT status, round FROM agents_debate.debates WHERE id = %s",
+            (self.claim.debate_id,),
         ).fetchone()
-        if status and status[0] == "paused":
+        assert status is not None
+        if status[0] == "paused":
             store.release(conn, self.claim)
             return {"paused": True}
         c = self.claim
-        if turn["round"] > last_round:
+        if turn["round"] > status[1]:
             store.append(conn, c, "round.started", {"stage": turn["stage"]}, round_=turn["round"])
         where = "debate_id = %s AND seat_id = %s AND round = %s AND stage = %s"
         key = (c.debate_id, turn["seat_id"], turn["round"], turn["stage"])
-        row = None
-        if turn["offered"]:  # a turn offered before a resume keeps its row and deadline
-            row = conn.execute(
-                f"SELECT id::text, attempt FROM agents_debate.turns WHERE {where}"
-                f" AND status IN {OPEN} AND error_code IS NULL",
-                key,
-            ).fetchone()
+        # An offered turn keeps its row and deadline across a resume; a local one still open was
+        # opened under this claim (load() expired the rest), so this is a retry.
+        row = conn.execute(
+            f"SELECT id::text, attempt FROM agents_debate.turns WHERE {where}"
+            f" AND status IN {OPEN} AND error_code IS NULL",
+            key,
+        ).fetchone()
         if row is None:
             conn.execute(
                 "UPDATE agents_debate.turns SET status = 'expired', error_code = 'RUNNER_LOST'"
@@ -359,7 +376,12 @@ class Driver:
     ) -> None:
         """The one accept transaction (design 10 section 5): seq, turn, event, snapshot."""
         mine = [m for m in new if m["agent_name"] == turn["seat"]]
-        if not mine:  # a stop killed the speech: nothing was said
+        landed = conn.execute(
+            "SELECT speech_seq IS NOT NULL FROM agents_debate.turns WHERE id = %s", (turn["id"],)
+        ).fetchone()
+        if landed and landed[0]:
+            pass  # a retry after a commit whose answer was lost: it is stored (W5-04)
+        elif not mine:  # a stop killed the speech: nothing was said
             conn.execute(
                 "UPDATE agents_debate.turns SET status = 'canceled'"
                 f" WHERE id = %s AND status IN {OPEN}",  # an offered one too: no answer counts
@@ -397,7 +419,9 @@ class Driver:
             found = conn.execute(
                 "SELECT error_code FROM agents_debate.turns WHERE id = %s", (turn["id"],)
             ).fetchone()
-            code = payload["code"] = (found and found[0]) or "AGENT_FAILED"
+            code = payload["code"] = (
+                (found and found[0]) or speech["metadata"].get("error_code") or "AGENT_FAILED"
+            )
         else:
             text = speech["content"]
             payload |= {"text": text, "content_sha256": hashlib.sha256(text.encode()).hexdigest()}
@@ -444,18 +468,25 @@ class Driver:
             store.append(conn, c, "intervention.dropped",
                          {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
         store.append(conn, c, "result.ready", {"status": status}, round_=rounds)
+        self._end(conn, status, reason, state)
+
+    def _end(self, conn: psycopg.Connection, status: str, reason: str, state: Any = None) -> None:
+        """``debate.completed``, then the ended status (the gate takes no event after it), then
+        the lease let go. Without ``state`` the stored round and snapshot stay."""
+        c = self.claim
         row = conn.execute(
-            "UPDATE agents_debate.debates SET status = %s, status_reason = %s, ended_at = now(),"
-            " round = %s, engine_state = %s::jsonb WHERE id = %s"
-            " RETURNING floor(extract(epoch FROM ended_at - started_at))::int",
-            (status, reason, rounds, snapshot(state), c.debate_id),
+            "SELECT coalesce(%s, round), floor(extract(epoch FROM now() - started_at))::int"
+            " FROM agents_debate.debates WHERE id = %s",
+            (state and state["current_round"], c.debate_id),
         ).fetchone()
-        store.append(
-            conn, c, "debate.completed",
-            {"status": status, "reason": reason, "rounds": rounds,
-             "duration_s": row[0] if row else None},
-            round_=rounds,
-        )  # fmt: skip
+        assert row is not None
+        store.append(conn, c, "debate.completed", {"status": status, "reason": reason,
+                     "rounds": row[0], "duration_s": row[1]}, round_=row[0])  # fmt: skip
+        conn.execute(
+            "UPDATE agents_debate.debates SET status = %s, status_reason = %s, ended_at = now(),"
+            " round = %s, engine_state = coalesce(%s::jsonb, engine_state) WHERE id = %s",
+            (status, reason, row[0], state and snapshot(state), c.debate_id),
+        )
         store.release(conn, c)
 
 

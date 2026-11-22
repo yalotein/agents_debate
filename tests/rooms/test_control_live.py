@@ -3,7 +3,8 @@ section 6; plan Wave 5 check: ten interventions from two users are all delivered
 
 The API runs in process; debates run on a real runner process with the fake debater CLI of
 ``tests/runner/support.py``. Pause, resume and stop are compare-and-set: of two pauses at once
-one wins and the other gets ``DEBATE_STATE_CONFLICT``. Gate tier 2 only.
+one wins and the other gets ``DEBATE_STATE_CONFLICT``. A stop of a paused debate ends it at
+once and cancels its open turn, even while a runner still holds it (W5-03). Gate tier 2 only.
 """
 
 import signal
@@ -100,6 +101,25 @@ def test_only_the_host_steers_and_two_pauses_at_once_give_one_winner(room):
     assert code_of(say(room, b, debate, "late")) == "DEBATE_STATE_CONFLICT"
     assert types(debate)[-3:] == ["control.stop_requested", "intervention.dropped",
                                   "debate.completed"]  # fmt: skip
+
+
+def test_a_stop_of_a_paused_debate_its_runner_still_holds_ends_it_now(room):
+    _api, a, _b, _team = room
+    debate = make(room, start=False)
+    one("UPDATE agents_debate.debates SET status = 'paused', paused_at = now(),"
+        " started_at = now(), runner_id = 'busy-runner', lease_until = now() + interval '1 minute'"
+        " WHERE id = %s RETURNING id", debate)  # paused during a speech, still held  # fmt: skip
+    seat = one("SELECT id, tenant FROM agents_debate.seats WHERE debate_id = %s LIMIT 1", debate)
+    one("INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage, status)"
+        " VALUES (%s, %s, %s, 1, 'opening', 'claimed') RETURNING id",
+        seat[1], debate, seat[0])  # fmt: skip
+
+    stopped = act(room, a, debate, "stop")
+
+    assert stopped.status_code == 200 and stopped.json()["status"] == "stopped"
+    assert status(debate) == ("stopped", "stopped_by_host")  # not paused with a stop nobody acts on
+    turns = one("SELECT array_agg(status) FROM agents_debate.turns WHERE debate_id = %s", debate)
+    assert turns == (["canceled"],)
 
 
 def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp_path):

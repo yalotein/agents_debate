@@ -9,6 +9,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from agents_debate.utils.display import print_warning
 
+#: A speech is at most 64 KiB in UTF-8 (design 11 section 3); the turns.text CHECK counts bytes.
+SPEECH_BYTES = 65536
+
 
 @dataclass
 class AgentResult:

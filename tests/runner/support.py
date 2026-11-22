@@ -1,7 +1,8 @@
 """A fake debater CLI and seeded debates for the runner tests.
 
 The fake ``claude`` answers the three calls a runner makes: the read canary (stream-json with
-a WebSearch-only tool list, no file read), the readiness probe (stdin ``ok``) and a speech,
+a WebSearch-only tool list, no file read), the readiness probe (stdin ``ok``, after ``probe``
+seconds) and a speech,
 which writes its pid and sleeps before it answers. Its settings are written into the script,
 because a CLI child gets only the allow-listed environment.
 """
@@ -28,6 +29,7 @@ if "stream-json" in args:
     print(json.dumps({{"type": "result", "result": "I cannot read files outside my folder."}}))
     sys.exit(0)
 if prompt == "ok":
+    time.sleep({probe})
     print(json.dumps({{"type": "result", "result": "ok"}}))
     sys.exit(0)
 with open({pids!r}, "a") as f:
@@ -38,13 +40,15 @@ print(json.dumps({{"type": "result", "result": "[POSITION] A fake view. [ARGUMEN
 """
 
 
-def fake_cli(folder: Path, seconds: float) -> Path:
+def fake_cli(folder: Path, seconds: float, probe: float = 0) -> Path:
     """Write ``folder/bin/claude``; returns the bin folder to put first on PATH."""
     bin_dir = folder / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     script = bin_dir / "claude"
     pids = folder / "pids"
-    script.write_text(FAKE.format(python=sys.executable, pids=str(pids), seconds=seconds))
+    script.write_text(
+        FAKE.format(python=sys.executable, pids=str(pids), seconds=seconds, probe=probe)
+    )
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
     return bin_dir
 

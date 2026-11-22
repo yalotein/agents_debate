@@ -4,7 +4,9 @@
 ``AGENTS_DEBATE_SEAT_TOKEN``, and refuses a member's key and Codex before it calls anything. A
 ``connected`` seat names its agent in the fourth ``--seat`` part. The engine seats connected and
 human seats on ``OfferedProvider``, which fails when no runner bound it, and builds no judge
-when nothing runs a CLI (ruling F20). Without a store a seat token opens nothing. The same rules
+when nothing runs a CLI (ruling F20), and marks a human seat human in the engine state, so the
+judge keeps a verdict that may quote a person out of memory. An agent name may not look like an
+agent id. Without a store a seat token opens nothing. The same rules
 with a store and a runner: ``tests/integration/test_connected_seats.py``.
 """
 
@@ -18,11 +20,13 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig
+from agents_debate.core.state import create_initial_state
 from agents_debate.engine.graph import DebateGraph
 from agents_debate.faces.cli import _seat, build_parser
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.providers.offered import OfferedProvider
+from agents_debate.service.agents import AgentRequest
 from agents_debate.service.debates import Seat
 from agents_debate.service.registry import CAPS
 
@@ -109,3 +113,18 @@ def test_a_seat_token_is_refused_before_parsing_on_every_other_route(monkeypatch
         path = path.replace("{invite_id}", "i").replace("{key_id}", "k")
         answer = api.request(method, path, json={} if method != "GET" else None, headers=headers)
         assert (answer.status_code, answer.json()["error"]["code"]) == (401, "UNAUTHORIZED"), cap.id
+
+
+def test_an_agent_name_may_not_look_like_an_agent_id():
+    with pytest.raises(ValidationError):  # it could stand for another agent in an id lookup
+        AgentRequest(name=str(uuid.uuid4()))
+    with pytest.raises(ValidationError):
+        AgentRequest(name=uuid.uuid4().hex)
+    assert AgentRequest(name="a-box").name == "a-box"
+
+
+def test_a_human_seat_is_human_in_the_engine_state():
+    seats = [AgentConfig(name="A", stance="support", provider="claude_code"),
+             AgentConfig(name="B", stance="oppose", provider="human")]  # fmt: skip
+    state = create_initial_state("t", [seat.model_dump() for seat in seats], {"language": "en"})
+    assert [state["agents"][n]["is_human"] for n in ("A", "B")] == [False, True]

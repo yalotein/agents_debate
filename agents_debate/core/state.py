@@ -174,7 +174,8 @@ def create_initial_state(
             stance=AgentStance(agent_info.get("stance", "neutral")),
             role=agent_info.get("role")
             or tr("prompt.default_role", config.get("language") or "en"),
-            is_human=agent_info.get("is_human", False),
+            # A person's seat: the judge keeps a verdict that may quote one out of memory.
+            is_human=agent_info.get("provider") == "human",
             speaks_count=0,
             last_speak_time=None,
             is_active=True,

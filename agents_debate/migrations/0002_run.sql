@@ -18,8 +18,10 @@ ALTER TABLE agents_debate.debates
     ADD COLUMN lease_until       timestamptz,
     ADD COLUMN lease_epoch       int NOT NULL DEFAULT 0,
     ADD COLUMN reclaims          int NOT NULL DEFAULT 0,
+    -- The largest allowed debate: 8 debaters x 20 rounds x a 64 KiB speech is about 10 MiB,
+    -- plus the brief, the room's interventions and the judge (W5-01).
     ADD COLUMN engine_state      jsonb
-        CHECK (engine_state IS NULL OR octet_length(engine_state::text) <= 1048576),
+        CHECK (engine_state IS NULL OR octet_length(engine_state::text) <= 16777216),
     ADD COLUMN deadline_at       timestamptz,
     ADD COLUMN paused_at         timestamptz,
     ADD COLUMN stop_requested_at timestamptz;
@@ -311,14 +313,16 @@ BEGIN
 END $$;
 
 -- The runner's gate: the context row for the debate's workspace, role 'runner', only for the
--- runner and epoch that hold the debate now. 42501 means the lease is lost (B11).
+-- runner and epoch that hold the debate now, while it is running or paused: a debate the API
+-- ended or queued again is not the runner's any more (W5-02). 42501 means the lease is lost (B11).
 CREATE FUNCTION agents_debate.ad_set_runner_context(p_debate uuid, p_runner text, p_epoch int)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_tenant text;
 BEGIN
     SELECT tenant INTO v_tenant FROM agents_debate.debates
-     WHERE id = p_debate AND runner_id = p_runner AND lease_epoch = p_epoch;
+     WHERE id = p_debate AND runner_id = p_runner AND lease_epoch = p_epoch
+       AND status IN ('running', 'paused');
     IF v_tenant IS NULL THEN
         RAISE EXCEPTION 'lease lost' USING ERRCODE = '42501';
     END IF;

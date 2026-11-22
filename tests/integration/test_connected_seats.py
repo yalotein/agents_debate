@@ -4,7 +4,8 @@ The API runs in process and a real runner process runs the debate (the fake deba
 ``tests/runner/support.py`` only answers its read canary: no seat here runs a local CLI). The
 test plays both seats itself (E16): a ``connected`` seat with a seat token, and a ``human``
 seat that its host gave to member B, who answers with B's own session. A second
-``turns.next`` rotates the turn token; a double submit makes one speech; a seat token opens the
+``turns.next`` rotates the turn token; a speech over 64 KiB in UTF-8 is refused before it reaches
+the store; a double submit makes one speech; a seat token opens the
 three turn routes and nothing else, on HTTP and MCP; removing the agent's owner from the team
 stops the token on its next call. Gate tier 2 only.
 """
@@ -90,6 +91,8 @@ def test_a_connected_and_a_human_seat_are_played_through_the_turn_routes(room, t
                     old = answer(api, team, token, turn, "stale")
                     assert (old.status_code, code_of(old)) == (403, "SEAT_NOT_YOURS")
                     turn, rotated = again, True
+                    too_long = answer(api, team, token, turn, "论" * 30000)  # 90 KB in UTF-8
+                    assert (too_long.status_code, code_of(too_long)) == (400, "VALIDATION_ERROR")
                 assert answer(api, team, token, turn, "Pull seats keep NAT out.").status_code == 200
                 if not doubled:
                     twice = answer(api, team, token, turn, "Again.")

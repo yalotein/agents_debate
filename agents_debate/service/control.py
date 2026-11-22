@@ -3,9 +3,9 @@
 Each is a compare-and-set on ``debates.status`` under the debate's row lock: the update names
 the status it expects, and the loser of a race gets ``DEBATE_STATE_CONFLICT`` with the status
 the debate is in and leaves no event. Only a host may do any of them. The runner acts on the
-row: a pause takes effect at the next turn boundary; a stop of a debate a runner holds sets
-``stop_requested_at`` and the runner kills the turn in flight; a stop of a debate nobody holds
-ends it here.
+row: a pause takes effect at the next turn boundary; a stop of a running debate a runner holds
+sets ``stop_requested_at`` and the runner kills the turn in flight; a stop of a paused debate,
+or of one nobody holds, ends it here, and the runner's gate then refuses its writes.
 """
 
 from __future__ import annotations
@@ -83,24 +83,31 @@ def resume(ctx: Ctx, req: ControlRequest) -> Debate:
 
 
 def stop(ctx: Ctx, req: ControlRequest) -> Debate:
-    """Destructive. A held debate is ended by its runner within seconds; any other ends now,
-    with what is stored and no synthesis."""
+    """Destructive. A running debate a runner holds is ended by its runner within seconds; any
+    other ends now, with what is stored and no synthesis. A paused one opens no further turn, so
+    waiting for its runner could leave it paused with a stop nobody acts on (W5-03)."""
     status, held = _lock(ctx, req.debate_id, ("queued", "running", "paused"))
     _set(ctx, req.debate_id, status, "stop_requested_at = now()")
     _append_event(ctx, req.debate_id, "control.stop_requested", {"by": "user", "note": req.note})
-    if not held:
+    if not held or status == "paused":
         end(ctx, req.debate_id)
     return read(ctx, req.debate_id)
 
 
 def end(ctx: Ctx, debate_id: UUID) -> None:
-    """A debate no runner holds ends ``stopped``; its waiting interventions are dropped."""
+    """The debate ends ``stopped``; its open turns are canceled and its waiting interventions
+    dropped."""
     row = ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'stopped', status_reason = 'stopped_by_host',"
         " ended_at = now(), paused_at = NULL WHERE id = %s"
         " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int",
         (debate_id,),
     ).fetchone()
+    ctx.conn.execute(  # nobody may take or answer a turn of an ended debate
+        "UPDATE agents_debate.turns SET status = 'canceled' WHERE debate_id = %s"
+        " AND status IN ('pending', 'offered', 'claimed', 'submitted')",
+        (debate_id,),
+    )
     dropped = ctx.conn.execute(
         "UPDATE agents_debate.interventions SET status = 'dropped' WHERE debate_id = %s"
         " AND status = 'queued' RETURNING id::text, event_seq",

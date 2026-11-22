@@ -181,3 +181,21 @@ def test_provider_agent_adds_stage_specific_guidance(stage, guidance):
 
     assert f"Current stage: {stage}" in instruction
     assert guidance in instruction
+
+
+class LongProvider:
+    def call_agent(self, instruction, system_prompt=None, **_kwargs):
+        return AgentResult(success=True, result="论" * 30000, trajectory=[], metadata={})
+
+
+def test_a_speech_over_64_kib_in_utf8_fails_as_speech_too_long():
+    from agents_debate.engine.accept import failed_speech_command
+
+    agent = ProviderAgent(name="Long", persona="Talker", provider=LongProvider(), stance="support")
+    state = create_initial_state("Topic?", [{"name": "Long", "stance": "support"}], {})
+    with pytest.raises(RuntimeError):  # 30,000 characters are 90 KB: never cut, never stored
+        agent.generate_response(state)
+    assert agent.last_error_code == "SPEECH_TOO_LONG"
+    failed = failed_speech_command(agent, state, []).update["messages"][-1]
+    assert failed["metadata"]["speech_failed"]
+    assert failed["metadata"]["error_code"] == "SPEECH_TOO_LONG"

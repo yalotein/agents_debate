@@ -25,6 +25,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints
 
 from ..errors import ApiError
+from ..providers.base import SPEECH_BYTES
 from .agents import find, sha256
 from .context import Ctx
 from .debates import Debate, Strict, Text, _append_event, read
@@ -180,7 +181,8 @@ def _claimed(ctx: Ctx, turn_id: UUID, token: str) -> str:
 
 
 def submit(ctx: Ctx, req: SubmitRequest) -> Answered:
-    if _claimed(ctx, req.turn_id, req.turn_token) == "human" and len(req.text) > HUMAN_MAX:
+    human = _claimed(ctx, req.turn_id, req.turn_token) == "human"
+    if len(req.text.encode()) > SPEECH_BYTES or (human and len(req.text) > HUMAN_MAX):
         raise ApiError("VALIDATION_ERROR", {"fields": [{"field": "text", "reason": "too_long"}]})
     ctx.conn.execute(
         "UPDATE agents_debate.turns SET status = 'submitted', text = %s, sources = %s::jsonb"

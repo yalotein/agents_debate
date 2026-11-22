@@ -269,6 +269,7 @@
   "speech_outcome.AGENT_OFFLINE": "Nobody took this turn within 60 seconds.",
   "speech_outcome.AGENT_TIMEOUT": "The seat did not answer before the turn's deadline.",
   "speech_outcome.RUNNER_LOST": "The runner stopped during this turn; the seat is asked again, with no strike.",
+  "speech_outcome.SPEECH_TOO_LONG": "The speech was longer than 64 KiB, so it was not kept.",
   "speech_outcome.STOPPED": "The debate was stopped during this turn.",
   "transcript.circuit.failures": "{n} consecutive speech failures; circuit opened",
   "transcript.circuit.open": "[System] {name} circuit is open ({reason}); a recovery probe will be scheduled after one round.",

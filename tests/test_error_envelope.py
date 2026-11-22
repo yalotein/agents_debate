@@ -91,6 +91,8 @@ def test_the_mcp_endpoint_needs_a_known_caller_and_answers_with_the_envelope(cli
     envelope(client.post("/ad/v1/mcp/", json=call, headers=with_cookie), "UNAUTHORIZED", 401)
     unknown = {**headers, "Authorization": "Bearer sk_am_unreachable"}
     envelope(client.post("/ad/v1/mcp/", json=call, headers=unknown), "IDENTITY_UNAVAILABLE", 503)
+    made_up = {**headers, "Authorization": "Bearer sk_ad_seat_made_up"}  # no such seat token
+    envelope(client.post("/ad/v1/mcp/", json=call, headers=made_up), "UNAUTHORIZED", 401)
 
 
 def test_every_code_has_both_texts_and_the_unknown_code_is_internal():

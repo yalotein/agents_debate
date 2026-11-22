@@ -117,7 +117,7 @@ def http_transport(platform: Any) -> tuple[Any, Callable[[], Any]]:
     from mcp.server.transport_security import TransportSecuritySettings
     from starlette.requests import Request
 
-    from ..service.context import SEAT_PREFIX, run
+    from ..service.context import SEAT_PREFIX, run, seat_token
     from .http import reader_lang, request_id
 
     def bearer_of(request: Any) -> str | None:
@@ -144,16 +144,18 @@ def http_transport(platform: Any) -> tuple[Any, Callable[[], Any]]:
     )
 
     async def app(scope: Any, receive: Any, send: Any) -> None:
-        """Every MCP request, tools/list included, needs a caller agents_memory knows, or a seat
-        token, which any tool but the three turn tools refuses (B5)."""
+        """Every MCP request, tools/list included, needs a caller agents_memory knows, or a live
+        seat token, which any tool but the three turn tools refuses (B5)."""
         if scope["type"] == "http":
             request = Request(scope)
             bearer = bearer_of(request)
             if bearer is None:
                 raise ApiError("UNAUTHORIZED")  # rendered by the API's error handler
             lang = reader_lang(request)
-            if not bearer.startswith(SEAT_PREFIX):  # a seat token is checked per tool call
+            if not bearer.startswith(SEAT_PREFIX):
                 await to_thread.run_sync(lambda: platform.principal(bearer, lang=lang))
+            elif await to_thread.run_sync(seat_token, bearer) is None:  # W5-08
+                raise ApiError("UNAUTHORIZED")
         await manager.handle_request(scope, receive, send)
 
     @asynccontextmanager

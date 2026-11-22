@@ -5,8 +5,9 @@ terminal (CRIT-CON-03: no seat reads the server's terminal any more); the test p
 connected seat over HTTP with its seat token while a real runner runs the debate, and ``run``
 exits 0 with the result on stdout. The wait rules of ``runner/seats.py`` are read against real
 turn rows: a submitted turn gives its text, a declined one its code, a connected turn nobody
-claimed for 60 s is ``AGENT_OFFLINE``, and a turn past its deadline ``AGENT_TIMEOUT``. Gate
-tier 2 only.
+claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), and a turn past its deadline
+``AGENT_TIMEOUT``. ``agents-debate seat --once`` takes a connected seat's turn with the local CLI
+and its speech is accepted (W5-06). Gate tier 2 only.
 """
 
 import json
@@ -141,3 +142,60 @@ def test_a_stop_cancels_an_offered_turn_so_nobody_can_take_it_later(room, tmp_pa
     offered = one("SELECT status FROM agents_debate.turns WHERE debate_id = %s", debate)
     assert offered == ("canceled",)  # not left open beside an ended debate
     assert api.post(f"/ad/v1/w/{team}/turns/next", headers=auth(token)).status_code == 204
+
+
+def test_a_claim_that_lands_while_the_runner_looks_is_not_marked_offline():
+    with connect("owner") as conn:
+        waiting = _turn(conn, "offered", "5 minutes")
+
+    class Racing:  # the seat's turns.next commits between the look's read and its update
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, params):
+            if sql.startswith("UPDATE"):
+                with connect("owner") as other:
+                    other.execute("UPDATE agents_debate.turns SET status = 'claimed',"
+                                  " claimed_at = now() WHERE id = %s", (waiting,))  # fmt: skip
+            return self.conn.execute(sql, params)
+
+    with connect("owner") as conn:
+        assert _look(Racing(conn), waiting, "connected", 61) is None
+    turn = one("SELECT status, error_code FROM agents_debate.turns WHERE id = %s", waiting)
+    assert turn == ("claimed", None)
+
+
+def test_seat_once_takes_a_connected_turn_with_the_local_cli(room, tmp_path):
+    api, a, _b, team = room
+    token = agent_with_token(api, a, team, "once-box")
+    secret = tmp_path / "seat-token"
+    secret.write_text(token + "\n")
+    secret.chmod(0o600)
+    body = {"topic": "Should a seat pull its own turn?", "start": True,
+            "seats": [{"name": "Ada", "stance": "support", "kind": "connected", "agent": "once-box"},
+                      {"name": "Bo", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"rounds": 3, "web_search": False}}  # fmt: skip
+    debate = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()["id"]
+    bin_dir = fake_cli(tmp_path, seconds=0.1)
+    runner = start_runner(bin_dir, tmp_path / "runner.log")
+    try:
+        with serving() as url:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("AGENTS_")}
+            env |= {"AGENTS_DEBATE_URL": url, "PATH": f"{bin_dir}{os.pathsep}{env['PATH']}"}
+            seated = subprocess.run(
+                [sys.executable, "-m", "agents_debate", "--lang", "en", "--workspace", team,
+                 "seat", "--agent", "once-box", "--once", "--seat-token-file", str(secret)],
+                capture_output=True, text=True, timeout=180, env=env,
+            )  # fmt: skip
+        assert seated.returncode == 0, seated.stderr[-2000:]
+        wait_until(lambda: events(debate, "speech.accepted") >= 1, 30, "the seat's speech")
+        said = one(
+            "SELECT t.text FROM agents_debate.turns t JOIN agents_debate.seats s"
+            " ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Ada'"
+            " AND t.status = 'accepted'", debate,
+        )  # fmt: skip
+        assert said is not None and "A fake view" in said[0]
+    finally:
+        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)

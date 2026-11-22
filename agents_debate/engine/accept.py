@@ -141,6 +141,8 @@ def failed_speech_command(
         state=state,
     )
     error_message["metadata"]["speech_failed"] = True  # the text is in the debate language
+    if getattr(agent, "last_error_code", None):  # e.g. SPEECH_TOO_LONG, for the stored event
+        error_message["metadata"]["error_code"] = agent.last_error_code
     research_status = getattr(agent, "last_research_status", None)
     if research_status:
         error_message["metadata"]["web_research"] = research_status

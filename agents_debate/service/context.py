@@ -115,6 +115,16 @@ def refuse_seat(bearer: str) -> None:
     raise ApiError("UNAUTHORIZED")
 
 
+def seat_token(bearer: str) -> tuple | None:
+    """``(agent, workspace, owner)`` of a live seat token, or None (also when there is no store)."""
+    from .. import db
+
+    try:
+        return db.seat_token(_digest(bearer), True)
+    except ApiError:
+        return None
+
+
 def _digest(bearer: str) -> str:
     import hashlib
 
@@ -123,16 +133,12 @@ def _digest(bearer: str) -> str:
 
 def seat(cap: Cap, ctx: Ctx, bearer: str, workspace: str | None) -> None:
     """A seat token: its agent, workspace and owner, or ``UNAUTHORIZED`` for anything else."""
-    from .. import db
     from ..identity import Principal
     from .live import LIMITS
 
     if cap.id not in TURN_CAPS:
         refuse_seat(bearer)
-    try:
-        found = db.seat_token(_digest(bearer), True)
-    except ApiError:  # no store: the token opens nothing
-        found = None
+    found = seat_token(bearer)
     if found is None:
         raise ApiError("UNAUTHORIZED")
     agent_id, tenant, owner = found
