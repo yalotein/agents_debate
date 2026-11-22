@@ -65,6 +65,9 @@ dev = [
     "types-PyYAML>=6.0.12",
     # tests/a2a/ only: a real A2A 1.0 server built with the official SDK (design 11 section 9.2).
     "a2a-sdk[http-server]>=1.3,<2",
+    # Gate steps dependency-audit and wheel: in the lock, so a clean sync gates with no SKIPPED.
+    "pip-audit>=2.7,<3",
+    "build>=1.2,<2",
 ]
 
 [project.scripts]

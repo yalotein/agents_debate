@@ -16,8 +16,8 @@
 #        Tier 2: AD_GATE_AM_ROOT (default ../agents_memory), AD_GATE_PG_PORT
 #        (default 55492), C (container runtime; default `container` on PATH, else
 #        Apple Container's install path).
-# Tools: pytest ruff black mypy (the dev extra), pip-audit and build
-#        (pip install pip-audit build), Docker for the container audit, and
+# Tools: pytest ruff black mypy pip-audit build (all in the dev extra:
+#        uv sync --all-extras), Docker for the container audit, and
 #        network access for the audit and the wheel install.
 set -uo pipefail
 

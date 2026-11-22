@@ -45,7 +45,7 @@ Install the pre-push hook once per clone so every push runs it:
 git config core.hooksPath scripts/hooks
 ```
 
-The gate needs the dev extra plus `pip install pip-audit build`, a running
+The gate needs the dev extra (`uv sync --all-extras`, which includes pip-audit and build), a running
 Docker for the container audit, and network access. A step whose tool is
 missing prints `SKIPPED: <step>` and the result is `INCOMPLETE`, not `PASS`.
 Until the leaked credentials are rotated (issue I-001), `secrets-history` fails
