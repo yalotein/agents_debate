@@ -63,10 +63,8 @@ def test_provider_agent_passes_stance_role_topic_stage_history_and_memory():
     assert "Prior study found stable output after a pilot." in instruction
     assert "Proponent" in system_prompt or "Labor economist" in system_prompt
     assert "IN FAVOUR" in system_prompt
-    assert "Include at least one such tag per speech" in instruction
-    assert (
-        "End each substantive evidence/reasoning paragraph with one compliance tag" in instruction
-    )
+    assert "## Speech footer - REQUIRED" in instruction
+    assert "could not be read" not in instruction  # no reminder before a broken footer
 
 
 def test_provider_agent_includes_bounded_human_mention_context():

@@ -425,8 +425,10 @@ class Driver:
                 (found and found[0]) or speech["metadata"].get("error_code") or "AGENT_FAILED"
             )
         else:
-            text = speech["content"]
-            payload |= {"text": text, "content_sha256": hashlib.sha256(text.encode()).hexdigest()}
+            text, meta = speech["content"], speech["metadata"]  # the prose; the footer is in meta
+            sha = meta.get("content_sha256") or hashlib.sha256(text.encode()).hexdigest()
+            payload |= {"text": text, "content_sha256": sha}  # the sha covers the text as sent
+            payload |= {k: meta[k] for k in ("ledger_parse", "footer_code", "footer") if k in meta}
         c = self.claim
         seq = store.append(conn, c, kind, payload, round_=turn["round"], seat_id=turn["seat_id"])
         updated = conn.execute(

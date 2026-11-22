@@ -1,5 +1,6 @@
-"""What happens to a seat's answer: memory, citations, and the failure circuit."""
+"""What happens to a seat's answer: its footer, memory, citations, and the failure circuit."""
 
+import hashlib
 import logging
 from typing import Any, Optional, Tuple
 
@@ -8,6 +9,7 @@ from langgraph.types import Command
 from agents_debate.core.state import DebateState, Resource, append_messages, create_message
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
+from agents_debate.protocol.footer import parse_speech
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_warning
 
@@ -75,6 +77,27 @@ def _store_speech_memory(
         except Exception:
             print("[dim]Warning: Failed to record citation; exception details omitted[/dim]")
             log_failure(logger, "Failed to record citation")
+
+
+def speech_message(agent: Any, response: str, state: DebateState, resources: list) -> Any:
+    """An accepted speech as a transcript message: the prose as its content, the footer read
+    into metadata (design 11 section 3). ``content_sha256`` covers the text as sent."""
+    speech = parse_speech(response)
+    message = create_message(
+        agent_name=agent.name, content=speech.prose, state=state, resources=resources
+    )
+    meta = message["metadata"]
+    meta.update(
+        ledger_parse=speech.parse, content_sha256=hashlib.sha256(response.encode()).hexdigest()
+    )
+    if speech.footer is not None:
+        meta["footer"] = speech.footer
+    if speech.code:  # the seat's next instruction repeats the format with this code
+        meta["footer_code"] = speech.code
+    research_status = getattr(agent, "last_research_status", None)
+    if research_status:
+        meta["web_research"] = research_status
+    return message
 
 
 def human_interrupt_message(raw: str, state: DebateState):

@@ -105,6 +105,7 @@ class AgentState(TypedDict):
     consecutive_failures: int  # Consecutive speech failures (circuit breaker)
     circuit_state: Literal["closed", "open", "half_open"]
     circuit_reopen_round: Optional[int]
+    footer_code: NotRequired[Optional[str]]  # why its last speech footer was not read
 
 
 class TerminationStatus(TypedDict):

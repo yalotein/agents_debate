@@ -31,6 +31,8 @@ The resource citation system enables debate agents to provide explicit, structur
 
 ## How Agents Should Cite Resources
 
+A debater lists every source it cites in the `sources` of its speech footer (speech contract v2, `agents_debate/protocol/footer.py`): `{"url": "https://...", "title": "..."}`, with a claim or reply pointing at them by position. Resources are extracted from the speech as the seat sent it, prose and footer, so a DOI, arXiv id, PMID, NCT number or URL in either is found. The formats below are what the extractor reads; debaters are no longer asked for a references list.
+
 ### Inline Citations
 
 ```
@@ -38,7 +40,7 @@ According to Cook et al., 2024, Nature, DOI: 10.1038/s41586-024-12345-6, IL11 in
 See also arXiv:2401.12345 for additional evidence.
 ```
 
-### Structured Resource List (Preferred)
+### Structured Resource List
 
 ```
 **References:**

@@ -6,7 +6,7 @@ from typing import Any, Callable, Dict, Optional, Union
 from langgraph.types import Command
 
 from agents_debate.agents.base import InterruptException
-from agents_debate.core.state import DebateState, append_messages, create_message
+from agents_debate.core.state import DebateState, append_messages
 from agents_debate.engine.accept import (
     _store_speech_memory,
     failed_speech_command,
@@ -14,11 +14,11 @@ from agents_debate.engine.accept import (
     precheck_speech,
     room_context,
     room_messages,
+    speech_message,
 )
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
-from agents_debate.utils.speech_compliance import speech_tag_compliance
 
 logger = logging.getLogger(__name__)
 
@@ -120,23 +120,14 @@ Keep your response focused and relevant."""
         print_info(f"Generated mention response: {len(response)} chars")
 
         print_info("Creating mention response message")
-        # Create message (carrying the resources the reply extracted).
-        # Mention replies obey the same round+evidence tag contract.
-        message = create_message(
-            agent_name=agent.name, content=response, state=state, resources=_resources
-        )
-        research_status = getattr(agent, "last_research_status", None)
-        if research_status:
-            message["metadata"]["web_research"] = research_status
-        tag_meta = speech_tag_compliance(response, state.get("current_round"))
-        if tag_meta:
-            message["metadata"].update(tag_meta)
+        # Mention replies obey the same speech contract (prose plus footer).
+        message = speech_message(agent, response, state, _resources)
 
         print_debate_message(message, state)
 
         # A queued mention is still an accepted AI speech. Keep its finding and
         # citations on the same persistence path as ordinary agent turns.
-        _store_speech_memory(memory_client, agent, response, _resources)
+        _store_speech_memory(memory_client, agent, message["content"], _resources)
 
         # Build messages list
         messages_to_add = []
@@ -153,6 +144,7 @@ Keep your response focused and relevant."""
             agent_state = updated_agents[agent.name]
             agent_state["speaks_count"] = agent_state["speaks_count"] + 1
             agent_state["last_speak_time"] = message["timestamp"]
+            agent_state["footer_code"] = message["metadata"].get("footer_code")
 
         # Return to moderator with the response
         return Command(
@@ -383,22 +375,12 @@ Keep your response focused and relevant."""
             # transcript, memory citations and exports all see one truth
             resources = _verify_resources(resources)
 
-            # Create message with resources. The round+evidence tag check
-            # (plan M5.4) rides along as metadata — non-compliance shows as
-            # a GUI badge, never blocks the speech.
-            message = create_message(
-                agent_name=agent_name, content=response, state=state, resources=resources
-            )
-            research_status = getattr(agent, "last_research_status", None)
-            if research_status:
-                message["metadata"]["web_research"] = research_status
-            tag_meta = speech_tag_compliance(response, state.get("current_round"))
-            if tag_meta:
-                message["metadata"].update(tag_meta)
+            # The prose becomes the message; a missing or broken footer is marked, never fatal.
+            message = speech_message(agent, response, state, resources)
             print_debate_message(message, state)
 
             # Store to memory (only if not interrupted)
-            _store_speech_memory(memory_client, agent, response, resources)
+            _store_speech_memory(memory_client, agent, message["content"], resources)
 
             # Update agent state
             updated_agents = state["agents"].copy()
@@ -407,6 +389,7 @@ Keep your response focused and relevant."""
                 agent_state["speaks_count"] = agent_state["speaks_count"] + 1
                 agent_state["last_speak_time"] = message["timestamp"]
                 agent_state["consecutive_failures"] = 0
+                agent_state["footer_code"] = message["metadata"].get("footer_code")
                 agent_state["circuit_state"] = "closed"
                 agent_state["circuit_reopen_round"] = None
 

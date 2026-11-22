@@ -20,6 +20,7 @@ from agents_debate.providers.base import (
     AgentResult,
     enforce_agent_result_contract,
 )
+from agents_debate.protocol.footer import FOOTER_FORMAT, FOOTER_REMINDER
 from agents_debate.providers.research_status import normalize_search_activity
 from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
@@ -146,6 +147,7 @@ class ProviderAgent(BaseAgent):
         current_round = state["current_round"]
         history = get_debate_history(state, max_messages=10)
         lang = state_lang(state)
+        seat = state["agents"].get(self.name)
 
         # Build instruction
         instruction = self._build_instruction(
@@ -157,6 +159,7 @@ class ProviderAgent(BaseAgent):
             memory_context=memory_context,
             extra_context=extra_context,
             lang=lang,
+            footer_code=seat.get("footer_code") if seat else None,
         )
 
         # Build system prompt (for setting persona)
@@ -243,8 +246,13 @@ class ProviderAgent(BaseAgent):
         memory_context: Optional[str] = None,
         extra_context: Optional[str] = None,
         lang: str = "en",
+        footer_code: Optional[str] = None,
     ) -> str:
-        """Build instruction to send to Agent; the stage name is in the debate language."""
+        """Build instruction to send to Agent; the stage name is in the debate language.
+
+        An agent ends its speech with the JSON footer; a person never types JSON (design 11
+        section 3), so a ``human`` seat is asked for prose only. ``footer_code`` is why this
+        seat's last footer was not read; it is a fixed code, never agent text."""
         stage_guidance = _STAGE_GUIDANCE.get(
             current_stage,
             "State your position clearly and respond to the available discussion context.",
@@ -279,8 +287,16 @@ class ProviderAgent(BaseAgent):
             "3. **VERIFY EXISTENCE** - before citing any article/report/paper, confirm it exists via search"
             if research_enabled
             else "2. Cite only sources explicitly present in the supplied context; do not invent or imply verification.\n"
-            "3. If none are supplied, write `None independently checked in this turn` in the references section."
+            "3. If none are supplied, say that no external sources were independently checked in this turn."
         )
+        if getattr(self.provider, "kind", None) == "human":
+            footer_block = "Put each source's link in the text where you use it."
+        else:
+            footer_block = (
+                'List every source you cite in the footer\'s "sources".\n\n' + FOOTER_FORMAT
+            )
+            if footer_code:
+                footer_block += "\n\n" + FOOTER_REMINDER.format(code=footer_code)
         instruction = f"""## Topic
 {external_input_block(topic)}
 
@@ -321,33 +337,15 @@ the evidence supports your inference, and introduce new evidence or reasoning in
 rephrasing an earlier point. Use a natural number of paragraphs; do not force two matching
 reasons or a canned conclusion. Be concise but substantive (roughly 150-300 words).
 
-End each substantive evidence/reasoning paragraph with one compliance tag on its own line:
-`(R{current_round} | evidence: <real source identifier or URL>)`, or
-`(R{current_round} | general observation)` if the paragraph makes no externally verifiable
-factual claim. Use the exact current round number. Include at least one such tag per speech.
-Finish with the structured references section below.
-
-Then finish with the structured references section required below.
-
 ## CITATION REQUIREMENTS - IMPORTANT
 
 1. **NEVER fabricate citations** - all references must come from real sources
 {citation_tool_rule}
-4. **FORMAT** - end your message with a references list, one line per source.
-   The extractor reads inline identifiers only (DOI, arXiv URL, PMID, NCT,
-   plain URL), so put the identifier itself in each line, for example:
-
-**References:**
-- Zhao et al. 2024, Nature — DOI: 10.1038/s41586-024-12345-6
-- ExPeL paper — https://arxiv.org/abs/2309.07045
-- Industry survey — https://example.com/report
-
-5. **NO FAKE CITATIONS** - if you cannot find a real source:
+4. **NO FAKE CITATIONS** - if you cannot find a real source:
    - search again with tools, or
-   - state "This is a general observation" without a citation
+   - say it is a general observation without a citation
    - never invent authors, years, DOIs, or URLs
-
-Please output your statement directly, followed by the structured references section.
+5. {footer_block}
 """
         return instruction
 

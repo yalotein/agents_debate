@@ -23,7 +23,6 @@ from agents_debate.engine.speaker import create_agent_node
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult, validate_agent_result
 from agents_debate.utils.export import DebateExporter
-from agents_debate.utils.speech_compliance import speech_tag_compliance
 
 
 def valid_success(result_text="a real speech") -> AgentResult:
@@ -127,34 +126,8 @@ class TestCallPathDegrades:
         assert "PRIVATE_PROVIDER_ERROR_CANARY" not in str(raised.value)
 
 
-class TestSpeechTagCompliance:
-    """The other M5.4 contract: the (R{round} | evidence: ...) tag per speech."""
-
-    def test_speech_with_round_and_evidence_tag_passes(self):
-        assert (
-            speech_tag_compliance("Reason one. (R2 | evidence: Zhao 2024, https://x.y/1)", 2) == {}
-        )
-
-    def test_general_observation_tag_passes(self):
-        assert speech_tag_compliance("Reason one. (R3 | general observation)", 3) == {}
-
-    def test_speech_missing_tags_is_flagged(self):
-        meta = speech_tag_compliance("A speech with reasons but no tags at all.", 2)
-        assert meta["tag_compliance"] is False
-        assert "tag" in meta["reason"]
-
-    def test_speech_tagging_the_wrong_round_is_flagged(self):
-        meta = speech_tag_compliance("Reason one. (R1 | general observation)", 2)
-        assert meta["tag_compliance"] is False
-
-    def test_human_style_acknowledgement_without_tags_is_flagged(self):
-        # Mention replies and short acknowledgements obey the same contract.
-        meta = speech_tag_compliance("收到，谢谢你的评论！", 1)
-        assert meta["tag_compliance"] is False
-
-
 class TaglessAgent:
-    """Agent stub whose speeches carry no round+evidence tags."""
+    """Agent stub that answers with a fixed speech."""
 
     name = "Bot_1"
     stance = "support"
@@ -177,26 +150,22 @@ def run_speech(agent):
     return [m for m in result.update["messages"] if m["agent_name"] == "Bot_1"][-1]
 
 
-class TestTagComplianceWiring:
-    def test_untagged_speech_lands_with_non_compliance_metadata(self):
-        message = run_speech(TaglessAgent("my untagged opinion, stated plainly"))
-        assert message["content"] == "my untagged opinion, stated plainly"
-        assert message["metadata"]["tag_compliance"] is False
-        assert message["metadata"]["reason"]
-
-    def test_tagged_speech_lands_without_metadata_flag(self):
-        message = run_speech(TaglessAgent("Reason. (R1 | evidence: Zhao 2024, https://x.y/1)"))
-        assert message["metadata"].get("tag_compliance") is not False
+class TestSpeechFooterWiring:
+    def test_speech_without_footer_lands_marked_absent(self):
+        message = run_speech(TaglessAgent("my opinion, stated plainly"))
+        assert message["content"] == "my opinion, stated plainly"
+        assert message["metadata"]["ledger_parse"] == "absent"
+        assert message["metadata"]["footer_code"] == "FOOTER_MISSING"
 
     def test_export_carries_the_metadata(self, tmp_path):
-        message = run_speech(TaglessAgent("no tags here"))
+        message = run_speech(TaglessAgent("no footer here"))
         state = create_initial_state(
             "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
         )
         state["messages"] = [message]
         path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "e.json"))
         exported = json.loads(Path(path).read_text())
-        assert exported["messages"][0]["metadata"]["tag_compliance"] is False
+        assert exported["messages"][0]["metadata"]["ledger_parse"] == "absent"
 
     def test_export_archive_is_private_and_created_atomically(self, tmp_path):
         message = run_speech(TaglessAgent("private transcript"))

@@ -11,6 +11,7 @@ Python package for the debate engine, the capability layer and its three faces (
 | [migrations/](migrations/) | SQL migrations of schema `agents_debate` (the tenant store) and their rollback twins |
 | [net/](net/) | `egress.py`: the one egress guard for addresses nobody vetted (A2A agents, cited links): one lookup, the socket pinned to that address, non-public ranges refused, no redirects |
 | [prompts/](prompts/) | Folder |
+| [protocol/](protocol/) | The discussion protocol v2 read by code: the speech footer (`footer.py`) |
 | [providers/](providers/) | Folder |
 | [utils/](utils/) | Folder |
 | [__init__.py](__init__.py) | File |
