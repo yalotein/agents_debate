@@ -66,29 +66,17 @@ Claude responds with:
 
 ### ✅ The Solution
 
-Add permission configuration to `ClaudeCodeProvider`:
+Turn on web search, the one tool a debater gets (`--allowedTools WebSearch`):
 
 ```python
-# In provider_config:
-provider_config = {
-    "permission_mode": "bypassPermissions",
-    "allowed_tools": [
-        "WebSearch",
-        "WebFetch",
-        "Bash",
-        "Read",
-        "mcp__firecrawl-mcp__*",
-        "mcp__web-search-prime__*"
-    ]
-}
+provider_config = {"web_search": True}  # the default
 ```
 
-This translates to CLI arguments:
-```bash
-claude -p \
-  --permission-mode bypassPermissions \
-  --allowedTools WebSearch,WebFetch,Bash,Read
-```
+A config takes only `model`, `web_search` and `timeout`. `permission_mode`,
+`allowed_tools`, `disallowed_tools` and binary paths are refused with
+`ValueError` on every path (`DebateConfig`, `create_provider_agent`,
+`create_provider`): tools and permissions are the operator's, never a caller's
+(ruling F11). Never give a debater `Bash` or `bypassPermissions`.
 
 ---
 

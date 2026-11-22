@@ -133,3 +133,20 @@ def test_a_debate_config_cannot_choose_the_binary_tools_or_permissions(probes, k
     with pytest.raises(ValueError, match=f"Unknown provider_config keys: {key}"):
         DebateOrchestrator(provider_type="claude_code").setup(config)
     assert probes == []
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("allowed_tools", ["Bash"]), ("disallowed_tools", []),
+     ("permission_mode", "bypassPermissions"), ("claude_path", "/tmp/evil")],
+)  # fmt: skip
+def test_a_python_caller_cannot_choose_the_binary_tools_or_permissions(key, value):
+    """NEW-142: the factory and create_provider_agent apply the same allow list (F11)."""
+    from agents_debate.agents import create_provider_agent
+    from agents_debate.providers import create_provider
+
+    with pytest.raises(ValueError, match=f"Unknown provider_config keys: {key}"):
+        create_provider_agent("A", "p", provider_config={key: value})
+    with pytest.raises(ValueError, match=f"Unknown provider_config keys: {key}"):
+        create_provider("claude_code", **{key: value})
+    assert create_provider_agent("A", "p", provider_config={"timeout": 30}).provider.timeout == 30

@@ -37,8 +37,10 @@ def create_provider(provider_type: str, **kwargs) -> AgentProvider:
         Provider instance
 
     Raises:
-        ValueError: Unsupported Provider type
+        ValueError: Unsupported Provider type, or a key outside DEBATE_CONFIG_KEYS: tools,
+            permissions and binary paths never come from a caller's config (F11, NEW-142)
     """
+    _refuse_unknown(kwargs)
     return _provider_class(provider_type)(**kwargs)
 
 
@@ -62,6 +64,15 @@ def provider_kind(provider: object) -> Optional[str]:
 DEBATE_CONFIG_KEYS = frozenset({"model", "web_search", "timeout"})
 
 
+def _refuse_unknown(provider_config: dict) -> None:
+    unknown = set(provider_config) - DEBATE_CONFIG_KEYS
+    if unknown:
+        raise ValueError(
+            f"Unknown provider_config keys: {', '.join(sorted(unknown))} "
+            f"(a debate may set only {', '.join(sorted(DEBATE_CONFIG_KEYS))})"
+        )
+
+
 def _accepted_keys(provider_class: type[AgentProvider]) -> set[str]:
     return set(inspect.signature(provider_class.__init__).parameters) & DEBATE_CONFIG_KEYS
 
@@ -80,12 +91,7 @@ def provider_config_for(
     accepted = _accepted_keys(_provider_class(provider_type))
     if provider_type != debate_kind:
         accepted.discard("model")
-    unknown = set(provider_config) - DEBATE_CONFIG_KEYS
-    if unknown:
-        raise ValueError(
-            f"Unknown provider_config keys: {', '.join(sorted(unknown))} "
-            f"(a debate may set only {', '.join(sorted(DEBATE_CONFIG_KEYS))})"
-        )
+    _refuse_unknown(provider_config)
     config = {key: value for key, value in provider_config.items() if key in accepted}
     if model:
         config["model"] = model
