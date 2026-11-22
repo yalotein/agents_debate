@@ -257,7 +257,7 @@ Argument names checked against `AM/extensions/memory/server_tools_investigations
 |---|---|---|---|
 | `list_investigations` (`:280-284`) | `debates.start` | `workspace_id`, `limit` (exists after row 4 of section 11) | `investigations[].id, title, finding_count, last_activity` |
 | `search_memory` (memory file `:170-175`) | `debates.start` | `query`, `top_k`, `workspace_id` | `degraded`, `results[].metadata.namespace, thread_id` |
-| `recall_investigation` (`:175-181`) | `debates.start`, at most 3 calls | `investigation_id`, `budget_chars`, `workspace_id` | `decided[]`, `still_open[]` |
+| `recall_investigation` (`:175-181`) | `debates.start`, at most 3 calls | `investigation_id`, `budget_chars`, `narrative` (false), `workspace_id` | `decided[]`, `still_open[]` |
 | `start_investigation` (`:38-43`) | `memory.publish` | `investigation_id`, `title`, `workspace_id`, `idempotency_key` | `investigation_id` |
 | `record_finding` (`:73-80`) | `memory.publish` | `investigation_id`, `summary`, `detail`, `status`, `workspace_id`, `idempotency_key` | `event_id` |
 | `record_ruled_out` (`:101-107`) | `memory.publish` | `investigation_id`, `direction`, `reason`, `workspace_id`, `idempotency_key` | `event_id` |
@@ -364,7 +364,7 @@ Flipping D3 to automatic publish for team workspaces needs all of this: a team-p
 
 1. Title match, the default. `list_investigations`, drop rows with `finding_count = 0` and the debate's own id, keep rows whose title shares at least two tokens with the topic, newest first (AM already sorts by last activity, `AM/extensions/memory/repo_reads.py:168`), take three. Tokens come from the one word splitter in AD, `agents_debate/utils/text_tokens.py` ([40-i18n.md](40-i18n.md), section 6; I18N-01): Latin words, plus any two neighbouring characters inside a run of Chinese characters. For this match, Latin words shorter than three letters and stop words are dropped first.
 2. Semantic search replaces step 1 only when `search_memory` answers with `degraded` false and at least one hit in namespace `investigation`. Recall never depends on it alone (E18).
-3. For each of the three: `recall_investigation` with `budget_chars = 4000`. Only `decided` and `still_open` lines are used.
+3. For each of the three: `recall_investigation` with `budget_chars = 4000` and `narrative = false` (model prose for three recalls could outrun the 5 s; NEW-299). Only `decided` and `still_open` lines are used.
 4. The lines go into the opening instruction inside the fence, under the header "unverified claims from earlier debates", each with the earlier debate's title and date. The label that publish wrote gives speaker, stance and final state. A line with no such label was written by someone else in the workspace and is marked "unlabelled". Only `agreed` and `verdict` lines are worded as settled.
 5. `memory.share_with_remote` is false by default: `a2a` seats get no recalled lines.
 6. The `memory.recalled` event stores `status`, `method` (`title` or `semantic`), `investigations`, the exact `lines` shown, and `shared_with_remote`.
