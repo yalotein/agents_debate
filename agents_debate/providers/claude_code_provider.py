@@ -40,6 +40,8 @@ class ClaudeCodeProvider(AgentProvider):
     Call Claude Code Agent through Claude CLI.
     """
 
+    sees_tools = True  # the stream carries the WebSearch results
+
     #: Debate text is untrusted input (Feishu group members, GUI interrupts,
     #: other agents). The sandbox is an allow list (see ``_tool_policy_args``);
     #: this deny list is the second lock. WebSearch is controlled by ``web_search``.
@@ -234,55 +236,8 @@ class ClaudeCodeProvider(AgentProvider):
     def call_agent(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
-        """Call Claude Code Agent
-
-        Args:
-            instruction: User instruction
-            system_prompt: System prompt (for setting persona)
-            work_dir: Working directory
-
-        Returns:
-            AgentResult containing result and trajectory
-        """
-        start_time = datetime.now()
-
-        try:
-            # Build command
-            cmd = [
-                self.claude_path,
-                "-p",  # Non-interactive mode
-                "--output-format",
-                "json",  # JSON output
-                "--permission-mode",
-                self.permission_mode,  # Permission mode
-            ]
-
-            if self.model:
-                cmd.extend(["--model", self.model])
-
-            cmd.extend(self._tool_policy_args())
-
-            if system_prompt:
-                cmd.extend(["--append-system-prompt", system_prompt])
-
-            if work_dir:
-                cmd.extend(["--add-dir", work_dir])
-
-            # Popen + own session: the GUI's stop button must be able to
-            # kill an in-flight speech immediately (see _run_cli).
-            stdout, error = self._run_cli_with_retry(cmd, instruction, work_dir)
-            if error is not None:
-                return AgentResult(
-                    success=False, result="", trajectory=[], metadata={}, error=error
-                )
-
-            # Parse output
-            return self._parse_output(stdout or "", start_time)
-
-        except Exception as e:
-            return AgentResult(
-                success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
-            )
+        """Call Claude Code Agent; a speech streams, so its search results are seen (DISC-09)."""
+        return self.call_agent_streaming(instruction, system_prompt, work_dir)
 
     def _parse_output(self, output: str, start_time: datetime) -> AgentResult:
         """Parse Claude output (`json` or multi-line `stream-json`), line by line."""

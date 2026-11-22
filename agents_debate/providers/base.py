@@ -37,6 +37,10 @@ class AgentProvider(ABC):
     Claude Code CLI and Codex CLI implement this contract.
     """
 
+    #: The hub sees this provider's tool events, so a source's ``grounded`` can be measured
+    #: (design 11 section 6). False: the seat's tools are out of sight, ``grounded`` is null.
+    sees_tools = False
+
     @abstractmethod
     def get_name(self) -> str:
         """Get Provider name"""

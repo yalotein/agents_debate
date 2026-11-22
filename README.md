@@ -104,7 +104,7 @@ streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501
 Open **http://localhost:8501** — type a topic, hit 🚀 开始辩论. The self-hosted GUI opts out of Streamlit usage statistics by default.
 The GUI is available from this source checkout; `gui/` is not included in the wheel or sdist.
 
-**Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 8 probes per debate (4 concurrent) with a maximum 30-second connect/read timeout.
+**Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
 integration supports Claude Code and Codex); runtime depends on the provider, model, and
@@ -200,7 +200,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 8 probes per debate; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. Search activity is reported separately from citation status. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. Search activity is reported separately from citation status. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 

@@ -1,11 +1,12 @@
 """Bounded citation existence checks (plan 2026-10-05, M5.2).
 
-`verified` on a Resource means an HTTP fetch confirmed the cited thing
-exists; `format_valid` only means the shape looked right. This module is
-the fetch half: a HEAD probe per URL with a one-byte ranged-GET fallback,
-a per-debate request cap and a (5s, 5s) connect/read timeout, so a
-citation-heavy debate cannot turn into a web crawl and an offline host
-never blocks a speech. Probes run concurrently (small bounded pool), so a
+`verified` on a Resource is tri-state (DISC-10): True or False only after
+the URL answered (below 400 or not), None for "not checked" (the speech's
+budget was spent or the probe hit a network error); `format_valid` only
+means the shape looked right. This module is the fetch half: a HEAD probe
+per URL with a one-byte ranged-GET fallback, a per-speech request cap and a
+(5s, 5s) connect/read timeout, so a citation-heavy debate cannot turn into a
+web crawl and an offline host never blocks a speech. Probes run concurrently (small bounded pool), so a
 multi-citation speech pays one probe latency, not the sum.
 """
 
@@ -31,8 +32,8 @@ except ImportError:  # engine-only installs: checking stays off, flags stay hone
     requests = None  # type: ignore[assignment]
     RequestException = Exception  # type: ignore[assignment,misc]
 
-#: Per-debate budget; a citation-heavy debate must not become a crawl.
-DEFAULT_MAX_CHECKS = 8
+#: Per-speech budget (design 11 section 5: 4 link checks per speech).
+DEFAULT_MAX_CHECKS = 4
 #: (connect, read) seconds — a dead host fails fast instead of wedging the speech.
 DEFAULT_TIMEOUT: Tuple[int, int] = (5, 5)
 #: Seconds a host name's lookup may take; ``getaddrinfo`` itself has no timeout.
@@ -196,11 +197,12 @@ class _PinnedSession:
 
 
 class CitationChecker:
-    """Shared per-debate existence checker with a request budget.
+    """Shared per-debate existence checker with a per-speech request budget.
 
-    Every failure mode — timeout, refused connection, DNS, a checker bug at
-    the call site — leaves `verified` False, so the transcript stays honest
-    and the debate is never blocked by a link check.
+    A network failure (timeout, refused connection, TLS) leaves `verified`
+    None, "not checked", never False, and the debate is never blocked by a
+    link check. The cache of real answers is shared across the debate. A name
+    that does not resolve, or resolves to a non-public address, is False.
 
     The built-in transport pins its validated DNS answer to the socket. A
     caller-supplied `session` replaces that transport; such sessions are
@@ -255,7 +257,7 @@ class CitationChecker:
         """HEAD, with a ranged-GET fallback and validated manual redirects.
 
         Returns True/False from the final status (< 400), or None when the
-        network itself failed — None and False both leave verified False.
+        network itself failed: then `verified` is None, "not checked".
         """
         try:
             current_url = url
@@ -306,10 +308,11 @@ class CitationChecker:
     def check_resources(self, resources: List[Dict]) -> List[Dict]:
         """Return copies of `resources` with `verified` set from the probe.
 
-        A resource with no checkable URL, or one arriving after the budget
-        is spent, keeps verified=False — its format_valid flag still tells
-        the honest, weaker story. Cache hits are free: the same URL cited
-        again spends no budget. Uncached URLs within the budget probe
+        One call is one speech: it may send at most `max_checks` requests. A
+        resource with no checkable URL keeps its flag; one past the budget,
+        or whose probe hit a network error, gets verified=None ("not
+        checked"). Cache hits are free: the same URL cited again spends no
+        budget. Uncached URLs within the budget probe
         concurrently (bounded pool), so a speech citing several links pays
         one probe latency instead of the sum.
         """
@@ -329,12 +332,15 @@ class CitationChecker:
                 continue
             if url in self._cache:
                 copy["verified"] = self._cache[url]
-            elif url not in to_probe and self.requests_sent + len(to_probe) < self.max_checks:
+            elif url not in to_probe and len(to_probe) < self.max_checks:
                 to_probe[url] = None
+            elif url not in to_probe:
+                copy["verified"] = None  # over this speech's budget: not checked
 
         # Pass 2: probe the batch concurrently, cache the outcomes. The
         # shared Session is safe here: urllib3's pool is thread-safe and
         # the probes are stateless HEAD/GETs.
+        failed: set[str] = set()
         if to_probe:
             urls = list(to_probe)
             self.requests_sent += len(urls)
@@ -342,7 +348,10 @@ class CitationChecker:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 outcomes = list(pool.map(self._probe, urls))
             for url, outcome in zip(urls, outcomes):
-                self._cache[url] = outcome is True
+                if outcome is None:  # a network error is no answer; a later speech may retry
+                    failed.add(url)
+                else:
+                    self._cache[url] = outcome
 
         # Pass 3: everything now cached (or deliberately left out) maps back.
         for copy in checked:
@@ -352,4 +361,6 @@ class CitationChecker:
             url = check_url_for_resource(copy)
             if url is not None and url in self._cache:
                 copy["verified"] = self._cache[url]
+            elif url in failed:
+                copy["verified"] = None
         return checked

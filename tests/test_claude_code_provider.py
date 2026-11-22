@@ -168,7 +168,8 @@ class TestSandboxDefaults:
     @pytest.mark.parametrize(
         "method_name, output_args",
         [
-            ("call_agent", ["--output-format", "json"]),
+            # A speech streams, so its WebSearch results are seen (DISC-09, row 7.4).
+            ("call_agent", ["--output-format", "stream-json", "--verbose"]),
             ("call_agent_streaming", ["--output-format", "stream-json", "--verbose"]),
         ],
     )

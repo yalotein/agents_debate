@@ -2,6 +2,9 @@
 
 The runner writes it with each accepted speech (``runner/ledger.py``), so it can be read while
 the debate runs. Seats are named by id; ``seat_id`` null on a question means the room asked it.
+Each evidence item holds the states the hub measured (design 11 section 6, row 7.4): ``cited``,
+``reachable`` and ``grounded`` from the speech, and on a claim's own sources ``contradicted``,
+computed here from the replies.
 Every text here was written by an agent or a person: untrusted, for the reader to fence.
 """
 
@@ -13,6 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from ..errors import ApiError
+from ..protocol.evidence import contradicted
 from .context import Ctx
 from .debates import DebateRef
 
@@ -72,9 +76,16 @@ def get(ctx: Ctx, req: DebateRef) -> Ledger:
         (d,),
     ):
         replies.setdefault(r[0], []).append(Reply(**dict(zip(Reply.model_fields, r[1:]))))
+
+    def sourced(seat: UUID, evidence: list[dict], said: list[Reply]) -> list[dict]:
+        flag = contradicted(
+            seat, [(r.seat_id, r.move, r.withdrawn_round, r.evidence) for r in said]
+        )
+        return [{**e, "contradicted": flag} for e in evidence]
+
     claims = [
-        Claim(label=c[1], seat_id=c[2], round=c[3], text=c[4], evidence=c[5], status=c[6],
-              replies=replies.get(c[0], []))
+        Claim(label=c[1], seat_id=c[2], round=c[3], text=c[4], status=c[6],
+              evidence=sourced(c[2], c[5], replies.get(c[0], [])), replies=replies.get(c[0], []))
         for c in ctx.conn.execute(
             "SELECT id, label, seat_id, round, text, evidence, status FROM agents_debate.claims"
             " WHERE debate_id = %s ORDER BY event_seq", (d,))

@@ -263,7 +263,7 @@ class DebateGraph:
             citation_checker = citation_check.CitationChecker()
             print_info(
                 "Citation existence checks on "
-                f"(max {citation_check.DEFAULT_MAX_CHECKS} HEAD probes per debate)"
+                f"(max {citation_check.DEFAULT_MAX_CHECKS} HEAD probes per speech)"
             )
         else:
             citation_checker = None

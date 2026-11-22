@@ -71,7 +71,7 @@ class Resource(TypedDict):
     url: NotRequired[Optional[str]]  # URL/DOI link
     doi: NotRequired[Optional[str]]  # DOI (for papers)
     relevance: NotRequired[Optional[str]]  # How this resource is relevant
-    verified: Required[bool]  # Existence checked (fetch-level); never implied by shape
+    verified: Required[Optional[bool]]  # The URL answered (fetch-level); None: not checked
     format_valid: Required[bool]  # The URL/DOI/ID matches its expected regex shape
     confidence: Required[Optional[float]]  # Source reliability (0-1)
 

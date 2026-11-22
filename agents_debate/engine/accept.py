@@ -9,6 +9,7 @@ from langgraph.types import Command
 from agents_debate.core.state import DebateState, Resource, append_messages, create_message
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
+from agents_debate.protocol import evidence
 from agents_debate.protocol.footer import parse_speech
 from agents_debate.protocol.ledger import apply_footer, room_entries
 from agents_debate.protocol.stages import misses
@@ -81,10 +82,17 @@ def _store_speech_memory(
             log_failure(logger, "Failed to record citation")
 
 
-def speech_message(agent: Any, response: str, state: DebateState, resources: list) -> Any:
+def speech_message(
+    agent: Any, response: str, state: DebateState, resources: list, checker: Any = None
+) -> Any:
     """An accepted speech as a transcript message: the prose as its content, the footer read
-    into metadata (design 11 section 3). ``content_sha256`` covers the text as sent."""
+    into metadata (design 11 section 3), its sources' evidence states beside it (section 6)
+    and the prose's ``resources`` link-checked in the same per-speech budget. ``content_sha256``
+    covers the text as sent."""
     speech = parse_speech(response)
+    sees = getattr(getattr(agent, "provider", None), "sees_tools", False)
+    research = getattr(agent, "last_research_status", None) if sees else None
+    states, resources = evidence.check(speech.footer, resources, checker, research)
     message = create_message(
         agent_name=agent.name, content=speech.prose, state=state, resources=resources
     )
@@ -94,6 +102,7 @@ def speech_message(agent: Any, response: str, state: DebateState, resources: lis
     )
     if speech.footer is not None:
         meta["footer"] = speech.footer
+        meta["evidence"] = states
     if speech.code:  # the seat's next instruction repeats the format with this code
         meta["footer_code"] = speech.code
     research_status = getattr(agent, "last_research_status", None)
@@ -126,8 +135,11 @@ def ledgered(agent: Any, message: Any, state: DebateState, log: list) -> list:
     if not letter:
         return log
     active = [str(a.get("letter")) for a in state["agents"].values() if a["is_active"]]
+    footer = meta.get("footer")
+    if footer is not None:  # claims and replies carry their sources with the measured states
+        footer = {**footer, "sources": meta["evidence"]}
     new, meta["ledger_dropped"] = apply_footer(
-        log, letter, message["round_number"], stage, meta.get("footer"), told, active
+        log, letter, message["round_number"], stage, footer, told, active
     )
     return [*log, *new]
 

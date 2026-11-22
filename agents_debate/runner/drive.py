@@ -413,7 +413,8 @@ class Driver:
             text, meta = speech["content"], speech["metadata"]  # the prose; the footer is in meta
             sha = meta.get("content_sha256") or hashlib.sha256(text.encode()).hexdigest()
             payload |= {"text": text, "content_sha256": sha}  # the sha covers the text as sent
-            payload |= {k: meta[k] for k in ("ledger_parse", "footer_code", "footer") if k in meta}
+            payload |= {k: meta[k] for k in ("ledger_parse", "footer_code", "footer", "evidence")
+                        if k in meta}  # fmt: skip
             payload["ledger"] = {"dropped": meta.get("ledger_dropped", 0), "obligations": told,
                                  "misses": meta.get("ledger_misses") or []}  # fmt: skip
         c = self.claim

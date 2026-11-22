@@ -80,9 +80,13 @@ def ledger_round_trip(api, host, outsider, team):
             driver.logged = len(state["ledger"])
             turns[(name, round_)] = turn["id"]
 
-        say("Ada", 1, DebateStage.OPENING, footer(claims=[{"text": "CI time halves."}]))
+        say("Ada", 1, DebateStage.OPENING, footer(
+            claims=[{"text": "CI time halves.", "sources": [1]}],
+            sources=[{"url": "https://a.example/ci"}]))  # fmt: skip
         say("Bo", 1, DebateStage.OPENING, footer(
-            replies=[{"claim": "A1", "move": "rebut", "text": "Only for unit tests."}],
+            replies=[{"claim": "A1", "move": "rebut", "text": "Only for unit tests.",
+                      "sources": [1]}],
+            sources=[{"url": "https://b.example/suite"}],
             open_questions=[{"text": "Which suite?", "to": "A", "claim": "A1"}]))  # fmt: skip
         say("Ada", 2, DebateStage.REBUTTAL, footer(answers=[{"question": "Q1", "text": "All."}]))
         with store.held(claim) as conn:
@@ -114,6 +118,15 @@ def ledger_round_trip(api, host, outsider, team):
                        " AND type = 'speech.accepted' ORDER BY seq DESC LIMIT 1", debate)[0][0]  # fmt: skip
         assert payload["ledger"] == {"dropped": 0, "obligations": told,  # Q1 answered, A1 not
                                      "misses": ["OBLIGATION_SKIPPED"]}  # fmt: skip
+        # Row 7.4: the evidence states ride with the speech and its ledger rows; checks were off
+        # and the seat's tools unseen, so reachable and grounded read "not checked".
+        cited = {"url": "https://a.example/ci", "title": "", "cited": True, "reachable": None,
+                 "grounded": None}  # fmt: skip
+        first = rows("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+                     " AND type = 'speech.accepted' ORDER BY seq LIMIT 1", debate)[0][0]  # fmt: skip
+        assert first["evidence"] == [cited]
+        assert rows("SELECT evidence FROM agents_debate.claims WHERE debate_id = %s",
+                    debate) == [([cited],)]  # fmt: skip
 
         path = f"/ad/v1/w/{team}/debates/{debate}/ledger"
         got = api.get(path, headers={"Authorization": f"Bearer {host.token}"})
@@ -121,6 +134,9 @@ def ledger_round_trip(api, host, outsider, team):
         body = got.json()
         (a1,) = body["claims"]
         assert (a1["label"], a1["status"], a1["seat_id"]) == ("A1", "unanswered", seats["Ada"])
+        # Bo's standing rebut cites a source of its own: A1's source is contradicted.
+        assert a1["evidence"] == [{**cited, "contradicted": True}]
+        assert a1["replies"][0]["evidence"][0]["url"] == "https://b.example/suite"
         assert [(r["move"], r["seat_id"]) for r in a1["replies"]] == [("rebut", seats["Bo"])]
         assert [(q["label"], q["claim"], q["status"]) for q in body["questions"]] == [
             ("Q1", "A1", "answered")]  # fmt: skip

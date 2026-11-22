@@ -200,7 +200,7 @@ def test_default_transport_dials_the_dns_answer_that_was_validated(monkeypatch):
         [resource("http://rebind.attacker.test/path")]
     )
 
-    assert checked[0]["verified"] is False
+    assert checked[0]["verified"] is None  # the connect failed: not checked
     assert resolutions == ["rebind.attacker.test"]
     assert socket_targets == [("93.184.216.34", 80)]
 

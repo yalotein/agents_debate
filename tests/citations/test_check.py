@@ -71,11 +71,11 @@ def test_unreachable_port_fails_false_and_fast():
     assert elapsed < 10, "the failure path must be bounded, never hang the debate"
 
 
-def test_slow_response_times_out_without_verifying(local_url):
+def test_slow_response_times_out_as_not_checked(local_url):
     checked = CitationChecker(timeout=(0.05, 0.05), allow_private_networks=True).check_resources(
         [resource(f"{local_url}/slow")]
     )
-    assert checked[0]["verified"] is False
+    assert checked[0]["verified"] is None  # a timeout is no answer: not checked, never False
 
 
 def test_ranged_get_does_not_download_oversized_body(local_url):
@@ -99,10 +99,10 @@ class ExplodingSession:
 
 
 def test_network_exception_is_caught_not_raised():
-    checked = CitationChecker(
-        session=ExplodingSession(), allow_private_networks=True
-    ).check_resources([resource("https://example.com/paper")])
-    assert checked[0]["verified"] is False
+    checker = CitationChecker(session=ExplodingSession(), allow_private_networks=True)
+    checked = checker.check_resources([resource("https://example.com/paper")])
+    assert checked[0]["verified"] is None
+    assert "https://example.com/paper" not in checker._cache  # a later speech may try again
 
 
 def test_tls_validation_error_fails_closed_on_pinned_transport(monkeypatch):
@@ -127,7 +127,7 @@ def test_tls_validation_error_fails_closed_on_pinned_transport(monkeypatch):
     checked = CitationChecker(timeout=(0.1, 0.1)).check_resources(
         [resource("https://tls-fail.example.test/paper")]
     )
-    assert checked[0]["verified"] is False
+    assert checked[0]["verified"] is None  # no HTTP answer: not checked
 
 
 def test_redirect_loop_stops_at_the_bounded_hop_limit(monkeypatch):
@@ -152,12 +152,15 @@ def test_redirect_loop_stops_at_the_bounded_hop_limit(monkeypatch):
     assert len(session.head_calls) == 6  # initial request plus at most five redirects
 
 
-def test_per_debate_cap_bounds_the_request_count():
-    session = FakeSession(statuses=[200, 200])
+def test_per_speech_cap_bounds_the_request_count():
+    session = FakeSession(statuses=[200, 404, 200, 200])
     checker = CitationChecker(max_checks=2, session=session, allow_private_networks=True)
     checked = checker.check_resources([resource(f"https://example.com/{i}") for i in range(4)])
     assert len(session.head_calls) == 2, "only the first max_checks resources may spend a request"
-    assert [r["verified"] for r in checked] == [True, True, False, False]
+    assert [r["verified"] for r in checked] == [True, False, None, None]  # past it: not checked
+    again = checker.check_resources([resource(f"https://example.com/{i}") for i in range(4)])
+    assert len(session.head_calls) == 4, "the next speech has its own budget"
+    assert [r["verified"] for r in again] == [True, False, True, True]
 
 
 def test_cache_hit_does_not_spend_the_cap():
@@ -170,7 +173,7 @@ def test_cache_hit_does_not_spend_the_cap():
     assert [r["verified"] for r in checked] == [True, True]
 
 
-@pytest.mark.parametrize("max_checks", [-1, 9])
+@pytest.mark.parametrize("max_checks", [-1, 5])
 def test_citation_probe_budget_cannot_be_increased_or_negative(max_checks):
     with pytest.raises(ValueError, match="max_checks must be between"):
         CitationChecker(max_checks=max_checks)
@@ -272,5 +275,5 @@ def test_probe_fanout_never_exceeds_documented_worker_limit():
     )
 
     assert len(checked) == 8
-    assert all(item["verified"] for item in checked)
+    assert [item["verified"] for item in checked] == [True] * 4 + [None] * 4  # per-speech cap
     assert session.max_in_flight == DEFAULT_MAX_WORKERS == 4

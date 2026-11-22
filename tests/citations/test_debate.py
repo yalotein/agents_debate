@@ -77,7 +77,7 @@ def test_checker_crash_never_blocks_the_speech():
     assert reply["resources"][0]["verified"] is False
 
 
-def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
+def test_probe_budget_holds_per_speech_across_a_complete_multi_round_debate(
     tmp_path, monkeypatch, local_url
 ):
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
@@ -98,10 +98,10 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
             self.speeches = 0
 
         def generate_response(self, state, memory_context=None, extra_context=None):
-            start = self.offset + self.speeches * 3
+            start = self.offset + self.speeches * 5
             self.speeches += 1
             resources = [
-                resource(f"{local_url}/source-{index}") for index in range(start, start + 3)
+                resource(f"{local_url}/source-{index}") for index in range(start, start + 5)
             ]
             return "A synthetic citation-heavy speech.", resources
 
@@ -121,7 +121,7 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
     )
     agents = {
         "Pro": MultiRoundCitingAgent("Pro", "support", 0),
-        "Con": MultiRoundCitingAgent("Con", "oppose", 6),
+        "Con": MultiRoundCitingAgent("Con", "oppose", 10),
     }
     orchestrator = DebateOrchestrator()
     orchestrator.setup(config, prebuilt_agents=agents)
@@ -130,12 +130,11 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
     assert result["success"] is True
     speeches = [message for message in result["state"]["messages"] if message["role"] == "agent"]
     assert len(speeches) == 4
-    assert sum(len(message["resources"]) for message in speeches) == 12
-    assert checker.requests_sent == 8
-    all_resources = [resource for message in speeches for resource in message["resources"]]
-    assert sum(resource["verified"] for resource in all_resources) == 8
-    assert sum(not resource["verified"] for resource in all_resources) == 4
-    assert len([request for request in SEEN_REQUESTS if request[0] == "HEAD"]) == 8
+    assert sum(len(message["resources"]) for message in speeches) == 20
+    assert checker.requests_sent == 16  # 4 per speech
+    for message in speeches:  # the fifth link of each speech is over its budget: not checked
+        assert [r["verified"] for r in message["resources"]] == [True] * 4 + [None]
+    assert len([request for request in SEEN_REQUESTS if request[0] == "HEAD"]) == 16
 
 
 def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, capsys):

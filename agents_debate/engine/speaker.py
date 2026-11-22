@@ -45,21 +45,6 @@ def create_agent_node(
         Function usable as LangGraph node
     """
 
-    def _verify_resources(resources):
-        """Existence-check resources before they land in the transcript.
-
-        The checker is shared per debate, so its request budget bounds the
-        whole debate; any failure here leaves verified=False — a link check
-        must never block or break a speech.
-        """
-        if citation_checker is None or not resources:
-            return resources
-        try:
-            return citation_checker.check_resources(resources)
-        except Exception:
-            print_warning("Citation existence check failed; verified stays False")
-            return resources
-
     # Helper function to handle pending @mention messages
     def _handle_pending_mention(
         agent,
@@ -118,12 +103,12 @@ Keep your response focused and relevant."""
             response, _resources = result
         else:
             response, _resources = result, []
-        _resources = _verify_resources(_resources)
         print_info(f"Generated mention response: {len(response)} chars")
 
         print_info("Creating mention response message")
         # Mention replies obey the same speech contract (prose plus footer).
-        message = speech_message(agent, response, state, _resources)
+        message = speech_message(agent, response, state, _resources, citation_checker)
+        _resources = message["resources"]
 
         print_debate_message(message, state)
 
@@ -384,13 +369,11 @@ Keep your response focused and relevant."""
                                 memory_client,
                             )
 
-            # No interrupt - process this agent's response normally
-            # Existence-check citations before the message lands, so the
-            # transcript, memory citations and exports all see one truth
-            resources = _verify_resources(resources)
-
-            # The prose becomes the message; a missing or broken footer is marked, never fatal.
-            message = speech_message(agent, response, state, resources)
+            # No interrupt - process this agent's response normally. The prose becomes the
+            # message; a missing or broken footer is marked, never fatal. Its sources are
+            # link-checked before it lands, so transcript, memory and exports see one truth.
+            message = speech_message(agent, response, state, resources, citation_checker)
+            resources = message["resources"]
             print_debate_message(message, state)
             ledger = ledgered(agent, message, state, log)
 

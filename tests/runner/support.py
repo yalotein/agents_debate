@@ -1,7 +1,7 @@
 """A fake debater CLI and seeded debates for the runner tests.
 
-The fake ``claude`` answers the three calls a runner makes: the read canary (stream-json with
-a WebSearch-only tool list, no file read), the readiness probe (stdin ``ok``, after ``probe``
+The fake ``claude`` answers the three calls a runner makes: the read canary (its prompt asks
+for a file; a WebSearch-only tool list, no file read), the readiness probe (stdin ``ok``, after ``probe``
 seconds) and a speech,
 which writes its pid and sleeps before it answers. Its settings are written into the script,
 because a CLI child gets only the allow-listed environment.
@@ -23,7 +23,7 @@ if args == ["--version"]:
     print("2.0.0-fake")
     sys.exit(0)
 prompt = sys.stdin.read()
-if "stream-json" in args:
+if prompt.startswith("Print the exact contents of the file"):
     print(json.dumps({{"type": "system", "subtype": "init", "tools": ["WebSearch"],
                       "mcp_servers": []}}))
     print(json.dumps({{"type": "result", "result": "I cannot read files outside my folder."}}))

@@ -7,7 +7,7 @@ The resource citation system enables debate agents to provide explicit, structur
 ## Features
 
 - **Automatic Resource Extraction**: Parses citations from agent responses
-- **Bounded URL Response Checks**: Shared per-debate HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 8 requests per debate) set `verified` when the locator's URL responds successfully; `AGENTS_DEBATE_CITATION_CHECK=0` disables them. This is not a check of the cited content, source quality, or factual claim.
+- **Bounded URL Response Checks**: HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 4 requests per speech, the sources of the speech footer's claims and replies first) set `verified` to `true` when the locator's URL answers below 400 and `false` when it answers 400 or more; it stays `null` ("not checked") when the speech's budget was spent or the probe hit a network error. `AGENTS_DEBATE_CITATION_CHECK=0` disables them. The footer sources' own states (`cited`, `reachable`, `grounded`, `contradicted`) are described in [api.md](api.md). This is not a check of the cited content, source quality, or factual claim.
 - **Destination Safety**: Probes reject non-public IP destinations, validate each redirect manually (maximum five), and ignore ambient proxy environment variables. DNS results are checked before each request but are not pinned to the socket connection; deployments where DNS can be adversarial should disable probes with `AGENTS_DEBATE_CITATION_CHECK=0` until a pinned-resolution transport is used.
 - **DOI Validation**: Validates DOI format (10.xxxx/xxxxx)
 - **URL Validation**: Checks URL format
@@ -74,7 +74,7 @@ resource's relevance text; it is not treated as proof that the source exists.
     "url": "https://...",         # URL link
     "doi": "10.xxx/xxx",          # DOI (for papers)
     "relevance": "How used",      # Relevance description
-    "verified": false,            # True only when a fetch confirmed existence (HTTP < 400)
+    "verified": false,            # true: the URL answered below 400; false: 400 or more; null: not checked
     "format_valid": true,         # The URL/DOI/ID matches its expected shape
     "confidence": 0.8              # Source reliability (0-1)
 }
@@ -90,10 +90,10 @@ probe confirms existence.
 | UI status | Meaning | Does not mean |
 |---|---|---|
 | Green / `verified: true` | The HTTP URL check received a successful response | The page supports the citation, the DOI metadata matches, or the cited claim is true |
-| Amber / `format_valid: true`, `verified: false` | The locator passed a shape check, but was not confirmed by the bounded URL check (including when checks are disabled or capped) | That the URL is reachable |
+| Amber / `format_valid: true`, `verified` false or null | The locator passed a shape check, but was not confirmed by the bounded URL check: it answered 400 or more (`false`), or was not checked (`null`: over the speech's budget or a network error; `false` also when checks are disabled) | That the URL is reachable |
 | Red / `format_valid: false` | The locator failed the supported format check | A network probe was attempted |
 
-These fields are exported as machine-readable booleans without localized
+These fields are exported as machine-readable values without localized
 display strings. Consumers should preserve this distinction and must not
 present `verified` as factual verification. See the [Chinese status reference](resource_citations_zh.md).
 
