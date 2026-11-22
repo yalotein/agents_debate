@@ -161,6 +161,7 @@ def _append_event(ctx: Ctx, debate_id: UUID, kind: str, payload: dict) -> None:
         " payload) VALUES (%s, %s, %s, %s, 'user', %s, %s::jsonb)",
         (ctx.workspace, debate_id, row[0], kind, ctx.user_id, json.dumps(payload)),
     )
+    ctx.conn.execute("SELECT pg_notify('ad_events', %s)", (str(debate_id),))  # on commit
 
 
 def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:

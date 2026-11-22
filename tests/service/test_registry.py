@@ -54,7 +54,7 @@ def test_ids_cli_paths_and_tool_names_are_unique_and_wave_4_is_complete():
         assert len(values) == len(set(values)), attribute
     assert set(BY_ID) == set(PASS_THROUGH) | {
         "debates.create", "debates.list", "debates.get", "debates.update", "debates.delete",
-        "system.doctor",
+        "system.doctor", "events.list",
     }  # fmt: skip
     delete = BY_ID["debates.delete"]
     assert delete.mcp is None and delete.face_reason["mcp"] == "administration"

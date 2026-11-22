@@ -274,6 +274,18 @@
    "http": ["DELETE", "/ad/v1/w/{ws}/debates/{debate_id}", "debates_delete", {"debate_id": ["path", true]}],
    "cli": ["debates delete", {"debate_id": ["ID", true], "yes": ["--yes", false]}]
   },
+  "events.list": {
+   "permission": "member",
+   "faces": ["cli", "http", "mcp", "web"],
+   "reasons": {},
+   "arguments": {"debate_id": {"required": true}, "after_seq": {"required": false, "default": 0}, "limit": {"required": false, "default": 50}, "wait_s": {"required": false, "default": 0}},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["GET", "/ad/v1/w/{ws}/debates/{debate_id}/events", "events_list", {"debate_id": ["path", true], "after_seq": ["query", false], "limit": ["query", false], "wait_s": ["query", false]}],
+   "cli": ["debates events", {"debate_id": ["ID", true], "after_seq": ["--after-seq", false], "limit": ["--limit", false], "wait_s": ["--wait-s", false]}],
+   "mcp": ["debate_events", {"debate_id": true, "after_seq": false, "limit": false, "wait_s": false, "workspace_id": false}, true]
+  },
   "system.doctor": {
    "permission": "signed_in",
    "faces": ["cli", "http", "mcp", "web"],

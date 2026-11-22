@@ -308,6 +308,9 @@ def _show(cap: Cap, body: Any, lang: str) -> None:
         _table(head, rows)
         if body.get("next_cursor"):
             print(t("cli.list.next", cursor=body["next_cursor"]))
+    elif cap.id == "events.list":
+        for event in body["items"]:
+            print(f"{event['seq']}  {event['type']}  {event['payload'].get('text') or ''}".rstrip())
     elif cap.id == "system.doctor":
         for check in body["checks"]:
             state = t("cli.doctor.ok") if check["ok"] else check["cause"]

@@ -25,11 +25,11 @@ from pydantic_core import PydanticUndefined, to_jsonable_python
 
 from agents_debate.errors import CODES
 from agents_debate.faces.cli import build_parser
-from agents_debate.faces.http import TRANSPORT, create_app
+from agents_debate.faces.http import STREAMS, TRANSPORT, create_app
 from agents_debate.faces.mcp import UNTRUSTED, build_server
 from agents_debate.i18n import catalogue
 from agents_debate.identity import Platform
-from agents_debate.service.registry import CAPS, FACES, REASONS, Cap
+from agents_debate.service.registry import BY_ID, CAPS, FACES, REASONS, Cap
 from tests.tier2 import requires_tier2
 
 GOLDEN = Path(__file__).parent / "golden" / "faces.json"
@@ -193,6 +193,10 @@ def test_http_routes_are_the_registry_and_nothing_else(openapi):
         served.add((method, path))
     documented = {(m.upper(), p) for p, ops in doc["paths"].items() for m in ops}
     assert documented == served, "an OpenAPI operation outside CAPS"
+    for path, cap_id in STREAMS.items():  # a stream form: a GET beside its capability's route
+        cap = BY_ID[cap_id]
+        assert cap.http == ("GET", path.removesuffix("/stream")) and "web" in cap.faces, path
+        served.add(("GET", path))
     for route in routes:  # the app itself, hidden routes included
         path = getattr(route, "path", "")
         if not path.startswith("/ad/v1") or path in TRANSPORT:

@@ -4,7 +4,7 @@ Routes are generated, never written by hand. Path values come from the path; the
 fields come from the JSON body (POST, PATCH, PUT) or the query (GET, DELETE). The whole request
 is then checked by the capability's own model, so every face refuses the same input. Transport
 routes, which are not capabilities: ``/health``, ``/ready``, ``/ad/v1/meta``, ``/openapi.json``,
-``/ad/v1/mcp``.
+``/ad/v1/mcp``. ``events.list`` also has a stream form, ``.../events/stream`` (``faces/stream.py``).
 
 Every route: a 1 MiB body cap before parsing, the reader language (``X-AD-Lang``, then
 ``Accept-Language``, then ``en``), and AM's error envelope with ``message_zh`` always set.
@@ -15,11 +15,11 @@ clears the cookie, also when agents_memory refuses or cannot be reached.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import os
 import re
-import threading
 import uuid
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -28,6 +28,7 @@ from fastapi import Body, FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError, create_model
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -38,17 +39,19 @@ from ..i18n import accept_language, pick_lang, tr
 from ..identity import Platform
 from ..service.context import run
 from ..service.doctor import store_checks
+from ..service.events import EVENT_TYPES
 from ..service.registry import CAPS, Cap
 from ..web_session import SESSION_CAPS, clear_session_cookie, credential, is_web, session_answer
+from . import stream
 
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 1_048_576  # ruling B14
 MIN_CLI = __version__
-#: Stored event types this version writes (design 10 section 4).
-EVENT_TYPES = ("debate.created", "debate.updated", "debate.imported", "speech.imported")
 #: Paths under /ad/v1 that are transport, not capabilities (design 20 section 4.1).
 TRANSPORT = ("/ad/v1/meta", "/ad/v1/mcp")
+#: GET routes that serve a capability as server-sent events: path -> capability id.
+STREAMS = {stream.PATH: stream.CAP}
 #: pydantic error type -> details.fields reason (design 40 section 4).
 REASONS = {
     "missing": "required",
@@ -278,21 +281,24 @@ def create_app(platform: Platform | None = None) -> FastAPI:
     for cap in CAPS:
         if cap.http:
             _route(app, cap, platform)
+    stream.add_stream(app, platform)
 
     @app.get("/health", include_in_schema=False)
     def health() -> dict:
         return {"status": "ok"}
 
-    probe = threading.Lock()
+    probe = asyncio.Lock()
     probed: list[Any] = [0, []]  # (probes run, causes of the failed checks of the last one)
 
     @app.get("/ready", include_in_schema=False)
-    def ready() -> JSONResponse:
-        """Database reachable, schema current, RLS binding ad_app; never asks agents_memory."""
+    async def ready() -> JSONResponse:
+        """Database reachable, schema current, RLS binding ad_app; never asks agents_memory.
+        Callers wait on the event loop, not in a worker thread (NEW-124)."""
         seen = probed[0]
-        with probe:  # no credential: at most one ad_app connection, shared by who waited for it
+        async with probe:  # no credential: at most one ad_app connection, shared by who waited
             if probed[0] == seen:
-                probed[:] = [seen + 1, [c.cause for c in store_checks() if not c.ok]]
+                checks = await run_in_threadpool(store_checks)
+                probed[:] = [seen + 1, [c.cause for c in checks if not c.ok]]
             failed = probed[1]
         if failed:
             return JSONResponse({"status": "not_ready", "reason": failed[0]}, status_code=503)

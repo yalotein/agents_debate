@@ -136,6 +136,7 @@ agents-debate debates create "Should we adopt a four-day work week?" \
     --seat Ana:support:claude_code --seat Ben:oppose:claude_code --judge claude_code
 agents-debate --json debates list --limit 20
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
+agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
 agents-debate doctor
 agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint; never starts a debater
 agents-debate runner --kinds claude_code            # runs queued debates; opens no port (AD_RUNNER_DSN)
@@ -175,6 +176,8 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | `GET /ad/v1/w/{ws}/debates/{debate_id}` | `debates.get` | 200 |
 | `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only) | 200 |
 | `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |
+| `GET /ad/v1/w/{ws}/debates/{debate_id}/events?after_seq=&limit=&wait_s=` | `events.list` (the stored events after `after_seq` in `seq` order, `limit` 1 to 200, and `last_seq`; `wait_s` up to 25 waits for the next one) | 200 |
+| `GET /ad/v1/w/{ws}/debates/{debate_id}/events/stream` | `events.list` as server-sent events (below) | 200 `text/event-stream` |
 | `GET /ad/v1/doctor` | `system.doctor` | 200 |
 
 Identity belongs to agents_memory: the routes below pass the call on to one allowed agents_memory route with your own credential and return its answer and its errors unchanged. `USER` is an email or an account id. None of them is an MCP tool: a model's tool call must not carry a password, mint a key or change who has access.
@@ -191,9 +194,11 @@ Identity belongs to agents_memory: the routes below pass the call on to one allo
 
 The browser sends no bearer: it signs in with `POST /ad/v1/auth/session` and the header `X-AD-Client: web`, which sets the `ad_session` cookie (HttpOnly, Secure, SameSite=Strict) and returns no token in the body. A cookie request that is not GET must carry `X-AD-Client: web`. Signing out clears the cookie, also when agents_memory cannot be reached. AD remembers who a credential belongs to for 30 seconds, so a key or session revoked elsewhere may still open AD for up to 30 seconds; a sign-out through AD takes effect at once.
 
-Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_doctor`; delete is not an MCP tool).
+Every event has one envelope: `{"v": 1, "debate_id", "seq", "type", "at", "actor": {"kind", "id"}, "round", "seat_id", "payload"}`. `GET /ad/v1/meta` lists the stored types in `event_types`. On the stream each stored event is one frame `id: <seq>`, `event: <type>`, `data: <envelope>`; reconnect with `Last-Event-ID` (or `?after_seq=` on the first connect) and the server sends exactly the events after it, then the new ones as they are stored, in the one order every reader sees. Frames with no `id` are never replayed: `presence` (`{users: [{user_id, display_name, role}]}`, on every change and every 15 s), `turn.progress` (`{turn_id, phase, elapsed_s}` while a turn is open), `ping` (every 15 s) and `reset` (`{reason}`), after which the server closes the stream: `slow` (more than 256 events behind: reconnect with `Last-Event-ID`), `auth` (signed out or no longer a member: sign in again) or `limit` (50 streams per debate, 5 per person, waiting long polls included: wait 30 s). The credential is checked again every 60 s and the membership on every read.
 
-Rules on every route: a body over 1 MiB is refused before parsing (`PAYLOAD_TOO_LARGE`); the reader language is `X-AD-Lang`, then `Accept-Language`, then English; every error is `{"error": {"code", "message", "message_zh", "request_id", "details"}}`, and a validation error lists `details.fields = [{field, reason}]`. The codes, statuses and exit codes are in `agents_debate/errors.py`; the texts in `agents_debate/locales/`.
+Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_events`, `debate_doctor`; delete is not an MCP tool).
+
+Rules on every route: a body over 1 MiB is refused before parsing (`PAYLOAD_TOO_LARGE`); routes a client calls in a loop have a rate per credential on every face (`events.list` and its stream 60 a minute; `RATE_LIMITED` with `Retry-After`); the client address is taken from `X-Forwarded-For` only when a proxy listed in `AD_TRUSTED_PROXIES` sent it (uvicorn's `FORWARDED_ALLOW_IPS` is not read); the reader language is `X-AD-Lang`, then `Accept-Language`, then English; every error is `{"error": {"code", "message", "message_zh", "request_id", "details"}}`, and a validation error lists `details.fields = [{field, reason}]`. The codes, statuses and exit codes are in `agents_debate/errors.py`; the texts in `agents_debate/locales/`.
 
 ## HTTP webhook server
 

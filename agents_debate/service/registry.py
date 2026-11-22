@@ -16,7 +16,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
-from . import debates, doctor
+from . import debates, doctor, events
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -202,6 +202,17 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         face_reason=MappingProxyType({"mcp": "administration"}),
         destructive=True,
         success=204,
+    ),
+    Cap(
+        "events.list",
+        events.list_events,
+        events.EventsRequest,
+        events.EventPage,
+        "member",
+        ("GET", D + "/{debate_id}/events"),
+        "debates events",
+        "debate_events",
+        ALL,
     ),
     Cap(
         "system.doctor",

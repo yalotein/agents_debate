@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from agents_debate.faces import http
-from agents_debate.faces.http import MAX_BODY_BYTES, TRANSPORT, create_app, proxied
+from agents_debate.faces.http import MAX_BODY_BYTES, STREAMS, TRANSPORT, create_app, proxied
 from agents_debate.identity import Platform
 from agents_debate.service.registry import CAPS
 from tests.test_error_envelope import UUID0, closed_port, envelope
@@ -68,7 +68,8 @@ def test_every_route_under_ad_v1_is_a_capability_or_transport():
         if route.path.startswith("/ad/v1") and route.path not in TRANSPORT
         for method in getattr(route, "methods", ()) or ()
     }
-    assert routes == {cap.http for cap in CAPS if cap.http}
+    assert routes == {cap.http for cap in CAPS if cap.http} | {("GET", p) for p in STREAMS}
+    assert set(STREAMS.values()) == {"events.list"}  # the one stream form (design 20 section 4.1)
 
 
 def test_the_mcp_url_without_a_slash_is_served_not_redirected(client):
