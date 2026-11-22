@@ -17,7 +17,7 @@
 #        (default 55492), C (container runtime; default `container` on PATH, else
 #        Apple Container's install path).
 # Tools: pytest ruff black mypy pip-audit build (all in the dev extra:
-#        uv sync --all-extras), Docker for the container audit, and
+#        uv sync --all-extras), node and pnpm (step web), Docker for the container audit, and
 #        network access for the audit and the wheel install.
 set -uo pipefail
 
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-STEPS="tests ruff black mypy secrets-self-test secrets-tracked secrets-history"
+STEPS="tests ruff black mypy web secrets-self-test secrets-tracked secrets-history"
 STEPS="$STEPS dependency-audit container-audit wheel"
 [ "$tier" = 2 ] && STEPS="$STEPS tier2"  # last: it exports the tier-2 settings
 ALLOW_FILE=config/secrets-history-allow.txt
@@ -74,6 +74,21 @@ skip() {
 }
 
 . "$here/gate_tier2.sh"
+
+# The Vue app (design 30 section 0.6, 20 section 7): locked install, type check, lint, unit
+# tests, the en/zh catalogue key-equality test, the build that `serve` serves, and the API types
+# against /openapi.json. No node or pnpm is a FAIL with its reason, never a silent pass.
+web_check() {
+    command -v node >/dev/null 2>&1 || { echo "web: node is not on PATH (install Node 20 or newer)"; return 1; }
+    command -v pnpm >/dev/null 2>&1 || { echo "web: pnpm is not on PATH (corepack enable pnpm)"; return 1; }
+    pnpm -C web install --frozen-lockfile &&
+        pnpm -C web typecheck &&
+        pnpm -C web lint &&
+        pnpm -C web test &&
+        pnpm -C web test:locales &&
+        pnpm -C web build &&
+        PY="$PY" pnpm -C web check:api
+}
 
 # Build both release archives, scan them, check the file boundary, then install
 # the wheel with the server extra in a fresh venv and import the entry modules.
@@ -121,6 +136,7 @@ for step in $STEPS; do
         mypy)
             if has_mod mypy; then run mypy "$PY" -m mypy agents_debate/
             else skip mypy "mypy not installed"; fi ;;
+        web) run web web_check ;;
         secrets-self-test) run "$step" "$PY" scripts/scan_secrets.py --self-test ;;
         # Tracked files are what a push sends (CI scanned a clean checkout).
         # --candidate also reads the ignored .env, so it stays a release-freeze

@@ -49,3 +49,20 @@ def test_the_debate_list_searches_the_topic_on_every_face(tmp_path):
             assert pages["http"] == pages["cli"] == pages["mcp"], q
             assert {row["id"] for row in pages["http"]["items"]} == {made[t] for t in want}, q
         assert make("debates.list", a, team, q="") == "VALIDATION_ERROR"
+
+
+def test_the_member_list_pages_like_every_list(tmp_path):
+    """Row 6.1: agents_memory pages the roster at 50, so ``members.list`` takes ``limit`` and
+    ``cursor`` (before, the 51st member was on no face and no page)."""
+    a, b, c = person(), person(), person()
+    team = new_team(a)
+    for member in (b, c):
+        join(a, team, member)
+    with serving() as url:
+        http, cli = http_face(url), cli_face(url, tmp_path)
+        first = http("members.list", a, team, limit=2)
+        assert len(first["members"]) == 2 and first["next_cursor"], first
+        rest = cli("members.list", a, team, limit=2, cursor=first["next_cursor"])
+        assert rest["next_cursor"] is None
+        seen = {row["user_id"] for row in first["members"] + rest["members"]}
+        assert seen == {a.user_id, b.user_id, c.user_id}

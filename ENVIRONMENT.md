@@ -30,6 +30,10 @@ This installs from `uv.lock`; `--locked` fails if the lock no longer matches
 `pyproject.toml`. The pip commands above remain supported and resolve within
 the declared version ranges.
 
+## Web app
+
+The Vue app in `web/` needs Node 20 or newer and pnpm (`corepack enable pnpm`). `pnpm -C web install --frozen-lockfile` installs it from `web/pnpm-lock.yaml`; `pnpm -C web build` writes `web/dist`, which `agents-debate serve` serves on the API's own origin. The local gate's `web` step runs both and fails when node or pnpm is missing. The tier-2 browser test also needs Playwright's Chromium: `python -m playwright install chromium-headless-shell`.
+
 ## Dependency contract
 
 - `langchain-core>=1.2.31,<2.0`

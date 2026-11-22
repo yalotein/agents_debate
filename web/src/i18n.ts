@@ -1,0 +1,48 @@
+// Reader language (design 40 section 2.1, 31 section 4): the cookie `ad_ui_language`, else the
+// browser's languages, else en. The switch writes the cookie, sets <html lang> and `X-AD-Lang`, and
+// takes effect without a reload. One flat catalogue per locale; a key missing in zh shows the English.
+import { createI18n } from 'vue-i18n'
+import { setApiLang } from './api/client'
+import en from './locales/en.json'
+import zh from './locales/zh.json'
+
+export type Lang = 'en' | 'zh'
+export const COOKIE = 'ad_ui_language'
+
+/** Lower-case, cut at the first `-`, `_` or `.`, keep it when it is en or zh (the server's rule). */
+export function pickLang(value: string | null | undefined): Lang | null {
+  const head = (value ?? '').toLowerCase().split(/[-_.]/)[0]
+  return head === 'en' || head === 'zh' ? head : null
+}
+
+export function initialLang(cookie = document.cookie, languages = navigator.languages): Lang {
+  const stored = cookie.split('; ').find((part) => part.startsWith(`${COOKIE}=`))
+  const chosen = pickLang(stored?.slice(COOKIE.length + 1))
+  if (chosen) return chosen
+  if (languages.some((tag) => pickLang(tag) === 'zh')) return 'zh'
+  return 'en'
+}
+
+export const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  fallbackLocale: 'en',
+  flatJson: true,
+  messages: { en, zh },
+  missingWarn: import.meta.env.DEV,
+  fallbackWarn: import.meta.env.DEV,
+})
+
+function apply(lang: Lang): void {
+  i18n.global.locale.value = lang
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en'
+  setApiLang(lang)
+}
+
+/** The language switch: kept one year in this browser, readable by the page (SameSite=Lax). */
+export function setLang(lang: Lang): void {
+  document.cookie = `${COOKIE}=${lang}; Max-Age=31536000; Path=/; SameSite=Lax`
+  apply(lang)
+}
+
+apply(initialLang())

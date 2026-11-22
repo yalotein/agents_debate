@@ -67,7 +67,7 @@ class InviteRef(Strict):
     invite_id: str = Field(min_length=1, max_length=200)
 
 
-class KeyPage(Strict):
+class Page(Strict):
     limit: int = Field(50, ge=1, le=200)
     cursor: str | None = Field(None, max_length=200)
 

@@ -4,7 +4,7 @@ Routes are generated, never written by hand. Path values come from the path; the
 fields come from the JSON body (POST, PATCH, PUT) or the query (GET, DELETE). The whole request
 is then checked by the capability's own model, so every face refuses the same input. Transport
 routes, which are not capabilities: ``/health``, ``/ready``, ``/ad/v1/meta``, ``/openapi.json``,
-``/ad/v1/mcp``. ``events.list`` also has a stream form, ``.../events/stream`` (``faces/stream.py``).
+``/ad/v1/mcp``, and the built web app (``faces/webapp.py``). ``events.list`` also has a stream form, ``.../events/stream`` (``faces/stream.py``).
 
 Every route: a 1 MiB body cap before parsing, a seat token refused before parsing anywhere but
 the three turn routes and MCP (``SeatGate``, B5), the reader language (``X-AD-Lang``, then
@@ -23,6 +23,7 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
+import pathlib
 from typing import Annotated, Any
 
 from fastapi import Body, FastAPI, Path, Query, Request
@@ -44,6 +45,7 @@ from ..service.events import EVENT_TYPES
 from ..service.registry import CAPS, Cap
 from ..web_session import SESSION_CAPS, clear_session_cookie, credential, is_web, session_answer
 from . import stream
+from .webapp import DIST, add_web
 
 logger = logging.getLogger(__name__)
 
@@ -258,8 +260,9 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
     )
 
 
-def create_app(platform: Platform | None = None) -> FastAPI:
-    """The API process: the routes of ``CAPS``, the transport routes, the MCP endpoint."""
+def create_app(platform: Platform | None = None, web: pathlib.Path | None = DIST) -> FastAPI:
+    """The API process: the routes of ``CAPS``, the transport routes, the MCP endpoint and the
+    built web app (``web``; None serves none)."""
     from .mcp import http_transport
 
     platform = platform or Platform()
@@ -344,6 +347,7 @@ def create_app(platform: Platform | None = None) -> FastAPI:
     app.mount("/ad/v1/mcp", mcp_app)
     # The documented URL has no trailing slash; a mount alone would answer it with a 307.
     app.router.routes.append(Route("/ad/v1/mcp", _Asgi(mcp_app), include_in_schema=False))
+    add_web(app, web)  # last: its catch-all must not shadow a route
     return app
 
 

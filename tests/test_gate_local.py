@@ -68,3 +68,33 @@ def test_tier2_without_an_am_checkout_or_a_runtime_names_the_missing_key(tmp_pat
 def test_gate_refuses_an_unknown_tier():
     result = subprocess.run(["bash", str(GATE), "--tier", "3"], capture_output=True, text=True)
     assert result.returncode == 2 and "--tier 1|2" in result.stderr
+
+
+WEB_PARTS = (
+    "install --frozen-lockfile",
+    "pnpm -C web typecheck",
+    "pnpm -C web lint",
+    "pnpm -C web test",
+    "pnpm -C web test:locales",  # the en/zh catalogue key-equality test
+    "pnpm -C web build",
+    "pnpm -C web check:api",
+)
+
+
+def _web_check(path: str) -> subprocess.CompletedProcess:
+    script = f"eval \"$(sed -n '/^web_check() {{/,/^}}/p' {GATE})\"; PATH={path} web_check"
+    return subprocess.run(["/bin/bash", "-c", script], cwd=ROOT, capture_output=True, text=True)
+
+
+def test_tier1_runs_the_web_app_checks():
+    text = GATE.read_text(encoding="utf-8")
+    assert 'STEPS="tests ruff black mypy web ' in text
+    assert [part for part in WEB_PARTS if part not in text] == []
+
+
+def test_web_step_fails_without_node_or_pnpm(tmp_path):
+    no_node = _web_check(str(tmp_path))
+    assert no_node.returncode == 1 and "web: node is not on PATH" in no_node.stdout
+    (tmp_path / "node").symlink_to("/usr/bin/true")
+    no_pnpm = _web_check(str(tmp_path))
+    assert no_pnpm.returncode == 1 and "web: pnpm is not on PATH" in no_pnpm.stdout

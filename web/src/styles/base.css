@@ -1,0 +1,155 @@
+/* Base rules of design 31 sections 3 to 5 and design 40 section 10. Colours come only from tokens.css. */
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --color-bg: var(--ds-bg);
+  --color-bg-secondary: var(--ds-bg-secondary);
+  --color-bg-tertiary: var(--ds-bg-tertiary);
+  --color-surface: var(--ds-bg-surface);
+  --color-primary: var(--ds-text-primary);
+  --color-secondary: var(--ds-text-secondary);
+  --color-muted: var(--ds-text-muted);
+  --color-line: var(--ds-border);
+  --color-strong: var(--ds-border-strong);
+  --color-accent: var(--ds-accent);
+  --color-accent-hover: var(--ds-accent-hover);
+  --color-accent-muted: var(--ds-accent-muted);
+  --color-accent-text: var(--ds-accent-text);
+  --color-on-accent: var(--ds-on-accent);
+  --color-link: var(--ds-link);
+  --color-error: var(--ds-error);
+  --color-success: var(--ds-success);
+  --color-warning: var(--ds-warning);
+  --color-warning-fill: var(--ds-warning-fill);
+  --color-on-warning-fill: var(--ds-on-warning-fill);
+  --color-overlay: var(--ds-overlay);
+  --shadow-card: var(--ds-shadow-card);
+  --shadow-small: var(--ds-shadow-small);
+  --font-heading: var(--ds-font-heading);
+  --font-body: var(--ds-font-body);
+  --font-mono: var(--ds-font-mono);
+}
+
+@layer base {
+html.dark { color-scheme: dark; }
+html:not(.dark) { color-scheme: light; }
+
+* { border-radius: 0; }
+html, body { background: var(--ds-bg); color: var(--ds-text-primary); }
+body {
+  margin: 0;
+  font: 400 14px/20px var(--ds-font-body);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+:lang(zh) { line-break: strict; }
+h1, h2, h3, .heading { font-family: var(--ds-font-heading); font-weight: 700; letter-spacing: var(--ds-heading-tracking); margin: 0; }
+:lang(zh) h1, :lang(zh) h2, :lang(zh) h3, :lang(zh) .heading { letter-spacing: 0; }
+h1 { font-size: 24px; line-height: 32px; }
+h2 { font-size: 20px; line-height: 28px; }
+h3 { font-size: 16px; line-height: 24px; }
+.display { font: 700 32px/40px var(--ds-font-heading); letter-spacing: var(--ds-heading-tracking); }
+.small { font-size: 13px; line-height: 20px; }
+.mono { font: 400 13px/20px var(--ds-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.label { font-size: 11px; line-height: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+:lang(zh) .label { text-transform: none; letter-spacing: 0; }
+
+/* Focus: an ink ring, 2px, 2px outside the control, never inset (31 section 2.2). */
+:focus-visible { outline: 2px solid var(--ds-focus-ring); outline-offset: 2px; }
+
+a, .link { color: var(--ds-link); text-decoration: underline; text-underline-offset: 2px; }
+a:hover, .link:hover { color: var(--ds-link-hover); }
+
+}
+
+@layer components {
+/* Buttons: 2px borders, hard offset shadows, a 2px press move (31 section 3.4). */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 16px; border: 2px solid var(--ds-border-strong);
+  background: var(--ds-bg-surface); color: var(--ds-text-primary); box-shadow: var(--ds-shadow-small);
+  font: 700 14px/20px var(--ds-font-heading); letter-spacing: 0.5px; cursor: pointer;
+  transition: transform 120ms linear, box-shadow 120ms linear, background-color 120ms linear;
+}
+:lang(zh) .btn { letter-spacing: 0; }
+.btn:hover:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+.btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+.btn-primary { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-on-accent); box-shadow: var(--ds-shadow-card); }
+.btn-primary:hover:not(:disabled) { background: var(--ds-accent-hover); border-color: var(--ds-accent-hover); box-shadow: var(--ds-shadow-small); }
+.btn-primary:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: none; }
+.btn-danger { border-color: var(--ds-error); color: var(--ds-error); }
+.btn-danger:hover:not(:disabled), .btn-danger:active:not(:disabled) { background: var(--ds-error); color: var(--ds-on-error); }
+.btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
+.btn:disabled { color: var(--ds-text-muted); background: var(--ds-bg-tertiary); border-color: var(--ds-border); box-shadow: none; cursor: not-allowed; }
+
+.input {
+  width: 100%; min-height: 40px; padding: 0 12px; border: 2px solid var(--ds-border-strong);
+  background: var(--ds-bg-tertiary); color: var(--ds-text-primary); font: inherit;
+}
+.input::placeholder { color: var(--ds-text-muted); }
+.input:focus { border-color: var(--ds-accent); }
+.input[aria-invalid="true"] { border-color: var(--ds-error); }
+.card { background: var(--ds-bg-surface); border: 2px solid var(--ds-border); box-shadow: var(--ds-shadow-card); padding: 24px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border: 2px solid var(--ds-border-strong); }
+.skeleton { background: var(--ds-bg-tertiary); min-height: 20px; }
+.prose { overflow-wrap: anywhere; max-width: 68ch; }
+:lang(zh) .prose { max-width: 38em; }
+
+@media (max-width: 768px) {
+  .btn, .input { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
+
+/* Two- and three-way switches: the chosen segment is inverse (textPrimary fill, bg label). */
+.segmented { display: inline-flex; border: 2px solid var(--ds-border-strong); }
+.segmented button {
+  min-width: 36px; min-height: 32px; padding: 0 8px; border: 0; background: transparent;
+  color: var(--ds-text-secondary); font: 700 13px/20px var(--ds-font-heading); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.segmented button + button { border-left: 2px solid var(--ds-border-strong); }
+.segmented button[aria-pressed="true"] { background: var(--ds-text-primary); color: var(--ds-bg); }
+@media (max-width: 768px) { .segmented button { min-width: 44px; min-height: 44px; } }
+
+/* Menus and dialogs (Reka UI renders them in a portal). */
+.menu {
+  z-index: 40; min-width: 220px; padding: 4px; background: var(--ds-bg-surface);
+  border: 2px solid var(--ds-border-strong); box-shadow: var(--ds-shadow-card);
+}
+.menu-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 40px; padding: 0 12px; cursor: pointer; outline: none; color: var(--ds-text-primary);
+}
+.menu-item[data-highlighted] { background: var(--ds-accent-muted); box-shadow: inset 4px 0 0 var(--ds-accent); }
+.menu-label { padding: 8px 12px; color: var(--ds-text-secondary); }
+.menu-sep { height: 2px; margin: 4px 0; background: var(--ds-border); }
+.overlay { position: fixed; inset: 0; z-index: 40; background: var(--ds-overlay); }
+.dialog {
+  position: fixed; z-index: 50; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+}
+.btn-small { min-height: 32px; padding: 0 8px; font-size: 13px; }
+button.link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+
+/* Tabs: the selected one has the 4px accent bar. Rows: 2px dividers, cards at 768px and below. */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 2px solid var(--ds-border); }
+.tab {
+  min-height: 40px; padding: 0 12px; background: transparent; border: 0; border-bottom: 4px solid transparent;
+  color: var(--ds-text-secondary); font: 700 14px/20px var(--ds-font-heading); cursor: pointer;
+}
+.tab[data-state="active"] { color: var(--ds-text-primary); border-bottom-color: var(--ds-accent); }
+.rows { list-style: none; margin: 0; padding: 0; background: var(--ds-bg-surface); border: 2px solid var(--ds-border); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
+.row + .row { border-top: 2px solid var(--ds-border); }
+@media (max-width: 768px) { .row > .btn { width: 100%; } }
+.radio { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.radio input { appearance: none; width: 18px; height: 18px; margin: 0; border: 2px solid var(--ds-border-strong); background: var(--ds-bg-tertiary); display: grid; place-content: center; }
+.radio input::before { content: ""; width: 8px; height: 8px; background: var(--ds-text-primary); transform: scale(0); }
+.radio input:checked::before { transform: scale(1); }
+}

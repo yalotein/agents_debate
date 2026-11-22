@@ -1,0 +1,86 @@
+<script setup lang="ts">
+// The top app bar (design 30 section 6.3): wordmark and workspace switcher, the destinations that
+// exist in this build, then language, theme and the account menu. Signed-out pages keep only the
+// two switches. At 768px and below the destinations move to the bottom bar and the switches into
+// the account menu.
+import { storeToRefs } from 'pinia'
+import { computed, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { useSession } from '../stores/session'
+import AccountMenu from './AccountMenu.vue'
+import LangSwitch from './LangSwitch.vue'
+import ThemeSwitch from './ThemeSwitch.vue'
+import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
+import { useCurrentWorkspace } from './workspace'
+
+defineProps<{ bare: boolean }>()
+const { t } = useI18n()
+const route = useRoute()
+const session = useSession()
+const { me } = storeToRefs(session)
+const ws = useCurrentWorkspace()
+const destinations = computed(() =>
+  ws.value ? [{ to: `/w/${encodeURIComponent(ws.value)}/members`, key: 'nav.members' }] : [],
+)
+watchEffect(() => {
+  if (me.value) session.loadWorkspaces().catch(() => undefined)  // the switcher shows what it has
+})
+</script>
+
+<template>
+  <header class="bar">
+    <!-- Signed out at phone width the page card carries the wordmark; the bar keeps the two switches. -->
+    <RouterLink :to="me ? '/' : '/signin'" class="wordmark" :class="{ 'hidden sm:inline': !me }">AGENTS DEBATE</RouterLink>
+    <WorkspaceSwitcher v-if="me && !bare" />
+    <nav v-if="me && !bare" class="hidden md:flex" :aria-label="t('nav.label')">
+      <RouterLink
+        v-for="item in destinations"
+        :key="item.key"
+        :to="item.to"
+        class="dest"
+        :aria-current="route.path === item.to ? 'page' : undefined"
+      >
+        {{ t(item.key) }}
+      </RouterLink>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <LangSwitch :class="me && !bare ? 'hidden md:inline-flex' : ''" />
+      <ThemeSwitch :class="me && !bare ? 'hidden md:inline-flex' : ''" />
+      <AccountMenu v-if="me" />
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--ds-bg-secondary);
+  border-bottom: 2px solid var(--ds-border);
+}
+.wordmark {
+  color: var(--ds-accent-text);
+  font: 700 16px/24px var(--ds-font-heading);
+  letter-spacing: 0.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dest {
+  display: inline-flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 12px;
+  color: var(--ds-text-secondary);
+  font: 700 14px/20px var(--ds-font-heading);
+  text-decoration: none;
+  border-bottom: 4px solid transparent;
+}
+.dest[aria-current='page'] {
+  color: var(--ds-text-primary);
+  border-bottom-color: var(--ds-accent);
+}
+</style>

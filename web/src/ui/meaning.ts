@@ -1,0 +1,41 @@
+// One place maps each fixed meaning to its icon (design 31 sections 2.5 and 3.6); components import
+// meanings, not icon names. Static imports: a Lucide rename fails the type check and the build.
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Languages,
+  Lock,
+  LogOut,
+  Monitor,
+  Moon,
+  OctagonAlert,
+  SquareCheck,
+  Sun,
+  Trash2,
+  TriangleAlert,
+  LayoutGrid,
+  Users,
+  WifiOff,
+} from 'lucide-vue-next'
+
+export const meaning = {
+  error: OctagonAlert,
+  warning: TriangleAlert,
+  success: SquareCheck,
+  offline: WifiOff,
+  noAccess: Lock,
+  accessKey: KeyRound,
+  language: Languages,
+  themeLight: Sun,
+  themeDark: Moon,
+  themeSystem: Monitor,
+  signOut: LogOut,
+  remove: Trash2,
+  copy: Copy,
+  members: Users,
+  workspaces: LayoutGrid,
+  showSecret: Eye,
+  hideSecret: EyeOff,
+} as const

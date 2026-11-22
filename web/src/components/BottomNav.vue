@@ -1,0 +1,69 @@
+<script setup lang="ts">
+// At 768px and below the destinations sit in a bottom tab bar (design 30 section 6.3).
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { useSession } from '../stores/session'
+import { meaning } from '../ui/meaning'
+import { useCurrentWorkspace } from './workspace'
+
+const { t } = useI18n()
+const route = useRoute()
+const { me } = storeToRefs(useSession())
+const ws = useCurrentWorkspace()
+const items = computed(() => [
+  { to: '/w', key: 'nav.workspaces', icon: meaning.workspaces },
+  ...(ws.value ? [{ to: `/w/${encodeURIComponent(ws.value)}/members`, key: 'nav.members', icon: meaning.members }] : []),
+  { to: '/account/keys', key: 'nav.keys', icon: meaning.accessKey },
+])
+</script>
+
+<template>
+  <nav v-if="me" class="bottom" :aria-label="t('nav.label')">
+    <RouterLink
+      v-for="item in items"
+      :key="item.to"
+      :to="item.to"
+      class="tab"
+      :aria-current="route.path === item.to ? 'page' : undefined"
+    >
+      <component :is="item.icon" :size="20" aria-hidden="true" />
+      <span class="label">{{ t(item.key) }}</span>
+    </RouterLink>
+  </nav>
+</template>
+
+<style scoped>
+.bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  background: var(--ds-bg-secondary);
+  border-top: 2px solid var(--ds-border);
+}
+@media (min-width: 768px) {
+  .bottom {
+    display: none;
+  }
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  color: var(--ds-text-secondary);
+  text-decoration: none;
+  border-top: 4px solid transparent;
+}
+.tab[aria-current='page'] {
+  color: var(--ds-text-primary);
+  border-top-color: var(--ds-accent);
+}
+</style>

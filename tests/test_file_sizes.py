@@ -20,6 +20,10 @@ EXEMPT = {
     "tests/test_memory_recall.py": (845, "Wave 8: deleted with utils/memory.py"),
 }
 
+#: Generated files, rewritten by a tool and checked by it: ``pnpm -C web check:api`` fails when
+#: the API types differ from /openapi.json. Each must carry its generator's header.
+GENERATED = {"web/src/api/schema.d.ts": "Generated from /openapi.json by `pnpm gen:api`"}
+
 #: EXEMPT as first set, frozen: an entry may go or its ceiling drop, nothing more.
 FIRST_CEILINGS = {
     "gui/app.py": 2354,
@@ -59,9 +63,15 @@ def test_no_own_source_file_is_over_500_lines():
     too_long = {
         path: line_count(path)
         for path in own_source_files()
-        if path not in EXEMPT and line_count(path) > LIMIT
+        if path not in EXEMPT and path not in GENERATED and line_count(path) > LIMIT
     }
     assert too_long == {}, "split these files by job (house rule, B20)"
+
+
+def test_generated_files_say_so():
+    for path, header in GENERATED.items():
+        with open(ROOT / path, encoding="utf-8") as handle:
+            assert header in handle.readline(), path
 
 
 def test_exempt_files_only_shrink_and_leave_the_list_when_short():

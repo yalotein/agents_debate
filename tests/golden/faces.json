@@ -109,12 +109,12 @@
    "permission": "member",
    "faces": ["cli", "http", "web"],
    "reasons": {"mcp": "administration"},
-   "arguments": {},
+   "arguments": {"limit": {"required": false, "default": 50}, "cursor": {"required": false, "default": null}},
    "destructive": false,
    "success": 200,
    "emits": [],
-   "http": ["GET", "/ad/v1/w/{ws}/members", "members_list", {}],
-   "cli": ["members list", {}]
+   "http": ["GET", "/ad/v1/w/{ws}/members", "members_list", {"limit": ["query", false], "cursor": ["query", false]}],
+   "cli": ["members list", {"limit": ["--limit", false], "cursor": ["--cursor", false]}]
   },
   "members.add": {
    "permission": "owner",

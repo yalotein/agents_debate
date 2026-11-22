@@ -23,6 +23,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts and usage demonstrations
+- `web/` - The Vue web app; `agents-debate serve` serves its build (see `web/README.md`)
 - `tests/` - Test files
 
 ## Non-negotiable rules

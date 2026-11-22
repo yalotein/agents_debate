@@ -22,6 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `prompts/` - Prompt templates
   - `utils/` - Utility functions
 - `examples/` - Example scripts and usage demonstrations
+- `web/` - The Vue web app; `agents-debate serve` serves its build (see `web/README.md`)
 - `tests/` - Test files
 
 ## Golden rules

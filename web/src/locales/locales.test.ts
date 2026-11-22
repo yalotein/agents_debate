@@ -1,0 +1,71 @@
+// The two catalogues (design 31 section 4, design 40 sections 3 and 8): the same keys, the same
+// placeholders, no key that is the start of another, no emoji, the glossary's bans, and every key
+// the code uses exists.
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import en from './en.json'
+import zh from './zh.json'
+
+const catalogues: Record<string, Record<string, string>> = { en, zh }
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+const EMOJI = /\p{Extended_Pictographic}/u
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sources(path)
+    return /\.(ts|vue)$/.test(name) && !name.endsWith('.test.ts') ? [path] : []
+  })
+}
+
+/** Keys built from a code at run time: one per value the code can take. */
+const FAMILIES: Record<string, string[]> = {
+  'shell.language_': ['en', 'zh'],
+  'shell.theme_': ['light', 'dark', 'system'],
+  'workspace.kind_': ['personal', 'team'],
+  'workspace.role_': ['owner', 'member'],
+  'common.copy_': ['idle', 'copied', 'refused'],
+  'keys.state_': ['active', 'expired', 'revoked'],
+  'connect.tab_': ['cli', 'mcp', 'http', 'agent'],
+}
+
+describe('locale catalogues', () => {
+  it('have the same keys and placeholders in en and zh', () => {
+    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
+    for (const key of Object.keys(en)) {
+      expect(placeholders(zh[key as keyof typeof zh]), key).toEqual(placeholders(en[key as keyof typeof en]))
+    }
+  })
+
+  it('have no key that starts another key, no empty text, no emoji', () => {
+    for (const [lang, catalogue] of Object.entries(catalogues)) {
+      const keys = Object.keys(catalogue)
+      for (const key of keys) {
+        expect(keys.filter((other) => other.startsWith(`${key}.`)), key).toEqual([])
+        expect(catalogue[key].trim(), `${lang} ${key}`).not.toBe('')
+        expect(EMOJI.test(catalogue[key]), `${lang} ${key}`).toBe(false)
+        expect(/[@|]/.test(catalogue[key]), `${lang} ${key}: vue-i18n syntax`).toBe(false)
+      }
+    }
+  })
+
+  it('keep the glossary', () => {
+    for (const text of Object.values(zh)) expect(text).not.toMatch(/工作区|工作空间|召回|人为干预|代理人/)
+    for (const text of Object.values(en)) expect(text).not.toMatch(/\btenant\b|\bSpace\b|\bAPI key\b/)
+  })
+
+  it('hold every key the code uses', () => {
+    const used = new Set<string>()
+    for (const file of sources(join(__dirname, '..'))) {
+      const text = readFileSync(file, 'utf8')
+      for (const match of text.matchAll(/\bt\(\s*'([a-z_.]+)'/g)) used.add(match[1])
+      for (const match of text.matchAll(/key: '([a-z_.]+)'/g)) used.add(match[1])
+    }
+    for (const [prefix, codes] of Object.entries(FAMILIES)) for (const code of codes) used.add(prefix + code)
+    for (const page of ['invite', 'reset', 'magic', 'broken', 'workspaces'])
+      for (const part of ['title', 'purpose']) used.add(`page.link_${page}.${part}`)
+    expect([...used].filter((key) => !(key in en)).sort()).toEqual([])
+    expect(Object.keys(en).filter((key) => !used.has(key)).sort()).toEqual([])
+  })
+})
