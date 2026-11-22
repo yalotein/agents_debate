@@ -140,3 +140,9 @@ def test_a_followed_failed_speech_reads_as_its_outcome_in_the_readers_language()
         assert event_line(failed, lang) == f"#7 speech.failed {tr('speech_outcome.STOPPED', lang)}"
     ended = {"seq": 8, "type": "debate.completed", "payload": {"reason": "stopped_by_host"}}
     assert event_line(ended, "en") == "#8 debate.completed stopped_by_host"
+
+
+def test_seat_names_itself_in_a_refusal():
+    """NEW-171: seat shares the runner's refusal texts, but not its name."""
+    codex = seat_cli("--provider", "codex", AGENTS_DEBATE_SEAT_TOKEN="sk_ad_seat_abc")
+    assert codex.stderr.startswith("seat: error: Codex is not offered")

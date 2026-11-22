@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     if not kinds or not set(kinds) <= set(store.LOCAL_KINDS):
         parser.error(tr("cli.runner.bad_kinds", lang))
     if "codex" in kinds:  # D6, E13: there is no read canary for Codex yet
-        print(tr("cli.runner.codex_off", lang), file=sys.stderr)
+        print(tr("cli.runner.codex_off", lang, prog="runner"), file=sys.stderr)
         return 2
     if not os.environ.get("AD_RUNNER_DSN", "").strip():
         print(tr("cli.runner.no_dsn", lang), file=sys.stderr)
@@ -56,7 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     verdict, lines = claude_read_canary()
     if verdict != REFUSED:
         print("\n".join(lines), file=sys.stderr)
-        print(tr("cli.runner.canary_failed", lang, kind="claude_code"), file=sys.stderr)
+        print(
+            tr("cli.runner.canary_failed", lang, prog="runner", kind="claude_code"), file=sys.stderr
+        )
         return 1
     shutdown = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
