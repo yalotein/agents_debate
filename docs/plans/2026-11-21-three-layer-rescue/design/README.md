@@ -187,4 +187,7 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F41 | CLI flag names | The request field names (`--turn-token`, `--agent-id`, `--target-seat`): the parity test requires it; design 20 section 5.1 corrected |
 | F42 | A human seat nobody holds | It starts held by the debate's creator until `seats.assign`; `debates.start` refuses an unheld human seat |
 | F43 | Where a seat token is refused on other routes | An ASGI gate answers 401 before any body is parsed |
+| F44 | A2A binding (the row text said JSON-RPC) | HTTP+JSON only, as A7 and B23 say; a card that offers only JSON-RPC answers `AGENT_PROTOCOL_UNSUPPORTED` |
+| F45 | `agents.check` needs the sealed credential for its probe turn, in the API | The definer `ad_agent_credential` returns it only to the agent's registrant or a workspace owner; any member may still check the card without a probe |
+| F46 | `AD_A2A_ALLOW_PRIVATE` admits loopback only | Renamed `AD_A2A_ALLOW_LOOPBACK`; test use only, off by default, never settable from a debate |
 

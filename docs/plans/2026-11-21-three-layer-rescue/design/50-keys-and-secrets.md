@@ -193,7 +193,7 @@ AD_TRUSTED_PROXIES=
 AD_ENABLE_CODEX=
 # [OPTIONAL] [NOT SECRET] 1 = remote agents on private addresses are allowed.
 # Development and tests only. Never set on a shared host.
-AD_A2A_ALLOW_PRIVATE=
+AD_A2A_ALLOW_LOOPBACK=
 # [OPTIONAL] [NOT SECRET] Language of CLI text when no --lang is given: en or zh.
 AGENTS_DEBATE_LANG=
 
@@ -253,7 +253,7 @@ Tags: YP = you provide. GEN = generated. AM = reused from AM (it lives in AM's `
 | `AD_PUBLIC_URL` | YP off loopback | 4 (cookie), 5 (remote people) | Secure cookie; printed links | Operator |
 | `AD_TRUSTED_PROXIES` | OPT | 4 (read), 5 (needed off loopback) | Real client addresses behind the TLS proxy (B14) | Operator |
 | `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6) | Operator of that runner |
-| `AD_A2A_ALLOW_PRIVATE` | OPT, development only | 9 | A2A tests against a loopback agent | Developer |
+| `AD_A2A_ALLOW_LOOPBACK` | OPT, development only | 9 | A2A tests against a loopback agent | Developer |
 | `AGENTS_DEBATE_LANG` | OPT | 4 | CLI language when `--lang` is absent | Each person |
 | `AGENTS_DEBATE_URL` | OPT | 4 | Where the CLI and the stdio MCP server find the debate API. Default `http://127.0.0.1:8010` | Each person |
 | `AGENTS_DEBATE_SEAT_TOKEN` | YP, secret | 5 | The seat token of one connected seat (B5), read by `agents-debate seat` and the `turns` commands. `--seat-token-stdin` is the other way in. | The seat holder, on the seat host only |
@@ -373,7 +373,7 @@ Prepare these once. Nothing here is sent by chat or mail; values go straight int
 | Tier | Needs | Where the values come from | Prints when it cannot run |
 |---|---|---|---|
 | 1. No services | nothing | No key, no login, no network. | never skipped |
-| 2. Real Postgres and AM platform | a container runtime, or the two test DSNs | The gate starts a Postgres on loopback and builds its owner and QA DSNs itself, as `AM/scripts/gate_local.sh:100-111` does. It runs `SECRETS_ENV=<scratch file> scripts/gen_secrets.sh` to make the three AD passwords and `AD_SECRET_KEY`. The tests create AM accounts, sessions, `sk_am_` keys and seat tokens. `MAIL_BACKEND=none`; the invite test reads the one-time link from AM. `AD_PLATFORM_URL` is loopback. A2A tests use a local agent with `AD_A2A_ALLOW_PRIVATE=1` and a made-up bearer. | `SKIPPED: AGENTS_MEMORY_TEST_QA_DSN` |
+| 2. Real Postgres and AM platform | a container runtime, or the two test DSNs | The gate starts a Postgres on loopback and builds its owner and QA DSNs itself, as `AM/scripts/gate_local.sh:100-111` does. It runs `SECRETS_ENV=<scratch file> scripts/gen_secrets.sh` to make the three AD passwords and `AD_SECRET_KEY`. The tests create AM accounts, sessions, `sk_am_` keys and seat tokens. `MAIL_BACKEND=none`; the invite test reads the one-time link from AM. `AD_PLATFORM_URL` is loopback. A2A tests use a local agent with `AD_A2A_ALLOW_LOOPBACK=1` and a made-up bearer. | `SKIPPED: AGENTS_MEMORY_TEST_QA_DSN` |
 | 3. Live CLIs (opt-in) | a real Claude Code login; a real Codex login only with `AD_ENABLE_CODEX=1` | The login of the person who runs the gate. This is the **single tier that needs a real login**, and the only one that spends quota. | `SKIPPED: CLAUDE_CLI_LOGIN`, `SKIPPED: AD_ENABLE_CODEX`, `SKIPPED: CODEX_CLI_LOGIN` |
 
 No tier needs a model API key, a mail key, RAGFlow, DashScope, Feishu, a TLS certificate or a real AM database. AD copies AM's guard: a test DSN is refused unless its host is loopback and its database name contains `qa` or `test` (`AM/config/secrets.env.example:414-416`). Seats in tiers 1 and 2 are played by the test through the API, not by fake CLIs (must-not-ship 16). The gate lands in Wave 1 with tier 1 and the `secrets` step; tier 2 joins in Wave 4. It closes part of RC-50 (MTO-06) and RC-12 (MEMA-07).

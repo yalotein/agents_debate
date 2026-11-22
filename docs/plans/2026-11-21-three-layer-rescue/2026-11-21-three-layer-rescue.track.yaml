@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1-5 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Waves 6 and 7 running side by side in worktrees
+  status: in progress - Waves 1-5 and 9 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Waves 6 and 7 and agents_memory rows 10.3, 10.6, 9.3 running in worktrees
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-22T06:05:00Z'
+updated_at: '2026-11-22T09:05:00Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -64,7 +64,8 @@ plan:
   note: 'Row 8.5 (agents_memory Workbench evidence view) done early on 546fe172 (eed7bb15): it depends on nothing in agents_debate. Rows 8.1-8.4 wait for Wave 7.'
 - step: 'Wave 9 remote agents over A2A 1.0 and a mixed-seat debate'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'Lane rescue/w9-a2a at 8698496, run by the coordinator: gate_local --tier 2 tests 1025 passed, tier2 106 passed (conformance against an official a2a-sdk server: duplicate send one speech, slow task cancelled, changed card refused until accepted, private address refused; a claude_code + connected + a2a debate completes); every step PASS except secrets-history (owner 0.1). Cherry-picked onto the review branch (6a21a8f..c9b2aca): tier2 106 passed; tier 1 2 failed only on NEW-178 (tests that import agents_memory, removed by a clean sync; row 8.1). Row 9.3 (agents_memory docs) runs in the agents_memory lane. Rulings F44-F46. Real remote agent credentials: owner.'
 - step: 'Wave 10 Feishu bridge (D2), runner image, Workbench restyle, remaining Medium and Low rows, Chinese doc mirrors (D4)'
   owner: dev worker + Frank
   status: in progress

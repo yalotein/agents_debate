@@ -335,13 +335,13 @@ Lands in: Wave 9 (`providers/a2a.py`, `net/egress.py`, `agents.kind = a2a`). The
 | Choose and pin | The first `supportedInterfaces` entry with the HTTP+JSON binding and version 1.x, else `AGENT_PROTOCOL_UNSUPPORTED`. The interface URL must be on the card's host. Auth: HTTP bearer or an API key header only. Store the card and `card_sha256`. The credential is stored encrypted and never returned. Status `unverified`. |
 | Probe | `agents.check` sends one fixed turn outside any debate. A text reply inside 60 s makes the agent `healthy`. `footer_ok` is reported as a warning, not a gate. |
 | At debate start | `debates.start` fetches the card again. Unreachable: `AGENT_UNREACHABLE`. Changed hash: status `unverified` and `AGENT_NOT_VERIFIED`, until an owner runs `agents.check --accept-card` (off MCP). No timer polls cards. |
-| Egress guard | Resolve the host once. Refuse loopback, private, link-local, CGNAT, `64:ff9b::/96` and any non-global address. Connect to that resolved address. Today's resolver (`AD/agents_debate/utils/citation_check.py:93`) moves to `net/egress.py` and is shared with the link checker. `AD_A2A_ALLOW_PRIVATE=1` is for development only. |
+| Egress guard | Resolve the host once. Refuse loopback, private, link-local, CGNAT, `64:ff9b::/96` and any non-global address. Connect to that resolved address. Today's resolver (`AD/agents_debate/utils/citation_check.py:93`) moves to `net/egress.py` and is shared with the link checker. `AD_A2A_ALLOW_LOOPBACK=1` admits loopback only, for tests; it cannot be set from a debate (ruling F46). The guard never follows a redirect. |
 
 A turn:
 
 ```
 POST {interface_url}/message:send        A2A-Version: 1.0        Content-Type: application/a2a+json
-{"message": {"messageId": "<turn_id>", "contextId": "<debate_id>", "role": "ROLE_USER",
+{"message": {"messageId": "<turn_id>", "contextId": "<debate_id>:<seat_id>", "role": "ROLE_USER",
              "parts": [{"text": "<rules and persona>\n\n<instruction, fenced as in section 11>"}],
              "metadata": {"agents_debate": {"schema": "turn/1", "round": 2, "stage": "rebuttal",
                           "seat": "B", "language": "en", "deadline_s": 300, "reply_format": "speech/2"}}},
@@ -360,7 +360,7 @@ POST {interface_url}/message:send        A2A-Version: 1.0        Content-Type: a
 
 Not built (B23): streaming, push notifications, gRPC, JSON-RPC, OAuth, OIDC, mTLS, card signatures, card polling. AD is never an A2A server. The private `/a2a/call` dialect (`AM/extensions/platform/a2a_web.py:215`) is not used and AM's relay is left as it is (B24), so EXCH-03, EXCH-05 and EXCH-12 stay in AM's register.
 
-Check (tier 2): `pytest tests/a2a/` runs the client against a real A2A 1.0 server built with the official SDK (dev dependency): a turn completes; a duplicate `message:send` yields one accepted speech; a slow task is cancelled and reported as `AGENT_TIMEOUT`; a changed card is refused; a card URL that resolves to a private address is refused. Then one debate with a `connected` seat (played by the test) and an `a2a` seat lists both kinds in `seats`; the opt-in live tier adds a `claude_code` seat (E16). With recalled memory present and `memory.share_with_remote` off, the body the test server receives does not hold the recalled marker string; with it on, it does.
+Check (tier 2): `pytest tests/a2a/` runs the client against a real A2A 1.0 server built with the official SDK (dev dependency): a turn completes; a duplicate `message:send` (same `messageId`) yields one accepted speech even though the official SDK runs both; a slow task is cancelled and reported as `AGENT_TIMEOUT`; a changed card is refused; a card URL that resolves to a private address is refused. Then one debate with a `connected` seat (played by the test) and an `a2a` seat lists both kinds in `seats`; the opt-in live tier adds a `claude_code` seat (E16). With recalled memory present and `memory.share_with_remote` off, the body the test server receives does not hold the recalled marker string; with it on, it does.
 
 ### 9.3 Connected seats and the seat token (B5)
 

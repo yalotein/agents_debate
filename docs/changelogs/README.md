@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-22 | [Rescue Wave 9: remote agents over A2A](2026-11-22-rescue-wave-9.md) | feature, security, test |
 | 2026-11-22 | [Rescue Wave 5: runner, events, interventions, pull seats](2026-11-22-rescue-wave-5.md) | feature, security, test |
 | 2026-11-22 | [Rescue Wave 4: tenant store, identity, generated faces](2026-11-22-rescue-wave-4.md) | feature, security, test |
 | 2026-11-22 | [Rescue Wave 3 and early agents_memory rows](2026-11-22-rescue-wave-3.md) | refactor, fix, security, i18n |

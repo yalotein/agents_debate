@@ -55,7 +55,7 @@ Check: `agents-debate serve --with-runner --host 0.0.0.0; echo $?` prints a non-
 
 | Process | Holds | Must never hold |
 |---|---|---|
-| AD API | `AD_DSN` (role `ad_app`), `AD_PLATFORM_URL`, `AD_PUBLIC_URL`. The caller's bearer, in memory, for one request. Presence and stream fan-out, in memory. From Wave 9: `AD_SECRET_KEY`, to seal a remote agent's credential on write. | An agent CLI login. A child process on a bind that is not loopback. A model API key. A stored user credential or memory key. `AD_RUNNER_DSN`. Any grant on a memory table. |
+| AD API | `AD_DSN` (role `ad_app`), `AD_PLATFORM_URL`, `AD_PUBLIC_URL`. The caller's bearer, in memory, for one request. Presence and stream fan-out, in memory. From Wave 9: `AD_SECRET_KEY`, to seal a remote agent's credential on write and to open it for an owner's probe turn (F45). | An agent CLI login. A child process on a bind that is not loopback. A model API key. A stored user credential or memory key. `AD_RUNNER_DSN`. Any grant on a memory table. |
 | AD runner | `AD_RUNNER_DSN` (role `ad_runner`). The Claude Code and Codex logins. Scratch folders. From Wave 9: `AD_SECRET_KEY`, to open a credential for one outbound call. | An inbound port. A user's bearer, an `sk_am_` key or any memory credential. `AD_DSN`, `AD_MIGRATE_DSN`. It runs as its own OS user, `ad-runner`. |
 | AM platform | Accounts, sessions, teams, invites, keys, mail, memory tools. | Debate tables or debate logic. |
 | Postgres | All durable state of both layers. | A role with `BYPASSRLS`. `FORCE ROW LEVEL SECURITY` on a debate table. |
