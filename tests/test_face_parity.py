@@ -266,7 +266,7 @@ def test_shared_codes_match_agents_memory():
     root = am_root()
     done = subprocess.run(
         [str(root / ".venv/bin/python"), "-c",
-         "import json; from extensions.memory.error_catalog import CATALOG;"
+         "import json; from agents_memory.memory.error_catalog import CATALOG;"
          " print(json.dumps({c: [r['http'], r['exit']] for c, r in CATALOG.items()}))"],
         cwd=root, capture_output=True, text=True, timeout=60,
         env={"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]},

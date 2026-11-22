@@ -57,8 +57,8 @@ def _tier2_setup(env: dict) -> str:
 def test_tier2_without_an_am_checkout_or_a_runtime_names_the_missing_key(tmp_path):
     assert _tier2_setup({"AD_GATE_AM_ROOT": str(tmp_path)}) == "1|AD_GATE_AM_ROOT"
 
-    (tmp_path / "extensions" / "platform").mkdir(parents=True)
-    (tmp_path / "extensions" / "platform" / "app.py").write_text("", encoding="utf-8")
+    (tmp_path / "agents_memory" / "platform").mkdir(parents=True)
+    (tmp_path / "agents_memory" / "platform" / "app.py").write_text("", encoding="utf-8")
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     (tmp_path / ".venv" / "bin" / "python").symlink_to(sys.executable)
     env = {"AD_GATE_AM_ROOT": str(tmp_path), "C": str(tmp_path / "no-runtime")}

@@ -115,7 +115,7 @@ def main() -> int:
     with engine.connect() as connection:
         outer = connection.begin()
         try:
-            from extensions.memory.repo import MemoryRepo
+            from agents_memory.memory.repo import MemoryRepo
 
             repo = MemoryRepo.bound(connection)
             with patch.object(MemoryClient, "_create_repo", return_value=repo):

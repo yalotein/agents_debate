@@ -30,7 +30,7 @@ tier2_setup() {
     local am_root=${AD_GATE_AM_ROOT:-$repo_root/../agents_memory} port=${AD_GATE_PG_PORT:-55492}
     local am_py su mg ap mn base owner am_port
     am_py=$am_root/.venv/bin/python
-    if [ ! -f "$am_root/extensions/platform/app.py" ] || [ ! -x "$am_py" ]; then
+    if [ ! -f "$am_root/agents_memory/platform/app.py" ] || [ ! -x "$am_py" ]; then
         t2_key=AD_GATE_AM_ROOT t2_detail="no agents_memory checkout with a .venv at $am_root"
         return 1
     fi
@@ -60,15 +60,15 @@ tier2_setup() {
 
     if ! (cd "$am_root" &&
         am_env AM_PG_OWNER_DSN="$owner" AM_APP_PASSWORD="$ap" AM_MIGRATE_PASSWORD="$mg" \
-            AM_MAINT_PASSWORD="$mn" "$am_py" -m extensions.memory.provision --database agents_memory_qa &&
-        am_env "$am_py" -m extensions.memory.migrate) >"$logdir/tier2-am-setup.log" 2>&1; then
+            AM_MAINT_PASSWORD="$mn" "$am_py" -m agents_memory.memory.provision --database agents_memory_qa &&
+        am_env "$am_py" -m agents_memory.memory.migrate) >"$logdir/tier2-am-setup.log" 2>&1; then
         t2_detail="agents_memory provision or migrate failed (see $logdir/tier2-am-setup.log)"; return 1
     fi
 
     am_port=$("$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
     (cd "$am_root" && exec env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" \
         AGENTS_MEMORY_DSN="$t2_app" AGENT_HOST=127.0.0.1 AGENT_PORT="$am_port" \
-        "$am_py" -m extensions.platform) >"$logdir/tier2-am-platform.log" 2>&1 &
+        "$am_py" -m agents_memory.platform) >"$logdir/tier2-am-platform.log" 2>&1 &
     t2_am_pid=$!
     wait_for curl -fsS "http://127.0.0.1:$am_port/ready" ||
         { t2_detail="agents_memory platform not ready (see $logdir/tier2-am-platform.log)"; return 1; }

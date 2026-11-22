@@ -41,7 +41,7 @@ def person() -> Person:
     assert throwaway(QA_DSN)
     email = f"ad-{uuid.uuid4().hex[:12]}@example.test"
     root = am_root()
-    command = [str(root / ".venv/bin/python"), "-m", "extensions.memory.cli", "--json"]
+    command = [str(root / ".venv/bin/python"), "-m", "agents_memory.memory.cli", "--json"]
     done = subprocess.run(
         [*command, "admin", "users", "create", "--email", email, "--password-stdin"],
         cwd=root,

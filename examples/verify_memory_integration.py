@@ -36,10 +36,10 @@ def main(argv=None) -> int:
         return 2
 
     try:
-        from extensions.memory.repo import MemoryRepo  # noqa: F401
+        from agents_memory.memory.repo import MemoryRepo  # noqa: F401
     except ImportError:
         try:
-            from agents_memory.extensions.memory.repo import MemoryRepo  # noqa: F401
+            from extensions.memory.repo import MemoryRepo  # noqa: F401
         except ImportError:
             print("agents_memory is not importable; install it or add its checkout to PYTHONPATH.")
             return 2

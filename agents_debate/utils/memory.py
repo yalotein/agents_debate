@@ -197,10 +197,10 @@ class MemoryClient:
     def _memory_api():
         """Load the public repository types from either supported import root."""
         try:
-            from extensions.memory.repo import MemoryRepo, Scope
+            from agents_memory.memory.repo import MemoryRepo, Scope
         except ImportError:
             try:
-                from agents_memory.extensions.memory.repo import MemoryRepo, Scope
+                from extensions.memory.repo import MemoryRepo, Scope
             except ImportError as e:
                 raise ImportError(
                     "agents_memory is not importable. Install it alongside "
