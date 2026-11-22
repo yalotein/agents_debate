@@ -19,6 +19,7 @@ from agents_debate.runner import drive, store
 from tests.runner.support import (
     events,
     fake_cli,
+    first_in_queue,
     one,
     queue_debate,
     start_runner,
@@ -73,7 +74,7 @@ def test_a_second_runner_finishes_the_debate_of_a_killed_one(tmp_path):
 
 def test_a_stop_kills_the_turns_cli_child_and_ends_the_debate_stopped(tmp_path):
     bin_dir = fake_cli(tmp_path, seconds=120)
-    debate = queue_debate()
+    debate = first_in_queue(queue_debate())
     runner = start_runner(bin_dir, tmp_path / "runner.log")
     pids = tmp_path / "pids"
     try:
@@ -106,7 +107,7 @@ def test_a_store_that_stays_away_pauses_the_debate_and_keeps_the_speech(tmp_path
     monkeypatch.setattr(drive, "STORE_TRIES", 2)
     monkeypatch.setattr(drive, "STORE_GAP", 0.2)
     monkeypatch.setattr(drive, "PAUSE_GAP", 0.5)
-    debate = queue_debate()
+    debate = first_in_queue(queue_debate())
     claim = store.claim("test-runner-pause", ["claude_code"])
     assert claim is not None and claim.debate_id == debate
     driver = drive.Driver(claim, threading.Event())
@@ -137,7 +138,7 @@ def test_a_store_that_stays_away_pauses_the_debate_and_keeps_the_speech(tmp_path
 @pytest.fixture
 def expired():
     """A running debate whose runner died; its lease ran out. Ended afterwards."""
-    debate = queue_debate()
+    debate = first_in_queue(queue_debate())
     yield lambda reclaims: one(
         "UPDATE agents_debate.debates SET status = 'running', runner_id = 'dead-runner',"
         " lease_until = now() - interval '1 second', reclaims = %s, engine_state = '{}'"

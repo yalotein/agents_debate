@@ -18,7 +18,7 @@ import pytest
 
 from agents_debate.providers.process import READY_KINDS
 from agents_debate.runner import drive, store
-from tests.runner.support import events, fake_cli, one, queue_debate, status
+from tests.runner.support import events, fake_cli, first_in_queue, one, queue_debate, status
 from tests.tier2 import requires_tier2
 
 pytestmark = requires_tier2
@@ -30,7 +30,7 @@ def claim_one():
     made = []
 
     def make() -> tuple[str, store.Claim]:
-        debate = queue_debate()
+        debate = first_in_queue(queue_debate())
         claim = store.claim(f"test-runner-{uuid.uuid4().hex[:8]}", ["claude_code"])
         assert claim is not None and claim.debate_id == debate
         made.append(debate)

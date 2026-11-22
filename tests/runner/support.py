@@ -74,6 +74,13 @@ def queue_debate(rounds: int = 3) -> str:
     return row[0]
 
 
+def first_in_queue(debate: str) -> str:
+    """Put ``debate`` ahead of any debate another test left queued, so a claim takes it."""
+    one("UPDATE agents_debate.debates SET queued_at = '-infinity' WHERE id = %s RETURNING id",
+        debate)  # fmt: skip
+    return debate
+
+
 def start_runner(bin_dir: Path, log: Path, kinds: str = "claude_code") -> subprocess.Popen:
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
     out = log.open("ab")
