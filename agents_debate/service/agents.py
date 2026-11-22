@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 from datetime import datetime
 from typing import Literal
@@ -57,6 +58,17 @@ class AgentRequest(Strict):
         if self.credential is not None and self.kind != "a2a":
             raise ValueError("only an a2a agent has a credential")
         return self
+
+    @field_validator("credential")
+    @classmethod
+    def _header_value(cls, credential: SecretStr | None) -> SecretStr | None:
+        """Sent as an HTTP header value: visible ASCII only, so a pasted line break or a
+        character HTTP cannot carry is refused here, not as a failed turn later (W9-06)."""
+        if credential is not None and not re.fullmatch(
+            r"[\x21-\x7e]+", credential.get_secret_value()
+        ):
+            raise ValueError("a credential is visible ASCII characters only")
+        return credential
 
     @field_validator("name")
     @classmethod
@@ -171,25 +183,38 @@ def card_error(exc: Exception) -> ApiError:
 
 
 def pinned_card(card_url: str) -> dict:
-    """The card at ``card_url`` (fetched, at most 5 s) as the ``PINNED`` columns."""
+    """The card at ``card_url`` (fetched, at most 5 s) as the ``PINNED`` columns. A card of the
+    wrong shape, or one the ``card`` column cannot hold, is ``AGENT_CARD_INVALID``."""
     from ..providers import a2a
 
     try:
         fetched, digest = a2a.fetch_card(card_url)
-        found = {"card_url": card_url, "card": json.dumps(fetched), "card_sha256": digest}
-        return found | a2a.pin(fetched, card_url)
+        text = json.dumps(fetched, ensure_ascii=False, allow_nan=False)  # as jsonb prints it
+        if "\\u0000" in text or len(text.encode()) > a2a.MAX_BYTES:  # jsonb or its CHECK refuse
+            raise ValueError
+        return {"card_url": card_url, "card": text, "card_sha256": digest} | a2a.pin(
+            fetched, card_url
+        )
     except a2a.A2AError as exc:
         raise card_error(exc) from None
+    except (AttributeError, TypeError, ValueError):
+        raise ApiError("AGENT_CARD_INVALID", {"reason": "shape"}) from None
 
 
 def register(ctx: Ctx, req: AgentRequest) -> Agent:
     """A connected agent for any member; an a2a agent for a workspace owner, its card fetched
-    and pinned inside this transaction and its credential sealed."""
+    and pinned between two short transactions (none is open while the card host answers) and
+    its credential sealed."""
+    from .. import db
     from ..providers import a2a
 
+    assert ctx.workspace is not None
     card: dict = {}
     sealed = None
     if req.kind == "a2a":
+        with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+            pass
+        ctx.conn = None
         if ctx.role != "owner":
             raise ApiError("OWNER_REQUIRED")
         assert req.card_url is not None
@@ -199,6 +224,13 @@ def register(ctx: Ctx, req: AgentRequest) -> Agent:
             except a2a.A2AError as exc:
                 raise card_error(exc) from None
         card = pinned_card(a2a.card_url_of(req.card_url))
+    with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+        if req.kind == "a2a" and ctx.role != "owner":  # no longer an owner meanwhile
+            raise ApiError("OWNER_REQUIRED")
+        return _insert(ctx, req, card, sealed)
+
+
+def _insert(ctx: Ctx, req: AgentRequest, card: dict, sealed: bytes | None) -> Agent:
     row = ctx.conn.execute(
         "INSERT INTO agents_debate.agents (tenant, name, kind, owner_user_id, created_by,"
         f" {', '.join(PINNED)}) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s,"

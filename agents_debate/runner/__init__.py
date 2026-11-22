@@ -3,8 +3,9 @@
 Design 10 section 5, ruling B10. The runner opens no port and holds no user credential: it
 talks to the store as ``ad_runner`` (``AD_RUNNER_DSN``) and to agent CLIs on this machine. At
 start it runs the read canary (E13) and offers a kind only when the canary was refused; it
-offers ``a2a`` (remote agents, design 11 section 9.2) only with an ``AD_SECRET_KEY`` that opens
-their stored credentials. Then it
+offers ``a2a`` (remote agents, design 11 section 9.2) only with a valid Fernet ``AD_SECRET_KEY``,
+which must be the one the API seals credentials with: a turn whose credential it does not open
+fails ``AGENT_AUTH``. Then it
 claims a debate with a lease and an epoch, runs it in a thread of its own (``drive.Driver``),
 says it is alive every 15 s, and on SIGTERM kills its children and puts its debates back in
 the queue. Limits: 20 held debates, 2 CLI children at once.

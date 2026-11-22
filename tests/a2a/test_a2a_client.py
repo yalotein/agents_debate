@@ -36,7 +36,8 @@ def remote(server: Server, credential: str = TOKEN) -> a2a.Remote:
 def provider(server: Server, deadline: float = 30) -> a2a.A2AProvider:
     made = a2a.A2AProvider()
     made.remote, made.deadline_s = remote(server), deadline
-    made.turn = lambda: {"id": "turn-1", "round": 2, "stage": "rebuttal", "debate_id": "d-1"}
+    made.turn = lambda: {"id": "turn-1", "round": 2, "stage": "rebuttal", "debate_id": "d-1",
+                         "seat_id": "s-1"}  # fmt: skip
     return made
 
 
@@ -77,13 +78,46 @@ def test_a_turn_is_sent_once_and_retried_once_with_the_same_message_id(server):
     result = provider(server).call_agent("the debate so far", system_prompt="the rules")
     assert (result.success, result.result) == (True, REPLY)
     first, second = server.state.sends
-    assert first == second  # the retry is the same message, so the remote can dedupe it
+    assert first == second  # the same message: a remote that dedupes by messageId may
+    assert server.state.executed == ["turn-1"]  # the 503 came before the SDK ran it
     message = first["message"]
-    assert message["messageId"] == "turn-1" and message["contextId"] == "d-1"
+    assert message["messageId"] == "turn-1" and message["contextId"] == "d-1:s-1"  # per seat
     assert message["parts"] == [{"text": "the rules\n\nthe debate so far"}]
     assert message["metadata"]["agents_debate"]["stage"] == "rebuttal"
     assert first["configuration"]["returnImmediately"] is True
     assert set(server.state.auth_seen) == {f"Bearer {TOKEN}"}
+
+
+def test_a_send_the_sdk_ran_but_whose_answer_was_lost_runs_twice_and_makes_one_speech(server):
+    server.state.drop_after_send = True
+    result = provider(server).call_agent("speak")
+    assert (result.success, result.result) == (True, REPLY)
+    # The official SDK does not dedupe by messageId: the lost first task ran too, unseen.
+    assert server.state.executed == ["turn-1", "turn-1"]
+
+
+def test_a_poll_that_fails_once_is_polled_again(server):
+    server.state.fail_next_poll = True
+    result = provider(server).call_agent("speak")
+    assert (result.success, result.result) == (True, REPLY)
+    assert server.state.cancelled == []
+
+
+def test_a_task_that_waits_for_input_is_cancelled(server):
+    server.state.needs_input = True
+    result = provider(server).call_agent("speak")
+    assert (result.success, result.error) == (False, "AGENT_NEEDS_INPUT")
+    assert len(server.state.cancelled) == 1
+
+
+def test_a_debate_stop_before_the_speech_is_not_lost(server):
+    made = provider(server)
+    made.cancel = threading.Event()
+    made.cancel.set()  # the driver's stop, set before this speech began
+    made.stop()
+    result = made.call_agent("speak")
+    assert (result.success, result.error) == (False, "STOPPED")
+    assert server.state.sends == []
 
 
 def test_a_slow_task_is_cancelled_at_the_deadline_and_is_a_timeout(server):
@@ -148,6 +182,17 @@ def test_a_redirect_is_not_followed_and_a_large_body_is_refused(monkeypatch):
             assert (refused.value.code, refused.value.reason) == (code, reason)
     finally:
         odd.shutdown()
+
+
+def test_a_credential_the_runners_key_cannot_open_fails_its_turns_as_auth(monkeypatch):
+    from agents_debate.runner.seats import bind
+
+    monkeypatch.setenv("AD_SECRET_KEY", Fernet.generate_key().decode())
+    sealed = a2a.seal("throwaway-credential")
+    monkeypatch.setenv("AD_SECRET_KEY", Fernet.generate_key().decode())  # not the API's key
+    made = a2a.A2AProvider()
+    bind(made, ("https://agent.example", "bearer", "Authorization", sealed), "s-1")
+    assert (made.remote, made.call_agent("speak").error) == (None, "AGENT_AUTH")
 
 
 def test_a_credential_is_sealed_with_the_secret_key_and_never_shown(monkeypatch):

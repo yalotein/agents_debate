@@ -70,28 +70,40 @@ def judge_kind(seats: list[dict]) -> tuple[str, bool]:
 
 def bind_remotes(driver: Driver, engine: Any, seats: list[dict]) -> None:
     """Each a2a seat's provider gets its agent, read under the lease with the credential opened
-    (design 12 section 2), and the open turn, whose id is the A2A message id. An agent that is
-    gone, not ``healthy``, or whose credential does not open stays unbound: its turns fail
-    ``AGENT_NOT_VERIFIED``."""
-    from agents_debate.providers.a2a import A2AError, A2AProvider, Remote, unseal
+    (design 12 section 2), the open turn, whose id is the A2A message id, and the debate's
+    stop. An agent that is gone or not ``healthy`` stays unbound: its turns fail
+    ``AGENT_NOT_VERIFIED``; one whose credential this runner's key does not open fails
+    ``AGENT_AUTH``."""
+    from agents_debate.providers.a2a import A2AProvider
 
     for seat in seats:
         provider = getattr(engine.agents.get(seat["name"]), "provider", None)
         if not isinstance(provider, A2AProvider):
             continue
         provider.turn = lambda: {**(driver.turn or {}), "debate_id": driver.claim.debate_id}
+        provider.cancel = driver.cancel
         with store.held(driver.claim) as conn:
             row = conn.execute(
                 "SELECT interface_url, auth_scheme, auth_header, credential_enc"
                 " FROM agents_debate.agents WHERE id = %s AND kind = 'a2a' AND status = 'healthy'",
                 (seat["agent_id"],),
             ).fetchone()
-        try:
-            if row is not None:
-                credential = unseal(row[3]) if row[3] is not None else None
-                provider.remote = Remote(row[0], row[1], row[2], credential)
-        except A2AError:
-            logger.warning("a2a seat %s: its credential does not open", seat["id"])
+        bind(provider, row, seat["id"])
+
+
+def bind(provider: Any, row: Any, seat_id: str) -> None:
+    """``row``: the agent's interface URL, auth scheme, auth header and sealed credential."""
+    from agents_debate.providers.a2a import A2AError, Remote, unseal
+
+    if row is None:
+        return
+    try:
+        credential = unseal(row[3]) if row[3] is not None else None
+    except A2AError as exc:  # another AD_SECRET_KEY than the API sealed with
+        logger.warning("a2a seat %s: its credential does not open", seat_id)
+        provider.refusal = exc.code
+        return
+    provider.remote = Remote(row[0], row[1], row[2], credential)
 
 
 def _result(text: str | None, code: str | None) -> AgentResult:

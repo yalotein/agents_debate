@@ -4,7 +4,8 @@ The API runs in process, a real runner process runs the debate with the fake deb
 ``tests/runner/support.py`` for its ``claude_code`` seat and the judge, the test plays the
 ``connected`` seat itself (E16), and the ``a2a`` seat is a real A2A 1.0 server built with the
 official SDK on loopback (``AD_A2A_ALLOW_PRIVATE=1``). Registration is owner-only and stores the
-credential sealed (the API's role cannot read it); a new agent counts only after one probe
+credential sealed (the API's role cannot select the column; it gets one agent's sealed value of
+its own workspace through the probe's definer only); a new agent counts only after one probe
 turn; a changed card is refused at start until an owner accepts it; a card on a private address
 is refused; a send that failed once is sent again with the same message id and the turn still
 makes one speech. Gate tier 2 only.
@@ -78,6 +79,12 @@ def test_registration_is_owner_only_and_the_credential_is_sealed(room, remote):
     assert acts == (["agent.registered", "agent.credential_stored"], False)
     with connect("AD_DSN") as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
         conn.execute("SELECT credential_enc FROM agents_debate.agents")  # the API's own role
+    probe = "SELECT agents_debate.ad_agent_credential(%s)"  # agents.check's definer (W9-02)
+    with connect("AD_DSN") as conn:  # outside a workspace context: nothing
+        assert conn.execute(probe, (agent["id"],)).fetchone()[0] is None
+    with connect("AD_DSN") as conn:  # in it, any member: the sealed value, which the API opens
+        conn.execute("SELECT agents_debate.ad_set_context(%s, %s)", (team, b.user_id))
+        assert bytes(conn.execute(probe, (agent["id"],)).fetchone()[0]) == bytes(sealed)
     minted = api.post(f"/ad/v1/w/{team}/agents/{name}/tokens", headers=auth(a.token))
     assert (minted.status_code, code_of(minted)) == (404, "NOT_FOUND")  # it pulls nothing
 
@@ -161,7 +168,7 @@ def test_a_debate_with_claude_code_connected_and_a2a_seats_completes(room, remot
     sent = remote.state.sends[sends_before:]
     ids = [s["message"]["messageId"] for s in sent]
     assert len(sent) == 4 and ids[0] == ids[1] == rex[0][0] and ids[2:] == rex[0][1:]
-    assert {s["message"]["contextId"] for s in sent} == {debate}
+    assert {s["message"]["contextId"] for s in sent} == {f"{debate}:{made['seats'][2]['id']}"}
     leaked = one("SELECT count(*) FROM agents_debate.events WHERE payload::text LIKE %s",
                  f"%{TOKEN}%")[0]  # fmt: skip
     assert leaked == 0

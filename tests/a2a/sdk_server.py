@@ -4,8 +4,8 @@ It serves its Agent Card at ``/.well-known/agent-card.json`` and the HTTP+JSON b
 (``POST /message:send``, ``GET /tasks/{id}``, ``POST /tasks/{id}:cancel``) on loopback, behind
 a bearer check with a throwaway token. Each send becomes a task that works for ``delay``
 seconds and completes with one text artifact. The test steers it through :class:`State`: a
-slow task, a failed first send (a 503 the client retries), a changed card. Every request it
-saw is recorded.
+slow task, a failed first send (a 503 the client retries, before or after the SDK ran it), a
+failed poll, a task that asks for input, a changed card. Every request it saw is recorded.
 """
 
 from __future__ import annotations
@@ -45,8 +45,12 @@ REPLY = "[POSITION] A remote view. [ARGUMENT] A remote reason. [EVIDENCE] A remo
 class State:
     delay: float = 0.3
     fail_next_send: bool = False  # answer the next send with 503 (after reading it)
+    drop_after_send: bool = False  # let the SDK run the next send, then answer 503
+    fail_next_poll: bool = False  # answer the next task poll with 503
+    needs_input: bool = False  # tasks stop in TASK_STATE_INPUT_REQUIRED
     description: str = "A remote debater for tests"
     sends: list[dict] = field(default_factory=list)  # every message:send body
+    executed: list[str] = field(default_factory=list)  # the message id of every task the SDK ran
     cancelled: list[str] = field(default_factory=list)
     auth_seen: list[str] = field(default_factory=list)
 
@@ -60,6 +64,10 @@ class Executor(AgentExecutor):
         await event_queue.enqueue_event(task)
         updater = TaskUpdater(event_queue, task.id, task.context_id)
         await updater.start_work()
+        self.state.executed.append(context.message.message_id)
+        if self.state.needs_input:
+            await updater.requires_input()
+            return
         await asyncio.sleep(self.state.delay)
         await updater.add_artifact([new_text_part(REPLY)])
         await updater.complete()
@@ -112,6 +120,13 @@ def app(state: State, url: str) -> Starlette:
             if state.fail_next_send:
                 state.fail_next_send = False
                 return JSONResponse({"error": "try again"}, status_code=503)
+            if state.drop_after_send:  # the task exists, the answer is lost on the way
+                state.drop_after_send = False
+                await call_next(request)
+                return JSONResponse({"error": "lost"}, status_code=503)
+        if request.method == "GET" and "/tasks/" in request.url.path and state.fail_next_poll:
+            state.fail_next_poll = False
+            return JSONResponse({"error": "try again"}, status_code=503)
         if request.url.path.endswith(":cancel"):
             state.cancelled.append(request.url.path)
         return await call_next(request)

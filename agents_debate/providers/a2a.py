@@ -10,10 +10,13 @@ tests and development only) admits a loopback agent, over plain HTTP too; never 
 
 A turn sends the rules and the persona as the first block of one text part (A2A has no system
 role), with ``messageId`` = the turn id and ``returnImmediately``, then polls the task every 3 s,
-slowing to 10 s, until a final state or the deadline; at the deadline, or on ``stop()``, it
-sends ``:cancel``. One retry of the send on a connection error or a 5xx, with the same
-``messageId``. The speech is the text parts; anything else is dropped. The reply is untrusted
-text: the engine fences it like any speech and refuses one over 64 KiB.
+slowing to 10 s, until a final state or the deadline; a poll that fails on the network or with
+a 5xx is polled again. A turn that ends with the task still open (the deadline, ``stop()``, a
+refusal, a state waiting for input or auth) sends ``:cancel``. One retry of the send on a
+connection error or a 5xx, with the same ``messageId``: a remote that dedupes by it runs the
+turn once, the official SDK (1.3) runs it twice. Each call ends at its wall-clock limit, never
+past the turn's deadline. The speech is the text parts; anything else is dropped. The reply is
+untrusted text: the engine fences it like any speech and refuses one over 64 KiB.
 """
 
 from __future__ import annotations
@@ -52,6 +55,9 @@ ENDS = {
     "TASK_STATE_INPUT_REQUIRED": "AGENT_NEEDS_INPUT",
     "TASK_STATE_AUTH_REQUIRED": "AGENT_AUTH",
 }
+#: Of those, the states in which the remote task stays open and waits: a turn ending there
+#: cancels it.
+OPEN_ENDS = ("TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED")
 #: Refusals of the egress rules; sending again would be refused again.
 REFUSALS = ("https_required", "port_not_allowed", "address_not_allowed", "bad_url", "redirect")
 HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -79,23 +85,24 @@ def request(
     body: Optional[dict] = None,
     seconds: float = REQUEST_SECONDS,
 ) -> tuple[int, Any]:
-    """One HTTP exchange under the egress rules: ``(status, parsed JSON or None)``. Raises
+    """One HTTP exchange under the egress rules: ``(status, parsed JSON or None)``, all of it
+    (lookup, connect, TLS, send, headers, body) within ``seconds`` of wall-clock time. Raises
     ``A2AError``: ``AGENT_UNREACHABLE`` for a refused, failed or redirected call,
-    ``AGENT_FAILED`` for a body over 256 KiB."""
-    try:
-        dest = egress.resolve(url, allow_loopback=allow_private())
-    except egress.Refused as refused:
-        raise A2AError("AGENT_UNREACHABLE", refused.reason) from None
-    parts = urlsplit(url)
+    ``AGENT_TIMEOUT`` past ``seconds``, ``AGENT_FAILED`` for a body over 256 KiB, ``AGENT_AUTH``
+    for a credential that is no valid header value."""
     until = time.monotonic() + seconds
+    dest = _resolve(url, seconds)
+    parts = urlsplit(url)
     sent = {"A2A-Version": VERSION, "Accept": f"{MEDIA}, application/json",
             "Connection": "close", **(headers or {})}  # fmt: skip
     data = None
     if body is not None:
         data, sent["Content-Type"] = json.dumps(body).encode(), MEDIA
     conn: http.client.HTTPConnection
+    deadline = egress.Deadline(until)
     try:
-        sock = egress.connect(dest, CONNECT_SECONDS, until - time.monotonic())
+        left = max(0.01, until - time.monotonic())
+        sock = egress.connect(dest, min(CONNECT_SECONDS, left), left, deadline)
         connection = (
             http.client.HTTPSConnection if dest.scheme == "https" else http.client.HTTPConnection
         )
@@ -106,17 +113,21 @@ def request(
         response = conn.getresponse()
         raw = b""
         while len(raw) <= MAX_BYTES:
-            if time.monotonic() > until:  # each read also waits at most `seconds`
-                raise TimeoutError
             chunk = response.read(65536)
             if not chunk:
                 break
             raw += chunk
         conn.close()
-    except (TimeoutError, ValueError):  # ValueError: no time left to set
-        raise A2AError("AGENT_TIMEOUT") from None
-    except (OSError, http.client.HTTPException) as exc:
+        if time.monotonic() >= until:  # the deadline ended the body early
+            raise TimeoutError
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        if isinstance(exc, TimeoutError) or time.monotonic() >= until:
+            raise A2AError("AGENT_TIMEOUT") from None
+        if isinstance(exc, ValueError):  # http.client: a header value with CR/LF or not Latin-1
+            raise A2AError("AGENT_AUTH", "header_value") from None
         raise A2AError("AGENT_UNREACHABLE", type(exc).__name__) from None
+    finally:
+        deadline.cancel()
     if len(raw) > MAX_BYTES:
         raise A2AError("AGENT_FAILED", "too_large")
     if 300 <= response.status < 400:  # never followed
@@ -125,6 +136,26 @@ def request(
         return response.status, json.loads(raw) if raw else None
     except ValueError:
         return response.status, None
+
+
+def _resolve(url: str, seconds: float) -> egress.Destination:
+    """The guard's lookup within ``seconds``: ``getaddrinfo`` itself has no timeout."""
+    found: list[egress.Destination | egress.Refused] = []
+
+    def look() -> None:
+        try:
+            found.append(egress.resolve(url, allow_loopback=allow_private()))
+        except egress.Refused as refused:
+            found.append(refused)
+
+    worker = threading.Thread(target=look, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if not found:
+        raise A2AError("AGENT_TIMEOUT", "lookup")
+    if isinstance(found[0], egress.Refused):
+        raise A2AError("AGENT_UNREACHABLE", found[0].reason)
+    return found[0]
 
 
 def card_url_of(url: str) -> str:
@@ -241,15 +272,19 @@ def _speech(task: dict) -> str:
 
 
 class A2AProvider(AgentProvider):
-    """The runner binds :attr:`remote` (with the opened credential) and :attr:`turn` (the open
-    turn row). Unbound, every call fails ``AGENT_NOT_VERIFIED``. A debate stop reaches
-    :meth:`stop` through the engine, and the poll loop then cancels the remote task."""
+    """The runner binds :attr:`remote` (with the opened credential), :attr:`turn` (the open
+    turn row) and :attr:`cancel` (the debate's stop, never cleared). Unbound, every call fails
+    with :attr:`refusal` (``AGENT_NOT_VERIFIED``, or ``AGENT_AUTH`` when the runner's key does not
+    open the credential). A debate stop reaches :meth:`stop` through the engine, and the poll
+    loop then cancels the remote task."""
 
     def __init__(self, **_ignored: object) -> None:
         self.remote: Optional[Remote] = None
         self.turn: Optional[Callable[[], dict]] = None
+        self.cancel: Optional[threading.Event] = None
+        self.refusal = "AGENT_NOT_VERIFIED"
         self.deadline_s: float = DEADLINE_SECONDS
-        self._stopped = threading.Event()
+        self._stopped = threading.Event()  # this speech's interrupt, cleared per speech
 
     def get_name(self) -> str:
         return "a2a"
@@ -261,12 +296,17 @@ class A2AProvider(AgentProvider):
         """A debate stop: the poll loop sends ``:cancel`` for the task in flight."""
         self._stopped.set()
 
+    def _stopping(self, wait: float = 0.0) -> bool:
+        return self._stopped.wait(wait) or bool(self.cancel and self.cancel.is_set())
+
     def call_agent(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
         if self.remote is None:
-            return AgentResult(False, "", [], {}, error="AGENT_NOT_VERIFIED")
+            return AgentResult(False, "", [], {}, error=self.refusal)
         self._stopped.clear()
+        if self._stopping():  # a debate stop that came before this speech
+            return AgentResult(False, "", [], {}, error="STOPPED")
         turn = self.turn() if self.turn else {}
         text = f"{system_prompt}\n\n{instruction}" if system_prompt else instruction
         message = {
@@ -277,8 +317,8 @@ class A2AProvider(AgentProvider):
                 "schema": "turn/1", "round": turn.get("round"), "stage": turn.get("stage"),
                 "deadline_s": int(self.deadline_s), "reply_format": "text"}},
         }  # fmt: skip
-        if turn.get("debate_id"):
-            message["contextId"] = str(turn["debate_id"])
+        if turn.get("debate_id"):  # one context per seat: two seats of one agent never mix
+            message["contextId"] = f"{turn['debate_id']}:{turn.get('seat_id')}"
         started = time.monotonic()
         try:
             speech = self._exchange(message, started + self.deadline_s)
@@ -292,13 +332,19 @@ class A2AProvider(AgentProvider):
     def _exchange(self, message: dict, until: float) -> str:
         assert self.remote is not None
         base, headers = self.remote.interface_url, self.remote.headers()
+
+        def left() -> float:  # no call runs past the turn's deadline
+            return max(0.1, min(REQUEST_SECONDS, until - time.monotonic()))
+
         body = {
             "message": message,
             "configuration": {"acceptedOutputModes": ["text/plain"], "returnImmediately": True},
         }
         for attempt in (1, 2):  # one retry before a task id is known, same messageId
             try:
-                status, answer = request("POST", base + "/message:send", headers=headers, body=body)
+                status, answer = request(
+                    "POST", base + "/message:send", headers=headers, body=body, seconds=left()
+                )
             except A2AError as exc:
                 if exc.code != "AGENT_UNREACHABLE" or attempt == 2 or exc.reason in REFUSALS:
                     raise
@@ -314,22 +360,40 @@ class A2AProvider(AgentProvider):
         if not isinstance(task, dict) or not isinstance(task.get("id"), str):
             raise A2AError("AGENT_FAILED", "no_task")
         path = f"{base}/tasks/{quote(task['id'], safe='')}"
+        try:
+            task = self._poll(task, path, headers, until, left)
+        except A2AError:  # the task is still open on the remote: it is cancelled, not left
+            self._cancel(path, headers)
+            raise
+        state = task["status"]["state"]
+        if ENDS[state]:
+            raise A2AError(str(ENDS[state]), state)
+        return _speech(task)
+
+    def _poll(
+        self, task: dict, path: str, headers: dict, until: float, left: Callable[[], float]
+    ) -> dict:
+        """The task once it is completed, failed, canceled or rejected. Raises on the deadline,
+        a stop, a refusal, or a state that waits for input or auth (the task stays open)."""
         gap = POLL_FIRST
         while True:
             state = (task.get("status") or {}).get("state")
+            if state in OPEN_ENDS:
+                raise A2AError(str(ENDS[state]), state)
             if state in ENDS:
-                if ENDS[state]:
-                    raise A2AError(str(ENDS[state]), state)
-                return _speech(task)
+                return task
             if time.monotonic() >= until:
-                self._cancel(path, headers)
                 raise A2AError("AGENT_TIMEOUT")
-            if self._stopped.wait(min(gap, max(0.0, until - time.monotonic()))):
-                self._cancel(path, headers)
+            if self._stopping(min(gap, max(0.0, until - time.monotonic()))):
                 raise A2AError("STOPPED")
             gap = min(POLL_MAX, gap + 1.0)
-            status, polled = request("GET", path, headers=headers)
-            _refused(status)
+            try:
+                status, polled = request("GET", path, headers=headers, seconds=left())
+                _refused(status)
+            except A2AError as exc:  # a blip or a 5xx: poll again until the deadline
+                if exc.code not in ("AGENT_UNREACHABLE", "AGENT_TIMEOUT") or exc.reason in REFUSALS:
+                    raise
+                continue
             if isinstance(polled, dict):
                 task = polled
 

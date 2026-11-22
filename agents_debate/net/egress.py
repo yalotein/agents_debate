@@ -7,7 +7,10 @@ loopback, private, link-local, CGNAT, NAT64 (``64:ff9b::/96`` and the local-use
 other than the scheme's own (443, or 80 where plain HTTP is allowed). :func:`connect` opens the
 socket to that resolved address (no second lookup), with TLS checked against the URL's host.
 The guard makes one exchange possible and never follows a redirect; a caller that wants the
-next hop sends it through :func:`resolve` again.
+next hop sends it through :func:`resolve` again. A socket timeout bounds each ``recv`` only, so
+a peer that sends one byte just inside it holds a read open for ever: a :class:`Deadline`
+handed to :func:`connect` shuts the socket down at one wall-clock instant instead, TLS
+handshake included.
 
 ``allow_loopback`` admits a loopback answer (any port, plain HTTP too) for a test or
 development server on the same machine; it never admits a private or any other range. It is a
@@ -20,6 +23,8 @@ from __future__ import annotations
 import ipaddress
 import socket
 import ssl
+import threading
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -95,12 +100,51 @@ def resolve(
     return Destination(parts.scheme, host, port, str(found[0]))
 
 
-def connect(dest: Destination, connect_seconds: float, read_seconds: float) -> socket.socket:
-    """A socket to the pinned address; TLS names the URL's host, so the certificate must too."""
+class Deadline:
+    """Shuts a socket down at ``until`` (``time.monotonic()``): every read and write on it then
+    ends, however slowly the peer feeds it. :meth:`cancel` when the exchange is over."""
+
+    def __init__(self, until: float) -> None:
+        self.until = until
+        self._timer: threading.Timer | None = None
+
+    def watch(self, sock: socket.socket) -> None:
+        self._timer = threading.Timer(max(0.0, self.until - time.monotonic()), _shut, (sock,))
+        self._timer.daemon = True
+        self._timer.start()
+
+    def cancel(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+
+
+def _shut(sock: socket.socket) -> None:
+    try:  # the plain socket's method: it ends the fd under any TLS layer, from any thread
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    except OSError:
+        pass  # already closed
+
+
+def connect(
+    dest: Destination,
+    connect_seconds: float,
+    read_seconds: float,
+    deadline: Deadline | None = None,
+) -> socket.socket:
+    """A socket to the pinned address; TLS names the URL's host, so the certificate must too.
+    With a ``deadline`` the TLS handshake runs after it watches the socket."""
     sock = socket.create_connection((dest.address, dest.port), timeout=connect_seconds)
     try:
-        if dest.scheme == "https":
+        if dest.scheme == "https" and deadline is None:
             sock = ssl.create_default_context().wrap_socket(sock, server_hostname=dest.host)
+        elif dest.scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(
+                sock, server_hostname=dest.host, do_handshake_on_connect=False
+            )
+        if deadline is not None:
+            deadline.watch(sock)
+        if isinstance(sock, ssl.SSLSocket) and deadline is not None:
+            sock.do_handshake()
         sock.settimeout(read_seconds)
     except BaseException:
         sock.close()

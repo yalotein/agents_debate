@@ -68,7 +68,9 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
 
 def _check_remote(ctx: Ctx, agent_ids: set) -> None:
     """Each a2a agent passed its probe and still serves the card it was pinned with (B23): the
-    cards are fetched again now, together, each in at most 5 s. A changed card makes its agent
+    cards are fetched again now, all at once, so the row lock waits at most 5 s of wall-clock
+    time (lookup included), well inside the role's 10 s idle-in-transaction limit. A changed
+    card makes its agent
     ``unverified`` (stored in a transaction of its own, which this refusal does not undo)."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -89,7 +91,7 @@ def _check_remote(ctx: Ctx, agent_ids: set) -> None:
     ).fetchall()
     if len(rows) != len(agent_ids) or any(row[1] != "healthy" for row in rows):
         raise ApiError("AGENT_NOT_VERIFIED", {"reason": "not_checked"})
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=len(rows)) as pool:  # one batch: at most 9 seats
         found = list(pool.map(card, [row[2] for row in rows]))
     for result in found:
         if isinstance(result, ApiError):

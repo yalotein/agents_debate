@@ -27,9 +27,9 @@ if TYPE_CHECKING:
 
 #: Permissions that need the workspace gate; the rest only need a signed-in caller.
 SCOPED = frozenset({"member", "participant", "host", "owner", "seat_holder"})
-#: Capabilities that open their own short transactions: a long poll, or an A2A probe turn,
-#: holds none while it waits.
-OWN_TRANSACTIONS = frozenset({"events.list", "turns.next", "agents.check"})
+#: Capabilities that open their own short transactions: a long poll, an A2A probe turn or an
+#: Agent Card fetch holds none while it waits.
+OWN_TRANSACTIONS = frozenset({"events.list", "turns.next", "agents.check", "agents.register"})
 SEAT_PREFIX = "sk_ad_seat_"
 #: The only capabilities a seat token opens (B5, design 12 section 2).
 TURN_CAPS = frozenset({"turns.next", "turns.submit", "turns.decline"})
