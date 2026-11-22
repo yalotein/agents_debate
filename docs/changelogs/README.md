@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-22 | [Rescue Wave 6: the web app, Streamlit deleted](2026-11-22-rescue-wave-6.md) | feature, i18n, test |
 | 2026-11-22 | [Rescue Wave 7: discussion protocol v2](2026-11-22-rescue-wave-7.md) | feature, test |
 | 2026-11-22 | [Rescue Wave 9: remote agents over A2A](2026-11-22-rescue-wave-9.md) | feature, security, test |
 | 2026-11-22 | [Rescue Wave 5: runner, events, interventions, pull seats](2026-11-22-rescue-wave-5.md) | feature, security, test |
