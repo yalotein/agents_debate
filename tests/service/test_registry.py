@@ -61,6 +61,7 @@ def test_ids_cli_paths_and_tool_names_are_unique_and_the_waves_so_far_are_comple
         "agents.check",
         "ledger.get",  # Wave 7
         "bridges.bind", "bridges.list", "bridges.unbind",  # Wave 10
+        "memory.publish",  # Wave 8
     }  # fmt: skip
     # B2: a remote agent's credential and trusting a changed card stay off MCP (design 20)
     assert BY_ID["agents.register"].mcp_omit == {"credential": "secret_in_or_out"}

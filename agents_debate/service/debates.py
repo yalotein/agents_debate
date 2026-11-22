@@ -35,7 +35,9 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 IMPORTED = "coalesce(meta->>'source' = 'archive', false)"  # from import-archive (ruling F30)
 COLUMNS = (
     "id, tenant, title, topic, brief, language, config, status, status_reason, round, "
-    "created_by, created_at, started_at, ended_at, next_seq - 1, " + IMPORTED
+    "created_by, created_at, started_at, ended_at, next_seq - 1, "
+    + IMPORTED
+    + ", meta->>'from_debate_id'"
 )
 SUMMARY = "id, title, topic, language, status, status_reason, created_by, created_at, ended_at"
 
@@ -107,6 +109,9 @@ class DebateFields(Strict):
 class CreateRequest(DebateFields):
     start: bool = False
     idempotency_key: str | None = Field(None, min_length=1, max_length=128)
+    # A follow-up of an ended debate of the workspace (ruling B7): recorded as its parent, whose
+    # published result start recalls first. The client copies or carries what it wants.
+    from_debate_id: UUID | None = None
 
 
 class DebateRef(Strict):
@@ -165,6 +170,7 @@ class Debate(DebateSummary):
     started_at: datetime | None
     last_seq: int
     seats: list[SeatOut]
+    from_debate_id: UUID | None = None  # the parent of a follow-up (B7)
 
 
 class DebatePage(BaseModel):
@@ -275,6 +281,7 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         ended_at=row[13],
         last_seq=row[14],
         imported=row[15],
+        from_debate_id=row[16],
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],
                     role=s[6], model=s[7], agent_id=s[8], user_id=s[9],
@@ -288,9 +295,16 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
 
 def create(ctx: Ctx, req: CreateRequest) -> Debate:
     _refuse_kinds(req.seats)
+    meta: dict[str, str] = {}
+    if req.from_debate_id is not None:  # the parent: of this workspace (row security), ended
+        _, status = _locked(ctx, req.from_debate_id)
+        if status in ("draft", *LIVE):
+            raise ApiError("DEBATE_STATE_CONFLICT", {"status": status})
+        meta["from_debate_id"] = str(req.from_debate_id)
     row = ctx.conn.execute(
         "INSERT INTO agents_debate.debates (tenant, title, topic, brief, language, config,"
-        " created_by, idempotency_key) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)"
+        " created_by, idempotency_key, meta)"
+        " VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s::jsonb)"
         " ON CONFLICT (tenant, created_by, idempotency_key) DO NOTHING RETURNING id",
         (
             ctx.workspace,
@@ -301,6 +315,7 @@ def create(ctx: Ctx, req: CreateRequest) -> Debate:
             req.config.model_dump_json(),
             ctx.user_id,
             req.idempotency_key,
+            json.dumps(meta),
         ),
     ).fetchone()
     if row is None:  # the same key again: the debate that exists (ruling B9)

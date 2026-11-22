@@ -26,6 +26,36 @@
    "title": "BlindSpot",
    "type": "object"
   },
+  "Carried": {
+   "description": "An item a follow-up carried from its parent: open there, as memory gave it back (B8).",
+   "properties": {
+    "from_debate_id": {
+     "format": "uuid",
+     "title": "From Debate Id",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "state": {
+     "title": "State",
+     "type": "string"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "from_debate_id",
+    "label",
+    "state",
+    "text"
+   ],
+   "title": "Carried",
+   "type": "object"
+  },
   "Cause": {
    "properties": {
     "by": {
@@ -219,13 +249,12 @@
     "published": {
      "anyOf": [
       {
-       "type": "string"
+       "$ref": "#/$defs/Publication"
       },
       {
        "type": "null"
       }
-     ],
-     "title": "Published"
+     ]
     },
     "recalled": {
      "items": {
@@ -402,6 +431,72 @@
     "round"
    ],
    "title": "Position",
+   "type": "object"
+  },
+  "Publication": {
+   "description": "What ``memory.publish`` wrote: one investigation per debate (design 12 section 9.3).",
+   "properties": {
+    "at": {
+     "format": "date-time",
+     "title": "At",
+     "type": "string"
+    },
+    "by": {
+     "title": "By",
+     "type": "string"
+    },
+    "counts": {
+     "$ref": "#/$defs/PublishedCounts"
+    },
+    "include": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Include",
+     "type": "array"
+    },
+    "investigation_id": {
+     "format": "uuid",
+     "title": "Investigation Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "investigation_id",
+    "by",
+    "at",
+    "include",
+    "counts"
+   ],
+   "title": "Publication",
+   "type": "object"
+  },
+  "PublishedCounts": {
+   "properties": {
+    "findings": {
+     "title": "Findings",
+     "type": "integer"
+    },
+    "open": {
+     "title": "Open",
+     "type": "integer"
+    },
+    "ruled_out": {
+     "title": "Ruled Out",
+     "type": "integer"
+    },
+    "sources": {
+     "title": "Sources",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "findings",
+    "open",
+    "ruled_out",
+    "sources"
+   ],
+   "title": "PublishedCounts",
    "type": "object"
   },
   "ReplyItem": {
@@ -676,6 +771,14 @@
     "$ref": "#/$defs/BlindSpot"
    },
    "title": "Blind Spots",
+   "type": "array"
+  },
+  "carried": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Carried"
+   },
+   "title": "Carried",
    "type": "array"
   },
   "conceded": {

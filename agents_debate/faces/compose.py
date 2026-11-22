@@ -1,9 +1,10 @@
 """The three CLI compositions (design 20 section 5.1): client-side chains of capabilities.
 
-``run TOPIC [create flags] [--timeout S]`` creates and starts a debate, follows its events on
-stderr, takes the caller's own human seats from the terminal when their turn is offered (the
-person types the speech; a closed stdin declines it), and ends with the result: the
-``result.get`` body on stdout with ``--json``. Exit 0 completed, 10 stopped, 11 failed, 12 when
+``run TOPIC [create flags] [--no-publish] [--timeout S]`` creates and starts a debate, follows
+its events on stderr, takes the caller's own human seats from the terminal when their turn is
+offered (the person types the speech; a closed stdin declines it), publishes the ended debate to
+memory with the caller's credential (``memory.publish``, ruling D3) unless ``--no-publish``, and
+ends with the result: the ``result.get`` body on stdout with ``--json``. Exit 0 completed, 10 stopped, 11 failed, 12 when
 ``--timeout`` ran out (the debate goes on).
 
 ``debates watch ID [--from SEQ]`` follows a debate the same way (``follow``), on stdout and as
@@ -35,6 +36,7 @@ from urllib.error import URLError
 from ..errors import exit_code
 from ..i18n import tr
 from ..service.registry import BY_ID
+from .term import _clean
 
 SEAT_PREFIX = "sk_ad_seat_"
 END_EXIT = {"completed": 0, "stopped": 10, "failed": 11}
@@ -52,6 +54,7 @@ def add(parent: Any, t: Any) -> None:
         if action.dest == "start":
             action.help = argparse.SUPPRESS
     run.add_argument("--timeout", type=int, metavar="S", help=t("cli.flag.timeout"))
+    run.add_argument("--no-publish", action="store_true", help=t("cli.flag.no_publish"))
     run.set_defaults(op="run")
     seat = commands.add_parser("seat", help=t("cli.cmd.seat"), description=t("cli.cmd.seat"))
     seat.add_argument("--agent", required=True, metavar="NAME", help=t("cli.flag.agent"))
@@ -105,12 +108,24 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
     end = follow(client, ns, lang, debate_id, workspace, mine=mine)
     if isinstance(end, int):
         return end
+    if not ns.no_publish:  # ruling D3: the host who ran it publishes it, with this credential
+        _publish(client, debate_id, workspace, lang)
     status, result = _call(client, "result.get", {"debate_id": debate_id}, workspace)
     if ns.json:
         print(json.dumps(result if status == 200 else {"debate_id": debate_id, "status": end}))
     elif status == 200:
         print(_lines(result.get("markdown") or ""))
     return END_EXIT.get(end, 11)
+
+
+def _publish(client: Any, debate_id: str, workspace: str | None, lang: str) -> None:
+    """``memory publish ID``; a failure is said and the debate's own exit code stands."""
+    status, body = _call(client, "memory.publish", {"debate_id": debate_id}, workspace)
+    if status == 200:
+        _say("cli.run.published", lang, **body["counts"])
+    else:
+        message = body["error"]["message"] if status else client.url
+        _say("cli.run.publish_failed", lang, message=_clean(message))
 
 
 def follow(
@@ -128,7 +143,7 @@ def follow(
     people's text made terminal-safe, until ``debate.completed``: its status. With ``ended``
     (the debate is over) it stops at the newest event: ``"ended"``. An int is an exit code: an
     error, or ``--timeout`` ran out. ``mine``: the caller's human seats, answered here."""
-    from .cli import _clean, _fail
+    from .cli import _fail
 
     timeout = getattr(ns, "timeout", None)
     until = time.monotonic() + timeout if timeout else None

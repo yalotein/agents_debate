@@ -52,11 +52,51 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   contract mismatch, a refusal) starts the debate without recall. A debate never recalls
   itself.
 
-Not yet wired: publishing a finished debate (one investigation per debate, written by a host
-with the host's own credential); until then the result's `memory.published` stays `null`. A
-follow-up debate (`from_debate_id`, ruling B7) and the web screens for both come later. No
-process holds a stored memory credential, and the runner never gets one: it reads the lines
-from the `memory.recalled` event.
+- **Publish** (`agents_debate/service/publish.py`; capability `memory.publish`). A host of an
+  ended debate publishes it with their own credential: `agents-debate memory publish ID`, the
+  MCP tool `debate_publish_memory`, or `POST .../debates/{id}/memory-publication`.
+  `agents-debate run` publishes at the end unless `--no-publish`. Nothing publishes on its own:
+  no process holds a stored memory credential, and the runner never gets one (it reads recalled
+  lines from the `memory.recalled` event). The record (Debate Record v1) is one investigation
+  per debate (id = debate id, title = topic) and one call per item of the result document, in
+  the claim ledger's final state:
+
+  | Result item | Tool | Status or stance | Summary |
+  |---|---|---|---|
+  | agreed claim | `record_finding` | `decided` | `[A1 agreed] Lin (support): <claim>` |
+  | contested or unanswered claim | `record_finding` | `open` | `[A2 contested] ...`, `[B4 unanswered] ...` |
+  | conceded claim | `record_ruled_out` | | `[B1] Omar (oppose): <claim>`, reason `conceded by Omar in round 3 after Lin: <rebuttal>` |
+  | unanswered question | `record_finding` | `open` | `[Q1 unanswered question] Omar: <question>` |
+  | blind spot | `record_finding` | `open` | `[blind spot: unexamined_claim] <text>` |
+  | source of a written claim | `record_claim_provenance` | `support` or `contradict` | the bare claim text, the URL and title |
+  | verdict, only when the judge's synthesis is `decided` | `record_finding` | `decided` | `[verdict, judge seat] <recommendation>` |
+
+  `detail` (and a source's `source_metadata`) holds `schema: "debate/1"`, the debate id, the
+  label, the seat's name and stance, the round, the final state and who replied how. A claim
+  still open at the end is not written (its blind spot is); nor are whole speeches, a template
+  verdict, recalled lines or sources of a conceded claim. `include` picks the groups (`agreed`,
+  `contested`, `unanswered`, `conceded`, `open_questions`, `blind_spots`, `evidence`, `verdict`;
+  all by default). **Text a person wrote stays out of shared memory unless the host adds
+  `human_text`:** a `human` seat's claims and questions, the room's questions, the blind spots
+  that repeat them, a rebuttal of theirs quoted in a concession (the person is named, not
+  quoted), sources only they cited, and, in a debate with a human seat, the verdict and the
+  judge's own blind spots, which may quote them.
+
+  Each call carries a fixed idempotency key (`ad:<debate id>:claim:A1`, ...), and the result is
+  written once when the debate ends, so a retry sends the same content and AM stores nothing
+  twice. The first host to publish owns it; another host gets `CONFLICT` naming the publisher
+  until it is done. When every call is done the `memory.published` event and an audit row are
+  written and the result's `memory.published` shows the publication (who, when, what was
+  included, counts); later calls return it and write nothing.
+
+- **Follow-ups** (rulings B7, B8). `debates create --from-debate-id ID` (`from_debate_id`)
+  records an ended debate of the workspace as the new debate's parent. Its start recalls the
+  parent first, whatever its title, as one of the three investigations, so a follow-up sees what
+  its parent published; the parent's open claims and questions (labelled `still_open` lines) are
+  the `memory.recalled` event's `carried` items, and the result document repeats them as
+  `carried[]`. What to carry into the new brief is the client's choice. Their final state in the
+  follow-up and the web screens (the publish and follow-up dialogs, the lineage page) come with
+  the web app.
 
 ## Errors
 

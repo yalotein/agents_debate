@@ -1,0 +1,149 @@
+"""Debate Record v1: what ``memory.publish`` writes for a result document (plan row 8.3).
+
+Design 12 sections 9.3 to 9.5: one call per item in the ledger's final state, with the label
+recall reads back, real status and stance, a fixed idempotency key each, and nothing a person
+wrote (a human seat's claims and questions, the room's questions, a verdict that may quote them)
+unless the host ticks ``human_text``. Pure: the document is built by ``protocol/result.build``
+from stored-row shapes; the calls on real services are in ``service/test_publish_live.py``.
+"""
+
+from agents_debate.engine.judge import no_synthesis
+from agents_debate.protocol.result import build
+from agents_debate.service.publish import INCLUDE, counts, record
+
+A, B, H, J = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(1, 5))
+D = "00000000-0000-0000-0000-0000000000dd"
+SEATS = [
+    {"id": A, "name": "Lin", "stance": "support", "kind": "claude_code"},
+    {"id": B, "name": "Omar", "stance": "oppose", "kind": "claude_code"},
+    {"id": H, "name": "Hana", "stance": "neutral", "kind": "human"},
+    {"id": J, "name": "Judy", "stance": "judge", "kind": "claude_code"},
+]
+VERDICT = {**no_synthesis("x"), "method": "judge_seat", "text": "Hana said so.",
+           "recommendation": "Run a pilot.", "confidence": 0.6, "decided": True, "reason": None}  # fmt: skip
+
+
+def src(url, title=""):
+    return {"url": url, "title": title, "cited": True, "reachable": True, "grounded": None}
+
+
+def reply(seat, round_, move, text, evidence=()):
+    return {"seat_id": seat, "round": round_, "move": move, "text": text,
+            "evidence": list(evidence), "answered_round": None, "withdrawn_round": None}  # fmt: skip
+
+
+def claim(label, seat, status, text, evidence=(), replies=()):
+    return {"label": label, "seat_id": seat, "round": 1, "text": text, "evidence": list(evidence),
+            "status": status, "replies": list(replies)}  # fmt: skip
+
+
+def question(label, seat, text):
+    return {"label": label, "seat_id": seat, "to_seat_id": A, "claim": None, "round": 2,
+            "text": text, "status": "unanswered"}  # fmt: skip
+
+
+LEDGER = {
+    "claims": [
+        claim("A1", A, "agreed", "Sick leave fell\nin the pilot.", [src("https://p.example/r", "R")],
+              [reply(B, 2, "concede", "True.")]),
+        claim("B1", B, "conceded", "Output always falls.",
+              replies=[reply(A, 2, "rebut", "Output held."), reply(B, 3, "concede", "Fair.")]),
+        claim("A2", A, "contested", "Morale rose.",
+              replies=[reply(B, 2, "rebut", "Self-reported.", [src("https://q.example/s")])]),
+        claim("C1", H, "contested", "My team hated it.", [src("https://h.example/blog")],
+              [reply(B, 2, "rebut", "One team.")]),
+        claim("A3", A, "open", "Costs are flat."),
+    ],
+    "questions": [question("Q1", B, "What about shifts?"), question("Q2", None, "Who pays?"),
+                  question("Q3", H, "Can I opt out?")],
+    "blind_spots": [
+        {"source": "unanswered_question", "text": "What about shifts?", "basis": ["Q1"]},
+        {"source": "unanswered_question", "text": "Who pays?", "basis": ["Q2"]},
+        {"source": "unexamined_claim", "text": "Costs are flat.", "basis": ["A3"]},
+        {"source": "judge_note", "text": "Nobody asked Hana's team twice.", "basis": []},
+    ],
+}  # fmt: skip
+
+
+def document(seats=SEATS, synthesis=VERDICT):
+    debate = {"id": D, "topic": "A four-day week?", "language": "en", "status": "completed",
+              "status_reason": "max_rounds", "rounds": 3, "config": {}}  # fmt: skip
+    return build(debate, seats, ["opening"], [], LEDGER, synthesis, (1, 9))
+
+
+def by_key(calls):
+    keyed = {a["idempotency_key"].removeprefix(f"ad:{D}:"): (tool, a) for tool, a in calls}
+    assert len(keyed) == len(calls)  # one fixed key per call
+    return keyed
+
+
+def test_each_item_is_one_call_in_its_final_state_with_the_label_recall_reads():
+    calls = record(document(), INCLUDE)
+    assert calls[0] == ("start_investigation",
+                        {"title": "A four-day week?", "idempotency_key": f"ad:{D}:start"})  # fmt: skip
+    keyed = by_key(calls)
+    assert sorted(keyed) == sorted([
+        "start", "claim:A1", "claim:A2", "conceded:B1", "question:Q1", "blind_spot:1",
+        "blind_spot:3", "source:A1:support:S1", "source:A2:contradict:S2"])  # fmt: skip
+    tool, a1 = keyed["claim:A1"]
+    assert (tool, a1["status"]) == ("record_finding", "decided")
+    assert a1["summary"] == "[A1 agreed] Lin (support): Sick leave fell in the pilot."
+    assert a1["detail"] == {
+        "schema": "debate/1", "debate_id": D, "language": "en", "kind": "claim", "label": "A1",
+        "seat": "Lin", "stance": "support", "round": 1, "claim_state": "agreed",
+        "relation": [{"by": "Omar", "round": 2, "move": "concede"}]}  # fmt: skip
+    assert keyed["claim:A2"][1]["status"] == "open"
+    assert keyed["claim:A2"][1]["summary"].startswith("[A2 contested] Lin (support): ")
+    tool, b1 = keyed["conceded:B1"]
+    assert (
+        tool == "record_ruled_out" and b1["direction"] == "[B1] Omar (oppose): Output always falls."
+    )
+    assert b1["reason"] == "conceded by Omar in round 3 after Lin: Output held."
+    q1 = keyed["question:Q1"][1]
+    assert (q1["status"], q1["summary"]) == (
+        "open",
+        "[Q1 unanswered question] Omar: What about shifts?",
+    )
+    assert keyed["blind_spot:3"][1]["summary"] == "[blind spot: unexamined_claim] Costs are flat."
+    tool, s1 = keyed["source:A1:support:S1"]
+    assert (tool, s1["stance"], s1["claim"], s1["source_ref"], s1["source_title"]) == (
+        "record_claim_provenance", "support", "Sick leave fell in the pilot.",
+        "https://p.example/r", "R")  # fmt: skip
+    assert s1["source_metadata"]["cited_by"] == ["Lin"]
+    assert keyed["source:A2:contradict:S2"][1]["stance"] == "contradict"
+    assert counts(calls).model_dump() == {"findings": 5, "open": 4, "ruled_out": 1, "sources": 2}
+
+
+def test_a_persons_text_and_a_verdict_that_may_quote_it_need_the_tick():
+    text = str(record(document(), INCLUDE))
+    for withheld in ("My team hated it", "Who pays", "Can I opt out", "h.example", "Run a pilot",
+                     "Nobody asked"):  # fmt: skip
+        assert withheld not in text
+    ticked = by_key(record(document(), [*INCLUDE, "human_text"]))
+    assert ticked["claim:C1"][1]["summary"] == "[C1 contested] Hana (neutral): My team hated it."
+    assert ticked["question:Q2"][1]["summary"] == "[Q2 unanswered question] room: Who pays?"
+    assert {"question:Q3", "blind_spot:2", "blind_spot:4", "source:C1:support:S3"} <= set(ticked)
+    tool, verdict = ticked["verdict"]
+    assert (verdict["status"], verdict["summary"]) == (
+        "decided",
+        "[verdict, judge seat] Run a pilot.",
+    )
+    assert verdict["detail"]["text"] == "Hana said so."
+
+
+def test_a_rebuttal_by_a_person_is_named_but_not_quoted_in_a_concession():
+    seats = [{**s, "kind": "human"} if s["id"] == A else s for s in SEATS]
+    keyed = by_key(record(document(seats), INCLUDE))
+    assert keyed["conceded:B1"][1]["reason"] == "conceded by Omar in round 3 after Lin."
+    assert not any(k.startswith("claim:A") for k in keyed)
+    assert "blind_spot:3" not in keyed  # it repeats the person's unexamined claim A3
+
+
+def test_only_a_decided_synthesis_is_a_verdict_and_include_filters():
+    no_human = [s for s in SEATS if s["kind"] != "human"]
+    assert "verdict" in by_key(record(document(no_human), INCLUDE))
+    for synthesis in (no_synthesis("JUDGE_FAILED"), {**VERDICT, "decided": False}):
+        assert "verdict" not in by_key(record(document(no_human, synthesis), INCLUDE))
+    assert sorted(by_key(record(document(), ["agreed"]))) == ["claim:A1", "start"]
+    assert sorted(by_key(record(document(), ["agreed", "evidence"]))) == [
+        "claim:A1", "source:A1:support:S1", "start"]  # fmt: skip

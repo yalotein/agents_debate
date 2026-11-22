@@ -219,13 +219,13 @@
    "permission": "member",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"topic": {"required": true}, "title": {"required": false, "default": ""}, "brief": {"required": false, "default": ""}, "language": {"required": false, "default": null}, "seats": {"required": true}, "config": {"required": false, "default": {"rounds": 5, "early_stop": true, "web_search": true, "interventions": "all", "limits": {"max_duration_minutes": 120, "max_pause_minutes": 1440}, "memory": {"share_with_remote": false}}}, "start": {"required": false, "default": false}, "idempotency_key": {"required": false, "default": null}},
+   "arguments": {"topic": {"required": true}, "title": {"required": false, "default": ""}, "brief": {"required": false, "default": ""}, "language": {"required": false, "default": null}, "seats": {"required": true}, "config": {"required": false, "default": {"rounds": 5, "early_stop": true, "web_search": true, "interventions": "all", "limits": {"max_duration_minutes": 120, "max_pause_minutes": 1440}, "memory": {"share_with_remote": false}}}, "start": {"required": false, "default": false}, "idempotency_key": {"required": false, "default": null}, "from_debate_id": {"required": false, "default": null}},
    "destructive": false,
    "success": 201,
    "emits": ["debate.created", "memory.recalled", "debate.queued"],
-   "http": ["POST", "/ad/v1/w/{ws}/debates", "debates_create", {"topic": ["body", true], "title": ["body", false], "brief": ["body", false], "language": ["body", false], "seats": ["body", true], "config": ["body", false], "start": ["body", false], "idempotency_key": ["body", false]}],
-   "cli": ["debates create", {"topic": ["TOPIC", true], "title": ["--title", false], "brief": ["--brief", false], "language": ["--language", false], "seats": ["--seat", false], "config": ["--config", false], "start": ["--start", false], "idempotency_key": ["--idempotency-key", false], "judge": ["--judge", false], "rounds": ["--rounds", false], "no_web_search": ["--no-web-search", false]}],
-   "mcp": ["debate_create", {"topic": true, "title": false, "brief": false, "language": false, "seats": true, "config": false, "start": false, "idempotency_key": false, "workspace_id": false}, false]
+   "http": ["POST", "/ad/v1/w/{ws}/debates", "debates_create", {"topic": ["body", true], "title": ["body", false], "brief": ["body", false], "language": ["body", false], "seats": ["body", true], "config": ["body", false], "start": ["body", false], "idempotency_key": ["body", false], "from_debate_id": ["body", false]}],
+   "cli": ["debates create", {"topic": ["TOPIC", true], "title": ["--title", false], "brief": ["--brief", false], "language": ["--language", false], "seats": ["--seat", false], "config": ["--config", false], "start": ["--start", false], "idempotency_key": ["--idempotency-key", false], "from_debate_id": ["--from-debate-id", false], "judge": ["--judge", false], "rounds": ["--rounds", false], "no_web_search": ["--no-web-search", false]}],
+   "mcp": ["debate_create", {"topic": true, "title": false, "brief": false, "language": false, "seats": true, "config": false, "start": false, "idempotency_key": false, "from_debate_id": false, "workspace_id": false}, false]
   },
   "debates.list": {
    "permission": "member",
@@ -511,6 +511,18 @@
    "http": ["GET", "/ad/v1/w/{ws}/debates/{debate_id}/ledger", "ledger_get", {"debate_id": ["path", true]}],
    "cli": ["ledger show", {"debate_id": ["ID", true]}],
    "mcp": ["debate_ledger", {"debate_id": true, "workspace_id": false}, true]
+  },
+  "memory.publish": {
+   "permission": "host",
+   "faces": ["cli", "http", "mcp", "web"],
+   "reasons": {},
+   "arguments": {"debate_id": {"required": true}, "include": {"required": false, "default": ["agreed", "contested", "unanswered", "conceded", "open_questions", "blind_spots", "evidence", "verdict"]}},
+   "destructive": false,
+   "success": 200,
+   "emits": ["memory.published"],
+   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/memory-publication", "memory_publish", {"debate_id": ["path", true], "include": ["body", false]}],
+   "cli": ["memory publish", {"debate_id": ["ID", true], "include": ["--include", false]}],
+   "mcp": ["debate_publish_memory", {"debate_id": true, "include": false, "workspace_id": false}, false]
   },
   "system.doctor": {
    "permission": "signed_in",

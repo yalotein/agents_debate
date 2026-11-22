@@ -132,10 +132,36 @@ class Method(_Doc):
     misses: dict[str, int]
 
 
+class PublishedCounts(_Doc):
+    findings: int  # record_finding calls, open ones included
+    open: int
+    ruled_out: int
+    sources: int
+
+
+class Publication(_Doc):
+    """What ``memory.publish`` wrote: one investigation per debate (design 12 section 9.3)."""
+
+    investigation_id: UUID
+    by: str  # the host whose own credential wrote it
+    at: datetime
+    include: list[str]
+    counts: PublishedCounts
+
+
 class Memory(_Doc):
     recalled: list[dict[str, Any]]
     shared_with_remote: bool
-    published: Optional[str]
+    published: Optional[Publication]  # null until a host publishes
+
+
+class Carried(_Doc):
+    """An item a follow-up carried from its parent: open there, as memory gave it back (B8)."""
+
+    from_debate_id: UUID
+    label: str  # the parent's claim or question label
+    state: str  # its final state in the parent: contested, unanswered or open
+    text: str
 
 
 class EventRange(_Doc):
@@ -168,6 +194,7 @@ class Document(_Doc):
     method: Method
     memory: Memory
     events: EventRange
+    carried: list[Carried] = []  # a follow-up's open items from its parent; added in Wave 8
 
 
 def _merge(old: Optional[bool], new: Optional[bool]) -> Optional[bool]:
@@ -308,6 +335,7 @@ def build(
                       shared_with_remote=recalled.get("shared_with_remote") is True,
                       published=None),
         events=EventRange(first_seq=events[0], last_seq=events[1]),
+        carried=[Carried(**item) for item in recalled.get("carried") or []],
     )  # fmt: skip
 
 

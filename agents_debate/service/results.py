@@ -96,12 +96,14 @@ def compose(
 
 def get(ctx: Ctx, req: DebateRef) -> Result:
     row = ctx.conn.execute(
-        "SELECT document, markdown, created_at FROM agents_debate.results WHERE debate_id = %s",
+        "SELECT r.document, r.markdown, r.created_at, d.meta->'memory'->'published'"
+        " FROM agents_debate.results r JOIN agents_debate.debates d ON d.id = r.debate_id"
+        " WHERE r.debate_id = %s",
         (req.debate_id,),
     ).fetchone()
     if row is None:
         raise ApiError("RESULT_NOT_READY")
-    document, text, created_at = row
+    document, text, created_at, published = row
     if document.get("schema") != "debate-result/1":
         # A row written before debate-result/1 holds only status, reason and synthesis: the
         # document is computed from the stored rows on each read, never written back.
@@ -116,4 +118,6 @@ def get(ctx: Ctx, req: DebateRef) -> Result:
             document.get("synthesis") or no_synthesis("JUDGE_ABSENT"), rounds[0] or 0,
         )  # fmt: skip
         document = built.model_dump(mode="json")
+    # Written once at the end; what a host published later (memory.publish) is read from here.
+    document["memory"] = {**document["memory"], "published": published}
     return Result.model_validate({**document, "markdown": text, "created_at": created_at})

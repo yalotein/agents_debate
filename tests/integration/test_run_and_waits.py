@@ -3,9 +3,9 @@
 ``run`` creates and starts a debate, follows it, and takes its creator's human seat from the
 terminal (CRIT-CON-03: no seat reads the server's terminal any more); the test plays the
 connected seat over HTTP with its seat token while a real runner runs the debate, and ``run``
-exits 0 with the result on stdout. The wait rules of ``runner/seats.py`` are read against real
-turn rows: a submitted turn gives its text, a declined one its code, a connected turn nobody
-claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), and a turn past its deadline
+exits 0 with the result on stdout, published to memory with its credential. The wait rules of
+``runner/seats.py`` are read against real turn rows: a submitted turn gives its text, a
+declined one its code, a connected turn nobody claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), and a turn past its deadline
 ``AGENT_TIMEOUT``. ``agents-debate seat --once`` takes a connected seat's turn with the local CLI
 and its speech is accepted (W5-06). Gate tier 2 only.
 """
@@ -66,6 +66,9 @@ def test_run_follows_a_debate_and_takes_the_creators_human_seat_from_the_termina
     result = json.loads(finished.stdout)
     assert result["status"] == "completed" and result["status_reason"] == "max_rounds"
     assert "Your turn as Me" in finished.stderr and "speech.accepted" in finished.stderr
+    # run publishes at the end with the caller's credential (ruling D3; row 8.3)
+    assert result["memory"]["published"]["by"] == a.user_id
+    assert "Published to memory" in finished.stderr
     with connect("owner") as conn:
         said = conn.execute(
             "SELECT t.text FROM agents_debate.turns t JOIN agents_debate.seats s ON s.id = t.seat_id"

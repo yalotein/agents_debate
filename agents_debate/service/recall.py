@@ -11,6 +11,10 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
    in namespace ``investigation`` that 1's rules keep. Recall never depends on it alone (E18).
 3. ``recall_investigation`` for each, ``budget_chars`` 4,000; ``decided`` and ``still_open`` only.
 
+A follow-up (``from_debate_id``, ruling B7) recalls its parent first, whatever its title, as one
+of the three; the parent's open claims and questions (``still_open`` lines with a publish label)
+are the event's ``carried`` items, which the result document repeats (B8).
+
 Each line gets a trust label, then the earlier debate's title and date, then the line as AM
 gave it, so the speaker, stance and final state that publish wrote stay (design 12 section
 9.3). Only an agreed claim or a verdict on the decided axis is ``settled``; a line with no such
@@ -56,6 +60,11 @@ LABEL = re.compile(
     r"|Q[1-9][0-9]* unanswered question|blind spot: [a-z_]+|(?P<verdict>verdict, judge seat))\] "
 )
 RULED_OUT = re.compile(r"Ruled out: \[[A-H][1-9][0-9]?\] ")
+#: A claim or question the parent of a follow-up left open, as publish labelled it (B8).
+CARRIED = re.compile(
+    r"\[(?P<label>[A-H][1-9][0-9]?|Q[1-9][0-9]*) (?P<state>contested|unanswered|open)"
+    r"(?: question)?\] (?P<text>.+)"
+)
 _POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="recall")
 
 
@@ -120,13 +129,29 @@ def shown(row: dict, answer: Any, lang: str) -> list[str]:
     return lines
 
 
+def carried(parent: str, answer: Any) -> list[dict[str, str]]:
+    """The parent's open claims and questions, each with its label and final state."""
+    found = answer.get("still_open") if isinstance(answer, dict) else None
+    items = []
+    for line in found if isinstance(found, list) else []:
+        match = CARRIED.fullmatch(" ".join(line.split())) if isinstance(line, str) else None
+        if match:
+            items.append({"from_debate_id": parent, "label": match["label"],
+                          "state": match["state"], "text": match["text"]})  # fmt: skip
+    return items
+
+
 def failed(code: str) -> dict[str, Any]:
-    return {"status": "failed", "reason": code, "method": None, "investigations": [], "lines": []}
+    return {"status": "failed", "reason": code, "method": None, "investigations": [], "lines": [],
+            "carried": []}  # fmt: skip
 
 
-def recall(ctx: Ctx, debate_id: str, topic: str, lang: str) -> dict[str, Any]:
-    """The ``memory.recalled`` payload, less ``shared_with_remote``; never raises."""
-    work = _POOL.submit(_recall, ctx, debate_id, topic, lang)
+def recall(
+    ctx: Ctx, debate_id: str, topic: str, lang: str, parent: str | None = None
+) -> dict[str, Any]:
+    """The ``memory.recalled`` payload, less ``shared_with_remote``; never raises. A follow-up's
+    ``parent`` is recalled first, whatever its title, and its open items are ``carried``."""
+    work = _POOL.submit(_recall, ctx, debate_id, topic, lang, parent)
     try:
         return work.result(timeout=SECONDS)
     except Late:
@@ -138,7 +163,7 @@ def recall(ctx: Ctx, debate_id: str, topic: str, lang: str) -> dict[str, Any]:
         return failed("MEMORY_UNAVAILABLE")
 
 
-def _recall(ctx: Ctx, own: str, topic: str, lang: str) -> dict[str, Any]:
+def _recall(ctx: Ctx, own: str, topic: str, lang: str, parent: str | None) -> dict[str, Any]:
     assert ctx.bearer is not None
     door, bearer, workspace = front_door(ctx.platform), ctx.bearer, ctx.workspace
 
@@ -152,12 +177,16 @@ def _recall(ctx: Ctx, own: str, topic: str, lang: str) -> dict[str, Any]:
     except ApiError:
         picked = []  # the title match stands on its own
     method = "semantic" if picked else "title"
-    recalled, lines = [], []
-    for row in picked or by_title(rows, topic, own):
+    first = [next((r for r in _usable(rows, own) if r["id"] == parent), {"id": parent})]
+    rest = [r for r in picked or by_title(rows, topic, own) if r["id"] != parent]
+    recalled, lines, carry = [], [], []
+    for row in (first if parent else []) + rest[: TAKE - bool(parent)]:
         answer = call("recall_investigation", investigation_id=row["id"], budget_chars=BUDGET_CHARS)
+        if parent is not None and row["id"] == parent:
+            carry = carried(parent, answer)
         found = shown(row, answer, lang)
         if found:
             recalled.append({"id": row["id"], "title": row.get("title") or ""})
             lines += found
     return {"status": "ok" if lines else "none", "method": method, "investigations": recalled,
-            "lines": lines}  # fmt: skip
+            "lines": lines, "carried": carry}  # fmt: skip

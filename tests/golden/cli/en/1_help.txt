@@ -19,6 +19,7 @@ positional arguments:
     agents          Agents on your own machine or on a remote A2A server, and seat tokens
     result          The result of a debate
     ledger          The claim ledger of a debate
+    memory          The workspace's shared memory
     doctor          Check the sign-in service, the debate store and its row security.
     bridges         Feishu senders a bridge may speak for, and the accounts they speak as
     serve           Run the API and the MCP endpoint; it never starts a debater

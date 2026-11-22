@@ -26,6 +26,7 @@ NOT_EVENTS = {
     "memory.share_with_remote_enabled": "an audit_log action (design 12 section 8)",
     "turn.completed": "a line of the Codex CLI's own JSON output",
     "result.get": "a capability id (design 20 section 3.2)",
+    "memory.publish": "a capability id (design 20 section 3.2)",
 }
 #: Design 10 section 4, Waves 4, 5, 7 and 8, plus ruling F29.
 DESIGN = {
@@ -35,7 +36,7 @@ DESIGN = {
     "intervention.dropped", "control.paused", "control.resumed", "control.stop_requested",
     "result.ready", "debate.completed", "debate.imported", "speech.imported",
     "claim.added", "claim.status_changed", "reply.added", "question.added", "question.answered",
-    "blind_spot.added", "memory.recalled",
+    "blind_spot.added", "memory.recalled", "memory.published",
 }  # fmt: skip
 
 

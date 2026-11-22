@@ -27,7 +27,7 @@ EVENT_TYPES = (
     "intervention.posted", "intervention.delivered", "intervention.dropped", "control.paused",
     "control.resumed", "control.stop_requested", "result.ready", "debate.completed",
     "claim.added", "claim.status_changed", "reply.added", "question.added", "question.answered",
-    "blind_spot.added", "memory.recalled",
+    "blind_spot.added", "memory.recalled", "memory.published",
 )  # fmt: skip
 #: Frames with no ``seq``: sent to live readers only, never stored or replayed.
 LIVE_FRAMES = ("presence", "turn.progress", "ping", "reset")

@@ -13,7 +13,9 @@ from agents_debate.core.state import create_initial_state
 from agents_debate.identity import Platform
 from agents_debate.runner.seats import give_recall
 from agents_debate.service.context import Ctx
-from agents_debate.service.recall import by_search, by_title, recall, shown, topic_tokens, trust
+from agents_debate.service.recall import (
+    by_search, by_title, carried, recall, shown, topic_tokens, trust,
+)  # fmt: skip
 from tests.test_provider_memory_block import ScriptedProvider
 
 OWN = "11111111-1111-4111-8111-111111111111"
@@ -91,7 +93,7 @@ def test_memory_that_does_not_answer_starts_the_debate_without_recall():
     ctx = Ctx(None, "en", "r", Platform("http://127.0.0.1:9"), "team_x", bearer="sk_am_throwaway")
     assert recall(ctx, OWN, "Does remote work raise output?", "en") == {
         "status": "failed", "reason": "MEMORY_UNAVAILABLE", "method": None,
-        "investigations": [], "lines": [],
+        "investigations": [], "lines": [], "carried": [],
     }  # fmt: skip
 
 
@@ -121,3 +123,17 @@ def test_recalled_lines_reach_the_opening_inside_the_fence_and_a2a_seats_only_wh
     engine = SimpleNamespace(agents={s["name"]: seat_agent(s["name"]) for s in seats})
     give_recall(engine, seats, {"lines": [marker], "shared_with_remote": True})
     assert "ZZ-RECALLED" in opening(engine.agents["Rex"])
+
+
+def test_a_follow_up_carries_its_parents_open_claims_and_questions_with_their_labels():
+    answer = {"still_open": ["[A2 contested] Lin (support): Morale rose.",
+                             "[Q1 unanswered question] Omar: What about\nshifts?",
+                             "[blind spot: unexamined_claim] Costs are flat.", "a note", 7],
+              "decided": ["[A1 agreed] Lin (support): Sick leave fell."]}  # fmt: skip
+    assert carried("p", answer) == [
+        {"from_debate_id": "p", "label": "A2", "state": "contested",
+         "text": "Lin (support): Morale rose."},
+        {"from_debate_id": "p", "label": "Q1", "state": "unanswered",
+         "text": "Omar: What about shifts?"},
+    ]  # fmt: skip
+    assert carried("p", None) == []

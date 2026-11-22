@@ -37,7 +37,7 @@ You can use it as:
 - 🔎 **Recorded search activity** — each speech records whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 👥 **Shared debates** — run a debate on the debate API and everyone in the workspace follows it, steers it or takes a seat
-- 💾 **Memory through the front door** — [agents_memory](https://github.com/yalotein/agents_memory) is reached only over its HTTP API, with your own sign-in; a debate recalls related earlier debates at its start, as fenced and labelled background; publishing a finished debate is being rebuilt on it
+- 💾 **Memory through the front door** — [agents_memory](https://github.com/yalotein/agents_memory) is reached only over its HTTP API, with your own sign-in; a debate recalls related earlier debates at its start, as fenced and labelled background; a host publishes a finished debate (one finding per ledger item, with its final state, speaker and stance) with their own credential
 
 ## ✨ Why agents_debate?
 
@@ -66,12 +66,12 @@ provider and external-service behavior depends on the configuration you supply.
 - ⌨️ **CLI, MCP & Python API**: `agents-debate run "topic"` and `agents-debate debates ...` against the debate API, the same capabilities as MCP tools; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory): the debate API talks to it over HTTP only (`AD_PLATFORM_URL`), with the caller's own credential; there is no memory database login and no agents_memory package to install. `agents-debate doctor` checks that the memory service speaks the seven tools this version calls. Recall at start runs on this front door with the starting host's credential; publishing a finished debate is being rebuilt on it; the old direct-database path and its per-speech writes are gone.
+- [agents_memory](https://github.com/yalotein/agents_memory): the debate API talks to it over HTTP only (`AD_PLATFORM_URL`), with the caller's own credential; there is no memory database login and no agents_memory package to install. `agents-debate doctor` checks that the memory service speaks the seven tools this version calls. Recall at start runs on this front door with the starting host's credential, and so does publishing a finished debate (`agents-debate memory publish ID`, or at the end of `agents-debate run` unless `--no-publish`); the old direct-database path and its per-speech writes are gone.
 - Debates on the debate API are stored in the workspace's tenant store, speech by speech; the report page exports Markdown and JSON. JSON archives written by earlier versions (`outputs/debate_*.json`) become ended debates with `agents-debate import-archive`. The Python API returns its result and writes no file
 
 ### 5. Deployment
 - pip install from a clone, one command; self-hosted. The wheel ships the engine, the debate API and the runner (`pip install agents-debate[server]`); the web app is built from a source checkout (`pnpm -C web build`) and is in the Docker image
-- Self-hosted: the API, the runner and the store run on your hosts. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); nothing is written to agents_memory unless a host publishes a finished debate (being rebuilt). Human (HITL) text stays in the debate store and is not copied to shared memory. agents_debate itself calls no model API.
+- Self-hosted: the API, the runner and the store run on your hosts. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); nothing is written to agents_memory until a host publishes a finished debate with their own credential. Text a person wrote (a human seat's claims and questions, the room's questions) and a verdict that may quote it stay out of shared memory unless the host includes `human_text` when publishing. agents_debate itself calls no model API.
 
 ## 🚀 Quick Start
 
@@ -113,7 +113,7 @@ by another that finishes the debate.
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-`agents-debate` is a client of the debate API: `agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|events|start|pause|resume|stop|say`, `agents`, `seats`, `turns`, `result`, `doctor`, `serve`, `runner` and `mcp serve`; see [docs/api.md](docs/api.md). `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it and prints the result; on your own machine `agents-debate serve --with-runner` hosts both the API and the runner (loopback only). Runs use real CLI-backed turns and may use the authenticated provider account's quota. The old wizard, quick and demo modes (`agents-debate legacy`) are gone. In-process, without the API:
+`agents-debate` is a client of the debate API: `agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|events|start|pause|resume|stop|say`, `agents`, `seats`, `turns`, `result`, `memory publish`, `doctor`, `serve`, `runner` and `mcp serve`; see [docs/api.md](docs/api.md). `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it, publishes it to memory (unless `--no-publish`) and prints the result; on your own machine `agents-debate serve --with-runner` hosts both the API and the runner (loopback only). Runs use real CLI-backed turns and may use the authenticated provider account's quota. The old wizard, quick and demo modes (`agents-debate legacy`) are gone. In-process, without the API:
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code

@@ -73,7 +73,8 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
     debate = read(ctx, req.debate_id)
     seats = debate.seats
     _refuse_unheld(seats)
-    recalled = recall(ctx, str(req.debate_id), debate.topic, debate.language or "en")
+    parent = str(debate.from_debate_id) if debate.from_debate_id else None
+    recalled = recall(ctx, str(req.debate_id), debate.topic, debate.language or "en", parent)
     share = bool(((debate.config or {}).get("memory") or {}).get("share_with_remote"))
     remote = any(s.kind == "a2a" for s in seats)
     recalled["shared_with_remote"] = share and remote and bool(recalled["lines"])

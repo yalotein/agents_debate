@@ -19,6 +19,7 @@ positional arguments:
     agents          从自己机器或远程 A2A 服务器入座的代理，以及席位令牌
     result          辩论结果
     ledger          辩论的论点账本
+    memory          空间的共享记忆
     doctor          检查登录服务、辩论存储及其行级安全。
     bridges         桥接可代其发言的飞书发送者，以及他们所用的账户
     serve           运行 API 和 MCP 端点；不会启动任何辩手

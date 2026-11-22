@@ -16,8 +16,8 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel
 
-from . import agents, bridges, control, debates, doctor, events, interventions, ledger, results
-from . import turns
+from . import agents, bridges, control, debates, doctor, events, interventions, ledger
+from . import publish, results, turns
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -447,6 +447,18 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "ledger show",
         "debate_ledger",
         ALL,
+    ),
+    Cap(
+        "memory.publish",
+        publish.publish,
+        publish.PublishRequest,
+        publish.Publication,
+        "host",
+        ("POST", D + "/{debate_id}/memory-publication"),
+        "memory publish",
+        "debate_publish_memory",
+        ALL,
+        emits=("memory.published",),
     ),
     Cap(
         "system.doctor",
