@@ -99,7 +99,10 @@ def room(ctx: Ctx, debate_id: UUID) -> tuple[str, dict | None]:
 
     with db.tenant(ctx.workspace or "", ctx.user_id) as (conn, role):
         row = conn.execute(
-            "SELECT d.created_by, t.id::text, floor(extract(epoch FROM now() - t.claimed_at))"
+            "SELECT d.created_by, t.id::text, t.status, t.claimed_at IS NOT NULL,"
+            " floor(extract(epoch FROM now() -"
+            " CASE WHEN t.status = 'claimed' AND t.claimed_at IS NOT NULL"
+            " THEN t.claimed_at ELSE t.created_at END))"
             " FROM agents_debate.debates d LEFT JOIN agents_debate.turns t"
             " ON t.id = d.current_turn_id AND t.status IN ('offered', 'claimed')"
             " WHERE d.id = %s",
@@ -109,10 +112,16 @@ def room(ctx: Ctx, debate_id: UUID) -> tuple[str, dict | None]:
         raise ApiError("NOT_FOUND", {"object": "debate"})
     host = row[0] == ctx.user_id or role == "owner"
     # shortcut: a CLI answers in one piece, so searching and writing cannot be told apart yet;
-    # report "writing" until a seat reports its phase.
-    turn = (
-        {"turn_id": row[1], "phase": "writing", "elapsed_s": int(row[2] or 0)} if row[1] else None
-    )
+    # report "offered" until claimed, then "writing" until a seat reports its phase (NEW-256).
+    if row[1]:
+        phase = "writing" if row[2] == "claimed" and row[3] else "offered"
+        turn: dict | None = {
+            "turn_id": row[1],
+            "phase": phase,
+            "elapsed_s": max(0, int(row[4] or 0)),
+        }
+    else:
+        turn = None
     return ("host" if host else "participant"), turn
 
 

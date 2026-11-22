@@ -254,6 +254,8 @@
   "cli.usage.hint": "运行 agents-debate --help 查看命令。",
   "error.AGENT_CARD_INVALID.hint": "请联系该智能体的运维人员修正其 Agent Card。",
   "error.AGENT_CARD_INVALID.message": "远程智能体的名片无效。",
+  "error.AGENT_IN_USE.hint": "details.debates 列出了这些辩论：请先停止进行中的辩论，并修改或删除草稿。",
+  "error.AGENT_IN_USE.message": "此智能体在尚未结束的辩论中占有席位。",
   "error.AGENT_NOT_VERIFIED.hint": "请先运行智能体检查。",
   "error.AGENT_NOT_VERIFIED.message": "此智能体尚未通过检查。",
   "error.AGENT_PROTOCOL_UNSUPPORTED.hint": "请使用支持 A2A 1.0（HTTP 与 JSON）的智能体。",

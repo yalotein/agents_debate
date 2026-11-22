@@ -809,6 +809,13 @@ export interface components {
             /** Basis */
             basis: string[];
         };
+        /** BridgeStatus */
+        BridgeStatus: {
+            /** Channels */
+            channels: string[];
+            /** Mode */
+            mode: string;
+        };
         /**
          * Carried
          * @description An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
@@ -960,6 +967,14 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /** Round */
+            round: number;
+            /** Rounds */
+            rounds: number;
+            /** Seats By Kind */
+            seats_by_kind: {
+                [key: string]: number;
+            };
             /**
              * Imported
              * @default false
@@ -973,8 +988,6 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
-            /** Round */
-            round: number;
             /** Started At */
             started_at: string | null;
             /** Last Seq */
@@ -1020,6 +1033,14 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /** Round */
+            round: number;
+            /** Rounds */
+            rounds: number;
+            /** Seats By Kind */
+            seats_by_kind: {
+                [key: string]: number;
+            };
             /**
              * Imported
              * @default false
@@ -1057,6 +1078,10 @@ export interface components {
             user_id: string;
             /** Checks */
             checks: components["schemas"]["Check"][];
+            runners: components["schemas"]["RunnersStatus"];
+            memory: components["schemas"]["MemoryStatus"];
+            remote_protocol: components["schemas"]["RemoteProtocolStatus"];
+            bridges: components["schemas"]["BridgeStatus"];
         };
         /** EmailBody */
         EmailBody: {
@@ -1216,6 +1241,19 @@ export interface components {
              * @default false
              */
             share_with_remote: boolean;
+        };
+        /** MemoryStatus */
+        MemoryStatus: {
+            /** Ok */
+            ok: boolean;
+            /** Cause */
+            cause?: string | null;
+            /** Contract Tools */
+            contract_tools: number;
+            /** Handshake Ok */
+            handshake_ok: boolean;
+            /** Public Url */
+            public_url?: string | null;
         };
         /** Method */
         Method: {
@@ -1406,6 +1444,23 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** RemoteProtocolStatus */
+        RemoteProtocolStatus: {
+            /** Protocol */
+            protocol: string;
+            /** Version */
+            version: string;
+            /** Binding */
+            binding: string;
+            /** Egress Guard */
+            egress_guard: boolean;
+            /** Allow Loopback */
+            allow_loopback: boolean;
+            /** Credential Sealing Configured */
+            credential_sealing_configured: boolean;
+            /** Runners Online */
+            runners_online: number;
+        };
         /** Reply */
         Reply: {
             /**
@@ -1506,6 +1561,30 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** RunnerKindStatus */
+        RunnerKindStatus: {
+            /** Kind */
+            kind: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Online */
+            online: number;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+        };
+        /** RunnersStatus */
+        RunnersStatus: {
+            /** Online */
+            online: number;
+            /** Kinds */
+            kinds: string[];
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /** By Kind */
+            by_kind: {
+                [key: string]: components["schemas"]["RunnerKindStatus"];
+            };
         };
         /** Seat */
         "Seat-Input": {

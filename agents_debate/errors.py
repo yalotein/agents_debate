@@ -46,6 +46,7 @@ CODES: dict[str, tuple[int, int]] = {
     "TURN_ALREADY_CLOSED": (409, 7),
     "SEAT_TAKEN": (409, 7),
     "AGENT_NOT_VERIFIED": (409, 7),
+    "AGENT_IN_USE": (409, 7),
 }
 
 #: Exit code by HTTP status, for a code AD does not own (one AM passes on, such as LAST_OWNER).

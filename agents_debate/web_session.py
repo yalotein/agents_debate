@@ -66,6 +66,8 @@ PASS_THROUGH: MappingProxyType[str, AmRoute] = MappingProxyType(
 )
 #: Pass-throughs whose AM answer is a new session.
 SESSION_CAPS = frozenset({"auth.login", "auth.reset_confirm", "auth.magic_redeem"})
+#: Read-only lookups cached per credential for 30 s so page loads stay under AM's limit (NEW-254).
+CACHED_LOOKUPS = frozenset({"workspaces.list", "members.list"})
 
 
 def is_web(request: Request) -> bool:
@@ -114,6 +116,28 @@ def _segment(name: str, value: str) -> str:
     return quote(value, safe="")
 
 
+def _invalidate_after(
+    platform: Platform,
+    cap_id: str,
+    bearer: str | None,
+    path: dict[str, str] | None,
+    answer: Any,
+) -> None:
+    """Clear cached workspace/member lookups affected by a successful identity mutation."""
+    ws = (path or {}).get("ws")
+    if cap_id == "workspaces.create":
+        platform.forget_lookups(bearer=bearer, cap_id="workspaces.list")
+    elif cap_id in ("members.add", "members.remove"):
+        platform.forget_lookups(cap_id="members.list", workspace=ws)
+        platform.forget_lookups(cap_id="workspaces.list")
+    elif cap_id == "invites.accept":
+        platform.forget_lookups(bearer=bearer, cap_id="workspaces.list")
+        team = answer.get("team_id") if isinstance(answer, dict) else None
+        platform.forget_lookups(
+            cap_id="members.list", workspace=team if isinstance(team, str) else None
+        )
+
+
 def forward(
     platform: Platform,
     cap_id: str,
@@ -130,15 +154,29 @@ def forward(
     if route.signed_in and not bearer:
         raise ApiError("UNAUTHORIZED")
     values = {name: _segment(name, value) for name, value in (path or {}).items()}
-    return platform.call(
-        route.method,
-        route.path.format(**values),
-        bearer=bearer if route.signed_in else None,
-        json=body,
-        params=query,
-        lang=lang,
-        client_ip=client_ip,
-    )
+    ws = (path or {}).get("ws", "")
+    if cap_id in CACHED_LOOKUPS and bearer:
+        cached = platform.lookup_get(bearer, cap_id, ws, query)
+        if cached is not None:
+            return cached
+    try:
+        status, answer = platform.call(
+            route.method,
+            route.path.format(**values),
+            bearer=bearer if route.signed_in else None,
+            json=body,
+            params=query,
+            lang=lang,
+            client_ip=client_ip,
+        )
+    finally:
+        if cap_id == "auth.logout" and bearer:
+            platform.forget(bearer)
+    if cap_id in CACHED_LOOKUPS and bearer:
+        platform.lookup_put(bearer, cap_id, status, answer, ws, query)
+    else:
+        _invalidate_after(platform, cap_id, bearer, path, answer)
+    return status, answer
 
 
 def session_answer(body: dict, *, web: bool, response: Response) -> dict:

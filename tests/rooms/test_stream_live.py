@@ -163,14 +163,25 @@ def test_turn_progress_while_a_turn_is_open(room):
     url, a, _b, team = room
     debate = new_debate(url, a, team)
     with connect("owner") as conn:
-        conn.execute(
+        turn_id = conn.execute(
             "WITH t AS (INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage,"
-            " attempt, status, claimed_at) SELECT tenant, debate_id, id, 1, 'opening', 1,"
-            " 'claimed', now() - interval '5 seconds' FROM agents_debate.seats"
+            " attempt, status, created_at) SELECT tenant, debate_id, id, 1, 'opening', 1,"
+            " 'offered', now() - interval '3 seconds' FROM agents_debate.seats"
             " WHERE debate_id = %s AND position = 0 RETURNING id)"
-            " UPDATE agents_debate.debates SET current_turn_id = (SELECT id FROM t) WHERE id = %s",
+            " UPDATE agents_debate.debates SET current_turn_id = (SELECT id FROM t) WHERE id = %s"
+            " RETURNING current_turn_id::text",
             (debate, debate),
-        )  # fmt: skip
+        ).fetchone()[0]  # fmt: skip
+    with stream(url, a, team, debate) as reader:
+        offered = reader.until(lambda f: f[1] == "turn.progress")[-1][2]
+    assert offered["turn_id"] == turn_id and offered["phase"] == "offered"
+    assert offered["elapsed_s"] >= 3
+    with connect("owner") as conn:
+        conn.execute(
+            "UPDATE agents_debate.turns SET status = 'claimed',"
+            " claimed_at = now() - interval '5 seconds' WHERE id = %s",
+            (turn_id,),
+        )
     with stream(url, a, team, debate) as reader:
         frames = reader.until(lambda f: f[1] == "turn.progress")
     progress = frames[-1][2]

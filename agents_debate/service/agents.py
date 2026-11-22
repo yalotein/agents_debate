@@ -338,8 +338,19 @@ def get(ctx: Ctx, req: AgentRef) -> Agent:
 
 
 def remove(ctx: Ctx, req: AgentRef) -> None:
-    """Its seat tokens go with it; a seat that names it is offered and nobody answers."""
+    """Its seat tokens go with it. Refused with ``AGENT_IN_USE`` while it holds a seat in a
+    debate that has not ended; ``details.debates`` lists them (design 33 section 7.10)."""
     agent_id = _owned(ctx, req.agent_id)
+    seated = ctx.conn.execute(
+        "SELECT DISTINCT d.id, d.title, d.topic, d.status, d.created_at"
+        " FROM agents_debate.seats s JOIN agents_debate.debates d ON d.id = s.debate_id"
+        " WHERE s.agent_id = %s AND d.status IN ('draft', 'queued', 'running', 'paused')"
+        " ORDER BY d.created_at DESC LIMIT 20",
+        (agent_id,),
+    ).fetchall()
+    if seated:
+        debates = [{"id": str(r[0]), "title": r[1] or r[2][:200], "status": r[3]} for r in seated]
+        raise ApiError("AGENT_IN_USE", {"debates": debates})
     ctx.conn.execute("DELETE FROM agents_debate.agents WHERE id = %s", (agent_id,))
     _audit(ctx, "agent.removed", str(agent_id))
 

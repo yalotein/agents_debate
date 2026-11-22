@@ -11,6 +11,7 @@ with no restart.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import re
@@ -27,6 +28,7 @@ from .errors import AmError, ApiError
 
 DEFAULT_PLATFORM_URL = "http://127.0.0.1:8009"
 OK_TTL, REFUSAL_TTL = 30.0, 5.0
+LOOKUP_TTL = OK_TTL  # workspaces.list / members.list per-credential cache (NEW-254)
 CACHE_MAX = 10_000
 TIMEOUT = (3.05, 15)  # connect, read: a sign-in runs scrypt on AM
 #: The only credentials sent to AM. A seat token (``sk_ad_seat_``) is AD's own and never leaves.
@@ -57,6 +59,22 @@ def _am_error(status: int, body: Any) -> ApiError:
     return ApiError("IDENTITY_UNAVAILABLE")
 
 
+def _digest(bearer: str) -> str:
+    return hashlib.sha256(bearer.encode()).hexdigest()
+
+
+def _query_key(query: dict[str, Any] | None) -> tuple[tuple[str, str], ...]:
+    if not query:
+        return ()
+    return tuple(sorted((str(k), str(v)) for k, v in query.items() if v is not None))
+
+
+def _unbox(value: Principal | tuple[int, dict]) -> Principal:
+    if isinstance(value, Principal):
+        return value
+    raise AmError(*value)
+
+
 class Platform:
     """The agents_memory platform API at ``AD_PLATFORM_URL``, plus the identity cache."""
 
@@ -69,6 +87,10 @@ class Platform:
         self.http.trust_env = False  # a proxy from the environment never sees a bearer
         self._clock = clock
         self._cache: dict[str, tuple[float, Principal | tuple[int, dict]]] = {}
+        self._inflight: dict[str, threading.Event] = {}
+        self._lookups: dict[
+            tuple[str, str, str, tuple[tuple[str, str], ...]], tuple[float, tuple[int, Any]]
+        ] = {}
         self._lock = threading.Lock()
 
     def call(
@@ -111,32 +133,109 @@ class Platform:
     def principal(
         self, bearer: str, *, lang: str = "en", client_ip: str | None = None
     ) -> Principal:
-        """The caller behind ``bearer``; UNAUTHORIZED, AM's own refusal, or IDENTITY_UNAVAILABLE."""
+        """The caller behind ``bearer``; UNAUTHORIZED, AM's own refusal, or IDENTITY_UNAVAILABLE.
+        Concurrent cold-cache calls for one token share one ``GET /am/v1/me`` (NEW-254)."""
         if not bearer.startswith(AM_CREDENTIALS):
             raise ApiError("UNAUTHORIZED")
-        key = hashlib.sha256(bearer.encode()).hexdigest()
+        key = _digest(bearer)
+        while True:
+            now = self._clock()
+            with self._lock:
+                hit = self._cache.get(key)
+                if hit is not None and hit[0] > now:
+                    return _unbox(hit[1])
+                waiter = self._inflight.get(key)
+                if waiter is None:
+                    waiter = threading.Event()
+                    self._inflight[key] = waiter
+                    owner = True
+                else:
+                    owner = False
+            if not owner:
+                waiter.wait(timeout=TIMEOUT[0] + TIMEOUT[1])
+                continue
+            try:
+                _, body = self.call("GET", "/me", bearer=bearer, lang=lang, client_ip=client_ip)
+                if not isinstance(body, dict) or not isinstance(body.get("user_id"), str):
+                    raise ApiError("IDENTITY_UNAVAILABLE")
+                principal = Principal(
+                    **{f.name: body.get(f.name) for f in fields(Principal)}  # type: ignore[arg-type]
+                )
+                self._remember(key, self._clock() + OK_TTL, principal)
+                return principal
+            except AmError as exc:
+                if exc.status in (401, 403):  # a refusal; a 429 or a 5xx is not cached
+                    self._remember(key, self._clock() + REFUSAL_TTL, (exc.status, exc.body))
+                raise
+            finally:
+                with self._lock:
+                    self._inflight.pop(key, None)
+                waiter.set()
+
+    def lookup_get(
+        self, bearer: str, cap_id: str, workspace: str = "", query: dict[str, Any] | None = None
+    ) -> tuple[int, Any] | None:
+        """A cached ``(status, body)`` for ``workspaces.list`` or ``members.list``, or None."""
+        lkey = (_digest(bearer), cap_id, workspace, _query_key(query))
         now = self._clock()
-        hit = self._cache.get(key)
-        if hit is not None and hit[0] > now:
-            if isinstance(hit[1], Principal):
-                return hit[1]
-            raise AmError(*hit[1])
-        try:
-            _, body = self.call("GET", "/me", bearer=bearer, lang=lang, client_ip=client_ip)
-        except AmError as exc:
-            if exc.status in (401, 403):  # a refusal; a 429 or a 5xx is not cached
-                self._remember(key, now + REFUSAL_TTL, (exc.status, exc.body))
-            raise
-        if not isinstance(body, dict) or not isinstance(body.get("user_id"), str):
-            raise ApiError("IDENTITY_UNAVAILABLE")
-        principal = Principal(**{f.name: body.get(f.name) for f in fields(Principal)})  # type: ignore[arg-type]
-        self._remember(key, now + OK_TTL, principal)
-        return principal
+        with self._lock:
+            hit = self._lookups.get(lkey)
+            if hit is not None and hit[0] > now:
+                return hit[1][0], copy.deepcopy(hit[1][1])
+            if hit is not None:
+                self._lookups.pop(lkey, None)
+        return None
+
+    def lookup_put(
+        self,
+        bearer: str,
+        cap_id: str,
+        status: int,
+        body: Any,
+        workspace: str = "",
+        query: dict[str, Any] | None = None,
+    ) -> None:
+        """Cache a 2xx lookup answer per credential for ``LOOKUP_TTL`` seconds."""
+        lkey = (_digest(bearer), cap_id, workspace, _query_key(query))
+        deadline = self._clock() + LOOKUP_TTL
+        stored = (status, copy.deepcopy(body))
+        with self._lock:
+            if len(self._lookups) >= CACHE_MAX:
+                now = self._clock()
+                self._lookups = {k: v for k, v in self._lookups.items() if v[0] > now}
+                if len(self._lookups) >= CACHE_MAX:
+                    self._lookups.clear()
+            self._lookups[lkey] = (deadline, stored)
+
+    def forget_lookups(
+        self,
+        *,
+        bearer: str | None = None,
+        cap_id: str | None = None,
+        workspace: str | None = None,
+    ) -> None:
+        """Drop cached lookups matching every supplied filter (after mutations)."""
+        tok = _digest(bearer) if bearer else None
+        with self._lock:
+            drop = [
+                k
+                for k in self._lookups
+                if (tok is None or k[0] == tok)
+                and (cap_id is None or k[1] == cap_id)
+                and (workspace is None or k[2] == workspace)
+            ]
+            for k in drop:
+                self._lookups.pop(k, None)
 
     def forget(self, bearer: str) -> None:
-        """Drop a credential from the cache (after sign-out)."""
+        """Drop a credential from both the principal and lookup caches (after sign-out)."""
+        if not bearer:
+            return
+        key = _digest(bearer)
         with self._lock:
-            self._cache.pop(hashlib.sha256(bearer.encode()).hexdigest(), None)
+            self._cache.pop(key, None)
+            for lkey in [k for k in self._lookups if k[0] == key]:
+                self._lookups.pop(lkey, None)
 
     def _remember(self, key: str, deadline: float, value: Principal | tuple[int, dict]) -> None:
         with self._lock:

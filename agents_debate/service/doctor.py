@@ -12,11 +12,18 @@ applied. Each check names its cause (``store_unavailable``, ``schema_behind``, `
 
 from __future__ import annotations
 
+import os
+from datetime import datetime
+from urllib.parse import urlsplit
+
 from pydantic import BaseModel
 
 from .. import __version__
 from ..errors import ApiError
 from .context import Ctx
+
+RUNNER_WINDOW_S = 60  # a runner heartbeats every 15 s (runner/drive.py)
+RUNNER_KINDS = ("claude_code", "codex", "a2a")
 
 
 class DoctorRequest(BaseModel):
@@ -29,11 +36,52 @@ class Check(BaseModel):
     cause: str | None = None
 
 
+class RunnerKindStatus(BaseModel):
+    kind: str
+    enabled: bool
+    online: int
+    last_seen_at: datetime | None = None
+
+
+class RunnersStatus(BaseModel):
+    online: int
+    kinds: list[str]
+    last_seen_at: datetime | None = None
+    by_kind: dict[str, RunnerKindStatus]
+
+
+class MemoryStatus(BaseModel):
+    ok: bool
+    cause: str | None = None
+    contract_tools: int
+    handshake_ok: bool
+    public_url: str | None = None
+
+
+class RemoteProtocolStatus(BaseModel):
+    protocol: str
+    version: str
+    binding: str
+    egress_guard: bool
+    allow_loopback: bool
+    credential_sealing_configured: bool
+    runners_online: int
+
+
+class BridgeStatus(BaseModel):
+    channels: list[str]
+    mode: str
+
+
 class DoctorReport(BaseModel):
     ok: bool
     version: str
     user_id: str
     checks: list[Check]
+    runners: RunnersStatus
+    memory: MemoryStatus
+    remote_protocol: RemoteProtocolStatus
+    bridges: BridgeStatus
 
 
 def store_checks() -> list[Check]:
@@ -90,11 +138,106 @@ def memory_check(ctx: Ctx) -> Check:
     return Check(name="memory", ok=True)
 
 
+def _secret_key_ok() -> bool:
+    """Whether ``AD_SECRET_KEY`` is a valid Fernet key for sealing A2A credentials."""
+    from ..providers import a2a
+
+    try:
+        a2a.fernet()
+    except (a2a.A2AError, ImportError):
+        return False
+    return True
+
+
+def _public_memory_url() -> str | None:
+    """Validated ``AD_MEMORY_PUBLIC_URL`` for the Workbench link (ruling F60), or None."""
+    raw = os.environ.get("AD_MEMORY_PUBLIC_URL", "").strip().rstrip("/")
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    return raw if parts.scheme in ("http", "https") and parts.netloc else None
+
+
+def runners_status(window_s: int = RUNNER_WINDOW_S) -> RunnersStatus:
+    """Online runners seen via ``ad_runners`` (no hostnames or ids); empty when store is down."""
+    import psycopg
+
+    from .. import db
+
+    rows: list[tuple] = []
+    try:
+        with db.connect() as conn:
+            rows = conn.execute(
+                "SELECT kinds, version, started_at, last_seen_at"
+                " FROM agents_debate.ad_runners(%s)",
+                (window_s,),
+            ).fetchall()
+    except (ApiError, psycopg.Error):
+        rows = []
+
+    enabled = {
+        "claude_code": True,
+        "codex": os.environ.get("AD_ENABLE_CODEX", "").strip() == "1",
+        "a2a": _secret_key_ok(),
+    }
+    by_kind: dict[str, RunnerKindStatus] = {}
+    for kind in RUNNER_KINDS:
+        matching = [r for r in rows if kind in (r[0] or ())]
+        by_kind[kind] = RunnerKindStatus(
+            kind=kind,
+            enabled=enabled[kind],
+            online=len(matching),
+            last_seen_at=max((r[3] for r in matching if r[3] is not None), default=None),
+        )
+    kinds = sorted({k for r in rows for k in (r[0] or ())})
+    last_seen = max((r[3] for r in rows if r[3] is not None), default=None)
+    return RunnersStatus(online=len(rows), kinds=kinds, last_seen_at=last_seen, by_kind=by_kind)
+
+
+def memory_status(check: Check) -> MemoryStatus:
+    """Structured memory front-door status & version handshake from ``memory_check``."""
+    from ..memory import MEMORY_CONTRACT
+
+    return MemoryStatus(
+        ok=check.ok,
+        cause=check.cause,
+        contract_tools=len(MEMORY_CONTRACT),
+        handshake_ok=check.ok,
+        public_url=_public_memory_url(),
+    )
+
+
+def remote_protocol_status(runners: RunnersStatus) -> RemoteProtocolStatus:
+    """A2A 1.0 HTTP+JSON protocol status, egress guard, sealing and A2A runner count."""
+    from ..providers import a2a
+
+    return RemoteProtocolStatus(
+        protocol=f"a2a/{a2a.VERSION} HTTP+JSON",
+        version=a2a.VERSION,
+        binding="HTTP+JSON",
+        egress_guard=True,
+        allow_loopback=a2a.allow_loopback(),
+        credential_sealing_configured=_secret_key_ok(),
+        runners_online=runners.by_kind["a2a"].online,
+    )
+
+
+def bridge_status() -> BridgeStatus:
+    """Chat bridge capability (ruling 35 B10, F65): API-client bridges with workspace bindings."""
+    return BridgeStatus(channels=["feishu"], mode="api_client")
+
+
 def doctor(ctx: Ctx, req: DoctorRequest) -> DoctorReport:
-    checks = [identity_check(ctx), *store_checks(), memory_check(ctx)]
+    mem = memory_check(ctx)
+    checks = [identity_check(ctx), *store_checks(), mem]
+    runners = runners_status()
     return DoctorReport(
         ok=all(check.ok for check in checks),
         version=__version__,
         user_id=ctx.user_id,
         checks=checks,
+        runners=runners,
+        memory=memory_status(mem),
+        remote_protocol=remote_protocol_status(runners),
+        bridges=bridge_status(),
     )

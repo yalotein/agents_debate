@@ -230,8 +230,8 @@ def assign(ctx: Ctx, req: AssignRequest) -> Debate:
         "UPDATE agents_debate.seats SET user_id = %s WHERE id = %s", (target, req.seat_id)
     )
     ctx.conn.execute(  # a turn the old holder took goes back on offer for the new one
-        "UPDATE agents_debate.turns SET status = 'offered', claimed_by = NULL, token_sha256 = NULL"
-        " WHERE seat_id = %s AND status = 'claimed'",
+        "UPDATE agents_debate.turns SET status = 'offered', claimed_by = NULL,"
+        " claimed_at = NULL, token_sha256 = NULL WHERE seat_id = %s AND status = 'claimed'",
         (req.seat_id,),
     )
     _append_event(ctx, req.debate_id, "seat.assigned",

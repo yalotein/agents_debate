@@ -5,7 +5,8 @@ passed the workspace gate, so row-level security scopes every statement to one w
 A debate is a draft until ``debates.start`` queues it for a runner. A ``connected`` or ``a2a``
 seat names a registered agent of that kind in the workspace (an ``a2a`` seat is shown as
 ``external``, with the host its turns go to); a ``human`` seat is held by its creator until
-``seats.assign`` gives it to someone else.
+``seats.assign`` gives it to someone else, and keeps its holder through ``debates.update`` while
+its name stays.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import base64
 import binascii
 import json
 import os
+from collections import Counter
 from datetime import datetime
 from urllib.parse import urlsplit
 from collections.abc import Sequence
@@ -33,13 +35,23 @@ LOCAL_KINDS = ("claude_code", "codex")  # the 4th --seat part is the model of th
 LIVE = ("queued", "running", "paused")  # a debate in these states is never deleted
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 IMPORTED = "coalesce(meta->>'source' = 'archive', false)"  # from import-archive (ruling F30)
+#: The planned rounds; an imported debate has no config and planned what it held (F30).
+ROUNDS = "coalesce((config->>'rounds')::int, round)"
 COLUMNS = (
     "id, tenant, title, topic, brief, language, config, status, status_reason, round, "
     "created_by, created_at, started_at, ended_at, next_seq - 1, "
     + IMPORTED
-    + ", meta->>'from_debate_id'"
+    + ", meta->>'from_debate_id', "
+    + ROUNDS
 )
-SUMMARY = "id, title, topic, language, status, status_reason, created_by, created_at, ended_at"
+SUMMARY = (
+    "id, title, topic, language, status, status_reason, created_by, created_at, ended_at, round"
+)
+#: Seats by kind, the judge's included, for the list page (design 32 section 7.3).
+KINDS = (
+    "(SELECT coalesce(jsonb_object_agg(kind, n), '{}'::jsonb) FROM (SELECT kind, count(*) AS n"
+    " FROM agents_debate.seats s WHERE s.debate_id = d.id GROUP BY kind) k)"
+)
 
 
 class Strict(BaseModel):
@@ -159,6 +171,9 @@ class DebateSummary(BaseModel):
     created_by: str
     created_at: datetime
     ended_at: datetime | None
+    round: int  # rounds done
+    rounds: int  # rounds planned
+    seats_by_kind: dict[str, int]
     imported: bool = False  # made by import-archive from an old JSON archive
 
 
@@ -166,7 +181,6 @@ class Debate(DebateSummary):
     workspace_id: str
     brief: str
     config: dict
-    round: int
     started_at: datetime | None
     last_seq: int
     seats: list[SeatOut]
@@ -222,12 +236,19 @@ def _append_event(
 
 
 def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
+    """A new human seat is held by its creator; one that keeps its name keeps its holder."""
     from .agents import find
 
+    held = dict(
+        ctx.conn.execute(
+            "SELECT name, user_id FROM agents_debate.seats WHERE debate_id = %s AND kind = 'human'",
+            (debate_id,),
+        ).fetchall()
+    )
     rows = [
         (ctx.workspace, debate_id, i, s.name, s.stance, s.role, s.kind, s.model,
          find(ctx, s.agent, s.kind)[0] if s.agent else None,
-         ctx.user_id if s.kind == "human" else None)
+         held.get(s.name, ctx.user_id) if s.kind == "human" else None)
         for i, s in enumerate(seats)
     ]  # fmt: skip
     ctx.conn.execute("DELETE FROM agents_debate.seats WHERE debate_id = %s", (debate_id,))
@@ -282,6 +303,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         last_seq=row[14],
         imported=row[15],
         from_debate_id=row[16],
+        rounds=row[17],
+        seats_by_kind=dict(Counter(s[5] for s in seats)),
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],
                     role=s[6], model=s[7], agent_id=s[8], user_id=s[9],
@@ -369,11 +392,11 @@ def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
         where.append("(created_at, id) < (%s, %s)")
         params += _after(req.cursor)
     rows = ctx.conn.execute(
-        f"SELECT {SUMMARY}, {IMPORTED} FROM agents_debate.debates WHERE {' AND '.join(where)}"
-        " ORDER BY created_at DESC, id DESC LIMIT %s",
+        f"SELECT {SUMMARY}, {IMPORTED}, {ROUNDS}, {KINDS} FROM agents_debate.debates d"
+        f" WHERE {' AND '.join(where)} ORDER BY created_at DESC, id DESC LIMIT %s",
         (*params, req.limit + 1),
     ).fetchall()
-    names = [*SUMMARY.split(", "), "imported"]
+    names = [*SUMMARY.split(", "), "imported", "rounds", "seats_by_kind"]
     items = [DebateSummary(**dict(zip(names, row))) for row in rows[: req.limit]]
     more = len(rows) > req.limit
     return DebatePage(

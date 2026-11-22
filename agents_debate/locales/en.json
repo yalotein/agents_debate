@@ -254,6 +254,8 @@
   "cli.usage.hint": "Run agents-debate --help for the commands.",
   "error.AGENT_CARD_INVALID.hint": "Ask the agent's operator to fix its Agent Card.",
   "error.AGENT_CARD_INVALID.message": "The remote agent's card is not valid.",
+  "error.AGENT_IN_USE.hint": "details.debates lists them: stop the live ones and change or delete the drafts first.",
+  "error.AGENT_IN_USE.message": "This agent holds a seat in a debate that has not ended.",
   "error.AGENT_NOT_VERIFIED.hint": "Run the agent check first.",
   "error.AGENT_NOT_VERIFIED.message": "This agent has not passed its check yet.",
   "error.AGENT_PROTOCOL_UNSUPPORTED.hint": "Use an agent that speaks A2A 1.0 over HTTP and JSON.",
