@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1-5 and 9 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Waves 6 and 7 and agents_memory rows 10.3, 10.6, 9.3 running in worktrees
+  status: in progress - Waves 1-5, 7 and 9 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Wave 6 and the agents_memory lane (10.3, 10.6, 9.3) running in worktrees
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-22T09:05:00Z'
+updated_at: '2026-11-22T10:20:00Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -56,8 +56,8 @@ plan:
   note: 'Lane worktree ad-w6, branch rescue/w6-frontend off 88fb462; brought onto the review branch when its check passes. The result screen for debate-result/1 and the ledger panel wait for a join row after Wave 7. Owner agreement with the frontend spec (row 6.0) is asked on the PR, not waited for.'
 - step: 'Wave 7 discussion protocol v2: speech footer, claim ledger, obligations, stages, evidence states, result document'
   owner: dev worker
-  status: in progress
-  note: 'Lane worktree ad-w7, branch rescue/w7-protocol off 88fb462. NEW-173 (a debater answers a seat that never spoke) goes to the join row after Waves 6 and 7.'
+  status: done
+  evidence: 'Lane rescue/w7-protocol cherry-picked as 69d89d4..9d3045a (+ f5efc6c, 57b81cc). Review branch gate --tier 2: tier2 111 passed; tier 1 2 failed, both NEW-178 (row 8.1); secrets-history (owner 0.1). Scripted check: unanswered attack, unanswered question, two blind spots, broken footer kept and marked. Live (coordinator, real Claude CLIs, web search, 3 rounds): completed; footers 5/6 parsed, 1 absent kept and marked; claim map 3 agreed, 6 unexamined; 9 evidence rows; 1 open question; 10 blind spots; judge synthesis confidence 0.6 with ledger labels. Rulings F47-F53. Join row after Wave 6: result screen, ledger panel, human duties (F53), NEW-173, result show --format, debates export.'
 - step: 'Wave 8 memory through the front door: Debate Record v1, recall with trust labels, publish, contract test in both gates, Workbench evidence view'
   owner: dev worker
   status: in progress

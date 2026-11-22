@@ -23,9 +23,9 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-08 | High | AD | The Codex debater has a shell and can read the whole disk | DISC-03, DSEC-03 | 1.5 | closed (rows 1.5) |
 | RC-10 | High | AD | The GUI runs its own copy of the run loop and skips the lifecycle the tests prove | DCQ-02, DTR-02 | 3.4, 6.5 | done 3.4; open 6.5 |
 | RC-11 | High | AD | The debate's default memory identity is refused by agents_memory 0.3, so memory is silently off | MEMA-01, USER-03, ADV-01, ARCH-01, DSEC-04, MSEC-03, USER-08, USER-04, DUI-01 | 1.8, 8.1 | done 1.8; open 8.1 |
-| RC-13 | High | AD | What a debate stores is wrong: speech fragments as findings, a template as decided, every citation uncertain | ARCH-05, MEMA-05, MEMA-06, ADV-05, ARCH-02, MEMA-04, CRIT-DOC-02 | 1.8, 7.5, 8.3 | done 1.8; open 7.5, 8.3 |
+| RC-13 | High | AD | What a debate stores is wrong: speech fragments as findings, a template as decided, every citation uncertain | ARCH-05, MEMA-05, MEMA-06, ADV-05, ARCH-02, MEMA-04, CRIT-DOC-02 | 1.8, 7.5, 8.3 | done 1.8, 7.5; open 8.3 |
 | RC-14 | High | AD | Recall ignores the topic, returns the running debate to itself, and drops who said what | MEMA-03, USER-06, DTR-08 | 1.8, 8.2 | done 1.8; open 8.2 |
-| RC-16 | High | AD | Without a model API key (the intended setup) there is no synthesis, and the conclusion never reaches Feishu | USER-01, DISC-05, DCQ-06, DISC-07 | 1.9, 3.1, 7.5, 10.1 | done 1.9, 3.1; open 7.5, 10.1 |
+| RC-16 | High | AD | Without a model API key (the intended setup) there is no synthesis, and the conclusion never reaches Feishu | USER-01, DISC-05, DCQ-06, DISC-07 | 1.9, 3.1, 7.5, 10.1 | done 1.9, 3.1, 7.5; open 10.1 |
 | RC-18 | High | AD | One agent product per debate, not per debater; per-agent settings are dropped | ARCH-04, EXCH-02, USER-02 | 3.3 | closed (rows 3.3) |
 | RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | done 5.5, 9.1, 9.2; open 6.4, 9.3 |
 | RC-20 | High | AD | One process-wide, one-slot message gateway: human messages are lost, a stop sticks forever, control routes steer nothing | EXCH-04, ADV-09, DCQ-09, DISC-11, DTR-05, EXCH-09, EXCH-10, ARCH-08, DCQ-08, DIFC-06, DTR-06, DIFC-01, DUI-06 | 1.7, 5.4, 5.6, 10.1 | done 1.7, 5.4, 5.6; open 10.1 |
@@ -43,7 +43,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-09 | Medium | AD | Child-process handling: Codex can block forever on stdin; a stop can be missed for a whole speech | DTR-04, ADV-07, CRIT-COV-02 | 1.5, 3.5 | closed (rows 1.5, 3.5) |
 | RC-12 | Medium | both | The debate reaches memory with a database login and a private import; no contract pins the two repos | DSEC-05, ARCH-11, MEMA-02, MSEC-02, MEMA-10, MEMA-07, MEMA-08 | 8.1, 8.4 | open 8.1, 8.4 |
 | RC-15 | Medium | AD | One failed memory call turns memory off for the rest of the debate and the run still reports success | ADV-08, MEMA-09 | 1.8 | closed (rows 1.8) |
-| RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | open 7.1, 7.2, 7.3, 7.4 |
+| RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | closed (rows 7.1, 7.2, 7.3, 7.4) |
 | RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | done 5.1, 5.2, 5.4; open 10.2 |
 | RC-24 | Medium | AD | No service layer: only the GUI can list or open a debate, no stable id, each surface builds its own config, no HTTP API and no MCP | DIFC-02, DIFC-09, DIFC-10 | 4.1, 4.3, 4.7 | closed (rows 4.1, 4.3, 4.7) |
 | RC-25 | Medium | AD | CLI traps: typos exit 0 and run nothing, two readers on one terminal, documented commands that do nothing | DIFC-05, USER-09, DIFC-08, DTR-12, DIFC-11, USER-10 | 1.12 | closed (rows 1.12) |
@@ -51,7 +51,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-27 | Medium | both | Text matching assumes spaces between words, so it fails silently on Chinese | I18N-01, DCQ-10, I18N-02 | 2.9, 3.6 | closed (rows 2.9, 3.6) |
 | RC-28 | Medium | AD | Secrets sit in config and state as plain strings; debater markdown can load remote images; NAT64 passes the link guard | DSEC-10, DSEC-09, DSEC-11 | 1.10, 4.6, 9.2 | closed (rows 1.10, 4.6, 9.2) |
 | RC-30 | Medium | AD | Dependencies: two unused core packages and one imported package that is not declared | DCQ-12 | 3.2 | closed (rows 3.2) |
-| RC-32 | Medium | AD | The live and result pages show a transcript, not an argument: no claim links, no map of who answered whom, a paragraph as the result | DUI-03, DUI-04, DUI-07 | 6.3, 7.5 | open 6.3, 7.5 |
+| RC-32 | Medium | AD | The live and result pages show a transcript, not an argument: no claim links, no map of who answered whom, a paragraph as the result | DUI-03, DUI-04, DUI-07 | 6.3, 7.5 | done 7.5; open 6.3 |
 | RC-33 | Medium | AD | GUI rendering bugs: dollar amounts are drawn as math, raw enum names reach the screen | DUI-05, DUI-13 | 1.11 | closed (rows 1.11) |
 | RC-34 | Medium | AD | The GUI has no design system and no page design: emoji as icons, a sidebar that hides the setup on a phone, no themes | DUI-08, DUI-10, DUI-11, DUI-12, DUI-14 | 6.0, 6.1 | open 6.0, 6.1 |
 | RC-45 | Medium | AM | Key and account rules: keys never expire and can mint keys, a reset revokes nothing, RLS health is not checked at run time | MSEC-07, MSEC-06, MSEC-08, MSEC-10, MSEC-11, MSEC-05 | 2.4 | closed (rows 2.4) |
@@ -63,7 +63,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**27 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**28 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 

@@ -3,14 +3,14 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-5 and 9 done; Waves 6 and 7 running)
+## State (as of 2026-11-22, rescue plan Waves 1-5, 7 and 9 done; Wave 6 running)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening`. Waves 6 and 7 run in their own worktrees on branches
   `rescue/w6-frontend` and `rescue/w7-protocol` and come onto the review branch when their
-  checks pass; Wave 9 (`rescue/w9-a2a`) is already on it. Nothing is pushed or merged yet.
-- **Done:** Waves 1 to 5 and 9 of the
+  checks pass; Waves 7 and 9 are already on it. Nothing is pushed or merged yet.
+- **Done:** Waves 1 to 5, 7 and 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
   agents_memory rows 8.5, 10.4 and 10.7. One engine, no model API key anywhere: the judge is a
   seat on the debate's own agent CLI. Debates are rows in schema `agents_debate` inside
@@ -20,7 +20,9 @@ Current state of the repository for whoever picks it up next. Replace the
   follow a debate live over the event stream (`debates watch` on the CLI), post interventions,
   and steer it (start, pause, resume, stop); an agent on another machine takes a connected seat
   with `agents-debate seat` and a seat token, and since Wave 9 a remote agent takes an `a2a`
-  seat over A2A (HTTP+JSON) behind one egress guard. The old CLI modes, the Feishu stack and the
+  seat over A2A (HTTP+JSON) behind one egress guard. Since Wave 7 a speech carries a JSON
+  footer, the claim ledger holds claims, replies, questions and blind spots, and every debate
+  ends in `debate-result/1`. The old CLI modes, the Feishu stack and the
   webhook server are deleted. The Streamlit GUI is frozen until row 6.5 deletes it. 27 of 48
   root causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
@@ -39,17 +41,18 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
   `codex login` (Codex seats stay off until a Codex read canary passes, F35); a second machine
   for the two-machine seat run.
-- **Next:** finish Waves 6 and 7, a join row (result screen, ledger panel, NEW-173), then
-  Wave 8, then the rest of Wave 10.
+- **Next:** finish Wave 6, a join row (result screen, ledger panel, human duties F53,
+  NEW-173), Wave 8, then the rest of Wave 10.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (197, 8 open,
-  each with its plan row). Rulings F1-F46 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (226, 11 open,
+  each with its plan row). Rulings F1-F56 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue Wave 7: speech footer, claim ledger and duties, stages, evidence states, `debate-result/1` on every face | [changelog](changelogs/2026-11-22-rescue-wave-7.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 9: remote agents over A2A (HTTP+JSON), one egress guard shared with the link checker, load caps; gate image leak and gate tools fixed | [changelog](changelogs/2026-11-22-rescue-wave-9.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 5: runner with leases and snapshots, event stream, interventions and host controls, pull seats and seat tokens, `seat`, `run` and `watch`; old CLI modes, Feishu stack and webhook server deleted | [changelog](changelogs/2026-11-22-rescue-wave-5.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 4: tenant store in agents_memory's database, identity through agents_memory, one service layer generating HTTP, CLI and MCP, parity and behaviour tests, tier-2 gate, import-archive | [changelog](changelogs/2026-11-22-rescue-wave-4.md) |

@@ -197,4 +197,7 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F51 | A cited source whose host does not resolve, or whose address the egress rules refuse | `not checked`, not `unreachable`; `unreachable` is a failed connection or HTTP answer from an allowed address |
 | F52 | A claim whose every rebut was withdrawn while not every other seat agreed | Back to `open`; `unexamined_claim` only for a claim no other seat ever replied to |
 | F53 | A human seat cannot answer a duty (it writes no footer) | The browser's human turn form builds the footer from fields (join row after Waves 6 and 7); until then a duty put to a human seat is listed, not enforced |
+| F54 | MUI-06 asks to rebuild the agents_memory Workbench in Vue 3; plan row 10.3 says restyle | Restyle stands: the existing app with the shared tokens, the same contrast script and keyboard walk. The Vue 3 house rule (A10) is about agents_debate's `web/` |
+| F55 | MUI-07 asks for dashed destructive buttons and striped confirm headers | Design 31 wins: destructive is a solid error outline that fills on hover; stripes mean the oppose stance only, dashes an open dispute |
+| F56 | agents_memory line length | `ruff format` wraps at 100; E501 at 120 catches only what the formatter cannot wrap |
 
