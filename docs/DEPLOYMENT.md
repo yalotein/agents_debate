@@ -8,7 +8,7 @@ This guide describes the deployment boundary that the repository actually implem
 |---|---|---|
 | Source checkout + Python 3.13 | Engine, CLI, debate API, runner, the web app (`pnpm -C web build`), examples, and optional integrations | Primary local path; frozen-candidate acceptance is still required |
 | Installed wheel/sdist | Engine, CLI, debate API and runner | Package smoke-tested; the wheel has no web app build and serves the API only |
-| Docker/Compose | The debate API and the web app; no runner, no agent CLI | Builds and scans clean; debates need a runner elsewhere |
+| Docker/Compose | Two targets from one `Dockerfile`: `api` (`agents-debate serve` + built web app) and `runner` (`agents-debate runner` + pinned musl Claude Code CLI) | Both targets build and scan clean (0 HIGH/CRITICAL OS CVEs) and the runner image completes an end-to-end debate in tier-2 gate with a fake CLI; live headless CLI login requires owner validation |
 | Remote browser deployment | Requires a source checkout, an authenticated supported CLI, TLS, and access control | **Not release-qualified yet**; D03-D16 remain open |
 
 Portable acceptance scripts and their safe invocation notes live in [`../tests/acceptance/README.md`](../tests/acceptance/README.md). Host-specific deployment evidence is kept outside the source repository.
@@ -72,10 +72,23 @@ Open `http://127.0.0.1:8010` and sign in with an agents_memory account (agents_m
 - a dedicated `agents-debate` user/group;
 - the source checkout and Python 3.13 virtual environment at `/srv/agents-debate`;
 - a writable, service-owned cache directory at `/var/cache/agents-debate`;
-- the authenticated Claude CLI state directory under that service account's home, readable and writable only by that service account. The debater child inherits only an allow list of variables; `CLAUDE_CONFIG_DIR` (to move that state directory) and `CLAUDE_CODE_OAUTH_TOKEN` (a token from `claude setup-token`, kept in the env file below, instead of an interactive login) are on it, as are `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` when they are how the Claude CLI itself logs in (ruling F18), and `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. No model API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) reaches a debater; the list lives in `agents_debate/providers/process.py`;
-- the runner's `AD_RUNNER_DSN` and other secret-bearing environment values in `/etc/agents-debate/agents-debate.env`, provisioned separately from an approved secret store and readable only by root and the service group.
+- the authenticated Claude CLI state directory under that service account's home, readable and writable only by that service account. The unit sets `CLAUDE_CONFIG_DIR` to the `.claude` directory under that service account's home (matching `ReadWritePaths` in `deploy/agents-debate.service.example`) so Claude CLI writes (including `.claude.json`) stay inside the writable exception under `ProtectHome=read-only`. The debater child inherits only an allow list of variables; `CLAUDE_CONFIG_DIR` (to move that state directory) and `CLAUDE_CODE_OAUTH_TOKEN` (a token from `claude setup-token`, kept in the env file below, instead of an interactive login) are on it, as are `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` when they are how the Claude CLI itself logs in (ruling F18), and `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. No model API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) reaches a debater; the list lives in `agents_debate/providers/process.py`;
+- the runner's `AD_RUNNER_DSN` and headless CLI login variables in `/etc/agents-debate/agents-debate.env`, provisioned separately from an approved secret store and readable only by root and the service group (`chmod 640`, owned `root:agents-debate`).
 
-The unit grants write access only to the cache and Claude CLI state paths; the checkout is read-only. `ProtectHome=read-only` narrows home access while the Claude state directory is an explicit writable exception. Keep the env file out of source control, archives, and support logs. The unit has not been installed or started under a real system manager, tested across reboot, or qualified for production. Do not interpret this template as passing D03-D16.
+The unit grants write access only to the cache and Claude CLI state paths; the checkout is read-only. `ProtectHome=read-only` narrows home access while the Claude state directory is an explicit writable exception. Keep the env file out of source control, archives, and support logs.
+
+Verified in this repository: unit-file parsing, CLI alignment, F18 environment separation, and security/cgroup directive contracts (`tests/runner/test_systemd_unit.py` and `tests/test_deployment_service_contract.py`). Not yet verified here (requires a real Linux systemd host): `systemd-analyze verify`, starting the unit under systemd, live debate execution under the unit, and reboot/OOM recovery. On a target Linux host, validate and start it with:
+
+```bash
+sudo install -m 0644 deploy/agents-debate.service.example /etc/systemd/system/agents-debate.service
+sudo systemd-analyze verify /etc/systemd/system/agents-debate.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now agents-debate.service
+sudo systemctl status agents-debate.service
+sudo journalctl -u agents-debate.service -n 50 --no-pager
+```
+
+Do not interpret this template as passing D03-D16 until host-qualified.
 
 The example also places the runner and every provider child process in one bounded systemd cgroup: `MemoryHigh=480M`, `MemoryMax=512M`, no cgroup swap, `CPUQuota=200%`, and `TasksMax=256`. `OOMPolicy=stop` stops the whole unit if a process in it hits the memory limit; `Restart=on-failure` allows recovery, with at most three starts per five minutes to prevent an OOM restart loop. These defaults cover the measured current-source single-debate and two-debate workloads, but leave limited headroom at the two-debate peak. Operators must repeat the capacity test with their provider, concurrency, host, and memory backend before raising concurrency or changing the caps. Alert on host available memory and the unit's `memory.events`, `NRestarts`, and recent journal; a cgroup cap does not create host capacity or a capacity alert.
 
@@ -109,7 +122,29 @@ The package includes `agents_debate/` and the console entry point. It does not i
 
 ## Docker
 
-`Dockerfile` builds the debate API with the built web app (`pnpm -C web build` first; the image copies `web/dist`) and runs `agents-debate serve` on port 8010 inside the container. `docker-compose.yml` publishes it on host loopback only, read-only, with all capabilities dropped, and passes `AD_DSN` and `AD_PLATFORM_URL` from your shell. The image has no agent CLI, so it runs no debater: run `agents-debate runner` on a host where the CLI is logged in. A runner image is plan Wave 10.
+`Dockerfile` builds two Alpine 3.24 non-root images (`USER appuser`, uid/gid `10001`) from one file:
+
+```bash
+pnpm -C web install --frozen-lockfile && pnpm -C web build
+docker build -t agents-debate .                          # default target (api): serve + web/dist
+docker build --target runner -t agents-debate-runner .   # runner target: runner + Claude Code CLI
+```
+
+- **API image (`target: api`, default):** runs `agents-debate serve` on port 8010 inside the container and serves `web/dist`. It ships no agent CLI and never starts a debater. `docker-compose.yml` publishes it on host loopback only (`127.0.0.1:8010:8010`), read-only, with `cap_drop: ALL`, `no-new-privileges:true`, and `noexec` tmpfs mounts, passing `AD_DSN` and `AD_PLATFORM_URL` from your shell.
+- **Runner image (`target: runner`):** runs `agents-debate runner --kinds claude_code`, opens no port, and ships the pinned native musl build of the Claude Code CLI (`/usr/local/bin/claude`, verified by per-architecture SHA-512 during build; no Node runtime). `docker-compose.yml` runs it read-only with `cap_drop: ALL`, `no-new-privileges:true`, and `noexec` tmpfs on `/tmp` (`256m`) and `/home/appuser` (`64m`, `uid=10001,gid=10001,mode=0700`).
+- **Headless CLI login at run time (never baked into the image):** pass `AD_RUNNER_DSN` and one Claude Code CLI login from ruling F18 — `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL`, or a read-write mounted config directory with `CLAUDE_CONFIG_DIR`. Never pass `AD_DSN`, `AD_MIGRATE_DSN`, or a model API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). Pass `AD_SECRET_KEY` as well only if overriding the command to add `--kinds claude_code,a2a`.
+
+Example standalone runner invocation with a headless token (replace the placeholder DSN and supply your token in the calling shell):
+
+```bash
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --tmpfs /tmp:rw,noexec,nosuid,size=256m \
+  --tmpfs /home/appuser:rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=0700 \
+  -e AD_RUNNER_DSN -e CLAUDE_CODE_OAUTH_TOKEN \
+  agents-debate-runner
+```
+
+Verified locally: `bash scripts/scan_container.sh` builds and scans both `api` and `runner` with Trivy (0 HIGH/CRITICAL OS CVEs), `/usr/local/bin/claude --version` executes cleanly in the hardened Alpine container, and `tests/runner/test_runner_image.py` (tier-2 gate) runs the container against Postgres with a fake debater CLI to claim and complete a debate. A live debate with a real `CLAUDE_CODE_OAUTH_TOKEN` must be validated by the operator with their own login.
 
 ## Remote deployment security contract
 

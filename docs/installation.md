@@ -44,7 +44,12 @@ agents-debate serve --with-runner       # loopback only; open http://127.0.0.1:8
 
 ## Docker
 
-`docker compose up` builds the image of `agents-debate serve` with the built web app (run `pnpm -C web build` first) and publishes it on host loopback only. It reads `AD_DSN` and `AD_PLATFORM_URL` from your shell. It ships no agent CLI: debates are played by `agents-debate runner` on a host where the CLI is logged in.
+`Dockerfile` and `docker-compose.yml` define two hardened, non-root images:
+
+- `agents-debate` (default `api` target): runs `agents-debate serve` with the built web app (run `pnpm -C web build` first) on host loopback only, reading `AD_DSN` and `AD_PLATFORM_URL` from your shell. It ships no agent CLI.
+- `agents-debate-runner` (`--target runner`): runs `agents-debate runner --kinds claude_code` with the pinned native musl Claude Code CLI, opens no port, and reads `AD_RUNNER_DSN` and a headless CLI login (`CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL`, or a mounted `CLAUDE_CONFIG_DIR`; ruling F18) from your shell.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md#docker) for build, scan, and standalone `docker run` commands.
 
 ## agents_memory (shared memory)
 

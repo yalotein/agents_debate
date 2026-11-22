@@ -40,15 +40,18 @@ print(json.dumps({{"type": "result", "result": "[POSITION] A fake view. [ARGUMEN
 """
 
 
-def fake_cli(folder: Path, seconds: float, probe: float = 0) -> Path:
-    """Write ``folder/bin/claude``; returns the bin folder to put first on PATH."""
+def fake_cli(
+    folder: Path, seconds: float, probe: float = 0, python: str = sys.executable, seen_at: str = ""
+) -> Path:
+    """Write ``folder/bin/claude``; returns the bin folder to put first on PATH.
+
+    ``python`` and ``seen_at`` (where ``folder`` is mounted) serve a CLI run in a container.
+    """
     bin_dir = folder / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     script = bin_dir / "claude"
-    pids = folder / "pids"
-    script.write_text(
-        FAKE.format(python=sys.executable, pids=str(pids), seconds=seconds, probe=probe)
-    )
+    pids = f"{seen_at}/pids" if seen_at else str(folder / "pids")
+    script.write_text(FAKE.format(python=python, pids=pids, seconds=seconds, probe=probe))
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
     return bin_dir
 

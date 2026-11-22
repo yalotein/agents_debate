@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: api
     container_name: agents-debate-api
     ports:
       # Loopback only: put a TLS reverse proxy in front before exposing it.
@@ -20,6 +21,34 @@ services:
       # From your shell after `source scripts/secrets.sh` (docs/usage/secrets.md).
       - AD_DSN
       - AD_PLATFORM_URL
+    restart: unless-stopped
+    networks:
+      - agents-debate-network
+
+  # Plays queued debates on the Claude Code CLI; opens no port (docs/DEPLOYMENT.md).
+  agents-debate-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    container_name: agents-debate-runner
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+      - /home/appuser:rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=0700
+    environment:
+      - PYTHONUNBUFFERED=1
+      # From the runner's own shell or env file (mode 600), never the image or the repo:
+      # its store role, then one headless CLI login (ruling F18; docs/DEPLOYMENT.md).
+      - AD_RUNNER_DSN
+      - CLAUDE_CODE_OAUTH_TOKEN
+      - ANTHROPIC_AUTH_TOKEN
+      - ANTHROPIC_BASE_URL
+      - CLAUDE_CONFIG_DIR
     restart: unless-stopped
     networks:
       - agents-debate-network

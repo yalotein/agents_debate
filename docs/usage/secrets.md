@@ -52,6 +52,12 @@ A personal agents_memory key (`AGENTS_MEMORY_API_KEY`) belongs in your own
 shell or `agents-debate auth login`, not in a server's `secrets.env`: the loader
 exports every line to whatever starts from that shell.
 
+A headless Claude Code CLI login for a container or systemd runner
+(`CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL`,
+or `CLAUDE_CONFIG_DIR`; ruling F18) belongs in the runner's own mode-600
+environment file or shell, never in the API's `secrets.env` or baked into a
+container image; see [DEPLOYMENT.md](../DEPLOYMENT.md#docker).
+
 ## Provision and migrate the tenant store
 
 Debates live in schema `agents_debate` inside agents_memory's database, behind

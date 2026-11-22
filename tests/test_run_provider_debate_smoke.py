@@ -41,6 +41,7 @@ def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch
     def provider_factory(*_args, **_kwargs):
         return FakeProvider()
 
+    monkeypatch.setattr("agents_debate.providers.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.engine.graph.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.agents.provider_agent.create_provider", provider_factory)
     monkeypatch.setattr("agents_debate.providers.ClaudeCodeProvider", FakeProvider)

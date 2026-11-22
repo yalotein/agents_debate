@@ -126,7 +126,7 @@ def test_orchestrator_setup(monkeypatch):
     """Setup builds agents and the graph with no model API key."""
     from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
-    monkeypatch.setattr(ClaudeCodeProvider, "is_available", lambda self: True)
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
     from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 

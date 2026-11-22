@@ -10,10 +10,13 @@ Type=simple
 User=agents-debate
 Group=agents-debate
 WorkingDirectory=/srv/agents-debate
-# AD_RUNNER_DSN and, when used, CLAUDE_CODE_OAUTH_TOKEN; root and the service group only.
-EnvironmentFile=-/etc/agents-debate/agents-debate.env
 Environment=PYTHONUNBUFFERED=1
 Environment=XDG_CACHE_HOME=/var/cache/agents-debate
+Environment=CLAUDE_CONFIG_DIR=/home/agents-debate/.claude
+# AD_RUNNER_DSN and one headless Claude CLI login (ruling F18): CLAUDE_CODE_OAUTH_TOKEN,
+# or ANTHROPIC_AUTH_TOKEN with ANTHROPIC_BASE_URL, or a custom CLAUDE_CONFIG_DIR override.
+# Never model API keys or AD_DSN. Owned by root:agents-debate, mode 0640.
+EnvironmentFile=-/etc/agents-debate/agents-debate.env
 ExecStart=/srv/agents-debate/.venv/bin/agents-debate runner --kinds claude_code
 Restart=on-failure
 RestartSec=5

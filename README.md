@@ -151,12 +151,14 @@ installed for it and no database login is configured. See
 </details>
 
 <details>
-<summary><b>Docker: the API and the web app, no runner</b></summary>
+<summary><b>Docker: API and runner images</b></summary>
 
-The image runs `agents-debate serve` with the built web app (build it first:
-`pnpm -C web build`); `docker-compose.yml` publishes it on host loopback only.
-It ships no agent CLI, so a runner on a host with a logged-in CLI
-(`agents-debate runner`) plays the debates. A runner image is planned.
+`Dockerfile` builds two hardened images: the default `api` target runs
+`agents-debate serve` with the built web app (`pnpm -C web build` first) on
+host loopback with no agent CLI; `--target runner` runs `agents-debate runner`
+with the pinned native Claude Code CLI, no open port, and a headless CLI login
+supplied at run time (`CLAUDE_CODE_OAUTH_TOKEN` or equivalent per ruling F18).
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#docker).
 
 </details>
 
