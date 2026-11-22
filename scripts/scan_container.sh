@@ -7,10 +7,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TRIVY_IMAGE="aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222"
-TAG="${AD_SCAN_TAG:-agents-debate:scan}"
+# One tag per checkout: worktrees gating at once must not scan each other's build.
+TAG="${AD_SCAN_TAG:-agents-debate:scan-$(basename "$PWD" | tr -c 'a-zA-Z0-9_.-\n' '-')}"
 
 command -v docker >/dev/null || { echo "scan_container: docker not found" >&2; exit 1; }
+old=$(docker image inspect -f '{{.Id}}' "$TAG" 2>/dev/null || true)
 docker build -q -t "$TAG" . >/dev/null
+new=$(docker image inspect -f '{{.Id}}' "$TAG")
+# The build this one replaced is left untagged (about 1 GB); drop it so runs do not fill the disk.
+if [ -n "$old" ] && [ "$old" != "$new" ]; then docker image rm "$old" >/dev/null 2>&1 || true; fi
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v agents-debate-trivy-cache:/root/.cache \
