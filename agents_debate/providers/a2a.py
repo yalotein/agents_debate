@@ -67,6 +67,30 @@ RESERVED_HEADERS = {"host", "content-type", "content-length", "connection", "a2a
                     "transfer-encoding", "accept"}  # fmt: skip
 
 
+#: Load caps (design 11 section 9.2): one turn in flight per agent; outbound calls at once per
+#: workspace and per runner. The runner binds an agent's :func:`slots`; a turn that cannot get
+#: one within its deadline fails ``AGENT_TIMEOUT``. ``agents.check``'s probe runs outside them.
+# shortcut: the caps count within one runner process; two runners on one workspace can each
+# reach them. Upgrade to a count in the store when a workspace runs several runners.
+WORKSPACE_CALLS, RUNNER_CALLS = 4, 16
+RUNNER_SLOTS = threading.Semaphore(RUNNER_CALLS)
+_CAPS = threading.Lock()
+_AGENT_TURNS: dict[str, threading.Semaphore] = {}
+_WORKSPACE_CALLS: dict[str, threading.Semaphore] = {}
+
+
+@dataclass(frozen=True)
+class Slots:
+    turn: threading.Semaphore  # the agent's one turn in flight
+    calls: threading.Semaphore  # its workspace's outbound calls
+
+
+def slots(agent_id: str, workspace: str) -> Slots:
+    with _CAPS:
+        return Slots(_AGENT_TURNS.setdefault(agent_id, threading.Semaphore(1)),
+                     _WORKSPACE_CALLS.setdefault(workspace, threading.Semaphore(WORKSPACE_CALLS)))  # fmt: skip
+
+
 class A2AError(Exception):
     """A refusal or failure with its error or speech-outcome code."""
 
@@ -280,7 +304,7 @@ def _speech(task: dict) -> str:
 
 class A2AProvider(AgentProvider):
     """The runner binds :attr:`remote` (with the opened credential), :attr:`turn` (the open
-    turn row) and :attr:`cancel` (the debate's stop, never cleared). Unbound, every call fails
+    turn row), :attr:`cancel` (the debate's stop, never cleared) and :attr:`slots`. Unbound, every call fails
     with :attr:`refusal` (``AGENT_NOT_VERIFIED``, or ``AGENT_AUTH`` when the runner's key does not
     open the credential). A debate stop reaches :meth:`stop` through the engine, and the poll
     loop then cancels the remote task."""
@@ -291,6 +315,7 @@ class A2AProvider(AgentProvider):
         self.cancel: Optional[threading.Event] = None
         self.refusal = "AGENT_NOT_VERIFIED"
         self.deadline_s: float = DEADLINE_SECONDS
+        self.slots: Optional[Slots] = None  # the load caps; none outside the runner
         self._stopped = threading.Event()  # this speech's interrupt, cleared per speech
 
     def get_name(self) -> str:
@@ -305,6 +330,30 @@ class A2AProvider(AgentProvider):
 
     def _stopping(self, wait: float = 0.0) -> bool:
         return self._stopped.wait(wait) or bool(self.cancel and self.cancel.is_set())
+
+    def _take(self, slot: threading.Semaphore, until: float) -> None:
+        """A cap's slot, waited for (no busy loop) until ``until``, or a stop."""
+        while not slot.acquire(timeout=max(0.0, min(1.0, until - time.monotonic()))):
+            if self._stopping():
+                raise A2AError("STOPPED")
+            if time.monotonic() >= until:
+                raise A2AError("AGENT_TIMEOUT", "busy")
+
+    def _call(
+        self, method: str, url: str, until: float, cap: float = REQUEST_SECONDS, **options: Any
+    ) -> tuple[int, Any]:
+        """:func:`request` within the workspace's and the runner's call caps, never past
+        ``until``."""
+        held: list[threading.Semaphore] = []
+        try:
+            for slot in (self.slots.calls, RUNNER_SLOTS) if self.slots else ():
+                self._take(slot, until)
+                held.append(slot)
+            return request(method, url, seconds=max(0.1, min(cap, until - time.monotonic())),
+                           **options)  # fmt: skip
+        finally:
+            for slot in held:
+                slot.release()
 
     def call_agent(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
@@ -327,8 +376,15 @@ class A2AProvider(AgentProvider):
         if turn.get("debate_id"):  # one context per seat: two seats of one agent never mix
             message["contextId"] = f"{turn['debate_id']}:{turn.get('seat_id')}"
         started = time.monotonic()
+        until, turn_slot = started + self.deadline_s, self.slots.turn if self.slots else None
         try:
-            speech = self._exchange(message, started + self.deadline_s)
+            if turn_slot:
+                self._take(turn_slot, until)
+            try:
+                speech = self._exchange(message, until)
+            finally:
+                if turn_slot:
+                    turn_slot.release()
         except A2AError as exc:
             return AgentResult(False, "", [], {}, error=exc.code)
         if not speech:
@@ -339,18 +395,14 @@ class A2AProvider(AgentProvider):
     def _exchange(self, message: dict, until: float) -> str:
         assert self.remote is not None
         base, headers = self.remote.interface_url, self.remote.headers()
-
-        def left() -> float:  # no call runs past the turn's deadline
-            return max(0.1, min(REQUEST_SECONDS, until - time.monotonic()))
-
         body = {
             "message": message,
             "configuration": {"acceptedOutputModes": ["text/plain"], "returnImmediately": True},
         }
         for attempt in (1, 2):  # one retry before a task id is known, same messageId
             try:
-                status, answer = request(
-                    "POST", base + "/message:send", headers=headers, body=body, seconds=left()
+                status, answer = self._call(
+                    "POST", base + "/message:send", until, headers=headers, body=body
                 )
             except A2AError as exc:
                 if exc.code != "AGENT_UNREACHABLE" or attempt == 2 or exc.reason in REFUSALS:
@@ -368,7 +420,7 @@ class A2AProvider(AgentProvider):
             raise A2AError("AGENT_FAILED", "no_task")
         path = f"{base}/tasks/{quote(task['id'], safe='')}"
         try:
-            task = self._poll(task, path, headers, until, left)
+            task = self._poll(task, path, headers, until)
         except A2AError:  # the task is still open on the remote: it is cancelled, not left
             self._cancel(path, headers)
             raise
@@ -377,9 +429,7 @@ class A2AProvider(AgentProvider):
             raise A2AError(str(ENDS[state]), state)
         return _speech(task)
 
-    def _poll(
-        self, task: dict, path: str, headers: dict, until: float, left: Callable[[], float]
-    ) -> dict:
+    def _poll(self, task: dict, path: str, headers: dict, until: float) -> dict:
         """The task once it is completed, failed, canceled or rejected. Raises on the deadline,
         a stop, a refusal, or a state that waits for input or auth (the task stays open)."""
         gap = POLL_FIRST
@@ -395,7 +445,7 @@ class A2AProvider(AgentProvider):
                 raise A2AError("STOPPED")
             gap = min(POLL_MAX, gap + 1.0)
             try:
-                status, polled = request("GET", path, headers=headers, seconds=left())
+                status, polled = self._call("GET", path, until, headers=headers)
                 _refused(status)
             except A2AError as exc:  # a blip or a 5xx: poll again until the deadline
                 if exc.code not in ("AGENT_UNREACHABLE", "AGENT_TIMEOUT") or exc.reason in REFUSALS:
@@ -404,10 +454,10 @@ class A2AProvider(AgentProvider):
             if isinstance(polled, dict):
                 task = polled
 
-    @staticmethod
-    def _cancel(path: str, headers: dict[str, str]) -> None:
+    def _cancel(self, path: str, headers: dict[str, str]) -> None:
         try:
-            request("POST", path + ":cancel", headers=headers, body={}, seconds=CONNECT_SECONDS)
+            until = time.monotonic() + CONNECT_SECONDS
+            self._call("POST", path + ":cancel", until, CONNECT_SECONDS, headers=headers, body={})
         except A2AError:
             pass  # the turn ends here either way; the remote task may finish unseen
 

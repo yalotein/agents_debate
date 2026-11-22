@@ -191,7 +191,7 @@ def test_a_credential_the_runners_key_cannot_open_fails_its_turns_as_auth(monkey
     sealed = a2a.seal("throwaway-credential")
     monkeypatch.setenv("AD_SECRET_KEY", Fernet.generate_key().decode())  # not the API's key
     made = a2a.A2AProvider()
-    bind(made, ("https://agent.example", "bearer", "Authorization", sealed), "s-1")
+    bind(made, ("https://agent.example", "bearer", "Authorization", sealed, "a-1", "w-1"), "s-1")
     assert (made.remote, made.call_agent("speak").error) == (None, "AGENT_AUTH")
 
 

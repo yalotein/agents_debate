@@ -9,7 +9,7 @@ A connected seat nobody claims within 60 s is ``AGENT_OFFLINE``; a person gets t
 deadline. A turn past its deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
 before a resume is waited on again with its own deadline (B17). An ``a2a`` seat's turn is made
 by the runner itself, like a local CLI's: ``bind_remotes`` gives its provider the registered
-agent (section 9.2).
+agent and its load caps (section 9.2).
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def bind_remotes(driver: Driver, engine: Any, seats: list[dict]) -> None:
         provider.cancel = driver.cancel
         with store.held(driver.claim) as conn:
             row = conn.execute(
-                "SELECT interface_url, auth_scheme, auth_header, credential_enc"
+                "SELECT interface_url, auth_scheme, auth_header, credential_enc, id::text, tenant"
                 " FROM agents_debate.agents WHERE id = %s AND kind = 'a2a' AND status = 'healthy'",
                 (seat["agent_id"],),
             ).fetchone()
@@ -92,8 +92,9 @@ def bind_remotes(driver: Driver, engine: Any, seats: list[dict]) -> None:
 
 
 def bind(provider: Any, row: Any, seat_id: str) -> None:
-    """``row``: the agent's interface URL, auth scheme, auth header and sealed credential."""
-    from agents_debate.providers.a2a import A2AError, Remote, unseal
+    """``row``: the agent's interface URL, auth scheme, auth header, sealed credential, id and
+    workspace, whose load caps (one turn per agent, calls per workspace) the seat shares."""
+    from agents_debate.providers.a2a import A2AError, Remote, slots, unseal
 
     if row is None:
         return
@@ -104,6 +105,7 @@ def bind(provider: Any, row: Any, seat_id: str) -> None:
         provider.refusal = exc.code
         return
     provider.remote = Remote(row[0], row[1], row[2], credential)
+    provider.slots = slots(row[4], row[5])
 
 
 def _result(text: str | None, code: str | None) -> AgentResult:

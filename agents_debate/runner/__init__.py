@@ -8,7 +8,8 @@ which must be the one the API seals credentials with: a turn whose credential it
 fails ``AGENT_AUTH``. Then it
 claims a debate with a lease and an epoch, runs it in a thread of its own (``drive.Driver``),
 says it is alive every 15 s, and on SIGTERM kills its children and puts its debates back in
-the queue. Limits: 20 held debates, 2 CLI children at once.
+the queue. Limits: 20 held debates, 2 CLI children at once; for a2a seats one turn in flight per
+agent and 4 outbound calls at once per workspace, 16 in all (``providers.a2a.slots``).
 """
 
 from __future__ import annotations
