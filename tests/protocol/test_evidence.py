@@ -152,3 +152,14 @@ def test_contradicted_needs_a_standing_rebut_with_a_source_of_its_own():
     assert claim_with([("rebut", True)]) is True
     assert claim_with([("rebut", True), ("concede", False)]) is False  # B withdrew it
     assert contradicted("A", [("A", "rebut", None, [{"url": "u"}])]) is False  # its own seat
+
+
+def test_a_host_that_does_not_resolve_or_is_refused_is_not_checked_not_unreachable(web):
+    """F51: unreachable is an allowed address that failed; the egress rules and DNS ask nothing."""
+    urls = ["https://no-such-host.invalid/x", f"{web}/ok", "http://10.0.0.1/x"]
+    body = footer(urls, claims=[{"text": "x", "sources": [1, 2, 3]}])
+    rows, _ = check(body, [], CitationChecker(), None)  # the loopback server is refused too
+    assert [r["reachable"] for r in rows] == [None, None, None]
+    allowed = CitationChecker(allow_private_networks=True)
+    missing = footer([f"{web}/missing"], claims=[{"text": "x", "sources": [1]}])
+    assert check(missing, [], allowed, None)[0][0]["reachable"] is False

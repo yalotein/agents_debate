@@ -2,7 +2,8 @@
 
 ``cited``: a claim or reply of the footer uses the source. ``reachable``: the link checker got
 an answer, ``true`` below 400, ``false`` otherwise, ``null`` when it did not check (the speech's
-budget of 4 was spent, a network error, an uncited source, or checks are off). ``grounded``: the
+budget of 4 was spent, a network error, a host that does not resolve or an address the egress
+rules refuse (ruling F51), an uncited source, or checks are off). ``grounded``: the
 seat's own search tool returned the URL in this turn; ``null`` when the hub cannot see the
 seat's tools (a connected, human or remote seat). ``contradicted``: another seat stands by a
 rebut of a claim this source supports and cites a source of its own; computed from the ledger.
@@ -14,6 +15,8 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Iterable, Optional
+
+from agents_debate.utils.citation_check import _resolve_http_destination
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +32,12 @@ def _grounded(url: str, research: Optional[dict]) -> Optional[bool]:
         return True
     unseen = research.get("status") == "unknown" and research.get("calls")
     return None if unseen or len(found) >= SEARCH_SOURCES else False
+
+
+def _refused(url: str, checker: Any) -> bool:
+    """F51: no DNS answer, or an address the egress rules refuse: the hub never asked the web."""
+    allow = bool(getattr(checker, "allow_private_networks", False))
+    return _resolve_http_destination(url, allow_private_networks=allow) is None
 
 
 def check(
@@ -59,7 +68,9 @@ def check(
     reached = iter(checked[: len(ask)])
     for row in rows:
         if row["cited"]:
-            row["reachable"] = next(reached).get("verified")
+            reachable = next(reached).get("verified")
+            refused = reachable is False and _refused(row["url"], checker)
+            row["reachable"] = None if refused else reachable
     return rows, checked[len(ask) :]
 
 
