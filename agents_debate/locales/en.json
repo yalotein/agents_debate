@@ -338,6 +338,7 @@
   "speech_outcome.AGENT_REJECTED": "The remote agent rejected this turn.",
   "speech_outcome.AGENT_TIMEOUT": "The seat did not answer before the turn's deadline.",
   "speech_outcome.AGENT_UNREACHABLE": "The remote agent could not be reached.",
+  "speech_outcome.EMPTY_SPEECH": "The speech held no prose, only its footer, so it was not kept.",
   "speech_outcome.RUNNER_LOST": "The runner stopped during this turn; the seat is asked again, with no strike.",
   "speech_outcome.SPEECH_TOO_LONG": "The speech was longer than 64 KiB, so it was not kept.",
   "speech_outcome.STOPPED": "The debate was stopped.",

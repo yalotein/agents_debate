@@ -338,6 +338,7 @@
   "speech_outcome.AGENT_REJECTED": "远程代理拒绝了这次发言。",
   "speech_outcome.AGENT_TIMEOUT": "该席位未在轮次截止前回答。",
   "speech_outcome.AGENT_UNREACHABLE": "无法连接远程代理。",
+  "speech_outcome.EMPTY_SPEECH": "发言只有脚注、没有正文，未被保留。",
   "speech_outcome.RUNNER_LOST": "runner 在本轮次中停止；将再次请该席位发言，不计失败。",
   "speech_outcome.SPEECH_TOO_LONG": "发言超过 64 KiB，未被保留。",
   "speech_outcome.STOPPED": "辩论已被停止。",

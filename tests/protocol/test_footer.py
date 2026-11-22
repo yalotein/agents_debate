@@ -219,3 +219,13 @@ def test_a_person_is_not_told_what_a_footer_must_hold():
         state["current_stage"], state["current_round"] = stage, 1
         create_agent_node(agent)(state)
     assert len(sent) == 4 and not any("footer" in i.lower() for i in sent)
+
+
+def test_a_footer_with_no_prose_is_a_failed_empty_speech_and_stays_out_of_the_ledger():
+    """F47: a valid footer alone is no speech; the breaker counts it like an empty CLI result."""
+    state = run_turns(Scripted(speech(GOOD, prose=""), speech(GOOD, prose=" \n")), 2)
+    spoken = [m for m in state["messages"] if m["agent_name"] == "Ada"]
+    assert [m["metadata"].get("error_code") for m in spoken] == ["EMPTY_SPEECH"] * 2
+    assert all(m["metadata"]["speech_failed"] and "footer" not in m["metadata"] for m in spoken)
+    assert state["agents"]["Ada"]["consecutive_failures"] == 2
+    assert not state.get("ledger")

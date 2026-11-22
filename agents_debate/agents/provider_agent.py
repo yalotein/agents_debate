@@ -20,7 +20,7 @@ from agents_debate.providers.base import (
     AgentResult,
     enforce_agent_result_contract,
 )
-from agents_debate.protocol.footer import FOOTER_FORMAT, FOOTER_REMINDER
+from agents_debate.protocol.footer import FOOTER_FORMAT, FOOTER_REMINDER, parse_speech
 from agents_debate.protocol.ledger import (
     blind,
     ledger_text,
@@ -297,6 +297,10 @@ class ProviderAgent(BaseAgent):
         if len(response.encode()) > SPEECH_BYTES:  # a failed speech, never a cut one
             self.last_error_code = "SPEECH_TOO_LONG"
             log_failure(logger, "Provider speech too long", "SPEECH_TOO_LONG")
+            raise RuntimeError("provider speech failed")
+        if not parse_speech(response).prose:  # F47: a footer alone is no speech
+            self.last_error_code = "EMPTY_SPEECH"
+            log_failure(logger, "Provider speech empty", "EMPTY_SPEECH")
             raise RuntimeError("provider speech failed")
 
         # Extract resources
