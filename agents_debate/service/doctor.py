@@ -1,7 +1,9 @@
 """``system.doctor`` and the store half of ``GET /ready`` (design 12 section 3.3).
 
-Doctor also repeats the memory handshake with the caller's bearer (design 12 section 9.9):
-cause ``memory_unavailable``, ``memory_contract_mismatch``, or AM's own code in lower case.
+Doctor asks AM who the caller is again, past the 30 s identity cache, so it cannot say identity
+ok while memory is down: cause ``identity_unavailable`` or AM's own code in lower case. It also
+repeats the memory handshake with the caller's bearer (design 12 section 9.9): cause
+``memory_unavailable``, ``memory_contract_mismatch``, or AM's own code in lower case.
 
 Readiness fails closed: as ``ad_app``, ``row_security_active('agents_debate.debates')`` must be
 true and the role must be neither a superuser nor BYPASSRLS; every packaged migration must be
@@ -66,6 +68,16 @@ def store_checks() -> list[Check]:
     ]
 
 
+def identity_check(ctx: Ctx) -> Check:
+    """AM answers ``/me`` for the caller now, not from the principal cache."""
+    assert ctx.bearer is not None
+    try:
+        ctx.platform.call("GET", "/me", bearer=ctx.bearer, lang=ctx.lang)
+    except ApiError as exc:
+        return Check(name="identity", ok=False, cause=exc.code.lower())
+    return Check(name="identity", ok=True)
+
+
 def memory_check(ctx: Ctx) -> Check:
     """The memory front door answers the caller and speaks ``MEMORY_CONTRACT``."""
     from ..memory import front_door
@@ -79,8 +91,7 @@ def memory_check(ctx: Ctx) -> Check:
 
 
 def doctor(ctx: Ctx, req: DoctorRequest) -> DoctorReport:
-    """The caller was just resolved through agents_memory, so identity is up."""
-    checks = [Check(name="identity", ok=True), *store_checks(), memory_check(ctx)]
+    checks = [identity_check(ctx), *store_checks(), memory_check(ctx)]
     return DoctorReport(
         ok=all(check.ok for check in checks),
         version=__version__,

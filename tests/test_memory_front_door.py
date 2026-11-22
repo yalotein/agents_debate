@@ -94,3 +94,20 @@ def test_doctor_asks_memory_again_past_the_handshake_cache():
     door.handshake("sk_am_throwaway")  # a debate call is answered from the cache
     ctx = Ctx(None, "en", "r", platform, None, bearer="sk_am_throwaway")
     assert memory_check(ctx).cause == "memory_unavailable"
+
+
+def test_doctor_asks_identity_again_past_the_principal_cache():
+    """W8: after AM stops, doctor must not show identity ok from the 30 s cache next to memory."""
+    import hashlib
+
+    from agents_debate.identity import OK_TTL, Principal
+    from agents_debate.service.context import Ctx
+    from agents_debate.service.doctor import identity_check
+
+    platform, bearer = Platform("http://127.0.0.1:9/doctor-identity"), "sk_am_throwaway"
+    principal = Principal("u1", None, "key", "personal", None, "en")
+    key = hashlib.sha256(bearer.encode()).hexdigest()
+    platform._remember(key, platform._clock() + OK_TTL, principal)  # resolved a moment ago
+    assert platform.principal(bearer) is principal  # a request is answered from the cache
+    ctx = Ctx(None, "en", "r", platform, None, bearer=bearer)
+    assert identity_check(ctx).cause == "identity_unavailable"
