@@ -255,10 +255,12 @@ def _seat(spec: str, parser: Parser) -> dict[str, str]:
 
 
 def _clean(value: Any) -> Any:
-    """Other people's text, safe for a terminal: control and format characters become U+FFFD."""
+    """Other people's text, safe for a terminal: control and format characters become U+FFFD,
+    except newline and tab, so a speech keeps its paragraphs (CR could overwrite a line)."""
     if isinstance(value, str):
         return "".join(
-            "\ufffd" if c != "\t" and unicodedata.category(c) in ("Cc", "Cf") else c for c in value
+            "\ufffd" if c not in "\t\n" and unicodedata.category(c) in ("Cc", "Cf") else c
+            for c in value
         )
     if isinstance(value, list):
         return [_clean(item) for item in value]

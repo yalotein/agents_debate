@@ -167,3 +167,27 @@ def test_seat_says_how_to_log_in_when_the_cli_is_not(tmp_path):
     for what in ('--setting-sources ""', "`claude login`", "CLAUDE_CODE_OAUTH_TOKEN",
                  "`claude setup-token`", "ANTHROPIC_AUTH_TOKEN", "F18"):  # fmt: skip
         assert what in out.stderr, what
+
+
+def test_a_followed_speech_keeps_its_paragraphs_but_no_control_character(capsys):
+    """NEW-172: newline and tab stay real; ESC, BEL, CR and other C0/C1 controls do not."""
+    import argparse
+
+    from agents_debate.faces.compose import follow
+
+    text = "First.\n\nSecond\tpart.\x1b[2J\x07\r\x00\x85\u202eEnd"
+    page = {"items": [{"seq": 1, "type": "speech.accepted", "payload": {"text": text}},
+                      {"seq": 2, "type": "debate.completed", "payload": {"status": "completed"}}],
+            "last_seq": 2}  # fmt: skip
+
+    class Client:
+        def call(self, *_args):
+            return 200, page
+
+    end = follow(Client(), argparse.Namespace(json=False), "en", "d1", None, ended=True)
+    shown = capsys.readouterr().err
+    assert end == "completed"
+    lines = shown.splitlines()
+    assert lines[:2] == ["#1 speech.accepted First.", ""]
+    assert lines[2] == "Second\tpart.\ufffd[2J" + "\ufffd" * 5 + "End"
+    assert not any(c in shown for c in "\x1b\x07\r\x00\x85\u202e")
