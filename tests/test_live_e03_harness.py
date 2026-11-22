@@ -37,7 +37,7 @@ def test_summarize_state_accepts_enum_and_serialized_agent_roles():
     summary = MODULE.summarize_state(state)
 
     assert summary["rounds"] == [1, 2, 3, 4, 5]
-    assert summary["stages"] == ["opening", "rebuttal", "counter", "additional", "closing"]
+    assert summary["stages"] == ["opening", "cross_exam", "rebuttal", "rebuttal", "closing"]
     assert summary["per_round"] == {number: 2 for number in range(1, 6)}
     assert summary["speaker_counts"] == {"Access Advocate": 5, "Budget Steward": 5}
     assert summary["judge_conclusion"] is True

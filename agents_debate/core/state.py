@@ -18,10 +18,9 @@ class DebateStage(str, Enum):
     """Debate Stage"""
 
     INIT = "init"  # Initialization
-    OPENING = "opening"  # Opening statements
+    OPENING = "opening"  # Blind opening statements
+    CROSS_EXAM = "cross_exam"  # Questions put to named claims (round 2 of 4 or more)
     REBUTTAL = "rebuttal"  # Rebuttal
-    COUNTER = "counter"  # Counter-rebuttal
-    ADDITIONAL = "additional"  # Additional arguments
     CLOSING = "closing"  # Closing statements
     CONCLUDED = "concluded"  # Concluded
 
@@ -143,6 +142,7 @@ class DebateState(TypedDict):
 
     # The claim ledger (protocol/ledger.py): its entries, in order
     ledger: List[Dict[str, Any]]
+    early_stop: bool  # the ledger settled early and the debate skipped to its closing round
 
     # Shared memory
     memory_investigation_id: Optional[str]  # Investigation ID for agents_memory
@@ -214,6 +214,7 @@ def create_initial_state(
             should_terminate=False, reason=None, consensus_level=0.0, convergence_score=0.0
         ),
         ledger=[],
+        early_stop=False,
         memory_investigation_id=None,
         stored_claims=[],
         workspace=config.get("workspace"),

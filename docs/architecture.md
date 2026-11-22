@@ -72,12 +72,12 @@ Responsibilities:
 
 A person takes a seat through the runner: a `human` seat's turn is offered on its row (`providers/offered.py`) and answered with `turns.submit` from any face. The terminal `HumanAgent` and the in-process Feishu agents are gone (plan row 5.6).
 
-> ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator has no early stop (decision B16).
+> ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator stops early only on claim-ledger facts (decision B16).
 
 ### Nodes (`agents_debate/engine/`)
 
 - **AgentNode** (`speaker.py`, `accept.py`) — one node per agent: collects pending @mentions (HITL), generates the response (interruptible), splits it into prose and its JSON footer (speech contract v2, `agents_debate/protocol/footer.py`; a missing or broken footer is kept and marked, and the seat's next instruction repeats the format with its code), applies the footer to the claim ledger (`agents_debate/protocol/ledger.py`: hub-given labels such as `A1` and `Q1`; code decides what is contested, conceded, agreed or unanswered), records the finding to shared memory, returns a `Command` back to the moderator.
-- **ModeratorNode** (`moderator.py`, `termination.py`) — router: decides who speaks next, handles stage transitions (opening → rebuttal → counter → closing), applies speaker shuffling, routes @mention priority speaking, and ends the debate after the last complete round — there is no early stop and no separate termination node. Its system lines come from the locale catalogue in the debate language.
+- **ModeratorNode** (`moderator.py`, `termination.py`) — router: decides who speaks next, derives each round's stage from the round count (`stage_for_round`: blind opening, cross-examination in round 2 of 4 or more, rebuttal, closing), moves the first speaker one seat each round (or shuffles, when the Python config asks), routes @mention priority speaking, and ends the debate after the closing round — the last one, or an earlier one when the claim ledger settled (`agents_debate/protocol/stages.py`: from round 3, every active debater's footers parsed in the last two rounds, each owns a claim, nothing added, nothing open; never on an empty ledger). There is no separate termination node. Its system lines come from the locale catalogue in the debate language.
 - **Claim ledger** — before each turn a seat is told its letter, its claims and, outside the fence, `You must answer: A1 (attacked by seat B), Q3 (asked by the room)`: unanswered attacks on its claims and open questions put to it, oldest first, at most 8; every claim, reply and question text stays inside the fenced ledger block. A room `question` becomes a question put to the seat it was posted for (or to nobody), a room `flag` a `room_flag` blind spot. After the last round the ledger closes: an attack its owner was told to answer and did not leaves the claim `unanswered`, an open question ends `unanswered`, a claim nobody replied to is reported `unexamined`; one blind spot each, plus the judge's `judge_note` ones. The runner writes the ledger rows (`claims`, `replies`, `questions`, `blind_spots`, migration 0003) and their events in the transaction that accepts the speech.
 - **JudgeNode** (`judge.py`) — the judge seat: one call on the debate's own CLI with web search off (tried twice). It writes a verdict with a JSON footer and stores the fixed `synthesis` shape (`method`, `text`, `recommendation`, `confidence`, `decisive_claims`, `decided`, `reason`) on the Judge message, the run result and the archive. Without a readable verdict the message is the honest "no synthesis" line plus facts computed from the transcript; only a decided verdict is written to memory. The displayed round-vocabulary-overlap indicator is computed from adjacent rounds and is not a measure of agreement and never stops a debate.
 
@@ -102,11 +102,11 @@ The `MessageGateway` is a thread-safe interrupt channel between the Streamlit GU
 ## Debate lifecycle
 
 1. **Setup** — config validated, agents created, memory investigation opened.
-2. **Opening** — each agent states its position. CLI providers use their configured search tools while generating a speech.
-3. **Rebuttal / counter** — moderator alternates; agents may cite sources; @mentions jump the queue.
-4. **Termination** — inside the moderator: after the last complete round, a human stop, or every seat muted. No early stop.
+2. **Opening** (blind) — each agent states its position and at least one claim; its instruction holds no other seat's speech or ledger entry. CLI providers use their configured search tools while generating a speech.
+3. **Cross-examination, rebuttal** — round 2 of 4 or more puts questions to named claims; rebuttals answer the listed duties; agents may cite sources; @mentions jump the queue. An instruction holds the last two rounds in full (older rounds as ledger rows), at most 120,000 characters. A footer that lacks its stage's ask is a miss, stored with the speech.
+4. **Closing and termination** — closing asks for `would_change_my_mind` and takes no new claim; the debate ends after the closing round, a human stop, or every seat muted. The closing comes early only when the claim ledger settled (`early_stop`).
 5. **Judgment** — JudgeNode summarizes; a separate adjacent-round vocabulary-overlap indicator may be reported when measurable; transcript exported.
 
 ## State
 
-`DebateState` (TypedDict) carries `topic`, `messages`, `agents` (per-agent counters), `current_stage`, `current_round`, `termination_status`, and `config`. Stages are enumerated in `DebateStage` (INIT → OPENING → REBUTTAL → COUNTER → ADDITIONAL → CLOSING → CONCLUDED).
+`DebateState` (TypedDict) carries `topic`, `messages`, `agents` (per-agent counters), `current_stage`, `current_round`, `termination_status`, and `config`. Stages are enumerated in `DebateStage` (INIT → OPENING → CROSS_EXAM → REBUTTAL → CLOSING → CONCLUDED).

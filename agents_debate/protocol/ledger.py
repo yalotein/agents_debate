@@ -104,6 +104,30 @@ def own_claims(log: list[dict], seat: str) -> list[str]:
     return [c["label"] for c in view(log)["claims"].values() if c["seat"] == seat]
 
 
+def blind(log: list[dict], seat: str) -> list[dict]:
+    """The ledger an opener may see (design 11 section 5): what it and the room wrote, so no
+    other seat's opening reaches its instruction."""
+    seen: set[str] = set()
+    kept = []
+    for e in log:
+        kind = e["type"]
+        if kind in ("claim.added", "question.added"):
+            ok = (e.get("seat") or e.get("from")) in (seat, "room")
+            if ok:
+                seen.add(e["label"])
+        elif kind == "reply.added":
+            ok = e["claim"] in seen and e["seat"] == seat
+        elif kind in ("claim.status_changed", "question.answered"):
+            ok = e["label"] in seen
+        elif kind == "told":
+            ok = e["seat"] == seat
+        else:  # a blind spot: only the room's and the hub's
+            ok = e.get("created_by") in ("room", "hub")
+        if ok:
+            kept.append(e)
+    return kept
+
+
 def room_entries(log: list[dict], notes: list[dict], seat: str, round_: int) -> list[dict]:
     """The room's interventions this turn carries: a question becomes a duty (``Qn``, put to
     the seat it was posted for, or to nobody), a flag a ``room_flag`` blind spot."""

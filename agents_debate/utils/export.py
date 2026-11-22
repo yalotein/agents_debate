@@ -149,7 +149,9 @@ def _safe_config_for_export(config: dict[str, Any]) -> dict[str, Any]:
                 if key in agent
             }
         )
-    safe_termination = {key: termination[key] for key in ("max_rounds",) if key in termination}
+    safe_termination = {
+        key: termination[key] for key in ("max_rounds", "early_stop") if key in termination
+    }
     return {
         "language": config.get("language"),
         "agents": safe_agents,

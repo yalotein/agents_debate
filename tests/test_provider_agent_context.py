@@ -152,16 +152,15 @@ def test_provider_agent_names_and_personas_are_bounded_in_system_prompts():
 
 
 @pytest.mark.parametrize(
-    ("stage", "guidance"),
+    ("stage", "shown", "guidance"),
     [
-        ("opening", "Establish your position and main reasons"),
-        ("rebuttal", "Directly address arguments already made"),
-        ("counter", "Answer the rebuttals and test their assumptions"),
-        ("additional", "Introduce distinct considerations not already covered"),
-        ("closing", "Synthesize your case and state your final recommendation"),
+        ("opening", "opening", "This is a blind opening"),
+        ("cross_exam", "cross-examination", "Cross-examine the openings"),
+        ("rebuttal", "rebuttal", "Directly address arguments already made"),
+        ("closing", "closing", "Synthesize your case and state your final recommendation"),
     ],
 )
-def test_provider_agent_adds_stage_specific_guidance(stage, guidance):
+def test_provider_agent_adds_stage_specific_guidance(stage, shown, guidance):
     agent = ProviderAgent(
         name="ContextAgent",
         persona="Public policy analyst",
@@ -177,7 +176,7 @@ def test_provider_agent_adds_stage_specific_guidance(stage, guidance):
         current_stage=stage,
     )
 
-    assert f"Current stage: {stage}" in instruction
+    assert f"Current stage: {shown}" in instruction
     assert guidance in instruction
 
 

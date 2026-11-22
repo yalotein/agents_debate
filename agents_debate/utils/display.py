@@ -48,8 +48,7 @@ def print_stage_header(stage: str, title: Optional[str] = None):
         "init": "🎬 Initialization",
         "opening": "🎤 Opening Statements",
         "rebuttal": "⚔️ Rebuttal Stage",
-        "counter": "🔄 Counter-Rebuttal",
-        "additional": "➕ Additional Arguments",
+        "cross_exam": "🔄 Cross-Examination",
         "closing": "📝 Closing Statements",
         "concluded": "🏁 Debate Ended",
     }
@@ -102,8 +101,7 @@ def print_debate_message(message: DebateMessage, state: Optional[DebateState] = 
     stage_emoji = {
         "opening": "🎤",
         "rebuttal": "⚔️",
-        "counter": "🔄",
-        "additional": "➕",
+        "cross_exam": "🔄",
         "closing": "📝",
     }.get(message["stage"], "💬")
 

@@ -172,7 +172,7 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
 def test_documented_configuration_defaults_match_runtime_models():
     termination = TerminationConfig()
     memory = MemoryConfig()
-    assert termination.model_dump() == {"max_rounds": 5}
+    assert termination.model_dump() == {"max_rounds": 5, "early_stop": True}
     assert memory.enabled is None
     assert "`enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out)" in DOC
     assert "`max_rounds=5` (1–20)" in DOC

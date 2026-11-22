@@ -219,7 +219,7 @@
    "permission": "member",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"topic": {"required": true}, "title": {"required": false, "default": ""}, "brief": {"required": false, "default": ""}, "language": {"required": false, "default": null}, "seats": {"required": true}, "config": {"required": false, "default": {"rounds": 5, "web_search": true, "interventions": "all", "limits": {"max_duration_minutes": 120, "max_pause_minutes": 1440}}}, "start": {"required": false, "default": false}, "idempotency_key": {"required": false, "default": null}},
+   "arguments": {"topic": {"required": true}, "title": {"required": false, "default": ""}, "brief": {"required": false, "default": ""}, "language": {"required": false, "default": null}, "seats": {"required": true}, "config": {"required": false, "default": {"rounds": 5, "early_stop": true, "web_search": true, "interventions": "all", "limits": {"max_duration_minutes": 120, "max_pause_minutes": 1440}}}, "start": {"required": false, "default": false}, "idempotency_key": {"required": false, "default": null}},
    "destructive": false,
    "success": 201,
    "emits": ["debate.created", "debate.queued"],

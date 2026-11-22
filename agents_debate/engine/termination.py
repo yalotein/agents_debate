@@ -1,5 +1,5 @@
-"""When a debate ends: last round done, a time limit, every seat muted, or a stop (no early
-stop, B16)."""
+"""When a debate ends: the closing round done (the last round, or earlier when the claim ledger
+settled, B16), a time limit, every seat muted, or a stop."""
 
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -97,15 +97,27 @@ def _to_judge(termination_status: Dict[str, Any], **update: Any) -> Command:
 
 
 def max_rounds_command(state: DebateState) -> Optional[Command]:
-    """End at the judge once the final round has FINISHED; None until then.
+    """End at the judge once the closing (or final) round has FINISHED; None until then.
 
-    Testing ``current_round >= max_rounds`` on entry cut the last round short.
-    The round overlap is only reported.
+    Testing ``current_round >= max_rounds`` on entry cut the last round short. A closing
+    round before the last one follows an early stop (``early_stop``). The round overlap is
+    only reported.
     """
     max_rounds = max_rounds_of(state["config"])
-    if state["current_round"] < max_rounds or not round_complete(state):
+    last = state["current_round"] >= max_rounds or state["current_stage"] == DebateStage.CLOSING
+    if not last or not round_complete(state):
         return None
     overlap = round_overlap(state, state["current_round"])
+    if state.get("early_stop"):
+        return _to_judge(
+            {
+                "should_terminate": True,
+                "reason": "The claim ledger settled early",
+                "code": "early_stop",
+                "consensus_level": overlap,
+                "convergence_score": overlap,
+            }
+        )
     return _to_judge(
         {
             "should_terminate": True,

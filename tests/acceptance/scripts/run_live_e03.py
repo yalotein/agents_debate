@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 AGENTS = ("Access Advocate", "Budget Steward")
-EXPECTED_STAGES = ("opening", "rebuttal", "counter", "additional", "closing")
+EXPECTED_STAGES = ("opening", "cross_exam", "rebuttal", "rebuttal", "closing")
 DISALLOWED_TOOLS = ["Bash", "Read", "Write", "Edit", "Task", "WebFetch", "WebSearch", "Skill"]
 MODEL_ENV_KEYS = (
     "OPENROUTER_API_KEY",
@@ -126,7 +126,9 @@ def main(argv: list[str] | None = None) -> int:
                         ),
                     ),
                 ],
-                termination=TerminationConfig(max_rounds=5),
+                termination=TerminationConfig(
+                    max_rounds=5, early_stop=False
+                ),  # E03 counts 5 rounds
                 verbose=False,
                 provider_config={"timeout": 180, "disallowed_tools": DISALLOWED_TOOLS},
             )

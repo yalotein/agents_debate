@@ -37,16 +37,17 @@ def gui():
 
 
 class TestQuickStartEnvHonoring:
-    def test_bilingual_quick_start_documents_no_early_stop_and_cli_judge(self):
+    def test_bilingual_quick_start_documents_the_ledger_early_stop_and_cli_judge(self):
         root = Path(__file__).resolve().parents[1]
         english = (root / "README.md").read_text(encoding="utf-8")
         chinese = (root / "README_zh.md").read_text(encoding="utf-8")
 
-        # No early stop (B16); the judge runs on the CLI and an unreadable
-        # verdict is reported as "no synthesis", not a template (B19).
-        assert "A debate has no early stop" in english
+        # An early stop only on a settled claim ledger, never an empty one (B16); the judge
+        # runs on the CLI and an unreadable verdict is "no synthesis", not a template (B19).
+        assert "skips to its closing round once the claim ledger has settled" in english
+        assert "never on an empty ledger" in english
         assert 'the result says "no synthesis" instead of a template' in english
-        assert "辩论没有提前终止" in chinese
+        assert "只有主张账本收敛" in chinese and "账本不为空" in chinese
         assert "而不是使用模板" in chinese
 
     def test_import_does_not_load_repository_dotenv(self, monkeypatch):

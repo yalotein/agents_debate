@@ -6,11 +6,11 @@ Generate statements through an implemented Provider Agent integration.
 import logging
 import re
 import threading
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, cast
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.citations.resources import extract_resources_from_text
-from agents_debate.core.state import DebateState, Resource, get_debate_history
+from agents_debate.core.state import DebateState, MessageRole, Resource, get_debate_history
 from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
@@ -21,7 +21,13 @@ from agents_debate.providers.base import (
     enforce_agent_result_contract,
 )
 from agents_debate.protocol.footer import FOOTER_FORMAT, FOOTER_REMINDER
-from agents_debate.protocol.ledger import ledger_text, obligation_line, obligations, own_claims
+from agents_debate.protocol.ledger import (
+    blind,
+    ledger_text,
+    obligation_line,
+    obligations,
+    own_claims,
+)
 from agents_debate.providers.research_status import normalize_search_activity
 from agents_debate.prompts.provider_rules import (
     DEFAULT_PROVIDER_SYSTEM_RULES,
@@ -39,6 +45,24 @@ from agents_debate.utils.prompt_boundary import (
 logger = logging.getLogger(__name__)
 
 LEDGER_CHARS = 12_000  # a fenced block is cut here, with a visible marker (design 11 section 11)
+INSTRUCTION_CHARS = 120_000  # an instruction's cap; the oldest history goes first (section 5)
+
+
+def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[str, list]:
+    """What a seat is shown (design 11 section 5): the last two rounds of speeches in full (older
+    rounds live on as ledger rows); in the blind opening no speech and no ledger entry of any
+    other seat, only the room's."""
+    since = state["current_round"] - 1
+    messages = [m for m in state["messages"] if m.get("round_number", 0) >= since]
+    log = list(state.get("ledger") or [])
+    if stage == "opening":
+        messages = [
+            m
+            for m in messages
+            if not (m["role"] == MessageRole.AGENT and m["agent_name"] in state["agents"])
+        ]
+        log = blind(log, letter) if letter else []
+    return get_debate_history(cast(DebateState, {**state, "messages": messages})), log
 
 
 def ledger_section(letter: Optional[str], log: list, told: list) -> str:
@@ -65,12 +89,12 @@ def ledger_section(letter: Optional[str], log: list, told: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: Each stage's objective and what its footer must hold (design 11 section 5).
 _STAGE_GUIDANCE = {
-    "opening": "Establish your position and main reasons; set a clear framework for the debate.",
-    "rebuttal": "Directly address arguments already made, then defend your position without merely repeating your opening.",
-    "counter": "Answer the rebuttals and test their assumptions; add a substantive counterargument.",
-    "additional": "Introduce distinct considerations not already covered and explain how they advance the debate.",
-    "closing": "Synthesize your case and state your final recommendation; address the strongest unresolved disagreement without introducing major new claims.",
+    "opening": "This is a blind opening: you see no other seat's speech. Establish your position and main reasons. Your footer must hold at least one claim.",
+    "cross_exam": 'Cross-examine the openings: test the weakest claims of other seats. Your footer must hold at least one open question with "to" set to a seat letter and "claim" set to the label it tests.',
+    "rebuttal": 'Directly address arguments already made, then defend your position without merely repeating your opening. Your footer must answer every item on your "You must answer" line.',
+    "closing": 'Synthesize your case and state your final recommendation; address the strongest unresolved disagreement. Add no new claims: a claim made now is dropped. Your footer must fill "would_change_my_mind".',
 }
 
 
@@ -174,26 +198,30 @@ class ProviderAgent(BaseAgent):
         current_stage = state.get("current_stage", "unknown")
         current_stage = getattr(current_stage, "value", current_stage)
         current_round = state["current_round"]
-        history = get_debate_history(state, max_messages=10)
         lang = state_lang(state)
         seat = state["agents"].get(self.name)
         letter = seat.get("letter") if seat else None
-        log = list(state.get("ledger") or [])
+        history, log = stage_view(state, current_stage, letter)
         self.last_obligations = obligations(log, letter) if letter else []
 
-        # Build instruction
-        instruction = self._build_instruction(
-            topic,
-            description,
-            history,
-            current_round,
-            current_stage=current_stage,
-            memory_context=memory_context,
-            extra_context=extra_context,
-            lang=lang,
-            footer_code=seat.get("footer_code") if seat else None,
-            ledger=ledger_section(letter, log, self.last_obligations),
-        )
+        def build(history: str) -> str:
+            return self._build_instruction(
+                topic,
+                description,
+                history,
+                current_round,
+                current_stage=current_stage,
+                memory_context=memory_context,
+                extra_context=extra_context,
+                lang=lang,
+                footer_code=seat.get("footer_code") if seat else None,
+                ledger=ledger_section(letter, log, self.last_obligations),
+            )
+
+        instruction = build(history)
+        over = len(instruction) - INSTRUCTION_CHARS
+        if over > 0:  # the oldest history goes first, with a visible marker
+            instruction = build("[... cut]\n" + history[over + 10 :])
 
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt(lang)

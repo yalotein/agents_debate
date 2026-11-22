@@ -52,9 +52,9 @@ provider and external-service behavior depends on the configuration you supply.
 ## 🎁 What you get
 
 ### 1. Debate engine
-- LangGraph state machine: full stage progression — opening → rebuttal → counter → additional → closing
-- Moderator routing: speaker rotation, optional shuffling, @mention priority jump
-- Termination: the debate runs its rounds unless you stop it (no early stop); Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
+- LangGraph state machine: stages follow from the round count — blind opening → cross-examination (4 rounds or more) → rebuttal → closing
+- Moderator routing: the first speaker moves one seat each round, optional shuffling (Python API), @mention priority jump
+- Termination: the debate runs its rounds unless you stop it, or skips to its closing round once the claim ledger has settled (never on an empty ledger); Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
 - Debate language: `--language en|zh`, or left out it follows the topic (Chinese characters give `zh`); system lines, stage names and the judge's labels follow it; `--lang` sets the terminal's own language
 
 ### 2. Human control (Human-in-the-loop)
@@ -83,7 +83,7 @@ provider and external-service behavior depends on the configuration you supply.
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters and the judge; no model API key needed)
 
-A debate has no early stop: it runs every round unless a person stops it. The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
+A debate runs every round unless a person stops it, or skips to its closing round once the claim ledger has settled (every footer parsed, nothing open; never on an empty ledger). The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
 
 ### Three steps
 

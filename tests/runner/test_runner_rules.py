@@ -43,15 +43,15 @@ def test_a_snapshot_comes_back_as_the_same_engine_state():
         "Topic", [{"name": "Ada", "stance": "support"}, {"name": "Bo", "stance": "oppose"}],
         {"language": "en"},
     )  # fmt: skip
-    state["current_stage"] = DebateStage.COUNTER
+    state["current_stage"] = DebateStage.CROSS_EXAM
     state["current_round"] = 2
     state["messages"] = [create_message("Ada", "A speech.", state)]
 
     back = restore(json.loads(snapshot(state)))
 
     assert back == state
-    assert back["current_stage"] is DebateStage.COUNTER
+    assert back["current_stage"] is DebateStage.CROSS_EXAM
     assert back["agents"]["Bo"]["stance"] is AgentStance.OPPOSE
     message = back["messages"][0]
     assert message["role"] is MessageRole.AGENT and message["agent_stance"] is AgentStance.SUPPORT
-    assert _stage(back) == "rebuttal"  # the turns table knows five protocol stages
+    assert _stage(back) == "cross_exam"  # one of the five protocol stages of the turns table

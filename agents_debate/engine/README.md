@@ -9,8 +9,8 @@ The debate engine: set-up, the LangGraph nodes and the one run lifecycle.
 | [run.py](run.py) | `DebateOrchestrator.run_debate`, the one run lifecycle; `quick_debate` |
 | [shutdown.py](shutdown.py) | Signal and interpreter-exit clean-up of live debates |
 | [slots.py](slots.py) | Process-local cap on concurrent debates |
-| [moderator.py](moderator.py) | Moderator node: stage and next speaker |
-| [termination.py](termination.py) | When a debate ends (last round, all muted, stop); round overlap |
+| [moderator.py](moderator.py) | Moderator node: the stage from the round count, the next speaker (the first one moves a seat each round), the early stop on ledger facts |
+| [termination.py](termination.py) | When a debate ends (the closing round, all muted, stop, a time limit); round overlap |
 | [speaker.py](speaker.py) | Agent node: ask one seat, with @mentions, interrupts and stops |
 | [accept.py](accept.py) | After a seat answers: memory, citations, the failure circuit |
 | [judge.py](judge.py) | Judge node: the judge seat and its synthesis |

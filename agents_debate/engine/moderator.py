@@ -20,6 +20,7 @@ from agents_debate.engine.termination import (
     round_complete,
 )
 from agents_debate.i18n import state_lang, tr
+from agents_debate.protocol.stages import early_stop
 from agents_debate.utils.display import print_info
 
 
@@ -28,9 +29,9 @@ class ModeratorNode:
 
     Responsible for controlling debate flow:
     1. Decide next speaker
-    2. End the debate after the last round (no early stop: decision B16)
+    2. Skip to the closing round only on ledger facts (early stop, B16)
     3. Advance debate stage
-    4. Shuffle speaker order (if enabled)
+    4. Rotate the first speaker each round (ruling A5), or shuffle (if enabled)
     """
 
     def __init__(self, message_gateway=None):
@@ -39,7 +40,8 @@ class ModeratorNode:
     def _maybe_shuffle_order(
         self, state: DebateState
     ) -> tuple[List[str], Optional[Dict[str, Any]]]:
-        """Shuffle agent order if config enabled and new round started
+        """The round's speaker order: the first speaker moves one seat each round (ruling A5),
+        or a shuffle when the config enables it and the round has not started.
 
         Args:
             state: Current debate state
@@ -53,7 +55,10 @@ class ModeratorNode:
         current_round = state["current_round"]
 
         if not config.get("shuffle_speakers", False):
-            return state["agent_order"], None
+            base = state.get("original_agent_order") or state["agent_order"]
+            turn = (current_round - 1) % len(base) if base else 0
+            order = base[turn:] + base[:turn]
+            return order, (None if order == state["agent_order"] else {"agent_order": order})
 
         # Check if we're at round boundary (first speaker of new round)
         # Count messages in current round
@@ -253,7 +258,7 @@ class ModeratorNode:
 
         if this_round_complete:
             # Everyone in this round has spoken
-            new_stage = self._advance_stage(current_stage, current_round, state)
+            new_stage = self._advance_stage(current_stage, current_round, state_for_selection)
             next_order = agent_order
             shuffle_update = None
             if new_stage["stage"] != DebateStage.CONCLUDED:
@@ -272,6 +277,8 @@ class ModeratorNode:
             }
             if shuffle_update:
                 update.update(shuffle_update)
+            if new_stage["early_stop"]:
+                update["early_stop"] = True
             return Command(update=update, goto=f"agent_{next_speaker}")
 
         # Normal pass to next speaker
@@ -310,29 +317,49 @@ class ModeratorNode:
 
     @staticmethod
     def stage_for_round(round_number: int, max_rounds: int) -> DebateStage:
-        """Stage for a round, derived rather than walked.
+        """Stage for a round, from the round count (design 11 section 5, ruling A3).
 
-        A fixed five-stage ladder ended the debate on round 5 no matter what
-        ``max_rounds`` said. Round 1 opens, the last round closes, and the
-        middle rounds cycle rebuttal -> counter -> additional.
+        Round 1 is the blind opening and the last round closes. With 4 rounds or more, round 2
+        is cross-examination; every other middle round is a rebuttal.
         """
         if round_number <= 1:
             return DebateStage.OPENING
         if round_number >= max_rounds:
             return DebateStage.CLOSING
-        middle = (DebateStage.REBUTTAL, DebateStage.COUNTER, DebateStage.ADDITIONAL)
-        return middle[(round_number - 2) % len(middle)]
+        if round_number == 2 and max_rounds >= 4:
+            return DebateStage.CROSS_EXAM
+        return DebateStage.REBUTTAL
 
     def _advance_stage(
         self, current_stage: DebateStage, current_round: int, state: DebateState
     ) -> Dict[str, Any]:
-        """Advance to the next round and derive its stage."""
+        """Advance to the next round and derive its stage; a settled ledger skips to closing."""
         max_rounds = max_rounds_of(state["config"])
 
         new_round = current_round + 1
         new_stage = self.stage_for_round(new_round, max_rounds)
+        settled = new_stage != DebateStage.CLOSING and self._settled(state, current_round)
+        if settled:
+            new_stage = DebateStage.CLOSING
+            print_info("The claim ledger settled early; the debate goes to its closing round")
 
         if new_stage == DebateStage.CLOSING and current_stage != DebateStage.CLOSING:
             print_info("Debate enters final stage: Closing statements")
 
-        return {"stage": new_stage, "round": new_round}
+        return {"stage": new_stage, "round": new_round, "early_stop": settled}
+
+    @staticmethod
+    def _settled(state: DebateState, round_number: int) -> bool:
+        """B16 on the ledger: every active debater's speeches of the last two rounds."""
+        if not state["config"].get("termination", {}).get("early_stop", True):
+            return False
+        parses: Dict[Any, Dict[int, List[Any]]] = {}
+        for name in state["agent_order"]:
+            if state["agents"][name]["is_active"]:
+                parses[state["agents"][name].get("letter")] = {}
+        for msg in state["messages"]:
+            seat = state["agents"].get(msg["agent_name"])
+            if msg["role"] == MessageRole.AGENT and seat and seat["is_active"]:
+                by_round = parses[seat.get("letter")].setdefault(msg.get("round_number", 0), [])
+                by_round.append(msg.get("metadata", {}).get("ledger_parse"))
+        return early_stop(list(state.get("ledger") or []), parses, round_number)

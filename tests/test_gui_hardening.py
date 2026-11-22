@@ -341,7 +341,7 @@ class TestOutputsAnchoring:
                 set(),
                 {"system_prompt", "system_rules"},
             ),
-            TerminationConfig: ({"max_rounds"}, set(), set()),
+            TerminationConfig: ({"max_rounds", "early_stop"}, set(), set()),
             MemoryConfig: (
                 set(),
                 set(),

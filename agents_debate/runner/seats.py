@@ -52,7 +52,9 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
             for s in seats
             if s["stance"] != "judge"
         ],
-        termination=TerminationConfig(max_rounds=settings.get("rounds", 5)),
+        termination=TerminationConfig(
+            max_rounds=settings.get("rounds", 5), early_stop=settings.get("early_stop", True)
+        ),
         provider_config={"web_search": settings.get("web_search", True), "timeout": SPEECH_SECONDS},
         # No recall in the runner yet. When row 8.2 brings it, a2a seats get no recalled memory
         # unless memory.share_with_remote is on (default off, B22): their text leaves the host.

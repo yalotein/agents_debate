@@ -155,6 +155,7 @@ def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp
     assert events(debate, "intervention.delivered") == 10
     document = one("SELECT document FROM agents_debate.results WHERE debate_id = %s", debate)[0]
     assert document["synthesis"]["method"] == "judge_seat" and document["synthesis"]["text"]
+    assert document["method"] == {"early_stop": False, "misses": {}}  # no footer, no early stop
     posted = [
         str(r.json()["intervention_id"]) for r in sorted(sent, key=lambda r: r.json()["event_seq"])
     ]

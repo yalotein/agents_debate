@@ -135,7 +135,7 @@ class TestRoundAccounting:
         per_agent = Counter(m["agent_name"] for m in spoken)
         assert set(per_agent.values()) == {max_rounds}
 
-    def test_fixed_order_is_preserved_in_each_round(self):
+    def test_the_first_speaker_moves_one_seat_each_round(self):
         result, names = run_debate(4, 3, shuffle_speakers=False)
 
         assert result["success"], result.get("error")
@@ -146,7 +146,9 @@ class TestRoundAccounting:
                 message["agent_name"]
                 for message in spoken
                 if message["round_number"] == round_number
-            ] == names
+            ] == names[round_number - 1 :] + names[
+                : round_number - 1
+            ]  # ruling A5
 
     def test_human_interrupts_do_not_advance_the_round(self):
         """A Human message must not count toward "everyone has spoken"."""
@@ -210,8 +212,9 @@ class TestStageLadder:
     def test_stage_follows_round_position_not_a_fixed_ladder(self):
         assert ModeratorNode.stage_for_round(1, 20) == DebateStage.OPENING
         assert ModeratorNode.stage_for_round(20, 20) == DebateStage.CLOSING
-        middle = {ModeratorNode.stage_for_round(r, 20) for r in range(2, 20)}
-        assert middle == {DebateStage.REBUTTAL, DebateStage.COUNTER, DebateStage.ADDITIONAL}
+        assert ModeratorNode.stage_for_round(2, 20) == DebateStage.CROSS_EXAM
+        middle = {ModeratorNode.stage_for_round(r, 20) for r in range(3, 20)}
+        assert middle == {DebateStage.REBUTTAL}
 
     def test_long_debate_does_not_conclude_early(self):
         result, names = run_debate(2, 8)

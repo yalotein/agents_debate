@@ -112,7 +112,8 @@ def ledger_round_trip(api, host, outsider, team):
         ]  # fmt: skip
         payload = rows("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
                        " AND type = 'speech.accepted' ORDER BY seq DESC LIMIT 1", debate)[0][0]  # fmt: skip
-        assert payload["ledger"] == {"dropped": 0, "obligations": told}
+        assert payload["ledger"] == {"dropped": 0, "obligations": told,  # Q1 answered, A1 not
+                                     "misses": ["OBLIGATION_SKIPPED"]}  # fmt: skip
 
         path = f"/ad/v1/w/{team}/debates/{debate}/ledger"
         got = api.get(path, headers={"Authorization": f"Bearer {host.token}"})

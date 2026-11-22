@@ -24,6 +24,7 @@ import json
 import logging
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
@@ -43,8 +44,6 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = 2.0  # how soon a stop or a lost lease reaches the turn in flight
 HEARTBEAT_SECONDS = 15.0
 STORE_TRIES, STORE_GAP, PAUSE_GAP = 6, 10.0, 30.0  # B17: 6 tries over about 60 s, then pause
-#: Engine stage -> turn stage (the turns table knows the five protocol stages only).
-TURN_STAGE = {"counter": "rebuttal", "additional": "rebuttal"}
 END_REASON = {"stopped": "stopped_by_host", "all_muted": "all_seats_muted"}
 MAX_DURATION_MINUTES = 120
 OPEN = "('pending', 'offered', 'claimed', 'submitted')"  # the open states of a turn
@@ -415,7 +414,8 @@ class Driver:
             sha = meta.get("content_sha256") or hashlib.sha256(text.encode()).hexdigest()
             payload |= {"text": text, "content_sha256": sha}  # the sha covers the text as sent
             payload |= {k: meta[k] for k in ("ledger_parse", "footer_code", "footer") if k in meta}
-            payload["ledger"] = {"dropped": meta.get("ledger_dropped", 0), "obligations": told}
+            payload["ledger"] = {"dropped": meta.get("ledger_dropped", 0), "obligations": told,
+                                 "misses": meta.get("ledger_misses") or []}  # fmt: skip
         c = self.claim
         seq = store.append(conn, c, kind, payload, round_=turn["round"], seat_id=turn["seat_id"])
         updated = conn.execute(
@@ -444,7 +444,11 @@ class Driver:
         conclusion = next(
             (m["content"] for m in reversed(state["messages"]) if m["agent_name"] == "Judge"), ""
         )
-        document = {"status": status, "status_reason": reason, "synthesis": synthesis}
+        misses = Counter(
+            m for s in state["messages"] for m in s["metadata"].get("ledger_misses", [])
+        )
+        document = {"status": status, "status_reason": reason, "synthesis": synthesis,
+                    "method": {"early_stop": code == "early_stop", "misses": dict(misses)}}  # fmt: skip
         conn.execute(
             "INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
             " VALUES (%s, agents_debate.ad_tenant(), %s::jsonb, %s) ON CONFLICT DO NOTHING",
@@ -484,5 +488,4 @@ class Driver:
 
 
 def _stage(state: dict) -> str:
-    stage = str(DebateStage(state["current_stage"]).value)
-    return TURN_STAGE.get(stage, stage)
+    return str(DebateStage(state["current_stage"]).value)

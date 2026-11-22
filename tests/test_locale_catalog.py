@@ -32,7 +32,14 @@ ALLOW = {
 HAN = re.compile(r"[㐀-鿿]")
 SENTENCE = re.compile(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}")
 RICH_MARKUP = re.compile(r"\[/?[a-z][a-z ]*\]")
-TERMINATION_CODES = {"max_rounds", "all_muted", "stopped", "time_limit", "pause_limit"}
+TERMINATION_CODES = {
+    "max_rounds",
+    "early_stop",
+    "all_muted",
+    "stopped",
+    "time_limit",
+    "pause_limit",
+}
 
 
 def placeholders(text: str) -> set:

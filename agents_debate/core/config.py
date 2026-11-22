@@ -29,14 +29,17 @@ SECRET_FIELDS: dict[str, Any] = {
 class TerminationConfig(BaseModel):
     """Termination condition configuration.
 
-    The word-overlap early stop is gone (decision B16): a debate runs its
-    rounds unless a person stops it. Early stop returns in Wave 7 on ledger
-    facts, never on an empty ledger.
+    The word-overlap early stop is gone (decision B16). The early stop reads
+    claim-ledger facts only and never fires on an empty ledger (design 11
+    section 5): it skips to the closing round, and the judge still runs.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     max_rounds: int = Field(default=5, ge=1, le=20, description="Maximum debate rounds")
+    early_stop: bool = Field(
+        default=True, description="Skip to the closing round once the claim ledger settles"
+    )
 
 
 class AgentConfig(BaseModel):

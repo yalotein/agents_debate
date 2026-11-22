@@ -11,6 +11,7 @@ from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
 from agents_debate.protocol.footer import parse_speech
 from agents_debate.protocol.ledger import apply_footer, room_entries
+from agents_debate.protocol.stages import misses
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info, print_warning
 
@@ -114,15 +115,17 @@ def with_room(state: DebateState, name: str, notes: list) -> list:
 
 def ledgered(agent: Any, message: Any, state: DebateState, log: list) -> list:
     """The ledger after an accepted speech: its footer applied item by item, and the duties its
-    instruction listed recorded, so a broken footer is no way out of one (design 11 4.2)."""
+    instruction listed recorded, so a broken footer is no way out of one (design 11 4.2). What
+    the footer left out of its stage's ask is stored as ``ledger_misses`` (section 5)."""
     told = list(getattr(agent, "last_obligations", None) or [])
     meta = message["metadata"]
     meta["obligations"] = told
+    stage = getattr(message["stage"], "value", message["stage"])
+    meta["ledger_misses"] = misses(stage, meta.get("footer"), told)
     letter = letter_of(state, agent.name)
     if not letter:
         return log
     active = [str(a.get("letter")) for a in state["agents"].values() if a["is_active"]]
-    stage = getattr(message["stage"], "value", message["stage"])
     new, meta["ledger_dropped"] = apply_footer(
         log, letter, message["round_number"], stage, meta.get("footer"), told, active
     )
