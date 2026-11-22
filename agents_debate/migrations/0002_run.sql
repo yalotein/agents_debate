@@ -198,7 +198,10 @@ CREATE POLICY t ON agents_debate.results FOR ALL TO ad_app, ad_runner
 
 -- Ruling F28: a refused gate leaves no context, so ad_app cannot insert the tenant.denied row
 -- itself. This definer records it after the refusal: only when the gate would refuse the same
--- pair now, and at most one row per user and workspace a minute. Returns true when it wrote.
+-- pair now, at most one row per user and workspace a minute, and at most 10 rows per user a
+-- minute across all workspaces (ruling F32). Returns true when it wrote.
+CREATE INDEX audit_log_denied_idx ON agents_debate.audit_log (actor_user_id, created_at)
+    WHERE action = 'tenant.denied';
 CREATE FUNCTION agents_debate.ad_audit_denied(p_tenant text, p_user text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -213,10 +216,14 @@ BEGIN
     ELSIF p_tenant = p_user THEN
         RETURN false;      -- the caller's own personal workspace
     END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('ad_audit_denied:' || p_tenant || ':' || p_user, 0));
+    -- One lock per user: both caps below are counted under it.
+    PERFORM pg_advisory_xact_lock(hashtextextended('ad_audit_denied:' || p_user, 0));
     IF EXISTS (SELECT 1 FROM agents_debate.audit_log
                WHERE tenant = p_tenant AND actor_user_id = p_user AND action = 'tenant.denied'
-                 AND created_at > clock_timestamp() - interval '1 minute') THEN
+                 AND created_at > clock_timestamp() - interval '1 minute')
+       OR (SELECT count(*) FROM agents_debate.audit_log
+           WHERE actor_user_id = p_user AND action = 'tenant.denied'
+             AND created_at > clock_timestamp() - interval '1 minute') >= 10 THEN
         RETURN false;
     END IF;
     INSERT INTO agents_debate.audit_log (tenant, actor_user_id, action, detail, created_at)

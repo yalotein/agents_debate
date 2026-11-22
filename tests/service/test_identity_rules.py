@@ -143,14 +143,24 @@ def test_an_unreachable_platform_is_identity_unavailable_and_not_cached():
     assert f'{COOKIE}=""' in response.headers["set-cookie"]
 
 
+TEAM_A, TEAM_B = "team_" + "a" * 32, "team_" + "b" * 32
+
+
 def test_a_pinned_key_names_only_its_own_workspace():
     person = Principal("u1", None, "session", None, None, None)
-    pinned = Principal("u1", None, "key", "pinned", "team_a", None)
+    pinned = Principal("u1", None, "key", "pinned", TEAM_A, None)
     assert workspace_of(person, "me") == "u1"
-    assert workspace_of(person, "team_b") == "team_b"  # membership is the database gate's job
-    assert workspace_of(pinned, "team_a") == "team_a"
-    for ws in ("me", "u1", "team_b"):
+    assert workspace_of(person, TEAM_B) == TEAM_B  # membership is the database gate's job
+    assert workspace_of(pinned, TEAM_A) == TEAM_A
+    for ws in ("me", "u1", TEAM_B):
         assert code_of(lambda: workspace_of(pinned, ws)) == "WORKSPACE_NOT_AVAILABLE"
+
+
+def test_a_workspace_id_agents_memory_never_makes_is_refused_before_the_gate():
+    person = Principal("u1", None, "session", None, None, None)
+    assert workspace_of(person, "0f8e5c1a-7d2b-4c3e-9a1f-2b3c4d5e6f70") != ""  # a uuid4 user
+    for ws in ("team_b", "team_" + "B" * 32, "team_" + "a" * 33, "x" * 129, "-u", "a b", ""):
+        assert code_of(lambda: workspace_of(person, ws)) == "WORKSPACE_NOT_AVAILABLE", ws
 
 
 def test_the_platform_url_must_be_http():

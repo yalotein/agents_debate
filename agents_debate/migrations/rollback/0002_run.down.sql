@@ -11,7 +11,7 @@ DROP FUNCTION IF EXISTS agents_debate.ad_seat_token_lookup(text, boolean),
 DROP TABLE IF EXISTS agents_debate.results, agents_debate.runners, agents_debate.seat_tokens,
     agents_debate.agents, agents_debate.interventions, agents_debate.turns;
 ALTER TABLE agents_debate.seats DROP CONSTRAINT IF EXISTS seats_debate_id_id_key;
-DROP INDEX IF EXISTS agents_debate.debates_claim_idx;
+DROP INDEX IF EXISTS agents_debate.debates_claim_idx, agents_debate.audit_log_denied_idx;
 ALTER TABLE agents_debate.debates
     DROP COLUMN IF EXISTS current_turn_id, DROP COLUMN IF EXISTS local_kinds,
     DROP COLUMN IF EXISTS runner_id, DROP COLUMN IF EXISTS lease_until,

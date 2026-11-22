@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -30,6 +31,10 @@ CACHE_MAX = 10_000
 TIMEOUT = (3.05, 15)  # connect, read: a sign-in runs scrypt on AM
 #: The only credentials sent to AM. A seat token (``sk_ad_seat_``) is AD's own and never leaves.
 AM_CREDENTIALS = ("ams_", "sk_am_")
+#: agents_memory's id shapes: a team is ``team_`` + 32 hex (its teams CHECK); a personal
+#: workspace is its owner's user id (a uuid4, or a legacy identity of [A-Za-z0-9._@-]).
+TEAM_ID = re.compile(r"team_[0-9a-f]{32}")
+USER_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,127}")
 
 
 @dataclass(frozen=True)
@@ -144,8 +149,13 @@ class Platform:
 
 
 def workspace_of(principal: Principal, ws: str) -> str:
-    """The workspace a path names: ``me`` is the caller's own; a pinned key names only its own."""
+    """The workspace a path names: ``me`` is the caller's own; a pinned key names only its own.
+    An id agents_memory could never have made is refused here, before the database gate, so it
+    leaves no ``tenant.denied`` row (ruling F32)."""
     tenant = principal.user_id if ws == "me" else ws
-    if principal.key_kind == "pinned" and tenant != principal.pinned_workspace_id:
+    shape = TEAM_ID if tenant.startswith("team_") else USER_ID
+    if (tenant != principal.user_id and not shape.fullmatch(tenant)) or (
+        principal.key_kind == "pinned" and tenant != principal.pinned_workspace_id
+    ):
         raise ApiError("WORKSPACE_NOT_AVAILABLE")
     return tenant
