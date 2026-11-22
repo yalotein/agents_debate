@@ -27,7 +27,7 @@ from starlette.types import Receive, Scope, Send
 from ..errors import ApiError
 from ..identity import Platform
 from ..service.context import Ctx, enter
-from ..service.events import Event, read_page, room
+from ..service.events import Event, presence_person, read_page, room
 from ..service.live import HUB, Full, Waiter
 from ..service.registry import BY_ID
 from ..web_session import credential
@@ -148,9 +148,7 @@ def add_stream(app: FastAPI, platform: Platform) -> None:
         bearer = credential(request)
         await run_in_threadpool(enter, BY_ID[CAP], ctx, bearer, ws)
         role, _turn = await run_in_threadpool(room, ctx, debate_id)
-        assert ctx.principal is not None
-        person = {"user_id": ctx.user_id, "display_name": ctx.principal.email or ctx.user_id,
-                  "role": role}  # fmt: skip
+        person = presence_person(ctx, role)
         try:
             waiter = HUB.join(str(debate_id), ctx.user_id, person, asyncio.get_running_loop())
         except Full:

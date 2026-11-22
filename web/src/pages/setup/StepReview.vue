@@ -65,7 +65,7 @@ async function remove() {
     <dd><button v-if="host" type="button" class="btn btn-small" @click="$emit('edit', 'topic')">{{ t('setup.edit') }}</button></dd>
     <dt class="label">{{ t('setup.roster') }}</dt>
     <dd class="flex flex-col gap-1">
-      <SeatLine v-for="(seat, i) in debaters(seats)" :key="seat.name" :seat="seat" :letter="letter(i)" />
+      <SeatLine v-for="(seat, i) in debaters(seats)" :key="seat.name" :seat="seat" :letter="letter(i)" :holder="seat.kind === 'human' ? draft.nameOf(seat.holder) : null" />
       <SeatLine v-if="judgeOf(seats)" :seat="judgeOf(seats)!" />
     </dd>
     <dd><button v-if="host" type="button" class="btn btn-small" @click="$emit('edit', 'roster')">{{ t('setup.edit') }}</button></dd>

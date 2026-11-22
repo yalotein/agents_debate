@@ -51,6 +51,12 @@ class Principal:
     language: str | None
 
 
+def display_name(email: str | None, user_id: str) -> str:
+    """What the room calls a person (ruling F40): the email part before ``@``, else ``user_id``."""
+    head = (email or "").strip().partition("@")[0].strip()
+    return head or user_id
+
+
 def _am_error(status: int, body: Any) -> ApiError:
     """AM's own envelope keeps its code; anything else means AM is not answering properly."""
     error = body.get("error") if isinstance(body, dict) else None

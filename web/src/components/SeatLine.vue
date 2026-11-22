@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 import type { Seat, SeatOut } from '../api/debates'
 import { meaning } from '../ui/meaning'
 
-const props = defineProps<{ seat: Seat | SeatOut; letter?: string; compact?: boolean }>()
+const props = defineProps<{ seat: Seat | SeatOut; letter?: string; compact?: boolean; holder?: string | null }>()
 const { t } = useI18n()
 const kindIcon = computed(() =>
   props.seat.kind === 'connected' ? meaning.connectedAgent : props.seat.kind === 'human' ? null : meaning.localAgent,
@@ -27,6 +27,7 @@ const provider = computed(() => ('importedProvider' in props.seat ? props.seat.i
       <component :is="kindIcon" v-if="kindIcon" :size="14" aria-hidden="true" />{{ t(`debate.kind_${seat.kind}`) }}
     </span>
     <span v-if="!compact && seat.model" class="small text-secondary">{{ seat.model }}</span>
+    <span v-if="!compact && holder" class="small text-secondary holder">{{ holder }}</span>
     <span v-if="!compact && provider" class="small text-secondary">{{ t('debate.imported_provider', { provider }) }}</span>
   </span>
 </template>
@@ -34,6 +35,7 @@ const provider = computed(() => ('importedProvider' in props.seat ? props.seat.i
 <style scoped>
 .seat { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .name { font-weight: 700; overflow-wrap: anywhere; }
+.holder { overflow-wrap: anywhere; }
 .tile { display: inline-block; width: 16px; height: 16px; flex: none; border: 2px solid var(--ds-stance-support); }
 .tile-support { background: var(--ds-stance-support); }
 .tile-oppose {

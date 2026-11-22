@@ -33,7 +33,10 @@ const ready = computed(() => !nameError.value && (form.value.kind !== 'connected
 onMounted(async () => {
   try {
     if (form.value.kind === 'connected') agents.value = (await agents_list(draft.ws)).items
-    if (form.value.kind === 'human') members.value = team.value ? (await members_list(draft.ws)).members : []
+    if (form.value.kind === 'human') {
+      members.value = team.value ? (await members_list(draft.ws)).members : []
+      draft.rememberMembers(members.value)
+    }
   } catch {
     agents.value ??= []
     members.value ??= []
@@ -93,9 +96,9 @@ function close(value: boolean) {
       <label v-else class="flex flex-col gap-2">
         <span class="label">{{ t('setup.holder') }}</span>
         <select v-model="form.holder" class="input">
-          <option :value="me?.userId">{{ me?.email ?? me?.userId }} {{ t('members.you') }}</option>
+          <option :value="me?.userId">{{ me?.email || me?.userId }} {{ t('members.you') }}</option>
           <option v-for="member in (members ?? []).filter((m) => m.userId !== me?.userId)" :key="member.userId" :value="member.userId">
-            {{ member.email ?? member.userId }}
+            {{ member.email || member.userId }}
           </option>
         </select>
         <span class="small text-secondary">{{ t('setup.holder_help') }}</span>

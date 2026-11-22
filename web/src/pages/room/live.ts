@@ -146,6 +146,3 @@ export function duration(seconds: number, hours = false): string {
   const m = Math.floor((seconds % 3600) / 60)
   return `${hours || h ? `${pad(h)}:` : ''}${pad(m)}:${pad(seconds % 60)}`
 }
-
-/** What the room calls a person: the email part before the @ (ruling F40), else the id. */
-export const shortName = (value: string) => value.split('@')[0] || value

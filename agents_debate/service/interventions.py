@@ -16,6 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from ..errors import ApiError
+from ..identity import display_name
 from .context import Ctx
 from .debates import Strict, Text, _append_event
 
@@ -41,8 +42,7 @@ def sender_name(ctx: Ctx) -> str:
     """What the room and the debaters see: the part of the email before the @, else the id."""
     if ctx.sender:  # a bridge speaks for a bound person: the name the owner gave
         return ctx.sender
-    email = ctx.principal.email if ctx.principal else None
-    return (email or "").split("@")[0] or ctx.user_id
+    return display_name(ctx.principal.email if ctx.principal else None, ctx.user_id)
 
 
 def post(ctx: Ctx, req: InterventionRequest) -> Intervention:

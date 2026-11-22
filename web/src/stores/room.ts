@@ -12,8 +12,8 @@ import {
   debates_get, ENDED, events_list, events_stream, interventions_post,
   type Debate, type DebateEvent, type LiveFrame, type MessageBody,
 } from '../api/debates'
-import { members_list } from '../api/identity'
-import { shortName, type Progress } from '../pages/room/live'
+import { loadMemberNames, recordName, resolveName } from '../components/names'
+import type { Progress } from '../pages/room/live'
 import { useSession } from './session'
 
 export type Connection = 'connecting' | 'connected' | 'reconnecting' | 'offline'
@@ -42,7 +42,7 @@ export const useRoom = defineStore('room', () => {
   const id = ref('')
   const debate = ref<Debate | null>(null)
   const events = ref<DebateEvent[]>([])
-  const presence = ref<{ userId: string; name: string; role: string }[]>([])
+  const rawPresence = ref<{ userId: string; displayName: string; role: string }[]>([])
   const progress = ref<Progress | null>(null)
   const connection = ref<Connection>('connecting')
   const attempt = ref(0)
@@ -53,6 +53,15 @@ export const useRoom = defineStore('room', () => {
   const pending = ref<Pending[]>([])
   const asked = ref<Asked | null>(null)
   const names = ref(new Map<string, string>())
+  const nameOf = (userId: string | null | undefined, hint?: string | null) =>
+    resolveName(names.value, useSession().me, userId, hint)
+  const presence = computed(() =>
+    rawPresence.value.map((user) => ({
+      userId: user.userId,
+      name: nameOf(user.userId, user.displayName),
+      role: user.role,
+    })),
+  )
   const lastSeq = computed(() => events.value.at(-1)?.seq ?? 0)
   const ended = computed(() => Boolean(debate.value && ENDED.includes(debate.value.status)))
 
@@ -108,12 +117,19 @@ export const useRoom = defineStore('room', () => {
     pending.value = pending.value.filter((item) => item.seq === null || item.seq > event.seq)
     if (asked.value && CONFIRMS[asked.value.verb] === event.type) asked.value = null
     if (!loading && SUMMARY.test(event.type)) refresh()
+    if (!loading && event.type === 'seat.assigned') {
+      const uid = event.payload.userId
+      if (typeof uid === 'string' && nameOf(uid) === uid) void loadNames(opened)
+    }
+    if (!loading && event.type === 'control.paused' && event.actor.kind === 'user' && event.actor.id && nameOf(event.actor.id) === event.actor.id) {
+      void loadNames(opened)
+    }
   }
 
   function frame(data: LiveFrame): void {
     if (data.type === 'presence') {
-      presence.value = data.users.map((user) => ({ userId: user.userId, name: shortName(user.displayName), role: user.role }))
-      for (const person of presence.value) names.value.set(person.userId, person.name)
+      rawPresence.value = data.users
+      for (const user of data.users) recordName(names.value, user.userId, user.displayName)
     } else if (data.type === 'turn.progress') {
       progress.value = { turnId: data.turnId, phase: data.phase, elapsedS: data.elapsedS, received: Date.now() }
     } else if (data.type === 'reset' && data.reason !== 'slow') {
@@ -188,24 +204,26 @@ export const useRoom = defineStore('room', () => {
   async function open(workspace: string, debateId: string): Promise<void> {
     leave()
     const mine = opened
+    if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     id.value = debateId
     debate.value = null
     events.value = []
-    presence.value = []
+    rawPresence.value = []
     progress.value = null
     pending.value = []
     asked.value = null
     full.value = signedOut.value = false
     error.value = null
     attempt.value = 0
+    const namesReady = loadNames(mine)
     try {
       await catchUp()
       if (mine !== opened) return // left, or another room opened, while loading
       const found = await debates_get(workspace, debateId) // after the events: at least as new as they are
+      await namesReady
       if (mine !== opened) return
       debate.value = found
-      loadNames()
     } catch (caught) {
       if (mine === opened) error.value = fail(caught)
       return
@@ -218,14 +236,13 @@ export const useRoom = defineStore('room', () => {
     document.addEventListener('visibilitychange', wake)
   }
 
-  async function loadNames(): Promise<void> {
-    const me = useSession().me
-    if (me) names.value.set(me.userId, shortName(me.email ?? me.userId))
-    try {
-      for (const member of (await members_list(ws.value)).members) names.value.set(member.userId, shortName(member.email ?? member.userId))
-    } catch {
-      // a personal workspace has no member list to read: names come from presence
-    }
+  async function loadNames(mine = opened): Promise<void> {
+    const session = useSession()
+    if (session.me) recordName(names.value, session.me.userId, session.me.email)
+    const personal = session.workspaces?.find((w) => w.workspaceId === ws.value)?.kind === 'personal'
+    const loaded = await loadMemberNames(ws.value, session.me, personal)
+    if (mine !== opened) return
+    for (const [uid, name] of loaded) recordName(names.value, uid, name)
   }
 
   function stop(): void {
@@ -241,8 +258,6 @@ export const useRoom = defineStore('room', () => {
     window.removeEventListener('online', wake)
     document.removeEventListener('visibilitychange', wake)
   }
-
-  const nameOf = (userId: string | null | undefined) => (userId ? (names.value.get(userId) ?? userId.slice(0, 8)) : '')
 
   /** Shown at once to its sender only, as SENDING; it takes its place when its event arrives (9.5). */
   async function send(item: Pending): Promise<void> {

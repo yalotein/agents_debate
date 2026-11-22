@@ -17,6 +17,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import ApiError
+from ..identity import display_name
 from .context import Ctx
 
 #: Stored types (design 10 section 4): Waves 4, 5, 7 and 8, and the archive import (ruling F29).
@@ -123,6 +124,16 @@ def room(ctx: Ctx, debate_id: UUID) -> tuple[str, dict | None]:
     else:
         turn = None
     return ("host" if host else "participant"), turn
+
+
+def presence_person(ctx: Ctx, role: str) -> dict[str, str]:
+    """One ``presence`` frame entry, named with ruling F40 (same as interventions)."""
+    assert ctx.principal is not None
+    return {
+        "user_id": ctx.user_id,
+        "display_name": display_name(ctx.principal.email, ctx.user_id),
+        "role": role,
+    }
 
 
 def list_events(ctx: Ctx, req: EventsRequest) -> EventPage:

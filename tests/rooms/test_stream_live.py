@@ -129,8 +129,14 @@ def test_two_readers_see_one_order_and_a_late_reader_resumes_after_3(room):
     assert seqs(got_a) == seqs(got_b) == list(range(1, 12))
     assert [e for _s, e, _d in got_a if _s] == [e for _s, e, _d in got_b if _s]
     rooms = [d["users"] for _s, e, d in got_a if e == "presence"]
-    assert any({(u["user_id"], u["role"]) for u in users} == {(a.user_id, "host"),
-               (b.user_id, "participant")} for users in rooms)  # fmt: skip
+    assert any(
+        {(u["user_id"], u["display_name"], u["role"]) for u in users}
+        == {
+            (a.user_id, a.email.split("@")[0], "host"),
+            (b.user_id, b.email.split("@")[0], "participant"),
+        }
+        for users in rooms
+    )
     first = next(d for _s, e, d in got_a if e == "debate.created")
     assert first["v"] == 1 and first["actor"] == {"kind": "user", "id": a.user_id}
     with stream(url, b, team, debate, last=3) as late:

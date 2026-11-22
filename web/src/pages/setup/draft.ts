@@ -14,6 +14,9 @@ import {
   type Settings,
   type UpdateBody,
 } from '../../api/debates'
+import type { Member } from '../../api/identity'
+import { loadMemberNames, recordName, resolveName } from '../../components/names'
+import { useSession } from '../../stores/session'
 import { limits, toRequest, type DraftSeat } from './plan'
 
 export type Language = 'auto' | 'en' | 'zh'
@@ -37,10 +40,29 @@ export const useDraft = defineStore('draft', () => {
   const config = ref<Settings>(settings())
   const savedAt = ref<Date | null>(null)
   const saveError = ref<ApiError | null>(null)
+  const names = ref(new Map<string, string>())
   const id = computed(() => debate.value?.id ?? null)
+  let namesTicket = 0
+
+  async function loadNames(workspace: string): Promise<void> {
+    const mine = ++namesTicket
+    const session = useSession()
+    if (session.me) recordName(names.value, session.me.userId, session.me.email)
+    const personal = session.workspaces?.find((w) => w.workspaceId === workspace)?.kind === 'personal'
+    const loaded = await loadMemberNames(workspace, session.me, personal)
+    if (mine !== namesTicket) return
+    for (const [uid, name] of loaded) recordName(names.value, uid, name)
+  }
+
+  function rememberMembers(list: Member[]) {
+    for (const member of list) recordName(names.value, member.userId, member.email)
+  }
+
+  const nameOf = (userId: string | null | undefined) => resolveName(names.value, useSession().me, userId)
 
   /** A new debate starts from the default seats, which the roster step then edits. */
   function begin(workspace: string, question: string, start: DraftSeat[]) {
+    if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     debate.value = null
     topic.value = question
@@ -51,6 +73,7 @@ export const useDraft = defineStore('draft', () => {
     config.value = settings()
     savedAt.value = null
     saveError.value = null
+    void loadNames(workspace)
   }
 
   function fillSeats(found: Debate) {
@@ -71,8 +94,10 @@ export const useDraft = defineStore('draft', () => {
   }
 
   async function load(workspace: string, debateId: string) {
+    if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
-    fill(await debates_get(workspace, debateId))
+    const [found] = await Promise.all([debates_get(workspace, debateId), loadNames(workspace)])
+    fill(found)
   }
 
   // Saves run one after another, each sending the state as it is when its turn comes, so a slow
@@ -126,5 +151,8 @@ export const useDraft = defineStore('draft', () => {
     })
   }
 
-  return { ws, debate, id, topic, title, brief, language, seats, config, savedAt, saveError, begin, load, create, save, saveSeats }
+  return {
+    ws, debate, id, topic, title, brief, language, seats, config, savedAt, saveError, names,
+    begin, load, create, save, saveSeats, rememberMembers, nameOf,
+  }
 })
