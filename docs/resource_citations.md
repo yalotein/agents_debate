@@ -8,7 +8,7 @@ The resource citation system enables debate agents to provide explicit, structur
 
 - **Automatic Resource Extraction**: Parses citations from agent responses
 - **Bounded URL Response Checks**: HEAD probes (one-byte ranged-GET fallback, 5s timeout, at most 4 requests per speech, the sources of the speech footer's claims and replies first) set `verified` to `true` when the locator's URL answers below 400 and `false` when it answers 400 or more; it stays `null` ("not checked") when the speech's budget was spent or the probe hit a network error. `AGENTS_DEBATE_CITATION_CHECK=0` disables them. The footer sources' own states (`cited`, `reachable`, `grounded`, `contradicted`) are described in [api.md](api.md). This is not a check of the cited content, source quality, or factual claim.
-- **Destination Safety**: Probes reject non-public IP destinations, validate each redirect manually (maximum five), and ignore ambient proxy environment variables. DNS results are checked before each request but are not pinned to the socket connection; deployments where DNS can be adversarial should disable probes with `AGENTS_DEBATE_CITATION_CHECK=0` until a pinned-resolution transport is used.
+- **Destination Safety**: Probes reject non-public IP destinations, validate each redirect manually (maximum five), and ignore ambient proxy environment variables. Each request resolves the host once, checks every address, and the default transport dials the validated address itself (the URL's host name is kept for `Host` and TLS), so a second DNS answer cannot redirect the probe.
 - **DOI Validation**: Validates DOI format (10.xxxx/xxxxx)
 - **URL Validation**: Checks URL format
 - **Structured Export**: Resources are included in JSON exports with full metadata
