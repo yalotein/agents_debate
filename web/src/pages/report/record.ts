@@ -1,8 +1,8 @@
-// What the result page shows, built from what the service returns today (design 32 section 7.6):
-// the debate, its stored events and `result.get`. An imported archive (ruling F29) has no result row:
-// its verdict and the judge's text are in the `debate.imported` event. Wave 7 replaces the verdict
-// part with the `debate-result/1` document; the transcript stays.
+// What the result page shows, built from the debate, its stored events and `result.get`
+// (`debate-result/1`, design 11 section 8, design 32 section 7.6). An imported archive (ruling F29)
+// has no result row: its verdict and the judge's text live in its `debate.imported` event.
 import type { Debate, DebateEvent, Result, SeatOut } from '../../api/debates'
+import { parseObligations, type Obligation } from '../../components/ledgerModel'
 
 export interface Source {
   url: string
@@ -10,7 +10,20 @@ export interface Source {
 }
 
 export type Entry =
-  | { kind: 'speech'; seq: number; round: number | null; stage: string; seat: SeatOut | null; speaker: string; text: string; sources: Source[] }
+  | {
+      kind: 'speech'
+      seq: number
+      round: number | null
+      stage: string
+      seat: SeatOut | null
+      speaker: string
+      text: string
+      sources: Source[]
+      ledgerParse: string
+      claimLabels: string[]
+      replyClaims: string[]
+      obligations: Obligation[]
+    }
   | { kind: 'failed'; seq: number; round: number | null; seat: SeatOut | null; speaker: string; code: string }
   | { kind: 'message'; seq: number; id: string; sender: string; messageKind: string; target: SeatOut | null; text: string }
   | { kind: 'system'; seq: number; key: string; round: number | null }
@@ -22,7 +35,7 @@ export interface Verdict {
   claims: string[]
   /** The code of why there is no synthesis (`STOPPED`, `JUDGE_ABSENT`, ...), else null. */
   reason: string | null
-  /** The judge's own text: `result.markdown`, or an imported archive's conclusion. */
+  /** The judge's own prose (`synthesis.text`), or an imported archive's conclusion. */
   text: string
   blindSpots: string[]
 }
@@ -42,15 +55,20 @@ const SYSTEM: Record<string, string> = {
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 /** The stage words the catalogue has; the engine's counter and additional stages are rebuttals. */
 export const STAGES: Record<string, string> = {
-  opening: 'opening', cross_exam: 'cross_examination', cross_examination: 'cross_examination', rebuttal: 'rebuttal',
-  counter: 'rebuttal', additional: 'rebuttal', closing: 'closing',
+  opening: 'opening',
+  cross_exam: 'cross_examination',
+  cross_examination: 'cross_examination',
+  rebuttal: 'rebuttal',
+  counter: 'rebuttal',
+  additional: 'rebuttal',
+  closing: 'closing',
 }
 
 function sources(value: unknown): Source[] {
   if (!Array.isArray(value)) return []
   return value.flatMap((item) => {
     const url = text((item as Record<string, unknown>)?.url)
-    return /^https?:\/\//.test(url) ? [{ url, title: text((item as Record<string, unknown>).title) || url }] : []
+    return /^https?:\/\//i.test(url) ? [{ url, title: text((item as Record<string, unknown>).title) || url }] : []
   })
 }
 
@@ -63,15 +81,51 @@ export function transcript(debate: Debate, events: DebateEvent[]): Entry[] {
     const seat = (event.seatId && seats.get(event.seatId)) || null
     if (event.type === 'speech.accepted' || event.type === 'speech.imported') {
       const who = seat ?? byName.get(text(p.speaker)) ?? null
+      const footer = p.footer as Record<string, unknown> | undefined
+      const ledgerMeta = p.ledger as Record<string, unknown> | undefined
+      const replyClaims = Array.isArray(footer?.replies)
+        ? (footer.replies as Record<string, unknown>[]).map((r) => text(r?.claim)).filter(Boolean)
+        : []
+      const src = sources(p.evidence ?? p.resources)
       out.push({
-        kind: 'speech', seq: event.seq, round: event.round, stage: STAGES[text(p.stage)] ?? '', seat: who,
-        speaker: who?.name ?? text(p.speaker), text: text(p.text), sources: sources(p.resources),
+        kind: 'speech',
+        seq: event.seq,
+        round: event.round,
+        stage: STAGES[text(p.stage)] ?? '',
+        seat: who,
+        speaker: who?.name ?? text(p.speaker),
+        text: text(p.text),
+        sources: src,
+        ledgerParse: text(p.ledgerParse),
+        claimLabels: [],
+        replyClaims,
+        obligations: parseObligations(ledgerMeta?.obligations),
       })
+    } else if (event.type === 'claim.added') {
+      const label = text(p.label)
+      const prev = [...out].reverse().find((e) => e.kind === 'speech')
+      if (label && prev && prev.kind === 'speech' && !prev.claimLabels.includes(label)) {
+        prev.claimLabels.push(label)
+      }
+    } else if (event.type === 'reply.added') {
+      const label = text(p.claim)
+      const prev = [...out].reverse().find((e) => e.kind === 'speech')
+      if (label && prev && prev.kind === 'speech' && !prev.replyClaims.includes(label)) {
+        prev.replyClaims.push(label)
+      }
     } else if (event.type === 'speech.failed') {
       out.push({ kind: 'failed', seq: event.seq, round: event.round, seat, speaker: seat?.name ?? '', code: text(p.code) })
     } else if (event.type === 'intervention.posted') {
       const target = seats.get(text(p.targetSeatId)) ?? null
-      out.push({ kind: 'message', seq: event.seq, id: text(p.interventionId), sender: text(p.sender), messageKind: text(p.kind), target, text: text(p.text) })
+      out.push({
+        kind: 'message',
+        seq: event.seq,
+        id: text(p.interventionId),
+        sender: text(p.sender),
+        messageKind: text(p.kind),
+        target,
+        text: text(p.text),
+      })
     } else if (SYSTEM[event.type]) {
       out.push({ kind: 'system', seq: event.seq, key: SYSTEM[event.type], round: event.round })
     }
@@ -92,13 +146,17 @@ export function verdict(result: Result | null, events: DebateEvent[]): Verdict |
   const decided = synthesis?.decided === true && Boolean(text(synthesis.recommendation)) // a verdict states something
   const conclusion = imported?.conclusion as Record<string, unknown> | null | undefined
   const confidence = synthesis?.confidence
+  const synText = text(synthesis?.text)
+  const bodyText = result
+    ? synText || (result.schema === 'debate-result/1' ? '' : text(result.markdown))
+    : text(conclusion?.content)
   return {
     decided,
     recommendation: decided ? text(synthesis?.recommendation) || null : null,
     confidence: decided && typeof confidence === 'number' ? confidence : null,
     claims: Array.isArray(synthesis?.decisiveClaims) ? (synthesis.decisiveClaims as unknown[]).map(text).filter(Boolean) : [],
     reason: decided ? null : text(synthesis?.reason) || (imported ? null : 'JUDGE_ABSENT'),
-    text: result ? result.markdown : text(conclusion?.content),
+    text: bodyText,
     blindSpots: spots(imported?.blindSpots),
   }
 }
@@ -114,7 +172,7 @@ export function fileName(topic: string, when: string, ext: string): string {
   return `${slug}-${when.slice(0, 10)}.${ext}`
 }
 
-/** The Markdown export: the topic, the verdict, the judge's text and every speech, in order. */
+/** The Markdown export for imported archives or debates without `debate-result/1` markdown. */
 export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry[], label: (key: string) => string): string {
   const parts = [`# ${debate.topic}`, `${label('status')}: ${label(`status_${debate.status}`)}`]
   if (debate.brief) parts.push(debate.brief)
@@ -126,6 +184,60 @@ export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry
       parts.push(`### ${entry.speaker}${entry.round ? ` (${label('round')} ${entry.round})` : ''}`, entry.text)
       parts.push(...entry.sources.map((source) => `- [${source.title}](${source.url})`))
     } else if (entry.kind === 'message') parts.push(`> ${entry.sender}: ${entry.text}`)
+  }
+  return `${parts.join('\n\n')}\n`
+}
+
+/** Markdown export reusing `debate-result/1`'s canonical markdown or structured fields. */
+export function resultMarkdown(
+  debate: Debate,
+  result: Result | null,
+  found: Verdict | null,
+  entries: Entry[],
+  label: (key: string) => string,
+): string {
+  if (result?.markdown?.trim()) return result.markdown
+  if (!result) return toMarkdown(debate, found, entries, label)
+  const parts = [`# ${result.topic || debate.topic}`, `${label('status')}: ${label(`status_${debate.status}`)}`]
+  if (found?.recommendation) parts.push(`## ${label('verdict')}`, found.recommendation)
+  if (found?.text) parts.push(`## ${label('judge_text')}`, found.text)
+  if (result.positions?.length) {
+    parts.push(
+      `## ${label('positions')}`,
+      result.positions.map((p) => `- ${p.seat} (${p.stance}): ${p.position}`).join('\n'),
+    )
+  }
+  const allClaims = [
+    ...(result.agreed ?? []).map((c) => `- [agreed] ${c.label} (${c.seat}): ${c.text}`),
+    ...(result.contested ?? []).map((c) => `- [contested] ${c.label} (${c.seat}): ${c.text}`),
+    ...(result.unansweredAttacks ?? []).map((c) => `- [unanswered] ${c.label} (${c.seat}): ${c.text}`),
+    ...(result.unexamined ?? []).map((c) => `- [open] ${c.label} (${c.seat}): ${c.text}`),
+    ...(result.conceded ?? []).map((c) => `- [conceded] ${c.label} (${c.seat}): ${c.text}`),
+  ]
+  if (allClaims.length) parts.push(`## ${label('claims')}`, allClaims.join('\n'))
+  if (result.evidence?.length) {
+    parts.push(
+      `## ${label('evidence')}`,
+      result.evidence.map((s) => `- ${s.id}: ${s.title || s.url} (${s.url})`).join('\n'),
+    )
+  }
+  if (result.openQuestions?.length) {
+    parts.push(
+      `## ${label('open_questions')}`,
+      result.openQuestions.map((q) => `- ${q.label} (${q.status}): ${q.text}`).join('\n'),
+    )
+  }
+  if (result.blindSpots?.length) {
+    parts.push(
+      `## ${label('blind_spots')}`,
+      result.blindSpots.map((b) => `- [${b.source}] ${b.text}`).join('\n'),
+    )
+  }
+  if (result.dissent?.length) {
+    parts.push(
+      `## ${label('dissent')}`,
+      result.dissent.map((d) => `- ${d.seat}: ${d.position ?? ''}`).join('\n'),
+    )
   }
   return `${parts.join('\n\n')}\n`
 }

@@ -5,20 +5,37 @@
 // debate links its report; a dropped stream locks the field and keeps the draft (9.6). The message
 // shows at once to its sender as SENDING and takes its place when its event arrives (9.5).
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MessageBody } from '../../api/debates'
 import limits from '../../api/limits.json'
 import { useRoom } from '../../stores/room'
 import { meaning } from '../../ui/meaning'
 
-const props = defineProps<{ host: boolean; locked: boolean; letters: Map<string, string> }>()
+export interface ComposerPrefill {
+  kind: MessageBody['kind']
+  target: string
+  text: string
+  nonce: number
+}
+
+const props = defineProps<{ host: boolean; locked: boolean; letters: Map<string, string>; prefill?: ComposerPrefill | null }>()
 const { t } = useI18n()
 const room = useRoom()
 const { debate, ended } = storeToRefs(room)
 const kind = ref<MessageBody['kind']>('comment')
 const target = ref('')
 const text = ref('')
+
+watch(
+  () => props.prefill?.nonce,
+  () => {
+    if (!props.prefill) return
+    kind.value = props.prefill.kind
+    target.value = props.prefill.target
+    text.value = props.prefill.text
+  },
+)
 const readOnly = computed(() => (debate.value?.config as { interventions?: string }).interventions === 'hosts' && !props.host)
 const debaters = computed(() => (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge'))
 const ready = computed(() => text.value.trim() && text.value.length <= limits.message && !(kind.value === 'question' && !target.value))

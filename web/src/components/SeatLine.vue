@@ -10,9 +10,11 @@ import { meaning } from '../ui/meaning'
 
 const props = defineProps<{ seat: Seat | SeatOut; letter?: string; compact?: boolean; holder?: string | null }>()
 const { t } = useI18n()
-const kindIcon = computed(() =>
-  props.seat.kind === 'connected' ? meaning.connectedAgent : props.seat.kind === 'human' ? null : meaning.localAgent,
-)
+const kindIcon = computed(() => {
+  if (props.seat.kind === 'connected') return meaning.connectedAgent
+  if (props.seat.kind === 'a2a') return meaning.remoteAgent
+  return props.seat.kind === 'human' ? null : meaning.localAgent
+})
 const provider = computed(() => ('importedProvider' in props.seat ? props.seat.importedProvider : null))
 </script>
 
@@ -23,7 +25,7 @@ const provider = computed(() => ('importedProvider' in props.seat ? props.seat.i
     <span v-else class="tile" :class="`tile-${seat.stance}`" aria-hidden="true" />
     <span class="label">{{ t(`debate.stance_${seat.stance}`) }}</span>
     <span class="name">{{ seat.name }}</span>
-    <span v-if="!compact" class="badge label kind" :class="{ remote: seat.kind === 'connected' }">
+    <span v-if="!compact" class="badge label kind" :class="{ remote: seat.kind === 'connected' || seat.kind === 'a2a' }">
       <component :is="kindIcon" v-if="kindIcon" :size="14" aria-hidden="true" />{{ t(`debate.kind_${seat.kind}`) }}
     </span>
     <span v-if="!compact && seat.model" class="small text-secondary">{{ seat.model }}</span>

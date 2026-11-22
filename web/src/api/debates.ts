@@ -14,6 +14,20 @@ export type Seat = Camel<Schemas['Seat-Input']> // the result document's Seat is
 export type Settings = Camel<Schemas['Settings']>
 export type DebateEvent = Camel<Schemas['Event']>
 export type Result = Camel<Schemas['Result']>
+export type ResultSeat = Camel<Schemas['Seat-Output']>
+export type Position = Camel<Schemas['Position']>
+export type ClaimItem = Camel<Schemas['ClaimItem']>
+export type ReplyItem = Camel<Schemas['ReplyItem']>
+export type OpenQuestion = Camel<Schemas['OpenQuestion']>
+export type BlindSpot = Camel<Schemas['BlindSpot']>
+export type Dissent = Camel<Schemas['Dissent']>
+export type EvidenceSource = Camel<Schemas['Source']>
+export type Carried = Camel<Schemas['Carried']>
+export type Ledger = Camel<Schemas['Ledger']>
+export type LedgerClaim = Camel<Schemas['Claim']>
+export type LedgerReply = Camel<Schemas['Reply']>
+export type LedgerQuestion = Camel<Schemas['Question']>
+export type LedgerBlindSpot = Camel<Schemas['BlindSpot']>
 export type Agent = Camel<Schemas['Agent']>
 export type CreateBody = Camel<Schemas['CreateRequestBody']>
 export type MessageBody = Camel<Omit<Schemas['InterventionRequestBody'], 'kind'>> & { kind: 'comment' | 'question' | 'flag' }
@@ -52,6 +66,7 @@ export const events_list = (ws: string, id: string, afterSeq: number) =>
     query: { afterSeq, limit: 200 },
   })
 export const result_get = (ws: string, id: string) => call<Result>('GET', `${one(ws, id)}/result`)
+export const ledger_get = (ws: string, id: string) => call<Ledger>('GET', `${one(ws, id)}/ledger`)
 export const agents_list = (ws: string) =>
   call<{ items: Agent[]; nextCursor: string | null }>('GET', `/ad/v1/w/${seg(ws)}/agents`, {
     query: { limit: 200 },

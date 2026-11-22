@@ -9,11 +9,13 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '../api/client'
 import {
-  debates_get, ENDED, events_list, events_stream, interventions_post,
-  type Debate, type DebateEvent, type LiveFrame, type MessageBody,
+  debates_get, ENDED, events_list, events_stream, interventions_post, ledger_get,
+  type Debate, type DebateEvent, type Ledger, type LiveFrame, type MessageBody,
 } from '../api/debates'
+import { applyLedgerEvent } from '../components/ledgerLive'
 import { loadMemberNames, recordName, resolveName } from '../components/names'
 import type { Progress } from '../pages/room/live'
+import { letter } from '../pages/setup/plan'
 import { useSession } from './session'
 
 export type Connection = 'connecting' | 'connected' | 'reconnecting' | 'offline'
@@ -35,6 +37,14 @@ const SILENT_MS = 30000 // no frame for this long during a live debate: reopen (
 const SNAPSHOT_MS = 15000 // a full room refreshes its snapshot this often
 const CONFIRM_MS = 10000
 const SUMMARY = /^(debate\.|control\.|seat\.|round\.started|result\.ready)/
+const LEDGER_EVENTS = new Set([
+  'claim.added',
+  'reply.added',
+  'claim.status_changed',
+  'question.added',
+  'question.answered',
+  'blind_spot.added',
+])
 const CONFIRMS: Record<Asked['verb'], string> = { pause: 'control.paused', resume: 'control.resumed', stop: 'control.stop_requested' }
 
 export const useRoom = defineStore('room', () => {
@@ -42,6 +52,8 @@ export const useRoom = defineStore('room', () => {
   const id = ref('')
   const debate = ref<Debate | null>(null)
   const events = ref<DebateEvent[]>([])
+  const ledger = ref<Ledger | null>(null)
+  const ledgerError = ref<ApiError | null>(null)
   const rawPresence = ref<{ userId: string; displayName: string; role: string }[]>([])
   const progress = ref<Progress | null>(null)
   const connection = ref<Connection>('connecting')
@@ -76,6 +88,30 @@ export const useRoom = defineStore('room', () => {
   let opened = 0 // which open() is current: work an earlier room started drops its result
 
   const fail = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', ''))
+
+  function seatByLetter(): Map<string, string> {
+    const debaters = (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge')
+    return new Map(debaters.map((seat, i) => [letter(i), seat.id]))
+  }
+
+  function loadLedger(mine = opened, silent = false): Promise<void> {
+    if (!ws.value || !id.value) return Promise.resolve()
+    const baseSeq = lastSeq.value
+    return ledger_get(ws.value, id.value)
+      .then((found) => {
+        if (mine !== opened || !Array.isArray(found?.claims)) return
+        let merged = found
+        const map = seatByLetter()
+        for (const ev of events.value) {
+          if (ev.seq > baseSeq && LEDGER_EVENTS.has(ev.type)) merged = applyLedgerEvent(merged, ev, map)
+        }
+        ledger.value = merged
+        ledgerError.value = null
+      })
+      .catch((caught) => {
+        if (mine === opened && !silent && !ledger.value) ledgerError.value = fail(caught)
+      })
+  }
 
   /** The debate summary again: what the server confirms, never a guess (9.5). */
   function refresh(): Promise<void> {
@@ -116,6 +152,12 @@ export const useRoom = defineStore('room', () => {
     events.value.push(event)
     pending.value = pending.value.filter((item) => item.seq === null || item.seq > event.seq)
     if (asked.value && CONFIRMS[asked.value.verb] === event.type) asked.value = null
+    if (LEDGER_EVENTS.has(event.type)) {
+      const base: Ledger = ledger.value ?? { debateId: id.value, claims: [], questions: [], blindSpots: [] }
+      ledger.value = applyLedgerEvent(base, event, seatByLetter())
+    } else if (!loading && event.type === 'speech.accepted') {
+      void loadLedger(opened, true)
+    }
     if (!loading && SUMMARY.test(event.type)) refresh()
     if (!loading && event.type === 'seat.assigned') {
       const uid = event.payload.userId
@@ -209,6 +251,8 @@ export const useRoom = defineStore('room', () => {
     id.value = debateId
     debate.value = null
     events.value = []
+    ledger.value = null
+    ledgerError.value = null
     rawPresence.value = []
     progress.value = null
     pending.value = []
@@ -224,6 +268,7 @@ export const useRoom = defineStore('room', () => {
       await namesReady
       if (mine !== opened) return
       debate.value = found
+      void loadLedger(mine)
     } catch (caught) {
       if (mine === opened) error.value = fail(caught)
       return
@@ -293,7 +338,7 @@ export const useRoom = defineStore('room', () => {
   }
 
   return {
-    ws, id, debate, events, presence, progress, connection, attempt, lostAt, full, signedOut, error, pending,
-    asked, names, lastSeq, ended, open, leave, refresh, send, discard, control, nameOf,
+    ws, id, debate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, full, signedOut,
+    error, pending, asked, names, lastSeq, ended, open, leave, refresh, loadLedger, send, discard, control, nameOf,
   }
 })

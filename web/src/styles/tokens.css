@@ -33,7 +33,7 @@
   --ds-warning: #F59E0B;
   --ds-warning-fill: #F59E0B;
   --ds-on-warning-fill: #000000;
-  /* Stance: FOR is the only hue; AGAINST and NEUTRAL are carried by texture */
+  /* Stance: SUPPORT is the only hue; OPPOSE and NEUTRAL are carried by texture */
   --ds-stance-support: #99CCFF;
   --ds-on-stance-support: #000000;
   --ds-stance-oppose: var(--ds-text-primary);

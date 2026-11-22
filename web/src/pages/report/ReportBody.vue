@@ -1,39 +1,105 @@
 <script setup lang="ts">
-// The Report tab of design 32 section 7.6, on what `result.get` returns today: the verdict card, the
-// judge's text, an imported archive's blind spots, and the method. Positions, the claim map, evidence,
-// open questions and dissent come from the `debate-result/1` document of Wave 7 (row 7.5) and are not
-// drawn until then (30 section 0.6: no dead tabs). Nothing is invented where the judge wrote nothing.
-import { computed } from 'vue'
+// The Report tab for debate-result/1 (design 32 section 7.6; rulings 35 A1, A12, B8; F62):
+// Verdict & confidence (or honest no-synthesis notice with reason code), count strip, carried-over
+// items, positions, claim map, evidence table, concessions, unanswered attacks, open questions,
+// blind spots, dissent, method, and a collapsible full transcript disclosure.
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ENDED, type Debate } from '../../api/debates'
+import { ENDED, type Debate, type Result } from '../../api/debates'
+import ClaimList from '../../components/ClaimList.vue'
+import EvidenceTable from '../../components/EvidenceTable.vue'
 import SeatLine from '../../components/SeatLine.vue'
+import {
+  claimsFromResult,
+  openingPositions,
+  seatsByLetterFromDebate,
+  seatsByLetterFromResult,
+  type ViewClaim,
+} from '../../components/ledgerModel'
 import SafeText from '../../render/SafeText'
 import { meaning } from '../../ui/meaning'
+import FindingsSections from './FindingsSections.vue'
+import PositionsSection from './PositionsSection.vue'
+import Transcript from './Transcript.vue'
 import { confidenceLevel, type Entry, type Verdict } from './record'
 
-const props = defineProps<{ debate: Debate; verdict: Verdict | null; entries: Entry[]; letters: Map<string, string> }>()
+const props = defineProps<{
+  ws: string
+  debate: Debate
+  result: Result | null
+  verdict: Verdict | null
+  entries: Entry[]
+  events: import('../../api/debates').DebateEvent[]
+  letters: Map<string, string>
+}>()
+const emit = defineEmits<{
+  openTab: [tab: 'claims' | 'evidence' | 'transcript']
+  selectClaim: [claim: ViewClaim]
+}>()
+
 const { t, te } = useI18n()
+const showTranscript = ref(false)
 const level = computed(() => (props.verdict?.confidence == null ? null : confidenceLevel(props.verdict.confidence)))
 const filled = computed(() => ({ low: 1, medium: 2, high: 3 })[level.value ?? 'low'])
+const seatMap = computed(() =>
+  props.result?.seats?.length
+    ? seatsByLetterFromResult(props.result.seats)
+    : seatsByLetterFromDebate(props.debate.seats, props.letters),
+)
+const allClaims = computed(() => (props.result ? claimsFromResult(props.result, seatMap.value) : []))
+const concededClaims = computed(() => allClaims.value.filter((c) => c.state === 'conceded'))
+const unansweredClaims = computed(() => allClaims.value.filter((c) => c.state === 'unanswered'))
+const opening = computed(() => openingPositions(props.events, props.letters))
+
 const counts = computed(() => ({
   speeches: props.entries.filter((e) => e.kind === 'speech').length,
   messages: props.entries.filter((e) => e.kind === 'message').length,
   failed: props.entries.filter((e) => e.kind === 'failed').length,
 }))
+const claimCounts = computed(() => ({
+  agreed: allClaims.value.filter((c) => c.state === 'agreed').length,
+  defended: allClaims.value.filter((c) => c.badge === 'defended').length,
+  attacked: allClaims.value.filter((c) => c.badge === 'attacked').length,
+  conceded: concededClaims.value.length,
+  unanswered: unansweredClaims.value.length,
+  open: allClaims.value.filter((c) => c.state === 'open').length,
+}))
+const evidenceCounts = computed(() => {
+  const list = props.result?.evidence ?? []
+  return {
+    total: list.length,
+    ok: list.filter((s) => s.reachable === true).length,
+    bad: list.filter((s) => s.reachable === false).length,
+    unchecked: list.filter((s) => s.reachable === null).length,
+  }
+})
+const limitsList = computed(() => {
+  const notes: string[] = []
+  if (claimCounts.value.open) notes.push(t('report.limit_open', { n: claimCounts.value.open }))
+  if (claimCounts.value.unanswered) notes.push(t('report.limit_unanswered', { n: claimCounts.value.unanswered }))
+  if (evidenceCounts.value.bad) notes.push(t('report.limit_bad_links', { n: evidenceCounts.value.bad }))
+  if (props.result?.dissent?.length) notes.push(t('report.limit_dissent', { n: props.result.dissent.length }))
+  return notes
+})
 const reason = computed(() => {
   const code = props.verdict?.reason
   const key = `report.no_synthesis_${code?.toLowerCase()}`
-  return code && te(key) ? t(key) : null
+  return code && te(key) ? t(key) : code || null
 })
 const ended = computed(() => {
   const code = props.debate.statusReason
   if (!code) return t(`debate.status_${props.debate.status}`)
-  return te(`report.ended_${code}`) ? t(`report.ended_${code}`) : code // a reason this build has no words for
+  return te(`report.ended_${code}`) ? t(`report.ended_${code}`) : code
+})
+const methodFooters = computed(() => {
+  const f = props.result?.method?.footers
+  if (!f) return null
+  return { ok: f.ok ?? 0, failed: f.failed ?? 0, absent: f.absent ?? 0 }
 })
 </script>
 
 <template>
-  <section class="card mb-6" :aria-labelledby="'verdict'">
+  <section class="card mb-6" aria-labelledby="verdict" data-testid="verdict-section">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <h2 id="verdict" class="label">{{ t('report.verdict') }}</h2>
       <span v-if="level" class="flex items-center gap-2" :aria-label="t('report.confidence', { level: t(`report.level_${level}`) })">
@@ -43,59 +109,163 @@ const ended = computed(() => {
       </span>
     </div>
     <template v-if="verdict?.decided">
-      <p class="statement">{{ verdict.recommendation }}</p>
+      <p class="statement" :lang="debate.language ?? undefined">{{ verdict.recommendation }}</p>
       <p v-if="verdict.claims.length" class="small mt-2">{{ t('report.rests_on', { claims: verdict.claims.join(' ') }) }}</p>
+      <p v-if="limitsList.length" class="small mt-2">
+        <span class="label mr-2 text-secondary">{{ t('report.limited_by') }}</span>{{ limitsList.join(' - ') }}
+      </p>
       <p class="small mt-2 text-secondary">{{ t('report.model_written') }}</p>
     </template>
-    <div v-else class="warning">
+    <div v-else class="warning" role="status" data-testid="no-synthesis-notice">
       <component :is="meaning.warning" :size="20" aria-hidden="true" />
       <div>
-        <p class="font-bold">{{ verdict ? t('report.no_synthesis') : t('report.not_ready') }}</p>
-        <p v-if="reason" class="small">{{ reason }}</p>
+        <p class="m-0 font-bold">{{ verdict ? t('report.no_synthesis') : t('report.not_ready') }}</p>
+        <p v-if="reason" class="small m-0 mt-1">{{ reason }}</p>
       </div>
+    </div>
+    <div v-if="verdict?.text" class="mt-4 border-t-2 border-line pt-4" :lang="debate.language ?? undefined">
+      <h3 class="label mb-2">{{ verdict.decided || debate.imported ? t('report.judge_text') : t('report.computed_text') }}</h3>
+      <SafeText :text="verdict.text" />
     </div>
   </section>
 
-  <section v-if="verdict?.text" class="mb-6">
-    <h2 class="label mb-2">{{ verdict.decided || debate.imported ? t('report.judge_text') : t('report.computed_text') }}</h2>
-    <SafeText :text="verdict.text" />
-  </section>
+  <div v-if="result" class="count-strip mb-6" data-testid="count-strip">
+    <button type="button" class="count-cell" @click="emit('openTab', 'claims')">
+      <span class="label text-secondary">{{ t('report.claims_heading', { n: allClaims.length }) }}</span>
+      <span class="small">
+        {{ t('report.claims_summary', claimCounts) }}
+      </span>
+    </button>
+    <button type="button" class="count-cell" @click="emit('openTab', 'evidence')">
+      <span class="label text-secondary">{{ t('report.evidence_heading', { n: evidenceCounts.total }) }}</span>
+      <span class="small">
+        {{ t('report.evidence_summary', evidenceCounts) }}
+      </span>
+    </button>
+  </div>
 
-  <section v-if="verdict?.blindSpots.length" class="mb-6">
+  <template v-if="result">
+    <PositionsSection
+      :positions="result.positions ?? []"
+      :opening="opening"
+      :seat-map="seatMap"
+      :claims="allClaims"
+      :lang="debate.language"
+    />
+
+    <section class="mb-6" aria-labelledby="claim-map-heading" data-testid="claim-map-section">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="claim-map-heading" class="label">{{ t('report.claims_heading', { n: allClaims.length }) }}</h2>
+        <button type="button" class="btn btn-small" @click="emit('openTab', 'claims')">
+          {{ t('report.open_claims_tab') }}
+        </button>
+      </div>
+      <ClaimList
+        :claims="allClaims"
+        :lang="debate.language"
+        show-stream-link
+        @select="(c) => emit('selectClaim', c)"
+      />
+    </section>
+
+    <section class="mb-6" aria-labelledby="evidence-heading" data-testid="evidence-section">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="evidence-heading" class="label">{{ t('report.evidence_heading', { n: result.evidence?.length ?? 0 }) }}</h2>
+        <button type="button" class="btn btn-small" @click="emit('openTab', 'evidence')">
+          {{ t('report.open_evidence_tab') }}
+        </button>
+      </div>
+      <EvidenceTable :sources="result.evidence ?? []" :seat-map="seatMap" />
+    </section>
+
+    <FindingsSections
+      :ws="ws"
+      :carried="result.carried ?? []"
+      :conceded="concededClaims"
+      :unanswered="unansweredClaims"
+      :questions="result.openQuestions ?? []"
+      :blind-spots="result.blindSpots ?? []"
+      :dissent="result.dissent ?? []"
+      :seat-map="seatMap"
+      :lang="debate.language"
+    />
+  </template>
+
+  <section v-else-if="verdict?.blindSpots.length" class="mb-6">
     <h2 class="label mb-2">{{ t('report.blind_spots', { n: verdict.blindSpots.length }) }}</h2>
     <ul class="ml-5 list-disc">
       <li v-for="(spot, i) in verdict.blindSpots" :key="i" class="prose">{{ spot }}</li>
     </ul>
   </section>
 
-  <section>
-    <h2 class="label mb-2">{{ t('report.method') }}</h2>
+  <section class="mb-6" aria-labelledby="method-heading">
+    <h2 id="method-heading" class="label mb-2">{{ t('report.method') }}</h2>
     <dl class="method">
       <template v-if="ENDED.includes(debate.status)">
         <dt class="label text-secondary">{{ t('report.how_it_ended') }}</dt>
-        <dd>{{ ended }}</dd>
+        <dd class="m-0">{{ ended }}</dd>
       </template>
       <dt class="label text-secondary">{{ t('report.rounds') }}</dt>
-      <dd>{{ debate.config.rounds ? t('report.rounds_of', { n: debate.round, max: debate.config.rounds }) : debate.round }}</dd>
+      <dd class="m-0">{{ debate.config.rounds ? t('report.rounds_of', { n: debate.round, max: debate.config.rounds }) : debate.round }}</dd>
       <dt class="label text-secondary">{{ t('report.counts') }}</dt>
-      <dd>{{ t('report.counts_text', counts) }}</dd>
+      <dd class="m-0">{{ t('report.counts_text', counts) }}</dd>
+      <template v-if="result?.method">
+        <dt class="label text-secondary">{{ t('setup.stages') }}</dt>
+        <dd class="m-0">{{ result.method.stages.join(', ') || '-' }}</dd>
+        <dt class="label text-secondary">{{ t('report.method_footers') }}</dt>
+        <dd class="m-0">{{ methodFooters ? t('report.method_footers_text', methodFooters) : '-' }}</dd>
+        <dt class="label text-secondary">{{ t('setup.web_research') }}</dt>
+        <dd class="m-0">{{ result.method.webSearch ? t('common.yes') : t('common.no') }}</dd>
+        <dt class="label text-secondary">{{ t('report.method_early_stop') }}</dt>
+        <dd class="m-0">{{ result.method.earlyStop ? t('common.yes') : t('common.no') }}</dd>
+      </template>
       <dt class="label text-secondary">{{ t('setup.roster') }}</dt>
-      <dd class="flex flex-col gap-1">
+      <dd class="m-0 flex flex-col gap-1">
         <SeatLine v-for="seat in debate.seats" :key="seat.id" :seat="seat" :letter="letters.get(seat.id)" />
       </dd>
       <template v-if="debate.imported">
         <dt class="label text-secondary">{{ t('debate.imported') }}</dt>
-        <dd>{{ t('report.imported_text') }}</dd>
+        <dd class="m-0">{{ t('report.imported_text') }}</dd>
       </template>
     </dl>
+  </section>
+
+  <section class="border-t-2 border-line pt-4" aria-labelledby="inline-transcript-heading">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="inline-transcript-heading" class="label">
+        {{ t('report.tab_transcript', { n: counts.speeches }) }}
+      </h2>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="btn btn-small"
+          :aria-expanded="showTranscript"
+          data-testid="toggle-transcript"
+          @click="showTranscript = !showTranscript"
+        >
+          <component :is="showTranscript ? meaning.expand : meaning.collapse" :size="14" aria-hidden="true" />
+          {{ showTranscript ? t('report.hide_transcript') : t('report.show_transcript') }}
+        </button>
+        <button type="button" class="btn btn-small" @click="emit('openTab', 'transcript')">
+          {{ t('report.open_transcript_tab') }}
+        </button>
+      </div>
+    </div>
+    <Transcript v-if="showTranscript" :entries="entries" :letters="letters" :seats="debate.seats" :lang="debate.language" />
   </section>
 </template>
 
 <style scoped>
-.statement { font: 700 20px/28px var(--ds-font-heading); overflow-wrap: anywhere; }
+.statement { font: 700 20px/28px var(--ds-font-heading); overflow-wrap: anywhere; margin: 0; }
 .square { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--ds-text-primary); }
 .square.on { background: var(--ds-text-primary); }
 .warning { display: flex; gap: 12px; padding: 12px 16px; border: 2px solid var(--ds-warning); }
-.method { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; }
+.count-strip { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.count-cell {
+  display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 16px;
+  border: 2px solid var(--ds-border-strong); background: var(--ds-bg-surface); color: var(--ds-text-primary); cursor: pointer;
+}
+.count-cell:hover { background: var(--ds-bg-tertiary); }
+.method { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; margin: 0; }
 @media (max-width: 768px) { .method { grid-template-columns: 1fr; } }
 </style>

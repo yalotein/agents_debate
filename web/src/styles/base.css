@@ -47,6 +47,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 :lang(zh) { line-break: strict; }
+:lang(zh) em, :lang(zh) i { font-style: normal; font-weight: 700; }
 h1, h2, h3, .heading { font-family: var(--ds-font-heading); font-weight: 700; letter-spacing: var(--ds-heading-tracking); margin: 0; }
 :lang(zh) h1, :lang(zh) h2, :lang(zh) h3, :lang(zh) .heading { letter-spacing: 0; }
 h1 { font-size: 24px; line-height: 32px; }
@@ -96,8 +97,52 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
 .card { background: var(--ds-bg-surface); border: 2px solid var(--ds-border); box-shadow: var(--ds-shadow-card); padding: 24px; }
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border: 2px solid var(--ds-border-strong); }
 .skeleton { background: var(--ds-bg-tertiary); min-height: 20px; }
-.prose { overflow-wrap: anywhere; max-width: 68ch; }
-:lang(zh) .prose { max-width: 38em; }
+.prose { overflow-wrap: anywhere; word-break: normal; max-width: 68ch; }
+:lang(zh) .prose { max-width: 38em; line-height: 28px; }
+
+/* Claim states (design 31 section 2.5, ruling F62): shape and border carry meaning in both themes. */
+.claim-card { background: var(--ds-bg-surface); border: 2px solid var(--ds-border); padding: 12px 16px; }
+.claim-open { border-style: dotted; border-color: var(--ds-border-strong); }
+.claim-contested { border-style: dashed; border-color: var(--ds-border-strong); }
+.claim-conceded { border-style: solid; border-color: var(--ds-border); color: var(--ds-text-secondary); }
+.claim-agreed { border: 2px solid var(--ds-border-strong); border-left: 4px solid var(--ds-text-primary); }
+.claim-unanswered { border-style: dashed; border-color: var(--ds-border-strong); }
+.claim-selected { background: var(--ds-accent-muted); border-color: var(--ds-accent); }
+.claim-agreed.claim-selected { border-left: 4px solid var(--ds-accent); }
+
+.badge-warn { background: var(--ds-warning-fill); border-color: var(--ds-warning-fill); color: var(--ds-on-warning-fill); }
+.badge-agreed { border-style: solid; border-color: var(--ds-border-strong); border-left: 4px solid var(--ds-text-primary); color: var(--ds-text-primary); }
+.badge-contested { border-style: dashed; border-color: var(--ds-border-strong); color: var(--ds-text-primary); }
+.badge-conceded { border-style: solid; border-color: var(--ds-border); color: var(--ds-text-secondary); }
+.badge-link-ok { border-style: solid; border-color: var(--ds-success); color: var(--ds-success); }
+.badge-link-bad { border-style: dashed; border-color: var(--ds-error); color: var(--ds-error); }
+.badge-link-unchecked { border-style: dotted; border-color: var(--ds-text-muted); color: var(--ds-text-muted); }
+.badge-ungrounded { border-style: solid; border-color: var(--ds-warning); color: var(--ds-warning); }
+.badge-contradicted { border-style: dashed; border-color: var(--ds-text-primary); color: var(--ds-text-primary); }
+
+/* Stance tile (16px square, design 31 section 2.5): shared across seats, claims, positions, dissent. */
+.stance-tile { display: inline-block; width: 16px; height: 16px; flex: none; border: 2px solid var(--ds-stance-support); }
+.stance-tile-support { background: var(--ds-stance-support); }
+.stance-tile-oppose {
+  border-color: var(--ds-stance-oppose);
+  background: repeating-linear-gradient(45deg, var(--ds-stance-oppose) 0 2px, transparent 2px 4px);
+}
+.stance-tile-neutral { border-color: var(--ds-stance-neutral); background: transparent; }
+
+/* Responsive semantic data table wrapper (design 32, container-query stacked layout). */
+.table-wrap { overflow-x: auto; max-inline-size: 100%; container-type: inline-size; border: 2px solid var(--ds-border); background: var(--ds-bg-surface); }
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.data-table th, .data-table td { padding: 10px 12px; vertical-align: top; border-bottom: 2px solid var(--ds-border); }
+.data-table thead th { background: var(--ds-bg-secondary); position: sticky; inset-block-start: 0; z-index: 1; }
+.data-table tbody tr:last-child th, .data-table tbody tr:last-child td { border-bottom: 0; }
+@container (width < 560px) {
+  .data-table, .data-table thead, .data-table tbody, .data-table tr, .data-table th, .data-table td { display: block; }
+  .data-table thead { display: none; }
+  .data-table tr { padding: 12px; border-bottom: 2px solid var(--ds-border); }
+  .data-table tr:last-child { border-bottom: 0; }
+  .data-table th, .data-table td { padding: 4px 0; border-bottom: 0; }
+  .data-table td[data-label]::before { content: attr(data-label) " "; display: block; font-size: 11px; line-height: 16px; font-weight: 700; color: var(--ds-text-secondary); }
+}
 
 @media (max-width: 768px) {
   .btn, .input { min-height: 44px; }

@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { meaning } from '../ui/meaning'
 
-const props = defineProps<{ text: string; small?: boolean }>()
+const props = defineProps<{ text: string; small?: boolean; label?: string }>()
 const { t } = useI18n()
 const state = ref<'idle' | 'copied' | 'refused'>('idle')
 
@@ -23,6 +23,6 @@ async function copy() {
 <template>
   <button type="button" class="btn" :class="{ 'btn-small': small }" @click="copy">
     <component :is="meaning.copy" :size="16" aria-hidden="true" />
-    <span aria-live="polite">{{ t(`common.copy_${state}`) }}</span>
+    <span aria-live="polite">{{ state === 'idle' && label ? label : t(`common.copy_${state}`) }}</span>
   </button>
 </template>

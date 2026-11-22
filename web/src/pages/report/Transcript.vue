@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The transcript (design 32 sections 7.5 and 7.6): every speech, message and system line in order,
-// read-only, with a seat filter. Speech and message text is untrusted: it reaches the page only
-// through SafeText. A source link opens in a new tab without the opener or the referrer. In the room
-// a message also shows its state: QUEUED, DELIVERED or NOT DELIVERED. Speech text takes the reader's size.
+// read-only, with a seat filter and optional claim filter/highlight. Speech and message text is
+// untrusted: it reaches the page only through SafeText. A source link opens in a new tab without
+// the opener or the referrer.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SeatOut } from '../../api/debates'
@@ -12,12 +12,29 @@ import SafeText from '../../render/SafeText'
 import { meaning } from '../../ui/meaning'
 import type { Entry } from './record'
 
-const props = defineProps<{ entries: Entry[]; letters: Map<string, string>; seats: SeatOut[]; states?: Map<string, string> }>()
+const props = defineProps<{
+  entries: Entry[]
+  letters: Map<string, string>
+  seats: SeatOut[]
+  states?: Map<string, string>
+  claimFilter?: { label: string; seqs: Set<number> } | null
+  lang?: string | null
+}>()
+const emit = defineEmits<{ clearClaim: [] }>()
+
 const { t } = useI18n()
 const only = ref('')
 const KINDS = ['comment', 'question', 'flag']
 const shown = computed(() =>
-  props.entries.filter((entry) => !only.value || (entry.kind === 'speech' || entry.kind === 'failed' ? entry.seat?.id === only.value : false)),
+  props.entries.filter((entry) => {
+    if (only.value && !(entry.kind === 'speech' || entry.kind === 'failed' ? entry.seat?.id === only.value : false)) {
+      return false
+    }
+    if (props.claimFilter) {
+      return entry.kind === 'speech' && props.claimFilter.seqs.has(entry.seq)
+    }
+    return true
+  }),
 )
 /** A round divider before the first entry of each new round. */
 const divider = (i: number) => {
@@ -35,16 +52,32 @@ const divider = (i: number) => {
       <option value="">{{ t('report.all_seats') }}</option>
       <option v-for="seat in seats" :key="seat.id" :value="seat.id">{{ letters.get(seat.id) ?? '' }} {{ seat.name }}</option>
     </select>
+    <span v-if="claimFilter" class="badge label claim-filter-chip" data-testid="claim-stream-filter">
+      {{ t('room.filtered_claim', { label: claimFilter.label }) }}
+      <button type="button" class="link label ml-2" @click="emit('clearClaim')">{{ t('room.clear_claim_filter') }}</button>
+    </span>
   </div>
-  <p v-if="!shown.length" class="text-secondary">{{ t('report.no_speech') }}</p>
-  <ol class="stream">
+  <p v-if="!shown.length" class="text-secondary">
+    {{ claimFilter ? t('room.no_speeches_for_claim', { label: claimFilter.label }) : t('report.no_speech') }}
+  </p>
+  <ol v-else class="stream">
     <li v-for="(entry, i) in shown" :key="entry.seq">
       <h2 v-if="divider(i)" class="divider label">{{ t('report.round', { n: divider(i) }) }}</h2>
-      <article v-if="entry.kind === 'speech'" :id="`s${entry.seq}`" class="speech" :class="`rail-${entry.seat?.stance ?? 'neutral'}`" :style="{ fontSize: `${prefs.speechSize}px` }">
+      <article
+        v-if="entry.kind === 'speech'"
+        :id="`s${entry.seq}`"
+        class="speech"
+        :class="[`rail-${entry.seat?.stance ?? 'neutral'}`, { 'speech-highlighted': Boolean(claimFilter) }]"
+        :style="{ fontSize: `${prefs.speechSize}px` }"
+        :lang="lang ?? undefined"
+      >
         <h3 class="mb-2 flex flex-wrap items-center gap-2 text-base">
           <SeatLine v-if="entry.seat" :seat="entry.seat" :letter="letters.get(entry.seat.id)" />
           <span v-else class="name">{{ entry.speaker }}</span>
           <span v-if="entry.stage" class="label text-secondary">{{ t(`debate.stage_${entry.stage}`) }}</span>
+          <span v-if="entry.ledgerParse === 'failed'" class="badge label badge-warn">
+            <component :is="meaning.warning" :size="12" aria-hidden="true" />{{ t('room.claims_not_read') }}
+          </span>
         </h3>
         <SafeText :text="entry.text" />
         <ul v-if="entry.sources.length" class="mt-3 flex flex-col gap-1">
@@ -76,6 +109,8 @@ const divider = (i: number) => {
 .stream > li { content-visibility: auto; contain-intrinsic-size: auto 120px; }
 .divider { padding: 8px 0; border-bottom: 2px solid var(--ds-border); }
 .speech { padding: 16px; background: var(--ds-bg-surface); border: 2px solid var(--ds-border); }
+.speech-highlighted { background: var(--ds-accent-muted); border-color: var(--ds-accent); }
+.claim-filter-chip { background: var(--ds-accent-muted); border-color: var(--ds-accent); }
 .rail-support { border-left: 6px solid var(--ds-stance-support); }
 .rail-oppose { position: relative; padding-right: 22px; }
 .rail-oppose::after {

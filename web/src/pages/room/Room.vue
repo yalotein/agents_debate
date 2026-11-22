@@ -1,10 +1,8 @@
 <script setup lang="ts">
 // The debate room (design 32 section 7.5): many people in different places watch one debate, see who
-// has the turn and step in by their role. The room bar (status, stage rail, round, elapsed time,
-// connection, who is here, the host's Pause, Resume and Stop), the current-speaker card, the stream
-// with the round dividers and messages in the server's order, the People panel, and the composer or
-// the human seat's editor. Everything is drawn from the room store, which follows the event stream.
-// The Claims, Evidence and Questions tabs need the claim ledger of Wave 7 and the Memory tab Wave 8.
+// has the turn and step in by their role. The room bar, the current-speaker card, the stream with
+// round dividers and claim filtering, the live Ledger panel (Claims, Evidence, Questions, People,
+// Memory slot), and the composer or the human seat's editor.
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +13,8 @@ import CopyButton from '../../components/CopyButton.vue'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
+import { roomObligations } from '../../components/ledgerLive'
+import { speechesForClaim, type ViewClaim } from '../../components/ledgerModel'
 import { online } from '../../online'
 import { prefs } from '../../prefs'
 import { useRoom } from '../../stores/room'
@@ -23,7 +23,8 @@ import { meaning } from '../../ui/meaning'
 import { transcript } from '../report/record'
 import Transcript from '../report/Transcript.vue'
 import { letter } from '../setup/plan'
-import Composer from './Composer.vue'
+import Composer, { type ComposerPrefill } from './Composer.vue'
+import LedgerPanel, { type SideTab } from './LedgerPanel.vue'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import People from './People.vue'
 import SpeechEditor from './SpeechEditor.vue'
@@ -34,7 +35,7 @@ const route = useRoute()
 const router = useRouter()
 const room = useRoom()
 const session = useSession()
-const { debate, events, presence, connection, attempt, full, signedOut, error, pending, asked, ended } = storeToRefs(room)
+const { debate, events, ledger, presence, connection, attempt, full, signedOut, error, pending, asked, ended } = storeToRefs(room)
 const { me, workspaces } = storeToRefs(session)
 const ws = computed(() => String(route.params.ws))
 const id = computed(() => String(route.params.id))
@@ -42,7 +43,10 @@ const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates/${id.val
 const link = computed(() => `${window.location.origin}${base.value}`)
 const now = ref(Date.now())
 const tick = setInterval(() => (now.value = Date.now()), 1000)
-const panel = ref<'stream' | 'people'>('stream')
+const panel = ref<'stream' | 'ledger'>('stream')
+const sideTab = ref<SideTab>('claims')
+const selectedClaim = ref<ViewClaim | null>(null)
+const prefill = ref<ComposerPrefill | null>(null)
 const stopping = ref(false)
 const unseen = ref(0)
 
@@ -51,14 +55,27 @@ const host = computed(() => {
   return Boolean(debate.value && (debate.value.createdBy === me.value?.userId || role === 'owner'))
 })
 const locked = computed(() => connection.value !== 'connected' || !online.value)
+const canAsk = computed(() => {
+  if (ended.value || locked.value) return false
+  const policy = (debate.value?.config as { interventions?: string } | undefined)?.interventions
+  return policy !== 'hosts' || host.value
+})
 const letters = computed(() => {
   const debaters = (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge')
   return new Map(debaters.map((seat, i) => [seat.id, letter(i)]))
 })
+const seatIdByLetter = computed(() => new Map([...letters.value.entries()].map(([sid, l]) => [l, sid])))
 const entries = computed(() => (debate.value ? transcript(debate.value, events.value) : []))
 const states = computed(() => messageStates(events.value))
 const turn = computed(() => (debate.value && !ended.value ? openTurn(debate.value, events.value) : null))
 const next = computed(() => (debate.value ? nextSpeakers(debate.value, events.value, turn.value) : []))
+const obligations = computed(() => roomObligations(turn.value, next.value, ledger.value, events.value, letters.value))
+const currentDuties = computed(() => obligations.value.find((o) => o.current)?.items ?? [])
+const claimFilter = computed(() =>
+  selectedClaim.value
+    ? { label: selectedClaim.value.label, seqs: speechesForClaim(entries.value, selectedClaim.value, seatIdByLetter.value) }
+    : null,
+)
 const judging = computed(() => debate.value?.status === 'running' && !turn.value && next.value[0]?.stance === 'judge' && events.value.some((e) => e.type === 'round.started' && e.round === roundsOf(debate.value!)))
 const rail = computed(() => (debate.value ? stageRail(debate.value, events.value, judging.value) : []))
 const elapsed = computed(() => (debate.value ? runSeconds(debate.value, events.value, now.value) : 0))
@@ -70,7 +87,35 @@ const mine = computed(() => turn.value?.seat.kind === 'human' && turn.value.seat
 const asking = computed(() => (asked.value && !asked.value.error ? asked.value.verb : null))
 const askedError = computed(() => (asked.value?.error?.code === 'NO_CONFIRMATION' ? t('room.no_confirmation') : (asked.value?.error ?? null)))
 
+function openPeople() {
+  sideTab.value = 'people'
+  panel.value = 'ledger'
+}
+
+function selectClaim(claim: ViewClaim) {
+  if (selectedClaim.value?.label === claim.label) {
+    selectedClaim.value = null
+    return
+  }
+  selectedClaim.value = claim
+  panel.value = 'stream'
+  const seqs = speechesForClaim(entries.value, claim, seatIdByLetter.value)
+  const first = [...seqs].sort((a, b) => a - b)[0]
+  if (first != null) nextTick(() => document.getElementById(`s${first}`)?.scrollIntoView?.({ block: 'nearest' }))
+}
+
+function askClaim(claim: ViewClaim) {
+  const target = claim.seatId ?? seatIdByLetter.value.get(claim.seat) ?? ''
+  prefill.value = {
+    kind: target ? 'question' : 'comment',
+    target,
+    text: `${claim.label}: `,
+    nonce: Date.now(),
+  }
+}
+
 async function open() {
+  selectedClaim.value = null
   const known = await session.loadWorkspaces().catch(() => null)
   if (known && !known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
   await room.open(ws.value, id.value)
@@ -154,7 +199,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           <component :is="connection === 'offline' ? meaning.offline : meaning.status_running" :size="14" aria-hidden="true" />
           {{ connection === 'reconnecting' ? t('room.conn_reconnecting', { n: attempt }) : t(`room.conn_${connection}`) }}
         </span>
-        <button type="button" class="link label" @click="panel = 'people'">{{ t('room.here', { n: presence.length }) }}</button>
+        <button type="button" class="link label" @click="openPeople">{{ t('room.here', { n: presence.length }) }}</button>
       </div>
       <ErrorBlock v-if="askedError" class="mt-2" :error="askedError" />
     </header>
@@ -169,14 +214,26 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <div class="segmented switch mb-4" role="group" :aria-label="t('room.panels')">
       <button type="button" :aria-pressed="panel === 'stream'" @click="panel = 'stream'">{{ t('room.stream') }}</button>
-      <button type="button" :aria-pressed="panel === 'people'" @click="panel = 'people'">{{ t('room.people') }}</button>
+      <button type="button" :aria-pressed="panel === 'ledger'" @click="panel = 'ledger'">{{ t('ledger.panel_label') }}</button>
     </div>
     <div class="layout">
       <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
         <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
-        <Transcript :entries="entries" :letters="letters" :seats="debate.seats" :states="states" />
+        <Transcript
+          :entries="entries"
+          :letters="letters"
+          :seats="debate.seats"
+          :states="states"
+          :claim-filter="claimFilter"
+          :lang="debate.language"
+          @clear-claim="selectedClaim = null"
+        />
         <div v-if="turn" class="turn-block mt-4" :class="`rail-${turn.seat.stance}`">
           <span class="label">{{ t('room.speaking', { name: turn.seat.name }) }}</span>
+          <p v-if="currentDuties.length" class="small m-0 mt-1">
+            <span class="label mr-1">{{ t('ledger.must_answer') }}:</span>
+            <span class="mono">{{ currentDuties.map((d) => `${d.label} (${d.by})`).join(', ') }}</span>
+          </p>
         </div>
         <ol class="mt-4 flex flex-col gap-3">
           <li v-for="item in pending" :key="item.key" class="sending">
@@ -191,13 +248,26 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
         </ol>
         <button v-if="unseen" type="button" class="btn jump" @click="jump">{{ t('room.jump', { n: unseen }) }}</button>
       </section>
-      <aside class="people-col" :class="{ hidden_small: panel !== 'people' }">
-        <People :turn="turn" :letters="letters" :locked="locked" />
+      <aside class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
+        <LedgerPanel
+          v-model:tab="sideTab"
+          :turn="turn"
+          :next="next"
+          :letters="letters"
+          :selected-claim="selectedClaim?.label ?? null"
+          :can-ask="canAsk"
+          @select-claim="selectClaim"
+          @ask-claim="askClaim"
+        >
+          <template #people>
+            <People :turn="turn" :letters="letters" :locked="locked" />
+          </template>
+        </LedgerPanel>
       </aside>
     </div>
     <div class="dock">
       <SpeechEditor v-if="mine && turn" :turn="turn" :locked="locked" />
-      <Composer v-else :host="host" :locked="locked" :letters="letters" />
+      <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
     </div>
     <ConfirmDialog
       v-model:open="stopping" :title="t('room.stop_title')" :text="t('room.stop_text')"
@@ -219,8 +289,11 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .switch { display: inline-flex; }
 @media (min-width: 1024px) {
-  .layout { grid-template-columns: minmax(0, 1fr) 320px; }
+  .layout { grid-template-columns: minmax(0, 1fr) 360px; }
   .switch { display: none; }
+}
+@media (min-width: 1280px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 440px; }
 }
 @media (max-width: 1023px) {
   .hidden_small { display: none; }

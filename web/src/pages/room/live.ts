@@ -3,6 +3,7 @@
 // guesses the debate's state: the turn, the stage and the messages' states come from events; only the
 // next two speakers are a forecast, from the order rule of ruling 35 A5.
 import type { Debate, DebateEvent, SeatOut } from '../../api/debates'
+import { parseObligations, type Obligation } from '../../components/ledgerModel'
 import { stagesFor, speechSeconds } from '../setup/plan'
 import { STAGES } from '../report/record'
 
@@ -17,6 +18,8 @@ export interface Turn {
   at: string
   /** An offered seat's deadline; a local seat's limit runs from its claim. */
   deadlineAt: string | null
+  /** Explicit "Must answer" obligations carried on `turn.offered`. */
+  obligations: Obligation[]
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -27,16 +30,25 @@ export function openTurn(debate: Debate, events: DebateEvent[]): Turn | null {
   const seats = new Map(debate.seats.map((seat) => [seat.id, seat]))
   let turn = null as Turn | null
   const deadlines = new Map<string, string>()
+  const offeredDuties = new Map<string, Obligation[]>()
   for (const event of events) {
     const id = text(event.payload.turnId)
-    if (event.type === 'turn.offered') deadlines.set(id, text(event.payload.deadlineAt))
+    if (event.type === 'turn.offered') {
+      deadlines.set(id, text(event.payload.deadlineAt))
+      offeredDuties.set(id, parseObligations(event.payload.obligations))
+    }
     if (event.type === 'turn.offered' || event.type === 'turn.claimed') {
       const seat = event.seatId ? seats.get(event.seatId) : undefined
       if (!seat) continue
       turn = {
-        turnId: id, seat, round: event.round ?? 0, stage: STAGES[text(event.payload.stage)] ?? '',
-        offered: event.type === 'turn.offered', at: turn?.turnId === id ? turn.at : event.at,
+        turnId: id,
+        seat,
+        round: event.round ?? 0,
+        stage: STAGES[text(event.payload.stage)] ?? '',
+        offered: event.type === 'turn.offered',
+        at: turn?.turnId === id ? turn.at : event.at,
         deadlineAt: deadlines.get(id) || null,
+        obligations: offeredDuties.get(id) ?? (turn?.turnId === id ? turn.obligations : []),
       }
     } else if ((SPOKEN.has(event.type) && text(event.payload.turnId) === turn?.turnId) || event.type === 'debate.completed') {
       turn = null
