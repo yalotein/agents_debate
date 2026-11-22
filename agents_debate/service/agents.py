@@ -74,7 +74,11 @@ class AgentRequest(Strict):
     @classmethod
     def _not_an_id(cls, name: str) -> str:
         """``find`` takes an id or a name: a name shaped like an id could stand for another
-        agent (W5-05)."""
+        agent (W5-05). The name goes into a command another member pastes into a terminal, so a
+        control character (a terminal escape) or a leading ``-`` (read as an option) is refused
+        (W6-04)."""
+        if name.startswith("-") or not name.isprintable():
+            raise ValueError("an agent name may not start with '-' or hold a control character")
         try:
             UUID(name)
         except ValueError:

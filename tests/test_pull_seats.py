@@ -123,6 +123,15 @@ def test_an_agent_name_may_not_look_like_an_agent_id():
     assert AgentRequest(name="a-box").name == "a-box"
 
 
+def test_an_agent_name_is_safe_to_paste_into_a_terminal():
+    for name in ("x\x1b[201~;id", "a\x0fb", "a\x9bb", "a\u202eb", "--once"):
+        with pytest.raises(
+            ValidationError
+        ):  # a terminal escape, a C1 CSI, a bidi override, an option
+            AgentRequest(name=name)
+    assert AgentRequest(name="lin-laptop.2").name == "lin-laptop.2"
+
+
 def test_a_human_seat_is_human_in_the_engine_state():
     seats = [AgentConfig(name="A", stance="support", provider="claude_code"),
              AgentConfig(name="B", stance="oppose", provider="human")]  # fmt: skip

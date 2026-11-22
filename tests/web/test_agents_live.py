@@ -61,7 +61,7 @@ def test_agents_seat_tokens_and_settings():
         commands = dialog.locator("pre").all_inner_texts()
         assert commands == [
             f"export AGENTS_DEBATE_URL={base}",
-            f"agents-debate --workspace {team} seat --agent lin-laptop --provider claude_code"
+            f"agents-debate --workspace {team} seat --agent=lin-laptop --provider claude_code"
             " --seat-token-stdin",
         ]
         member.keyboard.press("Escape")

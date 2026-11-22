@@ -1,12 +1,12 @@
 """``agents-debate import-archive PATH``: old JSON archives become ended debates (plan row 4.7).
 
-PATH is one archive or a folder of ``debate_*.json`` (the files ``DebateExporter`` writes).
-An operator command on the API host: it writes through ``AD_DSN``, a server secret, and whoever
-holds ``AD_DSN`` can gate as any user, so the membership check below protects only against
-mistakes, never against the person running it. The debates are filed under whoever holds the
-credential (``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY`` or the saved session), resolved
-through ``GET /am/v1/me``, who must belong to the workspace and becomes the host of what is
-imported. Every face then lists and shows the debates.
+PATH is one archive or a folder of ``debate_*.json`` (the files ``DebateExporter`` wrote before
+plan row 6.5 removed it). An operator command on the API host: it writes through ``AD_DSN``, a
+server secret, and whoever holds ``AD_DSN`` can gate as any user, so the membership check below
+protects only against mistakes, never against the person running it. The debates are filed under
+whoever holds the credential (``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY`` or the saved
+session), resolved through ``GET /am/v1/me``, who must belong to the workspace and becomes the
+host of what is imported. Every face then lists and shows the debates.
 
 An archive is untrusted: its text is stored as data, through parameters, and never read as
 instructions. The same file imported twice into one workspace is one debate: the file's

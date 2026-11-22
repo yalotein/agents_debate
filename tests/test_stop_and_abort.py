@@ -6,6 +6,9 @@
   the result now carries it (no JSON archive is written since plan row 6.5).
 """
 
+import os
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,6 +16,7 @@ from agents_debate.core.config import DebateConfig
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
+from tests.runner.support import fake_cli
 
 
 class TestProviderCleanup:
@@ -170,3 +174,28 @@ class TestAbortPath:
         orchestrator.agents = {"A": FakeAgent(provider)}
         orchestrator.run_debate()
         assert provider.cleaned == 1
+
+
+def test_an_in_process_stop_kills_the_cli_child_in_flight(tmp_path, monkeypatch):
+    """W6-07: orchestrator.stop set mid-speech ends the run now, not when the CLI call returns."""
+    monkeypatch.setenv("PATH", f"{fake_cli(tmp_path, seconds=60)}{os.pathsep}{os.environ['PATH']}")
+    config = DebateConfig(
+        topic="a stop kills the speech",
+        agents=[{"name": "A", "stance": "support"}, {"name": "B", "stance": "oppose"}],
+    )
+    orchestrator = DebateOrchestrator()
+    orchestrator.setup(config)
+    pids = tmp_path / "pids"
+    threading.Thread(
+        target=lambda: (_wait_for(pids.exists), orchestrator.stop.set()), daemon=True
+    ).start()
+    started = time.monotonic()
+    result = orchestrator.run_debate()
+    assert time.monotonic() - started < 20  # the fake speech sleeps 60 s
+    assert result["status"] == "stopped"
+
+
+def _wait_for(ready, seconds: float = 30) -> None:
+    deadline = time.monotonic() + seconds
+    while not ready() and time.monotonic() < deadline:
+        time.sleep(0.05)

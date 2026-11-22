@@ -6,7 +6,9 @@
 // page's heading outline.
 import { defineComponent, h, type VNode } from 'vue'
 
-const INLINE = /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
+// A link's text and address are bounded and its text has no `[`, so a long line of `[` costs
+// linear time, not quadratic (W6-03: a 64 KB speech of `[` froze the tab for seconds).
+const INLINE = /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^[\]\n]{1,500})\]\((https?:\/\/[^\s)]{1,2000})\)/g
 const BULLET = /^\s*(?:[-*+]|\d{1,3}[.)])\s+/
 const HEADING = /^#{1,6}\s+/
 

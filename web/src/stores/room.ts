@@ -64,31 +64,38 @@ export const useRoom = defineStore('room', () => {
   let summary: Promise<void> | null = null
   let catching: Promise<void> | null = null
   let generation = 0
+  let opened = 0 // which open() is current: work an earlier room started drops its result
 
   const fail = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', ''))
 
   /** The debate summary again: what the server confirms, never a guess (9.5). */
   function refresh(): Promise<void> {
-    summary ??= debates_get(ws.value, id.value)
+    if (summary) return summary
+    const mine = opened
+    const run: Promise<void> = debates_get(ws.value, id.value)
       .then((found) => {
+        if (mine !== opened) return // another room opened meanwhile
         debate.value = found
-        if (ENDED.includes(found.status)) catchUp().catch(() => undefined).finally(stop) // the last events, then no stream
+        if (ENDED.includes(found.status)) catchUp().catch(() => undefined).finally(() => mine === opened && stop()) // the last events, then no stream
       })
       .catch(() => undefined) // the next event or tick asks again
-      .finally(() => (summary = null))
-    return summary
+      .finally(() => summary === run && (summary = null))
+    return (summary = run)
   }
 
   /** Stored events after the last applied one, page by page. */
   function catchUp(): Promise<void> {
-    catching ??= (async () => {
+    if (catching) return catching
+    const mine = opened
+    const run: Promise<void> = (async () => {
       for (;;) {
         const page = await events_list(ws.value, id.value, lastSeq.value)
+        if (mine !== opened) return // another room opened meanwhile: its events are not this room's
         for (const event of page.items) apply(event, true)
         if (!page.items.length || lastSeq.value >= page.lastSeq) return
       }
-    })().finally(() => (catching = null))
-    return catching
+    })().finally(() => catching === run && (catching = null))
+    return (catching = run)
   }
 
   function apply(event: DebateEvent, loading = false): void {
@@ -180,6 +187,7 @@ export const useRoom = defineStore('room', () => {
 
   async function open(workspace: string, debateId: string): Promise<void> {
     leave()
+    const mine = opened
     ws.value = workspace
     id.value = debateId
     debate.value = null
@@ -193,10 +201,13 @@ export const useRoom = defineStore('room', () => {
     attempt.value = 0
     try {
       await catchUp()
-      debate.value = await debates_get(workspace, debateId) // after the events: at least as new as they are
+      if (mine !== opened) return // left, or another room opened, while loading
+      const found = await debates_get(workspace, debateId) // after the events: at least as new as they are
+      if (mine !== opened) return
+      debate.value = found
       loadNames()
     } catch (caught) {
-      error.value = fail(caught)
+      if (mine === opened) error.value = fail(caught)
       return
     }
     connect()
@@ -223,6 +234,8 @@ export const useRoom = defineStore('room', () => {
   }
 
   function leave(): void {
+    opened++
+    catching = summary = null
     stop()
     clearInterval(watchdog)
     window.removeEventListener('online', wake)

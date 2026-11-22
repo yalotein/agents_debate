@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Debate, DebateEvent, Result } from './api/debates'
 import { defaultSeats, estimate, problems, stagesFor, toRequest, type DraftSeat } from './pages/setup/plan'
 import { confidenceLevel, fileName, toMarkdown, transcript, verdict } from './pages/report/record'
-import SafeText from './render/SafeText'
+import SafeText, { blocks } from './render/SafeText'
 
 const render = (text: string) => mount(SafeText, { props: { text } })
 
@@ -27,6 +27,14 @@ describe('SafeText', () => {
     expect(links).toHaveLength(1)
     expect(links[0].attributes()).toMatchObject({ href: 'https://example.org/a', target: '_blank', rel: 'noopener noreferrer nofollow' })
     expect(view.text()).toContain('[bad](javascript:alert(1))')
+  })
+
+  it('renders a speech-sized line of brackets in linear time', () => {
+    for (const line of ['['.repeat(65536), '[a](http://'.repeat(5957)]) {
+      const started = performance.now()
+      blocks(line)
+      expect(performance.now() - started).toBeLessThan(500) // the unbounded link pattern took seconds
+    }
   })
 })
 

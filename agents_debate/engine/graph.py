@@ -66,8 +66,9 @@ class DebateGraph:
         self.memory_client: Optional[MemoryClient] = None
         self.judge_provider: Optional[AgentProvider] = None
         self.provider_type = provider_type
-        # Set by the runner's stop: the nodes end the rounds at the next check and the judge
-        # writes no synthesis. The runner's cancel event kills the CLI child in flight.
+        # Set by a stop: the nodes end the rounds at the next check and the judge writes no
+        # synthesis. setup() makes it every CLI's cancel, so it also kills the child in flight
+        # (the runner replaces that cancel with its own).
         self.stop = threading.Event()
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
@@ -189,6 +190,14 @@ class DebateGraph:
                 self.agents[agent_config.name] = agent
 
         print_info(f"Created {len(self.agents)} agents")
+        # An in-process stop kills the CLI child in flight; the runner swaps in its own cancel.
+        for provider in [
+            *(getattr(a, "provider", None) for a in self.agents.values()),
+            self.judge_provider,
+        ]:
+            process = getattr(provider, "_process", None)
+            if process is not None:
+                process.cancel = self.stop
 
         # Build workflow graph
         self._build_workflow()

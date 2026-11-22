@@ -45,8 +45,8 @@ off) wrote a verdict whose JSON footer parsed. Otherwise `reason` says why:
 calls), `JUDGE_ABSENT`, `NO_SPEECHES` or `STOPPED`; `conclusion` then starts
 with the fixed "no synthesis" line, never a template. Every other status carries a
 sanitized `error`. `orchestrator.stop` is a `threading.Event`: set before the run,
-it returns `"Stop requested"`; set during the run, the rounds end at the next
-speech boundary and the judge writes no synthesis. A process-wide
+it returns `"Stop requested"`; set during the run, it kills the CLI child of the
+speech in flight (discarded), the rounds end and the judge writes no synthesis. A process-wide
 concurrency refusal returns `"At most 2 debates may run concurrently in this
 process"`. A `failed` run, and a stop that kills an in-flight speech and unwinds
 the graph with an exception, carry the partial `state` read from the run's
@@ -137,7 +137,7 @@ agents-debate debates start ID | debates pause ID [--note N] | debates resume ID
 agents-debate debates say ID "Who pays for this?" [--kind comment|question|flag] [--target-seat SEAT_ID]
 agents-debate result show ID                        # the result document as markdown; --json gives debate-result/1
 agents-debate ledger show ID
-agents-debate agents register ben-laptop --kind connected | agents list | agents show NAME | agents remove NAME --yes  # a name may not look like an id
+agents-debate agents register ben-laptop --kind connected | agents list | agents show NAME | agents remove NAME --yes  # a name may not look like an id, start with - or hold a control character
 agents-debate agents register remote --kind a2a --card-url https://agent.example [--credential-stdin]  # workspace owners
 agents-debate agents check remote [--accept-card]   # one probe turn; --accept-card trusts a changed card (owners)
 agents-debate agents token create ben-laptop        # prints sk_ad_seat_... once

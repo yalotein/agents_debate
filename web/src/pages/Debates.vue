@@ -54,7 +54,10 @@ const host = (item: DebateSummary) => item.createdBy === me.value?.userId || wor
 const deletable = (item: DebateSummary) => host(item) && (item.status === 'draft' || ENDED.includes(item.status))
 const open = (item: DebateSummary) => `/w/${encodeURIComponent(ws.value)}/debates/${item.id}`
 
+let ticket = 0 // only the newest load() fills the list: an older answer can arrive last
+
 async function load(quiet = false) {
+  const asked = ++ticket
   if (!quiet) error.value = null
   try {
     const known = await session.loadWorkspaces()
@@ -65,10 +68,11 @@ async function load(quiet = false) {
     session.remember(ws.value)
     const query = { status: status.value || undefined, q: q.value || undefined, mine: mine.value, limit: PAGE, cursor: cursor.value }
     const [page] = await Promise.all([debates_list(ws.value, query), archive.value ? null : live.value?.load()])
+    if (asked !== ticket) return
     items.value = page.items
     next.value = page.nextCursor
   } catch (caught) {
-    if (!quiet) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    if (!quiet && asked === ticket) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   }
 }
 

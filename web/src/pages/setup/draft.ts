@@ -114,8 +114,9 @@ export const useDraft = defineStore('draft', () => {
 
   async function saveSeats(me: string) {
     await guard(async () => {
-      let done = await debates_update(ws.value, id.value as string, { seats: toRequest(seats.value) })
-      for (const [i, seat] of seats.value.entries()) {
+      const sent = seats.value.map((seat) => ({ ...seat })) // the roster stays editable during the await
+      let done = await debates_update(ws.value, id.value as string, { seats: toRequest(sent) })
+      for (const [i, seat] of sent.entries()) {
         const stored = done.seats[i]
         if (seat.kind === 'human' && seat.holder && seat.holder !== me && stored?.userId !== seat.holder)
           done = await seats_assign(ws.value, done.id, stored.id, seat.holder)
