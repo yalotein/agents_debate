@@ -91,10 +91,11 @@ tier2_setup() {
     fi
 }
 
-# The tests marked tier2. A skipped tier-2 test fails the step: a skip is not a pass.
+# The tests marked tier2 (under the given paths; default tests). A skipped tier-2 test fails
+# the step: a skip is not a pass.
 tier2_tests() {
     local out="$t2_dir/pytest.out" rc
-    "$PY" -m pytest -q -p no:cacheprovider -rs -m tier2 tests >"$out" 2>&1
+    "$PY" -m pytest -q -p no:cacheprovider -rs -m tier2 "${@:-tests}" >"$out" 2>&1
     rc=$?
     cat "$out"
     [ $rc = 0 ] || return $rc

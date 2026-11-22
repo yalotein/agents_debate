@@ -118,6 +118,13 @@ Check it:
 agents-debate doctor      # the "memory" line is ok when the handshake passes
 ```
 
+Both repos pin this contract with one test on real services,
+[`tests/contract/test_memory_front_door.py`](../tests/contract/test_memory_front_door.py): the
+handshake, a publish read back by another member (also in the Workbench), a repeat that writes
+nothing, a second host and a non-member refused, recall of a related Chinese topic by title, and
+a personal workspace. This repo's `scripts/gate_local.sh --tier 2` runs it; agents_memory's
+`scripts/gate_local.sh` runs it too (step `ad-contract`, through `scripts/gate_contract.sh`).
+
 ## What was removed
 
 The direct database path (`agents_debate/utils/memory.py`, `AGENTS_MEMORY_DSN`, the `memory`

@@ -26,19 +26,14 @@ from fastapi.testclient import TestClient
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
-from agents_debate.protocol.result import build
 from tests import test_publish as fixture
+from tests.service import support
 from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 
 pytestmark = requires_tier2
-SEATS = [
-    {"name": "Lin", "stance": "support", "kind": "claude_code"},
-    {"name": "Omar", "stance": "oppose", "kind": "claude_code"},
-    {"name": "Hana", "stance": "neutral", "kind": "human"},
-    {"name": "Judy", "stance": "judge", "kind": "claude_code"},
-]
+SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]
 
 
 def auth(who) -> dict:
@@ -53,26 +48,8 @@ def api():
 
 def ended(api, host, team: str) -> str:
     """A debate that ended with the scripted ledger of ``tests/test_publish.py``."""
-    made = api.post(f"/ad/v1/w/{team}/debates", headers=auth(host),
-                    json={"topic": f"A four-day week? {uuid.uuid4().hex[:6]}", "seats": SEATS})  # fmt: skip
-    assert made.status_code == 201, made.text
-    debate = made.json()
-    ids = dict(
-        zip((fixture.A, fixture.B, fixture.H, fixture.J), (s["id"] for s in debate["seats"]))
-    )
-    seats = [{**s, "id": ids[s["id"]]} for s in fixture.SEATS]
-    ledger = json.loads(json.dumps(fixture.LEDGER), object_hook=lambda o: {
-        k: ids.get(v, v) if k.endswith("seat_id") else v for k, v in o.items()})  # fmt: skip
-    doc = build({"id": debate["id"], "topic": debate["topic"], "language": "en",
-                 "status": "completed", "status_reason": "max_rounds", "rounds": 3, "config": {}},
-                seats, ["opening"], [], ledger, fixture.VERDICT, (1, 1))  # fmt: skip
-    with connect("owner") as conn:
-        conn.execute("UPDATE agents_debate.debates SET status = 'completed', ended_at = now()"
-                     " WHERE id = %s", (debate["id"],))  # fmt: skip
-        conn.execute("INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
-                     " VALUES (%s, %s, %s::jsonb, '')",
-                     (debate["id"], team, doc.model_dump_json()))  # fmt: skip
-    return debate["id"]
+    topic = f"A four-day week? {uuid.uuid4().hex[:6]}"
+    return support.ended(api, host, team, topic, fixture.SEATS, fixture.LEDGER, fixture.VERDICT)[0]
 
 
 def owner_rows(sql: str, *args) -> list:

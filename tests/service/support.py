@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agents_debate.identity import Platform
+from agents_debate.protocol.result import Document, build
 from agents_debate.web_session import forward
+from tests.store.support import connect
 from tests.tier2 import QA_DSN, throwaway
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +77,36 @@ def join(owner: Person, team: str, member: Person) -> None:
     forward(
         platform, "invites.accept", bearer=member.token, path={"invite_id": invite["invite_id"]}
     )
+
+
+def ended(
+    api, host: Person, workspace: str, topic: str, seats: list[dict], ledger: dict,
+    synthesis: dict, language: str = "en",
+) -> tuple[str, Document]:  # fmt: skip
+    """A debate ``host`` made in ``workspace`` that ended with ``ledger``, its result stored.
+
+    ``seats`` (name, stance, kind) and ``ledger`` use placeholder seat ids; they become the ids
+    of the created seats, in order. Returns the debate id and its result document.
+    """
+    made = api.post(f"/ad/v1/w/{workspace}/debates", headers={"Authorization": f"Bearer {host.token}"},
+                    json={"topic": topic, "seats": [{k: s[k] for k in ("name", "stance", "kind")}
+                                                    for s in seats]})  # fmt: skip
+    assert made.status_code == 201, made.text
+    debate = made.json()
+    ids = {s["id"]: real["id"] for s, real in zip(seats, debate["seats"])}
+    ledger = json.loads(json.dumps(ledger), object_hook=lambda o: {
+        k: ids.get(v, v) if k.endswith("seat_id") else v for k, v in o.items()})  # fmt: skip
+    doc = build({"id": debate["id"], "topic": topic, "language": language, "status": "completed",
+                 "status_reason": "max_rounds", "rounds": 3, "config": {}},
+                [{**s, "id": ids[s["id"]]} for s in seats], ["opening"], [], ledger, synthesis,
+                (1, 1))  # fmt: skip
+    with connect("owner") as conn:
+        conn.execute("UPDATE agents_debate.debates SET status = 'completed', ended_at = now()"
+                     " WHERE id = %s", (debate["id"],))  # fmt: skip
+        conn.execute("INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
+                     " SELECT id, tenant, %s::jsonb, '' FROM agents_debate.debates WHERE id = %s",
+                     (doc.model_dump_json(), debate["id"]))  # fmt: skip
+    return debate["id"], doc
 
 
 @contextmanager

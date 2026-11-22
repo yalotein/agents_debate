@@ -98,3 +98,11 @@ def test_web_step_fails_without_node_or_pnpm(tmp_path):
     (tmp_path / "node").symlink_to("/usr/bin/true")
     no_pnpm = _web_check(str(tmp_path))
     assert no_pnpm.returncode == 1 and "web: pnpm is not on PATH" in no_pnpm.stdout
+
+
+def test_the_contract_gate_runs_only_the_contract_file_and_a_skip_fails(tmp_path):  # row 8.4
+    script = ROOT / "scripts" / "gate_contract.sh"
+    assert "tier2_tests tests/contract/test_memory_front_door.py" in script.read_text("utf-8")
+    env = {**os.environ, "AD_GATE_AM_ROOT": str(tmp_path), "TMPDIR": str(tmp_path)}
+    result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
+    assert result.returncode == 1 and "SKIPPED: AD_GATE_AM_ROOT" in result.stdout

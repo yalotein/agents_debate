@@ -122,4 +122,7 @@ agents_memory from its own checkout (`AD_GATE_AM_ROOT`, default
 once the tenant store exists, runs the tests marked `tier2`, and removes the
 container, the platform process and the scratch files on exit. With no
 container runtime or no agents_memory checkout it prints `SKIPPED:` with the
-missing key name, and the result is `INCOMPLETE`, not `PASS`.
+missing key name, and the result is `INCOMPLETE`, not `PASS`. The memory contract test
+(`tests/contract/test_memory_front_door.py`) is one of those tier-2 tests; agents_memory's own
+gate runs it as well, through `scripts/gate_contract.sh`, which does the same setup and runs
+only that file.

@@ -1,7 +1,7 @@
 """The memory front door without services (plan row 8.1; design 12 sections 9.1, 9.9).
 
-The handshake check is a pure function of AM's tool catalogue; the live round trip is
-``tests/service/test_memory_front_door_live.py`` (tier 2).
+The handshake check is a pure function of AM's tool catalogue; the memory contract on real
+services is ``tests/contract/test_memory_front_door.py`` (tier 2, and agents_memory's gate).
 """
 
 import re
