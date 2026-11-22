@@ -96,7 +96,7 @@ The `MessageGateway` is a thread-safe interrupt channel between the Streamlit GU
 - `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions on an allow list (`--tools WebSearch` or none, `--strict-mcp-config`, `--setting-sources ""`).
 - `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox; refuses to run unless `AD_ENABLE_CODEX=1`, because that sandbox does not block reads.
 - `OfferedProvider` (`offered.py`) — a `connected` or `human` seat: the runner offers the turn and waits for `turns.submit`.
-- `A2AProvider` (`a2a.py`) — an `a2a` seat: a remote A2A 1.0 server reached over the HTTP+JSON binding (card pinned by its SHA-256, one probe turn before it counts, address resolved once and private ranges refused, no redirects, 256 KiB cap). The runner binds it to the registered agent and opens its sealed credential under the debate's lease.
+- `A2AProvider` (`a2a.py`) — an `a2a` seat: a remote A2A 1.0 server reached over the HTTP+JSON binding (card pinned by its SHA-256, one probe turn before it counts, address resolved once and pinned and non-public ranges refused by the egress guard `net/egress.py` that the citation link checker shares, no redirects, 256 KiB cap). The runner binds it to the registered agent and opens its sealed credential under the debate's lease.
 
 ## Debate lifecycle
 

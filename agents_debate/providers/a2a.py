@@ -3,9 +3,10 @@
 AD is the client of the HTTP+JSON binding only: ``GET`` the Agent Card, ``POST
 {interface}/message:send``, ``GET {interface}/tasks/{id}``, ``POST {interface}/tasks/{id}:cancel``,
 each with ``A2A-Version: 1.0``. No streaming, push, gRPC, JSON-RPC, OAuth or card signatures.
-Every call goes through :func:`request`: HTTPS on port 443 (``AD_A2A_ALLOW_PRIVATE=1``, for
-development only, also lets plain HTTP reach a loopback or private address), the host resolved
-once and the socket opened to that address, no redirect followed, at most 256 KiB read.
+Every call goes through :func:`request` and the shared egress guard (``net/egress.py``): HTTPS
+on port 443, the host resolved once to a public address and the socket opened to that address,
+no redirect followed, at most 256 KiB read. ``AD_A2A_ALLOW_PRIVATE=1`` (operator environment,
+tests and development only) admits a loopback agent, over plain HTTP too; never a private range.
 
 A turn sends the rules and the persona as the first block of one text part (A2A has no system
 role), with ``messageId`` = the turn id and ``returnImmediately``, then polls the task every 3 s,
@@ -22,8 +23,6 @@ import http.client
 import json
 import os
 import re
-import socket
-import ssl
 import threading
 import time
 import uuid
@@ -32,8 +31,8 @@ from dataclasses import dataclass
 from typing import Any, Optional
 from urllib.parse import quote, urlsplit
 
+from agents_debate.net import egress
 from agents_debate.providers.base import AgentProvider, AgentResult
-from agents_debate.utils.citation_check import _resolve_http_destination
 
 VERSION = "1.0"
 MEDIA = "application/a2a+json"
@@ -53,6 +52,8 @@ ENDS = {
     "TASK_STATE_INPUT_REQUIRED": "AGENT_NEEDS_INPUT",
     "TASK_STATE_AUTH_REQUIRED": "AGENT_AUTH",
 }
+#: Refusals of the egress rules; sending again would be refused again.
+REFUSALS = ("https_required", "port_not_allowed", "address_not_allowed", "bad_url", "redirect")
 HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 RESERVED_HEADERS = {"host", "content-type", "content-length", "connection", "a2a-version",
                     "transfer-encoding", "accept"}  # fmt: skip
@@ -81,15 +82,11 @@ def request(
     """One HTTP exchange under the egress rules: ``(status, parsed JSON or None)``. Raises
     ``A2AError``: ``AGENT_UNREACHABLE`` for a refused, failed or redirected call,
     ``AGENT_FAILED`` for a body over 256 KiB."""
-    parts, private = urlsplit(url), allow_private()
-    if parts.scheme != "https" and not (private and parts.scheme == "http"):
-        raise A2AError("AGENT_UNREACHABLE", "https_required")
-    if not private and (parts.port or 443) != 443:
-        raise A2AError("AGENT_UNREACHABLE", "port_not_allowed")
-    found = _resolve_http_destination(url, allow_private_networks=private)
-    if found is None:  # loopback, private, link-local, CGNAT, NAT64 or not resolvable
-        raise A2AError("AGENT_UNREACHABLE", "address_not_allowed")
-    host, port, address = found
+    try:
+        dest = egress.resolve(url, allow_loopback=allow_private())
+    except egress.Refused as refused:
+        raise A2AError("AGENT_UNREACHABLE", refused.reason) from None
+    parts = urlsplit(url)
     until = time.monotonic() + seconds
     sent = {"A2A-Version": VERSION, "Accept": f"{MEDIA}, application/json",
             "Connection": "close", **(headers or {})}  # fmt: skip
@@ -98,13 +95,11 @@ def request(
         data, sent["Content-Type"] = json.dumps(body).encode(), MEDIA
     conn: http.client.HTTPConnection
     try:
-        sock = socket.create_connection((address, port), timeout=CONNECT_SECONDS)
-        if parts.scheme == "https":
-            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
-            conn = http.client.HTTPSConnection(host, port)
-        else:
-            conn = http.client.HTTPConnection(host, port)
-        sock.settimeout(until - time.monotonic())
+        sock = egress.connect(dest, CONNECT_SECONDS, until - time.monotonic())
+        connection = (
+            http.client.HTTPSConnection if dest.scheme == "https" else http.client.HTTPConnection
+        )
+        conn = connection(dest.host, dest.port)
         conn.sock = sock  # pinned: the address checked above, no second lookup
         target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         conn.request(method, target, body=data, headers=sent)
@@ -305,12 +300,7 @@ class A2AProvider(AgentProvider):
             try:
                 status, answer = request("POST", base + "/message:send", headers=headers, body=body)
             except A2AError as exc:
-                if (
-                    exc.code != "AGENT_UNREACHABLE"
-                    or attempt == 2
-                    or exc.reason
-                    in ("https_required", "port_not_allowed", "address_not_allowed", "redirect")
-                ):
+                if exc.code != "AGENT_UNREACHABLE" or attempt == 2 or exc.reason in REFUSALS:
                     raise
                 continue
             if status < 500 or attempt == 2:

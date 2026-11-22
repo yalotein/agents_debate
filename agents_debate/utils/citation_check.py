@@ -13,11 +13,12 @@ import ipaddress
 import http.client
 import os
 import re
-import socket
 import ssl
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Protocol, Tuple, Union, cast
 from urllib.parse import urljoin, urlsplit
+
+from agents_debate.net import egress
 
 try:
     import requests
@@ -39,9 +40,6 @@ DEFAULT_MAX_WORKERS = 4
 DISABLE_ENV_VAR = "AGENTS_DEBATE_CITATION_CHECK"
 
 _ARXIV_ID_IN_TITLE = re.compile(r"(\d{4}\.\d{4,5})")
-# NAT64 embeds any IPv4 (127.0.0.1, 10/8) yet ipaddress calls it global.
-_NAT64 = ipaddress.ip_network("64:ff9b::/96")
-_WEB_PORTS = {80, 443}
 
 
 class _Response(Protocol):
@@ -96,42 +94,19 @@ def _is_public_http_url(url: str) -> bool:
 def _resolve_http_destination(
     url: str, allow_private_networks: bool = False
 ) -> Optional[Tuple[str, int, str]]:
-    """Resolve once and return (origin host, port, numeric socket address).
+    """Resolve once through the shared egress guard: (origin host, port, numeric address).
 
-    The default transport dials the returned numeric address directly, avoiding
-    a second DNS lookup between SSRF validation and socket creation. Every DNS
-    answer must be public unless this checker was explicitly created for a
-    trusted local fixture/integration.
+    The default transport dials the returned numeric address directly, avoiding a second DNS
+    lookup between the check and the socket. ``allow_private_networks`` admits a loopback
+    fixture only (any port); private and every other non-public range stay refused.
     """
     try:
-        parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            return None
-        if parsed.username is not None or parsed.password is not None:
-            return None
-        host = parsed.hostname.rstrip(".")
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
-        try:
-            addresses = [(host, ipaddress.ip_address(host.split("%", 1)[0]))]
-        except ValueError:
-            addresses = [
-                (
-                    str(item[4][0]),
-                    ipaddress.ip_address(str(item[4][0]).split("%", 1)[0]),
-                )
-                for item in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-            ]
-        if not addresses or (
-            not allow_private_networks
-            and (
-                port not in _WEB_PORTS
-                or any(not address.is_global or address in _NAT64 for _, address in addresses)
-            )
-        ):
-            return None
-        return host, port, addresses[0][0]
-    except (OSError, ValueError):
+        found = egress.resolve(
+            url, schemes=("http", "https"), allow_loopback=allow_private_networks
+        )
+    except egress.Refused:
         return None
+    return found.host, found.port, found.address
 
 
 class _PinnedResponse:
@@ -184,25 +159,15 @@ class _PinnedSession:
         else:
             connect_timeout = read_timeout = timeout
 
-        tls_context = ssl.create_default_context() if parsed.scheme == "https" else None
         connection: http.client.HTTPConnection
         if parsed.scheme == "https":
-            connection = http.client.HTTPSConnection(
-                origin_host,
-                port,
-                timeout=connect_timeout,
-                context=tls_context,
-            )
+            connection = http.client.HTTPSConnection(origin_host, port, timeout=connect_timeout)
         else:
             connection = http.client.HTTPConnection(origin_host, port, timeout=connect_timeout)
 
         try:
-            sock = socket.create_connection((pinned_address, port), timeout=connect_timeout)
-            if parsed.scheme == "https":
-                assert tls_context is not None
-                sock = tls_context.wrap_socket(sock, server_hostname=origin_host)
-            sock.settimeout(read_timeout)
-            connection.sock = sock
+            pinned = egress.Destination(parsed.scheme, origin_host, port, pinned_address)
+            connection.sock = egress.connect(pinned, connect_timeout, read_timeout)
 
             request_target = parsed.path or "/"
             if parsed.query:
@@ -257,8 +222,8 @@ class CitationChecker:
             )
         self.max_checks = max_checks
         self.timeout = timeout
-        # Only for explicit trusted local fixtures/development integrations.
-        # Production callers should keep the fail-closed default.
+        # Admits a loopback test fixture only (net/egress.py); never set from a
+        # debate. Production callers keep the fail-closed default.
         self.allow_private_networks = allow_private_networks
         self.requests_sent = 0
         self._cache: Dict[str, bool] = {}
