@@ -208,9 +208,13 @@ def test_a_member_sees_the_sources_in_the_workbench(team, published):
             for title in ("UK pilot results", "Morale survey"):
                 expect(page.get_by_text(title)).to_be_visible()
             expect(page.get_by_text("Supports")).to_have_count(2)
-            expect(
-                page.get_by_text("[A1 agreed] Lin (support): 试点公司的病假减少了。", exact=True)
-            ).to_be_visible()
+            agreed = page.get_by_text(
+                "[A1 agreed] Lin (support): 试点公司的病假减少了。", exact=True
+            )
+            expect(agreed).to_be_visible()
+            # Each source sits under its own claim (AD sends the bare claim, the summary is labelled).
+            expect(page.locator("li").filter(has=agreed)).to_contain_text("UK pilot results")
+            expect(page.get_by_role("heading", name="Other sources")).to_have_count(0)
         finally:
             browser.close()
 
