@@ -10,8 +10,9 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
 Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
-``mcp serve`` and ``import-archive``. ``run`` and ``seat`` are compositions (``compose.py``). The ``turns``
-leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a member's key beside it.
+``mcp serve`` and ``import-archive``. ``run``, ``seat`` and ``debates watch`` are compositions
+(``compose.py``). The ``turns`` leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a
+member's key beside it.
 Nothing here imports a web framework or a database driver at module level.
 """
 
@@ -158,7 +159,7 @@ def build_parser(lang: str = "en") -> Parser:
     )
     archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
     archive.set_defaults(op="import_archive")
-    import_module("agents_debate.faces.compose").add(parent(()), t)
+    import_module("agents_debate.faces.compose").add(parent, t)
     for name in ("runner", "provision", "migrate"):  # main() runs these first
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
@@ -469,9 +470,9 @@ def main(argv: list[str] | None = None) -> NoReturn:
     try:
         if getattr(ns, "op", None) == "serve":
             sys.exit(_serve(ns, lang))
-        if getattr(ns, "op", None) in ("run", "seat"):
+        if getattr(ns, "op", None) in ("run", "seat", "watch"):
             compose = import_module("agents_debate.faces.compose")
-            sys.exit(compose.run(ns, parser, lang) if ns.op == "run" else compose.seat(ns, lang))
+            sys.exit(getattr(compose, ns.op)(ns, parser, lang))
         if getattr(ns, "op", None) == "mcp":
             mcp = import_module("agents_debate.faces.mcp")
             sys.exit(mcp.serve_stdio(client_for(ns, lang), lang))

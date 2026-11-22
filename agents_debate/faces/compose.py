@@ -1,10 +1,14 @@
-"""The two CLI compositions (design 20 section 5.1): client-side chains of capabilities.
+"""The three CLI compositions (design 20 section 5.1): client-side chains of capabilities.
 
 ``run TOPIC [create flags] [--timeout S]`` creates and starts a debate, follows its events on
 stderr, takes the caller's own human seats from the terminal when their turn is offered (the
 person types the speech; a closed stdin declines it), and ends with the result: the
 ``result.get`` body on stdout with ``--json``. Exit 0 completed, 10 stopped, 11 failed, 12 when
 ``--timeout`` ran out (the debate goes on).
+
+``debates watch ID [--from SEQ]`` follows a debate the same way (``follow``), on stdout and as
+JSON lines with ``--json``, resuming after ``SEQ``; it exits 0 when the debate ends, and at once
+after the newest event when it had already ended.
 
 ``seat --agent NAME --provider claude_code [--once]`` seats the agent CLI logged in on this
 machine in a connected seat. It holds a seat token only (``sk_ad_seat_``, ruling B5), read from
@@ -37,10 +41,11 @@ END_EXIT = {"completed": 0, "stopped": 10, "failed": 11}
 RETRY_S = 5.0
 
 
-def add(commands: Any, t: Any) -> None:
-    """The ``run`` and ``seat`` leaves of the tree."""
+def add(parent: Any, t: Any) -> None:
+    """The ``run``, ``seat`` and ``debates watch`` leaves of the tree."""
     from .cli import _leaf_arguments
 
+    commands = parent(())
     run = commands.add_parser("run", help=t("cli.cmd.run"), description=t("cli.cmd.run"))
     _leaf_arguments(run, BY_ID["debates.create"], t)
     for action in run._actions:  # run always starts the debate
@@ -56,6 +61,13 @@ def add(commands: Any, t: Any) -> None:
     seat.add_argument("--seat-token-stdin", action="store_true", help=t("cli.flag.token_stdin"))
     seat.add_argument("--seat-token-file", metavar="PATH", help=t("cli.flag.token_file"))
     seat.set_defaults(op="seat")
+    watch = parent(("debates",)).add_parser(
+        "watch", help=t("cli.cmd.watch"), description=t("cli.cmd.watch")
+    )
+    watch.add_argument("debate_id", metavar="ID", help=t("cli.flag.debate_id"))
+    watch.add_argument("--from", dest="from_seq", type=int, default=0, metavar="SEQ",
+                       help=t("cli.flag.from_seq"))  # fmt: skip
+    watch.set_defaults(op="watch")
 
 
 def _say(key: str, lang: str, **params: object) -> None:
@@ -90,15 +102,43 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
     debate_id = debate["id"]
     mine = {s["id"] for s in debate["seats"] if s["kind"] == "human" and s.get("user_id")}
     _say("cli.run.started", lang, id=debate_id)
-    until = time.monotonic() + ns.timeout if ns.timeout else None
-    after, end = 0, None
-    while end is None:
+    end = follow(client, ns, lang, debate_id, workspace, mine=mine)
+    if isinstance(end, int):
+        return end
+    status, result = _call(client, "result.get", {"debate_id": debate_id}, workspace)
+    if ns.json:
+        print(json.dumps(result if status == 200 else {"debate_id": debate_id, "status": end}))
+    elif status == 200:
+        print(_clean(result.get("markdown") or ""))
+    return END_EXIT.get(end, 11)
+
+
+def follow(
+    client: Any,
+    ns: argparse.Namespace,
+    lang: str,
+    debate_id: str,
+    workspace: str | None,
+    after: int = 0,
+    mine: set | None = None,
+    ended: bool = False,
+    out: Any = None,
+) -> str | int:
+    """Print each event after ``after`` as it arrives (``events.list`` long poll), other
+    people's text made terminal-safe, until ``debate.completed``: its status. With ``ended``
+    (the debate is over) it stops at the newest event: ``"ended"``. An int is an exit code: an
+    error, or ``--timeout`` ran out. ``mine``: the caller's human seats, answered here."""
+    from .cli import _clean, _fail
+
+    timeout = getattr(ns, "timeout", None)
+    until = time.monotonic() + timeout if timeout else None
+    while True:
         if until is not None and time.monotonic() >= until:
             _say("cli.run.timeout", lang, id=debate_id)
             return 12
         status, page = _call(client, "events.list",
-                             {"debate_id": debate_id, "after_seq": after, "wait_s": 25,
-                              "limit": 200}, workspace)  # fmt: skip
+                             {"debate_id": debate_id, "after_seq": after,
+                              "wait_s": 0 if ended else 25, "limit": 200}, workspace)  # fmt: skip
         if status == 0 or status >= 500 or status == 429:
             time.sleep(RETRY_S)
             continue
@@ -106,17 +146,34 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
             return _fail(page, status, ns.json, lang)
         for event in _clean(page["items"]):
             after = event["seq"]
-            print(event_line(event, lang), file=sys.stderr, flush=True)
-            if event["type"] == "turn.offered" and event["seat_id"] in mine:
+            as_json = out is not None and ns.json  # run keeps stdout for the result
+            line = json.dumps(event, ensure_ascii=False) if as_json else event_line(event, lang)
+            print(line, file=out or sys.stderr, flush=True)
+            if event["type"] == "turn.offered" and event["seat_id"] in (mine or ()):
                 _human_turn(client, debate_id, event["seat_id"], workspace, lang)
             if event["type"] == "debate.completed":
-                end = event["payload"].get("status", "failed")
-    status, result = _call(client, "result.get", {"debate_id": debate_id}, workspace)
-    if ns.json:
-        print(json.dumps(result if status == 200 else {"debate_id": debate_id, "status": end}))
-    elif status == 200:
-        print(_clean(result.get("markdown") or ""))
-    return END_EXIT.get(end, 11)
+                return str(event["payload"].get("status", "failed"))
+        if ended and after >= page["last_seq"]:
+            return "ended"
+
+
+def watch(ns: argparse.Namespace, parser: Any, lang: str) -> int:
+    """``debates watch ID [--from SEQ]``: follow a debate live on stdout (JSON lines with
+    ``--json``), resuming after ``SEQ``; exit 0 when the debate ends (design 20 section 5.1)."""
+    from .cli import _fail, client_for
+
+    workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None
+    client = client_for(ns, lang)
+    status, debate = _call(client, "debates.get", {"debate_id": ns.debate_id}, workspace)
+    if status == 0:
+        print(tr("cli.error.unreachable", lang, url=client.url), file=sys.stderr)
+        return 4
+    if status >= 400:
+        return _fail(debate, status, ns.json, lang)
+    ended = debate["status"] in END_EXIT
+    end = follow(client, ns, lang, ns.debate_id, workspace, ns.from_seq, ended=ended,
+                 out=sys.stdout)  # fmt: skip
+    return end if isinstance(end, int) else 0
 
 
 def event_line(event: dict, lang: str) -> str:
@@ -175,7 +232,7 @@ def seat_token(ns: argparse.Namespace, lang: str) -> str | None:
     return token
 
 
-def seat(ns: argparse.Namespace, lang: str) -> int:
+def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
     from ..runner.canary import REFUSED, claude_read_canary
     from .cli import Client, _url
 

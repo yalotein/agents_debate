@@ -134,6 +134,7 @@ agents-debate debates create "Should we adopt a four-day work week?" \
 agents-debate --json debates list --limit 20
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
 agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
+agents-debate debates watch ID [--from SEQ]          # follow live; JSON lines with --json; exit 0 when it ends
 agents-debate debates start ID | debates pause ID [--note N] | debates resume ID | debates stop ID --yes
 agents-debate debates say ID "Who pays for this?" [--kind comment|question|flag] [--target-seat SEAT_ID]
 agents-debate result show ID
