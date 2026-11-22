@@ -175,4 +175,16 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F29 | Imported history needs event types the catalogue lacks | `debate.imported` and `speech.imported` join the event catalogue (design 10 section 4) and its test (row 5.3) |
 | F30 | Seats of imported debates from the deleted direct-API stack | Kind stays `claude_code` (they never run again); `seats.meta.imported_provider` keeps the original provider and the history page shows "imported" (row 6.2) |
 | F31 | Re-guessing the debate language when only the topic changes | Not done. The language is settled at create, or again by an explicit null (`--language auto`) |
+| F32 | `tenant.denied` can be flooded with made-up workspace ids (NEW-139) | A path workspace id that agents_memory could never issue is refused before the gate with `WORKSPACE_NOT_AVAILABLE` and no audit row; `ad_audit_denied` also stops at 10 rows per user per minute across workspaces |
+| F33 | Who writes `engine_state` and the lease columns | Only the runner's definer functions. `ad_app` has no SELECT, INSERT or UPDATE on them (stricter than design 10 first said) |
+| F34 | `engine_state` at most 1 MB cannot hold the largest allowed debate | The CHECK allows 16 MiB; a write the store refuses for good ends the debate `failed`/`store_rejected`. The LangGraph checkpointer stays the upgrade path |
+| F35 | Codex seats | Never offered, even with `AD_ENABLE_CODEX=1`, until a Codex read canary prints REFUSED on the host (owner row 0.4 logs Codex in) |
+| F36 | `turn.progress.phase` for a local CLI speech | `writing` for the whole speech while the runner reads `--output-format json`; `searching` appears only if the runner moves to stream-json |
+| F37 | Rate of `events.list` | 60 a minute per credential, the stream form included; waiting long polls count against the stream limits (5 per user, 50 per debate) |
+| F38 | A waiting long poll holds one API worker thread | Accepted at the target load (one team). Move the long-poll routes to async when more than 30 wait at once |
+| F39 | Asking for the state a debate is already in (pause a paused debate) | `409 DEBATE_STATE_CONFLICT` with the current status in `details`, as design 10 and 12 say; design 20 corrected |
+| F40 | Name shown for an intervention's sender | The email part before `@`, else the user id, fenced as untrusted text, until agents_memory has a display name |
+| F41 | CLI flag names | The request field names (`--turn-token`, `--agent-id`, `--target-seat`): the parity test requires it; design 20 section 5.1 corrected |
+| F42 | A human seat nobody holds | It starts held by the debate's creator until `seats.assign`; `debates.start` refuses an unheld human seat |
+| F43 | Where a seat token is refused on other routes | An ASGI gate answers 401 before any body is parsed |
 

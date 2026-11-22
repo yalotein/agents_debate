@@ -210,7 +210,7 @@ AM routes behind the identity rows (checked): `AM/extensions/platform/app_routes
 | Error envelope | Same shape as AM (`AM/extensions/memory/error_catalog.py:152`): `{"error": {"code", "message", "message_zh", "request_id", "details"}}`. `message` is in the caller's language; `message_zh` is always there. A validation error always has `details.fields = [{field, reason}]`. | DIFC-11, RC-26 |
 | Language | `X-AD-Lang` first, then `Accept-Language`, then `en`. The user's choice beats the browser header. Detail in [40-i18n.md](40-i18n.md). | I18N-05 (AD side) |
 | Pagination | `limit` (default 50, 1 to 200) and an opaque `cursor` in; `next_cursor` out. Events page by `after_seq`. | MIFC-05 pattern |
-| Idempotency (B9) | Header `Idempotency-Key` (at most 128 characters) on `debates.create` and `interventions.post`. It is stored in a unique column on the row. The same key again returns the row that exists. No stored responses and no body compare, so the base's code `IDEMPOTENCY_KEY_REUSED` is dropped. Events keep their unique `(debate_id, idempotency_key)`. A turn is accepted once by its own unique index. Start, pause, resume and stop are safe to repeat: asking for the state you are in returns 200 and writes no event. | MIFC-06 pattern |
+| Idempotency (B9) | Header `Idempotency-Key` (at most 128 characters) on `debates.create` and `interventions.post`. It is stored in a unique column on the row. The same key again returns the row that exists. No stored responses and no body compare, so the base's code `IDEMPOTENCY_KEY_REUSED` is dropped. Events keep their unique `(debate_id, idempotency_key)`. A turn is accepted once by its own unique index. Start, pause, resume and stop are compare-and-set: asking for the state a debate is already in answers `409 DEBATE_STATE_CONFLICT` with the current status in `details`, which a client may treat as done (ruling F39). | MIFC-06 pattern |
 | Body cap (B14) | 1 MiB, checked before parsing, on every route: `PAYLOAD_TOO_LARGE`. Today's guard (`AD/agents_debate/server/webhook_server.py:79-137`) is kept and widened from two routes to all. | DIFC-11, ADV-06 pattern |
 | Rate limits (B14) | Per credential on the turn and intervention routes: `RATE_LIMITED` with `Retry-After`. The client address is trusted only from listed proxies. | MCQ-01 pattern |
 | Stream (B12) | `id:` is the event `seq`; `Last-Event-ID` resumes. Frames `reset` with reason `slow`, `auth` or `limit` tell the reader to reconnect, sign in again or wait. | RC-20 |
@@ -264,13 +264,13 @@ agents-debate [--json] [--lang en|zh] [--url URL] [--workspace ID] [--api-key-st
   debates list [--status S] [--mine] [--limit N] [--cursor C]
   debates show ID | update ID [...] | delete ID [--yes] | export ID [--format json|md] [-o PATH]
   debates start ID | pause ID [-m NOTE] | resume ID [-m NOTE] | stop ID [-m NOTE]
-  debates events ID [--after SEQ] [--limit N] [--wait S]
+  debates events ID [--after-seq SEQ] [--limit N] [--wait-s S]
   debates watch ID [--from SEQ]       reads the stream; reconnects with the last seq it saw
-  debates say ID TEXT [--kind comment|question|flag] [--to SEAT]
+  debates say ID TEXT [--kind comment|question|flag] [--target-seat SEAT_ID]
   seats assign DEBATE SEAT [--user ID | --release]
-  turns next [--agent NAME | --debate ID --seat SEAT] [--wait S]
-  turns submit TURN --token T (--text TEXT | @FILE | -)
-  turns decline TURN --token T [--reason TEXT]
+  turns next [--agent-id NAME | --debate-id ID --seat-id SEAT_ID] [--wait-s S]
+  turns submit TURN (TEXT | @FILE | -) --turn-token T
+  turns decline TURN --turn-token T [--reason TEXT]
   agents register NAME --kind connected | --kind a2a --card-url URL [--credential-stdin]
   agents list | show NAME | check NAME [--accept-card] | remove NAME [--yes]
   agents token create NAME | token list NAME | token revoke NAME TOKEN [--yes]
@@ -286,7 +286,7 @@ agents-debate [--json] [--lang en|zh] [--url URL] [--workspace ID] [--api-key-st
   operator: run on the server host; not capabilities
   serve [--host H] [--port P] [--with-runner]    API, MCP endpoint and static web files; spawns no debater
   runner [--kinds claude_code,codex]             claims debates and runs debater CLIs; opens no port
-  provision | migrate | mcp serve | import-archive PATH | legacy (the old modes; Waves 4 and 5 only)
+  provision | migrate | mcp serve | import-archive PATH
 ```
 
 Rules:
@@ -344,7 +344,7 @@ $ echo $?
 $ agents-debate debates watch 7f3c --workspace team_1a2b
 #12 round.started     round 1, opening
 #14 speech.accepted   Ana (support): ...
-$ agents-debate --json debates say 7f3c "What about cost?" --kind question --to Ben
+$ agents-debate --json debates say 7f3c "What about cost?" --kind question --target-seat <seat id>
 {"intervention_id": "b21e...", "status": "queued", "event_seq": 15}
 $ agents-debate --json debates pause 7f3c; echo $?   # she is not the host
 {"error": {"code": "HOST_REQUIRED", "message": "...", "message_zh": "...", "request_id": "...", "details": {}}}

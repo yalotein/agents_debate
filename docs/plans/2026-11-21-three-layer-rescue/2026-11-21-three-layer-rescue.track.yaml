@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1-4 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Wave 5 next
+  status: in progress - Waves 1-5 done, rows 8.5, 10.4, 10.7 done early; Wave 0 blocked on the owner; Waves 6 and 7 running side by side in worktrees
   next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-21T23:37:37Z'
+updated_at: '2026-11-22T06:05:00Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -48,13 +48,16 @@ plan:
   evidence: 'agents_debate a2ab397: gate_local --tier 2 on a throwaway Postgres and the agents_memory platform: tests 1181 passed; tier2 59 passed, including tests/test_face_behaviour.py (A creates in team T, member B reads, non-member C WORKSPACE_NOT_AVAILABLE, B removed then refused on HTTP, CLI and MCP with no restart, the three faces list the same rows) and tests/store/test_context_forgery.py (raw set_config as ad_app reads zero rows); parity tests green; every step PASS except secrets-history (owner 0.1). Review fix-up a2ab397. Rulings F25-F31.'
 - step: 'Wave 5 runner, events, turns, live rooms, pull seats and seat tokens'
   owner: dev worker
-  status: pending
+  status: done
+  evidence: 'agents_debate 9960fe9: gate_local --tier 2 tests 921 passed, tier2 102 passed, every step PASS except secrets-history (owner 0.1). Live: serve --with-runner with real Claude CLIs; connected seat in a second process took 3 of 3 turns; two members streamed identical events; 10 of 10 interventions delivered; debates watch followed to the end; judge_seat synthesis. Review fix-up e985b54; close-out 3a90d5c..9960fe9; rulings F32-F43. Two-machine seat run: owner (second machine).'
 - step: 'Wave 6 Vue frontend in the red brutalist language, light and dark, English and Chinese; Streamlit deleted when the two-browser test passes'
   owner: dev worker
-  status: pending
+  status: in progress
+  note: 'Lane worktree ad-w6, branch rescue/w6-frontend off 88fb462; brought onto the review branch when its check passes. The result screen for debate-result/1 and the ledger panel wait for a join row after Wave 7. Owner agreement with the frontend spec (row 6.0) is asked on the PR, not waited for.'
 - step: 'Wave 7 discussion protocol v2: speech footer, claim ledger, obligations, stages, evidence states, result document'
   owner: dev worker
-  status: pending
+  status: in progress
+  note: 'Lane worktree ad-w7, branch rescue/w7-protocol off 88fb462. NEW-173 (a debater answers a seat that never spoke) goes to the join row after Waves 6 and 7.'
 - step: 'Wave 8 memory through the front door: Debate Record v1, recall with trust labels, publish, contract test in both gates, Workbench evidence view'
   owner: dev worker
   status: in progress

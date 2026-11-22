@@ -145,7 +145,7 @@ Numbers for AD are starting values. A refused call answers `RATE_LIMITED` with `
 | Identity lookups | One `GET /am/v1/me` per credential per 30 s | AD cache | MCQ-01 exposure | 4 |
 | Turn routes | Per credential: `turns.next` 30 a minute, `turns.submit` and `turns.decline` 20 a minute | AD | B14 | 5 |
 | Interventions | 10 a minute per user; 50 undelivered per debate (`INTERVENTION_QUEUE_FULL`); 2,000 characters | AD | B14, RC-20 | 5 |
-| Live streams | 50 per debate, 5 per user; a reader 256 events behind is cut with `reset{slow}` | AD | B12 | 5 |
+| Live streams | 50 per debate, 5 per user, waiting long polls counted with them; a reader 256 events behind is cut with `reset{slow}`. `events.list` (stream form included) 60 a minute per credential (ruling F37) | AD | B12 | 5 |
 | Runs | 2 running and 10 queued per workspace (`WORKSPACE_RUN_LIMIT`) | AD | RC-23 | 5 |
 | Speech and reply size | Speech 64 KiB; A2A response 256 KiB; human turn 8,000 characters | AD | TB7 | 5, 9 |
 | AM: caller limits | Probes exempt above both limiters; the shared bucket off by default; signed-in traffic counted per credential hash; the statistics route needs a credential | AM | MCQ-01, MSEC-04, MSEC-09 | 2 |

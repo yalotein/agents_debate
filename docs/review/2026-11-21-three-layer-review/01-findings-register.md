@@ -15,7 +15,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | ID | Severity | Repo | Root cause | Findings | Plan rows | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | RC-01 | Critical | AD | Leaked credentials are still in git history and rotation was never confirmed | DSEC-01, CRIT-CON-02 | 0.1, 1.14 | done 1.14; blocked: owner 0.1 |
-| RC-02 | Critical | AD | The fourth human interruption crashes a debate (graph step budget counts speeches only) | DTR-01, DCQ-03 | 1.6, 5.4 | done 1.6; open 5.4 |
+| RC-02 | Critical | AD | The fourth human interruption crashes a debate (graph step budget counts speeches only) | DTR-01, DCQ-03 | 1.6, 5.4 | closed (rows 1.6, 5.4) |
 | RC-07 | Critical | AD | The Claude debater sandbox is a block list of seven tools; the operator's own tools and settings load | ADV-02, DISC-02, DSEC-02, CRIT-CON-01 | 1.4, 1.13 | closed (rows 1.4, 1.13) |
 | RC-03 | High | AD | The branch under review is red: 24 failing tests, lint and format errors, expired scan exceptions | DTR-03, DIFC-03, DISC-12, DCQ-11, DSEC-12, DTR-10 | 1.1, 1.2, 1.14 | closed (rows 1.1, 1.2, 1.14) |
 | RC-04 | High | AD | A failed CLI call is returned as a normal speech, so the circuit breaker never trips | DCQ-01, DISC-01 | 1.3 | closed (rows 1.3) |
@@ -27,10 +27,10 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-14 | High | AD | Recall ignores the topic, returns the running debate to itself, and drops who said what | MEMA-03, USER-06, DTR-08 | 1.8, 8.2 | done 1.8; open 8.2 |
 | RC-16 | High | AD | Without a model API key (the intended setup) there is no synthesis, and the conclusion never reaches Feishu | USER-01, DISC-05, DCQ-06, DISC-07 | 1.9, 3.1, 7.5, 10.1 | done 1.9, 3.1; open 7.5, 10.1 |
 | RC-18 | High | AD | One agent product per debate, not per debater; per-agent settings are dropped | ARCH-04, EXCH-02, USER-02 | 3.3 | closed (rows 3.3) |
-| RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | open 5.5, 6.4, 9.1, 9.2, 9.3 |
-| RC-20 | High | AD | One process-wide, one-slot message gateway: human messages are lost, a stop sticks forever, control routes steer nothing | EXCH-04, ADV-09, DCQ-09, DISC-11, DTR-05, EXCH-09, EXCH-10, ARCH-08, DCQ-08, DIFC-06, DTR-06, DIFC-01, DUI-06 | 1.7, 5.4, 5.6, 10.1 | done 1.7; open 5.4, 5.6, 10.1 |
+| RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | done 5.5; open 6.4, 9.1, 9.2, 9.3 |
+| RC-20 | High | AD | One process-wide, one-slot message gateway: human messages are lost, a stop sticks forever, control routes steer nothing | EXCH-04, ADV-09, DCQ-09, DISC-11, DTR-05, EXCH-09, EXCH-10, ARCH-08, DCQ-08, DIFC-06, DTR-06, DIFC-01, DUI-06 | 1.7, 5.4, 5.6, 10.1 | done 1.7, 5.4, 5.6; open 10.1 |
 | RC-21 | High | AD | The Feishu inbound door: any chat member can stop or steer, requests never expire, tokens are off on loopback | ADV-04, DSEC-06, ADV-10, DSEC-07, ADV-03, DSEC-08 | 1.9, 10.1 | done 1.9; open 10.1 |
-| RC-22 | High | AD | The Feishu agent stack is a drifted copy: wrong interrupt class, dropped memory, fixed bot names, two dispatchers | DCQ-05, ARCH-06, DISC-06, DCQ-04, ARCH-07, EXCH-07, EXCH-06, EXCH-08, DIFC-07 | 1.9, 5.6, 10.1 | done 1.9; open 5.6, 10.1 |
+| RC-22 | High | AD | The Feishu agent stack is a drifted copy: wrong interrupt class, dropped memory, fixed bot names, two dispatchers | DCQ-05, ARCH-06, DISC-06, DCQ-04, ARCH-07, EXCH-07, EXCH-06, EXCH-08, DIFC-07 | 1.9, 5.6, 10.1 | done 1.9, 5.6; open 10.1 |
 | RC-29 | High | AD | GUI setup traps: .env is never loaded, and the install guide binds the unauthenticated GUI to every interface | USER-05, USER-07 | 1.11, 6.5 | done 1.11; open 6.5 |
 | RC-31 | High | AD | The GUI is a one-person, one-tab tool: one browser session owns the debate, a refresh detaches it, and a human debater must sit at the server's terminal | DUI-02, CRIT-COV-01, CRIT-CON-03 | 1.11, 6.2, 6.3, 6.5 | done 1.11; open 6.2, 6.3, 6.5 |
 | RC-40 | High | AM | An encoded ? or # walks past six gateway deny rules | MSEC-01 | 2.1 | closed (rows 2.1) |
@@ -44,7 +44,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-12 | Medium | both | The debate reaches memory with a database login and a private import; no contract pins the two repos | DSEC-05, ARCH-11, MEMA-02, MSEC-02, MEMA-10, MEMA-07, MEMA-08 | 8.1, 8.4 | open 8.1, 8.4 |
 | RC-15 | Medium | AD | One failed memory call turns memory off for the rest of the debate and the run still reports success | ADV-08, MEMA-09 | 1.8 | closed (rows 1.8) |
 | RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | open 7.1, 7.2, 7.3, 7.4 |
-| RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | open 5.1, 5.2, 5.4, 10.2 |
+| RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | done 5.1, 5.2, 5.4; open 10.2 |
 | RC-24 | Medium | AD | No service layer: only the GUI can list or open a debate, no stable id, each surface builds its own config, no HTTP API and no MCP | DIFC-02, DIFC-09, DIFC-10 | 4.1, 4.3, 4.7 | closed (rows 4.1, 4.3, 4.7) |
 | RC-25 | Medium | AD | CLI traps: typos exit 0 and run nothing, two readers on one terminal, documented commands that do nothing | DIFC-05, USER-09, DIFC-08, DTR-12, DIFC-11, USER-10 | 1.12 | closed (rows 1.12) |
 | RC-26 | Medium | AD | Only the GUI labels are bilingual: no debate language, hardcoded mixed-language system text, CLI and Feishu English or Chinese only | I18N-03, I18N-04, I18N-07, USER-11, DIFC-12, ARCH-12, I18N-08, I18N-09, I18N-12, DUI-09 | 3.6, 4.3, 10.5 | done 3.6, 4.3; open 10.5 |
@@ -63,7 +63,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**25 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**26 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 

@@ -3,44 +3,52 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-4 done)
+## State (as of 2026-11-22, rescue plan Waves 1-5 done; Waves 6 and 7 running)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
-  `rescue/2026-11-21-memory-hardening`. Nothing is pushed or merged yet.
-- **Done:** Waves 1, 2 and 3 of the
+  `rescue/2026-11-21-memory-hardening`. Waves 6 and 7 run in their own worktrees on branches
+  `rescue/w6-frontend` and `rescue/w7-protocol` and come onto the review branch when their
+  checks pass. Nothing is pushed or merged yet.
+- **Done:** Waves 1 to 5 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
-  agents_memory rows 8.5, 10.4 and 10.7. There is one engine and no model API key anywhere in
-  this repository: the judge is a seat on the debate's own agent CLI. Debate language (`en`,
-  `zh`) is a config field. The code lives under `agents_debate/engine/`. Since Wave 4,
-  debates are rows in schema `agents_debate` inside agents_memory's Postgres, behind
-  row-level security; identity comes from agents_memory; `agents-debate serve` serves HTTP and
-  MCP, and the CLI, HTTP and MCP are generated from one registry (`service/`, `faces/`) with a
-  parity test. Nothing runs a debate through the new path yet: that is Wave 5's runner. The
-  old CLI modes run as `agents-debate legacy`. 25 of 48 root causes are closed (status column in the
+  agents_memory rows 8.5, 10.4 and 10.7. One engine, no model API key anywhere: the judge is a
+  seat on the debate's own agent CLI. Debates are rows in schema `agents_debate` inside
+  agents_memory's Postgres behind row-level security; identity comes from agents_memory; HTTP,
+  CLI and MCP are generated from one registry with a parity test. Since Wave 5,
+  `agents-debate runner` runs debates with a lease and resumes them from a snapshot; members
+  follow a debate live over the event stream (`debates watch` on the CLI), post interventions,
+  and steer it (start, pause, resume, stop); an agent on another machine takes a connected seat
+  with `agents-debate seat` and a seat token. The old CLI modes, the Feishu stack and the
+  webhook server are deleted. The Streamlit GUI is frozen until row 6.5 deletes it. 26 of 48
+  root causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
 - **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
   `secrets-history`, which waits on I-001. Install the hook once:
-  `git config core.hooksPath scripts/hooks`.
-- **Agent CLI login:** debaters run with `--setting-sources ""`, so the CLI must log in from the
-  environment (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, or the login variables the
-  CLI already uses). Readiness makes one sandboxed call and says what to do if it fails
-  (ruling F18).
+  `git config core.hooksPath scripts/hooks`. Tier 2:
+  `AD_GATE_AM_ROOT=<agents_memory checkout> bash scripts/gate_local.sh --tier 2` starts a
+  throwaway Postgres and the memory platform, provisions both, runs the tier-2 tests and tears
+  down; set `AD_GATE_PG_PORT` when two gates run at once.
+- **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude
+  settings is not read: use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from
+  `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat
+  process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a check
+  for it.
 - **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
-  `codex login`, which the mixed Claude+Codex checks wait on.
-- **Tier 2 gate:** `AD_GATE_AM_ROOT=<agents_memory checkout> bash scripts/gate_local.sh --tier 2`
-  starts a throwaway Postgres and the memory platform, provisions both, runs the tier-2 tests
-  and tears down.
-- **Next:** Wave 5 (the runner, the event stream, turns and seat tokens, live rooms).
+  `codex login` (Codex seats stay off until a Codex read canary passes, F35); a second machine
+  for the two-machine seat run.
+- **Next:** finish Waves 6 and 7, a join row (result screen, ledger panel, NEW-173), then
+  Waves 8 and 9, then 10.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (105, 5 open,
-  all Low, each with its plan row). Rulings F1-F24 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (175, 9 open,
+  each with its plan row). Rulings F1-F43 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue Wave 5: runner with leases and snapshots, event stream, interventions and host controls, pull seats and seat tokens, `seat`, `run` and `watch`; old CLI modes, Feishu stack and webhook server deleted | [changelog](changelogs/2026-11-22-rescue-wave-5.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 4: tenant store in agents_memory's database, identity through agents_memory, one service layer generating HTTP, CLI and MCP, parity and behaviour tests, tier-2 gate, import-archive | [changelog](changelogs/2026-11-22-rescue-wave-4.md) |
 | 2026-11-22 | Rescue Wave 3: one engine, judge on the debater CLI, model API stack deleted, provider per seat, debate language, `engine/`; agents_memory Workbench evidence view, saved account language, release acceptance | [changelog](changelogs/2026-11-22-rescue-wave-3.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-21 | Rescue Waves 1 and 2: PR #2 green and safe (allow-list sandbox, interruption budget, honest failures, memory and Feishu stop-gaps, local gate); agents_memory hardened (gateway bypass, rate limits, keys, operations) | [changelog](changelogs/2026-11-21-rescue-waves-1-2.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |

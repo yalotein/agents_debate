@@ -195,7 +195,7 @@ Check: `agents-debate migrate && pytest tests/store/test_accept_once.py tests/st
 | Table | Wave | Columns | Keys and grants |
 |---|---|---|---|
 | `debates` | 4 | `id uuid`, `title`, `topic` (max 2,000), `brief` (max 20,000), `language` (`en`, `zh`), `config jsonb`, `status` (`draft`, `queued`, `running`, `paused`, `completed`, `stopped`, `failed`), `status_reason`, `round int`, `next_seq bigint DEFAULT 1`, `created_by`, `idempotency_key`, `created_at`, `queued_at`, `started_at`, `ended_at`, `archived_at` | PK `id`. UNIQUE `(tenant, created_by, idempotency_key)`. Index `(tenant, status, created_at DESC)`. |
-| `debates` (more) | 5 | `current_turn_id`, `local_kinds text[]`, `runner_id`, `lease_until`, `lease_epoch int DEFAULT 0`, `reclaims int DEFAULT 0`, `engine_state jsonb`, `deadline_at`, `paused_at`, `stop_requested_at` | Index `(status, queued_at)`. `ad_app` has no SELECT on `engine_state` (column grants). |
+| `debates` (more) | 5 | `current_turn_id`, `local_kinds text[]`, `runner_id`, `lease_until`, `lease_epoch int DEFAULT 0`, `reclaims int DEFAULT 0`, `engine_state jsonb`, `deadline_at`, `paused_at`, `stop_requested_at` | Index `(status, queued_at)`. `ad_app` has no SELECT, INSERT or UPDATE on `engine_state` or the lease columns (column grants, ruling F33); only runner definers write them. |
 | `seats` | 4 | `id`, `debate_id`, `position int`, `name` (max 80), `stance` (`support`, `oppose`, `neutral`, `judge`), `role` (max 500), `kind` (`claude_code`, `codex`, `a2a`, `connected`, `human`), `agent_id`, `user_id`, `model`, `rules` (max 12,000), `status` (`active`, `muted`, `left`), `failures int`, `muted_until_round` | PK `id`. UNIQUE `(debate_id, position)`. UNIQUE `(debate_id, name)`. |
 | `events` | 4 | `debate_id`, `seq bigint`, `v smallint DEFAULT 1`, `type`, `actor_kind` (`system`, `runner`, `seat`, `user`), `actor_id`, `round`, `seat_id`, `payload jsonb`, `idempotency_key`, `created_at` | PK `(debate_id, seq)`. UNIQUE `(debate_id, idempotency_key)`. INSERT and SELECT only, for every runtime role. |
 | `audit_log` | 4 | `id bigint identity`, `actor_user_id`, `action`, `target`, `detail jsonb`, `request_id`, `created_at` | PK `id`. INSERT for `ad_app`; SELECT only when `ad_role()` is `owner`. |
@@ -247,7 +247,7 @@ On the stream each stored event is one frame: `id: <seq>`, `event: <type>`, `dat
 | Frame with no `seq` (live readers only, never replayed) | Payload |
 |---|---|
 | `presence` | `{users: [{user_id, display_name, role}]}` |
-| `turn.progress` | `{turn_id, phase: searching or writing, elapsed_s}` |
+| `turn.progress` | `{turn_id, phase: searching or writing, elapsed_s}`. A local CLI speech read with `--output-format json` reports `writing` throughout (ruling F36). |
 | `ping` | none, every 15 s |
 | `reset` | `{reason: slow or auth or limit}`; the server closes the stream after it |
 
@@ -309,10 +309,10 @@ The state is a plain JSON-shaped dictionary with no merge rules (`AD/agents_deba
 | Store failure (B17) | A speech that was produced but did not commit is kept in memory and the same commit is tried again: 6 tries over about 60 s. The model is not asked again. If it still fails, the runner takes no new turn for that debate and retries one transaction every 30 s: commit the speech, set `paused`, reason `store_unavailable`. A host resumes it. |
 | Lost answer to `turns.next` (B17) | A second `turns.next` by the same holder returns the same turn with a new token. The deadline does not move. |
 | Pause | The runner sets the debate down at the next turn boundary. Resume sets it `queued`, and any runner picks it up from `engine_state`. Pause, restart and crash recovery are one code path. |
-| Limits | 20 held debates per runner. 2 local CLI child processes at once. Lease 45 s, heartbeat 15 s. `engine_state` at most 1 MB. |
+| Limits | 20 held debates per runner. 2 local CLI child processes at once. Lease 45 s, heartbeat 15 s. `engine_state` at most 16 MiB (ruling F34); a write the store refuses for good ends the debate `failed`/`store_rejected`. A long poll holds one API worker thread; move the long-poll routes to async when more than 30 wait at once (F38). |
 | Sandbox | Claude: `--tools WebSearch` (or none), `--strict-mcp-config`, `--setting-sources ""`. Measured in R10: the old block list leaked a file outside the scratch folder, these flags did not. One scratch folder per turn. The child gets a short allow-list of environment names, with no `AD_*` name in it. Closes RC-07, RC-08. |
 
-`shortcut: whole-state snapshot per speech; move to the LangGraph Postgres checkpointer if a snapshot passes 1 MB or recovery inside a turn is needed.`
+`shortcut: whole-state snapshot per speech; move to the LangGraph Postgres checkpointer if snapshots near the 16 MiB cap or recovery inside a turn is needed.`
 
 ---
 
