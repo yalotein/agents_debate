@@ -62,7 +62,7 @@ def test_tier2_without_an_am_checkout_or_a_runtime_names_the_missing_key(tmp_pat
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     (tmp_path / ".venv" / "bin" / "python").symlink_to(sys.executable)
     env = {"AD_GATE_AM_ROOT": str(tmp_path), "C": str(tmp_path / "no-runtime")}
-    assert _tier2_setup(env) == "1|AGENTS_MEMORY_TEST_QA_DSN"
+    assert _tier2_setup(env) == "1|C"
 
 
 def test_gate_refuses_an_unknown_tier():

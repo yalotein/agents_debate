@@ -35,7 +35,7 @@ tier2_setup() {
         return 1
     fi
     if ! command -v "$C" >/dev/null 2>&1; then
-        t2_key=AGENTS_MEMORY_TEST_QA_DSN t2_detail="no container runtime (C=$C)"
+        t2_key=C t2_detail="no container runtime (C=$C)"
         return 1
     fi
     t2_dir=$(mktemp -d) || { t2_detail="mktemp failed"; return 1; }
