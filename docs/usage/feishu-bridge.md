@@ -45,19 +45,27 @@ an owner must bind it. Removing the account from the workspace stops its binding
 Settings (see `config/secrets.env.example`, section 7): `FEISHU_APP_ID`, `FEISHU_APP_SECRET`,
 `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY`, `FEISHU_GROUP_CHAT_ID`, and optionally
 `FEISHU_API_BASE` (default `https://open.feishu.cn/open-apis`). The bridge refuses to start when
-`AD_DSN`, `AD_RUNNER_DSN`, `AD_MIGRATE_DSN`, `AD_SECRET_KEY` or `AM_PG_OWNER_DSN` is set.
+any setting whose name ends in `_DSN` or `_PASSWORD`, or `AD_SECRET_KEY`, is set: it holds no store
+credential.
 
 ```bash
 printf '%s\n' "$BRIDGE_KEY" | agents-debate bridge feishu --debate DEBATE_ID \
-    --workspace TEAM --url https://debate.example --api-key-stdin --host 127.0.0.1 --port 8020
+    --workspace TEAM --url https://debate.example --api-key-stdin --host 127.0.0.1 --port 8020 \
+    --state /var/lib/agents-debate/bridge-DEBATE_ID.json
 ```
 
 It listens on one route, `POST /feishu/events`, and nothing else. Every request must be encrypted
 with the app's Encrypt Key and signed (`X-Lark-Signature`), carry the verification token, and be
 at most 64 KiB; the signed timestamp and the message time must be within 300 seconds, and an event
-id is handled once. Put the route behind your TLS proxy; the bridge itself speaks plain HTTP. It
-follows the debate from its newest event (`--from SEQ` to start earlier), reconnects to the event
-stream with `Last-Event-ID`, and exits 0 once the result is posted.
+id is handled once (a repeated command or message does nothing in the debate, after a restart
+too). A request that stalls for 10 seconds is cut off, and at most 32 are served at once. Put the
+route behind your TLS proxy; the bridge itself speaks plain HTTP. It reconnects to the event stream
+with `Last-Event-ID` and exits 0 once the result is posted. It starts after `--from SEQ`, else after
+the seq saved in `--state FILE` (written after each event; use one file per debate), else at the
+debate's newest event. Give `--state` to a bridge a service manager restarts: the restarted
+bridge posts what it missed, the result too when the debate ended meanwhile, and pieces it already
+sent within the hour are not shown twice. Global flags may come first
+(`agents-debate --url URL --workspace TEAM bridge feishu ...`).
 
 ## Owner steps for the live check (not done by the build)
 

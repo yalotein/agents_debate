@@ -7,6 +7,7 @@ piece once; the inbound route's body cap; the operator command's refusals.
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -15,8 +16,11 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from agents_debate import bridges
 from agents_debate.bridges import feishu, serve_inbound
+from agents_debate.bridges.relay import Relay
 from agents_debate.bridges.feishu import Dropped, Feishu, Inbound, Seen, authorize_inbound
+from agents_debate.faces.cli import Client
 from tests.bridges.fake_feishu import CHAT, FakeFeishu, encrypt, event, text_of
 
 SETTINGS = feishu.Settings("cli_test_app", "throwaway", "throwaway-verification-token",
@@ -60,6 +64,12 @@ def test_every_reason_a_message_is_dropped():
     assert isinstance(gate(raw, headers, seen=seen), Inbound)
     assert reason(*event("hi", event_id="evt-1"), seen=seen) == "replay"
     assert reason(*event("hi", chat="oc_other")) == "wrong_chat"
+    # A late message from another chat or a bot, or a late one again, is never answered.
+    assert reason(*event("hi", chat="oc_other", sent_at=old)) == "wrong_chat"
+    assert reason(*event("hi", kind="app", sent_at=old)) == "not_human"
+    raw, headers = event("hi", event_id="evt-late", sent_at=old)
+    assert reason(raw, headers, seen=seen) == "stale"
+    assert reason(raw, headers, seen=seen) == "replay"
     assert reason(*event("hi", kind="app")) == "not_human"
     assert reason(*event("", message_type="image")) == "not_text"
     assert reason(*event("x" * 2001)) == "too_large"
@@ -91,9 +101,29 @@ def test_pieces_keep_the_text_and_fit_the_limit():
     parts = feishu.pieces(text, 1000)
     assert len(parts) > 5 and all(len(p.encode()) <= 1000 for p in parts)
     assert "".join(parts).replace("\n", "") == text.replace("\n", "")
-    assert feishu.pieces("a" * 2500, 1000) == ["a" * 1000, "a" * 1000, "a" * 500]
+    room = 1000 - feishu.LINE_BYTES
+    assert feishu.pieces("a" * 2500, 1000) == ["a" * room, "a" * room, "a" * (2500 - 2 * room)]
     assert feishu.piece_id("d:7", 0) == feishu.piece_id("d:7", 0) != feishu.piece_id("d:7", 1)
     assert len(feishu.piece_id("d:7", "incomplete")) <= 50
+
+
+@pytest.mark.parametrize("text", [
+    "\n".join(["x"] * 20000),  # many short lines: each costs its element
+    '"' * 65536,  # escaped twice: four bytes a char
+    '\\\t"\n' * 16000,
+    "😀" * 20000 + "\n" + "词\n" * 5000,
+], ids=["short_lines", "quotes", "escapes", "wide"])  # fmt: skip
+def test_every_piece_as_sent_stays_under_feishus_30_kb(text):
+    parts = feishu.pieces(feishu.safe(text))
+    for i, part in enumerate(parts):
+        body = {
+            "msg_type": "post",
+            "receive_id": "oc_" + "c" * 60,
+            "uuid": feishu.piece_id("k", i),
+            "content": feishu.post('"' * 200 + f" ({i + 1}/{len(parts)})", part, "zh"),
+        }
+        assert len(json.dumps(body, ensure_ascii=False).encode()) < 30_000
+    assert "".join(parts).replace("\n", "") == feishu.safe(text).replace("\n", "")
 
 
 @pytest.fixture
@@ -129,6 +159,15 @@ def test_a_piece_that_keeps_failing_is_followed_by_the_incomplete_note(fake, mon
     assert [m["uuid"] for m in fake.messages] == [
         feishu.piece_id("deb:9", 0), feishu.piece_id("deb:9", "incomplete")]  # fmt: skip
     assert text_of(fake.messages[-1]).endswith("The rest is missing.")
+
+
+def test_an_api_that_cannot_answer_is_no_claim_that_there_is_no_result(fake):
+    """Status 0 (or a 5xx) is not ``RESULT_NOT_READY``: ``follow`` must come back for it."""
+    gone = Client("http://127.0.0.1:9", "sk_am_throwaway", "en")
+    relay = Relay(gone, Feishu(fake.settings()), "team", {"id": "d1", "seats": []})
+    with pytest.raises(OSError):
+        relay.post_result("completed")
+    assert fake.attempts == []
 
 
 class Recorder:
@@ -173,11 +212,11 @@ def test_the_inbound_route_answers_feishu_first_and_refuses_the_rest():
         server.shutdown()
 
 
-def run_bridge(env: dict, stdin: str = "") -> subprocess.CompletedProcess:
+def run_bridge(env: dict, stdin: str = "", before: tuple = ()) -> subprocess.CompletedProcess:
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("FEISHU_", "AD_", "AGENTS_MEMORY_"))}  # fmt: skip
     return subprocess.run(
-        [sys.executable, "-m", "agents_debate", "bridge", "feishu", "--debate", "d1"],
+        [sys.executable, "-m", "agents_debate", *before, "bridge", "feishu", "--debate", "d1"],
         env={**base, **env}, input=stdin, capture_output=True, text=True, timeout=60,
     )  # fmt: skip
 
@@ -191,10 +230,42 @@ def test_the_operator_command_refuses_missing_settings_a_store_credential_and_a_
     assert missing.returncode == 2 and "FEISHU_APP_SECRET" in missing.stderr
     store = run_bridge({**FEISHU_ENV, "AD_DSN": "postgresql://x@127.0.0.1/qa"})
     assert store.returncode == 2 and "AD_DSN" in store.stderr
+    for name in ("AD_APP_PASSWORD", "AGENTS_MEMORY_DSN", "AD_SECRET_KEY"):  # any store credential
+        refused = run_bridge({**FEISHU_ENV, name: "throwaway"})
+        assert refused.returncode == 2 and name in refused.stderr
     seat = run_bridge({**FEISHU_ENV, "AGENTS_MEMORY_API_KEY": "sk_ad_seat_x"})
     assert seat.returncode == 2 and "sk_am_" in seat.stderr
     zh = run_bridge({**FEISHU_ENV, "AGENTS_DEBATE_LANG": "zh"})
     assert zh.returncode == 2 and "访问密钥" in zh.stderr
+
+
+def test_the_operator_command_takes_the_global_url_and_names_an_api_that_is_not_there():
+    gone = run_bridge({**FEISHU_ENV, "AGENTS_MEMORY_API_KEY": "sk_am_throwaway"},
+                      before=("--url", "http://127.0.0.1:9", "--workspace", "TEAM"))  # fmt: skip
+    assert gone.returncode == 4 and "http://127.0.0.1:9" in gone.stderr
+    assert "Traceback" not in gone.stderr
+
+
+def test_a_stalled_request_is_cut_off_and_a_full_route_refuses_more(monkeypatch):
+    monkeypatch.setattr(bridges, "READ_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(bridges, "INBOUND_MAX", 1)
+    server = serve_inbound(Recorder(), SETTINGS, "127.0.0.1", 0)
+    try:
+        stalled = socket.create_connection(server.server_address, timeout=10)
+        stalled.sendall(b"POST /feishu/events HTTP/1.1\r\nHost: x\r\nContent-Length: 65536"
+                        b"\r\n\r\n{")  # fmt: skip
+        time.sleep(0.2)  # the one slot is held
+        with socket.create_connection(server.server_address, timeout=10) as second:
+            assert second.recv(1) == b""  # refused at once, no thread for it
+        started = time.monotonic()
+        assert stalled.recv(1) == b""  # closed by the read timeout, not held for ever
+        assert time.monotonic() - started < 5
+        stalled.close()
+        raw, headers = event("Who pays?", "ou_bea")
+        assert post_to(f"http://127.0.0.1:{server.server_address[1]}/feishu/events", raw,
+                       headers)[0] == 200  # the slot came back  # fmt: skip
+    finally:
+        server.shutdown()
 
 
 def test_seen_forgets_ids_after_the_window():

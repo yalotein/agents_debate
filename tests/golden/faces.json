@@ -290,37 +290,37 @@
    "permission": "host",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}},
+   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}, "idempotency_key": {"required": false, "default": null}},
    "destructive": false,
    "success": 200,
    "emits": ["control.paused"],
-   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/pause", "debates_pause", {"debate_id": ["path", true], "note": ["body", false]}],
-   "cli": ["debates pause", {"debate_id": ["ID", true], "note": ["--note", false]}],
-   "mcp": ["debate_pause", {"debate_id": true, "note": false, "workspace_id": false}, true]
+   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/pause", "debates_pause", {"debate_id": ["path", true], "note": ["body", false], "idempotency_key": ["body", false]}],
+   "cli": ["debates pause", {"debate_id": ["ID", true], "note": ["--note", false], "idempotency_key": ["--idempotency-key", false]}],
+   "mcp": ["debate_pause", {"debate_id": true, "note": false, "idempotency_key": false, "workspace_id": false}, true]
   },
   "debates.resume": {
    "permission": "host",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}},
+   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}, "idempotency_key": {"required": false, "default": null}},
    "destructive": false,
    "success": 200,
    "emits": ["control.resumed"],
-   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/resume", "debates_resume", {"debate_id": ["path", true], "note": ["body", false]}],
-   "cli": ["debates resume", {"debate_id": ["ID", true], "note": ["--note", false]}],
-   "mcp": ["debate_resume", {"debate_id": true, "note": false, "workspace_id": false}, true]
+   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/resume", "debates_resume", {"debate_id": ["path", true], "note": ["body", false], "idempotency_key": ["body", false]}],
+   "cli": ["debates resume", {"debate_id": ["ID", true], "note": ["--note", false], "idempotency_key": ["--idempotency-key", false]}],
+   "mcp": ["debate_resume", {"debate_id": true, "note": false, "idempotency_key": false, "workspace_id": false}, true]
   },
   "debates.stop": {
    "permission": "host",
    "faces": ["cli", "http", "mcp", "web"],
    "reasons": {},
-   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}},
+   "arguments": {"debate_id": {"required": true}, "note": {"required": false, "default": ""}, "idempotency_key": {"required": false, "default": null}},
    "destructive": true,
    "success": 200,
    "emits": ["control.stop_requested", "intervention.dropped", "debate.completed"],
-   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/stop", "debates_stop", {"debate_id": ["path", true], "note": ["body", false]}],
-   "cli": ["debates stop", {"debate_id": ["ID", true], "note": ["--note", false], "yes": ["--yes", false]}],
-   "mcp": ["debate_stop", {"debate_id": true, "note": false, "workspace_id": false}, true]
+   "http": ["POST", "/ad/v1/w/{ws}/debates/{debate_id}/stop", "debates_stop", {"debate_id": ["path", true], "note": ["body", false], "idempotency_key": ["body", false]}],
+   "cli": ["debates stop", {"debate_id": ["ID", true], "note": ["--note", false], "idempotency_key": ["--idempotency-key", false], "yes": ["--yes", false]}],
+   "mcp": ["debate_stop", {"debate_id": true, "note": false, "idempotency_key": false, "workspace_id": false}, true]
   },
   "interventions.post": {
    "permission": "participant",

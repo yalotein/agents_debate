@@ -51,6 +51,7 @@ class Ctx:
     agent_id: Any = None  # set for a seat token: the one agent it speaks for
     sender: str | None = None  # a bridge speaks for a bound person: their shown name
     channel: str | None = None  # and the chat it came from (``bridges.act_for``)
+    bridge: str | None = None  # and the bridge account that spoke for them
 
     @property
     def user_id(self) -> str:

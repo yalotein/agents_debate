@@ -114,7 +114,11 @@ def test_the_bridge_follows_a_debate_and_answers_the_group(fake, tmp_path):
                                     daemon=True)  # fmt: skip
         follower.start()
         try:
-            result_piece = run_the_room(fake, inbound, base, a, debate["id"], tmp_path)
+            restarted = serve_inbound(relay, fake.settings(), "127.0.0.1", 0)  # a new Seen
+            again = f"http://127.0.0.1:{restarted.server_address[1]}/feishu/events"
+            result_piece = run_the_room(fake, (inbound, again), base, a, debate["id"], tmp_path,
+                                        bridge.user_id)  # fmt: skip
+            restarted.shutdown()
             follower.join(120)
             assert ended == [0]  # the result went, then the bridge ended
         finally:
@@ -128,13 +132,25 @@ def test_the_bridge_follows_a_debate_and_answers_the_group(fake, tmp_path):
     assert "Claim map" in "\n".join(text_of(m) for m in results)
 
 
+def replayed(fake: FakeFeishu, url: str, sent: tuple[bytes, dict]) -> None:
+    """``sent`` pushed again to a bridge that has never seen it (as after a restart), once
+    its answer was tried again under the same uuid (so Feishu shows it once)."""
+    pushed = feishu.decrypt(fake.settings().encrypt_key, json.loads(sent[0])["encrypt"])
+    reply = feishu.piece_id(f"reply:{pushed['header']['event_id']}", 0)
+    before = fake.attempts.count(reply)
+    assert push(url, *sent) == 200
+    wait_until(lambda: fake.attempts.count(reply) > before, 30, "the replayed request's answer")
+
+
 def replies_to(fake: FakeFeishu, raw: bytes) -> list[str]:
     pushed = feishu.decrypt(fake.settings().encrypt_key, json.loads(raw)["encrypt"])
     wanted = pushed["event"]["message"]["message_id"]
     return [text_of(m) for m in fake.wait(lambda m: m["reply_to"] == wanted)]
 
 
-def run_the_room(fake: FakeFeishu, inbound: str, base: str, a, debate: str, tmp_path) -> str:
+def run_the_room(fake: FakeFeishu, urls: tuple[str, str], base: str, a, debate: str, tmp_path,
+                 bridge_user_id: str) -> str:  # fmt: skip
+    inbound, restarted = urls
     stranger = event("Let me in", "ou_stranger")
     assert push(inbound, *stranger) == 200
     (text,) = replies_to(fake, stranger[0])
@@ -153,21 +169,31 @@ def run_the_room(fake: FakeFeishu, inbound: str, base: str, a, debate: str, tmp_
     push(inbound, *event("Who pays for the bridge?", "ou_bea", event_id="evt-bea-1"))  # again
     (text,) = replies_to(fake, said[0])
     assert "Passed on to the debate" in text
+    replayed(fake, restarted, said)  # replayed after a restart: the API still makes one
     rows = one("SELECT count(*), min(display_name) FROM agents_debate.interventions"
                " WHERE debate_id = %s", debate)  # fmt: skip
     assert rows == (1, "Bea")
     payload = one("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
                   " AND type = 'intervention.posted'", debate)[0]  # fmt: skip
-    assert (payload["sender"], payload["via"]) == ("Bea", "feishu")
+    assert (payload["sender"], payload["via"], payload["bridge_user_id"]) == (
+        "Bea", "feishu", bridge_user_id)  # fmt: skip
 
+    sent = {}
     for command, word in (
         ("/pause", "Paused. The debate is now paused."),
         ("/resume", "Resumed. The debate is now waiting for a runner."),
     ):
-        sent = event(command, "ou_ann")  # Ann is the host
-        push(inbound, *sent)
-        (text,) = replies_to(fake, sent[0])
+        sent[command] = event(command, "ou_ann")  # Ann is the host
+        push(inbound, *sent[command])
+        (text,) = replies_to(fake, sent[command][0])
         assert text.endswith(word), text
+    replayed(fake, restarted, sent["/pause"])  # a captured /pause after a restart does nothing
+    assert one("SELECT status FROM agents_debate.debates WHERE id = %s", debate)[0] == "queued"
+    paused = one("SELECT count(*), min(actor_id), min(payload::text)::jsonb FROM"
+                 " agents_debate.events WHERE debate_id = %s AND type = 'control.paused'",
+                 debate)  # fmt: skip
+    assert paused[:2] == (1, a.user_id)
+    assert (paused[2]["via"], paused[2]["bridge_user_id"]) == ("feishu", bridge_user_id)
 
     result_piece = feishu.piece_id(f"{debate}:result", 1)
     fake.fail[result_piece] = 1  # the second piece of the result fails once
@@ -184,9 +210,10 @@ def run_the_room(fake: FakeFeishu, inbound: str, base: str, a, debate: str, tmp_
     return result_piece
 
 
-def test_the_operator_command_answers_the_group_and_exits_with_the_result(fake):
+def test_the_operator_command_answers_the_group_and_exits_with_the_result(fake, tmp_path):
     """``agents-debate bridge feishu`` as an operator runs it: key on stdin, settings from the
-    environment, the inbound port printed, a stopped debate's result posted, exit 0."""
+    environment, the inbound port printed, a stopped debate's result posted, exit 0. Restarted
+    with its ``--state`` behind, it posts what it missed, the result too; then nothing."""
     a, bridge = person(), person()
     team = new_team(a)
     join(a, team, bridge)
@@ -208,8 +235,9 @@ def test_the_operator_command_answers_the_group_and_exits_with_the_result(fake):
                 "FEISHU_VERIFICATION_TOKEN": TOKEN, "FEISHU_ENCRYPT_KEY": ENCRYPT_KEY,
                 "FEISHU_GROUP_CHAT_ID": CHAT, "FEISHU_API_BASE": fake.api,
                 "AGENTS_DEBATE_URL": url, "AGENTS_MEMORY_WORKSPACE_ID": team}  # fmt: skip
+        state = tmp_path / "bridge.json"
         command = [sys.executable, "-m", "agents_debate", "bridge", "feishu", "--debate", debate,
-                   "--port", "0", "--api-key-stdin"]  # fmt: skip
+                   "--port", "0", "--api-key-stdin", "--state", str(state)]  # fmt: skip
         proc = subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stderr=subprocess.PIPE,
                                 text=True)  # fmt: skip
         try:
@@ -227,5 +255,20 @@ def test_the_operator_command_answers_the_group_and_exits_with_the_result(fake):
             assert proc.wait(60) == 0, proc.stderr.read()
         finally:
             proc.kill()
+        last = json.loads(state.read_text())
+        assert last["debate_id"] == debate and last["seq"] > 1
+        result_id = feishu.piece_id(f"{debate}:result", 0)
+        sent = fake.attempts.count(result_id)
+
+        def restart() -> subprocess.CompletedProcess:
+            return subprocess.run(command, env=env, input=minted["api_key"] + "\n", text=True,
+                                  capture_output=True, timeout=60)  # fmt: skip
+
+        state.write_text(json.dumps({"debate_id": debate, "seq": 1}))  # down since seq 1
+        assert restart().returncode == 0
+        assert fake.attempts.count(result_id) == sent + 1  # posted again, under the same uuid
+        assert json.loads(state.read_text()) == last
+        done = restart()  # it saw the end: nothing left to post
+        assert done.returncode == 0 and fake.attempts.count(result_id) == sent + 1, done.stderr
     (result,) = [m for m in fake.messages if text_of(m).startswith("辩论结果")]
     assert result["uuid"] == feishu.piece_id(f"{debate}:result", 0)

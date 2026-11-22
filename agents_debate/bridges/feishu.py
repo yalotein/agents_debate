@@ -2,16 +2,17 @@
 
 In (design 12 section 7): every request to the bridge's one route passes ``authorize_inbound``.
 In this order it checks the source (the signature over the raw body with the encrypt key, then
-the verification token inside the decrypted event), freshness (the signed timestamp and the
-message's ``create_time`` within 300 s of now), replay (an event id already seen), the chat
-(``FEISHU_GROUP_CHAT_ID``), the sender (a person, not an app), the kind (text only) and the size
-(2,000 characters, the intervention limit). A dropped message carries its reason; the reasons
+the verification token inside the decrypted event), the signed timestamp (within 300 s of now),
+replay (an event id already seen), the chat (``FEISHU_GROUP_CHAT_ID``), the sender (a person,
+not an app), the message's ``create_time`` (within 300 s; checked after the chat and the sender,
+so a late message from another chat or a bot is never answered), the kind (text only) and the
+size (2,000 characters, the intervention limit). A dropped message carries its reason; the reasons
 in ``SILENT`` get no answer in the chat (an unproven source, a repeat, another chat, a bot), the
 others are answered so the sender knows why.
 
 Out: a text goes as a ``post`` whose elements are ``text`` tags only, so nothing in debate text
 becomes a link, a mention or formatting, and ``<at`` is defused as well. A long text goes in
-pieces of at most ``PIECE_BYTES``, each with a ``uuid`` made from the item and the piece
+pieces of at most ``PIECE_BYTES`` as sent (each line escaped twice), each with a ``uuid`` made from the item and the piece
 number: the same on every retry and after a restart, and Feishu keeps one message per uuid
 within an hour. A piece that still fails after ``RETRIES`` is followed by a short note that
 the rest is missing, so the group and the debate do not disagree in silence (EXCH-08).
@@ -40,7 +41,8 @@ logger = logging.getLogger(__name__)
 FRESH_S = 300
 TEXT_MAX = 2000
 BODY_MAX = 64 * 1024
-PIECE_BYTES = 8000  # a post body stays far below Feishu's 30 KB request limit
+PIECE_BYTES = 24_000  # lines as sent; with title and wrapper a request stays under Feishu's 30 KB
+LINE_BYTES = 39  # a line's ``[{"tag": "text", "text": ""}]`` escaped twice, separator included
 RETRIES, BACKOFF_S = 3, 1.0
 SILENT = frozenset({"bad_source", "replay", "wrong_chat", "not_human"})
 API = "https://open.feishu.cn/open-apis"
@@ -155,14 +157,14 @@ def authorize_inbound(
         )
     except (KeyError, TypeError, ValueError):
         raise Dropped("bad_source") from None
-    if abs(now - found.sent_at) > FRESH_S:
-        raise Dropped("stale", found)
     if not seen.first(found.event_id, now):
         raise Dropped("replay", found)
     if found.chat_id != settings.chat_id:
         raise Dropped("wrong_chat", found)
     if found.sender_kind != "user":
         raise Dropped("not_human", found)
+    if abs(now - found.sent_at) > FRESH_S:
+        raise Dropped("stale", found)
     if message.get("message_type") != "text" or not found.text:
         raise Dropped("not_text", found)
     if len(found.text) > TEXT_MAX:
@@ -189,23 +191,32 @@ def safe(text: str) -> str:
     return AT.sub("＜\\1", kept)
 
 
+def _cost(char: str) -> int:
+    """Bytes one char of a ``safe`` text takes in the request: escaped in ``content``, then in
+    the body (a quote or a backslash becomes four bytes, a tab three)."""
+    return 4 if char in '"\\' else 3 if char == "\t" else len(char.encode())
+
+
 def pieces(text: str, limit: int | None = None) -> list[str]:
-    """Whole lines while they fit ``limit`` UTF-8 bytes; a longer line is cut between chars."""
+    """Whole lines while they fit ``limit`` bytes as sent; a longer line is cut between chars."""
     limit = limit or PIECE_BYTES
     out: list[str] = []
     cur: list[str] = []
     size = 0
     for line in text.split("\n"):
-        while len(line.encode()) > limit:
-            cut = len(line.encode()[:limit].decode(errors="ignore"))
+        costs = [_cost(c) for c in line]
+        while LINE_BYTES + sum(costs) > limit:
+            cut, used = 0, LINE_BYTES
+            while used + costs[cut] <= limit:
+                used, cut = used + costs[cut], cut + 1
             out += ["\n".join(cur)] if cur else []
             out.append(line[:cut])
-            line, cur, size = line[cut:], [], 0
-        if cur and size + len(line.encode()) + 1 > limit:
+            line, costs, cur, size = line[cut:], costs[cut:], [], 0
+        if cur and size + LINE_BYTES + sum(costs) > limit:
             out.append("\n".join(cur))
             cur, size = [], 0
         cur.append(line)
-        size += len(line.encode()) + 1
+        size += LINE_BYTES + sum(costs)
     out += ["\n".join(cur)] if cur else []
     return [piece for piece in out if piece.strip()] or [""]
 

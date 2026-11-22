@@ -4,11 +4,15 @@ The bridge is an ordinary client of the debate API (decision D2) with one ``sk_a
 own: a member account of the workspace, never a model key. Out: it follows the debate's event
 stream and reconnects with ``Last-Event-ID``; it posts each accepted speech and, when the
 debate ends, its result (``debate-result/1`` as markdown, which says so when no synthesis was
-written). In: a message that passed ``feishu.authorize_inbound`` is sent for its sender
+written). After each event it saves the seq to ``state`` (when given), so a restart resumes
+there; the result is fetched again on the next connection when the API cannot answer.
+
+In: a message that passed ``feishu.authorize_inbound`` is sent for its sender
 (``X-AD-Sender: feishu:<open_id>``), so the API runs it as the account a workspace owner bound
 to that sender, and refuses it with ``SENDER_NOT_BOUND`` when there is none. ``/pause``,
 ``/resume`` and ``/stop`` are the debate's controls (a host's only); any other text is an
-intervention, once per Feishu event (``Idempotency-Key: feishu:<event_id>``). Every command
+intervention. Each acts once per Feishu event, after a restart too: the API keeps the
+``Idempotency-Key: feishu:<event_id>`` with what it did. Every command
 gets its result as a reply and every dropped message its reason, in the debate's language.
 """
 
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -36,8 +41,9 @@ RETRY_S = 5.0
 
 
 class Relay:
-    def __init__(self, client: Client, feishu: Feishu, workspace: str, debate: dict) -> None:
-        self.client, self.feishu, self.workspace = client, feishu, workspace
+    def __init__(self, client: Client, feishu: Feishu, workspace: str, debate: dict,
+                 state: str | None = None) -> None:  # fmt: skip
+        self.client, self.feishu, self.workspace, self.state = client, feishu, workspace, state
         self.debate_id = str(debate["id"])
         self.lang = client.lang = debate.get("language") or client.lang  # one chat, one language
         self.seats = {str(s["id"]): s for s in debate["seats"]}
@@ -120,13 +126,26 @@ class Relay:
         return False
 
     def post_result(self, status: str) -> None:
+        """The result document; OSError when the API cannot say whether there is one, so
+        ``follow`` reconnects and comes back to ``debate.completed``."""
         code, body = self._call("result.get", {"debate_id": self.debate_id})
         title = self.t("bridge.feishu.result.title")
+        error = body.get("error") if isinstance(body, dict) else None
         if code == 200 and isinstance(body, dict) and body.get("markdown"):
             self.say(f"{self.debate_id}:result", title, str(body["markdown"]))
-        else:  # no document: say so instead of posting nothing
-            text = self.t("bridge.feishu.result.none", status=status)
+        elif code == 200 or (isinstance(error, dict) and error.get("code") == "RESULT_NOT_READY"):
+            text = self.t("bridge.feishu.result.none", status=status)  # say so, not nothing
             self.say(f"{self.debate_id}:result", title, text)
+        else:
+            raise OSError(f"the result could not be read: HTTP {code}")
+
+    def save(self, seq: int) -> None:
+        """The last seq handled, in ``state`` (written whole, then renamed into place)."""
+        if not self.state:
+            return
+        with open(f"{self.state}.tmp", "w", encoding="utf-8") as fh:
+            json.dump({"debate_id": self.debate_id, "seq": seq}, fh)
+        os.replace(f"{self.state}.tmp", self.state)
 
     def follow(self, after: int) -> int:
         """The event stream from ``after`` to ``debate.completed``, reconnecting with
@@ -147,9 +166,11 @@ class Relay:
                             break  # slow, limit or auth: come back after the last event
                         if not isinstance(data, dict) or "seq" not in data:
                             continue  # ping, presence, turn.progress
-                        if self.on_event(data):
-                            return 0
+                        done = self.on_event(data)
                         after = data["seq"]
+                        self.save(after)
+                        if done:
+                            return 0
             except HTTPError as exc:
                 if exc.code in (401, 403, 404):
                     logger.warning("The event stream was refused: HTTP %s", exc.code)

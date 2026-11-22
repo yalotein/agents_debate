@@ -93,8 +93,7 @@ def post(ctx: Ctx, req: InterventionRequest) -> Intervention:
     seq = _append_event(
         ctx, req.debate_id, "intervention.posted",
         {"intervention_id": str(intervention_id), "kind": req.kind, "sender": name,
-         "target_seat_id": str(req.target_seat) if req.target_seat else None, "text": req.text,
-         **({"via": ctx.channel} if ctx.channel else {})},
+         "target_seat_id": str(req.target_seat) if req.target_seat else None, "text": req.text},
     )  # fmt: skip
     ctx.conn.execute(
         "UPDATE agents_debate.interventions SET event_seq = %s WHERE id = %s",

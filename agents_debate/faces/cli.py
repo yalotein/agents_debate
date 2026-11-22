@@ -458,12 +458,20 @@ def _serve(ns: argparse.Namespace, lang: str) -> int:
 def main(argv: list[str] | None = None) -> NoReturn:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = reader_lang(argv)
-    first = 0
+    first, given = 0, {}
     while first < len(argv) and argv[first].startswith("-"):  # global flags may come first
-        first += 2 if argv[first] in GLOBAL_VALUES else 1
+        flag, eq, value = argv[first].partition("=")
+        if flag in GLOBAL_VALUES and not eq:
+            value, first = (argv[first + 1 : first + 2] or [""])[0], first + 1
+        given[flag] = value
+        first += 1
     if argv[first : first + 1] and argv[first] in OPERATOR:
         word, rest = argv[first], argv[first + 1 :]
         os.environ["AGENTS_DEBATE_LANG"] = lang  # what --lang chose, for their own reader
+        for flag, name in (("--url", "AGENTS_DEBATE_URL"),
+                           ("--workspace", "AGENTS_MEMORY_WORKSPACE_ID")):  # fmt: skip
+            if given.get(flag):  # the global flags reach the command (its own flag still wins)
+                os.environ[name] = given[flag]
         module = "bridges" if word == "bridge" else word
         sys.exit(import_module(f"agents_debate.{module}").main(rest))  # operator one-shots
     parser = build_parser(lang)

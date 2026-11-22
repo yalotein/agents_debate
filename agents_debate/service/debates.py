@@ -196,6 +196,8 @@ def _append_event(
         (debate_id,),
     ).fetchone()
     seat_id, round_ = seat or (None, None)
+    if ctx.channel:  # a bridge spoke for this person: the event says through which account
+        payload = {**payload, "via": ctx.channel, "bridge_user_id": ctx.bridge}
     ctx.conn.execute(
         "INSERT INTO agents_debate.events (tenant, debate_id, seq, type, actor_kind, actor_id,"
         " round, seat_id, payload) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)",

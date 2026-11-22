@@ -24,10 +24,16 @@ HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds th
 
 class ControlRequest(DebateRef):
     note: Text = Field("", max_length=500)
+    idempotency_key: str | None = Field(None, min_length=1, max_length=128)
 
 
-def _lock(ctx: Ctx, debate_id: UUID, expect: tuple[str, ...]) -> tuple[str, bool]:
-    """The host's turn at a debate in one of ``expect``: ``(status, held by a runner)``."""
+def _lock(
+    ctx: Ctx, debate_id: UUID, expect: tuple[str, ...], key: str | None = None
+) -> tuple[str, bool] | None:
+    """The host's turn at a debate in one of ``expect``: ``(status, held by a runner)``, or
+    None when this account's control event already carries ``key``: a repeat, to be answered
+    with the debate as it is (checked under the row lock, so two copies of one request cannot
+    both act; stored, so it holds after a restart)."""
     row = ctx.conn.execute(
         f"SELECT created_by, status, stop_requested_at IS NOT NULL, {HELD}"
         " FROM agents_debate.debates WHERE id = %s FOR UPDATE",
@@ -36,6 +42,15 @@ def _lock(ctx: Ctx, debate_id: UUID, expect: tuple[str, ...]) -> tuple[str, bool
     if row is None:
         raise ApiError("NOT_FOUND", {"object": "debate"})
     ctx.require_host(row[0])
+    if (
+        key
+        and ctx.conn.execute(
+            "SELECT 1 FROM agents_debate.events WHERE debate_id = %s AND type LIKE 'control.%%'"
+            " AND actor_id = %s AND payload->>'idempotency_key' = %s",
+            (debate_id, ctx.user_id, key),
+        ).fetchone()
+    ):
+        return None
     if row[1] not in expect or row[2]:  # a stop already asked for wins over anything later
         raise ApiError("DEBATE_STATE_CONFLICT", {"status": row[1]})
     return row[1], row[3]
@@ -108,23 +123,33 @@ def _check_remote(ctx: Ctx, agent_ids: set) -> None:
         raise ApiError("AGENT_NOT_VERIFIED", {"reason": "card_changed"})
 
 
+def _said(req: ControlRequest) -> dict:
+    """A control event's payload: who, the note, and the key that makes a repeat do nothing."""
+    key = {"idempotency_key": req.idempotency_key} if req.idempotency_key else {}
+    return {"by": "user", "note": req.note, **key}
+
+
 def pause(ctx: Ctx, req: ControlRequest) -> Debate:
-    status, _ = _lock(ctx, req.debate_id, ("queued", "running"))
+    got = _lock(ctx, req.debate_id, ("queued", "running"), req.idempotency_key)
+    if got is None:
+        return read(ctx, req.debate_id)
+    status, _ = got
     _set(ctx, req.debate_id, status, "status = 'paused', status_reason = NULL, paused_at = now()")
-    _append_event(ctx, req.debate_id, "control.paused", {"by": "user", "note": req.note})
+    _append_event(ctx, req.debate_id, "control.paused", _said(req))
     return read(ctx, req.debate_id)
 
 
 def resume(ctx: Ctx, req: ControlRequest) -> Debate:
     """Back to the runner that still holds it, else to the queue; the pause does not count
     against the run's duration."""
-    _lock(ctx, req.debate_id, ("paused",))
+    if _lock(ctx, req.debate_id, ("paused",), req.idempotency_key) is None:
+        return read(ctx, req.debate_id)
     _set(
         ctx, req.debate_id, "paused",
         f"status = CASE WHEN {HELD} THEN 'running' ELSE 'queued' END, status_reason = NULL,"
         " queued_at = now(), deadline_at = deadline_at + (now() - paused_at), paused_at = NULL",
     )  # fmt: skip
-    _append_event(ctx, req.debate_id, "control.resumed", {"by": "user", "note": req.note})
+    _append_event(ctx, req.debate_id, "control.resumed", _said(req))
     return read(ctx, req.debate_id)
 
 
@@ -132,9 +157,12 @@ def stop(ctx: Ctx, req: ControlRequest) -> Debate:
     """Destructive. A running debate a runner holds is ended by its runner within seconds; any
     other ends now, with what is stored and no synthesis. A paused one opens no further turn, so
     waiting for its runner could leave it paused with a stop nobody acts on (W5-03)."""
-    status, held = _lock(ctx, req.debate_id, ("queued", "running", "paused"))
+    got = _lock(ctx, req.debate_id, ("queued", "running", "paused"), req.idempotency_key)
+    if got is None:
+        return read(ctx, req.debate_id)
+    status, held = got
     _set(ctx, req.debate_id, status, "stop_requested_at = now()")
-    _append_event(ctx, req.debate_id, "control.stop_requested", {"by": "user", "note": req.note})
+    _append_event(ctx, req.debate_id, "control.stop_requested", _said(req))
     if not held or status == "paused":
         end(ctx, req.debate_id)
     return read(ctx, req.debate_id)

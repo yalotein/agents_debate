@@ -113,5 +113,6 @@ def act_for(cap_id: str, ctx: Ctx, sender: str) -> None:
         raise ApiError("SENDER_NOT_BOUND")
     # shortcut: the rate limits already counted the bridge's own key, so a whole chat shares
     # one credential's rates (interventions 10 a minute); count per sender if a group hits it.
+    ctx.bridge = ctx.user_id  # every event of the call names the bridge too (_append_event)
     ctx.principal = Principal(row[0], None, "bridge", None, None, None)
     ctx.sender, ctx.channel = row[1], channel
