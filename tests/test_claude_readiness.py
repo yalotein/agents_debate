@@ -58,7 +58,8 @@ def test_not_logged_in_when_sandboxed_is_not_ready_and_says_what_to_do(fake_clau
     assert ready is False
     assert "not logged in" in reason
     assert "CLAUDE_CODE_OAUTH_TOKEN" in reason and "claude setup-token" in reason
-    assert "shell that starts agents_debate" in reason
+    assert "`claude login`" in reason and "ANTHROPIC_AUTH_TOKEN" in reason
+    assert '--setting-sources ""' in reason
     assert ACCOUNT_DETAIL not in reason
     (probe,) = probes()
     argv = probe["argv"]

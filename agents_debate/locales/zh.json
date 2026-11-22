@@ -178,6 +178,7 @@
   "cli.runner.canary_failed": "{prog}：错误：{kind} 的读取金丝雀未被拒绝；不提供该种类（E13）",
   "cli.runner.codex_off": "{prog}：错误：不提供 Codex：Codex 还没有读取金丝雀（D6、E13）",
   "cli.runner.no_dsn": "runner：错误：未设置 AD_RUNNER_DSN（请先 source scripts/secrets.sh）",
+  "cli.runner.not_logged_in": "claude CLI 在辩手的运行方式下未登录。辩手以 --setting-sources \"\" 运行，只保存在 Claude 设置中的登录不会被读取。请用 `claude login` 登录，或在启动 agents_debate 的进程环境中设置 CLAUDE_CODE_OAUTH_TOKEN（由 `claude setup-token` 生成）或 ANTHROPIC_AUTH_TOKEN（规则 F18 列出能传给 CLI 的变量）",
   "cli.seat.declined": "本机 CLI 未给出发言；已放弃该轮次",
   "cli.seat.file_mode": "seat：错误：{path} 可被他人读取；请设为权限 600",
   "cli.seat.late": "发言送达 API 之前该轮次已过期",

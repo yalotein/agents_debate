@@ -178,6 +178,7 @@
   "cli.runner.canary_failed": "{prog}: error: the read canary was not refused for {kind}; that kind is not offered (E13)",
   "cli.runner.codex_off": "{prog}: error: Codex is not offered: there is no read canary for Codex yet (D6, E13)",
   "cli.runner.no_dsn": "runner: error: AD_RUNNER_DSN is not set (source scripts/secrets.sh)",
+  "cli.runner.not_logged_in": "the claude CLI is not logged in for a debater. A debater runs with --setting-sources \"\", so a login kept only in Claude settings is not read. Log in with `claude login`, or set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_AUTH_TOKEN in the environment of the process that starts agents_debate (ruling F18 lists the variables that reach the CLI)",
   "cli.seat.declined": "the local CLI gave no speech; turn declined",
   "cli.seat.file_mode": "seat: error: {path} may be read by others; make it mode 600",
   "cli.seat.late": "the turn's deadline passed before the speech reached the API",

@@ -233,7 +233,7 @@ def seat_token(ns: argparse.Namespace, lang: str) -> str | None:
 
 
 def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
-    from ..runner.canary import REFUSED, claude_read_canary
+    from ..runner.canary import REFUSED, claude_read_canary, refusal
     from .cli import Client, _url
 
     if ns.provider == "codex":  # D6, E13: there is no read canary for Codex yet
@@ -244,8 +244,7 @@ def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
         return 2
     verdict, lines = claude_read_canary()
     if verdict != REFUSED:
-        print("\n".join(lines), file=sys.stderr)
-        _say("cli.runner.canary_failed", lang, prog="seat", kind=ns.provider)
+        refusal(lines, "seat", ns.provider, lang)
         return 1
     client = Client(_url(ns), token, "en" if ns.json else lang)
     workspace = ns.workspace or os.environ.get("AGENTS_MEMORY_WORKSPACE_ID") or None

@@ -185,7 +185,23 @@ def test_nonzero_exit_is_a_failure_even_with_a_result_on_stdout(cli):
     result = call("say something")
 
     _failed(result)
-    assert result.error.endswith("exited with status 23")
+    assert result.error.endswith('exited with status 23; it said "must not be accepted"')
+
+
+def test_a_failed_cli_s_own_words_reach_the_error_as_one_short_quoted_line(cli):
+    """NEW-170: "Not logged in" is in the result event, not on stderr; it is untrusted text."""
+    words = "Not logged in \\u00b7 Please run /login\\n\\u001b[2J" + "x" * 400
+    call, _, _ = cli(
+        f'#!/usr/bin/env bash\necho \'{{"type":"result","is_error":true,"result":"{words}"}}\''
+        "\nexit 1\n"
+    )
+
+    error = call("say something").error
+
+    assert "exited with status 1; it said " in error
+    said = error.split("; it said ", 1)[1]
+    assert said.startswith('"Not logged in · Please run /login [2J') and said.endswith('x"')
+    assert len(said) == 302 and "\n" not in said and "\x1b" not in said
 
 
 def test_output_over_the_cap_is_refused(cli, monkeypatch):

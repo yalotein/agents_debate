@@ -146,3 +146,24 @@ def test_seat_names_itself_in_a_refusal():
     """NEW-171: seat shares the runner's refusal texts, but not its name."""
     codex = seat_cli("--provider", "codex", AGENTS_DEBATE_SEAT_TOKEN="sk_ad_seat_abc")
     assert codex.stderr.startswith("seat: error: Codex is not offered")
+
+
+def test_seat_says_how_to_log_in_when_the_cli_is_not(tmp_path):
+    """NEW-170: a CLI that is not logged in is told what to do, with the CLI's own words (one
+    quoted line) in the canary's report."""
+    fake = tmp_path / "claude"
+    fake.write_text(
+        "#!/bin/sh\ncat >/dev/null\n"
+        'echo \'{"type":"result","is_error":true,"result":"Not logged in \\u00b7 Please run /login"}\'\n'
+        "exit 1\n"
+    )
+    fake.chmod(0o755)
+    out = seat_cli(AGENTS_DEBATE_SEAT_TOKEN="sk_ad_seat_abc",
+                   PATH=f"{tmp_path}:{os.environ['PATH']}")  # fmt: skip
+    assert out.returncode == 1
+    assert 'exited with status 1; it said "Not logged in · Please run /login"' in out.stderr
+    assert "seat: error: the read canary was not refused for claude_code" in out.stderr
+    assert "runner: error" not in out.stderr
+    for what in ('--setting-sources ""', "`claude login`", "CLAUDE_CODE_OAUTH_TOKEN",
+                 "`claude setup-token`", "ANTHROPIC_AUTH_TOKEN", "F18"):  # fmt: skip
+        assert what in out.stderr, what

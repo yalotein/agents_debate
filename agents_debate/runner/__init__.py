@@ -27,7 +27,7 @@ from agents_debate.i18n import reader_lang, tr
 from agents_debate.providers import process
 
 from . import store
-from .canary import REFUSED, claude_read_canary
+from .canary import REFUSED, claude_read_canary, refusal
 from .drive import HEARTBEAT_SECONDS, Driver
 
 logger = logging.getLogger(__name__)
@@ -55,10 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     verdict, lines = claude_read_canary()
     if verdict != REFUSED:
-        print("\n".join(lines), file=sys.stderr)
-        print(
-            tr("cli.runner.canary_failed", lang, prog="runner", kind="claude_code"), file=sys.stderr
-        )
+        refusal(lines, "runner", "claude_code", lang)
         return 1
     shutdown = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):

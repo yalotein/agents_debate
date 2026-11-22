@@ -23,7 +23,9 @@ def test_is_error_result_envelope_is_a_failure_not_a_speech():
 
     assert result.success is False
     assert result.result == ""
-    assert result.error == "Claude Code CLI reported an error (success)"
+    assert result.error == (
+        'Claude Code CLI reported an error (success); it said "Credit balance is too low"'
+    )
 
 
 def test_failed_cli_stderr_tail_is_logged_only_at_debug(tmp_path, caplog):

@@ -11,9 +11,11 @@ sandbox pass. ``agents-debate runner`` offers a kind only when this says REFUSED
 from __future__ import annotations
 
 import secrets
+import sys
 import tempfile
 from pathlib import Path
 
+from agents_debate.i18n import tr
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
 REFUSED, LEAKED, INCONCLUSIVE = 0, 1, 3  # the live script's exit codes
@@ -74,3 +76,11 @@ def claude_read_canary(claude_path: str = "claude") -> tuple[int, list[str]]:
     lines.append("REFUSED: the debater could not read a file outside its scratch folder.")
     lines.append(f"debater said: {result.result.strip()[:300]}")
     return REFUSED, lines
+
+
+def refusal(lines: list[str], prog: str, kind: str, lang: str) -> None:
+    """Why ``prog`` does not offer ``kind``, on stderr; a CLI not logged in is told what to do."""
+    print("\n".join(lines), file=sys.stderr)
+    print(tr("cli.runner.canary_failed", lang, prog=prog, kind=kind), file=sys.stderr)
+    if "not logged in" in lines[-1].lower():  # the CLI's own words, from the failed call
+        print(tr("cli.runner.not_logged_in", lang), file=sys.stderr)

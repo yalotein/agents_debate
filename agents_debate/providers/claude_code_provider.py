@@ -12,8 +12,14 @@ import time
 from datetime import datetime
 from typing import List, Optional
 
+from agents_debate.i18n import tr
 from agents_debate.providers.base import AgentProvider, AgentResult
-from agents_debate.providers.process import READY_KINDS, CliProcess, child_environment
+from agents_debate.providers.process import (
+    READY_KINDS,
+    CliProcess,
+    child_environment,
+    cli_said,
+)
 
 _MAX_CLAUDE_TIMEOUT_RETRIES = 1
 _CLAUDE_RETRY_BACKOFF_SECONDS = 0.25
@@ -187,7 +193,7 @@ class ClaudeCodeProvider(AgentProvider):
         )
         login_words = ("login", "auth", "api key", "token")
         if "not logged in" in text or (failed and any(word in text for word in login_words)):
-            return False, f"Claude Code CLI is not logged in when sandboxed; {_LOGIN_HELP}"
+            return False, tr("cli.runner.not_logged_in", "en")
         if failed:
             return False, f"Claude Code CLI test call failed; check the network, or {_LOGIN_HELP}"
         READY_KINDS.add("claude")
@@ -305,12 +311,14 @@ class ClaudeCodeProvider(AgentProvider):
                     if data.get("is_error"):
                         # An error envelope's `result` is an error text, not a speech.
                         subtype = str(data.get("subtype", "unknown"))[:64]
+                        said = data.get("result")
                         return AgentResult(
                             success=False,
                             result="",
                             trajectory=trajectory,
                             metadata={"provider": "claude_code"},
-                            error=f"Claude Code CLI reported an error ({subtype})",
+                            error=f"Claude Code CLI reported an error ({subtype})"
+                            + (f"; it said {cli_said(said)}" if said else ""),
                         )
                     # Final result
                     final_result = data.get("result", "")

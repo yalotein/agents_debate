@@ -6,12 +6,14 @@ whole process tree, a writer thread (a child that never reads stdin cannot
 block the caller), a deadline, an output cap and a bounded stderr tail.
 """
 
+import json
 import logging
 import os
 import signal
 import subprocess
 import threading
 import time
+import unicodedata
 from typing import List, Optional
 
 logger = logging.getLogger(__name__)
@@ -71,6 +73,24 @@ def child_environment(kind: str) -> dict[str, str]:
     """The environment a ``kind`` CLI child gets: the allow list, nothing else."""
     allowed = CHILD_ENV[kind]
     return {name: value for name, value in os.environ.items() if name.upper() in allowed}
+
+
+def cli_said(text: object) -> str:
+    """The CLI's own words in an error: untrusted, so one quoted line of at most 300 characters."""
+    flat = "".join(c for c in " ".join(str(text).split()) if unicodedata.category(c)[0] != "C")
+    return json.dumps(flat[:300], ensure_ascii=False)
+
+
+def _result_text(stdout: bytes) -> str:
+    """The ``result`` text of the last result event on stdout (``json``/``stream-json``), or ""."""
+    for line in reversed(stdout.decode(errors="replace").splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            return str(event.get("result") or "")
+    return ""
 
 
 class CliProcess:
@@ -214,7 +234,9 @@ class CliProcess:
                 logger.debug(
                     "%s stderr tail: %s", self.label, bytes(stderr_tail).decode(errors="replace")
                 )
-                return None, f"{self.label} exited with status {proc.returncode}"
+                error = f"{self.label} exited with status {proc.returncode}"
+                said = _result_text(bytes(stdout_buffer))  # "Not logged in" comes here, not stderr
+                return None, f"{error}; it said {cli_said(said)}" if said else error
             try:
                 return bytes(stdout_buffer).decode("utf-8"), None
             except UnicodeDecodeError:
