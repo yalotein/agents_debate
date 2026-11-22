@@ -3,5 +3,7 @@
 -- agents_debate.schema_migrations.
 SET LOCAL lock_timeout = '5s';
 
+DROP FUNCTION IF EXISTS agents_debate.ad_close_stopped_ledger(uuid);
+
 DROP TABLE IF EXISTS agents_debate.blind_spots, agents_debate.questions, agents_debate.replies,
     agents_debate.claims;

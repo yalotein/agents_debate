@@ -137,6 +137,54 @@ def test_a_stop_of_a_paused_debate_its_runner_still_holds_ends_it_now(room):
     assert_stopped_result(room, debate)  # paused: its runner will never finish it
 
 
+def test_a_paused_debate_stopped_by_the_host_has_its_ledger_closed_in_its_result(room):
+    """W7-08: no judge node runs for it, so the stop closes the ledger the same way, once."""
+    api, a, _b, team = room
+    debate = make(room, seats=3, start=False)
+    one("UPDATE agents_debate.debates SET status = 'paused', paused_at = now(),"
+        " started_at = now() WHERE id = %s RETURNING id", debate)  # fmt: skip
+    with connect("owner") as conn:
+        tenant, ana, ben, cy = conn.execute(
+            "SELECT min(tenant), (array_agg(id ORDER BY position))[1],"
+            " (array_agg(id ORDER BY position))[2], (array_agg(id ORDER BY position))[3]"
+            " FROM agents_debate.seats WHERE debate_id = %s", (debate,)).fetchone()  # fmt: skip
+
+        def claim(label, seat, status, seq):
+            return conn.execute(
+                "INSERT INTO agents_debate.claims (tenant, debate_id, label, seat_id, round, text,"
+                " status, event_seq) VALUES (%s, %s, %s, %s, 1, %s, %s, %s) RETURNING id",
+                (tenant, debate, label, seat, f"claim {label}", status, seq)).fetchone()[0]  # fmt: skip
+
+        def rebut(claim_id, seat, seq, withdrawn=None):
+            conn.execute(
+                "INSERT INTO agents_debate.replies (tenant, debate_id, claim_id, seat_id, round,"
+                " move, text, withdrawn_round, event_seq) VALUES (%s, %s, %s, %s, 2, 'rebut',"
+                " 'no', %s, %s)", (tenant, debate, claim_id, seat, withdrawn, seq))  # fmt: skip
+
+        rebut(claim("A1", ana, "contested", 1), ben, 4)  # Ana is told of it and ignores it
+        claim("B1", ben, "open", 2)  # nobody ever replies
+        rebut(claim("C1", cy, "open", 3), ben, 5, withdrawn=3)  # examined, then reopened (F52)
+        conn.execute(
+            "INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage, status,"
+            " obligations, speech_seq) VALUES (%s, %s, %s, 3, 'rebuttal', 'accepted',"
+            " '[{\"label\": \"A1\", \"by\": \"B\"}]', 6)", (tenant, debate, ana))  # fmt: skip
+        conn.execute(
+            "INSERT INTO agents_debate.questions (tenant, debate_id, label, seat_id, to_seat_id,"
+            " round, text) VALUES (%s, %s, 'Q1', %s, %s, 2, 'who pays?')",
+            (tenant, debate, cy, ben))  # fmt: skip
+
+    assert act(room, a, debate, "stop").json()["status"] == "stopped"
+
+    body = api.get(f"/ad/v1/w/{team}/debates/{debate}/result", headers=auth(a)).json()
+    assert [c["label"] for c in body["unanswered_attacks"]] == ["A1"]
+    assert [c["label"] for c in body["unexamined"]] == ["B1", "C1"]
+    assert [(s["source"], s["basis"]) for s in body["blind_spots"]] == [
+        ("unanswered_attack", ["A1"]), ("unexamined_claim", ["B1"]),
+        ("unanswered_question", ["Q1"])]  # fmt: skip
+    assert [q["status"] for q in body["open_questions"]] == ["unanswered"]
+    assert types(debate).count("blind_spot.added") == 3
+
+
 def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp_path):
     _api, a, b, _team = room
     bin_dir = fake_cli(tmp_path, seconds=1.0)

@@ -142,9 +142,10 @@ def stop(ctx: Ctx, req: ControlRequest) -> Debate:
 
 def end(ctx: Ctx, debate_id: UUID) -> None:
     """The debate ends ``stopped``; its open turns are canceled, its waiting interventions
-    dropped, and its result (no synthesis, reason ``STOPPED``, every computed section from the
-    stored ledger and speeches) written, all in this transaction
-    and with no runner lease: no runner will ever finish it (NEW-141)."""
+    dropped, its ledger closed as the judge node closes it (W7-08), and its result (no
+    synthesis, reason ``STOPPED``, every computed section from the stored ledger and speeches)
+    written, all in this transaction and with no runner lease: no runner will ever finish it
+    (NEW-141)."""
     from ..engine.judge import no_synthesis
 
     row = ctx.conn.execute(
@@ -153,6 +154,8 @@ def end(ctx: Ctx, debate_id: UUID) -> None:
         " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int",
         (debate_id,),
     ).fetchone()
+    # The judge node never runs for it: close its ledger the same way first (W7-08).
+    ctx.conn.execute("SELECT agents_debate.ad_close_stopped_ledger(%s)", (debate_id,))
     document, text = compose(
         ctx.conn, debate_id, "stopped", "stopped_by_host", no_synthesis("STOPPED"), row[0]
     )
