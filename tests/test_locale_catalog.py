@@ -201,3 +201,6 @@ def test_chinese_style_and_glossary():
         assert not any(word in text for word in BANNED_ZH), key
     for key, text in catalogue("en").items():
         assert not re.search(r"\b(tenant|Space)\b", text), key
+        # Ruling A2 / design 40 section 8: the host is 房主; 主持人 is the engine's moderator.
+        if re.search(r"\bhost\b", text, re.I):
+            assert "主持人" not in catalogue("zh")[key], key
