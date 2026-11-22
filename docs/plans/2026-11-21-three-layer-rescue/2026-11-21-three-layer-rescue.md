@@ -239,6 +239,24 @@ About 10 files, +900 lines.
 
 **Check:** a conformance test against a server built with the official SDK (duplicate send, slow task cancelled, changed card refused, private address refused); one debate with a `claude_code`, a `connected` and an `a2a` seat completes.
 
+### Join row · After Waves 6, 7 and 8 (agents_debate)
+
+The parts that needed the web app (Wave 6), the protocol (Wave 7) and memory (Wave 8) together. Added 2026-11-22 from the findings each wave left for it.
+
+| # | Change | Closes |
+|---|---|---|
+| J.1 | Backend leftovers: `agents.remove` refused while the agent holds a seat in a debate that has not ended (the refusal lists them); `debates.update` keeps human seat holders; `debates.list` returns the round and seat counts by kind; name lookups cached so page loads stay under agents_memory's per-caller limit; an offered turn is not `writing`; `system.doctor` reports runners, memory and the remote-agent protocol | NEW-252, NEW-253, NEW-254, NEW-256, NEW-259, NEW-260 |
+| J.2 | CLI and docs: `result show --format json\|md`, `debates export --format md`; README and README_zh list agents_memory as required and `serve`, `runner` and `doctor` fail with one clear line when it is unreachable (F57); `run.sh` and the live E03 probe fixed or deleted; the bridge's late-deadline traceback | NEW-210, NEW-211, NEW-242, NEW-265, NEW-266, NEW-293 |
+| J.3 | Names in the room: "Here now" and a human seat's holder show the sender name interventions use (F40), never a bare account id | NEW-277 |
+| J.4 | The result screen for `debate-result/1` (claim map, evidence table, concessions, open questions, blind spots, dissent, positions, verdict) and the room's ledger panel (Claims, Evidence, Questions) with the claim states including `agreed` (F62) and the "Must answer" lists | NEW-245, Wave 7 web half |
+| J.5 | A human seat answers its duties from the browser: the turn form builds the footer from fields (F53); a reply to a seat that never spoke is refused against the ledger and the brief lists who has not spoken | NEW-224, NEW-173 |
+| J.6 | Memory in the web app: the publish dialog (content groups, the `human_text` tick), a follow-up from a result (`from_debate_id`) with the lineage line, the room's Memory tab with the recalled lines and their labels | Wave 8 web half |
+| J.7 | Web remainders: invites sent to me and the mailed-link landing (F59), the Workbench link (F60), the theme script as a file before first paint (F61), interventions preselected `all` (F63), the settings loading state, the room switch race, A2A agent pages (register, check, accept a changed card), the report state after a stop | NEW-243, NEW-249, NEW-250, NEW-251, NEW-264, NEW-276, NEW-279 |
+| J.8 | Room and identity spec remainders: each part listed in NEW-278 built, or ruled out with a written reason | NEW-278 |
+| J.9 | The Integrations page for the Feishu bridge (design 33 section 7.15): bind, list and unbind senders | NEW-282 |
+
+**Check:** the two-browser test, extended: member A creates a debate question first, member B joins and takes a human seat; both follow it live; B answers a duty from the turn form; the debate ends and both see the result screen with claims, evidence, concessions, open questions and blind spots; A publishes from the dialog; a follow-up made from the result shows the earlier debate in its Memory tab. Every new page in English and Chinese, light and dark, 1440 and 390 wide; the parity test green; `gate_local.sh --tier 2` passes every step except `secrets-history` (I-001).
+
 ### Wave 10 · Bridges, operations, polish (both)
 
 | # | Change | Closes |
