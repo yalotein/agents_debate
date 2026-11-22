@@ -142,23 +142,13 @@ def request(
 
 
 def _resolve(url: str, seconds: float) -> egress.Destination:
-    """The guard's lookup within ``seconds``: ``getaddrinfo`` itself has no timeout."""
-    found: list[egress.Destination | egress.Refused] = []
-
-    def look() -> None:
-        try:
-            found.append(egress.resolve(url, allow_loopback=allow_loopback()))
-        except egress.Refused as refused:
-            found.append(refused)
-
-    worker = threading.Thread(target=look, daemon=True)
-    worker.start()
-    worker.join(seconds)
-    if not found:
-        raise A2AError("AGENT_TIMEOUT", "lookup")
-    if isinstance(found[0], egress.Refused):
-        raise A2AError("AGENT_UNREACHABLE", found[0].reason)
-    return found[0]
+    """The guard's lookup within ``seconds``."""
+    try:
+        return egress.resolve_within(seconds, url, allow_loopback=allow_loopback())
+    except TimeoutError:
+        raise A2AError("AGENT_TIMEOUT", "lookup") from None
+    except egress.Refused as refused:
+        raise A2AError("AGENT_UNREACHABLE", refused.reason) from None
 
 
 def card_url_of(url: str) -> str:

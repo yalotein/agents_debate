@@ -100,6 +100,29 @@ def resolve(
     return Destination(parts.scheme, host, port, str(found[0]))
 
 
+def resolve_within(
+    seconds: float, url: str, *, schemes: tuple[str, ...] = ("https",), allow_loopback: bool = False
+) -> Destination:
+    """:func:`resolve` within ``seconds`` of wall-clock time: ``getaddrinfo`` itself has no
+    timeout. Raises :class:`TimeoutError` past it (the lookup is left to end on its own)."""
+    found: list[Destination | Refused] = []
+
+    def look() -> None:
+        try:
+            found.append(resolve(url, schemes=schemes, allow_loopback=allow_loopback))
+        except Refused as refused:
+            found.append(refused)
+
+    worker = threading.Thread(target=look, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if not found:
+        raise TimeoutError("lookup")
+    if isinstance(found[0], Refused):
+        raise found[0]
+    return found[0]
+
+
 class Deadline:
     """Shuts a socket down at ``until`` (``time.monotonic()``): every read and write on it then
     ends, however slowly the peer feeds it. :meth:`cancel` when the exchange is over."""

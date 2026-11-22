@@ -14,6 +14,7 @@ import http.client
 import os
 import re
 import ssl
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Protocol, Tuple, Union, cast
 from urllib.parse import urljoin, urlsplit
@@ -34,6 +35,8 @@ except ImportError:  # engine-only installs: checking stays off, flags stay hone
 DEFAULT_MAX_CHECKS = 8
 #: (connect, read) seconds — a dead host fails fast instead of wedging the speech.
 DEFAULT_TIMEOUT: Tuple[int, int] = (5, 5)
+#: Seconds a host name's lookup may take; ``getaddrinfo`` itself has no timeout.
+LOOKUP_SECONDS = 5.0
 #: Concurrent probe bound — parallel latency win without an unbounded fan-out.
 DEFAULT_MAX_WORKERS = 4
 #: Set to 0/false/off/no to keep `verified` False for the whole debate.
@@ -101,10 +104,10 @@ def _resolve_http_destination(
     fixture only (any port); private and every other non-public range stay refused.
     """
     try:
-        found = egress.resolve(
-            url, schemes=("http", "https"), allow_loopback=allow_private_networks
+        found = egress.resolve_within(
+            LOOKUP_SECONDS, url, schemes=("http", "https"), allow_loopback=allow_private_networks
         )
-    except egress.Refused:
+    except (egress.Refused, TimeoutError):
         return None
     return found.host, found.port, found.address
 
@@ -112,13 +115,20 @@ def _resolve_http_destination(
 class _PinnedResponse:
     """Small response facade matching the checker’s requests-like protocol."""
 
-    def __init__(self, response: http.client.HTTPResponse, connection: http.client.HTTPConnection):
+    def __init__(
+        self,
+        response: http.client.HTTPResponse,
+        connection: http.client.HTTPConnection,
+        deadline: egress.Deadline,
+    ):
         self.status_code = response.status
         self.headers = response.headers
         self._response = response
         self._connection = connection
+        self._deadline = deadline
 
     def close(self) -> None:
+        self._deadline.cancel()
         self._response.close()
         self._connection.close()
 
@@ -165,9 +175,12 @@ class _PinnedSession:
         else:
             connection = http.client.HTTPConnection(origin_host, port, timeout=connect_timeout)
 
+        # A socket timeout bounds each recv only: the deadline ends the whole exchange (TLS
+        # handshake, a slowly fed status line and headers) at one wall-clock instant.
+        deadline = egress.Deadline(time.monotonic() + connect_timeout + read_timeout)
         try:
             pinned = egress.Destination(parsed.scheme, origin_host, port, pinned_address)
-            connection.sock = egress.connect(pinned, connect_timeout, read_timeout)
+            connection.sock = egress.connect(pinned, connect_timeout, read_timeout, deadline)
 
             request_target = parsed.path or "/"
             if parsed.query:
@@ -175,8 +188,9 @@ class _PinnedSession:
             request_headers = {"Connection": "close", "User-Agent": "agents-debate-citation-check"}
             request_headers.update(headers or {})
             connection.request(method, request_target, headers=request_headers)
-            return _PinnedResponse(connection.getresponse(), connection)
+            return _PinnedResponse(connection.getresponse(), connection, deadline)
         except BaseException:
+            deadline.cancel()
             connection.close()
             raise
 

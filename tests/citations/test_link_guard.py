@@ -216,7 +216,7 @@ def test_pinned_https_transport_keeps_origin_hostname_for_tls(monkeypatch):
             pass
 
     class DummyTLSContext:
-        def wrap_socket(self, sock, server_hostname):
+        def wrap_socket(self, sock, server_hostname, do_handshake_on_connect=True):
             seen["server_hostname"] = server_hostname
             return sock
 

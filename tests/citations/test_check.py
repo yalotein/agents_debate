@@ -111,7 +111,7 @@ def test_tls_validation_error_fails_closed_on_pinned_transport(monkeypatch):
             pass
 
     class BrokenTLSContext:
-        def wrap_socket(self, sock, server_hostname):
+        def wrap_socket(self, sock, server_hostname, do_handshake_on_connect=True):
             raise ssl.SSLError("certificate validation failed")
 
     monkeypatch.setattr(
