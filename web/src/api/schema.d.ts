@@ -589,6 +589,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ad/v1/w/{ws}/debates/{debate_id}/memory-publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish an ended debate to the workspace's memory, as its host, with your own credential. */
+        post: operations["memory_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ad/v1/doctor": {
         parameters: {
             query?: never;
@@ -792,6 +809,23 @@ export interface components {
             /** Basis */
             basis: string[];
         };
+        /**
+         * Carried
+         * @description An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
+         */
+        Carried: {
+            /**
+             * From Debate Id
+             * Format: uuid
+             */
+            from_debate_id: string;
+            /** Label */
+            label: string;
+            /** State */
+            state: string;
+            /** Text */
+            text: string;
+        };
         /** Cause */
         Cause: {
             /** By */
@@ -894,6 +928,8 @@ export interface components {
             start: boolean;
             /** Idempotency Key */
             idempotency_key?: string | null;
+            /** From Debate Id */
+            from_debate_id?: string | null;
         };
         /** Debate */
         Debate: {
@@ -945,6 +981,8 @@ export interface components {
             last_seq: number;
             /** Seats */
             seats: components["schemas"]["SeatOut"][];
+            /** From Debate Id */
+            from_debate_id?: string | null;
         };
         /** DebatePage */
         DebatePage: {
@@ -1166,8 +1204,18 @@ export interface components {
             }[];
             /** Shared With Remote */
             shared_with_remote: boolean;
-            /** Published */
-            published: string | null;
+            published: components["schemas"]["Publication"] | null;
+        };
+        /**
+         * MemorySettings
+         * @description Recalled lines go to an ``a2a`` seat only when this is on (B22, design 11 section 9.4).
+         */
+        MemorySettings: {
+            /**
+             * Share With Remote
+             * @default false
+             */
+            share_with_remote: boolean;
         };
         /** Method */
         Method: {
@@ -1304,6 +1352,43 @@ export interface components {
             /** Round */
             round: number;
         };
+        /**
+         * Publication
+         * @description What ``memory.publish`` wrote: one investigation per debate (design 12 section 9.3).
+         */
+        Publication: {
+            /**
+             * Investigation Id
+             * Format: uuid
+             */
+            investigation_id: string;
+            /** By */
+            by: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Include */
+            include: string[];
+            counts: components["schemas"]["PublishedCounts"];
+        };
+        /** PublishRequestBody */
+        PublishRequestBody: {
+            /** Include */
+            include?: ("agreed" | "contested" | "unanswered" | "conceded" | "open_questions" | "blind_spots" | "evidence" | "verdict" | "human_text")[];
+        };
+        /** PublishedCounts */
+        PublishedCounts: {
+            /** Findings */
+            findings: number;
+            /** Open */
+            open: number;
+            /** Ruled Out */
+            ruled_out: number;
+            /** Sources */
+            sources: number;
+        };
         /** Question */
         Question: {
             /** Label */
@@ -1409,6 +1494,11 @@ export interface components {
             method: components["schemas"]["Method"];
             memory: components["schemas"]["Memory"];
             events: components["schemas"]["EventRange"];
+            /**
+             * Carried
+             * @default []
+             */
+            carried: components["schemas"]["Carried"][];
             /** Markdown */
             markdown: string;
             /**
@@ -1556,6 +1646,7 @@ export interface components {
              */
             interventions: "all" | "hosts";
             limits?: components["schemas"]["Limits"];
+            memory?: components["schemas"]["MemorySettings"];
         };
         /** Source */
         Source: {
@@ -3029,6 +3120,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ledger"];
+                };
+            };
+            /** @description The error envelope */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    memory_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws: string;
+                debate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Publication"];
                 };
             };
             /** @description The error envelope */

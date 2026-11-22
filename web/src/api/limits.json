@@ -46,6 +46,8 @@
     "reply.added",
     "question.added",
     "question.answered",
-    "blind_spot.added"
+    "blind_spot.added",
+    "memory.recalled",
+    "memory.published"
   ]
 }
