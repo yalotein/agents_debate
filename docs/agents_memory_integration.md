@@ -20,6 +20,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   exists, that `record_finding.status` allows `open` and `decided`, and that
   `record_claim_provenance.stance` allows `support` and `contradict`. The answer is cached for
   10 minutes. `agents-debate doctor` repeats it, past the cache, and shows a `memory` line.
+- **Minimum agents_memory.** The commit that adds `recall_investigation`'s `narrative`
+  argument (agents_memory `073737f0`, branch `rescue/am-w8-contract`) or later. Against an
+  older agents_memory the handshake fails closed with `MEMORY_CONTRACT_MISMATCH`
+  (`recall_investigation`, `narrative`, `missing_argument`) for every memory call: publish,
+  recall at start and doctor's `memory` line. Deploy agents_memory first, then agents_debate.
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
