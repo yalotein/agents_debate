@@ -29,7 +29,7 @@ def test_a_host_that_dribbles_its_answer_is_cut_off_at_the_limit(scheme, payload
         checked = checker.check_resources([{"url": url, "verified": False}])
     finally:
         stop()
-    assert checked[0]["verified"] is False
+    assert checked[0]["verified"] is None  # a cut-off exchange is no answer: not checked (DISC-10)
     assert time.monotonic() - started < 1.6
 
 
