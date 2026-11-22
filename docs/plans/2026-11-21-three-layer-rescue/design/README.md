@@ -190,4 +190,11 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F44 | A2A binding (the row text said JSON-RPC) | HTTP+JSON only, as A7 and B23 say; a card that offers only JSON-RPC answers `AGENT_PROTOCOL_UNSUPPORTED` |
 | F45 | `agents.check` needs the sealed credential for its probe turn, in the API | The definer `ad_agent_credential` returns it only to the agent's registrant or a workspace owner; any member may still check the card without a probe |
 | F46 | `AD_A2A_ALLOW_PRIVATE` admits loopback only | Renamed `AD_A2A_ALLOW_LOOPBACK`; test use only, off by default, never settable from a debate |
+| F47 | A speech whose prose is empty and whose footer is valid | A failed speech, `EMPTY_SPEECH`, counted by the circuit breaker; its footer does not enter the ledger |
+| F48 | Seat letters (design 11 said `seats.position`, which counts the judge) | Order among the debater seats, the judge left out; the judge is `J` |
+| F49 | Rule 4 (drop a reply to one's own claim) against table 4.2 (the owner's rebut or clarify answers the attacks) | Table 4.2 when the own claim is `contested`; otherwise the reply is dropped |
+| F50 | `shuffle_speakers` and `shuffle_seed` after ruling A5 | Rotation is the default; the shuffle options go with Streamlit, their only user, in row 6.5 |
+| F51 | A cited source whose host does not resolve, or whose address the egress rules refuse | `not checked`, not `unreachable`; `unreachable` is a failed connection or HTTP answer from an allowed address |
+| F52 | A claim whose every rebut was withdrawn while not every other seat agreed | Back to `open`; `unexamined_claim` only for a claim no other seat ever replied to |
+| F53 | A human seat cannot answer a duty (it writes no footer) | The browser's human turn form builds the footer from fields (join row after Waves 6 and 7); until then a duty put to a human seat is listed, not enforced |
 

@@ -93,7 +93,7 @@ A speech is prose for people, then one fenced `json` block as the last thing in 
        "url": {"type": "string", "maxLength": 2048, "pattern": "^https?://"}}}}}}
 ```
 
-Labels. A seat's letter comes from `seats.position` (`A` to `H`; the judge is `J`). The hub gives each new claim the label seat letter plus counter (`A1`, `B3`) and each question `Q1`, `Q2`. An agent never picks a label for a new claim. `sources` inside a claim or reply are 1-based positions in the footer's own `sources` list.
+Labels. A seat's letter is its order among the debater seats, the judge left out (`A` to `H`; the judge is `J`; ruling F48). The hub gives each new claim the label seat letter plus counter (`A1`, `B3`) and each question `Q1`, `Q2`. An agent never picks a label for a new claim. `sources` inside a claim or reply are 1-based positions in the footer's own `sources` list.
 
 Parser rules (`AD/agents_debate/protocol/footer.py`, a Pydantic model with `extra='forbid'`):
 
@@ -129,7 +129,7 @@ Tables (migration `0003_ledger.sql`). Each also has `id`, `tenant`, `debate_id`,
 
 | State | Meaning | Final? |
 |---|---|---|
-| `open` | Stated. No other seat has replied. | no |
+| `open` | Stated, and no standing `rebut` from another seat: nobody replied yet, or every rebut was withdrawn (ruling F52). | no |
 | `contested` | At least one standing `rebut` from another seat. | no |
 | `conceded` | Its owner gave it up. | yes |
 | `agreed` | Every other active debater's latest reply to it is `concede`. | yes |
@@ -169,7 +169,7 @@ You must answer: A2 (attacked by seat B), Q3 (asked by seat C), Q4 (asked by the
 |---|---|
 | `unanswered_attack` | One per claim that ends `unanswered`. |
 | `unanswered_question` | One per question that ends `unanswered`. |
-| `unexamined_claim` | One per claim still `open` at close. Nobody tested it. |
+| `unexamined_claim` | One per claim still `open` at close that no other seat ever replied to. Nobody tested it (F52). |
 | `room_flag` | One per `flag` intervention from a person. Text stays fenced. |
 | `judge_note` | Added by the judge (section 7). It never changes a claim's state. |
 
