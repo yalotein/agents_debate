@@ -22,7 +22,6 @@ from typing import Any
 
 AGENTS = ("Access Advocate", "Budget Steward")
 EXPECTED_STAGES = ("opening", "cross_exam", "rebuttal", "rebuttal", "closing")
-DISALLOWED_TOOLS = ["Bash", "Read", "Write", "Edit", "Task", "WebFetch", "WebSearch", "Skill"]
 MODEL_ENV_KEYS = (
     "OPENROUTER_API_KEY",
     "MINIMAX_API_KEY",
@@ -126,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                     max_rounds=5, early_stop=False
                 ),  # E03 counts 5 rounds
                 verbose=False,
-                provider_config={"timeout": 180, "disallowed_tools": DISALLOWED_TOOLS},
+                provider_config={"timeout": 180, "web_search": False},
             )
             app = DebateOrchestrator(
                 provider_type="claude_code",

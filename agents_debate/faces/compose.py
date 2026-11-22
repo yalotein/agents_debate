@@ -72,6 +72,9 @@ def add(parent: Any, t: Any) -> None:
     watch.add_argument("--from", dest="from_seq", type=int, default=0, metavar="SEQ",
                        help=t("cli.flag.from_seq"))  # fmt: skip
     watch.set_defaults(op="watch")
+    from .export import add as add_export
+
+    add_export(parent, t)
 
 
 def _say(key: str, lang: str, **params: object) -> None:

@@ -42,9 +42,13 @@ COMPOSITIONS = {
     ("run",),
     ("seat",),
     ("debates", "watch"),
+    ("debates", "export"),
 }  # client-side chains of capabilities (section 5.1)
 NOT_A_FLAG = {"password"}  # read from the terminal or stdin, never a flag (ruling F1)
 SHORTHANDS = {"judge", "rounds", "no_web_search"}  # fold into seats and config (section 5.1)
+CLI_ONLY_FLAGS = {
+    "result.get": {"format"},  # design 20 section 5.1: output format on the CLI face only
+}
 #: Codes agents_memory also has; each keeps AM's status and exit code (ruling B25).
 #: ``test_shared_codes_match_agents_memory`` checks this list against AM itself in tier 2.
 AM_SHARED = (
@@ -234,6 +238,7 @@ def test_cli_leaves_are_the_registry_the_compositions_and_the_operator_commands(
         want = fields - NOT_A_FLAG | ({"yes"} if cap.destructive else set())
         if {"seats", "config"} <= fields:
             want |= SHORTHANDS
+        want |= CLI_ONLY_FLAGS.get(cap.id, set())
         assert set(cli_arguments(tree[words])) == want, cap.cli
 
 

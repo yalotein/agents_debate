@@ -497,7 +497,7 @@
    "success": 200,
    "emits": [],
    "http": ["GET", "/ad/v1/w/{ws}/debates/{debate_id}/result", "result_get", {"debate_id": ["path", true]}],
-   "cli": ["result show", {"debate_id": ["ID", true]}],
+   "cli": ["result show", {"debate_id": ["ID", true], "format": ["--format", false]}],
    "mcp": ["debate_result", {"debate_id": true, "workspace_id": false}, true]
   },
   "ledger.get": {

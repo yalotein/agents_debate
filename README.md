@@ -77,31 +77,44 @@ provider and external-service behavior depends on the configuration you supply.
 
 ### Prerequisites
 
-- Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters and the judge; no model API key needed)
-- [agents_memory](https://github.com/yalotein/agents_memory), required: it signs people in, hosts the debate store and keeps the memory
+- **[agents_memory](https://github.com/yalotein/agents_memory) (required — install and start first):** provides accounts, sign-in, workspaces, the Postgres database that hosts the `agents_debate` schema, and shared cross-debate memory. There is no standalone mode without `agents_memory`; `agents-debate serve`, `agents-debate runner` and `agents-debate doctor` exit with a clear error when `agents_memory` or its database is unreachable.
+- **Python 3.13+** (and **Node 20+ with pnpm** for the web app)
+- **[Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli)** installed and logged in (drives the debaters and the judge; no model API key needed)
 
 A debate runs every round unless a person stops it, or skips to its closing round once the claim ledger has settled (every footer parsed, nothing open; never on an empty ledger). The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
 
-### Steps
+### Steps (install and start order)
 
 ```bash
-# 1. Clone and install (the web app needs Node 20+ and pnpm)
+# 1. Install, migrate and start agents_memory FIRST (required: Postgres + platform API)
+#    Follow https://github.com/yalotein/agents_memory — ensure Postgres has agents_memory
+#    migration 0022+ applied and the platform API answers at AD_PLATFORM_URL (default http://127.0.0.1:8009).
+
+# 2. Clone and install agents_debate, and build the web app
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
 pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 2. Verify the debater engine
+# 3. Verify the debater engine
 claude --version
 claude auth status
 
-# 3. Provision and migrate the store once (docs/usage/secrets.md), then start the API and a runner
+# 4. Generate secrets, point AD_PG_ADDR / AD_PLATFORM_URL at agents_memory, and provision/migrate once
+./scripts/gen_secrets.sh
+$EDITOR secrets.env                    # set AD_PG_ADDR and AD_PLATFORM_URL if not defaults
 source scripts/secrets.sh
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@127.0.0.1:5432/agents_memory' \
+    agents-debate provision
+agents-debate migrate
+
+# 5. Start the API and a runner, then verify with doctor
 agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
+# In another shell (after signing in with `agents-debate auth login` or setting AGENTS_MEMORY_API_KEY):
+agents-debate doctor
 ```
 
-Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. The API needs agents_memory running (sign-in, workspaces) and its database (the debate store); see [docs/usage/secrets.md](docs/usage/secrets.md). Without any service, `python examples/quick_start.py --confirm-live` runs one debate in this process.
+Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. See [docs/usage/secrets.md](docs/usage/secrets.md) for all environment details. For an in-process engine smoke run without the debate API, `python examples/quick_start.py --confirm-live` runs one debate in the current process.
 
 **Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
@@ -113,7 +126,7 @@ by another that finishes the debate.
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-`agents-debate` is a client of the debate API: `agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|events|start|pause|resume|stop|say`, `agents`, `seats`, `turns`, `result`, `memory publish`, `doctor`, `serve`, `runner` and `mcp serve`; see [docs/api.md](docs/api.md). `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it, publishes it to memory (unless `--no-publish`) and prints the result; on your own machine `agents-debate serve --with-runner` hosts both the API and the runner (loopback only). Runs use real CLI-backed turns and may use the authenticated provider account's quota. The old wizard, quick and demo modes (`agents-debate legacy`) are gone. In-process, without the API:
+`agents-debate` is a client of the debate API: `agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`, `agents`, `seats`, `turns`, `ledger show`, `result show --format json|md`, `memory publish`, `doctor`, `serve`, `runner` and `mcp serve`; see [docs/api.md](docs/api.md). `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it, publishes it to memory (unless `--no-publish`) and prints the result; on your own machine `agents-debate serve --with-runner` hosts both the API and the runner (loopback only). Runs use real CLI-backed turns and may use the authenticated provider account's quota. The old wizard, quick and demo modes (`agents-debate legacy`) are gone. In-process, without the API:
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code

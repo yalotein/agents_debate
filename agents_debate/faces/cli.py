@@ -10,9 +10,9 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
 Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
-``bridge feishu``, ``mcp serve`` and ``import-archive``. ``run``, ``seat`` and ``debates watch``
-are compositions (``compose.py``). The ``turns`` leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it
-is set, never a member's key beside it.
+``bridge feishu``, ``mcp serve`` and ``import-archive``. ``run``, ``seat``, ``debates watch`` and
+``debates export`` are compositions (``compose.py``, ``export.py``). The ``turns`` leaves use
+``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a member's key beside it.
 Nothing here imports a web framework or a database driver at module level.
 """
 
@@ -22,26 +22,70 @@ import argparse
 import getpass
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
-import unicodedata
-from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
 from typing import Any, NoReturn
-from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.error import URLError
 
 from .. import __version__
-from ..errors import ApiError, error_body, exit_code
-from ..i18n import catalogue, reader_lang, tr
+from ..errors import ApiError, error_body
+from ..i18n import reader_lang, tr
 from ..service.registry import CAPS, Cap
+from .cli_client import (
+    DEFAULT_URL,
+    OPENER,
+    SESSION_FIELDS,
+    TIMEOUT,
+    Client,
+    _json,
+    _save,
+    _saved,
+    _token,
+    _url,
+    client_for,
+    credentials_path,
+)
+from .cli_format import _cell, _fail, _plain, _show, _table, _when, _width, format_result_markdown
 from .term import _clean, _lines
 
-DEFAULT_URL = "http://127.0.0.1:8010"
+__all__ = [
+    "DEFAULT_URL",
+    "GLOBAL_VALUES",
+    "OPENER",
+    "OPERATOR",
+    "POSITIONAL",
+    "SESSION_FIELDS",
+    "TIMEOUT",
+    "Client",
+    "Parser",
+    "_cell",
+    "_clean",
+    "_fail",
+    "_json",
+    "_leaf_arguments",
+    "_lines",
+    "_plain",
+    "_save",
+    "_saved",
+    "_seat",
+    "_show",
+    "_table",
+    "_token",
+    "_url",
+    "_when",
+    "_width",
+    "build_parser",
+    "client_for",
+    "credentials_path",
+    "format_result_markdown",
+    "main",
+    "request_fields",
+    "run_leaf",
+]
+
 POSITIONAL = {
     "topic": "TOPIC", "debate_id": "ID", "name": "NAME", "user": "USER", "user_id": "USER",
     "invite_id": "INVITE", "key_id": "KEY", "text": "TEXT", "agent_id": "NAME", "turn_id": "TURN",
@@ -49,8 +93,6 @@ POSITIONAL = {
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
 OPERATOR = ("provision", "migrate", "runner", "bridge")  # parse their own words; main() runs
-SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
-TIMEOUT = 60
 
 
 class Parser(argparse.ArgumentParser):
@@ -67,56 +109,6 @@ class Parser(argparse.ArgumentParser):
         print(tr("cli.usage.error", self.lang, detail=message), file=sys.stderr)
         print(tr("cli.usage.hint", self.lang), file=sys.stderr)
         sys.exit(2)
-
-
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None  # a redirect never carries the bearer anywhere
-
-
-OPENER = build_opener(ProxyHandler({}), _NoRedirect())  # no proxy from the environment
-
-
-class Client:
-    """One HTTP call per capability, with the caller's bearer and reader language."""
-
-    def __init__(self, url: str, token: str | None, lang: str) -> None:
-        self.url, self.token, self.lang = url.rstrip("/"), token, lang
-
-    def call(
-        self, cap: Cap, fields: dict[str, Any], workspace: str | None, extra: dict | None = None
-    ) -> tuple[int, Any]:
-        method, path = cap.http  # type: ignore[misc]
-        values = dict(fields)
-        path = path.replace("{ws}", quote(workspace or "me", safe=""))
-        for name in re.findall(r"{(\w+)}", path):
-            path = path.replace(f"{{{name}}}", quote(str(values.pop(name)), safe=""))
-        url, data = self.url + path, None
-        if method in ("GET", "DELETE"):
-            query = {k: str(v).lower() if isinstance(v, bool) else v for k, v in values.items()}
-            url += f"?{urlencode(query)}" if query else ""
-        else:
-            data = json.dumps(values).encode()
-        headers = {"Accept": "application/json", "X-AD-Lang": self.lang, **(extra or {})}
-        if data is not None:
-            headers["Content-Type"] = "application/json"
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
-        try:
-            with OPENER.open(Request(url, data, headers, method=method), timeout=TIMEOUT) as resp:
-                return resp.status, _json(resp.read())
-        except HTTPError as exc:
-            body = _json(exc.read())
-            if not (isinstance(body, dict) and isinstance(body.get("error"), dict)):
-                body = error_body("INTERNAL_ERROR", self.lang, {"status": exc.code})
-            return exc.code, body
-
-
-def _json(raw: bytes) -> Any:
-    try:
-        return json.loads(raw) if raw else None
-    except ValueError:
-        return None
 
 
 def build_parser(lang: str = "en") -> Parser:
@@ -199,6 +191,10 @@ def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
         leaf.add_argument("--judge", metavar="KIND", help=t("cli.flag.judge"))
         leaf.add_argument("--rounds", type=int, help=t("cli.flag.rounds"))
         leaf.add_argument("--no-web-search", action="store_true", help=t("cli.flag.no_web_search"))
+    if cap.id == "result.get":  # design 20 section 5.1: CLI display format (NEW-210)
+        leaf.add_argument(
+            "--format", dest="format", choices=["json", "md"], help=t("cli.flag.format")
+        )
     if cap.destructive:
         leaf.add_argument("--yes", action="store_true", help=t("cli.flag.yes"))
 
@@ -261,150 +257,6 @@ def _seat(spec: str, parser: Parser) -> dict[str, str]:
     return dict(zip(("name", "stance", "kind", last), parts))
 
 
-def _width(text: str) -> int:
-    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
-
-
-def _cell(text: str, size: int) -> str:
-    return text + " " * max(0, size - _width(text))
-
-
-def _when(value: str | None) -> str:
-    if not value:
-        return "-"
-    return datetime.fromisoformat(value).astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def _table(head: list[str], rows: list[list[str]]) -> None:
-    rows = [[" ".join(value.split()) for value in row] for row in rows]  # one line per row
-    sizes = [max(_width(row[i]) for row in [head, *rows]) for i in range(len(head))]
-    for row in [head, *rows]:
-        print("  ".join(_cell(value, size) for value, size in zip(row, sizes)).rstrip())
-
-
-def _plain(body: dict, t: Any) -> None:
-    """An agents_memory answer: its plain fields as lines, a list of records as a table."""
-    for key, value in body.items():
-        if isinstance(value, list):
-            rows = [row for row in value if isinstance(row, dict)]
-            head = [
-                k for k, v in (rows[0] if rows else {}).items() if not isinstance(v, list | dict)
-            ]
-            _table(
-                head,
-                [["-" if row.get(k) is None else str(row.get(k)) for k in head] for row in rows],
-            )
-        elif value is not None and not isinstance(value, dict):
-            print(t("cli.line", label=key, value=value))
-
-
-def _show(cap: Cap, body: Any, lang: str) -> None:
-    """Human output in the reader language; speech and topic text are never translated."""
-    if cap.id == "result.get":  # the whole document as markdown; --json gives it as data
-        print(_lines(body["markdown"]))
-        return
-    body = _clean(body)
-
-    def t(key: str, **params: object) -> str:
-        return tr(key, lang, **params)
-
-    if cap.id == "debates.list":
-        head = [t(f"cli.table.{name}") for name in ("id", "status", "language", "created", "title")]
-        rows = [
-            [d["id"], d["status"], d["language"] or "-", _when(d["created_at"]),
-             (d["title"] or d["topic"])[:60]]
-            for d in body["items"]
-        ]  # fmt: skip
-        _table(head, rows)
-        if body.get("next_cursor"):
-            print(t("cli.list.next", cursor=body["next_cursor"]))
-    elif cap.id == "events.list":
-        for event in body["items"]:
-            print(f"{event['seq']}  {event['type']}  {event['payload'].get('text') or ''}".rstrip())
-    elif cap.id == "system.doctor":
-        for check in body["checks"]:
-            state = t("cli.doctor.ok") if check["ok"] else check["cause"]
-            print(t("cli.line", label=t("cli.doctor." + check["name"]), value=state))
-    elif body is None:
-        print(t("cli.done"))
-    elif cap.id == "auth.login":
-        print(t("cli.auth.signed_in", email=body["email"], until=_when(body["expires_at"])))
-    elif "seats" not in body:
-        _plain(body, t)
-        if cap.id == "keys.create":
-            print(t("cli.keys.shown_once"), file=sys.stderr)
-    else:
-        for name in ("id", "title", "topic", "status", "language", "created_by", "created_at"):
-            value = _when(body[name]) if name == "created_at" else body[name]
-            shown = value if value not in (None, "") else "-"
-            print(t("cli.line", label=t("cli.field." + name), value=shown))
-        print(t("cli.line", label=t("cli.field.seats"), value="").rstrip())
-        for seat in body["seats"]:
-            kind = ", ".join(filter(None, (seat["stance"], seat["kind"], seat["model"])))
-            print(f"  {seat['position'] + 1}. {seat['name']} ({kind})")
-
-
-def _fail(body: dict, status: int, as_json: bool, lang: str) -> int:
-    error = body["error"]
-    if as_json:
-        print(json.dumps(body, ensure_ascii=False))
-    else:
-        error = _clean(error)
-        print(error["message"], file=sys.stderr)
-        for item in error.get("details", {}).get("fields", []):
-            reason = tr(f"error.field.{item['reason']}", lang)
-            print(f"  {item['field']}: {reason}", file=sys.stderr)
-        hint = catalogue("zh" if lang == "zh" else "en").get(f"error.{error['code']}.hint")
-        if hint:
-            print(hint, file=sys.stderr)
-    return exit_code(error["code"], status)
-
-
-def credentials_path() -> Path:
-    return Path.home() / ".config" / "agents_debate" / "credentials.json"
-
-
-def _saved(url: str) -> str | None:
-    """The session ``auth login`` saved, only for the API address it was saved for."""
-    try:
-        saved = json.loads(credentials_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(saved, dict) or saved.get("url") != url:
-        return None
-    token = saved.get("access_token")
-    return token if isinstance(token, str) and token else None
-
-
-def _save(url: str, body: dict) -> None:
-    path = credentials_path()
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump({"url": url, "access_token": body["access_token"],
-                   **{k: body.get(k) for k in SESSION_FIELDS}}, out)  # fmt: skip
-    path.chmod(0o600)  # a file that existed keeps its old mode on open
-
-
-def _url(ns: argparse.Namespace) -> str:
-    return (ns.url or os.environ.get("AGENTS_DEBATE_URL") or DEFAULT_URL).rstrip("/")
-
-
-def _token(ns: argparse.Namespace, url: str, seat: bool = False) -> str | None:
-    """``--api-key-stdin``, ``AGENTS_MEMORY_API_KEY``, then the saved session (design 20 5.2);
-    for a ``turns`` leaf the seat token comes first."""
-    if seat and os.environ.get("AGENTS_DEBATE_SEAT_TOKEN", "").strip():
-        return os.environ["AGENTS_DEBATE_SEAT_TOKEN"].strip()
-    if ns.api_key_stdin:
-        return sys.stdin.readline().strip() or None
-    return os.environ.get("AGENTS_MEMORY_API_KEY", "").strip() or _saved(url)
-
-
-def client_for(ns: argparse.Namespace, lang: str, seat: bool = False) -> Client:
-    url = _url(ns)
-    return Client(url, _token(ns, url, seat), "en" if ns.json else lang)
-
-
 def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int:
     if ns.api_key_stdin and "password" in cap.req.model_fields:  # both would read stdin
         parser.error(tr("cli.error.stdin_twice", lang))
@@ -429,7 +281,8 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
     if cap.id == "auth.login":
         _save(client.url, body)
         body = {key: body.get(key) for key in SESSION_FIELDS}
-    if ns.json:
+    fmt = getattr(ns, "format", None) if cap.id == "result.get" else None
+    if fmt == "json" or (ns.json and fmt != "md"):
         if body is not None:
             print(json.dumps(body, ensure_ascii=False))
     else:
@@ -439,17 +292,20 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
 
 def _serve(ns: argparse.Namespace, lang: str) -> int:
     """``serve``; ``--with-runner`` (development) adds a runner child, on loopback only (B10)."""
-    serve = import_module("agents_debate.faces.http").serve
-    if not ns.with_runner:
-        return int(serve(ns.host, ns.port))
-    if ns.host not in ("127.0.0.1", "::1", "localhost"):
+    http_mod = import_module("agents_debate.faces.http")
+    if ns.with_runner and ns.host not in ("127.0.0.1", "::1", "localhost"):
         print(tr("cli.serve.with_runner_loopback", lang), file=sys.stderr)
         return 2
+    code = int(http_mod.preflight(lang))  # ruling F57: fail clearly when agents_memory is down
+    if code != 0:
+        return code
+    if not ns.with_runner:
+        return int(http_mod.serve(ns.host, ns.port, lang=lang, checked=True))
     runner = subprocess.Popen([sys.executable, "-m", "agents_debate", "runner"])
     # uvicorn raises a caught SIGTERM again after its shutdown; exit then, so the finally runs.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     try:
-        return int(serve(ns.host, ns.port))
+        return int(http_mod.serve(ns.host, ns.port, lang=lang, checked=True))
     finally:
         runner.terminate()  # SIGTERM: the runner puts its debates back in the queue
         runner.wait(timeout=60)
@@ -482,6 +338,9 @@ def main(argv: list[str] | None = None) -> NoReturn:
         if getattr(ns, "op", None) in ("run", "seat", "watch"):
             compose = import_module("agents_debate.faces.compose")
             sys.exit(getattr(compose, ns.op)(ns, parser, lang))
+        if getattr(ns, "op", None) == "export":
+            exporter = import_module("agents_debate.faces.export")
+            sys.exit(exporter.export(ns, parser, lang))
         if getattr(ns, "op", None) == "mcp":
             mcp = import_module("agents_debate.faces.mcp")
             sys.exit(mcp.serve_stdio(client_for(ns, lang), lang))

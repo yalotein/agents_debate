@@ -78,31 +78,44 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 ### 前置要求
 
-- Python 3.13+
-- [Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli) 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
-- [agents_memory](https://github.com/yalotein/agents_memory)，必需：负责登录、承载辩论存储并保存记忆
+- **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、工作空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
+- **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
+- **[Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli)** 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
 
 除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
-### 启动步骤
+### 启动步骤（安装与启动顺序）
 
 ```bash
-# 1. 克隆并安装（Web 应用需要 Node 20+ 和 pnpm）
+# 1. 先安装、迁移并启动 agents_memory（必需：Postgres 与平台 API）
+#    参照 https://github.com/yalotein/agents_memory —— 确保 Postgres 已应用 agents_memory
+#    迁移 0022 及以上，且平台 API 已在 AD_PLATFORM_URL（默认 http://127.0.0.1:8009）响应。
+
+# 2. 克隆并安装 agents_debate，构建 Web 应用
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
 pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 2. 确认辩手引擎可用
+# 3. 确认辩手引擎可用
 claude --version
 claude auth status
 
-# 3. 首次初始化并迁移存储（见 docs/usage/secrets.md），然后启动 API 和运行器
+# 4. 生成密钥，配置指向 agents_memory 的 AD_PG_ADDR / AD_PLATFORM_URL，并执行一次初始化与迁移
+./scripts/gen_secrets.sh
+$EDITOR secrets.env                    # 如非默认地址，填写 AD_PG_ADDR 与 AD_PLATFORM_URL
 source scripts/secrets.sh
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@127.0.0.1:5432/agents_memory' \
+    agents-debate provision
+agents-debate migrate
+
+# 5. 启动 API 与运行器，并用 doctor 验证连通性
 agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
+# 在另一个终端（先执行 `agents-debate auth login` 或设置 AGENTS_MEMORY_API_KEY）：
+agents-debate doctor
 ```
 
-打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。API 需要 agents_memory 正在运行（登录、工作空间）以及它的数据库（辩论存储），见 [docs/usage/secrets.md](docs/usage/secrets.md)。不启动任何服务时，`python examples/quick_start.py --confirm-live` 会在本进程内运行一场辩论。
+打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
 
 **资源上限：** 每场最多 6 个辩手、20 轮，辩题最多 2,000 个字符；每个进程最多同时运行 2 场辩论，超出时会拒绝启动。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
@@ -111,7 +124,7 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|events|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`result`、`memory publish`、`doctor`、`serve`、`runner` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
+`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`ledger show`、`result show --format json|md`、`memory publish`、`doctor`、`serve`、`runner` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code

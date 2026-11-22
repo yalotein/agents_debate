@@ -44,6 +44,16 @@ def connect() -> psycopg.Connection:
     return psycopg.connect(dsn, connect_timeout=5, autocommit=True)
 
 
+def preflight() -> str | None:
+    """Check that agents_memory's Postgres database and schema agents_debate are reachable."""
+    try:
+        with connect() as conn:
+            row = conn.execute("SELECT to_regnamespace('agents_debate') IS NOT NULL").fetchone()
+    except psycopg.Error:
+        return "store_unreachable"
+    return None if row and row[0] else "schema_missing"
+
+
 def seen(runner_id: str, kinds: list[str], version: str, host: str) -> None:
     with connect() as conn:
         conn.execute(

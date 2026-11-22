@@ -81,53 +81,85 @@ def serve_inbound(relay, settings, host: str, port: int) -> ThreadingHTTPServer:
 
         def setup(self) -> None:
             super().setup()
+            self._lock = threading.Lock()
+            self._done = False
+            self._timed_out = False
             self.deadline = threading.Timer(REQUEST_DEADLINE_S, self._cut)
             self.deadline.daemon = True
             self.deadline.start()
 
         def _cut(self) -> None:  # the pending read sees end of file; nothing is answered
+            with self._lock:
+                if self._done:
+                    return
+                self._timed_out = True
             try:
                 self.request.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
 
-        def finish(self) -> None:
+        def _stop_deadline(self) -> bool:
+            """Cancel the deadline timer; return True if it already fired."""
             self.deadline.cancel()
-            super().finish()
+            with self._lock:
+                self._done = True
+                return self._timed_out
+
+        def handle(self) -> None:
+            try:
+                super().handle()
+            except OSError:
+                pass
+
+        def finish(self) -> None:
+            self._stop_deadline()
+            try:
+                super().finish()
+            except OSError:
+                pass
 
         def log_message(self, *_args) -> None:  # no request lines: they name chats
             pass
 
-        def _answer(self, status: int, body: dict) -> None:
+        def _answer(self, status: int, body: dict) -> bool:
             data = json.dumps(body).encode()
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            self.wfile.flush()
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                self.wfile.flush()
+                return True
+            except OSError:  # late deadline or peer reset while answering: close quietly (NEW-293)
+                self.close_connection = True
+                return False
 
         def do_POST(self) -> None:
             length = self.headers.get("Content-Length", "")
             if self.path != PATH:
-                return self._answer(404, {})
+                if not self._stop_deadline():
+                    self._answer(404, {})
+                return
             if not length.isdigit() or int(length) > BODY_MAX:
                 self.close_connection = True
-                return self._answer(413, {})
+                if not self._stop_deadline():
+                    self._answer(413, {})
+                return
             raw = self.rfile.read(int(length))
-            self.deadline.cancel()
-            if len(raw) < int(length):  # cut off by the deadline, or the sender went away
+            timed_out = self._stop_deadline()
+            if timed_out or len(raw) < int(length):  # cut off by deadline, or sender went away
                 self.close_connection = True
                 return
             try:
                 got = authorize_inbound(raw, dict(self.headers), settings, seen, time.time())
             except Dropped as drop:
-                self._answer(401 if drop.reason == "bad_source" else 200, {})
-                relay.dropped(drop)
+                if self._answer(401 if drop.reason == "bad_source" else 200, {}):
+                    relay.dropped(drop)
                 return
-            self._answer(200, got if isinstance(got, dict) else {})
-            if got is not None and not isinstance(got, dict):
-                relay.handle(got)
+            if self._answer(200, got if isinstance(got, dict) else {}):
+                if got is not None and not isinstance(got, dict):
+                    relay.handle(got)
 
     class Server(ThreadingHTTPServer):
         slots = threading.BoundedSemaphore(INBOUND_MAX)

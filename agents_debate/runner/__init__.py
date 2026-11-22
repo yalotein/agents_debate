@@ -59,6 +59,10 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get("AD_RUNNER_DSN", "").strip():
         print(tr("cli.runner.no_dsn", lang), file=sys.stderr)
         return 2
+    problem = store.preflight()  # ruling F57: fail clearly when agents_memory's store is down
+    if problem is not None:
+        print(tr(f"cli.runner.{problem}", lang), file=sys.stderr)
+        return 4
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     verdict, lines = claude_read_canary()
     if verdict != REFUSED:

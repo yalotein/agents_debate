@@ -347,3 +347,88 @@ def test_an_unwritable_state_file_is_reported_once_and_the_bridge_still_exits(
         assert [text_of(m).startswith("Debate result") for m in fake.messages] == [True]
     finally:
         api.shutdown()
+
+
+def test_late_request_deadline_as_last_byte_arrives_closes_quietly(monkeypatch, capsys):
+    """NEW-293: if the 15 s deadline fires right as the last body byte lands (or during write),
+    the handler closes quietly with no BrokenPipeError/OSError traceback on stderr."""
+    real_timer = bridges.threading.Timer
+    fired = threading.Event()
+
+    class RacingTimer:
+        """Fires _cut() the exact moment cancel() is called after rfile.read finishes."""
+
+        def __init__(self, _interval, func):
+            self._func = func
+            self.daemon = True
+            self._ran = False
+
+        def start(self) -> None:
+            pass
+
+        def cancel(self) -> None:
+            if not self._ran:
+                self._ran = True
+                self._func()  # races right as the last byte lands and cancels the socket
+                fired.set()
+
+    monkeypatch.setattr(bridges.threading, "Timer", RacingTimer)
+    relay = Recorder()
+    server = serve_inbound(relay, SETTINGS, "127.0.0.1", 0)
+    try:
+        raw, headers = event("Last byte race?", "ou_bea")
+        req = (
+            b"POST /feishu/events HTTP/1.1\r\nHost: x\r\n"
+            + "".join(f"{k}: {v}\r\n" for k, v in headers.items()).encode()
+            + f"Content-Length: {len(raw)}\r\n\r\n".encode()
+            + raw
+        )
+        with socket.create_connection(server.server_address, timeout=5) as sock:
+            sock.sendall(req)
+            assert fired.wait(5)
+            try:
+                got = sock.recv(1024)
+            except OSError:
+                got = b""
+            assert got == b""  # closed unanswered
+        time.sleep(0.1)  # let the handler thread finish its teardown
+    finally:
+        monkeypatch.setattr(bridges.threading, "Timer", real_timer)
+        server.shutdown()
+
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.err and captured.err == ""
+    assert relay.handled == []
+
+
+def test_broken_socket_during_answer_write_closes_quietly(monkeypatch, capsys):
+    """NEW-293: a socket reset or broken pipe during _answer writes no traceback to stderr."""
+    real_auth = feishu.authorize_inbound
+    client_sock: list[socket.socket] = []
+
+    def auth_while_peer_drops(*args, **kwargs):
+        if client_sock:
+            client_sock[0].close()  # peer disappears before _answer writes the response
+            time.sleep(0.05)
+        return real_auth(*args, **kwargs)
+
+    monkeypatch.setattr(feishu, "authorize_inbound", auth_while_peer_drops)
+    relay = Recorder()
+    server = serve_inbound(relay, SETTINGS, "127.0.0.1", 0)
+    try:
+        raw, headers = event("Peer drops?", "ou_bea")
+        req = (
+            b"POST /feishu/events HTTP/1.1\r\nHost: x\r\n"
+            + "".join(f"{k}: {v}\r\n" for k, v in headers.items()).encode()
+            + f"Content-Length: {len(raw)}\r\n\r\n".encode()
+            + raw
+        )
+        sock = socket.create_connection(server.server_address, timeout=5)
+        client_sock.append(sock)
+        sock.sendall(req)
+        time.sleep(0.2)
+    finally:
+        server.shutdown()
+
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.err and captured.err == ""

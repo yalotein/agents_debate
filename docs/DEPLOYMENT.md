@@ -177,9 +177,9 @@ A reverse-proxy snippet alone is not acceptance evidence. The final runbook will
 
 The webhook server (`agents_debate.server.webhook_server`), its `/api/control/*` routes and `DEBATE_CONTROL_TOKEN`, the in-process Feishu bot agents and the long-poll client were removed (plan row 5.6). Pause, resume and stop are `debates.pause`, `debates.resume` and `debates.stop` on the debate API. Feishu returned as a bridge that is an ordinary client of that API (plan row 10.1): `agents-debate bridge feishu` runs on its own, holds the key of its own member account and the Feishu app's settings, no database credential, and listens on one route for Feishu's event subscription. Setup, bindings and the owner's live-group steps: [usage/feishu-bridge.md](usage/feishu-bridge.md).
 
-## Optional agents_memory boundary
+## agents_memory boundary (required)
 
-agents_debate reaches agents_memory only through its HTTP front door at `AD_PLATFORM_URL`, with the caller's own credential; no memory database login is configured and no agents_memory package is installed. See [agents_memory integration](agents_memory_integration.md). The core debate must continue when memory is unavailable, and the UI/export must not claim successful recall in that state.
+agents_memory is a required prerequisite: it owns sign-in, workspaces and keys, hosts the Postgres database containing schema `agents_debate`, and provides shared memory. `agents-debate serve`, `agents-debate runner` and `agents-debate doctor` fail with an actionable error when agents_memory or its database is unreachable. agents_debate reaches agents_memory only through its HTTP front door at `AD_PLATFORM_URL`, with the caller's own credential; no memory database login is configured and no agents_memory package is installed. See [agents_memory integration](agents_memory_integration.md). During a running debate, recall at start degrades safely if memory is transiently unavailable, and the UI/export must not claim successful recall in that state.
 
 ## Operations and limitations
 

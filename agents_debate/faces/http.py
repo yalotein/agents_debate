@@ -21,6 +21,7 @@ import inspect
 import logging
 import os
 import re
+import sys
 import uuid
 from contextlib import asynccontextmanager
 import pathlib
@@ -363,8 +364,40 @@ def proxied(app: Any) -> Any:  # uvicorn types ASGI apps more narrowly than star
     return ProxyHeadersMiddleware(app, trusted_hosts=trusted)
 
 
-def serve(host: str, port: int) -> int:
+def preflight(lang: str = "en") -> int:
+    """Check agents_memory and the debate store before serving (ruling F57, NEW-242)."""
+    import requests
+
+    try:
+        platform = Platform()
+    except ValueError:
+        print(tr("cli.serve.bad_platform_url", lang), file=sys.stderr)
+        return 2
+    try:
+        resp = platform.http.get(f"{platform.url}/health", timeout=(3.05, 5), allow_redirects=False)
+        ok = resp.status_code == 200
+    except requests.RequestException:
+        ok = False
+    if not ok:
+        print(tr("cli.serve.platform_unreachable", lang, url=platform.url), file=sys.stderr)
+        return 4
+    if not os.environ.get("AD_DSN", "").strip():
+        print(tr("cli.serve.no_dsn", lang), file=sys.stderr)
+        return 2
+    for check in store_checks():
+        if not check.ok:
+            cause = check.cause or "store_unavailable"
+            print(tr(f"cli.serve.{cause}", lang), file=sys.stderr)
+            return 4
+    return 0
+
+
+def serve(host: str, port: int, lang: str = "en", *, checked: bool = False) -> int:
     """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process."""
+    if not checked:
+        code = preflight(lang)
+        if code != 0:
+            return code
     import uvicorn
 
     app = proxied(create_app())

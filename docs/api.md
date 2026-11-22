@@ -114,11 +114,12 @@ agents-debate debates create "Should we adopt a four-day work week?" \
     --seat Ana:support:claude_code --seat Ben:oppose:claude_code --judge claude_code
 agents-debate --json debates list --limit 20 [--status S] [--mine] [--q TEXT]
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
+agents-debate debates export ID [--format md|json] [-o PATH]   # topic, seats, transcript and result
 agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
 agents-debate debates watch ID [--from SEQ]          # follow live; JSON lines with --json; exit 0 when it ends
 agents-debate debates start ID | debates pause ID [--note N] | debates resume ID | debates stop ID --yes
 agents-debate debates say ID "Who pays for this?" [--kind comment|question|flag] [--target-seat SEAT_ID]
-agents-debate result show ID                        # the result document as markdown; --json gives debate-result/1
+agents-debate result show ID [--format json|md]      # debate-result/1 as markdown (default) or JSON
 agents-debate ledger show ID
 agents-debate memory publish ID [--include agreed --include evidence ...]  # hosts; your own credential, once
 agents-debate agents register ben-laptop --kind connected | agents list | agents show NAME | agents remove NAME --yes  # a name may not look like an id, start with - or hold a control character

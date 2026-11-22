@@ -48,3 +48,33 @@ def test_summarize_state_accepts_enum_and_serialized_agent_roles():
 def test_live_runner_requires_explicit_confirmation(capsys):
     assert MODULE.main([]) == 2
     assert "No debate started" in capsys.readouterr().out
+
+
+def test_live_runner_uses_only_allowed_provider_config_keys(monkeypatch):
+    """NEW-266: provider_config must only pass DEBATE_CONFIG_KEYS (no disallowed_tools)."""
+    from agents_debate.providers import DEBATE_CONFIG_KEYS, provider_config_for
+
+    seen = []
+
+    class FakeOrchestrator:
+        def __init__(self, provider_type: str = "claude_code") -> None:
+            self.provider_type = provider_type
+
+        def setup(self, config) -> None:
+            seen.append(config)
+            provider_config_for(
+                self.provider_type, config.provider_config or {}, self.provider_type
+            )
+
+        def run_debate(self) -> dict:
+            return {"success": False}
+
+        def stop_all_providers(self) -> None:
+            pass
+
+    monkeypatch.setattr("agents_debate.engine.DebateOrchestrator", FakeOrchestrator)
+    assert MODULE.main(["--confirm-live"]) == 1  # FakeOrchestrator returned success=False
+    assert len(seen) == 1
+    cfg = seen[0].provider_config
+    assert set(cfg) <= DEBATE_CONFIG_KEYS
+    assert cfg == {"timeout": 180, "web_search": False}
