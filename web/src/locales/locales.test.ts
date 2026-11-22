@@ -4,9 +4,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import en from './en.json'
-import zh from './zh.json'
+import enAccess from './en.access.json'
+import enCore from './en.json'
+import zhAccess from './zh.access.json'
+import zhCore from './zh.json'
 
+const en: Record<string, string> = { ...enCore, ...enAccess }
+const zh: Record<string, string> = { ...zhCore, ...zhAccess }
 const catalogues: Record<string, Record<string, string>> = { en, zh }
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 const EMOJI = /\p{Extended_Pictographic}/u
@@ -45,9 +49,16 @@ const FAMILIES: Record<string, string[]> = {
   'room.kind_': ['comment', 'question', 'flag'],
   'room.message_': ['queued', 'delivered', 'dropped'],
   'room.conn_': ['connecting', 'connected', 'offline'],
+  'agents.health_': ['waiting', 'ready', 'offline'],
+  'settings.check_': ['identity', 'database', 'schema', 'rls'],
 }
 
 describe('locale catalogues', () => {
+  it('keep each key in one of the two files', () => {
+    expect(Object.keys(enCore).filter((key) => key in enAccess)).toEqual([])
+    expect(Object.keys(zhCore).filter((key) => key in zhAccess)).toEqual([])
+  })
+
   it('have the same keys and placeholders in en and zh', () => {
     expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
     for (const key of Object.keys(en)) {

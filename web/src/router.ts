@@ -1,5 +1,5 @@
 // Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered: the agents and settings pages (row 6.4) are not here yet.
+// not offered (memory, integrations and lineage come with later waves).
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
@@ -39,7 +39,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/w/:ws/debates/:id/room', component: () => import('./pages/room/Room.vue') },
   { path: '/w/:ws/debates/:id/:tab(report|transcript)?', component: () => import('./pages/report/Report.vue') },
   { path: '/w/:ws/members', component: () => import('./pages/Members.vue') },
+  { path: '/w/:ws/agents', component: () => import('./pages/agents/Agents.vue') },
+  { path: '/w/:ws/agents/:agentId', component: () => import('./pages/agents/Agent.vue') },
+  { path: '/w/:ws/settings', component: () => import('./pages/Settings.vue') },
   { path: '/account/keys', component: () => import('./pages/Keys.vue') },
+  { path: '/account/settings', component: () => import('./pages/Settings.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('./pages/NotFound.vue'), meta: { public: true } },
 ]
 

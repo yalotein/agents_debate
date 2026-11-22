@@ -2,11 +2,12 @@
 // The transcript (design 32 sections 7.5 and 7.6): every speech, message and system line in order,
 // read-only, with a seat filter. Speech and message text is untrusted: it reaches the page only
 // through SafeText. A source link opens in a new tab without the opener or the referrer. In the room
-// a message also shows its state: QUEUED, DELIVERED or NOT DELIVERED.
+// a message also shows its state: QUEUED, DELIVERED or NOT DELIVERED. Speech text takes the reader's size.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SeatOut } from '../../api/debates'
 import SeatLine from '../../components/SeatLine.vue'
+import { prefs } from '../../prefs'
 import SafeText from '../../render/SafeText'
 import { meaning } from '../../ui/meaning'
 import type { Entry } from './record'
@@ -39,7 +40,7 @@ const divider = (i: number) => {
   <ol class="stream">
     <li v-for="(entry, i) in shown" :key="entry.seq">
       <h2 v-if="divider(i)" class="divider label">{{ t('report.round', { n: divider(i) }) }}</h2>
-      <article v-if="entry.kind === 'speech'" :id="`s${entry.seq}`" class="speech" :class="`rail-${entry.seat?.stance ?? 'neutral'}`">
+      <article v-if="entry.kind === 'speech'" :id="`s${entry.seq}`" class="speech" :class="`rail-${entry.seat?.stance ?? 'neutral'}`" :style="{ fontSize: `${prefs.speechSize}px` }">
         <h3 class="mb-2 flex flex-wrap items-center gap-2 text-base">
           <SeatLine v-if="entry.seat" :seat="entry.seat" :letter="letters.get(entry.seat.id)" />
           <span v-else class="name">{{ entry.speaker }}</span>

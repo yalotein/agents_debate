@@ -16,6 +16,7 @@ import ErrorBlock from '../../components/ErrorBlock.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import { online } from '../../online'
+import { prefs } from '../../prefs'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
@@ -78,7 +79,7 @@ async function open() {
   if (found?.status === 'draft') return router.replace(`${base.value}/setup/review`)
   if (found && ended.value) return router.replace(`${base.value}/report`)
   await nextTick()
-  window.scrollTo({ top: document.body.scrollHeight }) // open at the live end, following it
+  if (prefs.follow) window.scrollTo({ top: document.body.scrollHeight }) // open at the live end, following it
 }
 
 const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120

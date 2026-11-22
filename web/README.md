@@ -33,7 +33,15 @@ the speech in the browser when the runner offers the turn. The room store (`src/
 applies events in seq order from the server-sent stream; the browser resumes it with
 `Last-Event-ID`, the store reopens it with back-off when the browser gives up, and a reload loads
 what is stored and follows on from the last event. The claim ledger panel, its claim states and
-the `debate-result/1` sections wait for Wave 7 (a join row after rows 6.3 and 7.5).
+the `debate-result/1` sections wait for Wave 7 (a join row after rows 6.3 and 7.5). Row 6.4
+adds the Agents page (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
+connected agents with their health from the last poll; any member registers one and sees its
+first seat token once, with the `agents-debate seat` commands that read it from stdin) and an
+agent's page (`/w/:ws/agents/:agentId`: its seat tokens, a new one shown once, revoke, and
+remove; read-only for members who did not register it), and Settings (`/account/settings`:
+language, theme and the room preferences kept in this browser, the password through the reset
+link, sign out; `/w/:ws/settings`: the workspace, your role and the server's own check from
+`system.doctor`). Endpoint (A2A) agents and their checks are Wave 9.
 
 Rules the checks hold:
 
@@ -44,8 +52,10 @@ Rules the checks hold:
 - Colours live only in `src/styles/tokens.css` (a copy of the design token sheet with the font
   stacks of design 40); `tests/test_web_tokens.py` runs the design's contrast script on them and a
   unit test refuses a colour value in any other file. No emoji; icons come from `src/ui/meaning.ts`.
-- Every string is in `src/locales/en.json` and `zh.json`; `pnpm -C web test:locales` fails when the
-  key sets, placeholders or glossary words differ, or when the code uses a missing key.
+- Every string is in `src/locales/en.json` and `zh.json`, or in `en.access.json` and
+  `zh.access.json` (keys, connection help, agents, settings); `pnpm -C web test:locales` fails when
+  the key sets, placeholders or glossary words differ, when a key is in both files, or when the
+  code uses a missing key.
 - `v-html` is refused: untrusted text (speeches, the judge's text, topics) reaches the page only
   through `src/render/SafeText.ts`, which builds Vue nodes from a small Markdown subset
   (paragraphs, lists, emphasis, http and https links in a new tab without opener or referrer).

@@ -26,6 +26,7 @@ const destinations = computed(() => {
   return [
     { to: home, key: 'nav.debates' },
     { to: `${home}/archive`, key: 'nav.archive' },
+    { to: `${home}/agents`, key: 'nav.agents' },
     { to: `${home}/members`, key: 'nav.members' },
   ]
 })

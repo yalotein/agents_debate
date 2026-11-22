@@ -63,7 +63,10 @@ const steps = computed<Record<string, { key: string; command: string }[]>>(() =>
         </ol>
       </TabsContent>
       <TabsContent value="agent">
-        <p class="card">{{ t('connect.agent_text') }}</p>
+        <div class="card flex flex-col gap-2">
+          <p>{{ t('connect.agent_text') }}</p>
+          <RouterLink v-if="current" :to="`/w/${encodeURIComponent(current)}/agents`">{{ t('nav.agents') }}</RouterLink>
+        </div>
       </TabsContent>
     </TabsRoot>
   </section>

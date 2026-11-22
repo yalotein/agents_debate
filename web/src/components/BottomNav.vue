@@ -19,6 +19,7 @@ const items = computed(() => {
       ? [
           { to: home, key: 'nav.debates', icon: meaning.debates },
           { to: `${home}/archive`, key: 'nav.archive', icon: meaning.archive },
+          { to: `${home}/agents`, key: 'nav.agents', icon: meaning.connectedAgent },
           { to: `${home}/members`, key: 'nav.members', icon: meaning.members },
         ]
       : [{ to: '/w', key: 'nav.workspaces', icon: meaning.workspaces }]),

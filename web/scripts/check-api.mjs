@@ -33,6 +33,7 @@ const limits = {
   brief: field('CreateRequestBody', 'brief').maxLength,
   seatName: field('Seat', 'name').maxLength,
   seatRole: field('Seat', 'role').maxLength,
+  agentName: field('AgentRequestBody', 'name').maxLength,
   debatersMin: field('CreateRequestBody', 'seats').minItems,
   debatersMax: field('CreateRequestBody', 'seats').maxItems - 1, // the last place is the judge's
   roundsMin: field('Settings', 'rounds').minimum,

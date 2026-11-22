@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The account menu: who is signed in, access keys, workspaces and Sign out. At 768px and below it
+// The account menu: who is signed in, settings, access keys, workspaces and Sign out. At 768px and below it
 // also holds the language and theme switches (design 30 section 6.3).
 import { storeToRefs } from 'pinia'
 import {
@@ -43,6 +43,10 @@ async function signOut() {
       <DropdownMenuContent class="menu" align="end" :side-offset="4">
         <DropdownMenuLabel class="menu-label small">{{ me?.email }}</DropdownMenuLabel>
         <DropdownMenuSeparator class="menu-sep" />
+        <DropdownMenuItem class="menu-item" @select="router.push('/account/settings')">
+          {{ t('nav.settings') }}
+          <component :is="meaning.settings" :size="16" aria-hidden="true" />
+        </DropdownMenuItem>
         <DropdownMenuItem class="menu-item" @select="router.push('/account/keys')">
           {{ t('nav.keys') }}
           <component :is="meaning.accessKey" :size="16" aria-hidden="true" />

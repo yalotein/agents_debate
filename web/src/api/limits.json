@@ -4,6 +4,7 @@
   "brief": 20000,
   "seatName": 80,
   "seatRole": 500,
+  "agentName": 80,
   "debatersMin": 2,
   "debatersMax": 8,
   "roundsMin": 3,
