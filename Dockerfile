@@ -39,11 +39,12 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Alpine's ping group).
 RUN addgroup -S -g 10001 appuser && \
     adduser -S -u 10001 -G appuser appuser && \
-    chown -R appuser:appuser /app
+    chmod 0700 /home/appuser
 
 # The Claude Code CLI: its native musl build from the npm registry, pinned by version and
 # by the registry's sha512 per architecture. No Node in the image; nothing else is kept.
-FROM base AS claude-cli
+# Starts from the pinned Alpine base, not `base`, so Python edits never bust the CLI cache.
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e AS claude-cli
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) a=x64 sum=3a776e4923d8d5be7d140f234dbab6d18d57903515d12d4e572bd804db2511ba57efd3fcd4917b221e25818bc32a21679d2bfbe73e0abfaa8b1390d0aa88185c ;; \

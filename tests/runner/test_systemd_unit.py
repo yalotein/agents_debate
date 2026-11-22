@@ -108,3 +108,17 @@ def test_systemd_unit_env_aligns_with_f18_and_read_write_paths_without_inline_se
         "CLAUDE_CONFIG_DIR",
     ):
         assert documented in text, f"F18 runner setting missing from unit comments: {documented}"
+
+    # Systemd reads EnvironmentFile= as root before dropping privileges; never grant service group read.
+    assert "root:root" in text and "0600" in text
+    assert "root:agents-debate" not in text and "0640" not in text
+    assert "226/NAMESPACE" in text and "drop-in" in text
+
+    guide = (ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8")
+    assert "chmod 600" in guide and "root:root" in guide
+    assert "chmod 640" not in guide and "root:agents-debate" not in guide
+    assert (
+        "install -d -o agents-debate -g agents-debate -m 0700"
+        " /var/cache/agents-debate ~agents-debate/.claude" in guide
+    )
+    assert "226/NAMESPACE" in guide and "drop-in" in guide

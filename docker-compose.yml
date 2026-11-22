@@ -32,6 +32,12 @@ services:
       dockerfile: Dockerfile
       target: runner
     container_name: agents-debate-runner
+    init: true
+    # Matches agents_debate/runner/__init__.py's 30s thread drain on SIGTERM.
+    stop_grace_period: 30s
+    # Sized for Python + CHILDREN_MAX=2 claude children + tmpfs (counted in cgroup memory).
+    pids_limit: 256
+    mem_limit: 1g
     read_only: true
     cap_drop:
       - ALL
@@ -51,8 +57,11 @@ services:
       - CLAUDE_CONFIG_DIR
     restart: unless-stopped
     networks:
-      - agents-debate-network
+      - agents-debate-runner-network
 
 networks:
   agents-debate-network:
+    driver: bridge
+  # Isolated from agents-debate-network so untrusted debaters cannot reach agents-debate:8010.
+  agents-debate-runner-network:
     driver: bridge

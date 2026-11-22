@@ -148,11 +148,13 @@ print(result["conclusion"])
 </details>
 
 <details>
-<summary><b>Docker：API 与 Web 应用，不含运行器</b></summary>
+<summary><b>Docker：API 与运行器镜像</b></summary>
 
-镜像运行 `agents-debate serve` 并附带构建好的 Web 应用（请先执行 `pnpm -C web build`）；
-`docker-compose.yml` 只在本机回环地址上发布端口。镜像中没有智能体 CLI，
-辩论由登录了 CLI 的主机上的运行器（`agents-debate runner`）完成。运行器镜像在计划中。
+`Dockerfile` 构建两个加固镜像：默认 `api` 目标运行 `agents-debate serve` 并附带构建好的
+Web 应用（请先执行 `pnpm -C web build`），仅发布在本机回环地址且不含智能体 CLI；
+`--target runner` 运行 `agents-debate runner` 并内置固定版本的原生 Claude Code CLI，
+不开放端口，运行时通过环境变量提供无头 CLI 登录（`CLAUDE_CODE_OAUTH_TOKEN` 或按裁决 F18
+的等效方式）。详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#docker)。
 
 </details>
 

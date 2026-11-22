@@ -70,11 +70,20 @@ def test_runner_stage_ships_pinned_claude_cli_as_non_root_without_ports_or_secre
     assert [name for name, _ in stages] == ["base", "claude-cli", "runner", "api"]
 
     cli_stage = by_name["claude-cli"]
+    cli_from = cli_stage.splitlines()[0]
+    assert cli_from.startswith(
+        "FROM python:3.13-alpine@sha256:"
+        "9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e "
+    ), "claude-cli must start from the pinned Alpine base, not base, so Python edits keep the cache"
+    assert "FROM base" not in cli_from
     assert re.search(r"amd64\)\s+a=x64\s+sum=[0-9a-f]{128}\b", cli_stage)
     assert re.search(r"arm64\)\s+a=arm64\s+sum=[0-9a-f]{128}\b", cli_stage)
     assert "sha512sum -c -" in cli_stage
     assert re.search(r"claude-code-linux-\$a-musl-\d+\.\d+\.\d+\.tgz", cli_stage)
     assert "npm install" not in cli_stage
+
+    base_stage = by_name["base"]
+    assert "chmod 0700 /home/appuser" in base_stage
 
     runner_stage = by_name["runner"]
     assert "COPY --from=claude-cli /claude /usr/local/bin/claude" in runner_stage
@@ -88,9 +97,13 @@ def test_runner_stage_ships_pinned_claude_cli_as_non_root_without_ports_or_secre
     assert "USER appuser" in api_stage
     assert "/usr/local/bin/claude" not in api_stage
 
-    # No secrets or model API keys may be baked into any stage or sent in the build context.
+    # No secrets or model API keys may be baked into any stage or sent in the build context;
+    # /app must stay root-owned (never chown'd to appuser).
     active_lines = [line for line in dockerfile.splitlines() if not line.lstrip().startswith("#")]
     active = "\n".join(active_lines)
+    assert not re.search(
+        r"\bchown\b[^\n]*/app\b", active
+    ), "Dockerfile must keep /app, agents_debate/, and .venv owned by root"
     forbidden = (
         "AD_DSN",
         "AD_RUNNER_DSN",
@@ -105,7 +118,20 @@ def test_runner_stage_ships_pinned_claude_cli_as_non_root_without_ports_or_secre
         assert token not in active, f"secret or runtime setting leaked into Dockerfile: {token}"
 
     dockerignore = set((ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines())
-    assert {".env", ".env.local", "secrets.env", "secrets.*.env"} <= dockerignore
+    assert {
+        ".env",
+        ".env.local",
+        ".env.*",
+        "**/.env.*",
+        "*.env",
+        "**/*.env",
+        "*.env.bak",
+        "**/*.env.bak",
+        "secrets.env",
+        "secrets.*.env",
+        "!.env.example",
+        "!config/secrets.env.example",
+    } <= dockerignore
 
 
 def test_compose_hardens_both_api_and_runner_services():
@@ -141,6 +167,15 @@ def test_compose_hardens_both_api_and_runner_services():
 
     runner = services["agents-debate-runner"]
     assert "ports" not in runner
+    assert runner["init"] is True
+    assert runner["stop_grace_period"] == "30s"
+    assert isinstance(runner["pids_limit"], int) and 0 < runner["pids_limit"] <= 512
+    assert "mem_limit" in runner and str(runner["mem_limit"]).strip()
+    api_nets = set(api["networks"])
+    runner_nets = set(runner["networks"])
+    assert api_nets and runner_nets
+    assert not (api_nets & runner_nets), "API and runner must not share a Compose network"
+    assert (api_nets | runner_nets) <= set(compose["networks"])
     runner_env = set(runner["environment"])
     assert {
         "AD_RUNNER_DSN",
@@ -150,3 +185,56 @@ def test_compose_hardens_both_api_and_runner_services():
         "CLAUDE_CONFIG_DIR",
     } <= runner_env
     assert not {"AD_DSN", "AD_MIGRATE_DSN", "AD_PLATFORM_URL", "AGENTS_MEMORY_API_KEY"} & runner_env
+
+
+def test_fake_cli_container_mode_sets_cross_uid_permissions(tmp_path):
+    from tests.runner.support import fake_cli
+
+    container_dir = tmp_path / "container"
+    container_dir.mkdir(mode=0o700)
+    bin_dir = fake_cli(container_dir, seconds=0.1, python="/usr/local/bin/python", seen_at="/fake")
+    assert (container_dir.stat().st_mode & 0o777) == 0o755
+    assert (bin_dir.stat().st_mode & 0o777) == 0o755
+    assert ((bin_dir / "claude").stat().st_mode & 0o777) == 0o755
+    pids = container_dir / "pids"
+    assert pids.is_file() and (pids.stat().st_mode & 0o777) == 0o666
+
+    host_dir = tmp_path / "host"
+    host_dir.mkdir(mode=0o700)
+    fake_cli(host_dir, seconds=0.1)
+    assert not (host_dir / "pids").exists()
+
+
+def test_runner_image_wait_fails_fast_with_logs_on_container_exit(monkeypatch):
+    import subprocess
+
+    from tests.runner import test_runner_image as mod
+
+    def fake_docker(*args, **_kw):
+        if args[:2] == ("inspect", "-f"):
+            return subprocess.CompletedProcess(["docker", *args], 0, stdout="false\n", stderr="")
+        if args[:1] == ("logs",):
+            return subprocess.CompletedProcess(
+                ["docker", *args], 0, stdout="", stderr="boom: bad dsn\n"
+            )
+        raise AssertionError(f"unexpected docker call: {args}")
+
+    monkeypatch.setattr(mod, "docker", fake_docker)
+    monkeypatch.setattr(mod, "status", lambda _debate: ("queued", None))
+    try:
+        mod.wait_for_debate("rescue-dead", "debate-1", timeout=5)
+    except AssertionError as exc:
+        msg = str(exc)
+        assert "exited early" in msg and "boom: bad dsn" in msg
+    else:
+        raise AssertionError("expected wait_for_debate to fail fast when container exits")
+
+
+def test_docs_describe_both_api_and_runner_docker_targets():
+    scripts_readme = (ROOT / "scripts" / "README.md").read_text(encoding="utf-8")
+    scan_line = next(line for line in scripts_readme.splitlines() if "scan_container.sh" in line)
+    assert "`api`" in scan_line and "`runner`" in scan_line
+
+    readme_zh = (ROOT / "README_zh.md").read_text(encoding="utf-8")
+    assert "--target runner" in readme_zh
+    assert "运行器镜像在计划中" not in readme_zh

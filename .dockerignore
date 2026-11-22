@@ -39,9 +39,17 @@ outputs
 *.log
 .env
 .env.local
+.env.*
+**/.env.*
+*.env
+**/*.env
+*.env.bak
+**/*.env.bak
 secrets.env
 secrets.*.env
 secrets.env.bak
+!.env.example
+!config/secrets.env.example
 web/node_modules
 
 # Documentation (not needed in container; README.md IS copied for the build)

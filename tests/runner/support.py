@@ -52,7 +52,16 @@ def fake_cli(
     script = bin_dir / "claude"
     pids = f"{seen_at}/pids" if seen_at else str(folder / "pids")
     script.write_text(FAKE.format(python=python, pids=pids, seconds=seconds, probe=probe))
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    if seen_at:
+        # Linux Docker runs the container as UID 10001 against host-owned tmp_path (0700).
+        folder.chmod(0o755)
+        bin_dir.chmod(0o755)
+        script.chmod(0o755)
+        pids_file = folder / "pids"
+        pids_file.touch()
+        pids_file.chmod(0o666)
+    else:
+        script.chmod(script.stat().st_mode | stat.S_IXUSR)
     return bin_dir
 
 
