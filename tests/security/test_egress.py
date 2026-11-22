@@ -132,21 +132,23 @@ def test_the_socket_goes_to_the_address_resolved_once(monkeypatch):
 
 
 def test_the_a2a_switch_admits_loopback_only_and_only_as_exactly_1(monkeypatch):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     for url in ("https://10.0.0.1/card", "http://192.168.1.1:8080/card",
                 "https://169.254.169.254/card", "https://[64:ff9b::7f00:1]/card"):  # fmt: skip
         with pytest.raises(a2a.A2AError) as refused:
             a2a.fetch_card(url)
         assert refused.value.code == "AGENT_UNREACHABLE", url
         assert refused.value.reason in ("address_not_allowed", "https_required"), url
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "true")
-    with pytest.raises(a2a.A2AError) as refused:
-        a2a.fetch_card("http://127.0.0.1:9/card")
-    assert refused.value.reason == "https_required"
+    for name, value in (("AD_A2A_ALLOW_LOOPBACK", "true"), ("AD_A2A_ALLOW_PRIVATE", "1")):
+        monkeypatch.delenv("AD_A2A_ALLOW_LOOPBACK")
+        monkeypatch.setenv(name, value)  # not exactly 1, or the old name (ruling F46)
+        with pytest.raises(a2a.A2AError) as refused:
+            a2a.fetch_card("http://127.0.0.1:9/card")
+        assert refused.value.reason == "https_required", name
 
 
 def test_no_debate_config_reaches_the_switch(monkeypatch):
-    monkeypatch.delenv("AD_A2A_ALLOW_PRIVATE", raising=False)
+    monkeypatch.delenv("AD_A2A_ALLOW_LOOPBACK", raising=False)
     for key in ("allow_loopback", "allow_private", "allow_private_networks"):
         with pytest.raises(ValueError):
             create_provider("a2a", **{key: True})

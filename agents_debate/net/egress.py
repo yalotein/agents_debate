@@ -12,10 +12,10 @@ a peer that sends one byte just inside it holds a read open for ever: a :class:`
 handed to :func:`connect` shuts the socket down at one wall-clock instant instead, TLS
 handshake included.
 
-``allow_loopback`` admits a loopback answer (any port, plain HTTP too) for a test or
-development server on the same machine; it never admits a private or any other range. It is a
-keyword set only by code from the operator's own environment (``AD_A2A_ALLOW_PRIVATE=1``) or by
-a test; no debate or seat config reaches it (``providers.DEBATE_CONFIG_KEYS``).
+``allow_loopback`` admits a loopback answer (any port, plain HTTP too) for a test server on
+the same machine; it never admits a private or any other range. It is off by default, a keyword
+set only by code from the operator's own environment (``AD_A2A_ALLOW_LOOPBACK=1``, ruling F46)
+or by a test; no debate or seat config reaches it (``providers.DEBATE_CONFIG_KEYS``).
 """
 
 from __future__ import annotations

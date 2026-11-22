@@ -3,7 +3,7 @@
 The API runs in process, a real runner process runs the debate with the fake debater CLI of
 ``tests/runner/support.py`` for its ``claude_code`` seat and the judge, the test plays the
 ``connected`` seat itself (E16), and the ``a2a`` seat is a real A2A 1.0 server built with the
-official SDK on loopback (``AD_A2A_ALLOW_PRIVATE=1``). Registration is owner-only and stores the
+official SDK on loopback (``AD_A2A_ALLOW_LOOPBACK=1``). Registration is owner-only and stores the
 credential sealed (the API's role cannot select the column; it gets one agent's sealed value of
 its own workspace through the probe's definer only, for the registrant or a workspace owner,
 ruling F45); a new agent counts only after one probe turn; a changed card is refused at start
@@ -41,7 +41,7 @@ def room():
 
 @pytest.fixture
 def remote(monkeypatch):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     with Server() as server:
         yield server
 
@@ -94,7 +94,7 @@ def test_registration_is_owner_only_and_the_credential_is_sealed(room, remote):
 
 def test_a_card_on_a_private_address_is_refused(room, monkeypatch):
     api, a, _b, team = room
-    monkeypatch.delenv("AD_A2A_ALLOW_PRIVATE", raising=False)
+    monkeypatch.delenv("AD_A2A_ALLOW_LOOPBACK", raising=False)
     refused = register(api, a, team, f"private-{uuid.uuid4().hex[:6]}", "https://localhost/")
     assert (refused.status_code, code_of(refused)) == (502, "AGENT_UNREACHABLE")
     assert refused.json()["error"]["details"] == {"reason": "address_not_allowed"}

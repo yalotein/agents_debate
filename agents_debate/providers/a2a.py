@@ -5,8 +5,8 @@ AD is the client of the HTTP+JSON binding only: ``GET`` the Agent Card, ``POST
 each with ``A2A-Version: 1.0``. No streaming, push, gRPC, JSON-RPC, OAuth or card signatures.
 Every call goes through :func:`request` and the shared egress guard (``net/egress.py``): HTTPS
 on port 443, the host resolved once to a public address and the socket opened to that address,
-no redirect followed, at most 256 KiB read. ``AD_A2A_ALLOW_PRIVATE=1`` (operator environment,
-tests and development only) admits a loopback agent, over plain HTTP too; never a private range.
+no redirect followed, at most 256 KiB read. ``AD_A2A_ALLOW_LOOPBACK=1`` (operator environment,
+tests only, off by default) admits a loopback agent, over plain HTTP too; never a private range.
 
 A turn sends the rules and the persona as the first block of one text part (A2A has no system
 role), with ``messageId`` = the turn id and ``returnImmediately``, then polls the task every 3 s,
@@ -73,8 +73,8 @@ class A2AError(Exception):
         self.code, self.reason = code, reason
 
 
-def allow_private() -> bool:
-    return os.environ.get("AD_A2A_ALLOW_PRIVATE", "").strip() == "1"
+def allow_loopback() -> bool:
+    return os.environ.get("AD_A2A_ALLOW_LOOPBACK", "").strip() == "1"
 
 
 def request(
@@ -144,7 +144,7 @@ def _resolve(url: str, seconds: float) -> egress.Destination:
 
     def look() -> None:
         try:
-            found.append(egress.resolve(url, allow_loopback=allow_private()))
+            found.append(egress.resolve(url, allow_loopback=allow_loopback()))
         except egress.Refused as refused:
             found.append(refused)
 

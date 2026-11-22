@@ -4,7 +4,7 @@ Design 11 section 9.2: the card is pinned to its HTTP+JSON 1.x interface and bea
 turn completes through ``message:send`` and task polls; a send that failed with a 5xx is sent
 once more with the same ``messageId``; a slow task is cancelled at the deadline and reported
 as ``AGENT_TIMEOUT``; a stop cancels the task in flight; a refused credential is
-``AGENT_AUTH``. The egress rules: a loopback card is refused unless ``AD_A2A_ALLOW_PRIVATE=1``,
+``AGENT_AUTH``. The egress rules: a loopback card is refused unless ``AD_A2A_ALLOW_LOOPBACK=1``,
 plain HTTP likewise, a redirect is never followed and a body over 256 KiB is refused.
 """
 
@@ -20,7 +20,7 @@ from tests.a2a.sdk_server import REPLY, TOKEN, Server
 
 @pytest.fixture
 def server(monkeypatch):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     with Server() as running:
         yield running
 
@@ -143,7 +143,7 @@ def test_a_refused_credential_and_an_unbound_seat_fail_with_their_codes(server):
 
 
 def test_loopback_and_plain_http_are_refused_without_the_development_switch(monkeypatch):
-    monkeypatch.delenv("AD_A2A_ALLOW_PRIVATE", raising=False)
+    monkeypatch.delenv("AD_A2A_ALLOW_LOOPBACK", raising=False)
     for url, reason in (("http://127.0.0.1:9/card", "https_required"),
                         ("https://127.0.0.1/card", "address_not_allowed"),
                         ("https://10.0.0.1/card", "address_not_allowed"),
@@ -170,7 +170,7 @@ class _Odd(BaseHTTPRequestHandler):
 
 
 def test_a_redirect_is_not_followed_and_a_large_body_is_refused(monkeypatch):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     odd = ThreadingHTTPServer(("127.0.0.1", 0), _Odd)
     threading.Thread(target=odd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{odd.server_address[1]}"

@@ -48,7 +48,7 @@ def drip(payload: bytes, scheme: str, gap: float = 0.3):
      ("https", b"\x16\x03\x03\x40\x00" + b"\x00" * 60)],  # a slow TLS handshake record
 )  # fmt: skip
 def test_a_host_that_dribbles_its_answer_is_cut_off_at_the_limit(monkeypatch, scheme, payload):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     url, stop = drip(payload, scheme)
     started = time.monotonic()
     try:
@@ -90,7 +90,7 @@ GOOD = {"supportedInterfaces": [{"url": "http://127.0.0.1/a2a", "protocolBinding
      b'{"supportedInterfaces": [], "n": NaN}'],
 )  # fmt: skip
 def test_a_card_of_the_wrong_shape_is_invalid_not_a_crash(monkeypatch, card):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     if isinstance(card, dict) and "pad" in card:  # compact on the wire, spaced as jsonb text
         card = json.dumps(card, separators=(",", ":")).encode()
         assert len(card) <= a2a.MAX_BYTES
@@ -109,7 +109,7 @@ def test_a_credential_must_be_visible_ascii(credential):
 
 
 def test_a_header_value_http_cannot_send_is_auth_not_a_timeout(monkeypatch):
-    monkeypatch.setenv("AD_A2A_ALLOW_PRIVATE", "1")
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
     url = serve_card(GOOD)
     for value in ("token\nX-Evil: 1", "令牌"):
         with pytest.raises(a2a.A2AError) as refused:
