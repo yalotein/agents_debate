@@ -7,7 +7,8 @@ app's ``FEISHU_APP_ID``, ``FEISHU_APP_SECRET``, ``FEISHU_VERIFICATION_TOKEN``,
 ``FEISHU_ENCRYPT_KEY`` and ``FEISHU_GROUP_CHAT_ID``. It refuses to start beside any ``*_DSN`` or
 ``*_PASSWORD`` setting or ``AD_SECRET_KEY`` (design 50 section 3: a bridge holds no store
 credential). Feishu's event subscription reaches one route, ``POST /feishu/events`` on
-``--host``/``--port``; nothing else listens, a request gets ``READ_TIMEOUT_S`` per read and at
+``--host``/``--port``; nothing else listens, a request gets ``READ_TIMEOUT_S`` per read and
+``REQUEST_DEADLINE_S`` from accept to the end of its body (then it is closed unanswered), and at
 most ``INBOUND_MAX`` are served at once. It follows the debate from ``--from SEQ``, else from the
 seq saved in ``--state FILE`` after each event it handled, else from its newest event, and
 exits 0 after the result is posted; restarted with the same ``--state``, it posts what it missed
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -30,6 +32,7 @@ from ..i18n import reader_lang, tr
 #: Store credentials a bridge never holds (design 50 section 3): these names, any name ending so.
 NOT_HERE, NOT_HERE_ENDINGS = ("AD_SECRET_KEY",), ("_DSN", "_PASSWORD")
 READ_TIMEOUT_S, INBOUND_MAX = 10, 32  # a stalled sender cannot hold the route for ever
+REQUEST_DEADLINE_S = 15  # accept to end of body: a dripping sender cannot either
 FEISHU = ("FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_VERIFICATION_TOKEN",
           "FEISHU_ENCRYPT_KEY", "FEISHU_GROUP_CHAT_ID")  # fmt: skip
 PATH = "/feishu/events"
@@ -76,6 +79,22 @@ def serve_inbound(relay, settings, host: str, port: int) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         timeout = READ_TIMEOUT_S  # each read; a timeout closes the connection
 
+        def setup(self) -> None:
+            super().setup()
+            self.deadline = threading.Timer(REQUEST_DEADLINE_S, self._cut)
+            self.deadline.daemon = True
+            self.deadline.start()
+
+        def _cut(self) -> None:  # the pending read sees end of file; nothing is answered
+            try:
+                self.request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def finish(self) -> None:
+            self.deadline.cancel()
+            super().finish()
+
         def log_message(self, *_args) -> None:  # no request lines: they name chats
             pass
 
@@ -96,6 +115,10 @@ def serve_inbound(relay, settings, host: str, port: int) -> ThreadingHTTPServer:
                 self.close_connection = True
                 return self._answer(413, {})
             raw = self.rfile.read(int(length))
+            self.deadline.cancel()
+            if len(raw) < int(length):  # cut off by the deadline, or the sender went away
+                self.close_connection = True
+                return
             try:
                 got = authorize_inbound(raw, dict(self.headers), settings, seen, time.time())
             except Dropped as drop:

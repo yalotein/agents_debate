@@ -58,7 +58,8 @@ It listens on one route, `POST /feishu/events`, and nothing else. Every request 
 with the app's Encrypt Key and signed (`X-Lark-Signature`), carry the verification token, and be
 at most 64 KiB; the signed timestamp and the message time must be within 300 seconds, and an event
 id is handled once (a repeated command or message does nothing in the debate, after a restart
-too). A request that stalls for 10 seconds is cut off, and at most 32 are served at once. Put the
+too). A request that stalls for 10 seconds, or has not sent its whole body 15 seconds after
+it connected, is closed with no answer, and at most 32 are served at once. Put the
 route behind your TLS proxy; the bridge itself speaks plain HTTP. It reconnects to the event stream
 with `Last-Event-ID` and exits 0 once the result is posted. It starts after `--from SEQ`, else after
 the seq saved in `--state FILE` (written after each event; use one file per debate), else at the

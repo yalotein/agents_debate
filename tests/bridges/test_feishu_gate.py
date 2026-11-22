@@ -7,6 +7,7 @@ piece once; the inbound route's body cap; the operator command's refusals.
 
 import json
 import os
+import select
 import socket
 import subprocess
 import sys
@@ -264,6 +265,34 @@ def test_a_stalled_request_is_cut_off_and_a_full_route_refuses_more(monkeypatch)
         raw, headers = event("Who pays?", "ou_bea")
         assert post_to(f"http://127.0.0.1:{server.server_address[1]}/feishu/events", raw,
                        headers)[0] == 200  # the slot came back  # fmt: skip
+    finally:
+        server.shutdown()
+
+
+def test_a_dripping_sender_is_cut_off_at_the_request_deadline_with_no_answer(monkeypatch):
+    """One byte every 0.2 s never trips the 0.5 s read timeout; the total deadline does."""
+    monkeypatch.setattr(bridges, "READ_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(bridges, "REQUEST_DEADLINE_S", 1.5)
+    server = serve_inbound(Recorder(), SETTINGS, "127.0.0.1", 0)
+    try:
+        with socket.create_connection(server.server_address, timeout=10) as drip:
+            drip.sendall(b"POST /feishu/events HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n")
+            started, got = time.monotonic(), None
+            while time.monotonic() - started < 6:
+                try:
+                    drip.sendall(b"x")
+                except OSError:
+                    got = b""  # reset by the server: closed
+                    break
+                ready, _, _ = select.select([drip], [], [], 0.2)
+                if ready:
+                    try:
+                        got = drip.recv(1024)
+                    except OSError:
+                        got = b""
+                    break
+            assert got == b""  # closed, with no answer
+            assert time.monotonic() - started < 4
     finally:
         server.shutdown()
 
