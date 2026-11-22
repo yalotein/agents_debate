@@ -284,6 +284,7 @@ def _when(value: str | None) -> str:
 
 
 def _table(head: list[str], rows: list[list[str]]) -> None:
+    rows = [[" ".join(value.split()) for value in row] for row in rows]  # one line per row
     sizes = [max(_width(row[i]) for row in [head, *rows]) for i in range(len(head))]
     for row in [head, *rows]:
         print("  ".join(_cell(value, size) for value, size in zip(row, sizes)).rstrip())

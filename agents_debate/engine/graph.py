@@ -171,12 +171,16 @@ class DebateGraph:
                     if probe is not self.judge_provider:
                         probe.cleanup()
                 if not ready:
-                    cli_name = "Codex CLI" if kind == "codex" else "Claude Code CLI"
-                    login_check = "codex login status" if kind == "codex" else "claude auth status"
+                    # Not `claude auth status`: it reads settings a debater never loads (F18).
+                    how = (
+                        "Install and log in to Codex CLI (`codex login`)"
+                        if kind == "codex"
+                        else "Install Claude Code CLI and give this process its login: "
+                        "`claude login`, or CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_AUTH_TOKEN "
+                        "in its environment"
+                    )
                     raise RuntimeError(
-                        f"provider_type={kind!r} is not ready. "
-                        f"Install and log in to {cli_name}, then check with "
-                        f"`{login_check}`. Details: {reason}."
+                        f"provider_type={kind!r} is not ready. {how}. Details: {reason}."
                     )
 
         # Create memory client (before agents, so agents can use it)

@@ -191,3 +191,11 @@ def test_a_followed_speech_keeps_its_paragraphs_but_no_control_character(capsys)
     assert lines[:2] == ["#1 speech.accepted First.", ""]
     assert lines[2] == "Second\tpart.\ufffd[2J" + "\ufffd" * 5 + "End"
     assert not any(c in shown for c in "\x1b\x07\r\x00\x85\u202e")
+
+
+def test_a_listed_title_with_line_breaks_stays_on_its_row(capsys):
+    from agents_debate.faces.cli import _table
+
+    _table(["id", "title"], [["d1", "First line\nsecond\tline"], ["d2", "ok"]])
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 3 and "First line second line" in lines[1]

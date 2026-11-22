@@ -150,3 +150,15 @@ def test_a_python_caller_cannot_choose_the_binary_tools_or_permissions(key, valu
     with pytest.raises(ValueError, match=f"Unknown provider_config keys: {key}"):
         create_provider("claude_code", **{key: value})
     assert create_provider_agent("A", "p", provider_config={"timeout": 30}).provider.timeout == 30
+
+
+def test_a_claude_seat_that_is_not_ready_names_the_logins_a_debater_reads(monkeypatch, probes):
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (False, "not logged in"))
+    config = DebateConfig(
+        topic="claude down", agents=[AgentConfig(name="A"), AgentConfig(name="B")]
+    )
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    with pytest.raises(RuntimeError) as raised:
+        orchestrator.setup(config)
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in str(raised.value)
+    assert "auth status" not in str(raised.value)  # it reads settings a debater never loads
