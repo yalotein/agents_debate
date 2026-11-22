@@ -4,8 +4,8 @@ The bridge is an ordinary client of the debate API (decision D2) with one ``sk_a
 own: a member account of the workspace, never a model key. Out: it follows the debate's event
 stream and reconnects with ``Last-Event-ID``; it posts each accepted speech and, when the
 debate ends, its result (``debate-result/1`` as markdown, which says so when no synthesis was
-written). After each event it saves the seq to ``state`` (when given), so a restart resumes
-there; the result is fetched again on the next connection when the API cannot answer.
+written). After each event it saves the seq to ``state`` (when given; a write failure is logged
+once and does not stop it), so a restart resumes there; the result is fetched again on the next connection when the API cannot answer.
 
 In: a message that passed ``feishu.authorize_inbound`` is sent for its sender
 (``X-AD-Sender: feishu:<open_id>``), so the API runs it as the account a workspace owner bound
@@ -44,6 +44,7 @@ class Relay:
     def __init__(self, client: Client, feishu: Feishu, workspace: str, debate: dict,
                  state: str | None = None) -> None:  # fmt: skip
         self.client, self.feishu, self.workspace, self.state = client, feishu, workspace, state
+        self.state_failed = False
         self.debate_id = str(debate["id"])
         self.lang = client.lang = debate.get("language") or client.lang  # one chat, one language
         self.seats = {str(s["id"]): s for s in debate["seats"]}
@@ -143,9 +144,15 @@ class Relay:
         """The last seq handled, in ``state`` (written whole, then renamed into place)."""
         if not self.state:
             return
-        with open(f"{self.state}.tmp", "w", encoding="utf-8") as fh:
-            json.dump({"debate_id": self.debate_id, "seq": seq}, fh)
-        os.replace(f"{self.state}.tmp", self.state)
+        try:
+            with open(f"{self.state}.tmp", "w", encoding="utf-8") as fh:
+                json.dump({"debate_id": self.debate_id, "seq": seq}, fh)
+            os.replace(f"{self.state}.tmp", self.state)
+        except OSError as exc:  # never into follow's reconnect loop: it would skip the exit
+            if not self.state_failed:  # one line, no path: the operator knows which file
+                logger.warning("The --state file could not be written (%s); a restart will "
+                               "resume from an older event", exc.strerror or type(exc).__name__)  # fmt: skip
+            self.state_failed = True
 
     def follow(self, after: int) -> int:
         """The event stream from ``after`` to ``debate.completed``, reconnecting with

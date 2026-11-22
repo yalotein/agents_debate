@@ -62,8 +62,8 @@ too). A request that stalls for 10 seconds, or has not sent its whole body 15 se
 it connected, is closed with no answer, and at most 32 are served at once. Put the
 route behind your TLS proxy; the bridge itself speaks plain HTTP. It reconnects to the event stream
 with `Last-Event-ID` and exits 0 once the result is posted. It starts after `--from SEQ`, else after
-the seq saved in `--state FILE` (written after each event; use one file per debate), else at the
-debate's newest event. Give `--state` to a bridge a service manager restarts: the restarted
+the seq saved in `--state FILE` (written after each event; use one file per debate; when it cannot
+be written the bridge logs one warning and carries on), else at the debate's newest event. Give `--state` to a bridge a service manager restarts: the restarted
 bridge posts what it missed, the result too when the debate ended meanwhile, and pieces it already
 sent within the hour are not shown twice. Global flags may come first
 (`agents-debate --url URL --workspace TEAM bridge feishu ...`).

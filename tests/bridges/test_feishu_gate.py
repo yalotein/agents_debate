@@ -11,7 +11,9 @@ import select
 import socket
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -19,6 +21,7 @@ import pytest
 
 from agents_debate import bridges
 from agents_debate.bridges import feishu, serve_inbound
+from agents_debate.bridges import relay as relay_module
 from agents_debate.bridges.relay import Relay
 from agents_debate.bridges.feishu import Dropped, Feishu, Inbound, Seen, authorize_inbound
 from agents_debate.faces.cli import Client
@@ -301,3 +304,46 @@ def test_seen_forgets_ids_after_the_window():
     seen = Seen()
     assert seen.first("e", 0.0) and not seen.first("e", 10.0)
     assert seen.first("e", 10.0 + 2 * feishu.FRESH_S + 1)
+
+
+class FakeDebateApi(BaseHTTPRequestHandler):
+    """The event stream ends the debate at seq 3, after Last-Event-ID; the result exists."""
+
+    def log_message(self, *_args) -> None:
+        pass
+
+    def do_GET(self) -> None:
+        if self.path.endswith("/events/stream"):
+            after = int(self.headers.get("Last-Event-ID") or 0)
+            frame = {"seq": 3, "type": "debate.completed", "payload": {"status": "completed"}}
+            body = f"data: {json.dumps(frame)}\n\n".encode() if after < 3 else b""
+            kind = "text/event-stream"
+        else:
+            body, kind = json.dumps({"markdown": "# Result"}).encode(), "application/json"
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_an_unwritable_state_file_is_reported_once_and_the_bridge_still_exits(
+    fake, monkeypatch, tmp_path, caplog
+):
+    monkeypatch.setattr(relay_module, "RETRY_S", 0.05)
+    api = ThreadingHTTPServer(("127.0.0.1", 0), FakeDebateApi)
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    client = Client(f"http://127.0.0.1:{api.server_address[1]}", "sk_am_throwaway", "en")
+    state = str(tmp_path / "missing" / "state.json")  # its directory does not exist
+    relay = Relay(client, Feishu(fake.settings()), "team", {"id": "d1", "seats": []}, state=state)
+    got: list = []
+    runner = threading.Thread(target=lambda: got.append(relay.follow(0)), daemon=True)
+    try:
+        runner.start()
+        runner.join(10)
+        assert got == [0]  # exited after the result, not reconnecting for ever
+        lines = [r.getMessage() for r in caplog.records if "--state" in r.getMessage()]
+        assert len(lines) == 1 and str(tmp_path) not in lines[0]
+        assert [text_of(m).startswith("Debate result") for m in fake.messages] == [True]
+    finally:
+        api.shutdown()
