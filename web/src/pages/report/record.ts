@@ -12,7 +12,7 @@ export interface Source {
 export type Entry =
   | { kind: 'speech'; seq: number; round: number | null; stage: string; seat: SeatOut | null; speaker: string; text: string; sources: Source[] }
   | { kind: 'failed'; seq: number; round: number | null; seat: SeatOut | null; speaker: string; code: string }
-  | { kind: 'message'; seq: number; sender: string; messageKind: string; target: SeatOut | null; text: string }
+  | { kind: 'message'; seq: number; id: string; sender: string; messageKind: string; target: SeatOut | null; text: string }
   | { kind: 'system'; seq: number; key: string; round: number | null }
 
 export interface Verdict {
@@ -41,9 +41,9 @@ const SYSTEM: Record<string, string> = {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 /** The stage words the catalogue has; the engine's counter and additional stages are rebuttals. */
-const STAGES: Record<string, string> = {
-  opening: 'opening', cross_examination: 'cross_examination', rebuttal: 'rebuttal', counter: 'rebuttal',
-  additional: 'rebuttal', closing: 'closing',
+export const STAGES: Record<string, string> = {
+  opening: 'opening', cross_exam: 'cross_examination', cross_examination: 'cross_examination', rebuttal: 'rebuttal',
+  counter: 'rebuttal', additional: 'rebuttal', closing: 'closing',
 }
 
 function sources(value: unknown): Source[] {
@@ -71,7 +71,7 @@ export function transcript(debate: Debate, events: DebateEvent[]): Entry[] {
       out.push({ kind: 'failed', seq: event.seq, round: event.round, seat, speaker: seat?.name ?? '', code: text(p.code) })
     } else if (event.type === 'intervention.posted') {
       const target = seats.get(text(p.targetSeatId)) ?? null
-      out.push({ kind: 'message', seq: event.seq, sender: text(p.sender), messageKind: text(p.kind), target, text: text(p.text) })
+      out.push({ kind: 'message', seq: event.seq, id: text(p.interventionId), sender: text(p.sender), messageKind: text(p.kind), target, text: text(p.text) })
     } else if (SYSTEM[event.type]) {
       out.push({ kind: 'system', seq: event.seq, key: SYSTEM[event.type], round: event.round })
     }

@@ -1,0 +1,271 @@
+// The room store (design 34 section 9): the debate summary plus its stored events, applied in seq
+// order, fed by the server-sent stream. An event already applied is ignored; a gap stops the
+// reducer and reloads from the last good seq. The browser resumes a dropped stream by itself with
+// `Last-Event-ID`; when it gives up, the store reopens it after 1, 2, 4, 8, then every 15 seconds
+// (20 percent jitter), and at once when the browser is back online or the tab is shown again. A
+// reload loads what is stored and follows on from the last event. Nothing is queued while the
+// stream is down: the composer and the controls lock (section 9.6).
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { ApiError } from '../api/client'
+import {
+  debates_get, ENDED, events_list, events_stream, interventions_post,
+  type Debate, type DebateEvent, type LiveFrame, type MessageBody,
+} from '../api/debates'
+import { members_list } from '../api/identity'
+import { shortName, type Progress } from '../pages/room/live'
+import { useSession } from './session'
+
+export type Connection = 'connecting' | 'connected' | 'reconnecting' | 'offline'
+export interface Pending {
+  key: string
+  body: MessageBody
+  /** Set once the server stored it: the block goes when this seq is applied. */
+  seq: number | null
+  error: ApiError | null
+}
+/** A control waiting for its event: the button shows the verb in progress. */
+export interface Asked {
+  verb: 'pause' | 'resume' | 'stop'
+  error: ApiError | null
+}
+
+const BACKOFF = [1, 2, 4, 8, 15]
+const SILENT_MS = 30000 // no frame for this long during a live debate: reopen (pings come every 15 s)
+const SNAPSHOT_MS = 15000 // a full room refreshes its snapshot this often
+const CONFIRM_MS = 10000
+const SUMMARY = /^(debate\.|control\.|seat\.|round\.started|result\.ready)/
+const CONFIRMS: Record<Asked['verb'], string> = { pause: 'control.paused', resume: 'control.resumed', stop: 'control.stop_requested' }
+
+export const useRoom = defineStore('room', () => {
+  const ws = ref('')
+  const id = ref('')
+  const debate = ref<Debate | null>(null)
+  const events = ref<DebateEvent[]>([])
+  const presence = ref<{ userId: string; name: string; role: string }[]>([])
+  const progress = ref<Progress | null>(null)
+  const connection = ref<Connection>('connecting')
+  const attempt = ref(0)
+  const lostAt = ref<Date | null>(null)
+  const full = ref(false)
+  const signedOut = ref(false)
+  const error = ref<ApiError | null>(null)
+  const pending = ref<Pending[]>([])
+  const asked = ref<Asked | null>(null)
+  const names = ref(new Map<string, string>())
+  const lastSeq = computed(() => events.value.at(-1)?.seq ?? 0)
+  const ended = computed(() => Boolean(debate.value && ENDED.includes(debate.value.status)))
+
+  let close: (() => void) | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let poll: ReturnType<typeof setInterval> | undefined
+  let watchdog: ReturnType<typeof setInterval> | undefined
+  let heard = 0
+  let summary: Promise<void> | null = null
+  let catching: Promise<void> | null = null
+  let generation = 0
+
+  const fail = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', ''))
+
+  /** The debate summary again: what the server confirms, never a guess (9.5). */
+  function refresh(): Promise<void> {
+    summary ??= debates_get(ws.value, id.value)
+      .then((found) => {
+        debate.value = found
+        if (ENDED.includes(found.status)) catchUp().catch(() => undefined).finally(stop) // the last events, then no stream
+      })
+      .catch(() => undefined) // the next event or tick asks again
+      .finally(() => (summary = null))
+    return summary
+  }
+
+  /** Stored events after the last applied one, page by page. */
+  function catchUp(): Promise<void> {
+    catching ??= (async () => {
+      for (;;) {
+        const page = await events_list(ws.value, id.value, lastSeq.value)
+        for (const event of page.items) apply(event, true)
+        if (!page.items.length || lastSeq.value >= page.lastSeq) return
+      }
+    })().finally(() => (catching = null))
+    return catching
+  }
+
+  function apply(event: DebateEvent, loading = false): void {
+    if (event.seq <= lastSeq.value) return
+    if (event.seq > lastSeq.value + 1) {
+      if (!loading) catchUp().catch(() => undefined) // a gap: reload from the last good seq
+      return
+    }
+    events.value.push(event)
+    pending.value = pending.value.filter((item) => item.seq === null || item.seq > event.seq)
+    if (asked.value && CONFIRMS[asked.value.verb] === event.type) asked.value = null
+    if (!loading && SUMMARY.test(event.type)) refresh()
+  }
+
+  function frame(data: LiveFrame): void {
+    if (data.type === 'presence') {
+      presence.value = data.users.map((user) => ({ userId: user.userId, name: shortName(user.displayName), role: user.role }))
+      for (const person of presence.value) names.value.set(person.userId, person.name)
+    } else if (data.type === 'turn.progress') {
+      progress.value = { turnId: data.turnId, phase: data.phase, elapsedS: data.elapsedS, received: Date.now() }
+    } else if (data.type === 'reset' && data.reason !== 'slow') {
+      // slow: the browser reconnects by itself with Last-Event-ID and the server replays what was missed
+      disconnect()
+      if (data.reason === 'auth') signedOut.value = true
+      else snapshot()
+    }
+  }
+
+  function connect(): void {
+    disconnect()
+    if (ended.value || full.value || signedOut.value) return
+    const mine = ++generation
+    connection.value = attempt.value ? 'reconnecting' : 'connecting'
+    heard = Date.now()
+    close = events_stream(ws.value, id.value, lastSeq.value, {
+      event: (event) => {
+        heard = Date.now()
+        apply(event)
+      },
+      frame: (data) => {
+        heard = Date.now()
+        frame(data)
+      },
+      open: () => {
+        if (mine !== generation) return
+        connection.value = 'connected'
+        attempt.value = 0
+        lostAt.value = null
+        refresh()
+      },
+      drop: (closed) => {
+        if (mine !== generation) return
+        lostAt.value ??= new Date()
+        connection.value = navigator.onLine ? 'reconnecting' : 'offline'
+        if (closed) later()
+      },
+    })
+  }
+
+  /** Reopen after the next back-off step, with up to 20 percent jitter. */
+  function later(): void {
+    disconnect()
+    connection.value = navigator.onLine ? 'reconnecting' : 'offline'
+    const seconds = BACKOFF[Math.min(attempt.value, BACKOFF.length - 1)] * (1 + (Math.random() - 0.5) * 0.4)
+    attempt.value += 1
+    retry = setTimeout(connect, seconds * 1000)
+  }
+
+  function disconnect(): void {
+    clearTimeout(retry)
+    close?.()
+    close = null
+  }
+
+  /** The room is full (50 live readers): a snapshot that refreshes every 15 seconds. */
+  function snapshot(): void {
+    full.value = true
+    connection.value = 'connected'
+    clearInterval(poll)
+    poll = setInterval(() => {
+      if (ended.value) return clearInterval(poll)
+      catchUp().then(refresh).catch(() => undefined)
+    }, SNAPSHOT_MS)
+  }
+
+  function wake(): void {
+    if (!close && !ended.value && !full.value && !signedOut.value && document.visibilityState === 'visible') connect()
+  }
+
+  async function open(workspace: string, debateId: string): Promise<void> {
+    leave()
+    ws.value = workspace
+    id.value = debateId
+    debate.value = null
+    events.value = []
+    presence.value = []
+    progress.value = null
+    pending.value = []
+    asked.value = null
+    full.value = signedOut.value = false
+    error.value = null
+    attempt.value = 0
+    try {
+      await catchUp()
+      debate.value = await debates_get(workspace, debateId) // after the events: at least as new as they are
+      loadNames()
+    } catch (caught) {
+      error.value = fail(caught)
+      return
+    }
+    connect()
+    watchdog = setInterval(() => {
+      if (close && !ended.value && Date.now() - heard > SILENT_MS) later()
+    }, 5000)
+    window.addEventListener('online', wake)
+    document.addEventListener('visibilitychange', wake)
+  }
+
+  async function loadNames(): Promise<void> {
+    const me = useSession().me
+    if (me) names.value.set(me.userId, shortName(me.email ?? me.userId))
+    try {
+      for (const member of (await members_list(ws.value)).members) names.value.set(member.userId, shortName(member.email ?? member.userId))
+    } catch {
+      // a personal workspace has no member list to read: names come from presence
+    }
+  }
+
+  function stop(): void {
+    disconnect()
+    clearInterval(poll)
+  }
+
+  function leave(): void {
+    stop()
+    clearInterval(watchdog)
+    window.removeEventListener('online', wake)
+    document.removeEventListener('visibilitychange', wake)
+  }
+
+  const nameOf = (userId: string | null | undefined) => (userId ? (names.value.get(userId) ?? userId.slice(0, 8)) : '')
+
+  /** Shown at once to its sender only, as SENDING; it takes its place when its event arrives (9.5). */
+  async function send(item: Pending): Promise<void> {
+    item.error = null
+    if (!pending.value.includes(item)) pending.value.push(item)
+    try {
+      const done = await interventions_post(ws.value, id.value, { ...item.body, idempotencyKey: item.key })
+      const found = pending.value.find((p) => p.key === item.key)
+      if (found) found.seq = done.eventSeq
+      if (lastSeq.value >= done.eventSeq) pending.value = pending.value.filter((p) => p.key !== item.key)
+    } catch (caught) {
+      const found = pending.value.find((p) => p.key === item.key)
+      if (found) found.error = fail(caught)
+    }
+  }
+
+  const discard = (key: string) => (pending.value = pending.value.filter((item) => item.key !== key))
+
+  /** A control: confirmed by its event, never optimistic; no event in 10 seconds is an error. */
+  async function control(verb: Asked['verb'], run: () => Promise<unknown>): Promise<void> {
+    const mine: Asked = { verb, error: null }
+    asked.value = mine
+    try {
+      await run()
+    } catch (caught) {
+      if (asked.value === mine) asked.value = { verb, error: fail(caught) }
+      refresh()
+      return
+    }
+    setTimeout(() => {
+      if (asked.value === mine) asked.value = { verb, error: new ApiError('NO_CONFIRMATION', '') }
+    }, CONFIRM_MS)
+  }
+
+  return {
+    ws, id, debate, events, presence, progress, connection, attempt, lostAt, full, signedOut, error, pending,
+    asked, names, lastSeq, ended, open, leave, refresh, send, discard, control, nameOf,
+  }
+})

@@ -21,9 +21,19 @@ the workspace switcher, members and invites, and access keys. Row 6.2 adds the d
 (`/w/:ws/debates/new`, then `/w/:ws/debates/:id/setup/topic|roster|protocol|review`) with a seat
 builder that picks the agent CLI and model per seat; and the debate's own page
 (`/w/:ws/debates/:id`, `/report`, `/transcript`), built from `debates.get`, `events.list` and
-`result.get` (an imported archive's verdict comes from its `debate.imported` event). The room,
-the claim ledger and the `debate-result/1` sections arrive with rows 6.3 and 7.5; until the room
-exists, a debate that has not ended shows its transcript so far.
+`result.get` (an imported archive's verdict comes from its `debate.imported` event). Row 6.3 adds
+the live room (`/w/:ws/debates/:id/room`, where the debate's own address goes while it is
+starting, live or paused): the room bar (status, a stage stepper, round, elapsed time without
+pauses, connection, who is here, and the host's Pause, Resume and Stop with its confirm), the
+current-speaker card (the seat with the turn, its phase, time used of its limit, the next two
+speakers), the stream with each message's state (queued, delivered, not delivered), the People
+panel (seats, their state and holders, Take this seat, everyone watching) and the composer by
+role (`config.interventions` "hosts" leaves participants reading). A human seat's holder writes
+the speech in the browser when the runner offers the turn. The room store (`src/stores/room.ts`)
+applies events in seq order from the server-sent stream; the browser resumes it with
+`Last-Event-ID`, the store reopens it with back-off when the browser gives up, and a reload loads
+what is stored and follows on from the last event. The claim ledger panel, its claim states and
+the `debate-result/1` sections wait for Wave 7 (a join row after rows 6.3 and 7.5).
 
 Rules the checks hold:
 

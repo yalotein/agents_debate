@@ -14,5 +14,31 @@
     "local": 180,
     "connected": 300,
     "human": 900
-  }
+  },
+  "message": 2000,
+  "humanSpeech": 8000,
+  "eventTypes": [
+    "debate.created",
+    "debate.updated",
+    "debate.imported",
+    "speech.imported",
+    "debate.queued",
+    "debate.started",
+    "debate.resumed",
+    "round.started",
+    "turn.offered",
+    "turn.claimed",
+    "speech.accepted",
+    "speech.failed",
+    "seat.assigned",
+    "seat.muted",
+    "intervention.posted",
+    "intervention.delivered",
+    "intervention.dropped",
+    "control.paused",
+    "control.resumed",
+    "control.stop_requested",
+    "result.ready",
+    "debate.completed"
+  ]
 }

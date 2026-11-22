@@ -3,8 +3,8 @@
 An owner types a question on the workspace home, walks the four guided steps (question first,
 ruling 35 A7), builds the roster with a human seat for a second member and a per-seat model
 (NEW-086, ruling F24), sets the protocol and starts it; the member sees the draft read-only
-before that. With no runner in the gate the debate stays queued; a stop through the API ends it
-with a stored result, and its report says there is no synthesis. An old archive from the deleted
+before that. With no runner in the gate the debate stays queued in its room; a stop through the
+API ends it there with a stored result, and its report says there is no synthesis. An old archive from the deleted
 direct-API stack, imported into the team, is in the archive marked "Imported", its seat names
 the provider (ruling F30), and its hostile text stays text. The list searches by topic and
 deletes an ended debate.
@@ -108,12 +108,12 @@ def test_create_start_report_and_imported_history(tmp_path):
         owner.get_by_role("button", name="Next: Review").click()
         expect(owner.get_by_text("Ready to start.")).to_be_visible()
         owner.get_by_role("button", name="Start the debate").click()
-        expect(owner).to_have_url(f"{base}/w/{team}/debates/{debate_id}")
+        expect(owner).to_have_url(f"{base}/w/{team}/debates/{debate_id}/room")  # row 6.3
         expect(owner.locator(".status").get_by_text("Starting")).to_be_visible()
-        expect(owner.get_by_text("This debate has not ended.")).to_be_visible()
+        expect(owner.get_by_text("Waiting for a runner to start the debate.")).to_be_visible()
         stop = api.post(f"/ad/v1/w/{team}/debates/{debate_id}/stop")
         assert stop.status_code == 200, stop.text
-        owner.reload()
+        owner.get_by_role("link", name="Read the report").first.click()  # the room saw it end
         expect(owner.get_by_text("Stopped, partial record").first).to_be_visible()
         expect(owner.get_by_text("No synthesis was written.")).to_be_visible()
         expect(owner.get_by_text("The debate was stopped.").first).to_be_visible()

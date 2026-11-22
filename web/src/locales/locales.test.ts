@@ -42,6 +42,9 @@ const FAMILIES: Record<string, string[]> = {
   'report.ended_': ['max_rounds', 'time_limit', 'pause_limit', 'all_seats_muted', 'stopped_by_host', 'reclaim_limit', 'store_rejected'],
   'report.event_': ['queued', 'started', 'resumed', 'round', 'paused', 'resumed_by_host', 'stop_requested', 'completed'],
   'report.md_': ['verdict', 'judge_text', 'transcript', 'round', 'status'],
+  'room.kind_': ['comment', 'question', 'flag'],
+  'room.message_': ['queued', 'delivered', 'dropped'],
+  'room.conn_': ['connecting', 'connected', 'offline'],
 }
 
 describe('locale catalogues', () => {

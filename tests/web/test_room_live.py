@@ -1,0 +1,151 @@
+"""The live room in two real browsers on real services (gate tier 2, plan row 6.3, the Wave 6 check).
+
+The host and a member open one room while a real runner plays the debate: an agent seat on the
+fake debater CLI of ``tests/runner/support.py`` and a human seat the member holds. Only the host
+sees Pause and Stop. A message typed in each browser appears in both, in the server's order. The
+current-speaker card names the seat with the turn and the next one. The member takes the human
+seat's turn in the browser and the speech reaches the host's room. A reload loads what is stored
+and follows on from the last event: nothing twice, the next speech arrives live. Pause, resume and
+stop reach both rooms, and the stop leaves the report link. With config.interventions "hosts" a
+participant only reads.
+"""
+
+from __future__ import annotations
+
+import re
+import signal
+
+import httpx
+import pytest
+
+from agents_debate.faces.webapp import DIST
+from tests.runner.support import fake_cli, start_runner
+from tests.service.support import join, new_team, person, serving
+from tests.tier2 import requires_tier2
+from tests.web.test_shell_live import sign_in
+
+pytestmark = requires_tier2
+playwright = pytest.importorskip("playwright.sync_api")
+expect = playwright.expect
+
+
+def debate(api: httpx.Client, team: str, holder: str, interventions: str = "all") -> str:
+    """A started debate: an agent seat, a human seat for ``holder`` and a judge."""
+    body = {
+        "topic": "Should rooms be live?",
+        "seats": [{"name": "Ana", "stance": "support", "kind": "claude_code"},
+                  {"name": "Lin", "stance": "oppose", "kind": "human"},
+                  {"name": "Judge", "stance": "judge", "kind": "claude_code"}],
+        "config": {"rounds": 3, "web_search": False, "interventions": interventions},
+    }  # fmt: skip
+    made = api.post(f"/ad/v1/w/{team}/debates", json=body)
+    assert made.status_code == 201, made.text
+    found = made.json()
+    lin = found["seats"][1]["id"]
+    given = api.put(f"/ad/v1/w/{team}/debates/{found['id']}/seats/{lin}/assignee",
+                    json={"user_id": holder})  # fmt: skip
+    assert given.status_code == 200, given.text
+    assert api.post(f"/ad/v1/w/{team}/debates/{found['id']}/start").status_code == 200
+    return found["id"]
+
+
+def messages(page) -> list[str]:
+    return [text.strip() for text in page.locator(".message .prose").all_inner_texts()]
+
+
+def test_two_browsers_share_one_live_room(tmp_path):
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        debate_id = debate(api, team, b.user_id)
+        room = f"{base}/w/{team}/debates/{debate_id}/room"
+        runner = start_runner(fake_cli(tmp_path, seconds=2.0), tmp_path / "runner.log")
+        browser = pw.chromium.launch()
+        try:
+            host = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            host.goto(f"{base}/w/{team}/debates/{debate_id}")
+            sign_in(host, None, a.email)
+            expect(host).to_have_url(room)  # a debate that has not ended opens its room
+            member = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            member.goto(room)
+            sign_in(member, None, b.email)
+            for page in (host, member):
+                expect(page.get_by_test_id("connection")).to_have_text("Connected")
+            expect(host.get_by_role("button", name="Pause")).to_be_visible()
+            expect(member.get_by_role("button", name="Pause")).to_have_count(0)
+            expect(member.get_by_role("button", name="Stop")).to_have_count(0)
+            expect(host.get_by_test_id("watching")).to_contain_text(b.email.split("@")[0])
+
+            host.get_by_placeholder("Type a message to the room").fill("first note")
+            host.get_by_placeholder("Type a message to the room").press("Control+Enter")
+            expect(host.locator(".message").filter(has_text="first note")).to_be_visible()
+            member.get_by_placeholder("Type a message to the room").fill("second note")
+            member.get_by_role("button", name="Send").click()
+            for page in (host, member):
+                expect(page.locator(".message").filter(has_text="second note")).to_be_visible()
+                assert messages(page) == ["first note", "second note"]
+
+            expect(host.locator("article").filter(has_text="A fake view")).to_have_count(
+                1, timeout=60000
+            )
+            expect(member.get_by_text("Your turn")).to_be_visible(timeout=30000)
+            expect(host.get_by_test_id("seat-Lin")).to_contain_text("Offered")
+            expect(host.get_by_text("Waiting for Lin")).to_be_visible()
+            member.get_by_role("button", name="Start writing").click()
+            member.get_by_label("Your speech").fill("Hold it until the screen is done.")
+            member.get_by_role("button", name="Submit").click()
+            expect(
+                host.locator("article").filter(has_text="Hold it until the screen")
+            ).to_be_visible(timeout=30000)
+            for page in (host, member):  # the delivered messages reached the speakers
+                expect(page.locator(".message").get_by_text("Delivered")).to_have_count(
+                    2, timeout=30000
+                )
+
+            spoken = member.locator("article").count()
+            member.reload()
+            expect(member.get_by_test_id("connection")).to_have_text("Connected")
+            assert messages(member) == ["first note", "second note"]
+            assert member.locator("article").count() >= spoken
+            expect(member.locator("article").filter(has_text="A fake view")).to_have_count(
+                2, timeout=60000
+            )
+            expect(member.get_by_text("Your turn")).to_be_visible(
+                timeout=30000
+            )  # round 2: Lin again
+            expect(host.get_by_test_id("next-speakers")).to_contain_text("Ana")
+
+            host.get_by_role("button", name="Pause").click()
+            for page in (host, member):
+                expect(page.locator(".status").get_by_text("Paused")).to_be_visible()
+            expect(member.get_by_text(f"Paused by {a.email.split('@')[0]}.")).to_be_visible()
+            host.get_by_role("button", name="Resume").click()
+            expect(member.locator(".status").get_by_text("Paused")).to_have_count(0)
+            host.get_by_role("button", name="Stop").click()
+            host.get_by_role("dialog").get_by_role("button", name="Stop").click()
+            for page in (host, member):
+                expect(page.get_by_role("link", name="Read the report").first).to_be_visible(
+                    timeout=30000
+                )
+            member.get_by_role("link", name="Read the report").first.click()
+            expect(member).to_have_url(re.compile(r"/report$"))
+            expect(member.get_by_text("Hold it until the screen is done.")).to_have_count(
+                0
+            )  # report tab
+        finally:
+            runner.send_signal(signal.SIGTERM)
+            runner.wait(timeout=60)
+
+        quiet = debate(api, team, b.user_id, interventions="hosts")  # no runner: it stays queued
+        member.goto(f"{base}/w/{team}/debates/{quiet}")
+        expect(member.get_by_test_id("observing")).to_be_visible()
+        expect(member.get_by_placeholder("Type a message to the room")).to_have_count(0)
+        host.goto(f"{base}/w/{team}/debates/{quiet}")
+        expect(host.get_by_placeholder("Type a message to the room")).to_be_visible()
+        expect(host.get_by_text("Waiting for a runner to start the debate.")).to_be_visible()
+        assert api.post(f"/ad/v1/w/{team}/debates/{quiet}/stop").status_code == 200
+        expect(host.get_by_role("link", name="Read the report").first).to_be_visible(timeout=30000)
+        browser.close()

@@ -24,7 +24,7 @@ export function toSnake(key: string): string {
   return key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 }
 
-function convert(value: unknown, name: (key: string) => string): unknown {
+export function convert(value: unknown, name: (key: string) => string): unknown {
   if (Array.isArray(value)) return value.map((item) => convert(item, name))
   if (value === null || typeof value !== 'object') return value
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [name(k), convert(v, name)]))

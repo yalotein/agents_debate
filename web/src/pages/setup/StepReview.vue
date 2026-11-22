@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Step 4, review and start (design 32 section 7.4). Blocking checks hold Start back; warnings are
-// listed and do not. Start queues the debate (`debates.start`) and opens its page. Who is here and
-// taking a seat from the lobby arrive with the room (row 6.3).
+// listed and do not. Start queues the debate (`debates.start`) and opens its room. The lobby does not
+// show who is here yet: presence starts in the room (row 6.3).
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

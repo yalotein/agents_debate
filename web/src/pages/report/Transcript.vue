@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The transcript (design 32 sections 7.5 and 7.6): every speech, message and system line in order,
 // read-only, with a seat filter. Speech and message text is untrusted: it reaches the page only
-// through SafeText. A source link opens in a new tab without the opener or the referrer.
+// through SafeText. A source link opens in a new tab without the opener or the referrer. In the room
+// a message also shows its state: QUEUED, DELIVERED or NOT DELIVERED.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SeatOut } from '../../api/debates'
@@ -10,9 +11,10 @@ import SafeText from '../../render/SafeText'
 import { meaning } from '../../ui/meaning'
 import type { Entry } from './record'
 
-const props = defineProps<{ entries: Entry[]; letters: Map<string, string>; seats: SeatOut[] }>()
+const props = defineProps<{ entries: Entry[]; letters: Map<string, string>; seats: SeatOut[]; states?: Map<string, string> }>()
 const { t } = useI18n()
 const only = ref('')
+const KINDS = ['comment', 'question', 'flag']
 const shown = computed(() =>
   props.entries.filter((entry) => !only.value || (entry.kind === 'speech' || entry.kind === 'failed' ? entry.seat?.id === only.value : false)),
 )
@@ -58,7 +60,8 @@ const divider = (i: number) => {
       </div>
       <div v-else-if="entry.kind === 'message'" class="message">
         <p class="label mb-1">
-          {{ t('report.message', { sender: entry.sender, kind: entry.messageKind }) }}<template v-if="entry.target"> - {{ t('report.to', { name: entry.target.name }) }}</template>
+          {{ t('report.message', { sender: entry.sender, kind: KINDS.includes(entry.messageKind) ? t(`room.kind_${entry.messageKind}`) : entry.messageKind }) }}<template v-if="entry.target"> - {{ t('report.to', { name: entry.target.name }) }}</template>
+          <span v-if="states?.get(entry.id)" class="badge ml-2" :class="`msg-${states.get(entry.id)}`">{{ t(`room.message_${states.get(entry.id)}`) }}</span>
         </p>
         <SafeText :text="entry.text" />
       </div>
@@ -81,6 +84,7 @@ const divider = (i: number) => {
 .rail-neutral { border-top: 6px double var(--ds-stance-neutral); }
 .failed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border: 2px solid var(--ds-error); }
 .message { padding: 12px 0; border-top: 2px solid var(--ds-text-primary); border-bottom: 2px solid var(--ds-text-primary); }
+.msg-dropped { border-color: var(--ds-error); color: var(--ds-error); }
 .system { text-align: center; color: var(--ds-text-secondary); }
 .name { font-weight: 700; overflow-wrap: anywhere; }
 </style>

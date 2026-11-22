@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // One link, one debate (design 30 section 1): `/w/:ws/debates/:id` opens the setup of a draft and the
-// report otherwise (design 32 section 7.6), with the tabs Report and Transcript. The report is built
-// from `debates.get`, `events.list` and `result.get`; an imported archive (rulings F29, F30) carries
-// its verdict in its first event. Until the room (row 6.3) exists, a debate that has not ended shows
-// its transcript so far and refreshes every 15 seconds.
+// room while it is starting, live or paused (design 32 section 7.5), and the report once it has ended
+// (section 7.6), with the tabs Report and Transcript. The report is built from `debates.get`,
+// `events.list` and `result.get`; an imported archive (rulings F29, F30) carries its verdict in its
+// first event.
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../api/client'
@@ -64,6 +64,7 @@ async function load() {
     if (!known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
     const found = await debates_get(ws.value, id.value)
     if (found.status === 'draft') return router.replace(`${base.value}/setup/review`)
+    if (!ENDED.includes(found.status)) return router.replace(`${base.value}/room`)
     debate.value = found
     await more()
     if (ENDED.includes(found.status) && !found.imported && !result.value) {
@@ -101,10 +102,6 @@ watch(id, () => {
   result.value = null
   load()
 }, { immediate: true })
-const timer = setInterval(() => {
-  if (debate.value && !ended.value && document.visibilityState === 'visible') load()
-}, 15000)
-onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
@@ -140,10 +137,7 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="mb-4 flex flex-wrap gap-x-6 gap-y-2">
       <SeatLine v-for="seat in debate.seats" :key="seat.id" :seat="seat" :letter="letters.get(seat.id)" compact />
     </div>
-    <div v-if="!ended" class="notice mb-4" role="status">
-      <component :is="meaning.status_running" :size="20" aria-hidden="true" />{{ t('report.running') }}
-    </div>
-    <div v-else-if="debate.status !== 'completed'" class="notice mb-4" role="status">
+    <div v-if="debate.status !== 'completed'" class="notice mb-4" role="status">
       <component :is="meaning.warning" :size="20" aria-hidden="true" />{{ debate.round ? t('report.partial', { n: debate.round }) : t('report.partial_start') }}
     </div>
     <nav class="tabs" :aria-label="t('report.tabs')">
@@ -152,7 +146,7 @@ onBeforeUnmount(() => clearInterval(timer))
         {{ t('report.tab_transcript', { n: entries.filter((e) => e.kind === 'speech').length }) }}
       </RouterLink>
     </nav>
-    <ReportBody v-if="tab === 'report'" :debate="debate" :verdict="ended ? found : null" :entries="entries" :letters="letters" />
+    <ReportBody v-if="tab === 'report'" :debate="debate" :verdict="found" :entries="entries" :letters="letters" />
     <Transcript v-else :entries="entries" :letters="letters" :seats="debate.seats" />
   </template>
 </template>
