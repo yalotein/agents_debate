@@ -23,10 +23,11 @@ FAMILIES = (
 LITERAL = re.compile(rf"""['"]((?:{FAMILIES})\.[a-z_]+)['"]""")
 NOT_EVENTS = {
     "debate.deleted": "an audit_log action (design 12 section 8)",
+    "memory.share_with_remote_enabled": "an audit_log action (design 12 section 8)",
     "turn.completed": "a line of the Codex CLI's own JSON output",
     "result.get": "a capability id (design 20 section 3.2)",
 }
-#: Design 10 section 4, Waves 4, 5 and 7, plus ruling F29.
+#: Design 10 section 4, Waves 4, 5, 7 and 8, plus ruling F29.
 DESIGN = {
     "debate.created", "debate.updated", "debate.queued", "debate.started", "debate.resumed",
     "round.started", "turn.offered", "turn.claimed", "speech.accepted", "speech.failed",
@@ -34,7 +35,7 @@ DESIGN = {
     "intervention.dropped", "control.paused", "control.resumed", "control.stop_requested",
     "result.ready", "debate.completed", "debate.imported", "speech.imported",
     "claim.added", "claim.status_changed", "reply.added", "question.added", "question.answered",
-    "blind_spot.added",
+    "blind_spot.added", "memory.recalled",
 }  # fmt: skip
 
 

@@ -156,7 +156,7 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "debates create",
         "debate_create",
         ALL,
-        emits=("debate.created", "debate.queued"),
+        emits=("debate.created", "memory.recalled", "debate.queued"),
         success=201,
     ),
     Cap(
@@ -217,7 +217,7 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "debates start",
         "debate_start",
         ALL,
-        emits=("debate.queued",),
+        emits=("memory.recalled", "debate.queued"),
     ),
     Cap(
         "debates.pause",

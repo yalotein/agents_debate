@@ -65,10 +65,18 @@ def _set(ctx: Ctx, debate_id: UUID, status: str, sets: str) -> None:
 
 def start(ctx: Ctx, req: DebateRef) -> Debate:
     """A draft joins the queue; a runner that offers every local kind of its seats, and
-    ``a2a`` when it has one, claims it."""
+    ``a2a`` when it has one, claims it. Recall runs first, with the host's bearer (B22): its
+    5 s and the card check's 5 s are two idle gaps of the row lock's transaction, not one."""
+    from .recall import recall
+
     _lock(ctx, req.debate_id, ("draft",))
-    seats = read(ctx, req.debate_id).seats
+    debate = read(ctx, req.debate_id)
+    seats = debate.seats
     _refuse_unheld(seats)
+    recalled = recall(ctx, str(req.debate_id), debate.topic, debate.language or "en")
+    share = bool(((debate.config or {}).get("memory") or {}).get("share_with_remote"))
+    remote = any(s.kind == "a2a" for s in seats)
+    recalled["shared_with_remote"] = share and remote and bool(recalled["lines"])
     _check_remote(ctx, {s.agent_id for s in seats if s.kind == "a2a"})
     kinds = sorted({s.kind for s in seats if s.kind in (*LOCAL_KINDS, "a2a")})
     ctx.conn.execute(
@@ -76,6 +84,14 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
         " WHERE id = %s AND status = 'draft'",
         (kinds, req.debate_id),
     )
+    _append_event(ctx, req.debate_id, "memory.recalled", recalled)
+    if share and remote:  # design 12 section 8: sharing with remote seats is a workspace act
+        ctx.conn.execute(
+            "INSERT INTO agents_debate.audit_log (tenant, actor_user_id, action, target, detail,"
+            " request_id) VALUES (%s, %s, 'memory.share_with_remote_enabled', %s,"
+            ' \'{"actor_kind": "user"}\', %s)',
+            (ctx.workspace, ctx.user_id, str(req.debate_id), ctx.request_id),
+        )
     _append_event(ctx, req.debate_id, "debate.queued", {})
     return read(ctx, req.debate_id)
 

@@ -37,7 +37,7 @@ You can use it as:
 - 🔎 **Recorded search activity** — each speech records whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 👥 **Shared debates** — run a debate on the debate API and everyone in the workspace follows it, steers it or takes a seat
-- 💾 **Memory through the front door** — [agents_memory](https://github.com/yalotein/agents_memory) is reached only over its HTTP API, with your own sign-in; recall at the start of a debate and publishing a finished debate are being rebuilt on it (until then a debate neither reads nor writes memory)
+- 💾 **Memory through the front door** — [agents_memory](https://github.com/yalotein/agents_memory) is reached only over its HTTP API, with your own sign-in; a debate recalls related earlier debates at its start, as fenced and labelled background; publishing a finished debate is being rebuilt on it
 
 ## ✨ Why agents_debate?
 
@@ -66,7 +66,7 @@ provider and external-service behavior depends on the configuration you supply.
 - ⌨️ **CLI, MCP & Python API**: `agents-debate run "topic"` and `agents-debate debates ...` against the debate API, the same capabilities as MCP tools; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory): the debate API talks to it over HTTP only (`AD_PLATFORM_URL`), with the caller's own credential; there is no memory database login and no agents_memory package to install. `agents-debate doctor` checks that the memory service speaks the seven tools this version calls. Recall at start and publishing a finished debate are being rebuilt on this front door; the old direct-database path and its per-speech writes are gone.
+- [agents_memory](https://github.com/yalotein/agents_memory): the debate API talks to it over HTTP only (`AD_PLATFORM_URL`), with the caller's own credential; there is no memory database login and no agents_memory package to install. `agents-debate doctor` checks that the memory service speaks the seven tools this version calls. Recall at start runs on this front door with the starting host's credential; publishing a finished debate is being rebuilt on it; the old direct-database path and its per-speech writes are gone.
 - Debates on the debate API are stored in the workspace's tenant store, speech by speech; the report page exports Markdown and JSON. JSON archives written by earlier versions (`outputs/debate_*.json`) become ended debates with `agents-debate import-archive`. The Python API returns its result and writes no file
 
 ### 5. Deployment

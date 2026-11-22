@@ -87,7 +87,7 @@ People reach a debate through the API, never through the engine's process. A mes
 
 ### Memory (`memory.py`)
 
-The engine never touches memory. The debate API reaches [agents_memory](https://github.com/yalotein/agents_memory) only through its HTTP front door (`MemoryFrontDoor`: the seven tools of `MEMORY_CONTRACT`, the caller's own bearer, a version handshake against AM's tool catalogue); there is no database login and no agents_memory import. Recall at start and publish after the end build on it — see [agents_memory_integration.md](agents_memory_integration.md).
+The engine never touches memory. The debate API reaches [agents_memory](https://github.com/yalotein/agents_memory) only through its HTTP front door (`MemoryFrontDoor`: the seven tools of `MEMORY_CONTRACT`, the caller's own bearer, a version handshake against AM's tool catalogue); there is no database login and no agents_memory import. Recall at start (`service/recall.py`, with the host's credential; the runner reads the lines from the `memory.recalled` event) and publish after the end build on it — see [agents_memory_integration.md](agents_memory_integration.md).
 
 ### Providers (`agents_debate/providers/`)
 

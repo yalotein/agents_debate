@@ -61,6 +61,17 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
     )  # fmt: skip
 
 
+def give_recall(engine: Any, seats: list[dict], recalled: dict | None) -> None:
+    """The lines start recalled go, fenced, into each debater's opening instruction; an ``a2a``
+    seat gets them only when the event says they were shared (``memory.share_with_remote``)."""
+    lines = (recalled or {}).get("lines") or []
+    shared = (recalled or {}).get("shared_with_remote") is True
+    for seat in seats:
+        agent = engine.agents.get(seat["name"])
+        if lines and agent is not None and (seat["kind"] != "a2a" or shared):
+            agent.recalled = "\n".join(lines)
+
+
 def judge_kind(seats: list[dict]) -> tuple[str, bool]:
     """The judge's CLI: the judge seat's, else the first local debater's (B19). The flag says a
     judge seat asks for it even when no debater runs a CLI (ruling F20)."""

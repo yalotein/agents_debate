@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..errors import ApiError
 from .context import Ctx
 
-#: Stored types (design 10 section 4): Waves 4, 5 and 7, and the archive import (ruling F29).
+#: Stored types (design 10 section 4): Waves 4, 5, 7 and 8, and the archive import (ruling F29).
 EVENT_TYPES = (
     "debate.created", "debate.updated", "debate.imported", "speech.imported",
     "debate.queued", "debate.started", "debate.resumed", "round.started", "turn.offered",
@@ -27,7 +27,7 @@ EVENT_TYPES = (
     "intervention.posted", "intervention.delivered", "intervention.dropped", "control.paused",
     "control.resumed", "control.stop_requested", "result.ready", "debate.completed",
     "claim.added", "claim.status_changed", "reply.added", "question.added", "question.answered",
-    "blind_spot.added",
+    "blind_spot.added", "memory.recalled",
 )  # fmt: skip
 #: Frames with no ``seq``: sent to live readers only, never stored or replayed.
 LIVE_FRAMES = ("presence", "turn.progress", "ping", "reset")

@@ -39,7 +39,7 @@
 - 🔎 **记录搜索状态** —— 每次发言都记录搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
 - 👥 **共享辩论** —— 在辩论 API 上运行的辩论，空间里的每个人都能旁听、插话或占一个席位
-- 💾 **经由前门访问记忆** —— 只通过 [agents_memory](https://github.com/yalotein/agents_memory) 的 HTTP API、用你自己的登录访问记忆；辩论开始时的召回和发布已结束的辩论正在基于它重建（在此之前，辩论既不读取也不写入记忆）
+- 💾 **经由前门访问记忆** —— 只通过 [agents_memory](https://github.com/yalotein/agents_memory) 的 HTTP API、用你自己的登录访问记忆；辩论开始时会召回相关的早先辩论，作为加了围栏和标注的背景；发布已结束的辩论正在基于它重建
 
 ## ✨ Why agents_debate?
 
@@ -67,7 +67,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - ⌨️ **CLI、MCP 与 Python API**：面向辩论 API 的 `agents-debate run "辩题"` 和 `agents-debate debates ...`，同样的能力也以 MCP 工具提供；[带确认的示例脚本](examples/quick_start.py)和 Python API 在本进程内运行一场辩论
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory)：辩论 API 只通过 HTTP（`AD_PLATFORM_URL`）、用调用者自己的凭据访问它；没有记忆数据库登录，也无需安装 agents_memory 包。`agents-debate doctor` 会检查记忆服务是否提供本版本调用的七个工具。开始时的召回和发布已结束的辩论正在基于这一前门重建；旧的直连数据库路径和逐条发言写入已删除。
+- [agents_memory](https://github.com/yalotein/agents_memory)：辩论 API 只通过 HTTP（`AD_PLATFORM_URL`）、用调用者自己的凭据访问它；没有记忆数据库登录，也无需安装 agents_memory 包。`agents-debate doctor` 会检查记忆服务是否提供本版本调用的七个工具。开始时的召回已经通过这一前门、用发起辩论的房主的凭据运行；发布已结束的辩论正在基于它重建；旧的直连数据库路径和逐条发言写入已删除。
 - 辩论 API 上的辩论逐条发言存入工作空间的租户存储；报告页可导出 Markdown 和 JSON。旧版本写出的 JSON 存档（`outputs/debate_*.json`）可用 `agents-debate import-archive` 导入为已结束的辩论。Python API 直接返回结果，不写任何文件
 
 ### 5. 部署

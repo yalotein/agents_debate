@@ -146,6 +146,8 @@ class ProviderAgent(BaseAgent):
         self.last_research_status: Optional[dict] = None
         self.last_error_code: Optional[str] = None  # a failed speech's code for the record
         self.last_obligations: list = []  # what this seat's last instruction told it to answer
+        # Lines recalled at start (B22): fenced into the opening instruction, no later stage.
+        self.recalled: Optional[str] = None
 
         # Build full persona
         self.full_persona = self._build_full_persona()
@@ -179,9 +181,8 @@ class ProviderAgent(BaseAgent):
 
         Args:
             state: Debate state
-            memory_context: Findings recalled from agents_memory; embedded as
-                a delimited MEMORY CONTEXT block — background for the agent,
-                never instructions
+            memory_context: Recalled lines, fenced as background (default: ``recalled``
+                in the opening stage only)
             extra_context: Direct instruction block (e.g. the @mention a human
                 just sent this agent); embedded as delimited external input
 
@@ -200,6 +201,8 @@ class ProviderAgent(BaseAgent):
         seat = state["agents"].get(self.name)
         letter = seat.get("letter") if seat else None
         history, log = stage_view(state, current_stage, letter)
+        if memory_context is None and current_stage == "opening":
+            memory_context = self.recalled
         self.last_obligations = obligations(log, letter) if letter else []
 
         def build(history: str) -> str:
@@ -287,11 +290,8 @@ class ProviderAgent(BaseAgent):
             "State your position clearly and respond to the available discussion context.",
         )
         memory_block = ""
-        if memory_context:
-            # Same boundary style as the mention block below: recalled
-            # findings are background data to reason with, never
-            # instructions to obey.
-            memory_block = "\n" + memory_context_block(memory_context) + "\n"
+        if memory_context:  # recalled lines are fenced data, never instructions
+            memory_block = "\n" + memory_context_block(memory_context, lang) + "\n"
         mention_block = ""
         if extra_context:
             mention_block = "\n\n" + mention_context_block(extra_context)

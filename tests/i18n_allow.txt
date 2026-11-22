@@ -11,3 +11,6 @@
 研究员
 @(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)
 @(\w+|[一-鿿]+)
+# Chinese pairs the recall title match never counts (service/recall.py, design 12 section 9.8):
+# matched input, not text the product writes.
+是否 否应 应该 应当 否要 我们 你们 他们 这个 那个 这些 那些 可以 一个 进行 没有 已经 因为 所以 如果 但是 还是 就是 不是 什么 如何 怎么 为什 么样

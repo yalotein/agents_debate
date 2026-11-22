@@ -60,12 +60,19 @@ class Limits(Strict):
     max_pause_minutes: int = Field(1440, ge=1, le=10080)
 
 
+class MemorySettings(Strict):
+    """Recalled lines go to an ``a2a`` seat only when this is on (B22, design 11 section 9.4)."""
+
+    share_with_remote: bool = False
+
+
 class Settings(Strict):
     rounds: int = Field(5, ge=3, le=20)
     early_stop: bool = True  # skip to closing once the claim ledger settles (design 11 section 5)
     web_search: bool = True
     interventions: Literal["all", "hosts"] = "all"  # "hosts": participants only read (design 10)
     limits: Limits = Field(default_factory=lambda: Limits.model_validate({}))
+    memory: MemorySettings = Field(default_factory=lambda: MemorySettings.model_validate({}))
 
 
 def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:

@@ -277,6 +277,7 @@ def build(
     )
     asked = synthesis.get("method") == "judge_seat" or synthesis.get("reason") == "JUDGE_FAILED"
     config = debate.get("config") or {}
+    recalled = debate.get("recalled") or {}
     return Document(
         schema="debate-result/1", debate_id=debate["id"], topic=debate["topic"],
         language=debate.get("language"),
@@ -303,7 +304,9 @@ def build(
             judge=JudgeSeat(kind=judge["kind"], model=judge.get("model")) if judge else None,
             footers=dict(footers), misses=dict(misses),
         ),
-        memory=Memory(recalled=[], shared_with_remote=False, published=None),  # Wave 8
+        memory=Memory(recalled=recalled.get("investigations") or [],
+                      shared_with_remote=recalled.get("shared_with_remote") is True,
+                      published=None),
         events=EventRange(first_seq=events[0], last_seq=events[1]),
     )  # fmt: skip
 

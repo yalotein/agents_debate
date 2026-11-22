@@ -23,11 +23,40 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
-Not yet wired: recall at the start of a debate and publishing a finished debate (one
-investigation per debate, written by a host with the host's own credential). Until they land,
-a debate neither reads nor writes memory, and the result's `memory` block stays
-`{"recalled": [], "shared_with_remote": false, "published": null}`. No process holds a stored
-memory credential, and the runner never gets one.
+- **Recall at start** (`agents_debate/service/recall.py`). `debates start` asks AM, with the
+  starting host's own credential and within 5 s in total, what earlier debates of the
+  workspace settled or left open:
+  1. Title match, the default: `list_investigations`; investigations with no finding and the
+     debate's own id are dropped; one is kept when its title shares at least two tokens with
+     the topic (Latin words of three letters or more that are not stop words, plus the
+     overlapping character pairs of each Chinese run, without question pairs such as 是否 and
+     应该); newest first, three at most.
+  2. Semantic search replaces the title match only when `search_memory` answers
+     `degraded: false` with a hit in namespace `investigation` that step 1's rules keep.
+  3. `recall_investigation` (`budget_chars` 4,000) for each; only its `decided` and
+     `still_open` lines are used.
+
+  Each line starts with a trust label in the debate's language, then the earlier debate's
+  title and date, then the line as AM gave it, so the label publish writes (seat, stance, final
+  state) stays. `agreed earlier` is only an agreed claim or a verdict on the decided axis;
+  `conceded earlier` is a ruled-out claim; `not settled` is any other labelled line; a line with
+  no label was written by another tool in the workspace and is `unlabelled`. The lines are
+  untrusted text: the runner puts them inside the fence of the opening instruction only, under
+  the header "Unverified claims from earlier debates". An `a2a` seat gets them only when the
+  debate's `config.memory.share_with_remote` is `true` (default `false`); starting such a
+  debate with an `a2a` seat writes one `memory.share_with_remote_enabled` audit row. The
+  `memory.recalled` event, written before `debate.queued`, stores `status` (`ok`, `none` or
+  `failed` with `reason`), `method` (`title` or `semantic`), `investigations`, the exact
+  `lines` shown and `shared_with_remote`; the result's `memory.recalled` lists the
+  investigations and `memory.shared_with_remote` repeats the flag. A failure (AM down, a
+  contract mismatch, a refusal) starts the debate without recall. A debate never recalls
+  itself.
+
+Not yet wired: publishing a finished debate (one investigation per debate, written by a host
+with the host's own credential); until then the result's `memory.published` stays `null`. A
+follow-up debate (`from_debate_id`, ruling B7) and the web screens for both come later. No
+process holds a stored memory credential, and the runner never gets one: it reads the lines
+from the `memory.recalled` event.
 
 ## Errors
 

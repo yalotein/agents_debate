@@ -46,7 +46,13 @@ def compose(
         " AND stage = 'closing' AND round < %s)",
         (debate_id, int((debate["config"] or {}).get("rounds", 5))),
     ).fetchone() or (False,)
+    (recalled,) = conn.execute(  # what start recalled (B22); a debate imported has none
+        "SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+        " AND type = 'memory.recalled' ORDER BY seq DESC LIMIT 1",
+        (debate_id,),
+    ).fetchone() or ({},)
     debate |= {
+        "recalled": recalled,
         "status": status,
         "status_reason": reason,
         "rounds": rounds,

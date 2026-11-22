@@ -128,6 +128,12 @@ class Driver:
                 " WHERE debate_id = %s ORDER BY position",
                 (self.claim.debate_id,),
             ).fetchall()
+            recalled = cur.execute(  # what start recalled for the opening (B22)
+                "SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+                " AND type = 'memory.recalled' ORDER BY seq DESC LIMIT 1",
+                (self.claim.debate_id,),
+            ).fetchone()
+            row["recalled"] = recalled and recalled["payload"]
             store.expire_lost_turns(conn, self.claim.debate_id)
         return row, seats, row["engine_state"]
 
@@ -186,6 +192,7 @@ class Driver:
             engine.setup(seating.debate_config(row, seats))
             self.web_search = bool((row["config"] or {}).get("web_search", True))
             seating.bind_remotes(self, engine, seats)
+            seating.give_recall(engine, seats, row["recalled"])
             providers = [getattr(a, "provider", None) for a in engine.agents.values()]
             for provider in [*providers, engine.judge_provider]:
                 process = getattr(provider, "_process", None)
