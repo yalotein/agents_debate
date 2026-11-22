@@ -99,8 +99,19 @@ def test_only_the_host_steers_and_two_pauses_at_once_give_one_winner(room):
     assert status(debate) == ("stopped", "stopped_by_host")
     assert code_of(act(room, a, debate, "stop")) == "DEBATE_STATE_CONFLICT"
     assert code_of(say(room, b, debate, "late")) == "DEBATE_STATE_CONFLICT"
-    assert types(debate)[-3:] == ["control.stop_requested", "intervention.dropped",
-                                  "debate.completed"]  # fmt: skip
+    assert types(debate)[-4:] == ["control.stop_requested", "intervention.dropped",
+                                  "result.ready", "debate.completed"]  # fmt: skip
+    assert_stopped_result(room, debate)  # a queued debate no runner holds (NEW-141)
+
+
+def assert_stopped_result(room, debate: str) -> None:
+    api, a, _b, team = room
+    got = api.get(f"/ad/v1/w/{team}/debates/{debate}/result", headers=auth(a))
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert (body["status"], body["status_reason"]) == ("stopped", "stopped_by_host")
+    assert body["synthesis"]["method"] == "none" and body["synthesis"]["reason"] == "STOPPED"
+    assert body["markdown"] == "The debate was stopped."
 
 
 def test_a_stop_of_a_paused_debate_its_runner_still_holds_ends_it_now(room):
@@ -120,6 +131,7 @@ def test_a_stop_of_a_paused_debate_its_runner_still_holds_ends_it_now(room):
     assert status(debate) == ("stopped", "stopped_by_host")  # not paused with a stop nobody acts on
     turns = one("SELECT array_agg(status) FROM agents_debate.turns WHERE debate_id = %s", debate)
     assert turns == (["canceled"],)
+    assert_stopped_result(room, debate)  # paused: its runner will never finish it
 
 
 def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp_path):

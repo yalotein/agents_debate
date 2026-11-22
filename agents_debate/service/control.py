@@ -10,11 +10,13 @@ or of one nobody holds, ends it here, and the runner's gate then refuses its wri
 
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from pydantic import Field
 
 from ..errors import ApiError
+from ..i18n import tr
 from .context import Ctx
 from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unheld, read
 
@@ -95,14 +97,24 @@ def stop(ctx: Ctx, req: ControlRequest) -> Debate:
 
 
 def end(ctx: Ctx, debate_id: UUID) -> None:
-    """The debate ends ``stopped``; its open turns are canceled and its waiting interventions
-    dropped."""
+    """The debate ends ``stopped``; its open turns are canceled, its waiting interventions
+    dropped, and its result (no synthesis, reason ``STOPPED``) written, all in this transaction
+    and with no runner lease: no runner will ever finish it (NEW-141)."""
+    from ..engine.judge import no_synthesis
+
     row = ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'stopped', status_reason = 'stopped_by_host',"
         " ended_at = now(), paused_at = NULL WHERE id = %s"
-        " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int",
+        " RETURNING round, floor(extract(epoch FROM now() - coalesce(started_at, now())))::int,"
+        " language",
         (debate_id,),
     ).fetchone()
+    document = {"status": "stopped", "status_reason": "stopped_by_host",
+                "synthesis": no_synthesis("STOPPED")}  # fmt: skip
+    ctx.conn.execute(
+        "SELECT agents_debate.ad_stopped_result(%s, %s::jsonb, %s)",
+        (debate_id, json.dumps(document), tr("speech_outcome.STOPPED", row[2] or "en")),
+    )
     ctx.conn.execute(  # nobody may take or answer a turn of an ended debate
         "UPDATE agents_debate.turns SET status = 'canceled' WHERE debate_id = %s"
         " AND status IN ('pending', 'offered', 'claimed', 'submitted')",
@@ -116,6 +128,7 @@ def end(ctx: Ctx, debate_id: UUID) -> None:
     for intervention_id, _seq in sorted(dropped, key=lambda r: r[1]):
         _append_event(ctx, debate_id, "intervention.dropped",
                       {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
+    _append_event(ctx, debate_id, "result.ready", {"status": "stopped"})
     _append_event(
         ctx, debate_id, "debate.completed",
         {"status": "stopped", "reason": "stopped_by_host", "rounds": row[0], "duration_s": row[1]},

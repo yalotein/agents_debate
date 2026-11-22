@@ -1,7 +1,8 @@
 -- 0002 (rescue Wave 5 row 5.1; design 10 sections 3 to 6, design 11, design 12 sections 2 and 8,
 -- rulings B5, B9, B11, B17, F28). The run: lease and engine-state columns on debates; turns,
--- interventions, agents (kind connected), seat_tokens, runners, results; the definer that
--- writes the tenant.denied audit act; the runner's three definers (row 5.2, at the end).
+-- interventions, agents (kind connected), seat_tokens, runners, results; the definers that
+-- write the tenant.denied audit act and the result of a debate stopped in the API; the
+-- runner's three definers (row 5.2, at the end).
 -- Run by `agents-debate migrate` as ad_migrate, which owns everything here.
 -- Rollback: rollback/0002_run.down.sql.
 --
@@ -232,6 +233,22 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION agents_debate.ad_audit_denied(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION agents_debate.ad_audit_denied(text, text) TO ad_app;  -- not ad_runner
+
+-- A debate stopped while no runner holds it (queued, or paused) ends in the API, which has no
+-- INSERT on results. This definer writes that debate's one result in the stop's transaction:
+-- only for a stopped debate of the caller's gated workspace, and only once (NEW-141).
+CREATE FUNCTION agents_debate.ad_stopped_result(p_debate uuid, p_document jsonb, p_markdown text)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)
+    SELECT d.id, d.tenant, p_document, coalesce(p_markdown, '') FROM agents_debate.debates d
+    WHERE d.id = p_debate AND d.tenant = agents_debate.ad_tenant() AND d.status = 'stopped'
+    ON CONFLICT (debate_id) DO NOTHING;
+    RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION agents_debate.ad_stopped_result(uuid, jsonb, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION agents_debate.ad_stopped_result(uuid, jsonb, text) TO ad_app;
 
 -- The runner (design 10 section 5, rulings B10, B11, row 5.2). Three definers, EXECUTE for
 -- ad_runner only. A runner reads and writes debate rows only inside a transaction that
