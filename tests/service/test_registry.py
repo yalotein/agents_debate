@@ -48,14 +48,18 @@ def test_a_broken_row_fails_at_import(changes):
         cap(**changes)
 
 
-def test_ids_cli_paths_and_tool_names_are_unique_and_wave_4_is_complete():
+def test_ids_cli_paths_and_tool_names_are_unique_and_the_waves_so_far_are_complete():
     for attribute in ("id", "cli", "mcp", "http"):
         values = [getattr(c, attribute) for c in CAPS if getattr(c, attribute)]
         assert len(values) == len(set(values)), attribute
     assert set(BY_ID) == set(PASS_THROUGH) | {
         "debates.create", "debates.list", "debates.get", "debates.update", "debates.delete",
-        "system.doctor", "events.list",
+        "system.doctor", "events.list", "debates.start", "debates.pause", "debates.resume",
+        "debates.stop", "interventions.post",
     }  # fmt: skip
     delete = BY_ID["debates.delete"]
     assert delete.mcp is None and delete.face_reason["mcp"] == "administration"
     assert delete.destructive and delete.success == 204
+    stop = BY_ID["debates.stop"]  # the CLI needs --yes, the web app asks first (row 5.4)
+    assert stop.destructive and not any(BY_ID[f"debates.{c}"].destructive
+                                        for c in ("start", "pause", "resume"))  # fmt: skip

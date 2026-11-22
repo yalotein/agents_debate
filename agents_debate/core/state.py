@@ -280,7 +280,10 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
             agent_info = f" {stance_emoji} [{msg['agent_name']}]"
 
         content = msg["content"]
-        if msg.get("metadata", {}).get("interrupt"):
+        metadata = msg.get("metadata", {})
+        if metadata.get("interrupt"):
+            if metadata.get("sender"):  # a room intervention names who said it, inside the fence
+                content = f"{metadata['sender']} ({metadata.get('kind', 'comment')}): {content}"
             content = f"[Interrupt] {format_interrupt_text(content)}"
         history_parts.append(f"{role_emoji}{agent_info}: {content}")
 

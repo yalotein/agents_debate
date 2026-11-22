@@ -13,7 +13,7 @@ positional arguments:
     members         团队空间的成员
     invites         团队空间的邀请
     keys            你的访问密钥
-    debates         创建、列出、查看、修改和删除辩论
+    debates         创建、运行、控制、发言和删除辩论
     doctor          检查登录服务、辩论存储及其行级安全。
     serve           运行 API 和 MCP 端点；不会启动任何辩手
     import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）

@@ -1,5 +1,7 @@
-"""When a debate ends: last round done, every seat muted, or a stop (no early stop, B16)."""
+"""When a debate ends: last round done, a time limit, every seat muted, or a stop (no early
+stop, B16)."""
 
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from langgraph.types import Command
@@ -113,6 +115,38 @@ def max_rounds_command(state: DebateState) -> Optional[Command]:
             "convergence_score": overlap,
         }
     )
+
+
+#: The two wall-clock ends (design 10 section 6), by the reason the runner names.
+LIMIT_ENDS = {
+    "time_limit": {
+        "should_terminate": True,
+        "reason": "The debate reached its time limit",
+        "code": "time_limit",
+        "consensus_level": 0.0,
+        "convergence_score": 0.0,
+    },
+    "pause_limit": {
+        "should_terminate": True,
+        "reason": "The debate stayed paused longer than its limit",
+        "code": "pause_limit",
+        "consensus_level": 0.0,
+        "convergence_score": 0.0,
+    },
+}
+
+
+def limit_command(state: DebateState) -> Optional[Command]:
+    """End at the judge once the run's wall-clock deadline has passed.
+
+    The runner puts ``deadline_at`` (ISO 8601) and the reason to name, ``time_limit`` or
+    ``pause_limit``, into the termination config. A limit never looks like a crash (DTR-07).
+    """
+    termination = state["config"].get("termination", {})
+    deadline = termination.get("deadline_at")
+    if not deadline or datetime.now(timezone.utc) < datetime.fromisoformat(deadline):
+        return None
+    return _to_judge(dict(LIMIT_ENDS[termination.get("deadline_reason") or "time_limit"]))
 
 
 def all_muted_command(agents: Dict[str, Any]) -> Command:

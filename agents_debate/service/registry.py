@@ -16,7 +16,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
-from . import debates, doctor, events
+from . import control, debates, doctor, events, interventions
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -152,7 +152,7 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "debates create",
         "debate_create",
         ALL,
-        emits=("debate.created",),
+        emits=("debate.created", "debate.queued"),
         success=201,
     ),
     Cap(
@@ -202,6 +202,68 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         face_reason=MappingProxyType({"mcp": "administration"}),
         destructive=True,
         success=204,
+    ),
+    Cap(
+        "debates.start",
+        control.start,
+        debates.DebateRef,
+        debates.Debate,
+        "host",
+        ("POST", D + "/{debate_id}/start"),
+        "debates start",
+        "debate_start",
+        ALL,
+        emits=("debate.queued",),
+    ),
+    Cap(
+        "debates.pause",
+        control.pause,
+        control.ControlRequest,
+        debates.Debate,
+        "host",
+        ("POST", D + "/{debate_id}/pause"),
+        "debates pause",
+        "debate_pause",
+        ALL,
+        emits=("control.paused",),
+    ),
+    Cap(
+        "debates.resume",
+        control.resume,
+        control.ControlRequest,
+        debates.Debate,
+        "host",
+        ("POST", D + "/{debate_id}/resume"),
+        "debates resume",
+        "debate_resume",
+        ALL,
+        emits=("control.resumed",),
+    ),
+    Cap(
+        "debates.stop",
+        control.stop,
+        control.ControlRequest,
+        debates.Debate,
+        "host",
+        ("POST", D + "/{debate_id}/stop"),
+        "debates stop",
+        "debate_stop",
+        ALL,
+        emits=("control.stop_requested", "intervention.dropped", "debate.completed"),
+        destructive=True,
+    ),
+    Cap(
+        "interventions.post",
+        interventions.post,
+        interventions.InterventionRequest,
+        interventions.Intervention,
+        "participant",
+        ("POST", D + "/{debate_id}/interventions"),
+        "debates say",
+        "debate_intervene",
+        ALL,
+        emits=("intervention.posted",),
+        success=202,
     ),
     Cap(
         "events.list",

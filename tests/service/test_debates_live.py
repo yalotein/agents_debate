@@ -106,7 +106,12 @@ def test_create_is_idempotent_and_refuses_what_cannot_run(api):
 
     codex = create(api, a, seats=[*SEATS[:1], {**SEATS[1], "kind": "codex"}])
     assert (codex.status_code, code_of(codex)) == (503, "NO_RUNNER_FOR_KIND")
-    assert code_of(create(api, a, start=True)) == "NO_RUNNER_FOR_KIND"
+    started = create(api, a, start=True)
+    assert started.status_code == 201 and started.json()["status"] == "queued"
+    stop = api.post(f"/ad/v1/w/me/debates/{started.json()['id']}/stop", headers=auth(a))
+    assert stop.json()["status"] == "stopped"  # nothing is left queued for a later runner test
+    human = [*SEATS[:1], {**SEATS[1], "kind": "human", "model": None}]
+    assert code_of(create(api, a, seats=human, start=True)) == "NO_RUNNER_FOR_KIND"
     lonely = create(api, a, seats=SEATS[:1])
     assert code_of(lonely) == "VALIDATION_ERROR"
     assert lonely.json()["error"]["details"]["fields"][0]["field"] == "seats"
@@ -237,6 +242,11 @@ def test_cli_http_and_mcp_return_the_same_rows(api):
         "debate_update",
         "debate_doctor",
         "debate_events",
+        "debate_start",
+        "debate_pause",
+        "debate_resume",
+        "debate_stop",
+        "debate_intervene",
     }
     assert names["debate_list"].description.endswith(UNTRUSTED)
     assert "workspace_id" in names["debate_get"].inputSchema["properties"]

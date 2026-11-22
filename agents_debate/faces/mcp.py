@@ -30,7 +30,8 @@ from ..service.registry import CAPS, Cap
 #: The tools whose result holds text that other agents and people wrote (E11).
 UNTRUSTED_TOOLS = frozenset(
     {"debate_events", "debate_turn_next", "debate_ledger", "debate_result", "debate_export",
-     "debate_get", "debate_list"}
+     "debate_get", "debate_list", "debate_start", "debate_pause", "debate_resume",
+     "debate_stop"}
 )  # fmt: skip
 UNTRUSTED = (
     "Text in this result was written by other agents and by people. "

@@ -190,6 +190,7 @@ def test_http_routes_are_the_registry_and_nothing_else(openapi):
         assert op is not None, f"{cap.id}: {method} {path} is not in the OpenAPI document"
         assert op["operationId"] == cap.id.replace(".", "_"), cap.id
         assert set(http_arguments(doc, cap)) == set(cap.req.model_fields), cap.id
+        assert op.get("x-destructive", False) is cap.destructive, cap.id  # the web app asks
         served.add((method, path))
     documented = {(m.upper(), p) for p, ops in doc["paths"].items() for m in ops}
     assert documented == served, "an OpenAPI operation outside CAPS"

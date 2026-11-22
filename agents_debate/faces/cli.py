@@ -40,7 +40,7 @@ from ..service.registry import CAPS, Cap
 DEFAULT_URL = "http://127.0.0.1:8010"
 POSITIONAL = {
     "topic": "TOPIC", "debate_id": "ID", "name": "NAME", "user": "USER", "user_id": "USER",
-    "invite_id": "INVITE", "key_id": "KEY",
+    "invite_id": "INVITE", "key_id": "KEY", "text": "TEXT",
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
 OPERATOR = ("legacy", "provision", "migrate", "runner")  # parse their own words; main() runs them

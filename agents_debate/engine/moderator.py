@@ -15,6 +15,7 @@ from agents_debate.core.state import (
 )
 from agents_debate.engine.termination import (
     all_muted_command,
+    limit_command,
     max_rounds_command,
     max_rounds_of,
     round_complete,
@@ -143,7 +144,10 @@ class ModeratorNode:
         return agent_order, {"agent_order": agent_order, "shuffle_history": new_shuffle_history}
 
     def __call__(self, state: DebateState) -> Command:
-        """Moderator's decision logic"""
+        """Moderator's decision logic: a time limit is tested at every turn boundary."""
+        ended = limit_command(state)
+        if ended is not None:
+            return ended
         # Initialization stage: start opening statements
         if state["current_stage"] == DebateStage.INIT:
             return self._start_opening(state)

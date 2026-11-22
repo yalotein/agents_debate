@@ -13,7 +13,7 @@ positional arguments:
     members         Members of a team workspace
     invites         Invites to a team workspace
     keys            Your access keys
-    debates         Create, list, show, change and delete debates
+    debates         Create, run, steer, speak in and delete debates
     doctor          Check the sign-in service, the debate store and its row security.
     serve           Run the API and the MCP endpoint; it never starts a debater
     import-archive  Load old JSON archives as ended debates in a workspace (operator)

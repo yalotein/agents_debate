@@ -6,7 +6,11 @@ snapshot (``engine_state``). A reclaimed debate starts the engine from that snap
 moderator; a turn its dead runner had open is expired with ``RUNNER_LOST``. A write that fails
 for the store's sake is tried again without asking the model again (B17); when the store stays
 away the debate is paused with ``store_unavailable``. A stop or a lost lease kills the turn's
-CLI child through the debate's cancel event, which nothing clears (NEW-022).
+CLI child through the debate's cancel event, which nothing clears (NEW-022). At each turn
+boundary the seat gets every intervention waiting for it, in order; they are marked delivered
+in the transaction that stores the speech carrying them, and the ones still waiting when the
+debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses not counted) and
+a pause that went on too long (``pause_limit``) end the rounds at the judge with that reason.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import json
 import logging
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 import psycopg
@@ -33,7 +38,7 @@ from agents_debate.core.state import (
     MessageRole,
     create_initial_state,
 )
-from agents_debate.engine.graph import DebateGraph
+from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import synthesis_of
 
 from . import store
@@ -47,6 +52,8 @@ STORE_TRIES, STORE_GAP, PAUSE_GAP = 6, 10.0, 30.0  # B17: 6 tries over about 60 
 #: Engine stage -> turn stage (the turns table knows the five protocol stages only).
 TURN_STAGE = {"counter": "rebuttal", "additional": "rebuttal"}
 END_REASON = {"stopped": "stopped_by_host", "all_muted": "all_seats_muted"}
+SPEECH_SECONDS = 180  # a local CLI seat's speech deadline (design 10 section 6)
+MAX_DURATION_MINUTES = 120
 
 
 class Abandoned(Exception):
@@ -90,7 +97,7 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
             if s["stance"] != "judge"
         ],
         termination=TerminationConfig(max_rounds=settings.get("rounds", 5)),
-        provider_config={"web_search": settings.get("web_search", True)},
+        provider_config={"web_search": settings.get("web_search", True), "timeout": SPEECH_SECONDS},
         memory=MemoryConfig(enabled=False),
     )  # fmt: skip
 
@@ -106,6 +113,8 @@ class Driver:
         self.done = threading.Event()
         self.stopping = False
         self.engine: Optional[DebateGraph] = None
+        self.notes: dict[str, list] = {}  # seat name -> interventions waiting for its turn
+        self.deadline: tuple[datetime, str] = (datetime.max.replace(tzinfo=timezone.utc), "")
 
     # -- store -------------------------------------------------------------------------------
 
@@ -143,17 +152,28 @@ class Driver:
         with store.held(self.claim) as conn:
             cur = conn.cursor(row_factory=psycopg.rows.dict_row)
             row = cur.execute(
-                "SELECT topic, brief, language, config, round, engine_state"
+                "SELECT topic, brief, language, config, round, engine_state, status_reason"
                 " FROM agents_debate.debates WHERE id = %s",
                 (self.claim.debate_id,),
             ).fetchone()
+            assert row is not None
+            minutes = ((row["config"] or {}).get("limits") or {}).get("max_duration_minutes")
+            deadline = cur.execute(  # set once at the first claim; a resume moves it
+                "UPDATE agents_debate.debates SET deadline_at = coalesce(deadline_at,"
+                " started_at + make_interval(mins => %s)) WHERE id = %s RETURNING deadline_at",
+                (minutes or MAX_DURATION_MINUTES, self.claim.debate_id),
+            ).fetchone()
+            assert deadline is not None
+            if row["status_reason"] == "pause_limit":  # paused too long: end it at the judge
+                self.deadline = (datetime.now(timezone.utc), "pause_limit")
+            else:
+                self.deadline = (deadline["deadline_at"], "time_limit")
             seats = cur.execute(
                 "SELECT id::text, name, stance, role, kind, model, rules FROM agents_debate.seats"
                 " WHERE debate_id = %s ORDER BY position",
                 (self.claim.debate_id,),
             ).fetchall()
             store.expire_lost_turns(conn, self.claim.debate_id)
-        assert row is not None
         return row, seats, row["engine_state"]
 
     # -- watch: stop, lease, heartbeat ----------------------------------------------------------
@@ -212,6 +232,7 @@ class Driver:
                 if process is not None:
                     process.cancel = self.cancel
             self.engine = engine
+            engine.room = lambda seat: self.notes.pop(seat, [])
             watcher.start()  # from here a stop, a lost lease or SIGTERM reaches the turn
             self._steps(engine, row["round"], {s["name"]: s["id"] for s in seats}, stored)
         except (Abandoned, LeaseLost):
@@ -249,10 +270,16 @@ class Driver:
                 config=config.model_dump(exclude=SECRET_FIELDS),
             )
             state["config"]["termination"] = config.termination.model_dump()
+        termination = state["config"]["termination"]
+        termination["deadline_at"] = self.deadline[0].isoformat()
+        termination["deadline_reason"] = self.deadline[1]
         turn: Optional[dict] = None
         node = None
+        limit = graph_step_limit(len(engine.agents), int(termination.get("max_rounds", 5)))
         stream = engine.graph.stream(
-            state, config=engine.thread_config(), stream_mode=["updates", "values"]
+            state,
+            config={"configurable": {"thread_id": engine.thread_id}, "recursion_limit": limit},
+            stream_mode=["updates", "values"],
         )
         for mode, chunk in stream:
             if mode == "updates":
@@ -322,6 +349,15 @@ class Driver:
                                       "attempt": row[1]},
             round_=turn["round"], seat_id=turn["seat_id"],
         )  # fmt: skip
+        waiting = conn.execute(  # posted before this boundary; a question waits for its seat
+            "SELECT id::text, display_name, kind, text FROM agents_debate.interventions"
+            " WHERE debate_id = %s AND status = 'queued'"
+            " AND (target_seat_id IS NULL OR target_seat_id = %s) ORDER BY event_seq",
+            (c.debate_id, turn["seat_id"]),
+        ).fetchall()
+        self.notes = {
+            turn["seat"]: [dict(zip(("id", "sender", "kind", "text"), w)) for w in waiting]
+        }
         return {"id": row[0]}
 
     def _speech(
@@ -336,9 +372,27 @@ class Driver:
                 (turn["id"],),
             )
         else:
+            heard = [m["metadata"]["intervention_id"] for m in new
+                     if m["metadata"].get("intervention_id")]  # fmt: skip
+            self._deliver(conn, turn, heard)
             self._accept(conn, turn, mine[-1], state)
         if pause:
             self._pause(conn, pause)
+
+    def _deliver(self, conn: psycopg.Connection, turn: dict, heard: list[str]) -> None:
+        """The interventions this speech's instruction carried, now in the stored transcript."""
+        for intervention_id in heard:
+            done = conn.execute(
+                "UPDATE agents_debate.interventions SET status = 'delivered',"
+                " delivered_turn_id = %s WHERE id = %s AND status = 'queued'",
+                (turn["id"], intervention_id),
+            ).rowcount
+            if done:
+                store.append(
+                    conn, self.claim, "intervention.delivered",
+                    {"intervention_id": intervention_id, "turn_id": turn["id"]},
+                    round_=turn["round"], seat_id=turn["seat_id"],
+                )  # fmt: skip
 
     def _accept(self, conn: psycopg.Connection, turn: dict, speech: dict, state: dict) -> None:
         failed = bool(speech["metadata"].get("speech_failed"))
@@ -383,6 +437,14 @@ class Driver:
             (c.debate_id, json.dumps(document, default=str), conclusion),
         )
         rounds = state["current_round"]
+        dropped = conn.execute(
+            "UPDATE agents_debate.interventions SET status = 'dropped' WHERE debate_id = %s"
+            " AND status = 'queued' RETURNING id::text, event_seq",
+            (c.debate_id,),
+        ).fetchall()
+        for intervention_id, _seq in sorted(dropped, key=lambda r: r[1]):
+            store.append(conn, c, "intervention.dropped",
+                         {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
         store.append(conn, c, "result.ready", {"status": status}, round_=rounds)
         row = conn.execute(
             "UPDATE agents_debate.debates SET status = %s, status_reason = %s, ended_at = now(),"

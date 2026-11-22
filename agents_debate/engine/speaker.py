@@ -13,6 +13,8 @@ from agents_debate.engine.accept import (
     failed_speech_command,
     human_interrupt_message,
     precheck_speech,
+    room_context,
+    room_messages,
 )
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
@@ -28,6 +30,7 @@ def create_agent_node(
     memory_client: Optional[Any] = None,
     message_gateway: Optional[Any] = None,
     citation_checker: Optional[Any] = None,
+    room: Optional[Callable[[str], list]] = None,
 ) -> Callable[[DebateState], Union[Command[Any], Dict[str, Any]]]:
     """Create agent node
 
@@ -36,6 +39,7 @@ def create_agent_node(
         memory_client: agents_memory client (optional)
         message_gateway: Message gateway for human-in-the-loop (optional)
         citation_checker: shared CitationChecker for existence checks (optional)
+        room: the runner's interventions waiting for this seat at this turn boundary (optional)
 
     Returns:
         Function usable as LangGraph node
@@ -310,11 +314,18 @@ Keep your response focused and relevant."""
             if memory_client and memory_client.enabled and not is_human_agent:
                 memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
+            # Interventions from the room ride inside this speech's instruction and land in
+            # the transcript just before it; they never cut a speech off (design 10 section 6).
+            notes = room(agent_name) if room else []
+            from_room = room_messages(notes, state)
+            consumed_human_messages.extend(from_room)
+
             # Generate response (always complete - LLM finishes internally)
             # But the response may be discarded if interrupt arrived during generation
             # Or if agent detects @mention for someone else during generation
             try:
-                result = agent.generate_response(state, memory_context=memory_context)
+                extra = {"extra_context": room_context(notes)} if notes else {}
+                result = agent.generate_response(state, memory_context=memory_context, **extra)
             except InterruptException:
                 # Agent detected @mention for another agent during generation
                 print_info("Speech interrupted due to mention")
@@ -430,7 +441,7 @@ Keep your response focused and relevant."""
 
             return Command(
                 update={
-                    "messages": append_messages(state, message, *late_human_messages),
+                    "messages": append_messages(state, *from_room, message, *late_human_messages),
                     "agents": updated_agents,
                 },
                 goto="moderator",

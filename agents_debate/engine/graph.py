@@ -2,7 +2,7 @@
 
 import logging
 import uuid
-from typing import Any, Dict, Optional, Union, cast
+from typing import Any, Callable, Dict, Optional, Union, cast
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
@@ -32,16 +32,21 @@ from agents_debate.utils.memory import MemoryClient, create_memory_client
 logger = logging.getLogger(__name__)
 
 
-def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
-    """LangGraph step budget for one debate.
+def graph_step_limit(agent_count: int, max_rounds: int) -> int:
+    """LangGraph step budget from seats and rounds alone (design 10 section 6; RC-02).
 
-    One round costs a moderator hop plus one hop per agent; @mention detours
-    and the judge add a few more. Doubling plus a constant keeps headroom.
-    Human interruptions get their own budget: each costs about two steps
-    (four kept), and the gateway refuses any past MAX_INTERVENTIONS_PER_DEBATE.
+    One round costs a moderator hop plus one hop per agent; the judge adds a few more.
+    Doubling plus a constant keeps headroom. The runner's room interventions ride inside the
+    next speech, so they cost no step, and each resume starts a fresh count.
     """
-    speeches = 2 * max(1, agent_count) * max(1, max_rounds) + 10
-    return speeches + 4 * MAX_INTERVENTIONS_PER_DEBATE
+    return 2 * max(1, agent_count) * max(1, max_rounds) + 10
+
+
+def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
+    """The step budget of the in-process run (GUI, Feishu), whose gateway interrupts each
+    cost about two steps (four kept); the gateway refuses any past
+    MAX_INTERVENTIONS_PER_DEBATE. Goes with the gateway (plan row 6.5)."""
+    return graph_step_limit(agent_count, max_rounds) + 4 * MAX_INTERVENTIONS_PER_DEBATE
 
 
 class DebateGraph:
@@ -88,6 +93,8 @@ class DebateGraph:
         self.thread_id = f"debate-{uuid.uuid4()}"
         self._debate_active = False
         self._output_dir: Optional[str] = None  # run_debate's archive folder
+        # The runner's interventions for a seat at a turn boundary (runner/drive.py).
+        self.room: Optional[Callable[[str], list]] = None
         # Weak registry so signal/atexit reapers can find live debates.
         shutdown.register(self)
 
@@ -310,8 +317,9 @@ class DebateGraph:
         # Add agent nodes
         for agent_name, agent in self.agents.items():
             node_func = create_agent_node(
-                agent, self.memory_client, self.message_gateway, citation_checker
-            )
+                agent, self.memory_client, self.message_gateway, citation_checker,
+                room=lambda name: self.room(name) if self.room else [],
+            )  # fmt: skip
             node_name = f"agent_{agent_name}"
             destinations = tuple(
                 ["moderator", "judge_node"] + [f"agent_{name}" for name in self.agents]

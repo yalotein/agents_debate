@@ -1,0 +1,184 @@
+"""Host controls, interventions and run limits on real services (rescue row 5.4; design 10
+section 6; plan Wave 5 check: ten interventions from two users are all delivered, in order).
+
+The API runs in process; debates run on a real runner process with the fake debater CLI of
+``tests/runner/support.py``. Pause, resume and stop are compare-and-set: of two pauses at once
+one wins and the other gets ``DEBATE_STATE_CONFLICT``. Gate tier 2 only.
+"""
+
+import signal
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agents_debate.faces.http import create_app
+from tests.runner.support import events, fake_cli, one, start_runner, status, wait_until
+from tests.service.support import join, new_team, person
+from tests.store.support import connect
+from tests.tier2 import requires_tier2
+
+pytestmark = requires_tier2
+
+
+@pytest.fixture(scope="module")
+def room():
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with TestClient(create_app()) as api:
+        yield api, a, b, team
+
+
+def auth(who) -> dict:
+    return {"Authorization": f"Bearer {who.token}"}
+
+
+def code_of(response) -> str:
+    return response.json()["error"]["code"]
+
+
+def make(room, seats: int = 2, rounds: int = 3, start: bool = True, **limits) -> str:
+    api, a, _b, team = room
+    body = {
+        "topic": "Should rooms be live?",
+        "seats": [{"name": n, "stance": s, "kind": "claude_code"}
+                  for n, s in zip(("Ana", "Ben", "Cy"), ("support", "oppose", "neutral"))][:seats],
+        "config": {"rounds": rounds, "web_search": False, "limits": limits},
+        "start": start,
+    }  # fmt: skip
+    made = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a))
+    assert made.status_code == 201, made.text
+    return made.json()["id"]
+
+
+def act(room, who, debate: str, verb: str, **body):
+    api, *_, team = room
+    return api.post(f"/ad/v1/w/{team}/debates/{debate}/{verb}", json=body, headers=auth(who))
+
+
+def say(room, who, debate: str, text: str, **fields):
+    return act(room, who, debate, "interventions", text=text, **fields)
+
+
+def types(debate: str) -> list[str]:
+    with connect("owner") as conn:
+        found = conn.execute(
+            "SELECT type FROM agents_debate.events WHERE debate_id = %s ORDER BY seq", (debate,)
+        ).fetchall()
+    return [row[0] for row in found]
+
+
+def test_only_the_host_steers_and_two_pauses_at_once_give_one_winner(room):
+    api, a, b, team = room
+    debate = make(room, start=False)
+    draft = act(room, a, debate, "pause")  # a draft is not running
+    assert (draft.status_code, code_of(draft)) == (409, "DEBATE_STATE_CONFLICT")
+    started = act(room, a, debate, "start")
+    assert started.status_code == 200 and started.json()["status"] == "queued"
+    assert one("SELECT local_kinds FROM agents_debate.debates WHERE id = %s", debate) == (
+        ["claude_code"],)  # fmt: skip
+    assert code_of(act(room, b, debate, "pause")) == "HOST_REQUIRED"
+
+    with ThreadPoolExecutor(2) as pool:
+        both = list(pool.map(lambda _: act(room, a, debate, "pause", note="tea"), range(2)))
+    assert sorted(r.status_code for r in both) == [200, 409]
+    loser = next(r for r in both if r.status_code == 409)
+    assert loser.json()["error"]["details"] == {"status": "paused"}
+    assert types(debate).count("control.paused") == 1
+
+    posted = say(room, b, debate, "Who pays?", kind="question", idempotency_key="q-1")
+    assert posted.status_code == 202, posted.text
+    again = say(room, b, debate, "Who pays?", kind="question", idempotency_key="q-1")
+    assert again.json() == posted.json()
+    resumed = act(room, a, debate, "resume")
+    assert resumed.json()["status"] == "queued"  # no runner holds it
+
+    assert act(room, a, debate, "stop", note="enough").json()["status"] == "stopped"
+    assert status(debate) == ("stopped", "stopped_by_host")
+    assert code_of(act(room, a, debate, "stop")) == "DEBATE_STATE_CONFLICT"
+    assert code_of(say(room, b, debate, "late")) == "DEBATE_STATE_CONFLICT"
+    assert types(debate)[-3:] == ["control.stop_requested", "intervention.dropped",
+                                  "debate.completed"]  # fmt: skip
+
+
+def test_ten_interventions_from_two_people_reach_a_3x5_debate_in_order(room, tmp_path):
+    _api, a, b, _team = room
+    bin_dir = fake_cli(tmp_path, seconds=1.0)
+    debate = make(room, seats=3, rounds=5)
+    runner = start_runner(bin_dir, tmp_path / "runner.log")
+    try:  # posted while the first speech is being produced: none is lost (DTR-05)
+        wait_until(lambda: events(debate, "turn.claimed") >= 1, 60, "the first turn")
+        with ThreadPoolExecutor(2) as pool:
+            sent = list(pool.map(lambda n: say(room, (a, b)[n % 2], debate, f"note {n}"),
+                                 range(10)))  # fmt: skip
+        assert all(r.status_code == 202 for r in sent), [r.text for r in sent]
+        wait_until(lambda: status(debate)[0] == "completed", 240, "the debate to complete")
+    finally:
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+
+    assert status(debate) == ("completed", "max_rounds")
+    assert events(debate, "speech.accepted") == 15
+    assert events(debate, "intervention.delivered") == 10
+    document = one("SELECT document FROM agents_debate.results WHERE debate_id = %s", debate)[0]
+    assert document["synthesis"]["method"] == "judge_seat" and document["synthesis"]["text"]
+    posted = [
+        str(r.json()["intervention_id"]) for r in sorted(sent, key=lambda r: r.json()["event_seq"])
+    ]
+    messages = one("SELECT engine_state FROM agents_debate.debates WHERE id = %s", debate)[0][
+        "messages"]  # fmt: skip
+    heard = [m["metadata"] for m in messages if m["metadata"].get("intervention_id")]
+    assert [m["intervention_id"] for m in heard] == posted
+    assert {m["sender"] for m in heard} == {a.email.split("@")[0], b.email.split("@")[0]}
+
+
+def test_a_pause_lands_at_the_turn_boundary_and_a_resume_finishes_it(room, tmp_path):
+    _api, a, _b, _team = room
+    bin_dir = fake_cli(tmp_path, seconds=2.0)
+    debate = make(room)
+    runner = start_runner(bin_dir, tmp_path / "runner.log")
+    try:
+        wait_until(lambda: events(debate, "turn.claimed") >= 1, 60, "the first turn")
+        assert act(room, a, debate, "pause").json()["status"] == "paused"
+        wait_until(lambda: one("SELECT runner_id IS NULL FROM agents_debate.debates"
+                               " WHERE id = %s", debate)[0], 60, "the runner to let go")  # fmt: skip
+        # the speech in flight was kept, and no turn opened after it
+        assert events(debate, "speech.accepted") == events(debate, "turn.claimed") >= 1
+        (before,) = one("SELECT deadline_at FROM agents_debate.debates WHERE id = %s", debate)
+        assert act(room, a, debate, "resume").json()["status"] == "queued"
+        (after,) = one("SELECT deadline_at FROM agents_debate.debates WHERE id = %s", debate)
+        assert after > before  # the pause does not count against the duration
+        wait_until(lambda: status(debate)[0] == "completed", 120, "the debate to complete")
+    finally:
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+    assert events(debate, "speech.accepted") == 6
+
+
+def test_time_and_pause_limits_end_the_run_at_the_judge_with_their_reason(room, tmp_path):
+    _api, a, _b, _team = room
+    bin_dir = fake_cli(tmp_path, seconds=1.5)
+    timed = make(room, rounds=20, max_duration_minutes=1)
+    one("UPDATE agents_debate.debates SET deadline_at = now() + interval '20 seconds'"
+        " WHERE id = %s RETURNING id", timed)  # a minute, made shorter  # fmt: skip
+    idle = make(room)
+    assert act(room, a, idle, "pause").status_code == 200
+    one("UPDATE agents_debate.debates SET paused_at = now() - interval '2 days' WHERE id = %s"
+        " RETURNING id", idle)  # past the default max_pause_minutes  # fmt: skip
+    runner = start_runner(bin_dir, tmp_path / "runner.log")
+    try:
+        for debate in (timed, idle):
+            wait_until(lambda: status(debate)[0] == "completed", 120, "the limit to end it")
+    finally:
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+
+    assert status(timed) == ("completed", "time_limit")
+    assert 0 < events(timed, "speech.accepted") < 40
+    assert status(idle) == ("completed", "pause_limit")
+    for debate in (timed, idle):
+        assert events(debate, "result.ready") == 1
+        done = one("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+                   " AND type = 'debate.completed'", debate)[0]  # fmt: skip
+        assert done["status"] == "completed"

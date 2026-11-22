@@ -170,9 +170,11 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
         typed = Annotated[kind, Path()]  # type: ignore[valid-type]
         params.append(inspect.Parameter(name, keyword, annotation=typed))
     if part is not None:
-        where = Body() if method in ("POST", "PATCH", "PUT") else Query()
-        body = Annotated[part, where]  # type: ignore[valid-type]
-        params.append(inspect.Parameter("payload", keyword, annotation=body))
+        in_body = method in ("POST", "PATCH", "PUT")
+        body = Annotated[part, Body() if in_body else Query()]  # type: ignore[valid-type]
+        optional = in_body and not any(f.is_required() for f in part.model_fields.values())
+        default = None if optional else inspect.Parameter.empty  # `POST .../pause` needs no body
+        params.append(inspect.Parameter("payload", keyword, annotation=body, default=default))
 
     def endpoint(request: Request, payload: BaseModel | None = None, **path_values: Any) -> Any:
         data = payload.model_dump(exclude_unset=True) if payload is not None else {}
@@ -229,6 +231,7 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
         status_code=cap.success,
         response_model=cap.res,
         responses={"default": {"description": "The error envelope"}},
+        openapi_extra={"x-destructive": True} if cap.destructive else None,  # the web app asks
     )
 
 

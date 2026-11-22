@@ -89,6 +89,26 @@ def human_interrupt_message(raw: str, state: DebateState):
     return message
 
 
+def room_messages(notes: list, state: DebateState) -> list:
+    """Interventions from the room as transcript messages, in their order, each with its sender."""
+    messages = []
+    for note in notes:
+        message = human_interrupt_message(note["text"], state)
+        message["metadata"].update(
+            sender=note["sender"], kind=note["kind"], intervention_id=note["id"]
+        )
+        messages.append(message)
+    return messages
+
+
+def room_context(notes: list) -> Optional[str]:
+    """What the next speaker is handed; ProviderAgent fences it as untrusted input."""
+    if not notes:
+        return None
+    lines = [f"{n['sender']} ({n['kind']}): {n['text']}" for n in notes]
+    return "People in the room said, in this order:\n" + "\n".join(lines)
+
+
 def precheck_speech(agent_name: str, message_gateway: Optional[Any]) -> Optional[Command]:
     """Pause/stop pre-checks shared by the speech paths.
 

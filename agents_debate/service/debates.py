@@ -12,6 +12,7 @@ import binascii
 import json
 import os
 from datetime import datetime
+from collections.abc import Sequence
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -46,9 +47,17 @@ class Seat(Strict):
     model: Text | None = Field(None, min_length=1, max_length=100)
 
 
+class Limits(Strict):
+    """Wall-clock limits of one run (design 10 section 6). Pauses do not count as duration."""
+
+    max_duration_minutes: int = Field(120, ge=1, le=1440)
+    max_pause_minutes: int = Field(1440, ge=1, le=10080)
+
+
 class Settings(Strict):
     rounds: int = Field(5, ge=3, le=20)
     web_search: bool = True
+    limits: Limits = Field(default_factory=lambda: Limits.model_validate({}))
 
 
 def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
@@ -145,11 +154,18 @@ def _refuse_kinds(seats: list[Seat] | None) -> None:
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
 
 
+def _refuse_unrun(seats: Sequence[Seat]) -> None:
+    """Only local CLI seats run until pull seats arrive (plan row 5.5)."""
+    for seat in seats:
+        if seat.kind not in LOCAL_KINDS:
+            raise ApiError("NO_RUNNER_FOR_KIND", {"kind": seat.kind})
+
+
 def _not_found() -> ApiError:
     return ApiError("NOT_FOUND", {"object": "debate"})
 
 
-def _append_event(ctx: Ctx, debate_id: UUID, kind: str, payload: dict) -> None:
+def _append_event(ctx: Ctx, debate_id: UUID, kind: str, payload: dict) -> int:
     """One stored event with the next ``seq`` of its debate (design 10 section 5, API form)."""
     row = ctx.conn.execute(
         "UPDATE agents_debate.debates SET next_seq = next_seq + 1 WHERE id = %s"
@@ -162,6 +178,7 @@ def _append_event(ctx: Ctx, debate_id: UUID, kind: str, payload: dict) -> None:
         (ctx.workspace, debate_id, row[0], kind, ctx.user_id, json.dumps(payload)),
     )
     ctx.conn.execute("SELECT pg_notify('ad_events', %s)", (str(debate_id),))  # on commit
+    return int(row[0])
 
 
 def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
@@ -226,8 +243,8 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
 
 def create(ctx: Ctx, req: CreateRequest) -> Debate:
     _refuse_kinds(req.seats)
-    if req.start:  # debates.start and the runner arrive in Wave 5
-        raise ApiError("NO_RUNNER_FOR_KIND", {"reason": "no_runner"})
+    if req.start:
+        _refuse_unrun(req.seats)
     row = ctx.conn.execute(
         "INSERT INTO agents_debate.debates (tenant, title, topic, brief, language, config,"
         " created_by, idempotency_key) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)"
@@ -251,6 +268,10 @@ def create(ctx: Ctx, req: CreateRequest) -> Debate:
         return read(ctx, row[0])
     _put_seats(ctx, row[0], req.seats)
     _append_event(ctx, row[0], "debate.created", {"status": "draft"})
+    if req.start:
+        from .control import start
+
+        return start(ctx, DebateRef(debate_id=row[0]))
     return read(ctx, row[0])
 
 

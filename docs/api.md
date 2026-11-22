@@ -137,6 +137,8 @@ agents-debate debates create "Should we adopt a four-day work week?" \
 agents-debate --json debates list --limit 20
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
 agents-debate debates events ID [--after-seq N] [--limit N] [--wait-s S]
+agents-debate debates start ID | debates pause ID [--note N] | debates resume ID | debates stop ID --yes
+agents-debate debates say ID "Who pays for this?" [--kind comment|question|flag] [--target-seat SEAT_ID]
 agents-debate doctor
 agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint; never starts a debater
 agents-debate runner --kinds claude_code            # runs queued debates; opens no port (AD_RUNNER_DSN)
@@ -144,7 +146,7 @@ agents-debate serve --with-runner                   # development only: both, on
 agents-debate mcp serve                             # the MCP tools over stdio
 ```
 
-The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. Queuing a debate from the faces (`debates start`) arrives with the next release; until then a debate made here stays a draft. To run a debate on this machine now, use the old modes, kept under `legacy` until then:
+The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. `debates start` (or `debates create --start`) queues a debate whose seats are all local CLI seats; seats of kind `connected` and `human` arrive with the next release. The old modes stay under `legacy` until then:
 
 ```bash
 agents-debate legacy                                # interactive mode
@@ -178,6 +180,9 @@ Programmatically the GUI is a thin client over the same API: it builds a `Debate
 | `DELETE /ad/v1/w/{ws}/debates/{debate_id}` | `debates.delete` (the host only, never while it runs) | 204 |
 | `GET /ad/v1/w/{ws}/debates/{debate_id}/events?after_seq=&limit=&wait_s=` | `events.list` (the stored events after `after_seq` in `seq` order, `limit` 1 to 200, and `last_seq`; `wait_s` up to 25 waits for the next one) | 200 |
 | `GET /ad/v1/w/{ws}/debates/{debate_id}/events/stream` | `events.list` as server-sent events (below) | 200 `text/event-stream` |
+| `POST /ad/v1/w/{ws}/debates/{debate_id}/start` | `debates.start` (a draft joins the queue; the host only) | 200 |
+| `POST /ad/v1/w/{ws}/debates/{debate_id}/pause`, `/resume`, `/stop` | `debates.pause`, `debates.resume`, `debates.stop` (`note`; the host only). Each is a compare-and-set: the loser of a race, or a debate in another state, gets 409 `DEBATE_STATE_CONFLICT` with `details.status`. A pause lands at the next turn boundary; a resume hands the debate back to the queue. A stop is destructive (the CLI needs `--yes`, the OpenAPI operation carries `x-destructive: true` so the web app asks first): a running debate ends `stopped` within seconds and its speech in progress is discarded | 200 |
+| `POST /ad/v1/w/{ws}/debates/{debate_id}/interventions` | `interventions.post` (`text` up to 2,000 characters, `kind`, `target_seat`; header `Idempotency-Key`). Queued in one order for everyone and handed to the next speaker at a turn boundary with the sender's name; a question to a seat waits for that seat. 50 waiting and 200 in all per debate (`INTERVENTION_QUEUE_FULL`), 10 a minute per credential | 202 |
 | `GET /ad/v1/doctor` | `system.doctor` | 200 |
 
 Identity belongs to agents_memory: the routes below pass the call on to one allowed agents_memory route with your own credential and return its answer and its errors unchanged. `USER` is an email or an account id. None of them is an MCP tool: a model's tool call must not carry a password, mint a key or change who has access.
@@ -196,7 +201,9 @@ The browser sends no bearer: it signs in with `POST /ad/v1/auth/session` and the
 
 Every event has one envelope: `{"v": 1, "debate_id", "seq", "type", "at", "actor": {"kind", "id"}, "round", "seat_id", "payload"}`. `GET /ad/v1/meta` lists the stored types in `event_types`. On the stream each stored event is one frame `id: <seq>`, `event: <type>`, `data: <envelope>`; reconnect with `Last-Event-ID` (or `?after_seq=` on the first connect) and the server sends exactly the events after it, then the new ones as they are stored, in the one order every reader sees. Frames with no `id` are never replayed: `presence` (`{users: [{user_id, display_name, role}]}`, on every change and every 15 s), `turn.progress` (`{turn_id, phase, elapsed_s}` while a turn is open), `ping` (every 15 s) and `reset` (`{reason}`), after which the server closes the stream: `slow` (more than 256 events behind: reconnect with `Last-Event-ID`), `auth` (signed out or no longer a member: sign in again) or `limit` (50 streams per debate, 5 per person, waiting long polls included: wait 30 s). The credential is checked again every 60 s and the membership on every read.
 
-Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_events`, `debate_doctor`; delete is not an MCP tool).
+Transport routes: `GET /health`, `GET /ready` (database reachable, schema current, row-level security binding the API role; 503 with a `reason` otherwise), `GET /ad/v1/meta`, `GET /openapi.json`, and the MCP endpoint `/ad/v1/mcp` (streamable HTTP, bearer only; tools `debate_create`, `debate_list`, `debate_get`, `debate_update`, `debate_start`, `debate_pause`, `debate_resume`, `debate_stop`, `debate_intervene`, `debate_events`, `debate_doctor`; delete is not an MCP tool).
+
+Run limits sit in `config.limits`: `max_duration_minutes` (default 120; time paused does not count) and `max_pause_minutes` (default 1,440). A local CLI speech has 180 seconds. When a limit is hit the rounds end, the judge still runs, and the debate ends `completed` with `status_reason` `time_limit` or `pause_limit`.
 
 Rules on every route: a body over 1 MiB is refused before parsing (`PAYLOAD_TOO_LARGE`); routes a client calls in a loop have a rate per credential on every face (`events.list` and its stream 60 a minute; `RATE_LIMITED` with `Retry-After`); the client address is taken from `X-Forwarded-For` only when a proxy listed in `AD_TRUSTED_PROXIES` sent it (uvicorn's `FORWARDED_ALLOW_IPS` is not read); the reader language is `X-AD-Lang`, then `Accept-Language`, then English; every error is `{"error": {"code", "message", "message_zh", "request_id", "details"}}`, and a validation error lists `details.fields = [{field, reason}]`. The codes, statuses and exit codes are in `agents_debate/errors.py`; the texts in `agents_debate/locales/`.
 

@@ -237,10 +237,12 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     ON CONFLICT (id) DO UPDATE SET kinds = EXCLUDED.kinds, version = EXCLUDED.version,
                                    host = EXCLUDED.host, last_seen_at = now() $$;
 
--- Take one debate: queued, or running with a lease that ran out, whose local kinds this runner
--- offers. Every claim raises the epoch; taking a running one is a reclaim. A claim that would
--- be the fourth reclaim in a row ends the debate as failed (reclaim_limit) without loading its
--- state, and the search goes on. Returns no row when there is nothing to take.
+-- Take one debate: queued, running with a lease that ran out, or paused (and let go) for longer
+-- than its max_pause_minutes, whose local kinds this runner offers. Every claim raises the
+-- epoch; taking a running one is a reclaim. A claim that would be the fourth reclaim in a row
+-- ends the debate as failed (reclaim_limit) without loading its state, and the search goes on.
+-- A pause that went on too long is taken with status_reason pause_limit: the runner ends it at
+-- the judge (design 10 section 6). Returns no row when there is nothing to take.
 CREATE FUNCTION agents_debate.ad_claim_debate(p_runner text, p_kinds text[], p_lease_s int)
 RETURNS TABLE (claimed_id uuid, claimed_epoch int, claimed_resumed boolean)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -255,7 +257,10 @@ BEGIN
         SELECT x.id, x.tenant, x.status, x.reclaims, x.round, x.started_at,
                x.engine_state IS NOT NULL AS has_state
           INTO d FROM agents_debate.debates x
-         WHERE (x.status = 'queued' OR (x.status = 'running' AND x.lease_until < now()))
+         WHERE (x.status = 'queued' OR (x.status = 'running' AND x.lease_until < now())
+                OR (x.status = 'paused' AND coalesce(x.lease_until, '-infinity') < now()
+                    AND x.paused_at < now() - make_interval(mins => coalesce(
+                        (x.config -> 'limits' ->> 'max_pause_minutes')::int, 1440))))
            AND x.local_kinds <@ p_kinds
          ORDER BY x.queued_at NULLS LAST, x.created_at
          LIMIT 1 FOR UPDATE SKIP LOCKED;
@@ -280,7 +285,9 @@ BEGIN
             CONTINUE;
         END IF;
         UPDATE agents_debate.debates x
-           SET status = 'running', status_reason = NULL, runner_id = p_runner,
+           SET status = 'running', runner_id = p_runner, paused_at = NULL,
+               status_reason = CASE WHEN d.status = 'paused' OR x.status_reason = 'pause_limit'
+                                    THEN 'pause_limit' END,
                lease_until = now() + make_interval(secs => p_lease_s),
                lease_epoch = x.lease_epoch + 1,
                reclaims = x.reclaims + CASE WHEN d.status = 'running' THEN 1 ELSE 0 END,

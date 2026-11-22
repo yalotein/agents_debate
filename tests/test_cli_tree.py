@@ -44,10 +44,11 @@ def test_the_usage_line_is_in_the_reader_language():
     assert "用法错误" in result.stderr and "agents-debate --help" in result.stderr
 
 
-def test_delete_without_yes_and_no_terminal_needs_confirmation():
-    result = cli("--json", "debates", "delete", "00000000-0000-0000-0000-000000000000")
-    assert result.returncode == 3
-    assert json.loads(result.stdout)["error"]["code"] == "CONFIRMATION_REQUIRED"
+def test_delete_or_stop_without_yes_and_no_terminal_needs_confirmation():
+    for word in ("delete", "stop"):
+        result = cli("--json", "debates", word, "00000000-0000-0000-0000-000000000000")
+        assert result.returncode == 3, word
+        assert json.loads(result.stdout)["error"]["code"] == "CONFIRMATION_REQUIRED"
 
 
 def test_an_api_that_does_not_answer_is_exit_4():
