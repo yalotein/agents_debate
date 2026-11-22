@@ -21,6 +21,7 @@ untrusted text: the engine fences it like any speech and refuses one over 64 KiB
 
 from __future__ import annotations
 
+import decimal
 import hashlib
 import http.client
 import json
@@ -41,6 +42,7 @@ VERSION = "1.0"
 MEDIA = "application/a2a+json"
 CARD_PATH = "/.well-known/agent-card.json"
 MAX_BYTES = 256 * 1024  # design 12 section 6
+NUMBER_CHARS = 64  # a card number's digits as jsonb prints them
 CARD_SECONDS, CONNECT_SECONDS, REQUEST_SECONDS = 5.0, 5.0, 30.0
 DEADLINE_SECONDS = 300  # an a2a seat's speech deadline (design 10 section 6)
 PROBE_SECONDS = 60
@@ -84,6 +86,7 @@ def request(
     headers: Optional[dict[str, str]] = None,
     body: Optional[dict] = None,
     seconds: float = REQUEST_SECONDS,
+    parse: Callable[[bytes], Any] = json.loads,
 ) -> tuple[int, Any]:
     """One HTTP exchange under the egress rules: ``(status, parsed JSON or None)``, all of it
     (lookup, connect, TLS, send, headers, body) within ``seconds`` of wall-clock time. Raises
@@ -133,7 +136,7 @@ def request(
     if 300 <= response.status < 400:  # never followed
         raise A2AError("AGENT_UNREACHABLE", "redirect")
     try:
-        return response.status, json.loads(raw) if raw else None
+        return response.status, parse(raw) if raw else None
     except ValueError:
         return response.status, None
 
@@ -166,13 +169,27 @@ def card_url_of(url: str) -> str:
 
 def fetch_card(card_url: str) -> tuple[dict, str]:
     """The card and its SHA-256 (of the canonical JSON, so key order does not count)."""
-    status, card = request("GET", card_url, seconds=CARD_SECONDS)
+    status, card = request("GET", card_url, seconds=CARD_SECONDS, parse=_card_json)
     if status != 200:
         raise A2AError("AGENT_UNREACHABLE", f"status_{status}")
     if not isinstance(card, dict):
         raise A2AError("AGENT_CARD_INVALID", "not_json")
     canonical = json.dumps(card, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return card, hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _card_json(raw: bytes) -> Any:
+    return json.loads(raw, parse_float=_card_number)
+
+
+def _card_number(text: str) -> float:
+    """jsonb prints a number in full: ``1e300`` takes 301 characters there, so a card small on
+    the wire could break the column's size CHECK. Its length is reckoned from the exponent,
+    never by printing it."""
+    parts = decimal.Decimal(text).as_tuple()
+    if len(parts.digits) + abs(int(parts.exponent)) > NUMBER_CHARS:
+        raise ValueError("number too long")
+    return float(text)
 
 
 def pin(card: dict, card_url: str) -> dict[str, Optional[str]]:

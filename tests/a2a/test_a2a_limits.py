@@ -87,7 +87,10 @@ GOOD = {"supportedInterfaces": [{"url": "http://127.0.0.1/a2a", "protocolBinding
      {"supportedInterfaces": 7},
      GOOD | {"name": "nul \u0000 inside"},
      GOOD | {"pad": [0] * 100_000},  # under the wire cap, over the column's
-     b'{"supportedInterfaces": [], "n": NaN}'],
+     b'{"supportedInterfaces": [], "n": NaN}',
+     # small on the wire, but jsonb prints each in full: over the column's CHECK, not a 500
+     *(pytest.param(json.dumps(GOOD)[:-1].encode() + b', "n": [' + b",".join([n] * 1000)
+                    + b"]}", id=n.decode()) for n in (b"1e300", b"1e-300"))],
 )  # fmt: skip
 def test_a_card_of_the_wrong_shape_is_invalid_not_a_crash(monkeypatch, card):
     monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
