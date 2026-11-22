@@ -22,9 +22,9 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-05 | High | AD | A failed or stopped debate reports success | DIFC-04 | 1.3 | closed (rows 1.3) |
 | RC-08 | High | AD | The Codex debater has a shell and can read the whole disk | DISC-03, DSEC-03 | 1.5 | closed (rows 1.5) |
 | RC-10 | High | AD | The GUI runs its own copy of the run loop and skips the lifecycle the tests prove | DCQ-02, DTR-02 | 3.4, 6.5 | closed (rows 3.4, 6.5) |
-| RC-11 | High | AD | The debate's default memory identity is refused by agents_memory 0.3, so memory is silently off | MEMA-01, USER-03, ADV-01, ARCH-01, DSEC-04, MSEC-03, USER-08, USER-04, DUI-01 | 1.8, 8.1 | done 1.8; open 8.1 |
-| RC-13 | High | AD | What a debate stores is wrong: speech fragments as findings, a template as decided, every citation uncertain | ARCH-05, MEMA-05, MEMA-06, ADV-05, ARCH-02, MEMA-04, CRIT-DOC-02 | 1.8, 7.5, 8.3 | done 1.8, 7.5; open 8.3 |
-| RC-14 | High | AD | Recall ignores the topic, returns the running debate to itself, and drops who said what | MEMA-03, USER-06, DTR-08 | 1.8, 8.2 | done 1.8; open 8.2 |
+| RC-11 | High | AD | The debate's default memory identity is refused by agents_memory 0.3, so memory is silently off | MEMA-01, USER-03, ADV-01, ARCH-01, DSEC-04, MSEC-03, USER-08, USER-04, DUI-01 | 1.8, 8.1 | closed (rows 1.8, 8.1) |
+| RC-13 | High | AD | What a debate stores is wrong: speech fragments as findings, a template as decided, every citation uncertain | ARCH-05, MEMA-05, MEMA-06, ADV-05, ARCH-02, MEMA-04, CRIT-DOC-02 | 1.8, 7.5, 8.3 | closed (rows 1.8, 7.5, 8.3) |
+| RC-14 | High | AD | Recall ignores the topic, returns the running debate to itself, and drops who said what | MEMA-03, USER-06, DTR-08 | 1.8, 8.2 | closed (rows 1.8, 8.2) |
 | RC-16 | High | AD | Without a model API key (the intended setup) there is no synthesis, and the conclusion never reaches Feishu | USER-01, DISC-05, DCQ-06, DISC-07 | 1.9, 3.1, 7.5, 10.1 | closed (rows 1.9, 3.1, 7.5, 10.1) |
 | RC-18 | High | AD | One agent product per debate, not per debater; per-agent settings are dropped | ARCH-04, EXCH-02, USER-02 | 3.3 | closed (rows 3.3) |
 | RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | closed (rows 5.5, 6.4, 9.1, 9.2, 9.3) |
@@ -41,7 +41,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-47 | High | AM | Surface contract gaps: four error shapes, a parity test that cannot fail, missing idempotency keys, a local profile that is a different product | MIFC-02, MIFC-03, MIFC-04, MIFC-06, MIFC-07, MIFC-08, MIFC-09, MIFC-10, MIFC-11, MIFC-12 | 2.8, 10.4 | closed (rows 2.8, 10.4) |
 | RC-06 | Medium | AD | Failure causes are thrown away; one debug line prints agent names | DCQ-07, DTR-11 | 1.3 | closed (rows 1.3) |
 | RC-09 | Medium | AD | Child-process handling: Codex can block forever on stdin; a stop can be missed for a whole speech | DTR-04, ADV-07, CRIT-COV-02 | 1.5, 3.5 | closed (rows 1.5, 3.5) |
-| RC-12 | Medium | both | The debate reaches memory with a database login and a private import; no contract pins the two repos | DSEC-05, ARCH-11, MEMA-02, MSEC-02, MEMA-10, MEMA-07, MEMA-08 | 8.1, 8.4 | open 8.1, 8.4 |
+| RC-12 | Medium | both | The debate reaches memory with a database login and a private import; no contract pins the two repos | DSEC-05, ARCH-11, MEMA-02, MSEC-02, MEMA-10, MEMA-07, MEMA-08 | 8.1, 8.4 | closed (rows 8.1, 8.4) |
 | RC-15 | Medium | AD | One failed memory call turns memory off for the rest of the debate and the run still reports success | ADV-08, MEMA-09 | 1.8 | closed (rows 1.8) |
 | RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | closed (rows 7.1, 7.2, 7.3, 7.4) |
 | RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | done 5.1, 5.2, 5.4; open 10.2 |
@@ -63,7 +63,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**40 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**44 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 

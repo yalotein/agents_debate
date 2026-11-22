@@ -183,7 +183,7 @@ A root cause with rows in more than one wave gets a stop-gap first and its real 
 
 | Row | Change | Closes |
 | --- | --- | --- |
-| 8.1 | A front-door client (six tool calls) with a version handshake; delete `utils/memory.py`, the DSN path and the 63 tests that run on hand-made fakes | RC-11, RC-12 |
+| 8.1 | A front-door client (seven tool calls, F67) with a version handshake; delete `utils/memory.py`, the DSN path and the 63 tests that run on hand-made fakes | RC-11, RC-12 |
 | 8.2 | Recall at start: topic match that works for Chinese, trust labels, speaker and stance kept, never the running debate, not sent to remote A2A seats by default | RC-14 |
 | 8.3 | Publish: Debate Record v1, one finding per ledger item with real status and stance, idempotent; claims from human seats are not published unless the host ticks them, and the docs promise is rewritten in the same commit | RC-13 |
 | 8.4 | One contract test, run by both repos' gates | RC-12 |

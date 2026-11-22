@@ -3,15 +3,15 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-7 and 9 and row 10.1 done; Wave 8 running)
+## State (as of 2026-11-22, rescue plan Waves 1-9 and row 10.1 done; the join row next)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening`. Waves 6 and 7 run in their own worktrees on branches
   `rescue/w6-frontend` and `rescue/w7-protocol` and come onto the review branch when their
-  checks pass; Waves 6, 7 and 9 are already on it. Row 10.1 is on it too. Wave 8 (`rescue/w8-memory`, with agents_memory
-  `rescue/am-w8-contract`) is in worktrees. Nothing is pushed or merged yet.
-- **Done:** Waves 1 to 7 and 9 of the
+  checks pass; Waves 6 to 9 and row 10.1 are on it; agents_memory's Wave 8 lane is fast-forwarded onto its
+  branch (`fbc29138`). Nothing is pushed or merged yet.
+- **Done:** Waves 1 to 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
   agents_memory rows 8.5, 10.3, 10.4, 10.6, 10.7 and 9.3. One engine, no model API key anywhere: the judge is a
   seat on the debate's own agent CLI. Debates are rows in schema `agents_debate` inside
@@ -25,7 +25,9 @@ Current state of the repository for whoever picks it up next. Replace the
   footer, the claim ledger holds claims, replies, questions and blind spots, and every debate
   ends in `debate-result/1`. The old CLI modes, the Feishu stack and the
   webhook server are deleted. Since Wave 6 the web app in `web/` (Vue, red and bilingual, light and dark) is the
-  only GUI; Streamlit is deleted. 40 of 48
+  only GUI; Streamlit is deleted. Since Wave 8 a debate recalls earlier debates at start and a
+  host publishes a finished one, both through agents_memory's HTTP front door with the caller's
+  own credential; one contract test runs in both repos' gates. 44 of 48
   root causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
 - **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
@@ -34,7 +36,7 @@ Current state of the repository for whoever picks it up next. Replace the
   `AD_GATE_AM_ROOT=<agents_memory checkout> bash scripts/gate_local.sh --tier 2` starts a
   throwaway Postgres and the memory platform, provisions both, runs the tier-2 tests and tears
   down; set `AD_GATE_PG_PORT` when two gates run at once. `uv sync --all-extras` installs every
-  gate tool. Until row 8.1 two tier-1 tests need agents_memory importable (NEW-178).
+  gate tool. agents_debate needs agents_memory `073737f0` or later (deploy it first).
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude
   settings is not read: use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from
   `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat
@@ -48,18 +50,20 @@ Current state of the repository for whoever picks it up next. Replace the
 - **agents_memory is required** (owner ruling F57): no standalone mode.
 - **Feishu:** `agents-debate bridge feishu` is an API client; the live group check waits on
   the owner ([steps](usage/feishu-bridge.md)).
-- **Next:** Wave 8 onto the review branch, then the join row (result screen,
-  ledger panel, human duties F53, NEW-173, the Wave 6 leftovers), rows 10.2 and 10.5, then the
-  final review rounds.
+- **Owner, memory:** move or drop the rows the removed database path wrote into agents_memory
+  (SQL in [agents_memory integration](agents_memory_integration.md)).
+- **Next:** the join row (result screen, ledger panel, human duties F53, NEW-173, memory screens,
+  the Wave 6 leftovers), rows 10.2 and 10.5, then the final review rounds.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (293, 29 open,
-  each with its plan row). Rulings F1-F66 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (324, 22 open,
+  each with its plan row). Rulings F1-F73 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue Wave 8: memory through the front door (recall at start, publish, follow-ups, one contract test in both gates) | [changelog](changelogs/2026-11-22-rescue-wave-8.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue row 10.1: Feishu bridge as an API client behind one inbound gate, owner-made sender bindings | [changelog](changelogs/2026-11-22-rescue-row-10-1-feishu-bridge.md) |
 | 2026-11-22 | Rescue Wave 6: the Vue web app (identity pages, debates, create flow, live room, agents, settings), two-browser test, Streamlit deleted | [changelog](changelogs/2026-11-22-rescue-wave-6.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 7: speech footer, claim ledger and duties, stages, evidence states, `debate-result/1` on every face | [changelog](changelogs/2026-11-22-rescue-wave-7.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
