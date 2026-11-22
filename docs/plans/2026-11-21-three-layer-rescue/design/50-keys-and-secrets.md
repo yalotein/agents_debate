@@ -216,15 +216,14 @@ AGENTS_DEBATE_LANG=
 # AGENTS_MEMORY_TEST_OWNER_DSN=
 
 ### 7. FEISHU BRIDGE (Wave 10, only after the rotation in I-001) ######################
-# [YOU PROVIDE] [SECRET] One bot per slot. Values come from the Feishu developer console.
-# FEISHU_APP_ID_1=
-# FEISHU_APP_SECRET_1=
-# FEISHU_VERIFICATION_TOKEN_1=
-# FEISHU_ENCRYPT_KEY_1=
+# [YOU PROVIDE] [SECRET] One app per bridge process. Values come from the Feishu developer console.
+# FEISHU_APP_ID=
+# FEISHU_APP_SECRET=
+# FEISHU_VERIFICATION_TOKEN=
+# FEISHU_ENCRYPT_KEY=            (required: the signature is always checked, ruling F65)
 # [YOU PROVIDE] [NOT SECRET] The one chat the bridge listens to.
 # FEISHU_GROUP_CHAT_ID=
-# [YOU PROVIDE] [NOT SECRET] Feishu open ids that may pause, resume and stop. Comma-separated.
-# DEBATE_OPERATOR_OPEN_IDS=
+# Who may pause, resume and stop: a workspace owner binds senders (`agents-debate bridges bind`).
 ```
 
 ### 3.7 Checks
@@ -271,7 +270,7 @@ Tags: YP = you provide. GEN = generated. AM = reused from AM (it lives in AM's `
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | AM, YP for `smtp`; the password is secret | 6 | Mail through SMTP (`:373-377`) | AM operator |
 | `RATE_LIMIT_PER_SECOND`, `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_BURST_SIZE` | AM, OPT | 2 | The debate API calls AM on every request. With today's defaults a short burst of fast calls from anyone gets 429 for everyone (MCQ-01: from the 21st call; R7 saw it on `/health`). | AM operator |
 | `AGENT_TRUSTED_PROXIES` | AM, OPT | 4 | AM counts people, not the debate API, once the API's address is listed here (`:105`; ADV-12). A value replaces the default, so keep the default entry in it. | AM operator |
-| `FEISHU_APP_ID_n`, `FEISHU_APP_SECRET_n`, `FEISHU_VERIFICATION_TOKEN_n`, `FEISHU_ENCRYPT_KEY_n`, `FEISHU_GROUP_CHAT_ID`, `DEBATE_OPERATOR_OPEN_IDS` | YP, secret except the ids | 1 (old path, in `.env`), 10 (bridge) | D2: the bridge only, and only with rotated secrets | Owner |
+| `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY`, `FEISHU_GROUP_CHAT_ID` (ruling F65) | YP, secret except the ids | 1 (old path, in `.env`), 10 (bridge) | D2: the bridge only, and only with rotated secrets | Owner |
 | `RAGFLOW_API_KEY`, `RAGFLOW_BASE_URL`, `RAGFLOW_ADMIN_URL`, `RAGFLOW_PROVISIONER_EMAIL`, `RAGFLOW_PROVISIONER_PASSWORD` | AM, OPT | 8 | Semantic recall. Not needed: title-word recall is the default (B22). | AM operator |
 | `AM_RAGFLOW_TOKEN_KEYS`, `AM_RAGFLOW_TENANT_SALT` | AM, GEN | 8 | Per-workspace RAGFlow tenants, needed with the row above | AM operator |
 | `DASHSCOPE_API_KEY`, `DASHSCOPE_BASE_URL`, `DASHSCOPE_EMBED_MODEL` | AM, OPT; the key is secret | 8 | The embedding model RAGFlow needs (`:266-280`) | AM operator |

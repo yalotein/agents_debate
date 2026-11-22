@@ -208,4 +208,6 @@ One editor aligned files 10, 11, 12, 20, 40 and 50 and left these for a ruling. 
 | F62 | The word, icon and border for the claim state `agreed`; old font stacks and FOR/AGAINST in `tokens.css` | `Agreed` / `一致认可`, Lucide `check-check`, solid border with a 4 px text-primary left bar, in design 40's glossary; `tokens.css` takes design 40 section 10's font stacks and the words SUPPORT/OPPOSE |
 | F63 | The create flow preselected `interventions: hosts` while the service default is `all` | One default on every face: `all`. The create flow preselects the service default |
 | F64 | Pages drew totals (`1-25 of 27`), but lists page by cursor | No totals: the pager names the rows shown; a total appears only where the service returns one |
+| F65 | Feishu command gate (design 12 section 7 named `DEBATE_OPERATOR_OPEN_IDS` and slotted `FEISHU_*_1..4`) | A workspace owner binds each Feishu sender to an agents_memory account (`bridges.bind`); the bridge acts as that account, so the API's own host check decides; an unbound sender is told so. `FEISHU_ENCRYPT_KEY` is required (signature always checked); one unslotted `FEISHU_*` set per bridge process |
+| F66 | Audit act `inbound.dropped` (design 12 section 8), which a bridge has no capability to write | Dropped from the design: the bridge logs each drop with its reason and answers the sender; no audit row |
 

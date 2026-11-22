@@ -194,7 +194,7 @@ Every message that reaches a debate from a chat tool passes one function, used b
 
 ```python
 authorize_inbound(event: InboundEvent) -> Allowed | Dropped   # Dropped.reason is one of:
-# bad_source, stale, replay, wrong_chat, not_human, not_operator, too_large
+# bad_source, stale, replay, wrong_chat, not_human, not_text, not_bound, too_large (ruling F65)
 InboundEvent = {source, event_id, chat_id, sender_id, sender_kind, sender_name, text, sent_at, is_command}
 ```
 
@@ -207,7 +207,7 @@ Under D2 the Feishu bridge (`AD/agents_debate/bridges/feishu.py`, Wave 10) is an
 | Replay | Every call the bridge makes carries `Idempotency-Key: feishu:<event_id>`. The unique keys on `interventions` and `events` are the store, so it survives a restart | ADV-10, DSEC-07 |
 | Chat | `chat_id` is read from the message and must equal `FEISHU_GROUP_CHAT_ID` | ADV-04, DSEC-06 |
 | Sender | A human sender only. The stored intervention names the person (`sender_name`, `sender_id`, channel `feishu`) | EXCH-10 |
-| Commands | Pause, resume and stop only for senders listed in `DEBATE_OPERATOR_OPEN_IDS`; they map to `debates.pause`, `debates.resume`, `debates.stop` | ADV-04, DSEC-06 |
+| Commands | A workspace owner binds each Feishu sender to an agents_memory account (`bridges.bind`); the bridge calls `debates.pause`, `debates.resume`, `debates.stop` as that account, so the API's host check decides; an unbound sender is told so (ruling F65) | ADV-04, DSEC-06 |
 | Size | 2,000 characters, the intervention limit | B14 |
 
 Wave 1 stop-gap for the current webhook and long-poll client (plan row 1.9; no rebuild; the old path is deleted in Wave 5, E10):
@@ -238,7 +238,6 @@ Acts inside a debate are already in `events` (pause, stop, intervention, publish
 | `agent.registered`, `agent.removed`, `agent.card_accepted`, `agent.credential_stored` | The call succeeds | 5 connected, 9 A2A |
 | `seat_token.issued`, `seat_token.revoked`, `seat_token.refused` | Issue, revoke, or a refused token (rate-capped as above) | 5 |
 | `memory.published`, `memory.share_with_remote_enabled` | A host publishes, or turns sharing on for a debate | 8, 9 |
-| `inbound.dropped` | The gate drops a message. Reason and count per minute, no text | 10 |
 
 Member, invite and role changes are not copied: AM records them itself (`AM/extensions/memory/migrations/0006_membership_events.sql:37`). The table arrives in Wave 4 with its first act (B9). It has no capability and no page in this plan; an owner reads it with SQL.
 Check: `pytest tests/security/test_audit_log.py -q`: each act writes exactly one row; a member who is not an owner reads zero rows; an UPDATE as `ad_app` fails.

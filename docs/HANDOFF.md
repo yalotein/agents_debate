@@ -3,14 +3,14 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-7 and 9 done; Wave 8 and row 10.1 running)
+## State (as of 2026-11-22, rescue plan Waves 1-7 and 9 and row 10.1 done; Wave 8 running)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening`. Waves 6 and 7 run in their own worktrees on branches
   `rescue/w6-frontend` and `rescue/w7-protocol` and come onto the review branch when their
-  checks pass; Waves 6, 7 and 9 are already on it. Wave 8 (`rescue/w8-memory`, with
-  agents_memory `rescue/am-w8-contract`) and row 10.1 (`rescue/w10-feishu`) are in worktrees. Nothing is pushed or merged yet.
+  checks pass; Waves 6, 7 and 9 are already on it. Row 10.1 is on it too. Wave 8 (`rescue/w8-memory`, with agents_memory
+  `rescue/am-w8-contract`) is in worktrees. Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 7 and 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
   agents_memory rows 8.5, 10.3, 10.4, 10.6, 10.7 and 9.3. One engine, no model API key anywhere: the judge is a
@@ -25,7 +25,7 @@ Current state of the repository for whoever picks it up next. Replace the
   footer, the claim ledger holds claims, replies, questions and blind spots, and every debate
   ends in `debate-result/1`. The old CLI modes, the Feishu stack and the
   webhook server are deleted. Since Wave 6 the web app in `web/` (Vue, red and bilingual, light and dark) is the
-  only GUI; Streamlit is deleted. 36 of 48
+  only GUI; Streamlit is deleted. 40 of 48
   root causes are closed (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
 - **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
@@ -46,18 +46,21 @@ Current state of the repository for whoever picks it up next. Replace the
 - **agents_memory:** its package is `agents_memory` since row 10.6; this repository's gate and
   tests call `agents_memory.*` (`3049289`).
 - **agents_memory is required** (owner ruling F57): no standalone mode.
-- **Next:** Wave 8 and row 10.1 onto the review branch, then the join row (result screen,
+- **Feishu:** `agents-debate bridge feishu` is an API client; the live group check waits on
+  the owner ([steps](usage/feishu-bridge.md)).
+- **Next:** Wave 8 onto the review branch, then the join row (result screen,
   ledger panel, human duties F53, NEW-173, the Wave 6 leftovers), rows 10.2 and 10.5, then the
   final review rounds.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (279, 28 open,
-  each with its plan row). Rulings F1-F64 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (293, 29 open,
+  each with its plan row). Rulings F1-F66 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-22 | Rescue row 10.1: Feishu bridge as an API client behind one inbound gate, owner-made sender bindings | [changelog](changelogs/2026-11-22-rescue-row-10-1-feishu-bridge.md) |
 | 2026-11-22 | Rescue Wave 6: the Vue web app (identity pages, debates, create flow, live room, agents, settings), two-browser test, Streamlit deleted | [changelog](changelogs/2026-11-22-rescue-wave-6.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 7: speech footer, claim ledger and duties, stages, evidence states, `debate-result/1` on every face | [changelog](changelogs/2026-11-22-rescue-wave-7.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 9: remote agents over A2A (HTTP+JSON), one egress guard shared with the link checker, load caps; gate image leak and gate tools fixed | [changelog](changelogs/2026-11-22-rescue-wave-9.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
