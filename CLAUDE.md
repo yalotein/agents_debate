@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `agents_debate/` - Main package directory
   - `core/` - Core data structures and configuration
-  - `agents/` - Agent implementations (ProviderAgent on an agent CLI, HumanAgent, Feishu agents)
+  - `agents/` - Agent implementations (ProviderAgent on an agent CLI)
   - `providers/` - Provider implementations for different AI services
   - `engine/` - Set-up, LangGraph nodes (speaker, moderator, judge) and the one run lifecycle
   - `prompts/` - Prompt templates
@@ -74,9 +74,10 @@ synthesis" and nothing is stored as decided. The moderator has no early stop;
 no model API key is read anywhere. A debate's `language` (`en`/`zh`, left out:
 from the topic) picks its system lines from `agents_debate/locales/`.
 
-Access control, when the Feishu webhook server is exposed: set
-`DEBATE_CONTROL_TOKEN` (the `/api/*` routes return 503 until you do) and
-`FEISHU_VERIFICATION_TOKEN_1..4`. See `.env.example`.
+Access control: every `/ad/v1` route of `agents-debate serve` names its caller
+with an agents_memory credential; see `docs/api.md`. The old webhook server,
+`DEBATE_CONTROL_TOKEN` and the in-process Feishu agents are gone (Feishu returns
+as an API client bridge).
 
 ## See also
 

@@ -281,7 +281,7 @@ def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up(tmp_path, 
         agents=[AgentConfig(name=n, role="participant") for n in ("A", "B")],
         termination=TerminationConfig(max_rounds=1),
     )
-    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator = DebateOrchestrator()
     orchestrator.setup(config, prebuilt_agents={n: Agent(n) for n in ("A", "B")})
     assert orchestrator.judge_provider is None  # prebuilt agents bypass the CLI
     orchestrator.judge_provider = judge = ScriptedJudge(DECIDED_OUTPUT)

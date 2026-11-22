@@ -7,7 +7,7 @@ This guide describes the deployment boundary that the repository actually implem
 | Path | Current capability | Release status |
 |---|---|---|
 | Source checkout + Python 3.13 | Engine, CLI, GUI, examples, and optional integrations | Primary local path; frozen-candidate acceptance is still required |
-| Installed wheel/sdist | Engine, CLI, and webhook server | Package smoke-tested; GUI is not included in package artifacts |
+| Installed wheel/sdist | Engine, CLI, debate API and runner | Package smoke-tested; GUI is not included in package artifacts |
 | Docker/Compose | Streamlit GUI shell only; no authenticated debater CLI | **Unsupported for debates** |
 | Remote browser deployment | Requires a source checkout, an authenticated supported CLI, TLS, and access control | **Not release-qualified yet**; D03-D16 remain open |
 
@@ -131,27 +131,17 @@ Browser -- HTTPS + authentication/private access --> reverse proxy
 Required controls:
 
 - Run as a dedicated non-root service user.
-- Bind Streamlit and the webhook service to loopback; never publish them directly.
+- Bind Streamlit and `agents-debate serve` to loopback; never publish them directly.
 - Put TLS and authentication or private-network access in front of Streamlit.
 - Keep provider credentials outside the repository, image, logs, and frontend.
 - Persist `outputs/` with least-privilege permissions and tested backup/restore.
-- Set `DEBATE_CONTROL_TOKEN` before enabling `/api/*`; never put it in a URL.
-- Set per-bot `FEISHU_VERIFICATION_TOKEN_1..4` for a public Feishu webhook.
-- After rotating either token family, restart the webhook process so the app and bot manager load the new values; the old value must no longer be accepted.
 - Verify one- and two-debate isolation, restart, disk pressure, upstream outage, and process cleanup.
 
 A reverse-proxy snippet alone is not acceptance evidence. The final runbook will be published only after a clean remote host and a browser-only client complete the full workflow.
 
-## Feishu webhook
+## Feishu
 
-Follow the [Feishu setup guide](feishu_setup_guide.md). The server defaults to loopback:
-
-```bash
-python -m agents_debate.server.webhook_server
-```
-
-That module starts a standalone receiver only. Run it with one Uvicorn worker: webhook replay deduplication is process-local and is not shared across workers or restarts. Because the message gateway and active debate are process-local, it cannot deliver live interrupts to a debate in another process. For integrated Feishu debates, use `python examples/feishu_debate.py webhook --confirm-live` (which hosts Uvicorn and the debate in one process) or the `longpoll` mode. Use an authenticated/TLS ingress or tunnel for Feishu delivery. Webhook operation fails closed, on every bind, for bots that do not have a corresponding verification token. Only messages from `FEISHU_GROUP_CHAT_ID` reach the debate; it is required, and without it every message is refused and the standalone receiver does not start. Events older than 300 seconds, or with no creation time, are dropped. The co-hosted control API stays disabled until `DEBATE_CONTROL_TOKEN` is set.
-Webhook requests must use `application/json` or an `application/*+json` media type and are limited to 1 MiB by default; oversized webhook and resume-control requests receive 413, while unsupported webhook media types receive 415. Embedding applications may pass a different positive `max_request_body_bytes` value to `create_app()`.
+The webhook server (`agents_debate.server.webhook_server`), its `/api/control/*` routes and `DEBATE_CONTROL_TOKEN`, the in-process Feishu bot agents and the long-poll client were removed (plan row 5.6). Pause, resume and stop are `debates.pause`, `debates.resume` and `debates.stop` on the debate API. Feishu returns as a bridge that is an ordinary client of that API.
 
 ## Optional agents_memory boundary
 

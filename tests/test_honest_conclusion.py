@@ -319,25 +319,6 @@ def test_verdict_is_not_stored_when_a_human_took_a_seat():
     assert decided is True and "Verdict that may quote the human." in stored
 
 
-def test_no_synthesis_result_is_posted_to_the_feishu_group():
-    """Without a verdict the honest line and the facts still reach the group (RC-16)."""
-    sent = []
-
-    class Bot:
-        def send_message(self, chat_id, content, msg_type="text"):
-            sent.append((chat_id, content))
-
-    class Bots:
-        def get_all_bots(self):
-            return {"bot_0": Bot()}
-
-    state = make_state(stop_after_round=1)
-    command = JudgeNode(None, feishu_chat_id="oc_group", feishu_bot_manager=Bots())(state)
-
-    assert sent == [("oc_group", command.update["messages"][-1]["content"])]
-    assert "Chocolate wins on flavor depth" in sent[0][1]
-
-
 def test_the_summary_prints_no_early_stop_score(monkeypatch):
     """F14: the early stop is gone (B16), so the summary names no score for it."""
     import io

@@ -26,7 +26,7 @@ CI_STEPS = (
     "-m build",
     "scan_secrets.py --artifacts",
     "verify_artifact_boundary.py",
-    "FASTAPI_AVAILABLE",
+    "http.create_app().openapi()",  # the server extra delivered fastapi
 )
 
 

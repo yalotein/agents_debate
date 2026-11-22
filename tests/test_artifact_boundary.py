@@ -11,7 +11,7 @@ from scripts.verify_artifact_boundary import archive_members, validate_members
 
 REQUIRED = {
     "agents_debate/utils/prompt_boundary.py",
-    "agents_debate/providers/feishu_message_content.py",
+    "agents_debate/engine/run.py",
     "agents_debate/locales/en.json",
     "agents_debate/locales/zh.json",
     "agents_debate/migrations/0001_tenant.sql",

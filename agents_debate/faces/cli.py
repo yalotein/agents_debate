@@ -10,8 +10,7 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
 Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
-``mcp serve``, ``import-archive`` and ``legacy`` (the old wizard, quick and demo modes, until
-Wave 5 deletes them). ``run`` and ``seat`` are compositions (``compose.py``). The ``turns``
+``mcp serve`` and ``import-archive``. ``run`` and ``seat`` are compositions (``compose.py``). The ``turns``
 leaves use ``AGENTS_DEBATE_SEAT_TOKEN`` when it is set, never a member's key beside it.
 Nothing here imports a web framework or a database driver at module level.
 """
@@ -46,7 +45,7 @@ POSITIONAL = {
     "token_id": "TOKEN", "seat_id": "SEAT",
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
-OPERATOR = ("legacy", "provision", "migrate", "runner")  # parse their own words; main() runs them
+OPERATOR = ("provision", "migrate", "runner")  # parse their own words; main() runs them
 SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
 TIMEOUT = 60
 
@@ -160,7 +159,7 @@ def build_parser(lang: str = "en") -> Parser:
     archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
     archive.set_defaults(op="import_archive")
     import_module("agents_debate.faces.compose").add(parent(()), t)
-    for name in ("runner", "provision", "migrate", "legacy"):  # main() runs these first
+    for name in ("runner", "provision", "migrate"):  # main() runs these first
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
     return root
@@ -464,10 +463,6 @@ def main(argv: list[str] | None = None) -> NoReturn:
     if argv[first : first + 1] and argv[first] in OPERATOR:
         word, rest = argv[first], argv[first + 1 :]
         os.environ["AGENTS_DEBATE_LANG"] = lang  # what --lang chose, for their own reader
-        if word == "legacy":  # the old modes parse their own words (Waves 4 and 5 only)
-            sys.argv = ["agents-debate legacy", *rest]
-            import_module("agents_debate.cli").main()
-            sys.exit(0)
         sys.exit(import_module(f"agents_debate.{word}").main(rest))  # operator one-shots
     parser = build_parser(lang)
     ns = parser.parse_args(argv)

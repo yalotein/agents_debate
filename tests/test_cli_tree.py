@@ -57,10 +57,11 @@ def test_an_api_that_does_not_answer_is_exit_4():
     assert "did not answer" in result.stderr
 
 
-def test_the_old_modes_run_under_legacy():
-    result = cli("legacy", "--quik", "topic")
+def test_the_old_modes_are_gone():
+    """Row 5.6 deleted `agents-debate legacy`; `run` replaces it."""
+    result = cli("legacy", "--quick", "topic")
     assert result.returncode == 2
-    assert "unrecognized arguments: --quik" in result.stderr
+    assert "invalid choice: 'legacy'" in result.stderr
 
 
 def test_the_tree_imports_without_the_server_extra():
@@ -118,8 +119,6 @@ def test_other_peoples_text_reaches_the_terminal_without_control_characters(caps
 
 
 def test_global_flags_may_come_before_the_operator_commands():
-    legacy = cli("--lang", "zh", "legacy", "--help")
-    assert legacy.returncode == 0 and "--quick" in legacy.stdout, legacy.stderr
     migrate = cli("--json", "migrate", env={"AD_MIGRATE_DSN": ""})
     assert migrate.returncode == 2 and "AD_MIGRATE_DSN" in migrate.stderr
 

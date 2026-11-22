@@ -28,7 +28,6 @@ positional arguments:
     runner          Claim queued debates and run their debater CLIs; opens no port (operator)
     provision       Create the database roles and schema (operator, once)
     migrate         Apply the database migrations (operator)
-    legacy          The old wizard, quick and demo modes (until Wave 5)
     mcp             The MCP server
 
 options:

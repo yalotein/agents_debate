@@ -1,12 +1,13 @@
-"""Message Gateway - Handle external messages during debate
+"""Message Gateway: the in-process GUI's control channel into one running debate.
 
-Provides interface for human intervention and external commands.
+Pause, resume, stop and the GUI's interventions. The runner path uses the ``interventions``
+table and the debate row instead; this module goes with Streamlit (plan row 6.5).
 """
 
 import threading
 from collections import deque
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Optional
 
 from agents_debate.core.config import MAX_INTERRUPT_CHARS, MAX_INTERVENTIONS_PER_DEBATE
 
@@ -27,7 +28,6 @@ class MessageGateway:
         # overwrites the first. The intervention cap keeps it below maxlen.
         self._interrupts: deque = deque(maxlen=MAX_INTERVENTIONS_PER_DEBATE)
         self.current_speaker = None  # Track current speaker for @trigger
-        self.language = "en"  # the debate language; bridge notices are written in it
         self.pending_messages: Dict[str, list] = {}  # Queue messages for specific agents
         self.interventions_accepted = 0  # capped so the graph step budget holds
         # Pause is a threading.Event: set = running, cleared = paused.
@@ -36,34 +36,6 @@ class MessageGateway:
         self.pause_event.set()
         self._lock = threading.Lock()
         self._callbacks: Dict[str, list] = {"interrupt": [], "pause": [], "stop": [], "message": []}
-
-    def request_interrupt(
-        self, message: str, source: str = "unknown", target_agent: Optional[str] = None
-    ) -> bool:
-        """Request debate interrupt with message
-
-        Args:
-            message: Message from human to inject into debate
-            source: Source of interrupt (at_trigger, human, etc.)
-            target_agent: Optional agent who was @mentioned and should speak next
-
-        Returns:
-            Whether request was registered successfully
-        """
-        if (
-            not isinstance(message, str)
-            or len(message) > MAX_INTERRUPT_CHARS
-            or (target_agent is not None and len(target_agent) > 80)
-        ):
-            return False
-        with self._lock:
-            # A terminal stop belongs to the current debate. Do not let late
-            # control/message events masquerade as work for that stopped run.
-            if self.stop_requested or not self._take_intervention_slot():
-                return False
-            print("[MessageGateway] Interrupt requested")
-            self._enqueue_interrupt(message, source, target_agent)
-            return True
 
     def request_human_intervention(
         self, message: str, target_agent: Optional[str] = None, source: str = "gui_user"
@@ -133,56 +105,6 @@ class MessageGateway:
         """
         with self._lock:
             self.current_speaker = speaker_name
-
-    def queue_message_for_agent(
-        self, agent_name: str, message_data: Dict[str, Any], max_queue_size: int = 50
-    ) -> bool:
-        """Queue message for a specific agent with size limit
-
-        Args:
-            agent_name: Name of target agent
-            message_data: Message data dict
-            max_queue_size: Maximum queue size (default 50)
-        """
-        content = message_data.get("content") if isinstance(message_data, dict) else None
-        if (
-            not isinstance(agent_name, str)
-            or not agent_name
-            or len(agent_name) > 80
-            or not isinstance(content, str)
-            or len(content) > MAX_INTERRUPT_CHARS
-        ):
-            return False
-        # Retain only the two fields consumed by the mention node. Feishu's
-        # full raw_event can be up to the webhook body limit and must not be
-        # duplicated 50 times in each target queue.
-        message_data = {
-            "content": content,
-            "sender_id": str(message_data.get("sender_id", ""))[:128],
-        }
-        max_queue_size = max(1, min(max_queue_size, 50))
-        with self._lock:
-            if agent_name not in self.pending_messages and len(self.pending_messages) >= 6:
-                return False
-            # Each queued mention becomes a speech, so it spends an
-            # intervention slot like an interrupt does (the step budget).
-            if self.stop_requested or not self._take_intervention_slot():
-                return False
-            self.pending_messages.setdefault(agent_name, [])
-
-            # Check queue size limit
-            if len(self.pending_messages[agent_name]) >= max_queue_size:
-                # Remove oldest message if queue is full
-                self.pending_messages[agent_name].pop(0)
-                print("Mention queue full; removed oldest message")
-
-            # Add timestamp to message_data for timeout handling
-            if isinstance(message_data, dict):
-                message_data["queued_at"] = datetime.now(timezone.utc).isoformat()
-
-            self.pending_messages[agent_name].append(message_data)
-            print("Queued message for agent")
-            return True
 
     def get_pending_messages(
         self, agent_name: str, max_age_seconds: int = 3600, limit: Optional[int] = None
@@ -266,32 +188,6 @@ class MessageGateway:
             was_paused = not self.pause_event.is_set()
             self.pause_event.set()
             return was_paused
-
-    def resume_with_message(self, message: str = "", source: str = "unknown") -> str:
-        """Atomically register resume input before releasing a paused graph.
-
-        If the pause event were set before the interrupt fields were stored,
-        the next agent could wake, pass its interrupt check, and start a speech
-        without seeing the human's resume argument. Both operations therefore
-        happen under the same lock, with the event released last.
-
-        Returns "resumed"; "message_refused" when the debate resumed but the
-        intervention cap refused *message*; "stopped" after a terminal stop;
-        "invalid" for bad input. Empty *message* is a message-free resume.
-        """
-        if not isinstance(message, str) or len(message) > MAX_INTERRUPT_CHARS:
-            return "invalid"
-
-        with self._lock:
-            if self.stop_requested:
-                return "stopped"
-            status = "resumed"
-            if message and self._take_intervention_slot():
-                self._enqueue_interrupt(message, source, None)
-            elif message:
-                status = "message_refused"
-            self.pause_event.set()
-            return status
 
     def request_stop(self) -> bool:
         """Request debate stop/termination
@@ -424,58 +320,3 @@ class MessageGateway:
                 "pending_messages_count": sum(len(msgs) for msgs in self.pending_messages.values()),
                 "paused": not self.pause_event.is_set(),
             }
-
-
-# Global message gateway instance: the gateway of the debate that started
-# last in this process, so CLI and Feishu commands reach the live debate.
-_message_gateway: Optional[MessageGateway] = None
-# Gateways of debates running now (run_debate registers and unregisters them).
-_live_gateways: List[MessageGateway] = []
-_registry_lock = threading.Lock()
-
-
-def get_message_gateway() -> MessageGateway:
-    """Get global message gateway instance
-
-    Returns:
-        Global MessageGateway instance
-    """
-    global _message_gateway
-    if _message_gateway is None:
-        _message_gateway = MessageGateway()
-    return _message_gateway
-
-
-def reset_message_gateway():
-    """Reset global message gateway"""
-    global _message_gateway
-    if _message_gateway:
-        _message_gateway.reset()
-    with _registry_lock:
-        _message_gateway = None
-        _live_gateways.clear()
-
-
-def begin_debate(gateway: MessageGateway) -> None:
-    """Mark *gateway* live and make it the process's current gateway."""
-    global _message_gateway
-    with _registry_lock:
-        _live_gateways.append(gateway)
-        _message_gateway = gateway
-
-
-def end_debate(gateway: MessageGateway) -> None:
-    """Reset *gateway* and drop it from the live set, so no stop or message sticks."""
-    global _message_gateway
-    gateway.reset()
-    with _registry_lock:
-        if gateway in _live_gateways:
-            _live_gateways.remove(gateway)
-        if _message_gateway is gateway:
-            _message_gateway = _live_gateways[-1] if _live_gateways else None
-
-
-def live_gateways() -> List[MessageGateway]:
-    """Gateways of the debates running in this process right now."""
-    with _registry_lock:
-        return list(_live_gateways)

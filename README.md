@@ -10,7 +10,7 @@
 [![Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 [![Codex CLI](https://img.shields.io/badge/Agents-Codex-7c3aed)](https://developers.openai.com/codex/cli)
 
-[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [📱 Feishu Guide](docs/feishu_setup_guide.md) · [Docs](docs/README.md) · [报告问题](docs/issues/README.md)
+[Quick Start](#-quick-start) · [What you get](#-what-you-get) · [How it works](#-how-it-works) · [Docs](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [中文文档](README_zh.md)
 
@@ -38,14 +38,14 @@ You can use it as:
 - 🛠️ **Per-agent prompt controls** — inspect and edit each debater's fixed system rules in the GUI; defaults start from the built-in rules
 - 🔎 **Visible search activity** — the live view reports whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
-- 💬 **Feishu group debates** — agents run as group bots; members @ a bot to intervene
+- 👥 **Shared debates** — run a debate on the debate API and everyone in the workspace follows it, steers it or takes a seat
 - 💾 **Debates with memory** — when [agents_memory](https://github.com/yalotein/agents_memory) is installed, configured, and reachable, debates are recorded as structured findings + evidence chains; write failures are non-fatal and may leave memory incomplete
 
 ## ✨ Why agents_debate?
 
 agents_debate focuses on moderated, structured debates. Its repository includes a debate
 state machine, provider-backed agents, a Judge, human-in-the-loop controls, and optional
-integrations for Streamlit, Feishu, and [agents_memory](https://github.com/yalotein/agents_memory).
+integrations for Streamlit and [agents_memory](https://github.com/yalotein/agents_memory).
 The sections below describe the supported components and their setup boundaries; live
 provider and external-service behavior depends on the configuration you supply.
 
@@ -61,21 +61,20 @@ provider and external-service behavior depends on the configuration you supply.
 - Interrupt: send a message mid-debate to cut off the current speech (process-group kill + ghost-mode discard)
 - @mention: promote a specific agent to speak next, carrying your question
 - Pause / resume / stop: full debate lifecycle controls
-- Feishu commands: `/pause`, `/resume` to continue without extra input, `/resume <message>` to continue with input, and `/stop`
+- On the debate API: `debates pause|resume|stop` and `debates say` for every member of the workspace
 
 ### 3. Three interfaces
-- 🖥️ **Streamlit web UI**: bilingual (EN/中文), live streaming, archive survives page refreshes; Home + Configure + Live + Results + Feishu pages
+- 🖥️ **Streamlit web UI**: bilingual (EN/中文), live streaming, archive survives page refreshes; Home + Configure + Live + Results pages
 - Configure the debater CLI, shared decision brief, and each agent's editable system rules; web search can be toggled in advanced settings
-- 💬 **Feishu groups**: 2–4 bots per debate, webhook / long-polling, [illustrated setup guide](docs/feishu_setup_guide.md)
-- ⌨️ **CLI & Python API**: install the package to use `agents-debate legacy --quick "topic"` (and `agents-debate debates ...` against the debate API); the [confirmed example](examples/quick_start.py) and Python API are also available
+- ⌨️ **CLI & Python API**: install the package to use `agents-debate run "topic"` and `agents-debate debates ...` against the debate API; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy (the GUI shows recalled context); richer retrieval is v0.2. For multi-user GUI deployments, configure a trusted authenticated proxy identity header and stable server-side HMAC secret; the GUI uses it for per-user memory, live-run ownership, and archive directories, fails closed if the identity is missing, and disables the tenant-only semantic index. Do not expose the GUI publicly until the authenticated HTTPS proxy is configured. CLI/Feishu use their configured `tenant`/`user` scope.
+- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy (the GUI shows recalled context); richer retrieval is v0.2. For multi-user GUI deployments, configure a trusted authenticated proxy identity header and stable server-side HMAC secret; the GUI uses it for per-user memory, live-run ownership, and archive directories, fails closed if the identity is missing, and disables the tenant-only semantic index. Do not expose the GUI publicly until the authenticated HTTPS proxy is configured. The Python API uses its configured `tenant`/`user` scope.
 - Completed debates are automatically archived as JSON (`outputs/`) when storage is writable, and browsable in the UI; if saving fails, Results warns and lets you retry export
 
 ### 5. Deployment
-- pip install from a clone, one command; self-hosted. The wheel ships the engine and webhook server (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
-- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. HumanAgent/HITL text stays in the local debate archive and is not copied to shared memory. agents_debate itself calls no model API.
+- pip install from a clone, one command; self-hosted. The wheel ships the engine, the debate API and the runner (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
+- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. Human (HITL) text stays in the local debate archive and is not copied to shared memory. agents_debate itself calls no model API.
 
 ## 🚀 Quick Start
 
@@ -115,7 +114,7 @@ crash mid-debate still exports the transcript so far, tagged `aborted`.
 <details>
 <summary><b>Headless / programmatic</b></summary>
 
-The installed console command keeps the old modes under `agents-debate legacy` until the debate runner ships: an interactive flow (`agents-debate legacy`), a quick flow (`agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code`), and a live preset-topic demo (`agents-debate legacy --demo`). The rest of the tree (`agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|events|start|pause|resume|stop|say`, `doctor`, `serve`, `mcp serve`) talks to the debate API; see [docs/api.md](docs/api.md). Use `--provider claude_code|codex` with any CLI mode (Codex is refused unless `AD_ENABLE_CODEX=1` is set); live web research is on by default and `--no-web-search` turns it off. These modes run real CLI-backed turns and may use the authenticated provider account's quota. Quick mode accepts multiple `--agents name:stance:role:ai|human[:claude_code|codex]` values in one option (the optional last field picks that seat's CLI; `--provider` is the default for seats and the CLI the judge runs on) and repeatable `--human name:stance` options. A bare topic (`agents-debate legacy "topic"`) also runs quick mode. Options are never abbreviated: an unknown or misspelt option, or closed input in the wizard, exits 2 without starting a debate. The wizard and demo check the CLI before they ask anything; when a human debater is seated, the wizard's `/pause` `/resume` `/stop` prompt stays off so only one reader uses the terminal.
+`agents-debate` is a client of the debate API: `agents-debate auth login|logout|whoami`, `workspaces`, `members`, `invites`, `keys`, `debates create|list|show|update|delete|events|start|pause|resume|stop|say`, `agents`, `seats`, `turns`, `result`, `doctor`, `serve`, `runner` and `mcp serve`; see [docs/api.md](docs/api.md). `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it and prints the result; on your own machine `agents-debate serve --with-runner` hosts both the API and the runner (loopback only). Runs use real CLI-backed turns and may use the authenticated provider account's quota. The old wizard, quick and demo modes (`agents-debate legacy`) are gone. In-process, without the API:
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code
@@ -139,21 +138,6 @@ orchestrator.setup(config)
 result = orchestrator.run_debate()
 print(result["conclusion"])
 ```
-
-</details>
-
-<details>
-<summary><b>Optional: Feishu group debates</b></summary>
-
-Create 2–4 custom apps on [open.feishu.cn](https://open.feishu.cn/) (each = one debate bot), grant the `im:message` scopes, fill `FEISHU_APP_ID_1..4` into `.env`, then:
-
-```bash
-python examples/feishu_debate.py longpoll --confirm-live
-```
-
-Set `DEBATE_PROVIDER=codex` and `AD_ENABLE_CODEX=1` to have the Feishu transport use the Codex CLI (Codex is refused without `AD_ENABLE_CODEX=1`); the default is `claude_code`. Live web research is on by default; set `DEBATE_WEB_RESEARCH=0` to disable it. Codex still runs in a read-only workspace sandbox.
-
-Illustrated step-by-step guide (a screenshot for every click): **[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**. The 📱 Feishu page in the web UI also auto-detects your config state.
 
 </details>
 
@@ -194,7 +178,6 @@ instead; tracked in [issues](docs/issues/README.md).
 flowchart TB
     subgraph client["Your entry points"]
         UI["Streamlit Web UI (8501)"]
-        FS["Feishu group (2-4 bots)"]
         CLI["CLI / Python API"]
     end
     subgraph debate["agents_debate (LangGraph StateGraph)"]
@@ -208,7 +191,6 @@ flowchart TB
     AM[("agents_memory<br/>findings + provenance")]
 
     UI --> ORCH
-    FS --> ORCH
     CLI --> ORCH
     ORCH --> AG
     AG --> MOD
@@ -239,7 +221,6 @@ ruff check agents_debate/                                      # lint
 
 - 📖 Full docs: [`docs/README.md`](docs/README.md)
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
-- 📱 Feishu setup (illustrated): [`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md) · permissions: [`FEISHU_PERMISSIONS.md`](FEISHU_PERMISSIONS.md) · long-polling status: [`LONGPOLL_STATUS.md`](LONGPOLL_STATUS.md)
 - 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web UI [`gui/`](gui/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
 - 🐛 Issues: search [GitHub Issues](https://github.com/yalotein/agents_debate/issues) first; security-sensitive reports must not contain credentials, private debate text, or raw authentication output
 

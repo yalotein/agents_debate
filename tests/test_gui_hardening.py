@@ -337,7 +337,7 @@ class TestOutputsAnchoring:
                 {"provider_config", "memory", "workspace", "shuffle_seed"},
             ),
             AgentConfig: (
-                {"name", "stance", "role", "is_human", "provider", "model"},
+                {"name", "stance", "role", "provider", "model"},
                 set(),
                 {"system_prompt", "system_rules"},
             ),
@@ -401,7 +401,6 @@ class TestOutputsAnchoring:
             "name": "Reviewer",
             "stance": "neutral",
             "role": "Debate participant",
-            "is_human": False,
             "provider": None,
             "model": None,
         }
@@ -1114,7 +1113,9 @@ class TestFinishedOnStop:
         import io
 
         from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-        from agents_debate.core.message_gateway import get_message_gateway, reset_message_gateway
+        from agents_debate.core.message_gateway import MessageGateway
+
+        gateway = MessageGateway()
 
         class StopMidDebateAgent:
             def __init__(self, name, seed=0):
@@ -1124,28 +1125,23 @@ class TestFinishedOnStop:
                 self.provider = None
 
             def generate_response(self, state, memory_context=None):
-                get_message_gateway().request_stop()
+                gateway.request_stop()
                 return (f"{self.name} managed one speech", [])
 
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        reset_message_gateway()
         config = DebateConfig(
             topic="stop path",
             agents=[AgentConfig(name=n, role="participant") for n in ("A0", "A1")],
             termination=TerminationConfig(max_rounds=5),
         )
-        orchestrator = DebateOrchestrator()
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                orchestrator.setup(
-                    config,
-                    prebuilt_agents={n: StopMidDebateAgent(n) for n in ("A0", "A1")},
-                )
-                result = orchestrator.run_debate()
-        finally:
-            # This test intentionally sets the process-global stop flag; do
-            # not leak it into later API/CLI tests in the same pytest worker.
-            reset_message_gateway()
+        orchestrator = DebateOrchestrator(message_gateway=gateway)
+        with contextlib.redirect_stdout(io.StringIO()):
+            orchestrator.setup(
+                config,
+                prebuilt_agents={n: StopMidDebateAgent(n) for n in ("A0", "A1")},
+            )
+            result = orchestrator.run_debate()
+            pass
 
         assert result["success"] is False
         assert result["status"] == "stopped"

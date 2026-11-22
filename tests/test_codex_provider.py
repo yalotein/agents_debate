@@ -84,45 +84,6 @@ def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(tmp_pat
     provider.cleanup()
 
 
-def test_feishu_provider_agent_selects_codex_with_live_search_by_default():
-    from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
-
-    agent = FeishuProviderAgent(
-        name="CodexDebater",
-        feishu_provider=object(),
-        chat_id="test-chat",
-        provider_type="codex",
-    )
-
-    assert agent.provider.get_name() == "Codex CLI"
-    assert agent.provider.get_available_tools() == ["WebSearch"]
-    assert agent.provider.supports_web_research() is True
-    agent.provider.cleanup()
-
-
-def test_feishu_codex_search_can_be_disabled():
-    from agents_debate.agents.feishu_provider_agent import FeishuProviderAgent
-
-    agent = FeishuProviderAgent(
-        name="CodexDebater",
-        feishu_provider=object(),
-        chat_id="test-chat",
-        provider_type="codex",
-        provider_config={"web_search": False},
-    )
-
-    instruction = agent._build_instruction(
-        "Topic", "", "", 1, research_available=agent.provider.supports_web_research()
-    )
-    system_prompt = agent._build_system_prompt(
-        search_enabled=agent.provider.supports_web_research()
-    )
-    assert "No live web search tool is enabled" in instruction
-    assert "Do not claim to have searched" in instruction
-    assert "Use live search tools" not in system_prompt
-    agent.provider.cleanup()
-
-
 def test_provider_agent_prompt_matches_codex_search_capability():
     from agents_debate.agents.provider_agent import ProviderAgent
 

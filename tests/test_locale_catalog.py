@@ -5,7 +5,7 @@
 3. Every literal key the code asks for exists, and every key family is whole.
 4. No visible text outside the catalogue (rule A: Han characters anywhere in
    the package; rule B: English sentences handed to a transcript sink in
-   ``engine/``, or to a terminal or text sink in ``cli.py``, ``faces/`` or ``service/``). Terminal progress lines
+   ``engine/``, or to a terminal or text sink in ``faces/`` or ``service/``). Terminal progress lines
    of the engine get the reader language with display.py in Wave 4.
 5. Chinese style and the glossary ban list.
 """
@@ -168,7 +168,6 @@ def sink_sentences(path: Path, calls: set, keywords: set) -> list:
     ("paths", "calls", "keywords"),
     [
         (sorted((PACKAGE / "engine").glob("*.py")), {"create_message"}, TRANSCRIPT_KEYWORDS),
-        ([PACKAGE / "cli.py"], TERMINAL_CALLS | {"print", "input"}, TERMINAL_KEYWORDS),
         (
             sorted(
                 [*(PACKAGE / "faces").glob("*.py"), *(PACKAGE / "service").glob("*.py")]
@@ -178,7 +177,7 @@ def sink_sentences(path: Path, calls: set, keywords: set) -> list:
             TERMINAL_KEYWORDS | TRANSCRIPT_KEYWORDS,
         ),
     ],
-    ids=["transcript", "cli", "faces"],
+    ids=["transcript", "faces"],
 )
 def test_rule_b_no_english_sentence_reaches_a_sink(paths, calls, keywords):
     assert paths, "the scanned folder moved; point the scan at it"

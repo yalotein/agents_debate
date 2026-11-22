@@ -15,8 +15,6 @@ ROOT_DOCS = (
     ROOT / "README.md",
     ROOT / "README_zh.md",
     ROOT / "ENVIRONMENT.md",
-    ROOT / "FEISHU_PERMISSIONS.md",
-    ROOT / "LONGPOLL_STATUS.md",
     ROOT / "tests" / "acceptance" / "README.md",
 )
 
@@ -41,17 +39,6 @@ def test_public_docs_do_not_contain_private_paths_or_live_feishu_ids():
             violations.append(f"{path.relative_to(ROOT)}: concrete Feishu app ID")
 
     assert not violations, "\n".join(violations)
-
-
-def test_public_feishu_guidance_requires_current_security_controls():
-    mention_guide = (ROOT / "docs" / "FEISHU_MENTION_GUIDE.md").read_text(encoding="utf-8")
-    permissions = (ROOT / "FEISHU_PERMISSIONS.md").read_text(encoding="utf-8")
-    assert "Verification Token (Required)" in mention_guide
-    assert "Do not expose the webhook over plain HTTP" in mention_guide
-    assert "TLS-terminating, access-controlled" in mention_guide
-    assert "verifies" in permissions
-    assert "raw-body signature" in permissions
-    assert "WEBHOOK_HOST=0.0.0.0" not in mention_guide
 
 
 def test_bilingual_readme_memory_example_uses_replaceable_password_and_truthful_prerequisites():
@@ -94,16 +81,11 @@ def test_historical_feishu_plan_does_not_present_weak_or_superseded_setup_values
     assert "FEISHU_VERIFICATION_TOKEN_1=<replace-with-verification-token>" in plan
 
 
-def test_feishu_webhook_guides_use_internal_bot_routes_not_app_ids():
-    mention_guide = (ROOT / "docs" / "FEISHU_MENTION_GUIDE.md").read_text(encoding="utf-8")
+def test_historical_feishu_summary_uses_internal_bot_routes_not_app_ids():
     setup_guide = (ROOT / "docs" / "plans" / "implementation_summary.md").read_text(
         encoding="utf-8"
     )
 
-    assert "https://your-domain.example/webhook/feishu/bot_0" in mention_guide
-    assert "https://abc123.ngrok.io/webhook/feishu/bot_0" in mention_guide
-    assert "/webhook/feishu/cli_yourAppID" not in mention_guide
-    assert "The final path segment is this application's internal bot ID" in mention_guide
     assert "not Feishu App IDs" in setup_guide
     assert "FEISHU_APP_SECRET_1=secret123" not in setup_guide
     assert "Encrypt Key for each" not in setup_guide

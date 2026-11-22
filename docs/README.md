@@ -8,7 +8,7 @@ Documentation for the agents_debate multi-agent debate platform.
 |---|---|
 | [Installation](installation.md) | Requirements, pip/Docker install, GUI launch, optional integrations |
 | [Architecture](architecture.md) | Components, debate lifecycle, HITL and memory design |
-| [API Reference](api.md) | Python API, configuration models, CLI, Feishu integration |
+| [API Reference](api.md) | Python API, configuration models, CLI, the debate API |
 | [Deployment](DEPLOYMENT.md) | Local source path, package boundary, Docker limitation, and remote security contract |
 | [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
 
@@ -17,11 +17,9 @@ Documentation for the agents_debate multi-agent debate platform.
 | Document | Content |
 |---|---|
 | [agents_memory Integration](agents_memory_integration.md) | Shared memory across debates: setup, tuning, failure behavior |
-| [Feishu Setup Guide](feishu_setup_guide.md) | Create Feishu apps, configure multi-bot debates |
-| [Feishu Mention Guide](FEISHU_MENTION_GUIDE.md) | @mention interrupts and human-in-the-loop in Feishu |
 | [Resource Citations](resource_citations.md) | How agents cite sources and how citations are stored |
 | [引用来源与状态说明](resource_citations_zh.md) | 中文说明引用格式、URL 响应状态与 JSON 导出语义 |
-| [How to Debate](../examples/HOW_TO_DEBATE.md) | Interactive CLI walkthrough |
+| [How to Debate](../examples/HOW_TO_DEBATE.md) | `agents-debate run` and the Python API |
 | [English UI walkthrough](assets/demo-video/demo.en.mp4) | English interface and captions; real Codex CLI debate on the Kimi K3 in-house model evaluation case, through the result |
 | [中文 UI 演示](assets/demo-video/demo.zh.mp4) | 中文界面与字幕；展示 Kimi K3 自研模型候选评估的真实 Codex CLI 辩论及结果 |
 

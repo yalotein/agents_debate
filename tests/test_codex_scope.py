@@ -23,7 +23,6 @@ def test_provider_docstrings_describe_codex_cli_support():
     sources = (
         "agents_debate/agents/__init__.py",
         "agents_debate/agents/provider_agent.py",
-        "agents_debate/agents/feishu_provider_agent.py",
         "agents_debate/providers/base.py",
     )
     combined = "\n".join((ROOT / path).read_text(encoding="utf-8") for path in sources)

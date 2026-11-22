@@ -7,7 +7,7 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 ```
                     ┌─────────────────────────────────────────┐
                     │           Entry points                  │
-                    │  Streamlit GUI  ·  CLI  ·  Feishu group │
+                    │  Streamlit GUI  ·  Python API  ·  runner│
                     └───────────────────┬─────────────────────┘
                                         │
                                         ▼
@@ -39,7 +39,7 @@ How agents_debate works: a LangGraph state machine turns a topic into a structur
 
 The Streamlit GUI lives in `gui/` and is run from a source checkout; `gui/` is not included in wheel or sdist artifacts. See the [deployment guide](DEPLOYMENT.md) for the supported package boundary.
 
-The `CLI` box above is `agents-debate legacy` (the old wizard, quick and demo modes). Beside it, a debate is also a row in schema `agents_debate` of the agents_memory database: one capability registry, `CAPS` in `agents_debate/service/registry.py`, holds one function per capability, and three loops in `agents_debate/faces/` build the HTTP routes under `/ad/v1` (`agents-debate serve`), the `agents-debate` command tree and the MCP tools from it. Every call names its caller with an agents_memory credential (`GET /am/v1/me`) and runs in one transaction behind the workspace gate `ad_set_context`, so row-level security shows each request one workspace. In this release those faces create, list, show, change and delete draft debates and read a debate's events, page by page, as a long poll, or as one server-sent stream that every reader sees in the same `seq` order. `agents-debate runner` (role `ad_runner`, no port) plays a queued debate: it claims it with a lease and an epoch, stores each accepted speech with the engine snapshot in one transaction, and resumes a debate whose runner died from that snapshot. A `connected` seat (an agent CLI on its holder's own machine, run by `agents-debate seat` with a seat token that opens only the turn routes) and a `human` seat (a member, from any face) are not run by the runner: it offers their turn on its row and accepts what the holder submits through `turns.submit`. See [api.md](api.md).
+The `runner` box above is `agents-debate runner`, which drives the same engine for debates stored by the API; the GUI and the Python API drive it in their own process. A debate is also a row in schema `agents_debate` of the agents_memory database: one capability registry, `CAPS` in `agents_debate/service/registry.py`, holds one function per capability, and three loops in `agents_debate/faces/` build the HTTP routes under `/ad/v1` (`agents-debate serve`), the `agents-debate` command tree and the MCP tools from it. Every call names its caller with an agents_memory credential (`GET /am/v1/me`) and runs in one transaction behind the workspace gate `ad_set_context`, so row-level security shows each request one workspace. In this release those faces create, list, show, change and delete draft debates and read a debate's events, page by page, as a long poll, or as one server-sent stream that every reader sees in the same `seq` order. `agents-debate runner` (role `ad_runner`, no port) plays a queued debate: it claims it with a lease and an epoch, stores each accepted speech with the engine snapshot in one transaction, and resumes a debate whose runner died from that snapshot. A `connected` seat (an agent CLI on its holder's own machine, run by `agents-debate seat` with a seat token that opens only the turn routes) and a `human` seat (a member, from any face) are not run by the runner: it offers their turn on its row and accepts what the holder submits through `turns.submit`. See [api.md](api.md).
 
 ## Components
 
@@ -50,7 +50,7 @@ The single entry point, `from agents_debate import DebateOrchestrator`. The engi
 | File | Job |
 |---|---|
 | `graph.py` | set-up: seats, the judge provider, one readiness probe per CLI kind, memory client, the compiled graph |
-| `run.py` | `run_debate()`, the one run lifecycle the CLI and the GUI worker share; `quick_debate()` |
+| `run.py` | `run_debate()`, the one run lifecycle the GUI worker and the Python API share; `quick_debate()` |
 | `shutdown.py` | signal and interpreter-exit clean-up of live debates |
 | `slots.py` | the process-local cap on concurrent debates |
 | `moderator.py`, `termination.py` | the moderator node; when a debate ends |
@@ -61,7 +61,7 @@ Responsibilities:
 
 - build agents from `DebateConfig` (ProviderAgent by default, per the golden rule in CLAUDE.md)
 - construct the LangGraph graph (one node per agent + moderator + judge; routing is `Command(goto=...)`, there are no declared edges)
-- own cross-cutting services: `MessageGateway` (HITL interrupts), memory client
+- own cross-cutting services: `MessageGateway` (the GUI's interrupts, and the runner's stop), memory client
 - expose `setup(config)` / `run_debate()` and export the transcript to `outputs/*.json`
 
 ### Agents (`agents_debate/agents/`)
@@ -69,8 +69,8 @@ Responsibilities:
 | Class | Role |
 |---|---|
 | `ProviderAgent` | **Default.** Wraps the selected Claude Code or Codex CLI as a debater; available search tools depend on the provider configuration |
-| `HumanAgent` | A human participant via CLI/GUI input |
-| `FeishuAgent` / `FeishuProviderAgent` | Debaters that speak through Feishu bots |
+
+A person takes a seat through the runner: a `human` seat's turn is offered on its row (`providers/offered.py`) and answered with `turns.submit` from any face. The terminal `HumanAgent` and the in-process Feishu agents are gone (plan row 5.6).
 
 > ProviderAgent is the only AI debater: the code has no direct model API path and reads no model API key. The judge runs on the debate's CLI; the moderator has no early stop (decision B16).
 
@@ -82,10 +82,10 @@ Responsibilities:
 
 ### Human-in-the-loop (`core/message_gateway.py`)
 
-The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu and the graph. Each debate gets its own; `run_debate()`, the one run lifecycle the CLI and the GUI worker both call, makes it the process's current gateway (so CLI and Feishu commands reach it) while the debate runs and resets it at the end. Interrupts queue in arrival order (at most 50 per debate). Any message typed mid-debate becomes either:
+The `MessageGateway` is a thread-safe interrupt channel between the Streamlit GUI and the graph it runs in the same process; the runner uses only its stop. Each debate gets its own, reset when `run_debate()` ends; there is no process-wide gateway. Interrupts queue in arrival order (at most 50 per debate). The runner path takes people's messages from the `interventions` table at each turn boundary instead, and the gateway goes with the GUI (plan row 6.5). Any message typed in the GUI mid-debate becomes either:
 
 - an **interrupt** — the current agent's in-flight response is discarded and the moderator reroutes; the transcript keeps the human's own words, and `get_debate_history` fences them as data when it builds an agent's prompt, or
-- an **@mention** — the mentioned agent is moved to the front of the speaking order.
+- a **targeted note** — the named agent is moved to the front of the speaking order and answers it.
 
 ### Memory (`utils/memory.py`)
 
@@ -95,7 +95,7 @@ The `MessageGateway` is a thread-safe interrupt channel shared by the GUI/Feishu
 
 - `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions on an allow list (`--tools WebSearch` or none, `--strict-mcp-config`, `--setting-sources ""`).
 - `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox; refuses to run unless `AD_ENABLE_CODEX=1`, because that sandbox does not block reads.
-- `feishu_provider.py` / `feishu_longpoll_client.py` — Feishu bot transport (webhook + long-polling).
+- `OfferedProvider` (`offered.py`) — a `connected` or `human` seat: the runner offers the turn and waits for `turns.submit`.
 
 ## Debate lifecycle
 

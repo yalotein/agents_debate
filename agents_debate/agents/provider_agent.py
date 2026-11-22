@@ -154,11 +154,8 @@ class ProviderAgent(BaseAgent):
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt(lang)
 
-        gateway = getattr(self, "message_gateway", None)
-        if gateway is None:
-            from agents_debate.core.message_gateway import get_message_gateway
-
-            gateway = get_message_gateway()
+        # Outside a run (no gateway bound) nothing can interrupt this speech.
+        gateway = getattr(self, "message_gateway", None) or MessageGateway()
         interrupted = threading.Event()
 
         def stop_active_provider(_event):
@@ -174,7 +171,7 @@ class ProviderAgent(BaseAgent):
             # @mention reply runs while a later note waits its turn.
             if gateway.check_stop() or interrupted.is_set():
                 raise RuntimeError("speech aborted by interrupt")
-            # A Feishu interrupt/stop must terminate the active provider call,
+            # An interrupt or stop must terminate the active provider call,
             # not only set a flag observed after the CLI eventually returns.
             provider_result = self.provider.call_agent(
                 instruction=instruction, system_prompt=system_prompt

@@ -96,9 +96,8 @@ def main() -> int:
                             "Configure debate →",
                             "Open live debate →",
                             "View results →",
-                            "Set up Feishu →",
                         ],
-                        ["app_configure", "app_live", "app_result", "app_feishu"],
+                        ["app_configure", "app_live", "app_result"],
                     ),
                 ):
                     context = browser.new_context(
@@ -142,7 +141,7 @@ def main() -> int:
                         )
                         checks += 1
                         print(f"PASS {locale}: keyboard route {route}", flush=True)
-                        if route != "app_feishu":
+                        if route != paths[-1]:
                             home_link = page.get_by_role("link", name=re.compile("Home|主页"))
                             home_link.wait_for(state="visible", timeout=5000)
                             home_link.click(timeout=5000)

@@ -35,7 +35,7 @@ from tests.tier2 import requires_tier2
 GOLDEN = Path(__file__).parent / "golden" / "faces.json"
 #: CLI leaves that are not capabilities: the operator commands (design 20 section 5).
 OPERATOR = {
-    ("serve",), ("runner",), ("provision",), ("migrate",), ("legacy",), ("mcp", "serve"),
+    ("serve",), ("runner",), ("provision",), ("migrate",), ("mcp", "serve"),
     ("import-archive",),
 }  # fmt: skip
 COMPOSITIONS = {("run",), ("seat",)}  # client-side chains of capabilities (section 5.1)

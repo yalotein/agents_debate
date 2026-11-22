@@ -61,10 +61,6 @@ class AgentConfig(BaseModel):
         max_length=MAX_ROLE_CHARS,
         description="Role description (empty: the debate language's generic participant)",
     )
-    is_human: bool = Field(
-        default=False,
-        description="Whether this is a human participant (human inputs statements interactively)",
-    )
     system_prompt: Optional[str] = Field(
         default=None,
         max_length=12_000,

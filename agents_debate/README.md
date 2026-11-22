@@ -11,12 +11,9 @@ Python package for the debate engine, the capability layer and its three faces (
 | [migrations/](migrations/) | SQL migrations of schema `agents_debate` (the tenant store) and their rollback twins |
 | [prompts/](prompts/) | Folder |
 | [providers/](providers/) | Folder |
-| [server/](server/) | Folder |
 | [utils/](utils/) | Folder |
 | [__init__.py](__init__.py) | File |
 | [__main__.py](__main__.py) | File |
-| [cli.py](cli.py) | The old wizard, quick and demo modes, run as `agents-debate legacy` until Wave 5 |
-| [commands.py](commands.py) | File |
 | [provision.py](provision.py) | `agents-debate provision`: debate roles, limits, schema, the grants on the membership lookup |
 | [migrate.py](migrate.py) | `agents-debate migrate`: applies `migrations/*.sql` as `ad_migrate` |
 | [import_archive.py](import_archive.py) | `agents-debate import-archive PATH`: old `outputs/debate_*.json` archives become ended debates in a workspace, once per archive |

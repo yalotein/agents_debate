@@ -1,6 +1,6 @@
 # providers
 
-Model and Feishu provider adapters used by debate agents.
+Agent CLI providers used by debaters, and the offered provider for seats answered from outside.
 
 | Path | What it is |
 | --- | --- |
@@ -10,5 +10,3 @@ Model and Feishu provider adapters used by debate agents.
 | [codex_provider.py](codex_provider.py) | File |
 | [offered.py](offered.py) | `OfferedProvider`: a `connected` or `human` seat, answered through `turns.submit`; the runner binds it to the turn row |
 | [process.py](process.py) | The one child-process runner both CLI providers use: environment allow list, process-group stop, timeout, output cap |
-| [feishu_longpoll_client.py](feishu_longpoll_client.py) | File |
-| [feishu_provider.py](feishu_provider.py) | File |

@@ -9,7 +9,7 @@ This document captures common mistakes made during development and their solutio
 ### ✅ Correct Architecture
 
 **Debate Participants (Debating Agents):**
-- **Must use**: `FeishuProviderAgent` or `ProviderAgent`
+- **Must use**: `ProviderAgent`
 - **Provider**: Claude Code CLI or Codex CLI; Codex runs in a read-only sandbox and is refused unless `AD_ENABLE_CODEX=1` is set
 - **Why**: CLI-backed participants can generate a complete turn; available research tools depend on the selected CLI and its configuration
 
@@ -32,20 +32,15 @@ This document captures common mistakes made during development and their solutio
 ### Correct Configuration Example
 
 ```python
-from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
+from agents_debate.agents import create_provider_agent
 
-# ✅ CORRECT - Using Claude Code CLI
-agent = create_feishu_provider_agent(
+# ✅ CORRECT - Using Claude Code CLI (tools and permissions come from the operator, never a config)
+agent = create_provider_agent(
     name="Bot_1",
-    feishu_provider=bot,
-    chat_id=chat_id,
+    persona="AI Supporter",
     stance="support",
-    role="AI Supporter",
     provider_type="claude_code",
-    provider_config={
-        "allowed_tools": ["WebSearch", "WebFetch", "Bash"],
-        "permission_mode": "bypassPermissions"
-    }
+    provider_config={"web_search": True},
 )
 ```
 
@@ -168,12 +163,9 @@ With proper tool configuration, agents search first:
 ### 1. Always Specify Provider Config
 
 ```python
-# ✅ GOOD
-provider_config = {
-    "allowed_tools": [...],
-    "permission_mode": "bypassPermissions"
-}
-agent = create_feishu_provider_agent(..., provider_config=provider_config)
+# ✅ GOOD: model, web_search and timeout (a DebateConfig's provider_config may set no other key)
+provider_config = {"web_search": True, "timeout": 180}
+agent = create_provider_agent(..., provider_config=provider_config)
 ```
 
 ### 2. Use Structured Citation Prompts
@@ -279,9 +271,9 @@ For some tasks, completion verification requires user inspection:
 
 ## Related Files
 
-- `agents/feishu_provider_agent.py` - Correct agent implementation
+- `agents/provider_agent.py` - Correct agent implementation
 - `providers/claude_code_provider.py` - Provider with tool configuration
-- `examples/demo_feishu_provider_agent.py` - Working example
-- `core/message_gateway.py` - Interrupt and message handling
+- `examples/run_provider_debate.py` - Working example
+- `core/message_gateway.py` - The GUI's interrupt and message handling
 
 Related: [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|hitl-feishu optimization plan]], [[apps/agents_debate/docs/plans/progress_summary_20260814|2026-08-14 provider migration summary]], [[apps/agents_debate/docs/learning/feishu_bot_message_issue_fix|feishu bot message fix]]

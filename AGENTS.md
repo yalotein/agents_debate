@@ -17,7 +17,7 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 
 - `agents_debate/` - Main package directory
   - `core/` - Core data structures and configuration
-  - `agents/` - Agent implementations (ProviderAgent on an agent CLI, HumanAgent, Feishu agents)
+  - `agents/` - Agent implementations (ProviderAgent on an agent CLI)
   - `providers/` - Provider implementations for different AI services
   - `engine/` - Set-up, LangGraph nodes (speaker, moderator, judge) and the one run lifecycle
   - `prompts/` - Prompt templates

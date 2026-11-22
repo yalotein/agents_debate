@@ -1,11 +1,10 @@
-"""The one run lifecycle the CLI and the GUI worker share."""
+"""The one run lifecycle the GUI worker and the Python API share."""
 
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from agents_debate.core.config import SECRET_FIELDS, AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import begin_debate, end_debate
 from agents_debate.core.state import DebateState, create_initial_state
 from agents_debate.engine.graph import DebateGraph
 from agents_debate.engine.judge import synthesis_of
@@ -34,7 +33,7 @@ class DebateOrchestrator(DebateGraph):
     def run_debate(
         self, config: Optional[DebateConfig] = None, output_dir: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Run debate: the one run lifecycle the CLI and GUI share.
+        """Run debate: the one run lifecycle the GUI and the Python API share.
 
         Args:
             config: Debate configuration, if None use already set configuration
@@ -60,7 +59,6 @@ class DebateOrchestrator(DebateGraph):
 
         # Add termination configuration
         initial_state["config"]["termination"] = self.config.termination.model_dump()
-        self.message_gateway.language = self.config.language or "en"
 
         print()
         print_stage_header("init", "Starting debate")
@@ -89,7 +87,7 @@ class DebateOrchestrator(DebateGraph):
             self.stop_all_providers()
             if self.memory_client:
                 self.memory_client.close()
-            end_debate(self.message_gateway)
+            self.message_gateway.reset()
             return refusal
 
         export_path: Optional[str] = None
@@ -102,7 +100,6 @@ class DebateOrchestrator(DebateGraph):
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
             self._debate_active = True
-            begin_debate(self.message_gateway)
             final_state = self.graph.invoke(initial_state, config=self.thread_config())
             self._debate_active = False
 
@@ -200,7 +197,7 @@ class DebateOrchestrator(DebateGraph):
             if self.memory_client:
                 self.memory_client.close()
             _release_debate_slot()
-            end_debate(self.message_gateway)
+            self.message_gateway.reset()  # no stop or message sticks to the next run
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""

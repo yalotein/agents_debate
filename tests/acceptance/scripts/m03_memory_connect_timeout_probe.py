@@ -28,7 +28,6 @@ sys.path.insert(0, str(MEMORY_ROOT))
 
 from agents_debate.agents.provider_agent import ProviderAgent  # noqa: E402
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig  # noqa: E402
-from agents_debate.core.message_gateway import reset_message_gateway  # noqa: E402
 from agents_debate.engine import DebateOrchestrator  # noqa: E402
 from agents_debate.providers.base import AgentResult  # noqa: E402
 
@@ -77,7 +76,6 @@ def main() -> None:
         agents=[AgentConfig(name="Bot_1", role="test participant", stance="support")],
         termination=TerminationConfig(max_rounds=1),
     )
-    reset_message_gateway()
 
     env = {
         "AGENTS_MEMORY_DSN": f"postgresql://synthetic:synthetic@127.0.0.1:{port}/fake",
@@ -100,7 +98,7 @@ def main() -> None:
             started = time.monotonic()
             with patch.dict(os.environ, env):
                 with contextlib.redirect_stdout(logs):
-                    orchestrator = DebateOrchestrator(post_speech_delay=0)
+                    orchestrator = DebateOrchestrator()
                     orchestrator.setup(config, prebuilt_agents={"Bot_1": agent})
                     memory_disabled = (
                         orchestrator.memory_client is not None

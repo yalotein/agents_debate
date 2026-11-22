@@ -10,7 +10,7 @@
 [![Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 [![Codex CLI](https://img.shields.io/badge/Agents-Codex-7c3aed)](https://developers.openai.com/codex/cli)
 
-[快速开始](#-quick-start) · [功能总览](#-你将获得) · [工作原理](#-how-it-works) · [📱 飞书接入教程](docs/feishu_setup_guide.md) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
+[快速开始](#-quick-start) · [功能总览](#-你将获得) · [工作原理](#-how-it-works) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [English](README.md)
 
@@ -40,13 +40,13 @@
 - 🛠️ **逐辩手提示词设置** —— 可查看和编辑每位辩手的固定 system prompt 规则；默认值来自内置规则
 - 🔎 **可见的搜索状态** —— 实况页会显示搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
-- 💬 **飞书群辩论** —— 智能体以群机器人身份开辩，群成员 @机器人 即可插话
+- 👥 **共享辩论** —— 在辩论 API 上运行的辩论，空间里的每个人都能旁听、插话或占一个席位
 - 💾 **有记忆的辩论** —— 在 [agents_memory](https://github.com/yalotein/agents_memory) 已安装、配置且服务可用时，辩论记录为结构化发现与证据链；写入失败不会终止辩论，但记忆记录可能不完整
 
 ## ✨ Why agents_debate?
 
 agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩论状态机、由 provider
-驱动的智能体、Judge、人机交互控制，以及可选的 Streamlit、飞书和
+驱动的智能体、Judge、人机交互控制，以及可选的 Streamlit 和
 [agents_memory](https://github.com/yalotein/agents_memory) 集成。下文说明各组件和配置边界；
 实际模型调用与外部服务行为取决于你提供的配置。
 
@@ -62,21 +62,20 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - 打断：辩论中发消息即切断当前发言（进程组 kill + ghost mode 丢弃）
 - @点名：指定某个智能体下一个发言，并带着你的问题
 - 暂停 / 继续 / 停止：完整生命周期控制
-- 飞书命令：`/pause` 暂停，`/resume` 直接继续，`/resume <消息>` 继续并带入消息，`/stop` 停止
+- 在辩论 API 上：空间成员都可用 `debates pause|resume|stop` 和 `debates say`
 
 ### 3. 三种界面
-- 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果 + 飞书五页
+- 🖥️ **Streamlit Web UI**：中英双语、实时流式、历史存档刷新不丢、主页 + 配置 + 实况 + 结果四页
 - 配置辩手 CLI、共享讨论背景和每位辩手可编辑的 system prompt 固定规则；可在高级设置中开关联网搜索
-- 💬 **飞书群**：2–4 个机器人一场辩论，webhook / 长轮询双模式，[图文接入教程](docs/feishu_setup_guide.md)
-- ⌨️ **CLI 与 Python API**：安装软件包后可用 `agents-debate legacy --quick "辩题"`（以及面向辩论 API 的 `agents-debate debates ...`）；也可运行[带确认的示例脚本](examples/quick_start.py)或调用 Python API
+- ⌨️ **CLI 与 Python API**：安装软件包后可用面向辩论 API 的 `agents-debate run "辩题"` 和 `agents-debate debates ...`；[带确认的示例脚本](examples/quick_start.py)和 Python API 在本进程内运行一场辩论
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`；故障不会中断辩论，但可能造成记录缺失。服务正常时 v0.1 支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2。多用户网页部署必须配置已认证代理提供的可信身份请求头和稳定的服务端 HMAC 密钥；GUI 用该身份隔离 memory、运行中的辩论和归档目录，缺失身份时 fail closed，并关闭仅按 tenant 检索的语义索引。公网开放前必须配置并验证 HTTPS 登录代理。CLI/飞书仍使用各自配置的 `tenant`/`user` 范围。
+- [agents_memory](https://github.com/yalotein/agents_memory) 集成：需在同环境安装 agents_memory 包并设置 `AGENTS_MEMORY_DSN`；故障不会中断辩论，但可能造成记录缺失。服务正常时 v0.1 支持写入与跨场回忆（GUI 显示召回内容），更丰富的检索属 v0.2。多用户网页部署必须配置已认证代理提供的可信身份请求头和稳定的服务端 HMAC 密钥；GUI 用该身份隔离 memory、运行中的辩论和归档目录，缺失身份时 fail closed，并关闭仅按 tenant 检索的语义索引。公网开放前必须配置并验证 HTTPS 登录代理。Python API 使用其配置的 `tenant`/`user` 范围。
 - 完成的辩论会在存储可写时自动归档为 JSON（`outputs/`），并可在 UI 中回看；如果保存失败，结果页会警告并允许重试导出
 
 ### 5. 部署
-- 从源码检出后可用 pip 安装；wheel 包含引擎与 webhook server，Streamlit GUI 仅在源码检出中提供
-- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。HumanAgent/HITL 人工输入仅保留在本地辩论记录，不会复制到共享记忆；agents_debate 自身不调用任何模型 API。
+- 从源码检出后可用 pip 安装；wheel 包含引擎、辩论 API 与运行器，Streamlit GUI 仅在源码检出中提供
+- 自托管：应用与本地归档在你的机器上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；agents_memory 会把 AI 辩手发言中的发现/证据写入其配置的数据库。人工（HITL）输入仅保留在本地辩论记录，不会复制到共享记忆；agents_debate 自身不调用任何模型 API。
 
 ## 🚀 Quick Start
 
@@ -113,7 +112,7 @@ GUI 仅在此源码检出目录中提供；`gui/` 不包含在 wheel 或 sdist �
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-在辩论运行器发布之前，安装后的命令把旧模式保留在 `agents-debate legacy` 下：交互模式（`agents-debate legacy`）、快速模式（`agents-debate legacy --quick "是否应实行四天工作制？" --rounds 1 --provider claude_code`）和使用预设辩题的实时演示（`agents-debate legacy --demo`）。命令树的其余部分（`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|events|start|pause|resume|stop|say`、`doctor`、`serve`、`mcp serve`）调用辩论 API，见 [docs/api.md](docs/api.md)。所有 CLI 模式都可通过 `--provider claude_code|codex` 选择辩手 CLI（未设置 `AD_ENABLE_CODEX=1` 时会拒绝 Codex）；联网搜索默认开启，传入 `--no-web-search` 可关闭。它们都会真实运行 CLI 提供方，可能消耗已登录账号的额度。快速模式支持在一个 `--agents` 选项后提供多个 `name:stance:role:ai|human[:claude_code|codex]` 值（可选的最后一段为该席位选择 CLI；`--provider` 是席位的默认值，也是裁判使用的 CLI），也支持重复传入 `--human name:stance`。只给辩题（`agents-debate legacy "辩题"`）同样运行快速模式。选项不接受缩写：未知或拼错的选项、或交互向导中输入被关闭，都会以退出码 2 结束且不启动辩论。交互向导和演示会在提问之前先检查 CLI；有人类辩手时，交互向导不启动 `/pause` `/resume` `/stop` 控制提示，终端只有一个读取者。Codex 的工作区仍处于只读沙箱中。
+`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|events|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`result`、`doctor`、`serve`、`runner` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code
@@ -137,23 +136,6 @@ orchestrator.setup(config)
 result = orchestrator.run_debate()
 print(result["conclusion"])
 ```
-
-</details>
-
-<details>
-<summary><b>可选：飞书群辩论</b></summary>
-
-在 [open.feishu.cn](https://open.feishu.cn/) 创建 2–4 个自建应用（每个 = 一个辩论机器人），
-开通 `im:message` 系列权限，把 `FEISHU_APP_ID_1..4` 填入 `.env`，然后：
-
-```bash
-python examples/feishu_debate.py longpoll --confirm-live
-```
-
-同时设置 `DEBATE_PROVIDER=codex` 和 `AD_ENABLE_CODEX=1` 可让飞书入口使用 Codex CLI（未设置 `AD_ENABLE_CODEX=1` 时会拒绝 Codex）；默认值为 `claude_code`。默认启用联网搜索；设置 `DEBATE_WEB_RESEARCH=0` 可关闭。Codex 的工作区仍在只读沙箱中。
-
-逐截图分步教程（每一步点哪里都有实拍图）：**[docs/feishu_setup_guide.md](docs/feishu_setup_guide.md)**；
-Web UI 的 📱 飞书 页也会自动检测你的配置状态。
 
 </details>
 
@@ -190,7 +172,6 @@ echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_mem
 flowchart TB
     subgraph client["你的入口"]
         UI["Streamlit Web UI (8501)"]
-        FS["飞书群 (2-4 bots)"]
         CLI["CLI / Python API"]
     end
     subgraph debate["agents_debate (LangGraph StateGraph)"]
@@ -204,7 +185,6 @@ flowchart TB
     AM[("agents_memory<br/>findings + provenance")]
 
     UI --> ORCH
-    FS --> ORCH
     CLI --> ORCH
     ORCH --> AG
     AG --> MOD
@@ -237,7 +217,6 @@ ruff check agents_debate/                                      # 静态检查
 
 - 📖 完整文档：[`docs/README.md`](docs/README.md)
 - 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
-- 📱 飞书接入（图文）：[`docs/feishu_setup_guide.md`](docs/feishu_setup_guide.md)
 - 🐛 问题反馈：先搜索 [GitHub Issues](https://github.com/yalotein/agents_debate/issues)；报告中不得包含凭据、私密辩论内容或原始认证输出
 
 贡献来自 Yalotein 的开发 worker 与协作者。流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。

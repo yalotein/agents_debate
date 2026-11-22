@@ -11,7 +11,6 @@ import pytest
 
 from agents_debate.engine import graph as orchestrator_module
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import live_gateways, reset_message_gateway
 from agents_debate.engine.slots import (
     MAX_CONCURRENT_DEBATES,
     release_debate_slot,
@@ -40,13 +39,11 @@ class SessionState(dict):
 
 
 class Seat:
-    def __init__(self, name, fail=False, seen=None):
+    def __init__(self, name, fail=False):
         self.name, self.stance, self.role, self.provider = name, "neutral", "participant", None
-        self.fail, self.seen = fail, seen
+        self.fail = fail
 
     def generate_response(self, state, memory_context=None):
-        if self.seen is not None:
-            self.seen.append(list(live_gateways()))
         if self.fail:
             raise RuntimeError(CANARY)
         return (f"{self.name} speaks", [])
@@ -56,7 +53,6 @@ def start_gui_run(gui, monkeypatch, tmp_path, seats, memory=None):
     """Set up an orchestrator as start_debate does and run the GUI worker to its end."""
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
     monkeypatch.setattr(orchestrator_module, "create_memory_client", lambda _cfg: memory)
-    reset_message_gateway()
     config = DebateConfig(
         topic="lifecycle topic",
         agents=[AgentConfig(name=seat.name, role="participant") for seat in seats],
@@ -88,18 +84,13 @@ def test_failed_speech_finishes_aborted_and_archives(gui, monkeypatch, tmp_path)
     assert CANARY not in text
 
 
-def test_gui_debate_is_live_and_opens_memory_on_its_topic(gui, monkeypatch, tmp_path):
-    """NEW-019: control routes and the CLI find a GUI debate among the live ones."""
-    seen = []
+def test_gui_debate_opens_memory_on_its_topic(gui, monkeypatch, tmp_path):
+    """NEW-019: the GUI worker runs the one run lifecycle, memory included."""
     memory = FakeMemoryClient()
     started = []
     memory.start_investigation = lambda topic: started.append(topic) or "inv-1"
-    orch, runner = start_gui_run(
-        gui, monkeypatch, tmp_path, [Seat("A0", seen=seen), Seat("A1")], memory
-    )
+    _orch, runner = start_gui_run(gui, monkeypatch, tmp_path, [Seat("A0"), Seat("A1")], memory)
     assert runner.status == "finished" and runner.result["status"] == "completed"
-    assert seen and all(orch.message_gateway in live for live in seen)
-    assert orch.message_gateway not in live_gateways()
     assert started == ["lifecycle topic"]
     assert len(list(tmp_path.glob("*.json"))) == 1
 
@@ -120,7 +111,6 @@ def test_start_past_the_slot_limit_is_refused(gui, monkeypatch, tmp_path):
 def test_stop_that_unwinds_with_an_exception_is_a_stop(monkeypatch, tmp_path):
     """The stop button kills the CLI; a graph that then raises is stopped, not failed."""
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-    reset_message_gateway()
     config = DebateConfig(
         topic="stop race",
         agents=[AgentConfig(name=n, role="participant") for n in ("A0", "A1")],
@@ -174,7 +164,6 @@ def test_the_shutdown_reaper_writes_into_the_runs_own_folder(monkeypatch, tmp_pa
     shared, own = tmp_path / "shared", tmp_path / "users" / "alice"
     own.mkdir(parents=True)
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(shared))
-    reset_message_gateway()
     reaped = []
 
     class Reaped(Seat):

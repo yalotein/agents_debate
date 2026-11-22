@@ -1,6 +1,5 @@
 """Moderator node: the stage and the next speaker."""
 
-import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -21,10 +20,7 @@ from agents_debate.engine.termination import (
     round_complete,
 )
 from agents_debate.i18n import state_lang, tr
-from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_info
-
-logger = logging.getLogger(__name__)
 
 
 class ModeratorNode:
@@ -35,52 +31,10 @@ class ModeratorNode:
     2. End the debate after the last round (no early stop: decision B16)
     3. Advance debate stage
     4. Shuffle speaker order (if enabled)
-    5. Send moderator messages to Feishu (if configured)
     """
 
-    def __init__(
-        self,
-        feishu_chat_id: Optional[str] = None,
-        feishu_bot_manager=None,
-        message_gateway=None,
-    ):
-        self.feishu_chat_id = feishu_chat_id
-        self.feishu_bot_manager = feishu_bot_manager
-        self._current_bot_index = 0  # Round-robin through available bots
-
-        # Import message_gateway for checking pending messages
-        from agents_debate.core.message_gateway import get_message_gateway
-
-        self.message_gateway = message_gateway or get_message_gateway()
-
-    def _send_to_feishu(self, content: str) -> None:
-        """Send moderator message to Feishu group
-
-        Args:
-            content: Message content to send
-        """
-        if not self.feishu_chat_id or not self.feishu_bot_manager:
-            return
-
-        try:
-            # Get available bots
-            bots = self.feishu_bot_manager.get_all_bots()
-            bot_ids = list(bots.keys())
-
-            if not bot_ids:
-                return
-
-            # Round-robin through bots to distribute load
-            bot_id = bot_ids[self._current_bot_index % len(bot_ids)]
-            bot = bots[bot_id]
-            self._current_bot_index += 1
-
-            # Send message
-            bot.send_message(chat_id=self.feishu_chat_id, content=content, msg_type="text")
-            print_info(f"[Moderator] 📤 Sent to Feishu via {bot_id}")
-        except Exception:
-            print_info("[Moderator] Feishu send failed; exception details omitted")
-            log_failure(logger, "Moderator Feishu send failed")
+    def __init__(self, message_gateway=None):
+        self.message_gateway = message_gateway  # the run's; None: no pending messages to check
 
     def _maybe_shuffle_order(
         self, state: DebateState
@@ -206,9 +160,6 @@ class ModeratorNode:
         moderator_message = create_message(
             agent_name="Moderator", content=announcement, state=state, role=MessageRole.MODERATOR
         )
-
-        # Send to Feishu if configured
-        self._send_to_feishu(announcement)
 
         update = {
             "current_stage": DebateStage.OPENING,

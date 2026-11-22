@@ -6,7 +6,6 @@ from typing import Any, Callable, Dict, Optional, Union
 from langgraph.types import Command
 
 from agents_debate.agents.base import InterruptException
-from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import DebateState, append_messages, create_message
 from agents_debate.engine.accept import (
     _store_speech_memory,
@@ -17,7 +16,6 @@ from agents_debate.engine.accept import (
     room_messages,
 )
 from agents_debate.engine.termination import stop_termination_command
-from agents_debate.i18n import state_lang, tr
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import print_debate_message, print_info, print_warning
 from agents_debate.utils.speech_compliance import speech_tag_compliance
@@ -35,7 +33,7 @@ def create_agent_node(
     """Create agent node
 
     Args:
-        agent: Debate agent instance (ProviderAgent or HumanAgent)
+        agent: Debate agent instance (a ProviderAgent)
         memory_client: agents_memory client (optional)
         message_gateway: Message gateway for human-in-the-loop (optional)
         citation_checker: shared CitationChecker for existence checks (optional)
@@ -44,9 +42,6 @@ def create_agent_node(
     Returns:
         Function usable as LangGraph node
     """
-
-    # Detect if human agent
-    is_human_agent = isinstance(agent, HumanAgent)
 
     def _verify_resources(resources):
         """Existence-check resources before they land in the transcript.
@@ -70,7 +65,6 @@ def create_agent_node(
         state,
         message_gateway,
         interrupt_message,
-        is_human_agent,
         memory_client,
         existing_message=None,
     ) -> Command[Any]:
@@ -82,7 +76,6 @@ def create_agent_node(
             state: Current debate state
             message_gateway: Message gateway
             interrupt_message: Optional interrupt message to include
-            is_human_agent: Whether this is a human agent
             memory_client: Memory client
             existing_message: Optional message that was already generated (before interrupt)
 
@@ -96,27 +89,16 @@ def create_agent_node(
         print("Processing @mention input")
 
         # Build response based on the mention
-        _resources = []
-        generated_response = False
-        if is_human_agent:
-            # Human agent - just acknowledge
-            response = tr(
-                "transcript.mention.received",
-                state_lang(state),
-                sender=sender_name,
-                content=mention_content,
-            )
-        else:
-            # AI agent - generate response. A failure or abort raises to
-            # agent_node's handler; never record a canned reply as a speech.
-            # Get memory context if available (topic-scoped so the
-            # cross-investigation index can contribute earlier findings)
-            memory_context = None
-            if memory_client and memory_client.enabled:
-                memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
+        # The seat's CLI answers. A failure or abort raises to
+        # agent_node's handler; never record a canned reply as a speech.
+        # Get memory context if available (topic-scoped so the
+        # cross-investigation index can contribute earlier findings)
+        memory_context = None
+        if memory_client and memory_client.enabled:
+            memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
-            # Generate response with mention context
-            context_prompt = f"""You were mentioned by {sender_name} who said: "{mention_content}"
+        # Generate response with mention context
+        context_prompt = f"""You were mentioned by {sender_name} who said: "{mention_content}"
 
 Please respond to this comment while maintaining your role in the debate.
 Your stance: {agent.stance}
@@ -124,19 +106,18 @@ Your role: {agent.role}
 
 Keep your response focused and relevant."""
 
-            # The mention text travels as delimited external input in the
-            # instruction (it used to be written to state["context"],
-            # which no agent class ever read - review 2026-10-04 H-05).
-            result = agent.generate_response(
-                state, memory_context=memory_context, extra_context=context_prompt
-            )
-            generated_response = True
-            if isinstance(result, tuple):
-                response, _resources = result
-            else:
-                response, _resources = result, []
-            _resources = _verify_resources(_resources)
-            print_info(f"Generated mention response: {len(response)} chars")
+        # The mention text travels as delimited external input in the
+        # instruction (it used to be written to state["context"],
+        # which no agent class ever read - review 2026-10-04 H-05).
+        result = agent.generate_response(
+            state, memory_context=memory_context, extra_context=context_prompt
+        )
+        if isinstance(result, tuple):
+            response, _resources = result
+        else:
+            response, _resources = result, []
+        _resources = _verify_resources(_resources)
+        print_info(f"Generated mention response: {len(response)} chars")
 
         print_info("Creating mention response message")
         # Create message (carrying the resources the reply extracted).
@@ -145,19 +126,17 @@ Keep your response focused and relevant."""
             agent_name=agent.name, content=response, state=state, resources=_resources
         )
         research_status = getattr(agent, "last_research_status", None)
-        if generated_response and research_status:
+        if research_status:
             message["metadata"]["web_research"] = research_status
-        if not is_human_agent:
-            tag_meta = speech_tag_compliance(response, state.get("current_round"))
-            if tag_meta:
-                message["metadata"].update(tag_meta)
+        tag_meta = speech_tag_compliance(response, state.get("current_round"))
+        if tag_meta:
+            message["metadata"].update(tag_meta)
 
         print_debate_message(message, state)
 
         # A queued mention is still an accepted AI speech. Keep its finding and
         # citations on the same persistence path as ordinary agent turns.
-        if generated_response:
-            _store_speech_memory(memory_client, agent, response, _resources)
+        _store_speech_memory(memory_client, agent, response, _resources)
 
         # Build messages list
         messages_to_add = []
@@ -240,11 +219,7 @@ Keep your response focused and relevant."""
         # aborted speech must still put them in the transcript.
         consumed_human_messages: list = []
 
-        # Different prompt messages
-        if is_human_agent:
-            print("[dim]→ Waiting for human input...[/dim]")
-        else:
-            print("[dim]→ Agent preparing to speak...[/dim]")
+        print("[dim]→ Agent preparing to speak...[/dim]")
 
         try:
             # If there's an interrupt, handle it
@@ -284,7 +259,6 @@ Keep your response focused and relevant."""
                         state,
                         message_gateway,
                         interrupt_message,
-                        is_human_agent,
                         memory_client,
                     )
                 else:
@@ -304,14 +278,13 @@ Keep your response focused and relevant."""
                     state,
                     message_gateway,
                     None,
-                    is_human_agent,
                     memory_client,
                 )
 
             # Get memory context if available (topic-scoped so the
             # cross-investigation index can contribute earlier findings)
             memory_context = None
-            if memory_client and memory_client.enabled and not is_human_agent:
+            if memory_client and memory_client.enabled:
                 memory_context = memory_client.get_debate_memory_summary(state.get("topic"))
 
             # Interventions from the room ride inside this speech's instruction and land in
@@ -402,7 +375,6 @@ Keep your response focused and relevant."""
                                 state,
                                 message_gateway,
                                 interrupt_message,
-                                is_human_agent,
                                 memory_client,
                             )
 
@@ -420,10 +392,9 @@ Keep your response focused and relevant."""
             research_status = getattr(agent, "last_research_status", None)
             if research_status:
                 message["metadata"]["web_research"] = research_status
-            if not is_human_agent:
-                tag_meta = speech_tag_compliance(response, state.get("current_round"))
-                if tag_meta:
-                    message["metadata"].update(tag_meta)
+            tag_meta = speech_tag_compliance(response, state.get("current_round"))
+            if tag_meta:
+                message["metadata"].update(tag_meta)
             print_debate_message(message, state)
 
             # Store to memory (only if not interrupted)

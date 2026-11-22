@@ -16,10 +16,6 @@ SOURCE_SUFFIXES = {".py", ".sh", ".js", ".ts", ".vue", ".css"}
 EXEMPT = {
     "gui/app.py": (2354, "Wave 6: the Vue room replaces Streamlit"),
     "tests/test_gui_hardening.py": (1289, "Wave 6: deleted with gui/"),
-    "agents_debate/providers/feishu_longpoll_client.py": (705, "Wave 5: old Feishu path"),
-    "agents_debate/providers/feishu_provider.py": (590, "Wave 5: old Feishu path"),
-    "agents_debate/server/webhook_server.py": (597, "Wave 5: debates.pause/resume/stop"),
-    "tests/test_cli_arguments.py": (602, "Wave 5: cli.py and its legacy modes go"),
     "agents_debate/utils/memory.py": (726, "Wave 8: memory/front_door.py"),
     "tests/test_memory_recall.py": (845, "Wave 8: deleted with utils/memory.py"),
 }

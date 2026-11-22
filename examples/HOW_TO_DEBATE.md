@@ -1,6 +1,21 @@
 # How to Start a New Debate
 
-## The Simplest Way
+## From the command line
+
+With the API and a runner up (`agents-debate serve --with-runner` on your own machine) and
+after `agents-debate auth login`, one command creates a debate, starts it, follows it and
+prints the result:
+
+```bash
+agents-debate run "Should we adopt a four-day work week?" \
+    --seat Ana:support:claude_code --seat Ben:oppose:claude_code --seat Me:neutral:human
+```
+
+A `human` seat is yours: `run` asks you for that speech in the terminal. Members of the
+workspace follow the same debate with `agents-debate debates events ID`; participants speak to
+it with `agents-debate debates say ID "..."`.
+
+## In Python, in this process
 
 Edit the `quick_start.py` file, modify three sections:
 

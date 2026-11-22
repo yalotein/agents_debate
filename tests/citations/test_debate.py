@@ -81,11 +81,9 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
     tmp_path, monkeypatch, local_url
 ):
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-    from agents_debate.core.message_gateway import reset_message_gateway
     from agents_debate.engine import DebateOrchestrator
     from agents_debate.engine import graph as orchestrator_module
 
-    reset_message_gateway()
     monkeypatch.delenv("AGENTS_MEMORY_DSN", raising=False)
     monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
@@ -125,7 +123,7 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
         "Pro": MultiRoundCitingAgent("Pro", "support", 0),
         "Con": MultiRoundCitingAgent("Con", "oppose", 6),
     }
-    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator = DebateOrchestrator()
     orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 
@@ -143,11 +141,9 @@ def test_probe_budget_is_shared_across_a_complete_multi_round_debate(
 def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, capsys):
     """Network failures are visible, but do not discard a full debate."""
     from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-    from agents_debate.core.message_gateway import reset_message_gateway
     from agents_debate.citations.resources import extract_resources_from_text
     from agents_debate.engine import DebateOrchestrator
 
-    reset_message_gateway()
     monkeypatch.delenv("AGENTS_MEMORY_DSN", raising=False)
     monkeypatch.delenv("MODERATOR_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "1")
@@ -194,7 +190,7 @@ def test_full_offline_debate_survives_citation_failures(tmp_path, monkeypatch, c
         "Access Advocate": DoiCitingAgent("Access Advocate", "support"),
         "Operations Reviewer": DoiCitingAgent("Operations Reviewer", "oppose"),
     }
-    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator = DebateOrchestrator()
     orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 
@@ -384,7 +380,7 @@ def test_disabled_checking_stays_unverified_through_debate_archive_and_badge(
         ],
         termination=TerminationConfig(max_rounds=1),
     )
-    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator = DebateOrchestrator()
     orchestrator.setup(config, prebuilt_agents=agents)
     result = orchestrator.run_debate()
 

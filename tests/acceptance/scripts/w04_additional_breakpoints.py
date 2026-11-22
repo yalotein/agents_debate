@@ -21,7 +21,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
-ROUTES = ("app_home", "app_configure", "app_live", "app_result", "app_feishu")
+ROUTES = ("app_home", "app_configure", "app_live", "app_result")
 VIEWPORTS = ((768, 1024), (1024, 768))
 
 

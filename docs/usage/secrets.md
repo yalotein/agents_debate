@@ -10,8 +10,8 @@ template, one generator, one loader, and one git-ignored file per host.
 | [`scripts/secrets.sh`](../../scripts/secrets.sh) | yes | Sourced: exports the file and builds the three database DSNs. |
 | `secrets.env` | no (git-ignored, mode 600) | The one file with real values on a host. `secrets.*.env` and `secrets.env.bak` are ignored too. |
 
-The old modes (`agents-debate legacy`, the GUI, the Feishu examples)
-still read `.env`; see [`ENVIRONMENT.md`](../../ENVIRONMENT.md). `secrets.env` is
+The frozen Streamlit GUI and the Python examples still read `.env`; see
+[`ENVIRONMENT.md`](../../ENVIRONMENT.md). `secrets.env` is
 for the tenant store and the services that arrive from Wave 4 on.
 
 ## Create, fill, load

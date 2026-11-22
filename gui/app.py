@@ -118,48 +118,19 @@ LANGUAGES = {
         "nav_configure": "开一场辩论",
         "nav_live": "辩论实况",
         "nav_result": "辩论结果",
-        "nav_feishu": "飞书接入",
         "home_go_configure": "开始配置 →",
         "home_go_live": "查看实况 →",
         "home_go_result": "查看结果 →",
-        "home_go_feishu": "查看飞书接入 →",
         "home_card_setup": "输入辩题、挑选智能体、设置轮数",
         "home_card_live_running": "辩论进行中，点击围观或插话",
         "home_card_live_idle": "当前没有进行中的辩论",
         "home_card_result": "已有 {n} 场辩论记录",
-        "home_card_feishu": "把辩论搬进飞书群，@机器人即插话",
         "home_recent": "最近的辩论",
         "home_msgs": "条发言",
         "home_consensus": "轮间词汇重合",
         "round_overlap_label": "轮间词汇重合度",
         "round_overlap_help": "相邻完整轮次间辩手用词的 Jaccard 重合度，反映词汇重复/话题重叠，不代表观点一致或达成共识。",
         "round_overlap_unmeasured_help": "本场没有可测量的轮间词汇重合度（至少需要两个都有辩手发言的完整轮次）。",
-        "feishu_title": "飞书群辩论接入",
-        "feishu_subtitle": "让辩论智能体以多个飞书机器人的身份在群里开辩，群成员 @机器人 即可插话打断。",
-        "feishu_status_header": "当前环境状态",
-        "feishu_bots_ok": "✓ 已配置 {n} 个机器人",
-        "feishu_bots_few": "仅配置 {n} 个机器人，多 Bot 辩论至少需要 2 个",
-        "feishu_bots_missing": "未检测到任何机器人配置",
-        "feishu_chat_ok": "✓ 已配置群聊 ID",
-        "feishu_chat_missing": "未配置群聊 ID (FEISHU_GROUP_CHAT_ID)",
-        "feishu_ready_label": "接入就绪",
-        "feishu_ready_yes": "✓ 就绪",
-        "feishu_ready_no": "未就绪",
-        "feishu_steps_header": "五步接入",
-        "feishu_steps_body": """1. **创建应用** — 到 [open.feishu.cn](https://open.feishu.cn/) 创建**自建应用**。每个辩论机器人需要一个独立应用（建议 2-4 个：正方 / 反方 / 中立 / 研究员）。
-2. **开通权限** — 在应用的「权限管理」中开通 `im:message`（接收群消息）与 `im:message:send_as_bot`（以机器人身份发送）。若用长轮询模式还需 `im:message:group_msg`。
-3. **发布应用** — 创建应用版本并发布，管理员审核通过后机器人才能进群。
-4. **填写配置** — 把每个应用的 `App ID` / `App Secret` 写入项目根目录的 `.env`（`FEISHU_APP_ID_1` / `FEISHU_APP_SECRET_1`、`FEISHU_APP_ID_2` …），并填入 `FEISHU_GROUP_CHAT_ID`（群的 chat_id，可用 `examples/get_chat_id.py` 获取）。改完重启本应用。
-5. **开始群辩** — 运行 `python examples/feishu_debate.py`，机器人就会在群里开辩。群成员 **@机器人名** 即可让对应智能体插话回应。""",
-        "feishu_vars_header": "环境变量一览",
-        "feishu_vars_body": """| 变量 | 说明 |
-|---|---|
-| `FEISHU_APP_ID_1..4` | 各机器人的应用 App ID |
-| `FEISHU_APP_SECRET_1..4` | 各机器人的应用 Secret |
-| `FEISHU_ENCRYPT_KEY_1..4` | 事件订阅加密密钥（可选） |
-| `FEISHU_VERIFICATION_TOKEN_1..4` | 事件订阅验证令牌（可选） |
-| `FEISHU_GROUP_CHAT_ID` | 辩论所在飞书群的 chat_id |""",
-        "feishu_docs_hint": "📖 图文完整教程（含每一步的飞书后台截图标注）：[docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention 打断机制见 [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ 辩论配置",
         "topic_label": "辩题",
         "topic_help": "用一句话写出你想讨论的问题；越具体，越容易围绕依据展开讨论。补充背景可写在下方。",
@@ -299,48 +270,19 @@ LANGUAGES = {
         "nav_configure": "New debate",
         "nav_live": "Live",
         "nav_result": "Results",
-        "nav_feishu": "Feishu",
         "home_go_configure": "Configure debate →",
         "home_go_live": "Open live debate →",
         "home_go_result": "View results →",
-        "home_go_feishu": "Set up Feishu →",
         "home_card_setup": "Pick a topic, agents, and rounds",
         "home_card_live_running": "Debate in progress — watch or jump in",
         "home_card_live_idle": "No debate running right now",
         "home_card_result": "{n} archived debates",
-        "home_card_feishu": "Run debates in a Feishu group; @bot to intervene",
         "home_recent": "Recent debates",
         "home_msgs": "msgs",
         "home_consensus": "round overlap",
         "round_overlap_label": "Round vocabulary overlap",
         "round_overlap_help": "Jaccard overlap of debater vocabulary across adjacent complete rounds. It reflects repeated wording/topic overlap, not agreement or consensus.",
         "round_overlap_unmeasured_help": "No round-vocabulary overlap could be measured (at least two complete rounds with debater speech are required).",
-        "feishu_title": "Feishu Group Integration",
-        "feishu_subtitle": "Debate agents run as multiple Feishu bots in a group chat; members @ a bot to make that agent respond.",
-        "feishu_status_header": "Current environment",
-        "feishu_bots_ok": "✓ {n} bots configured",
-        "feishu_bots_few": "Only {n} bot configured — multi-bot debates need at least 2",
-        "feishu_bots_missing": "No bot configuration detected",
-        "feishu_chat_ok": "✓ Group chat ID configured",
-        "feishu_chat_missing": "Group chat ID missing (FEISHU_GROUP_CHAT_ID)",
-        "feishu_ready_label": "Integration status",
-        "feishu_ready_yes": "✓ Ready",
-        "feishu_ready_no": "Not ready",
-        "feishu_steps_header": "Five-step setup",
-        "feishu_steps_body": """1. **Create apps** — On [open.feishu.cn](https://open.feishu.cn/) create **custom apps**. Each debate bot needs its own app (2-4 recommended: pro / con / neutral / researcher).
-2. **Grant scopes** — In each app's Permissions page enable `im:message` (receive group messages) and `im:message:send_as_bot` (send as bot). Long-polling mode also needs `im:message:group_msg`.
-3. **Publish** — Create a version and publish; the bot can join groups after admin approval.
-4. **Fill config** — Put each app's `App ID` / `App Secret` into `.env` (`FEISHU_APP_ID_1` / `FEISHU_APP_SECRET_1`, `FEISHU_APP_ID_2` ...), plus `FEISHU_GROUP_CHAT_ID` (get it via `examples/get_chat_id.py`). Restart this app afterwards.
-5. **Debate in the group** — Run `python examples/feishu_debate.py`. Group members **@ a bot's name** to make that agent respond mid-debate.""",
-        "feishu_vars_header": "Environment variables",
-        "feishu_vars_body": """| Variable | Meaning |
-|---|---|
-| `FEISHU_APP_ID_1..4` | App ID per bot |
-| `FEISHU_APP_SECRET_1..4` | App Secret per bot |
-| `FEISHU_ENCRYPT_KEY_1..4` | Event subscription encrypt key (optional) |
-| `FEISHU_VERIFICATION_TOKEN_1..4` | Event subscription verification token (optional) |
-| `FEISHU_GROUP_CHAT_ID` | chat_id of the debate group |""",
-        "feishu_docs_hint": "📖 Full illustrated guide (a screenshot for every step): [docs/feishu_setup_guide.md](https://github.com/yalotein/agents_debate/blob/main/docs/feishu_setup_guide.md) · @mention interrupt mechanics in [FEISHU_MENTION_GUIDE.md](https://github.com/yalotein/agents_debate/blob/main/docs/FEISHU_MENTION_GUIDE.md)",
         "config_section": "⚙️ Debate Configuration",
         "topic_label": "Topic",
         "topic_help": "State the question you want to discuss in one sentence. A specific question makes evidence easier to compare; add context below.",
@@ -2118,7 +2060,7 @@ def page_home():
     st.write("")
 
     # Quick-action cards (banner-style, like RAGFlow's setup cards).
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3 = st.columns(3)
     with c1:
         with st.container(border=True):
             st.markdown(f"**⚙️ {t('nav_configure')}**")
@@ -2139,12 +2081,6 @@ def page_home():
             st.caption(t("home_card_result").format(n=n_archives))
             if st.button(t("home_go_result"), key="go_result", use_container_width=True):
                 st.switch_page(st.session_state._pg_result)
-    with c4:
-        with st.container(border=True):
-            st.markdown(f"**📱 {t('nav_feishu')}**")
-            st.caption(t("home_card_feishu"))
-            if st.button(t("home_go_feishu"), key="go_feishu", use_container_width=True):
-                st.switch_page(st.session_state._pg_feishu)
 
     st.write("")
     st.divider()
@@ -2170,68 +2106,6 @@ def page_home():
                     f"{time_str}  \nR{a['rounds']} · {a['messages']} {t('home_msgs')} · "
                     f"{overlap_label}"
                 )
-
-
-# ===========================================================================
-# Page 4: Feishu integration guide
-# ===========================================================================
-
-
-def _feishu_env_status() -> dict:
-    """Inspect the environment for Feishu bot configuration."""
-    import os as _os
-
-    app_ids = [v for k, v in _os.environ.items() if k.startswith("FEISHU_APP_ID_") and v.strip()]
-    return {
-        "bots": len(app_ids),
-        "chat_id": bool(_os.getenv("FEISHU_GROUP_CHAT_ID", "").strip()),
-    }
-
-
-def page_feishu():
-    """Standalone Feishu integration guide page (status + steps + deep dive)."""
-    lang_code = st.session_state.language
-
-    def t(key):
-        return get_text(lang_code, key)
-
-    st.header(f"📱 {t('feishu_title')}")
-    st.caption(t("feishu_subtitle"))
-
-    # --- Current environment status ---
-    status = _feishu_env_status()
-    st.subheader(t("feishu_status_header"))
-    s1, s2, s3 = st.columns(3)
-    with s1:
-        if status["bots"] >= 2:
-            st.success(t("feishu_bots_ok").format(n=status["bots"]))
-        elif status["bots"] == 1:
-            st.warning(t("feishu_bots_few").format(n=status["bots"]))
-        else:
-            st.error(t("feishu_bots_missing"))
-    with s2:
-        if status["chat_id"]:
-            st.success(t("feishu_chat_ok"))
-        else:
-            st.error(t("feishu_chat_missing"))
-    with s3:
-        ok = status["bots"] >= 2 and status["chat_id"]
-        st.metric(t("feishu_ready_label"), t("feishu_ready_yes") if ok else t("feishu_ready_no"))
-
-    st.divider()
-
-    # --- Quick start steps ---
-    st.subheader(t("feishu_steps_header"))
-    st.markdown(t("feishu_steps_body"))
-
-    st.divider()
-
-    # --- Variables reference ---
-    with st.expander(t("feishu_vars_header")):
-        st.markdown(t("feishu_vars_body"))
-
-    # --- Deep-dive docs ---
-    st.info(t("feishu_docs_hint"))
 
 
 # ===========================================================================
@@ -2261,7 +2135,6 @@ def main():
             "configure": "配置",
             "live": "实况",
             "result": "结果",
-            "feishu": "飞书",
             "language": "语言",
         }
         if st.session_state.language == "中文"
@@ -2270,7 +2143,6 @@ def main():
             "configure": "Configure",
             "live": "Live",
             "result": "Results",
-            "feishu": "Feishu",
             "language": "Language",
         }
     )
@@ -2280,11 +2152,9 @@ def main():
     )
     pg_live = st.Page(page_live, title=nav["live"], icon="📡", url_path="app_live")
     pg_result = st.Page(page_result, title=nav["result"], icon="📊", url_path="app_result")
-    pg_feishu = st.Page(page_feishu, title=nav["feishu"], icon="📱", url_path="app_feishu")
     st.session_state._pg_live = pg_live
     st.session_state._pg_configure = pg_configure
     st.session_state._pg_result = pg_result
-    st.session_state._pg_feishu = pg_feishu
 
     # Sidebar: language + brand + navigation
     with st.sidebar:
@@ -2301,7 +2171,7 @@ def main():
         st.markdown("### 🗣️ Agent Debate")
         st.caption(LANGUAGES[st.session_state.language]["app_title"])
 
-    page = st.navigation([pg_home, pg_configure, pg_live, pg_result, pg_feishu], position="sidebar")
+    page = st.navigation([pg_home, pg_configure, pg_live, pg_result], position="sidebar")
 
     # Session status glance in sidebar (below nav)
     with st.sidebar:

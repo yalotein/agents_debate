@@ -382,7 +382,7 @@ def test_during_speech_interrupt_kills_provider_and_discards_stale_transcript(
         assert pid_alive(child_pid)
 
         started = time.monotonic()
-        gateway.request_interrupt("urgent correction", source="test", target_agent="Next")
+        gateway.request_human_intervention("urgent correction", source="test", target_agent="Next")
         provider.stop()
         thread.join(timeout=5)
         latency = time.monotonic() - started
@@ -413,7 +413,7 @@ def test_idle_interrupt_is_recorded_without_starting_cli(monkeypatch):
     )
     agent = ProviderAgent(name="IdleAgent", persona="Debater", provider=provider)
     gateway = MessageGateway()
-    gateway.request_interrupt("idle correction", source="test")
+    gateway.request_human_intervention("idle correction", source="test")
     state = create_initial_state(
         "idle interrupt", agents=[{"name": "IdleAgent", "stance": "neutral"}], config={}
     )

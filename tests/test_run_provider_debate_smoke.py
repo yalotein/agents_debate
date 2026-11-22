@@ -48,7 +48,7 @@ def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch
     monkeypatch.setattr("dotenv.load_dotenv", lambda *_args, **_kwargs: None)
 
     def fast_orchestrator(**kwargs):
-        return DebateOrchestrator(post_speech_delay=0, **kwargs)
+        return DebateOrchestrator(**kwargs)
 
     monkeypatch.setattr("agents_debate.engine.DebateOrchestrator", fast_orchestrator)
     module = _load_example()
@@ -117,7 +117,7 @@ def test_run_provider_debate_warns_once_and_completes_without_memory_package(
     monkeypatch.setattr("dotenv.load_dotenv", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
         "agents_debate.engine.DebateOrchestrator",
-        lambda **kwargs: DebateOrchestrator(post_speech_delay=0, **kwargs),
+        lambda **kwargs: DebateOrchestrator(**kwargs),
     )
 
     module = _load_example()

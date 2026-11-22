@@ -17,7 +17,7 @@ from collections import Counter
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway, reset_message_gateway
+from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import DebateStage
 from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.engine.termination import round_complete
@@ -85,7 +85,6 @@ def run_debate(
     agent_cls=VariedAgent,
 ):
     """Drive the real graph with fakes; return (result, agent names)."""
-    reset_message_gateway()
     names = [f"A{i}" for i in range(agent_count)]
     config = DebateConfig(
         topic="test topic",
@@ -109,7 +108,6 @@ def speeches(result, names):
 
 class TestGraphShape:
     def test_nodes_are_moderator_judge_and_one_per_agent(self):
-        reset_message_gateway()
         names = ["Alice", "Bob"]
         config = DebateConfig(topic="t", agents=[AgentConfig(name=n, role="r") for n in names])
         orchestrator = DebateOrchestrator()
@@ -237,7 +235,9 @@ class TestRecursionLimit:
         def speaker_then_interrupt(name):
             original(name)
             if len(sent) < 10:  # pending when the next agent node starts
-                sent.append(gateway.request_interrupt(f"human note {len(sent)}", source="human"))
+                sent.append(
+                    gateway.request_human_intervention(f"human note {len(sent)}", source="human")
+                )
 
         gateway.set_current_speaker = speaker_then_interrupt
         names = ["A0", "A1", "A2"]
@@ -246,7 +246,7 @@ class TestRecursionLimit:
             agents=[AgentConfig(name=n, role="participant") for n in names],
             termination=TerminationConfig(max_rounds=5),
         )
-        orchestrator = DebateOrchestrator(post_speech_delay=0, message_gateway=gateway)
+        orchestrator = DebateOrchestrator(message_gateway=gateway)
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
                 config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}

@@ -2,14 +2,13 @@
 
 import logging
 import uuid
-from typing import Any, Callable, Dict, Optional, Union, cast
+from typing import Any, Callable, Dict, Optional, cast
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
 from langchain_core.runnables import RunnableLambda
 
 from agents_debate.agents.base import BaseAgent
-from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.agents.provider_agent import ProviderAgent, create_provider_agent
 from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE, DebateConfig
 from agents_debate.core.message_gateway import MessageGateway
@@ -44,7 +43,7 @@ def graph_step_limit(agent_count: int, max_rounds: int) -> int:
 
 
 def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
-    """The step budget of the in-process run (GUI, Feishu), whose gateway interrupts each
+    """The step budget of the in-process run (the GUI), whose gateway interrupts each
     cost about two steps (four kept); the gateway refuses any past
     MAX_INTERVENTIONS_PER_DEBATE. Goes with the gateway (plan row 6.5)."""
     return graph_step_limit(agent_count, max_rounds) + 4 * MAX_INTERVENTIONS_PER_DEBATE
@@ -61,35 +60,23 @@ class DebateGraph:
         config: Optional[DebateConfig] = None,
         provider_type: str = "claude_code",
         message_gateway: Optional[MessageGateway] = None,
-        feishu_chat_id: Optional[str] = None,
-        feishu_bot_manager=None,
-        bot_name_mapping: Optional[Dict[str, str]] = None,
-        post_speech_delay: float = 3.0,
     ):
         """Initialize orchestrator
 
         Args:
             config: Debate configuration, if None use default configuration
             provider_type: Provider type ("claude_code" or "codex")
-            message_gateway: Optional message gateway for human-in-the-loop
-            feishu_chat_id: Optional Feishu group chat ID for sending messages
-            feishu_bot_manager: Optional MultiFeishuBotManager for Feishu integration
-            bot_name_mapping: Optional dict mapping bot names to display names (e.g., {"Bot_1": "支持者"})
-            post_speech_delay: Delay in seconds after each bot speech (default 3.0)
+            message_gateway: Optional message gateway for human-in-the-loop (the GUI's)
         """
         self.config = config
-        self.agents: Dict[str, Union[BaseAgent, HumanAgent]] = {}
+        self.agents: Dict[str, BaseAgent] = {}
         self.graph: Any = None
         self.checkpointer = MemorySaver()
         self.memory_client: Optional[MemoryClient] = None
         self.judge_provider: Optional[AgentProvider] = None
         self.provider_type = provider_type
-        # One gateway per debate; run_debate makes it the process's current one.
+        # One gateway per debate, reset when the run ends.
         self.message_gateway = message_gateway or MessageGateway()
-        self.feishu_chat_id = feishu_chat_id
-        self.feishu_bot_manager = feishu_bot_manager
-        self.bot_name_mapping = bot_name_mapping or {}
-        self.post_speech_delay = post_speech_delay
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
         self._debate_active = False
@@ -137,29 +124,6 @@ class DebateGraph:
         except Exception:
             return None
 
-    def get_display_name(self, bot_name: str) -> str:
-        """Get display name for bot (with Chinese alias mapping)
-
-        Args:
-            bot_name: Internal bot name (e.g., "Bot_1")
-
-        Returns:
-            Display name (e.g., "支持者")
-        """
-        return self.bot_name_mapping.get(bot_name, bot_name)
-
-    def get_internal_name(self, display_name: str) -> str:
-        """Get internal name from display name (reverse mapping)
-
-        Args:
-            display_name: Display name (e.g., "支持者")
-
-        Returns:
-            Internal bot name (e.g., "Bot_1")
-        """
-        reverse_mapping = {v: k for k, v in self.bot_name_mapping.items()}
-        return reverse_mapping.get(display_name, display_name)
-
     def setup(self, config: DebateConfig, prebuilt_agents: Optional[Dict[str, Any]] = None) -> None:
         """Setup debate
 
@@ -178,16 +142,12 @@ class DebateGraph:
         # sandbox (B19). Each seat runs its own CLI kind (AgentConfig.provider).
         # Readiness is probed once per distinct kind, before anything starts: a
         # logged-out CLI would fail every speech of that kind. Prebuilt seats
-        # (the Feishu bots) count by the CLI their provider runs; scripted test
+        # count by the CLI their provider runs; scripted test
         # seats run none, and the judge is then absent.
         self.judge_provider = None
         shared_config = config.provider_config or {}
         if prebuilt_agents is None:
-            seat_kinds = {
-                agent.provider or self.provider_type
-                for agent in config.agents
-                if not agent.is_human
-            } - set(
+            seat_kinds = {agent.provider or self.provider_type for agent in config.agents} - set(
                 OFFERED_KINDS
             )  # answered from outside: no CLI here
         else:
@@ -234,10 +194,7 @@ class DebateGraph:
             print_info(f"Using {len(self.agents)} prebuilt agents")
         else:
             for agent_config in config.agents:
-                # Create different agent types based on configuration
-                is_human = getattr(agent_config, "is_human", False)
-
-                agent: Union[BaseAgent, HumanAgent]
+                agent: BaseAgent
                 kind = agent_config.provider or self.provider_type
                 if kind in OFFERED_KINDS:  # the runner binds the offer to its turn rows
                     web_search = bool(shared_config.get("web_search", True))
@@ -249,15 +206,6 @@ class DebateGraph:
                         system_rules=agent_config.system_rules,
                     )
                     agent.message_gateway = self.message_gateway
-                elif is_human:
-                    # Create human agent (no CLI needed)
-                    agent = HumanAgent(
-                        name=agent_config.name,
-                        stance=agent_config.stance,
-                        role=agent_config.role,
-                        system_prompt=agent_config.system_prompt,
-                        language=config.language,
-                    )
                 else:
                     # Create ProviderAgent on this seat's CLI kind and model
                     agent = create_provider_agent(
@@ -276,11 +224,7 @@ class DebateGraph:
 
                 self.agents[agent_config.name] = agent
 
-            # Count agent types
-        human_count = sum(1 for a in config.agents if getattr(a, "is_human", False))
-        ai_count = len(config.agents) - human_count
-
-        print_info(f"Created {len(self.agents)} agents (AI: {ai_count}, Human: {human_count})")
+        print_info(f"Created {len(self.agents)} agents")
 
         # Build workflow graph
         self._build_workflow()
@@ -292,18 +236,12 @@ class DebateGraph:
         workflow = StateGraph(DebateState)
 
         # Add moderator node
-        moderator = ModeratorNode(
-            feishu_chat_id=self.feishu_chat_id,
-            feishu_bot_manager=self.feishu_bot_manager,
-            message_gateway=self.message_gateway,
-        )
+        moderator = ModeratorNode(message_gateway=self.message_gateway)
         workflow.add_node("moderator", moderator)
 
         # Add judge node
         judge = JudgeNode(
             self.judge_provider,
-            feishu_chat_id=self.feishu_chat_id,
-            feishu_bot_manager=self.feishu_bot_manager,
             memory_client=self.memory_client,
             message_gateway=self.message_gateway,
         )

@@ -7,7 +7,6 @@ from pathlib import Path
 from threading import Barrier, Event
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.utils.export import DebateExporter
 
@@ -83,7 +82,6 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
     tmp_path: Path, monkeypatch
 ):
     """Two overlapping real graph runs must never exchange transcript state."""
-    reset_message_gateway()
     both_first_speakers_ready = Barrier(2)
     topics = {
         "topic-alpha": {"marker": "alpha-only-marker", "agents": ["AlphaFor", "AlphaAgainst"]},
@@ -134,7 +132,7 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
             )
             for index, name in enumerate(names)
         }
-        orchestrator = DebateOrchestrator(post_speech_delay=0)
+        orchestrator = DebateOrchestrator()
         orchestrator.setup(config, prebuilt_agents=agents)
         thread_id = orchestrator.thread_id
         result = orchestrator.run_debate()

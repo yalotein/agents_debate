@@ -56,22 +56,19 @@ its per-user folder); the default is `outputs/`. The GUI worker calls
 `run_debate()` too, so a GUI debate joins its process's live set like any other, and a shutdown's partial archive also lands in `output_dir`. A stop kills the judge's call in flight as it does a speech. Raw provider exceptions are not returned; their
 type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
-`RuntimeError`. The `agents-debate` CLI exits 0 for `completed`, 3 for
-`aborted` or `stopped`, and 1 for any other failure. A usage error (unknown
-option, a quick-mode option without a topic, closed input in the wizard) exits
-2 before any debate starts.
+`RuntimeError`.
 
 `MemoryClient.record_finding()` returns a boolean. Disabled or unavailable memory
 does not abort a debate: `recall_investigation()` returns `{}` when disabled, a
 structured summary when found, or `{"error": ...}` when unavailable/not started;
 `get_debate_memory_summary()` returns a string (empty when no memory is available).
 
-`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` (the Feishu bots) count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); any key other than `model`, `web_search` and `timeout` raises `ValueError` naming it, so a debate config can never choose a binary path, tools or permissions (those come only from the operator's process). Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
+`provider_type` on `DebateOrchestrator` selects `claude_code` or `codex` (Codex is refused unless `AD_ENABLE_CODEX=1` is set) for the judge and for every seat whose `AgentConfig.provider` is unset; a seat's own `provider` and `model` override it. `setup()` probes readiness once per distinct CLI kind and raises before anything starts when one is not ready. `prebuilt_agents` count by the CLI their `provider` runs, so they get the judge and the probe too; scripted seats with no CLI provider get neither (`JUDGE_ABSENT`). `provider_config` belongs to `DebateConfig`; it forwards settings such as model, timeout, and web-search availability to each seat's CLI provider. A key only the other CLI takes is dropped for that seat, and the shared `model` reaches only seats on the debate's own `provider_type` (a seat of the other kind uses its own `model` or its CLI's default); any key other than `model`, `web_search` and `timeout` raises `ValueError` naming it, so a debate config can never choose a binary path, tools or permissions (those come only from the operator's process). Codex runs in a read-only sandbox and exposes web search when enabled. Search queries are sent to the selected provider's search service. `DebateOrchestrator` itself accepts runtime integrations and execution options.
 
 Current public call signatures (arguments and defaults; annotations omitted):
 
 ```text
-DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None, feishu_chat_id=None, feishu_bot_manager=None, bot_name_mapping=None, post_speech_delay=3.0)
+DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None)
 DebateOrchestrator.setup(config, prebuilt_agents=None)
 DebateOrchestrator.run_debate(config=None, output_dir=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None, language=None)
@@ -87,7 +84,7 @@ Every configuration model rejects unknown fields with a validation error.
 | Model | Key fields |
 |---|---|
 | `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
-| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `is_human=False`, `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
+| `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
 | `TerminationConfig` | `max_rounds=5` (1–20) |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
 | `WorkspaceConfig` | `background_docs=[]` (≤20 items; ≤40,000 chars each), `reference_links=[]` (≤50; ≤2,048 chars each), `initial_facts=[]` (≤50; ≤4,000 chars each) |
@@ -102,7 +99,7 @@ Full debate archives declare top-level `schema_version: 1`. Archives without `sc
 
 ### Resource limits
 
-`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 8 probes per debate, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. Human/Feishu interrupt and queued mention text is capped at 2,000 characters.
+`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 8 probes per debate, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. A GUI intervention is capped at 2,000 characters.
 
 ### MemoryClient (`agents_debate.utils.memory`)
 
@@ -157,16 +154,9 @@ agents-debate serve --with-runner                   # development only: both, on
 agents-debate mcp serve                             # the MCP tools over stdio
 ```
 
-The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. `debates start` (or `debates create --start`) queues a debate. A seat is `claude_code` (run by the runner), `connected` (`--seat NAME:STANCE:connected:AGENT`: an agent CLI on its holder's own machine, seated by `agents-debate seat`) or `human` (held by the debate's creator until `seats assign` gives it to another member; the holder answers with `turns next` and `turns submit` from any face, and `run` asks the creator for the speech in the terminal). `agents-debate seat` holds a seat token only, read from `--seat-token-stdin`, a `--seat-token-file` that only its owner may read (mode 600) or `AGENTS_DEBATE_SEAT_TOKEN`, and never a member's key; it runs the read canary, then loops: next turn (a 25 s long poll), the local CLI with the product's sandbox flags, submit (retried until the turn's deadline) or decline. The `turns` commands also use `AGENTS_DEBATE_SEAT_TOKEN` when it is set. A connected turn nobody takes within 60 s fails `AGENT_OFFLINE`; a turn past its deadline (connected 300 s, human 900 s) fails `AGENT_TIMEOUT`. With no `claude_code` debater and no judge seat a debate ends with no synthesis (`JUDGE_ABSENT`). The old modes stay under `legacy` until row 5.6:
+The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. `debates start` (or `debates create --start`) queues a debate. A seat is `claude_code` (run by the runner), `connected` (`--seat NAME:STANCE:connected:AGENT`: an agent CLI on its holder's own machine, seated by `agents-debate seat`) or `human` (held by the debate's creator until `seats assign` gives it to another member; the holder answers with `turns next` and `turns submit` from any face, and `run` asks the creator for the speech in the terminal). `agents-debate seat` holds a seat token only, read from `--seat-token-stdin`, a `--seat-token-file` that only its owner may read (mode 600) or `AGENTS_DEBATE_SEAT_TOKEN`, and never a member's key; it runs the read canary, then loops: next turn (a 25 s long poll), the local CLI with the product's sandbox flags, submit (retried until the turn's deadline) or decline. The `turns` commands also use `AGENTS_DEBATE_SEAT_TOKEN` when it is set. A connected turn nobody takes within 60 s fails `AGENT_OFFLINE`; a turn past its deadline (connected 300 s, human 900 s) fails `AGENT_TIMEOUT`. With no `claude_code` debater and no judge seat a debate ends with no synthesis (`JUDGE_ABSENT`).
 
-```bash
-agents-debate legacy                                # interactive mode
-python examples/quick_start.py --confirm-live       # authorize provider/model activity
-agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --provider claude_code
-agents-debate legacy --quick "Should we adopt a four-day work week?" --rounds 1 --no-web-search
-```
-
-CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is refused unless `AD_ENABLE_CODEX=1` is set. Live web research is enabled by default; `--no-web-search` disables it.
+CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is refused unless `AD_ENABLE_CODEX=1` is set. The old wizard, quick and demo modes (`agents-debate legacy`) are gone; `agents-debate run` replaces them, and `python examples/quick_start.py --confirm-live` runs one debate in-process through the Python API.
 
 ### GUI
 
@@ -176,7 +166,7 @@ The Streamlit GUI is available only from a source checkout; `gui/` is not includ
 streamlit run gui/app.py --server.port 8501
 ```
 
-Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause/resume/stop and @mentions map to `MessageGateway` calls.
+Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause, resume, stop and its interventions (to everyone or to one seat) map to `MessageGateway` calls; the gateway goes with the GUI.
 
 ## Debate API (`/ad/v1`)
 
@@ -226,56 +216,6 @@ Run limits sit in `config.limits`: `max_duration_minutes` (default 120; time pau
 
 Rules on every route: a body over 1 MiB is refused before parsing (`PAYLOAD_TOO_LARGE`); routes a client calls in a loop have a rate per credential on every face (`events.list` and its stream 60 a minute; `RATE_LIMITED` with `Retry-After`); the client address is taken from `X-Forwarded-For` only when a proxy listed in `AD_TRUSTED_PROXIES` sent it (uvicorn's `FORWARDED_ALLOW_IPS` is not read); the reader language is `X-AD-Lang`, then `Accept-Language`, then English; every error is `{"error": {"code", "message", "message_zh", "request_id", "details"}}`, and a validation error lists `details.fields = [{field, reason}]`. The codes, statuses and exit codes are in `agents_debate/errors.py`; the texts in `agents_debate/locales/`.
 
-## HTTP webhook server
+## Removed: the webhook server and the in-process Feishu agents
 
-The runtime HTTP route surface is intentionally limited to the routes below;
-automatic Swagger, ReDoc, and OpenAPI endpoints are disabled.
-
-| Route | Access and behavior |
-|---|---|
-| `GET /` | Public service identity/status and timestamp; no debate or credential state |
-| `GET /health` | Public process health only; it does not prove provider, database, or debate readiness |
-| `POST /webhook/feishu/{bot_id}` | Feishu event receiver; verification is bound to the bot ID and fails closed when a token is required but missing/invalid; a user message or `/` command from the configured group with no debate running (or two) gets the same 409 as the control routes and reaches no gateway |
-
-## Control webhook (co-hosted scope)
-
-The webhook server exposes control routes, guarded by a shared secret:
-set `DEBATE_CONTROL_TOKEN` and send it as the `X-Debate-Token` header
-or as `Authorization: Bearer <token>`
-(the control API returns 503 while the token is unset — it never fails
-open).
-
-| Route | Effect |
-|---|---|
-| `POST /api/control/pause` | pause after the current speech |
-| `POST /api/control/resume` | resume; optional JSON body `{"message": "..."}` is atomically registered as a capped interrupt before the paused graph is released, so the next agent cannot pass its interrupt check first. A body that is not a JSON object (or a non-string `message`) gets 422; a message over 2,000 characters gets 413 and is not cut. When the debate's 50-intervention cap is used up, the debate still resumes and the answer is 200 with `"message_refused": "intervention_cap"` |
-| `POST /api/control/stop` | stop the debate |
-| `GET /api/status` | current gateway status |
-
-These routes act on the debate that `run_debate()` is running **in the same
-process**. Each orchestrator owns its own message gateway (pass one with
-`message_gateway=` to share it); `run_debate()` registers it while the debate
-runs and resets it when the run ends, so no stop or message carries over to the
-next debate. With no debate running, pause, resume and stop answer
-`409 {"detail": "no_active_debate"}`; with two running they answer
-`409 {"detail": "multiple_active_debates"}` and touch neither. The GUI drives
-its graph directly and is not reachable here. Human messages queue in arrival
-order (at most 50 per debate); a second one no longer replaces the first.
-These routes cannot drive a debate in another process or on another machine;
-there is no cross-process control plane (review 2026-10-04 M-31).
-
-## Feishu integration API
-
-```python
-from agents_debate.providers.feishu_provider import MultiFeishuBotManager
-from agents_debate import DebateOrchestrator
-
-manager = MultiFeishuBotManager.from_env()   # reads FEISHU_APP_ID_1..4 etc.
-orchestrator = DebateOrchestrator(
-    provider_type="claude_code",
-    feishu_chat_id="oc_xxx",
-    feishu_bot_manager=manager,
-)
-```
-
-Runnable examples: `examples/feishu_debate.py`, setup guide [feishu_setup_guide.md](feishu_setup_guide.md).
+The old webhook server (`/webhook/feishu/{bot_id}`, `/api/control/*`, `/api/status` and its `DEBATE_CONTROL_TOKEN`), the Feishu bot agents and the Feishu long-poll client are gone. Pause, resume, stop and messages to a debate are `debates.pause`, `debates.resume`, `debates.stop` and `interventions.post` above, for every member of the workspace. Feishu comes back as a bridge that is an ordinary client of this API (decision D2).

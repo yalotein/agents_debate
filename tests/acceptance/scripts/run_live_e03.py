@@ -132,7 +132,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             app = DebateOrchestrator(
                 provider_type="claude_code",
-                post_speech_delay=0,
             )
             with (
                 contextlib.redirect_stdout(io.StringIO()),

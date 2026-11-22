@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from agents_debate.core.config import DebateConfig
-from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.utils.memory import MemoryClient, create_memory_client
 
@@ -26,7 +25,6 @@ class CaptureGraph:
 
 def test_secrets_stay_out_of_state_and_reach_their_clients(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-    reset_message_gateway()
     config = DebateConfig(
         topic="secrets",
         memory={"enabled": False, "dsn": "postgresql://u:DSN_CANARY@h/db", "api_key": "MEM_CANARY"},

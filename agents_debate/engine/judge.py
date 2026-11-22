@@ -174,7 +174,7 @@ def build_computed_facts(state: DebateState, consensus: Optional[float]) -> str:
 
 
 def _decided_text(prose: str, footer: Dict[str, Any], lang: str) -> str:
-    """The judge's verdict as the transcript, terminal and Feishu show it."""
+    """The judge's verdict as the transcript and terminal show it."""
     lines = [prose, "", tr("transcript.judge.recommendation", lang, text=footer["recommendation"])]
     lines.append(tr("transcript.judge.confidence", lang, percent=f"{footer['confidence']:.0%}"))
     spots = footer.get("blind_spots", [])
@@ -190,23 +190,17 @@ class JudgeNode:
     (B19). It writes a verdict with a JSON footer; the node stores the fixed
     ``synthesis`` shape on the Judge message. With no verdict the message is
     the honest "no synthesis" line plus computed facts, never a template.
-    Every outcome is posted to Feishu when configured.
     """
 
     def __init__(
         self,
         provider: Optional[AgentProvider],
-        feishu_chat_id: Optional[str] = None,
-        feishu_bot_manager=None,
         memory_client=None,
         message_gateway=None,
     ):
         self.provider = provider
-        self.feishu_chat_id = feishu_chat_id
-        self.feishu_bot_manager = feishu_bot_manager
         self.memory_client = memory_client
         self.message_gateway = message_gateway
-        self._current_bot_index = 0  # Round-robin through available bots
 
     def _close_memory_investigation(self, conclusion: Optional[str]) -> None:
         """Persist a decided verdict and close the agents_memory investigation.
@@ -222,35 +216,6 @@ class JudgeNode:
         except Exception:
             print_info("[Judge] Memory investigation close failed; exception details omitted")
             log_failure(logger, "Judge memory investigation close failed")
-
-    def _send_to_feishu(self, content: str) -> None:
-        """Send judge message to Feishu group
-
-        Args:
-            content: Message content to send
-        """
-        if not self.feishu_chat_id or not self.feishu_bot_manager:
-            return
-
-        try:
-            # Get available bots
-            bots = self.feishu_bot_manager.get_all_bots()
-            bot_ids = list(bots.keys())
-
-            if not bot_ids:
-                return
-
-            # Round-robin through bots to distribute load
-            bot_id = bot_ids[self._current_bot_index % len(bot_ids)]
-            bot = bots[bot_id]
-            self._current_bot_index += 1
-
-            # Send message
-            bot.send_message(chat_id=self.feishu_chat_id, content=content, msg_type="text")
-            print_info(f"[Judge] 📤 Sent to Feishu via {bot_id}")
-        except Exception:
-            print_info("[Judge] Feishu send failed; exception details omitted")
-            log_failure(logger, "Judge Feishu send failed")
 
     def _stopped(self) -> bool:
         return self.message_gateway is not None and self.message_gateway.check_stop()
@@ -332,7 +297,6 @@ class JudgeNode:
         memory_text = conclusion if synthesis["decided"] and not has_human else None
 
         print_conclusion(conclusion, consensus)
-        self._send_to_feishu(conclusion)
         self._close_memory_investigation(memory_text)
         conclusion_message = create_message(
             agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR

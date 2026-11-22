@@ -6,10 +6,7 @@ agent returned. The mentioned agent answered blind.
 """
 
 from agents_debate.agents.provider_agent import ProviderAgent
-from agents_debate.core.message_gateway import (
-    get_message_gateway,
-    reset_message_gateway,
-)
+from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.engine.speaker import create_agent_node
 from agents_debate.providers.base import AgentResult
@@ -56,13 +53,10 @@ def _agent_and_state():
 
 
 def test_mention_reply_prompt_contains_the_mention_text():
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     agent, provider, state = _agent_and_state()
 
-    gateway.queue_message_for_agent(
-        "Bot_1", {"content": "What about the cost?", "sender_id": "Alice"}
-    )
+    gateway.request_human_intervention("What about the cost?", target_agent="Bot_1")
 
     node = create_agent_node(agent, memory_client=None, message_gateway=gateway)
     result = node(state)
@@ -71,7 +65,6 @@ def test_mention_reply_prompt_contains_the_mention_text():
     assert any(
         "What about the cost?" in i for i in provider.instructions
     ), "the mention text must reach the generating prompt"
-    assert any("Alice" in i for i in provider.instructions), "the sender must reach the prompt"
 
     new_messages = result.update["messages"]
     reply = [m for m in new_messages if m["agent_name"] == "Bot_1"][-1]
@@ -79,11 +72,10 @@ def test_mention_reply_prompt_contains_the_mention_text():
 
 
 def test_mention_reply_carries_extracted_resources():
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     agent, provider, state = _agent_and_state()
 
-    gateway.queue_message_for_agent("Bot_1", {"content": "Sources?", "sender_id": "Bob"})
+    gateway.request_human_intervention("Sources?", target_agent="Bot_1")
 
     node = create_agent_node(agent, memory_client=None, message_gateway=gateway)
     result = node(state)
@@ -98,8 +90,7 @@ def test_mention_reply_carries_extracted_resources():
 def test_second_queued_note_does_not_turn_the_mention_reply_into_a_canned_speech():
     """Review F1: a second queued interrupt made the pre-call check abort the
     mention reply, and agent_node recorded a canned acknowledgement instead."""
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     agent, provider, state = _agent_and_state()
     agent.message_gateway = gateway
     gateway.request_human_intervention("first note", target_agent="Bot_1")
@@ -114,8 +105,7 @@ def test_second_queued_note_does_not_turn_the_mention_reply_into_a_canned_speech
 
 
 def test_aborted_mention_reply_is_discarded_and_keeps_the_human_note():
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     agent, provider, state = _agent_and_state()
 
     def aborted(**_kw):
@@ -133,8 +123,7 @@ def test_aborted_mention_reply_is_discarded_and_keeps_the_human_note():
 
 def test_every_queued_note_gets_its_own_reply():
     """NEW-007: the first reply must not clear the second note from the queue."""
-    reset_message_gateway()
-    gateway = get_message_gateway()
+    gateway = MessageGateway()
     agent, provider, state = _agent_and_state()
     agent.message_gateway = gateway
     gateway.request_human_intervention("first note", target_agent="Bot_1")

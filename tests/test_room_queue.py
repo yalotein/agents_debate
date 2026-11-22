@@ -53,7 +53,7 @@ def run(deadline: datetime | None = None) -> tuple[dict, list]:
         agents=[AgentConfig(name=n, role="participant") for n in NAMES],
         termination=TerminationConfig(max_rounds=5),
     )
-    engine = DebateOrchestrator(post_speech_delay=0, message_gateway=MessageGateway())
+    engine = DebateOrchestrator(message_gateway=MessageGateway())
     with contextlib.redirect_stdout(io.StringIO()):
         engine.setup(config, prebuilt_agents={n: RoomAgent(n, queue, heard) for n in NAMES})
 

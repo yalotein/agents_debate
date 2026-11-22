@@ -6,7 +6,6 @@ import stat
 
 import pytest
 
-from agents_debate import cli
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
 ACCOUNT_DETAIL = "private-account-detail"
@@ -91,11 +90,11 @@ def test_a_failure_is_not_cached(fake_claude):
     assert len(probes()) == 2
 
 
-def test_ready_probes_once_per_process_across_check_environment_and_setup(fake_claude):
-    """Reviewer F10: a CLI run checks readiness in check_environment, then in setup."""
+def test_ready_probes_once_per_process(fake_claude):
+    """Reviewer F10: a second readiness check (another seat, another setup) reuses the first."""
     probes = fake_claude({"type": "result", "is_error": False, "result": "ok"})
 
-    assert cli.check_environment("claude_code") is True
+    assert _ready() == (True, "ready")
     assert _ready(model="opus") == (True, "ready")
 
     assert len(probes()) == 1

@@ -5,7 +5,6 @@ from typing import Any, Optional, Tuple
 
 from langgraph.types import Command
 
-from agents_debate.agents.human_agent import HumanAgent
 from agents_debate.core.state import DebateState, Resource, append_messages, create_message
 from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
@@ -40,7 +39,7 @@ def _store_speech_memory(
     memory_client: Optional[Any], agent: Any, response: str, resources: list[Resource]
 ) -> None:
     """Persist one accepted AI speech and its citations when memory is enabled."""
-    if not memory_client or not memory_client.enabled or isinstance(agent, HumanAgent):
+    if not memory_client or not memory_client.enabled:
         return
 
     try:

@@ -16,14 +16,11 @@ import sys
 
 import pytest
 
-from agents_debate import cli
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway, reset_message_gateway
+from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
-from agents_debate.i18n import pick_lang, resolve_debate_language, tr
-from agents_debate.engine.speaker import create_agent_node
-from agents_debate.agents.human_agent import HumanAgent
+from agents_debate.i18n import pick_lang, reader_lang, resolve_debate_language, tr
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult
 
@@ -79,11 +76,11 @@ def test_reader_language_codes(value, expected):
 def test_cli_reader_language_order(monkeypatch):
     monkeypatch.setenv("AGENTS_DEBATE_LANG", "fr")
     monkeypatch.setenv("LANG", "zh_CN.UTF-8")
-    assert cli.reader_lang([]) == "zh"
+    assert reader_lang([]) == "zh"
     monkeypatch.setenv("AGENTS_DEBATE_LANG", "en")
-    assert cli.reader_lang([]) == "en"
-    assert cli.reader_lang(["topic", "--lang", "zh"]) == "zh"
-    assert cli.reader_lang(["--lang=zh"]) == "zh"
+    assert reader_lang([]) == "en"
+    assert reader_lang(["topic", "--lang", "zh"]) == "zh"
+    assert reader_lang(["--lang=zh"]) == "zh"
 
 
 @pytest.mark.parametrize(
@@ -91,7 +88,6 @@ def test_cli_reader_language_order(monkeypatch):
     [
         (["--help"], "智能体 CLI 与人之间的辩论"),
         (["debates", "create", "--help"], "辩论语言：en、zh 或 auto"),
-        (["legacy", "--help"], "多智能体辩论平台"),
     ],
 )
 def test_cli_help_is_in_the_reader_language(words, expected):
@@ -148,14 +144,6 @@ def test_an_en_debater_prompt_names_english():
     assert "Write every speech in English." in provider.calls[0][1]
 
 
-def test_a_zh_human_mention_reply_is_chinese():
-    gateway = MessageGateway()
-    state = create_initial_state("t", [{"name": "Human"}], {"language": "zh"})
-    gateway.queue_message_for_agent("Human", {"content": "请看成本。", "sender_id": "观察者"})
-    node = create_agent_node(HumanAgent(name="Human", persona="p"), message_gateway=gateway)
-    assert node(state).update["messages"][-1]["content"] == "收到 观察者 的艾特：请看成本。"
-
-
 class ChineseSeat:
     def __init__(self, name):
         self.name, self.stance, self.role, self.provider = name, "neutral", "参与者", None
@@ -193,7 +181,6 @@ class ScriptedJudge:
 
 
 def run_zh_debate(judge=None):
-    reset_message_gateway()
     names = ["Pro", "Con", "Down"]
     config = DebateConfig(
         topic="Should the team adopt a four-day week?",  # English topic: the field decides
@@ -203,7 +190,7 @@ def run_zh_debate(judge=None):
         termination=TerminationConfig(max_rounds=3),
     )
     seats = {"Pro": InterruptedSeat("Pro"), "Con": ChineseSeat("Con"), "Down": BrokenSeat("Down")}
-    orchestrator = DebateOrchestrator(post_speech_delay=0)
+    orchestrator = DebateOrchestrator()
     seats["Pro"].gateway = orchestrator.message_gateway
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(config, prebuilt_agents=seats)

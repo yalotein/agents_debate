@@ -13,7 +13,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agents_debate.core.config import DebateConfig
-from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
@@ -94,7 +93,6 @@ class CrashGraph:
 
 class TestAbortPathExport:
     def make_orchestrator(self, tmp_path, monkeypatch):
-        reset_message_gateway()
         # Exports are anchored at the repo root by default; point them at a
         # tmp dir via the env override instead of chdir.
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
@@ -147,10 +145,10 @@ class TestAbortPathExport:
         assert exported["metadata"]["status"] == "completed"
 
     def test_human_stop_exports_partial_archive_as_aborted(self, tmp_path, monkeypatch):
-        from agents_debate.core.message_gateway import get_message_gateway
+        from agents_debate.core.message_gateway import MessageGateway
 
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        reset_message_gateway()
+        gateway = MessageGateway()
 
         class StopOnSecondAgent:
             def __init__(self, name):
@@ -161,9 +159,7 @@ class TestAbortPathExport:
 
             def generate_response(self, state, memory_context=None):
                 if self.name == "B":
-                    # A CLI or Feishu /stop reaches the running debate through
-                    # the process's current gateway, which run_debate registers.
-                    get_message_gateway().request_stop()
+                    gateway.request_stop()  # the GUI's stop button mid-run
                 return f"speech from {self.name}", []
 
         config = DebateConfig(
@@ -173,7 +169,7 @@ class TestAbortPathExport:
                 {"name": "B", "stance": "neutral", "role": "participant"},
             ],
         )
-        orchestrator = DebateOrchestrator()
+        orchestrator = DebateOrchestrator(message_gateway=gateway)
         orchestrator.setup(
             config,
             prebuilt_agents={name: StopOnSecondAgent(name) for name in ("A", "B")},
@@ -191,7 +187,6 @@ class TestAbortPathExport:
 
     def test_provider_failure_exports_partial_archive_as_aborted(self, tmp_path, monkeypatch):
         monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        reset_message_gateway()
 
         class AlwaysFailsAgent:
             name = "Broken"

@@ -1,7 +1,6 @@
 """Exercise the public quick_debate API through a deterministic local model."""
 
 import json
-import sys
 from types import SimpleNamespace
 
 from agents_debate.engine import quick_debate
@@ -142,8 +141,8 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
     }
 
 
-def test_quick_cli_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, capsys):
-    """The real quick CLI/graph path warns before tenant-wide recall is injected."""
+def test_quick_debate_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, capsys):
+    """The real quick_debate graph path warns before tenant-wide recall is injected."""
 
     class FakeProvider(AgentProvider):
         def get_name(self):
@@ -207,24 +206,11 @@ def test_quick_cli_warns_when_semantic_memory_is_used(tmp_path, monkeypatch, cap
         staticmethod(lambda: (object, Scope)),
     )
 
-    from agents_debate import cli
-
-    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "agents-debate",
-            "A topic with memory",
-            "--rounds",
-            "1",
-            "--agents",
-            "Alice:support",
-            "Bob:oppose",
-        ],
+    quick_debate(
+        "A topic with memory",
+        agents=[{"name": "Alice", "stance": "support"}, {"name": "Bob", "stance": "oppose"}],
+        max_rounds=1,
     )
-
-    cli.quick_mode()
 
     output = " ".join(capsys.readouterr().out.split())
     assert output.count("semantic-index recall is tenant-scoped") == 1

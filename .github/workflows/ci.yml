@@ -68,8 +68,8 @@ jobs:
           import agents_debate.core.config
           import agents_debate.engine.moderator
           import agents_debate.providers.claude_code_provider
-          from agents_debate.server import webhook_server
-          assert webhook_server.FASTAPI_AVAILABLE, 'server extra did not deliver fastapi'
+          from agents_debate.faces import http
+          assert http.create_app().openapi()['paths'], 'server extra did not deliver fastapi'
           from agents_debate import DebateConfig, TerminationConfig, MemoryConfig
           print('wheel imports cleanly:', agents_debate.__version__)
           "

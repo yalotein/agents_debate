@@ -25,7 +25,6 @@ def test_home_and_configure_navigation_render_without_app_exceptions(tmp_path, m
         "开始配置 →",
         "查看实况 →",
         "查看结果 →",
-        "查看飞书接入 →",
     ]
 
     app.selectbox[0].select("English").run()
@@ -33,7 +32,6 @@ def test_home_and_configure_navigation_render_without_app_exceptions(tmp_path, m
         "Configure debate →",
         "Open live debate →",
         "View results →",
-        "Set up Feishu →",
     ]
 
     app.selectbox[0].select("中文").run()

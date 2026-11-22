@@ -18,7 +18,6 @@ from pathlib import Path
 import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
-from agents_debate.core.message_gateway import reset_message_gateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.engine.speaker import create_agent_node
 from agents_debate.engine import DebateOrchestrator
@@ -98,9 +97,7 @@ def agent_state():
 class TestCallPathDegrades:
     @pytest.fixture(autouse=True)
     def clean_message_gateway(self):
-        reset_message_gateway()
         yield
-        reset_message_gateway()
 
     def test_success_with_empty_result_degrades_to_failed_speech(self):
         agent = make_agent(ContractBreakingProvider(valid_success(result_text="")))

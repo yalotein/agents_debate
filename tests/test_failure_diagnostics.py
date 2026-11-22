@@ -1,14 +1,11 @@
-"""A failed run reports itself: error envelopes fail, causes reach the log, the CLI exits non-zero."""
+"""A failed run reports itself: error envelopes fail, and causes reach the log."""
 
 import json
 import logging
 import stat
-import sys
 from datetime import datetime
 
-import pytest
 
-from agents_debate import cli
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.utils.diagnostics import log_failure
 
@@ -75,29 +72,6 @@ def test_log_failure_records_type_and_frames_but_not_message(caplog, monkeypatch
     assert "PRIVATE_EXCEPTION_TEXT" in caplog.text
 
 
-@pytest.mark.parametrize(
-    ("result", "code"),
-    [
-        ({"success": True, "status": "completed"}, 0),
-        ({"success": False, "status": "aborted"}, 3),
-        ({"success": False, "status": "stopped"}, 3),
-        ({"success": False, "status": "failed"}, 1),
-        ({"success": False, "status": "refused"}, 1),
-    ],
-)
-def test_quick_mode_exit_code_follows_status(monkeypatch, result, code):
-    monkeypatch.setattr(sys, "argv", ["agents-debate", "topic"])
-    monkeypatch.setattr(cli, "print_banner", lambda: None)
-    monkeypatch.setattr(cli, "check_environment", lambda *_: True)
-    monkeypatch.setattr(cli, "quick_debate", lambda *_a, **_k: result)
-
-    with pytest.raises(SystemExit) as exited:
-        cli.quick_mode()
-        raise SystemExit(0)
-
-    assert exited.value.code == code
-
-
 def test_streaming_call_treats_is_error_envelope_as_a_failure(monkeypatch):
     """Review F10: call_agent_streaming used its own parser without the is_error check."""
     events = [
@@ -117,9 +91,8 @@ def test_streaming_call_treats_is_error_envelope_as_a_failure(monkeypatch):
     assert "529" not in result.result
 
 
-def test_judge_moderator_and_memory_failures_log_their_cause(caplog, monkeypatch):
+def test_judge_and_memory_failures_log_their_cause(caplog, monkeypatch):
     from agents_debate.engine.judge import JudgeNode
-    from agents_debate.engine.moderator import ModeratorNode
     from agents_debate.utils.memory import MemoryClient
 
     monkeypatch.delenv("DEBATE_DEBUG", raising=False)
@@ -133,20 +106,15 @@ def test_judge_moderator_and_memory_failures_log_their_cause(caplog, monkeypatch
 
     memory = MemoryClient(dsn=None)
     memory.enabled, memory._repo = True, Broken()
-    judge = JudgeNode(None, feishu_chat_id="oc_test", feishu_bot_manager=Broken())
+    judge = JudgeNode(None)
     judge.memory_client = Broken()
-    moderator = ModeratorNode(feishu_chat_id="oc_test", feishu_bot_manager=Broken())
 
     with caplog.at_level(logging.WARNING, logger="agents_debate"):
         judge._close_memory_investigation("conclusion")
-        judge._send_to_feishu("conclusion")
-        moderator._send_to_feishu("speech")
         memory.record_finding("a claim", "A")
 
     for what in (
         "Judge memory investigation close failed; RuntimeError at",
-        "Judge Feishu send failed; RuntimeError at",
-        "Moderator Feishu send failed; RuntimeError at",
         "Failed to start investigation; RuntimeError at",
         "Failed to record finding; RuntimeError at",
     ):

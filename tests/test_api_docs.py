@@ -15,41 +15,17 @@ from agents_debate.core.config import (
 from agents_debate.engine import DebateOrchestrator, quick_debate
 from agents_debate.core.message_gateway import MessageGateway
 import agents_debate.engine.run as orchestrator_module
-from agents_debate.server.webhook_server import create_app
 from agents_debate.utils.memory import MemoryClient
 
 DOC = (Path(__file__).resolve().parents[1] / "docs" / "api.md").read_text(encoding="utf-8")
 
 
-def test_documented_http_routes_match_runtime_route_surface():
-    app = create_app(bot_manager=object(), verification_tokens={"bot_0": "secret"})
-    runtime_routes = {
-        f"{method} {route.path}"
-        for route in app.routes
-        for method in (getattr(route, "methods", None) or set())
-        if method not in {"HEAD", "OPTIONS"}
-    }
-
-    expected = {
-        "GET /",
-        "GET /health",
-        "POST /webhook/feishu/{bot_id}",
-        "POST /api/control/pause",
-        "POST /api/control/resume",
-        "POST /api/control/stop",
-        "GET /api/status",
-    }
-    assert runtime_routes == expected
-    assert all(route in DOC for route in runtime_routes)
-
-
-def test_resume_route_documents_atomic_message_delivery_before_waking_graph():
-    resume_contract = next(line for line in DOC.splitlines() if "POST /api/control/resume" in line)
-
-    assert "atomically registered" in resume_contract
-    assert "capped interrupt" in resume_contract
-    assert "before the paused graph is released" in resume_contract
-    assert "next agent cannot pass its interrupt check first" in resume_contract
+def test_removed_webhook_and_control_routes_are_documented_as_gone():
+    """Row 5.6: the webhook server and its control routes are deleted; the doc says so."""
+    root = Path(__file__).resolve().parents[1] / "agents_debate"
+    assert not (root / "server").exists() and not list(root.glob("**/feishu*.py"))
+    gone = DOC.split("## Removed: the webhook server")[1]
+    assert "/api/control/*" in gone and "debates.stop" in gone
 
 
 def _signature_without_annotations(callable_, *, omit_self=False, name=None):
@@ -108,7 +84,6 @@ def test_documented_result_and_precondition_error_shapes_match_runtime():
         "(a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only "
         "for `completed`." in normalized_doc
     )
-    assert "exits 0 for `completed`, 3 for `aborted` or `stopped`, and 1" in normalized_doc
     assert "Calling `run_debate()` before `setup()` raises `RuntimeError`." in normalized_doc
     assert "`MemoryClient.record_finding()` returns a boolean." in DOC
 
