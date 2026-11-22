@@ -27,7 +27,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-14 | High | AD | Recall ignores the topic, returns the running debate to itself, and drops who said what | MEMA-03, USER-06, DTR-08 | 1.8, 8.2 | done 1.8; open 8.2 |
 | RC-16 | High | AD | Without a model API key (the intended setup) there is no synthesis, and the conclusion never reaches Feishu | USER-01, DISC-05, DCQ-06, DISC-07 | 1.9, 3.1, 7.5, 10.1 | done 1.9, 3.1, 7.5; open 10.1 |
 | RC-18 | High | AD | One agent product per debate, not per debater; per-agent settings are dropped | ARCH-04, EXCH-02, USER-02 | 3.3 | closed (rows 3.3) |
-| RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | done 5.5, 9.1, 9.2; open 6.4, 9.3 |
+| RC-19 | High | both | There is no information exchange layer: no remote agent can join a debate, and the only A2A code is a private dialect with a test fixture as its peer | EXCH-01, ARCH-03, EXCH-03, EXCH-05, MIFC-01, EXCH-11, EXCH-12 | 5.5, 6.4, 9.1, 9.2, 9.3 | done 5.5, 9.1, 9.2, 9.3; open 6.4 |
 | RC-20 | High | AD | One process-wide, one-slot message gateway: human messages are lost, a stop sticks forever, control routes steer nothing | EXCH-04, ADV-09, DCQ-09, DISC-11, DTR-05, EXCH-09, EXCH-10, ARCH-08, DCQ-08, DIFC-06, DTR-06, DIFC-01, DUI-06 | 1.7, 5.4, 5.6, 10.1 | done 1.7, 5.4, 5.6; open 10.1 |
 | RC-21 | High | AD | The Feishu inbound door: any chat member can stop or steer, requests never expire, tokens are off on loopback | ADV-04, DSEC-06, ADV-10, DSEC-07, ADV-03, DSEC-08 | 1.9, 10.1 | done 1.9; open 10.1 |
 | RC-22 | High | AD | The Feishu agent stack is a drifted copy: wrong interrupt class, dropped memory, fixed bot names, two dispatchers | DCQ-05, ARCH-06, DISC-06, DCQ-04, ARCH-07, EXCH-07, EXCH-06, EXCH-08, DIFC-07 | 1.9, 5.6, 10.1 | done 1.9, 5.6; open 10.1 |
@@ -57,13 +57,13 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-45 | Medium | AM | Key and account rules: keys never expire and can mint keys, a reset revokes nothing, RLS health is not checked at run time | MSEC-07, MSEC-06, MSEC-08, MSEC-10, MSEC-11, MSEC-05 | 2.4 | closed (rows 2.4) |
 | RC-46 | Medium | AM | The gateway and the Workbench need a built RAGFlow to start; an unauthenticated route reads a body of any size | MUI-02, ADV-06 | 2.3 | closed (rows 2.3) |
 | RC-48 | Medium | AM | The Workbench cannot show what agents learned: no evidence view, a raw 20-row list, nothing in the address, a double render | MUI-01, MUI-04, MUI-05, MUI-03 | 2.9, 8.5 | closed (rows 2.9, 8.5) |
-| RC-49 | Medium | AM | The Workbench look is far from the house design language and has accessibility gaps | MUI-06, MUI-07, MUI-08, MUI-09, MUI-10, MUI-11, MUI-12, MUI-13, MUI-14 | 10.3 | open 10.3 |
+| RC-49 | Medium | AM | The Workbench look is far from the house design language and has accessibility gaps | MUI-06, MUI-07, MUI-08, MUI-09, MUI-10, MUI-11, MUI-12, MUI-13, MUI-14 | 10.3 | closed (rows 10.3) |
 | RC-50 | Medium | AM | Gate and release discipline: nothing enforces the gate, browser tests skip silently, the release check is retried until green | MTO-04, MTO-05, MTO-06, MTO-07, MTO-08, MTO-11, MTO-12, MEMA-11, MEMA-12 | 2.10, 10.7 | closed (rows 2.10, 10.7) |
-| RC-51 | Medium | AM | Packaging and structure: a top-level package named extensions, test fixtures in the wheel, two drifting lock files, three pools per process | MCQ-04, MCQ-08, MCQ-10, MCQ-07, MCQ-09, MCQ-11, MCQ-12 | 10.6 | open 10.6 |
+| RC-51 | Medium | AM | Packaging and structure: a top-level package named extensions, test fixtures in the wheel, two drifting lock files, three pools per process | MCQ-04, MCQ-08, MCQ-10, MCQ-07, MCQ-09, MCQ-11, MCQ-12 | 10.6 | closed (rows 10.6) |
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**28 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**30 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 

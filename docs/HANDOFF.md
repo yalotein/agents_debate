@@ -12,7 +12,7 @@ Current state of the repository for whoever picks it up next. Replace the
   checks pass; Waves 7 and 9 are already on it. Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 5, 7 and 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
-  agents_memory rows 8.5, 10.4 and 10.7. One engine, no model API key anywhere: the judge is a
+  agents_memory rows 8.5, 10.3, 10.4, 10.6, 10.7 and 9.3. One engine, no model API key anywhere: the judge is a
   seat on the debate's own agent CLI. Debates are rows in schema `agents_debate` inside
   agents_memory's Postgres behind row-level security; identity comes from agents_memory; HTTP,
   CLI and MCP are generated from one registry with a parity test. Since Wave 5,
@@ -41,10 +41,12 @@ Current state of the repository for whoever picks it up next. Replace the
 - **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
   `codex login` (Codex seats stay off until a Codex read canary passes, F35); a second machine
   for the two-machine seat run.
+- **agents_memory:** its package is `agents_memory` since row 10.6; this repository's gate and
+  tests call `agents_memory.*` (`3049289`).
 - **Next:** finish Wave 6, a join row (result screen, ledger panel, human duties F53,
   NEW-173), Wave 8, then the rest of Wave 10.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (226, 11 open,
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (241, 11 open,
   each with its plan row). Rulings F1-F56 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
