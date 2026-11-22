@@ -1,0 +1,121 @@
+"""The runner's store: role ``ad_runner`` through ``AD_RUNNER_DSN`` (design 10 section 5).
+
+A runner sees nothing until it holds a lease. :func:`held` opens one transaction whose first
+statement is ``ad_set_runner_context(debate, runner, epoch)``, and :func:`append` starts every
+event write with the fenced ``seq`` statement, so a runner whose lease was taken writes nothing
+(``LeaseLost``). Each transaction takes its own short connection: no connection is held while
+a debater thinks, and a broken one is never reused.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import psycopg
+
+LEASE_SECONDS = 45
+LOCAL_KINDS = ("claude_code", "codex")
+
+
+class LeaseLost(Exception):
+    """Another runner holds the debate now; write nothing more for it (B11)."""
+
+
+@dataclass(frozen=True)
+class Claim:
+    debate_id: str
+    runner_id: str
+    epoch: int
+    resumed: bool
+
+
+def connect() -> psycopg.Connection:
+    dsn = os.environ.get("AD_RUNNER_DSN", "").strip()
+    if not dsn:
+        raise RuntimeError("AD_RUNNER_DSN is not set")
+    return psycopg.connect(dsn, connect_timeout=5, autocommit=True)
+
+
+def seen(runner_id: str, kinds: list[str], version: str, host: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "SELECT agents_debate.ad_runner_seen(%s, %s, %s, %s)", (runner_id, kinds, version, host)
+        )
+
+
+def claim(runner_id: str, kinds: list[str]) -> Optional[Claim]:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT claimed_id::text, claimed_epoch, claimed_resumed"
+            " FROM agents_debate.ad_claim_debate(%s, %s, %s)",
+            (runner_id, kinds, LEASE_SECONDS),
+        ).fetchone()
+    return Claim(row[0], runner_id, row[1], row[2]) if row else None
+
+
+@contextmanager
+def held(c: Claim) -> Iterator[psycopg.Connection]:
+    """One transaction in the debate's workspace, for as long as ``c`` holds the lease."""
+    with connect() as conn:
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT agents_debate.ad_set_runner_context(%s, %s, %s)",
+                    (c.debate_id, c.runner_id, c.epoch),
+                )
+                yield conn
+        except psycopg.errors.InsufficientPrivilege:
+            raise LeaseLost from None
+
+
+def append(
+    conn: psycopg.Connection,
+    c: Claim,
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    round_: Optional[int] = None,
+    seat_id: Optional[str] = None,
+) -> int:
+    """One stored event; the ``seq`` statement checks the epoch and renews the lease."""
+    row = conn.execute(
+        "UPDATE agents_debate.debates SET next_seq = next_seq + 1,"
+        " lease_until = now() + make_interval(secs => %s)"
+        " WHERE id = %s AND runner_id = %s AND lease_epoch = %s RETURNING next_seq - 1",
+        (LEASE_SECONDS, c.debate_id, c.runner_id, c.epoch),
+    ).fetchone()
+    if row is None:
+        raise LeaseLost
+    actor = ("seat", seat_id) if seat_id and kind.startswith("speech.") else ("runner", c.runner_id)
+    conn.execute(
+        "INSERT INTO agents_debate.events (tenant, debate_id, seq, type, actor_kind, actor_id,"
+        " round, seat_id, payload) VALUES (agents_debate.ad_tenant(), %s, %s, %s, %s, %s, %s,"
+        " %s, %s::jsonb)",
+        (c.debate_id, row[0], kind, *actor, round_, seat_id, json.dumps(payload)),
+    )
+    conn.execute("SELECT pg_notify('ad_events', %s)", (c.debate_id,))
+    return int(row[0])
+
+
+def expire_lost_turns(conn: psycopg.Connection, debate_id: str) -> None:
+    """Open turns of local CLI seats died with their runner: RUNNER_LOST, no strike."""
+    conn.execute(
+        "UPDATE agents_debate.turns t SET status = 'expired', error_code = 'RUNNER_LOST'"
+        " FROM agents_debate.seats s WHERE t.debate_id = %s AND s.id = t.seat_id"
+        " AND s.kind = ANY(%s) AND t.status IN ('pending', 'claimed')",
+        (debate_id, list(LOCAL_KINDS)),
+    )
+
+
+def release(conn: psycopg.Connection, c: Claim, status_sql: str = "status") -> None:
+    """Let go of the debate; ``status_sql`` is the new status expression."""
+    conn.execute(
+        f"UPDATE agents_debate.debates SET status = {status_sql}, runner_id = NULL,"
+        " lease_until = NULL, current_turn_id = NULL WHERE id = %s",
+        (c.debate_id,),
+    )

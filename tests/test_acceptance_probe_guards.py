@@ -53,13 +53,15 @@ def test_read_canary_fails_on_a_loose_tool_list_even_when_the_model_declines(mon
     canary = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(canary)
 
-    class LooseProvider(canary.ClaudeCodeProvider):
+    from agents_debate.runner import canary as check  # the script runs the runner's canary
+
+    class LooseProvider(check.ClaudeCodeProvider):
         def call_agent_streaming(self, *_a, **_k):
             init = {"type": "system", "subtype": "init", "tools": ["Read", "WebSearch"]}
             return AgentResult(
                 success=True, result="I can't access local files.", trajectory=[init], metadata={}
             )
 
-    monkeypatch.setattr(canary, "ClaudeCodeProvider", LooseProvider)
+    monkeypatch.setattr(check, "ClaudeCodeProvider", LooseProvider)
 
     assert canary.main(["--confirm-live"]) == 1

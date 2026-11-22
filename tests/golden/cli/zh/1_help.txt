@@ -17,6 +17,7 @@ positional arguments:
     doctor          检查登录服务、辩论存储及其行级安全。
     serve           运行 API 和 MCP 端点；不会启动任何辩手
     import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）
+    runner          认领排队中的辩论并运行其辩手 CLI；不开放任何端口（运维人员）
     provision       创建数据库角色和 schema（运维人员执行一次）
     migrate         应用数据库迁移（运维人员）
     legacy          旧的向导、快速和演示模式（保留到第 5 阶段）

@@ -321,5 +321,5 @@
  },
  "am_shared": ["CONFIRMATION_REQUIRED", "CONFLICT", "INTERNAL_ERROR", "INVALID_CREDENTIALS", "NOT_FOUND", "OWNER_REQUIRED", "PAYLOAD_TOO_LARGE", "PINNED_KEY_NOT_ALLOWED", "RATE_LIMITED", "STORE_UNAVAILABLE", "TOKEN_INVALID", "UNAUTHORIZED", "VALIDATION_ERROR", "WORKSPACE_NOT_AVAILABLE"],
  "transport": ["/ad/v1/meta", "/ad/v1/mcp"],
- "operator_commands": ["import-archive", "legacy", "mcp serve", "migrate", "provision", "serve"]
+ "operator_commands": ["import-archive", "legacy", "mcp serve", "migrate", "provision", "runner", "serve"]
 }

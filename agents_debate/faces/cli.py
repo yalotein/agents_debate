@@ -9,9 +9,9 @@ parser; an unknown word, or no command, exits 2. A password is never a flag: ``a
 ``AGENTS_DEBATE_LANG``, then ``LANG``) is read before the parser is built, so help and usage
 errors use it; ``--json`` asks the server for English so scripts see stable text.
 
-Operator commands are not capabilities: ``serve``, ``provision``, ``migrate``, ``mcp serve``,
-``import-archive`` and ``legacy`` (the old wizard, quick and demo modes, until Wave 5 deletes
-them). Nothing here imports a web framework or a database driver at module level.
+Operator commands are not capabilities: ``serve``, ``runner``, ``provision``, ``migrate``,
+``mcp serve``, ``import-archive`` and ``legacy`` (the old wizard, quick and demo modes, until
+Wave 5 deletes them). Nothing here imports a web framework or a database driver at module level.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import getpass
 import json
 import os
 import re
+import subprocess
 import sys
 import unicodedata
 from datetime import UTC, datetime
@@ -42,7 +43,7 @@ POSITIONAL = {
     "invite_id": "INVITE", "key_id": "KEY",
 }  # fmt: skip
 GLOBAL_VALUES = ("--lang", "--url", "--workspace")  # the global flags that take a value
-OPERATOR = ("legacy", "provision", "migrate")  # parse their own words; main() runs them
+OPERATOR = ("legacy", "provision", "migrate", "runner")  # parse their own words; main() runs them
 SESSION_FIELDS = ("user_id", "email", "expires_at")  # what sign-in prints; the token stays saved
 TIMEOUT = 60
 
@@ -148,13 +149,14 @@ def build_parser(lang: str = "en") -> Parser:
     serve = parent(()).add_parser("serve", help=t("cli.cmd.serve"), description=t("cli.cmd.serve"))
     serve.add_argument("--host", default="127.0.0.1", help=t("cli.flag.host"))
     serve.add_argument("--port", type=int, default=8010, help=t("cli.flag.port"))
+    serve.add_argument("--with-runner", action="store_true", help=t("cli.flag.with_runner"))
     serve.set_defaults(op="serve")
     archive = parent(()).add_parser(
         "import-archive", help=t("cli.cmd.import_archive"), description=t("cli.cmd.import_archive")
     )
     archive.add_argument("path", metavar="PATH", type=Path, help=t("cli.flag.path"))
     archive.set_defaults(op="import_archive")
-    for name in ("provision", "migrate", "legacy"):  # main() runs these before the tree parses
+    for name in ("runner", "provision", "migrate", "legacy"):  # main() runs these first
         parent(()).add_parser(name, help=t(f"cli.cmd.{name}"), add_help=False)
     parent(("mcp",)).add_parser("serve", help=t("cli.cmd.mcp_serve")).set_defaults(op="mcp")
     return root
@@ -419,6 +421,22 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
     return 4 if cap.id == "system.doctor" and not body["ok"] else 0
 
 
+def _serve(ns: argparse.Namespace, lang: str) -> int:
+    """``serve``; ``--with-runner`` (development) adds a runner child, on loopback only (B10)."""
+    serve = import_module("agents_debate.faces.http").serve
+    if not ns.with_runner:
+        return int(serve(ns.host, ns.port))
+    if ns.host not in ("127.0.0.1", "::1", "localhost"):
+        print(tr("cli.serve.with_runner_loopback", lang), file=sys.stderr)
+        return 2
+    runner = subprocess.Popen([sys.executable, "-m", "agents_debate", "runner"])
+    try:
+        return int(serve(ns.host, ns.port))
+    finally:
+        runner.terminate()  # SIGTERM: the runner puts its debates back in the queue
+        runner.wait(timeout=60)
+
+
 def main(argv: list[str] | None = None) -> NoReturn:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = reader_lang(argv)
@@ -437,7 +455,7 @@ def main(argv: list[str] | None = None) -> NoReturn:
     ns = parser.parse_args(argv)
     try:
         if getattr(ns, "op", None) == "serve":
-            sys.exit(import_module("agents_debate.faces.http").serve(ns.host, ns.port))
+            sys.exit(_serve(ns, lang))
         if getattr(ns, "op", None) == "mcp":
             mcp = import_module("agents_debate.faces.mcp")
             sys.exit(mcp.serve_stdio(client_for(ns, lang), lang))

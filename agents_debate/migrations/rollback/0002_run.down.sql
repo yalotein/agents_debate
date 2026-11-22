@@ -3,7 +3,10 @@
 -- agents_debate.schema_migrations.
 SET LOCAL lock_timeout = '5s';
 
-DROP FUNCTION IF EXISTS agents_debate.ad_audit_denied(text, text);
+DROP FUNCTION IF EXISTS agents_debate.ad_audit_denied(text, text),
+    agents_debate.ad_runner_seen(text, text[], text, text),
+    agents_debate.ad_claim_debate(text, text[], int),
+    agents_debate.ad_set_runner_context(uuid, text, int);
 DROP TABLE IF EXISTS agents_debate.results, agents_debate.runners, agents_debate.seat_tokens,
     agents_debate.agents, agents_debate.interventions, agents_debate.turns;
 ALTER TABLE agents_debate.seats DROP CONSTRAINT IF EXISTS seats_debate_id_id_key;

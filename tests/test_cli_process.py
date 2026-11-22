@@ -3,7 +3,8 @@
 Each case runs a fake CLI script through the provider's real call path, so a
 third provider added to ``CALLS`` gets the same proof: timeout, stop, non-zero
 exit, large output, invalid encoding, a child that never reads stdin, a stop
-that lands before the handle is published, and the child environment.
+that lands before the handle is published, the runner's cancel and child slots, and the child
+environment.
 """
 
 import json
@@ -152,6 +153,28 @@ def test_stop_before_the_handle_is_published_is_honoured(cli, monkeypatch):
 
     _failed(call("speak"))
     assert time.monotonic() - started < 5
+
+
+def test_the_runners_cancel_survives_begin_call(cli):
+    """NEW-022: a stop between the pre-check and begin_call() is not cleared away."""
+    call, provider, marker = cli("#!/usr/bin/env bash\necho 1 >> $FAKE_MARKER\nsleep 60\n", 30)
+    provider._process.cancel = threading.Event()
+    provider._process.cancel.set()  # the runner's per-debate cancel, set before the call
+    started = time.monotonic()
+
+    _failed(call("speak"))
+    assert time.monotonic() - started < 5
+    assert not marker.exists(), "the CLI started after the stop"
+
+
+def test_a_call_waiting_for_a_child_slot_gives_up_on_a_stop(cli, monkeypatch):
+    call, provider, marker = cli("#!/usr/bin/env bash\necho 1 >> $FAKE_MARKER\n", 30)
+    monkeypatch.setattr(process, "CHILD_SLOTS", threading.Semaphore(0))  # every slot taken
+    provider._process.cancel = threading.Event()
+    threading.Timer(0.3, provider._process.cancel.set).start()
+
+    _failed(call("speak"))
+    assert not marker.exists()
 
 
 def test_nonzero_exit_is_a_failure_even_with_a_result_on_stdout(cli):

@@ -17,6 +17,7 @@ positional arguments:
     doctor          Check the sign-in service, the debate store and its row security.
     serve           Run the API and the MCP endpoint; it never starts a debater
     import-archive  Load old JSON archives as ended debates in a workspace (operator)
+    runner          Claim queued debates and run their debater CLIs; opens no port (operator)
     provision       Create the database roles and schema (operator, once)
     migrate         Apply the database migrations (operator)
     legacy          The old wizard, quick and demo modes (until Wave 5)

@@ -63,6 +63,8 @@ CHILD_ENV = {
 #: Kinds whose readiness probe passed in this process; a debate probes once per kind.
 #: A failure is not cached, so a fixed login is seen without a restart.
 READY_KINDS: set[str] = set()
+#: Set by the runner: how many CLI children may run at once across its debates (design 10).
+CHILD_SLOTS: Optional[threading.Semaphore] = None
 
 
 def child_environment(kind: str) -> dict[str, str]:
@@ -79,13 +81,16 @@ class CliProcess:
         self.label = label
         self.proc: Optional[subprocess.Popen[bytes]] = None
         self._stop_requested = threading.Event()
+        # The runner's per-debate cancel: nothing here clears it, so a stop that lands
+        # between a pre-check and begin_call() is never lost (NEW-022).
+        self.cancel: Optional[threading.Event] = None
 
     def begin_call(self) -> None:
         """Forget a stop from an earlier call; call once per provider call."""
         self._stop_requested.clear()
 
     def stop_requested(self) -> bool:
-        return self._stop_requested.is_set()
+        return self._stop_requested.is_set() or (self.cancel is not None and self.cancel.is_set())
 
     def stop(self) -> None:
         """Kill the running child's process group; no new run may start."""
@@ -112,7 +117,21 @@ class CliProcess:
         self, cmd: List[str], stdin_text: str, cwd: str, timeout: float
     ) -> "tuple[Optional[str], Optional[str]]":
         """Return (stdout, None) on a clean exit, else (None, error)."""
-        if self._stop_requested.is_set():
+        slots = CHILD_SLOTS
+        if slots is None:
+            return self._run(cmd, stdin_text, cwd, timeout)
+        while not slots.acquire(timeout=0.5):
+            if self.stop_requested():
+                return None, f"{self.label} call stopped before it started"
+        try:
+            return self._run(cmd, stdin_text, cwd, timeout)
+        finally:
+            slots.release()
+
+    def _run(
+        self, cmd: List[str], stdin_text: str, cwd: str, timeout: float
+    ) -> "tuple[Optional[str], Optional[str]]":
+        if self.stop_requested():
             # stop() landed before this run (e.g. during a retry backoff).
             return None, f"{self.label} call stopped before it started"
         proc = subprocess.Popen(
@@ -125,7 +144,7 @@ class CliProcess:
             env=child_environment(self.kind),
         )
         self.proc = proc
-        if self._stop_requested.is_set():
+        if self.stop_requested():
             self._kill()  # stop() landed before the handle was published
         stdout_buffer = bytearray()
         too_large = threading.Event()

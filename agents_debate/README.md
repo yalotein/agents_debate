@@ -25,4 +25,5 @@ Python package for the debate engine, the capability layer and its three faces (
 | [errors.py](errors.py) | The one error catalogue: code, HTTP status and exit code; both texts live in `locales/`; errors from agents_memory pass through unchanged |
 | [service/](service/) | One function per capability and the `CAPS` registry (`registry.py`); `context.py` resolves the caller and opens the gated transaction |
 | [faces/](faces/) | The HTTP routes (`http.py`, `agents-debate serve`), the CLI tree (`cli.py`, the `agents-debate` command) and the MCP tools (`mcp.py`), all generated from `CAPS` |
+| [runner/](runner/) | `agents-debate runner`: the read canary, the claim loop (`__init__.py`), the store as `ad_runner` with the lease and the fenced `seq` (`store.py`), and one held debate from claim to end, pause or stop (`drive.py`) |
 | [db.py](db.py) | The API's `ad_app` connection (`AD_DSN`) and the transaction that starts with the workspace gate |

@@ -1,8 +1,9 @@
 -- 0002 (rescue Wave 5 row 5.1; design 10 sections 3 to 6, design 11, design 12 sections 2 and 8,
 -- rulings B5, B9, B11, B17, F28). The run: lease and engine-state columns on debates; turns,
 -- interventions, agents (kind connected), seat_tokens, runners, results; the definer that
--- writes the tenant.denied audit act. Run by `agents-debate migrate` as ad_migrate, which owns
--- everything here. Rollback: rollback/0002_run.down.sql.
+-- writes the tenant.denied audit act; the runner's three definers (row 5.2, at the end).
+-- Run by `agents-debate migrate` as ad_migrate, which owns everything here.
+-- Rollback: rollback/0002_run.down.sql.
 --
 -- Same rules as 0001: every tenant table carries (tenant, debate_id) to its debate, gets policy
 -- T for both runtime roles, and RLS is ENABLED, never FORCED. Events keep their gapless seq from
@@ -222,3 +223,108 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION agents_debate.ad_audit_denied(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION agents_debate.ad_audit_denied(text, text) TO ad_app;  -- not ad_runner
+
+-- The runner (design 10 section 5, rulings B10, B11, row 5.2). Three definers, EXECUTE for
+-- ad_runner only. A runner reads and writes debate rows only inside a transaction that
+-- ad_set_runner_context opened for a debate it holds, at the epoch it holds.
+
+-- A runner says it is alive. runners holds no debate data; no runtime role has a grant on it.
+CREATE FUNCTION agents_debate.ad_runner_seen(p_runner text, p_kinds text[], p_version text,
+                                             p_host text) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    INSERT INTO agents_debate.runners (id, kinds, version, host)
+    VALUES (left(p_runner, 128), p_kinds, left(p_version, 40), left(p_host, 128))
+    ON CONFLICT (id) DO UPDATE SET kinds = EXCLUDED.kinds, version = EXCLUDED.version,
+                                   host = EXCLUDED.host, last_seen_at = now() $$;
+
+-- Take one debate: queued, or running with a lease that ran out, whose local kinds this runner
+-- offers. Every claim raises the epoch; taking a running one is a reclaim. A claim that would
+-- be the fourth reclaim in a row ends the debate as failed (reclaim_limit) without loading its
+-- state, and the search goes on. Returns no row when there is nothing to take.
+CREATE FUNCTION agents_debate.ad_claim_debate(p_runner text, p_kinds text[], p_lease_s int)
+RETURNS TABLE (claimed_id uuid, claimed_epoch int, claimed_resumed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    d record;
+    v_seq bigint;
+BEGIN
+    IF coalesce(p_runner, '') = '' OR p_lease_s IS NULL OR p_lease_s NOT BETWEEN 5 AND 300 THEN
+        RAISE EXCEPTION 'bad claim' USING ERRCODE = '22023';
+    END IF;
+    LOOP
+        SELECT x.id, x.tenant, x.status, x.reclaims, x.round, x.started_at,
+               x.engine_state IS NOT NULL AS has_state
+          INTO d FROM agents_debate.debates x
+         WHERE (x.status = 'queued' OR (x.status = 'running' AND x.lease_until < now()))
+           AND x.local_kinds <@ p_kinds
+         ORDER BY x.queued_at NULLS LAST, x.created_at
+         LIMIT 1 FOR UPDATE SKIP LOCKED;
+        IF NOT FOUND THEN
+            RETURN;
+        END IF;
+        UPDATE agents_debate.debates SET next_seq = next_seq + 1 WHERE id = d.id
+        RETURNING next_seq - 1 INTO v_seq;
+        IF d.status = 'running' AND d.reclaims >= 3 THEN
+            UPDATE agents_debate.debates
+               SET status = 'failed', status_reason = 'reclaim_limit', ended_at = now(),
+                   runner_id = NULL, lease_until = NULL, current_turn_id = NULL,
+                   lease_epoch = lease_epoch + 1
+             WHERE id = d.id;
+            INSERT INTO agents_debate.events (tenant, debate_id, seq, type, actor_kind, actor_id,
+                                              round, payload)
+            VALUES (d.tenant, d.id, v_seq, 'debate.completed', 'runner', p_runner, d.round,
+                    jsonb_build_object('status', 'failed', 'reason', 'reclaim_limit',
+                        'rounds', d.round, 'duration_s',
+                        floor(extract(epoch FROM now() - coalesce(d.started_at, now())))::int));
+            PERFORM pg_notify('ad_events', d.id::text);
+            CONTINUE;
+        END IF;
+        UPDATE agents_debate.debates x
+           SET status = 'running', status_reason = NULL, runner_id = p_runner,
+               lease_until = now() + make_interval(secs => p_lease_s),
+               lease_epoch = x.lease_epoch + 1,
+               reclaims = x.reclaims + CASE WHEN d.status = 'running' THEN 1 ELSE 0 END,
+               started_at = coalesce(x.started_at, now())
+         WHERE x.id = d.id
+        RETURNING x.id, x.lease_epoch, d.has_state INTO claimed_id, claimed_epoch, claimed_resumed;
+        INSERT INTO agents_debate.events (tenant, debate_id, seq, type, actor_kind, actor_id,
+                                          round, payload)
+        SELECT d.tenant, d.id, v_seq,
+               CASE WHEN d.has_state THEN 'debate.resumed' ELSE 'debate.started' END,
+               'runner', p_runner, d.round,
+               CASE WHEN d.has_state
+                    THEN jsonb_build_object('runner_id', p_runner, 'epoch', claimed_epoch,
+                             'from_seq', v_seq - 1, 'reclaims', x.reclaims)
+                    ELSE jsonb_build_object('runner_id', p_runner, 'epoch', claimed_epoch) END
+          FROM agents_debate.debates x WHERE x.id = d.id;
+        PERFORM pg_notify('ad_events', d.id::text);
+        RETURN NEXT;
+        RETURN;
+    END LOOP;
+END $$;
+
+-- The runner's gate: the context row for the debate's workspace, role 'runner', only for the
+-- runner and epoch that hold the debate now. 42501 means the lease is lost (B11).
+CREATE FUNCTION agents_debate.ad_set_runner_context(p_debate uuid, p_runner text, p_epoch int)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_tenant text;
+BEGIN
+    SELECT tenant INTO v_tenant FROM agents_debate.debates
+     WHERE id = p_debate AND runner_id = p_runner AND lease_epoch = p_epoch;
+    IF v_tenant IS NULL THEN
+        RAISE EXCEPTION 'lease lost' USING ERRCODE = '42501';
+    END IF;
+    INSERT INTO agents_debate.ad_context (pid, txid, tenant, user_id, role)
+    VALUES (pg_backend_pid(), txid_current(), v_tenant, p_runner, 'runner')
+    ON CONFLICT (pid) DO UPDATE SET txid = EXCLUDED.txid, tenant = EXCLUDED.tenant,
+                                    user_id = EXCLUDED.user_id, role = EXCLUDED.role;
+    RETURN v_tenant;
+END $$;
+
+REVOKE ALL ON FUNCTION agents_debate.ad_runner_seen(text, text[], text, text),
+    agents_debate.ad_claim_debate(text, text[], int),
+    agents_debate.ad_set_runner_context(uuid, text, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION agents_debate.ad_runner_seen(text, text[], text, text),
+    agents_debate.ad_claim_debate(text, text[], int),
+    agents_debate.ad_set_runner_context(uuid, text, int) TO ad_runner;  -- not ad_app

@@ -137,11 +137,13 @@ agents-debate debates create "Should we adopt a four-day work week?" \
 agents-debate --json debates list --limit 20
 agents-debate debates show ID | debates update ID --title T | debates delete ID --yes
 agents-debate doctor
-agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint
+agents-debate serve --host 127.0.0.1 --port 8010    # the API and the MCP endpoint; never starts a debater
+agents-debate runner --kinds claude_code            # runs queued debates; opens no port (AD_RUNNER_DSN)
+agents-debate serve --with-runner                   # development only: both, on loopback only
 agents-debate mcp serve                             # the MCP tools over stdio
 ```
 
-In this release a debate is stored as a draft and nothing runs it yet (the runner arrives with the next release). To run a debate on this machine now, use the old modes, kept under `legacy` until then:
+The runner claims a queued debate with a lease, runs its debater CLIs, and stores each accepted speech together with a snapshot of the engine in one transaction, so another runner finishes a debate whose runner died. It offers a kind only after a read canary proves the debater cannot read outside its folder; Codex is not offered yet. Queuing a debate from the faces (`debates start`) arrives with the next release; until then a debate made here stays a draft. To run a debate on this machine now, use the old modes, kept under `legacy` until then:
 
 ```bash
 agents-debate legacy                                # interactive mode
