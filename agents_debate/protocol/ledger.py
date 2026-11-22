@@ -24,17 +24,19 @@ TEXT = 600  # characters per stored item (design 11 section 4)
 
 def view(log: Iterable[dict]) -> dict[str, Any]:
     """The tables as they stand after ``log``: ``claims`` and ``questions`` by label (each with
-    ``n``, its place in the log, for "oldest first"), ``blind_spots`` in order."""
+    ``n``, its place in the log, for "oldest first", and ``examined``: another seat ever replied
+    to it), ``blind_spots`` in order."""
     claims: dict[str, dict] = {}
     questions: dict[str, dict] = {}
     spots: list[dict] = []
     for n, e in enumerate(log):
         kind = e["type"]
         if kind == "claim.added":
-            claims[e["label"]] = dict(e, n=n, status="open", replies=[])
+            claims[e["label"]] = dict(e, n=n, status="open", replies=[], examined=False)
         elif kind == "reply.added":
             claim = claims[e["claim"]]
             replies = claim["replies"]
+            claim["examined"] |= e["seat"] != claim["seat"]
             for r in replies:  # the effect apply_footer() decided, on the rebuts it names
                 if e["effect"] == "answers" and _unanswered(r, claim["seat"]):
                     r["answered_round"] = e["round"]
@@ -244,6 +246,11 @@ def _reply(claims: dict, seat: str, round_: int, reply: dict, active: set) -> Op
         conceded = {s for s, m in latest.items() if m == "concede"}
         if (active | {seat}) - {claim["seat"]} <= conceded:  # every other active debater
             to = "agreed"
+        elif status == "contested" and not any(  # F52: every rebut withdrawn, back to open
+            r["move"] == "rebut" and r["withdrawn_round"] is None
+            and r["seat"] not in (seat, claim["seat"]) for r in claim["replies"]
+        ):  # fmt: skip
+            to = "open"
     entries = [{"type": "reply.added", "claim": claim["label"], "seat": seat, "round": round_,
                 "move": move, "text": reply["text"], "effect": effect}]  # fmt: skip
     if to:
@@ -254,8 +261,8 @@ def _reply(claims: dict, seat: str, round_: int, reply: dict, active: set) -> Op
 
 def close(log: list[dict]) -> list[dict]:
     """After the closing round: an attack the owner was told to answer and did not leaves its
-    claim ``unanswered``; an open question ends ``unanswered``; a claim nobody tested is
-    ``unexamined``. One blind spot for each (4.4)."""
+    claim ``unanswered``; an open question ends ``unanswered``; an open claim no other seat ever
+    replied to is ``unexamined`` (F52). One blind spot for each (4.4)."""
     v = view(log)
     new: list[dict] = []
     for c in v["claims"].values():
@@ -266,7 +273,7 @@ def close(log: list[dict]) -> list[dict]:
             new.append({"type": "claim.status_changed", "label": c["label"],
                         "status": "unanswered", "round": None})  # fmt: skip
             new.append(_spot("unanswered_attack", c["text"], basis))
-        elif c["status"] == "open":
+        elif c["status"] == "open" and not c["examined"]:
             new.append(_spot("unexamined_claim", c["text"], basis))
     for q in v["questions"].values():
         if q["status"] == "open":

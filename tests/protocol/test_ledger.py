@@ -97,7 +97,8 @@ def test_a_reply_moves_a_claim_through_its_states():
     conceded, _ = reply(log, "A", "A1", "concede", 3)
     assert view(conceded)["claims"]["A1"]["status"] == "conceded"
     log, _ = reply(log, "B", "A1", "concede", 3)
-    assert view(log)["claims"]["A1"]["status"] == "contested"  # C has not conceded yet
+    # F52: no rebut stands, so A1 is open again; C has not conceded, so it is not agreed.
+    assert view(log)["claims"]["A1"]["status"] == "open"
     assert obligations(log, "A") == []  # B's rebut is withdrawn
     log, _ = reply(log, "C", "A1", "concede", 3)
     assert view(log)["claims"]["A1"]["status"] == "agreed"
@@ -217,3 +218,26 @@ def test_a_person_is_told_its_duties_without_a_footer():
     block = ledger_section("A", log, obligations(log, "A"), human=True)
     assert "You must answer: A1 (attacked by seat B)" in block
     assert "footer" not in block.lower()
+
+
+def test_a_claim_whose_every_rebut_is_withdrawn_goes_back_to_open():
+    """F52: open again while a rebut stands from nobody; contested while one still stands."""
+    log, _ = reply(claim([]), "B", "A1", "rebut")
+    log, _ = reply(log, "C", "A1", "rebut")
+    log, _ = reply(log, "B", "A1", "concede", 3)
+    assert view(log)["claims"]["A1"]["status"] == "contested"  # C's rebut stands
+    log, _ = reply(log, "C", "A1", "clarify", 3)
+    assert view(log)["claims"]["A1"]["status"] == "contested"
+    two = [*ACTIVE, "D"]  # D never conceded, so C's concession cannot make it agreed
+    log, _ = reply(log, "C", "A1", "concede", 4, active=two)
+    assert view(log)["claims"]["A1"]["status"] == "open"
+
+
+def test_only_a_claim_no_other_seat_replied_to_is_an_unexamined_blind_spot():
+    """F52: a claim reopened by withdrawn rebuts was examined; one nobody touched was not."""
+    log, _ = reply(claim(claim([]), seat="B"), "C", "A1", "rebut")
+    log, _ = reply(log, "C", "A1", "concede", 3, active=[*ACTIVE, "D"])
+    claims = view(log)["claims"]
+    examined = [(c["status"], c["examined"]) for c in claims.values()]
+    assert examined == [("open", True), ("open", False)]
+    assert [(e["source"], e["basis"]) for e in close(log)] == [("unexamined_claim", ["B1"])]
