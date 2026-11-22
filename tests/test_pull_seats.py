@@ -128,3 +128,15 @@ def test_a_human_seat_is_human_in_the_engine_state():
              AgentConfig(name="B", stance="oppose", provider="human")]  # fmt: skip
     state = create_initial_state("t", [seat.model_dump() for seat in seats], {"language": "en"})
     assert [state["agents"][n]["is_human"] for n in ("A", "B")] == [False, True]
+
+
+def test_a_followed_failed_speech_reads_as_its_outcome_in_the_readers_language():
+    """F8, F19: run (and watch) show a speech's outcome code in the catalogue's words."""
+    from agents_debate.faces.compose import event_line
+    from agents_debate.i18n import tr
+
+    failed = {"seq": 7, "type": "speech.failed", "payload": {"code": "STOPPED"}}
+    for lang in ("en", "zh"):
+        assert event_line(failed, lang) == f"#7 speech.failed {tr('speech_outcome.STOPPED', lang)}"
+    ended = {"seq": 8, "type": "debate.completed", "payload": {"reason": "stopped_by_host"}}
+    assert event_line(ended, "en") == "#8 debate.completed stopped_by_host"

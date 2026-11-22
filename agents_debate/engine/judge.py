@@ -272,6 +272,9 @@ class JudgeNode:
         if output is None:
             synthesis = no_synthesis(reason)
             no_synthesis_line = tr("transcript.judge.no_synthesis", state_lang(state))
+            if reason == "STOPPED":  # ruling F19: a stop is said in the catalogue's words
+                stopped = tr("speech_outcome.STOPPED", state_lang(state))
+                no_synthesis_line = f"{stopped} {no_synthesis_line}"
             conclusion = f"{no_synthesis_line}\n\n{build_computed_facts(state, consensus)}"
         else:
             prose, footer = parse_judge_output(output)

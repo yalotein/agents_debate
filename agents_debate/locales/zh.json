@@ -270,7 +270,7 @@
   "speech_outcome.AGENT_TIMEOUT": "该席位未在轮次截止前回答。",
   "speech_outcome.RUNNER_LOST": "runner 在本轮次中停止；将再次请该席位发言，不计失败。",
   "speech_outcome.SPEECH_TOO_LONG": "发言超过 64 KiB，未被保留。",
-  "speech_outcome.STOPPED": "辩论在本轮次中被停止。",
+  "speech_outcome.STOPPED": "辩论已被停止。",
   "transcript.circuit.failures": "连续 {n} 次发言失败，熔断已打开",
   "transcript.circuit.open": "[系统] {name} 的熔断已打开（{reason}）；一轮之后将安排一次恢复探测。",
   "transcript.circuit.probe_failed": "恢复探测失败，熔断再次打开",

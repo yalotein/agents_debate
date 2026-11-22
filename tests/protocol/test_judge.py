@@ -23,6 +23,7 @@ from agents_debate.engine.judge import (
     parse_judge_output,
 )
 from agents_debate.engine import DebateOrchestrator
+from agents_debate.i18n import tr
 from agents_debate.prompts import JUDGE_SYSTEM_PROMPT
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
@@ -184,6 +185,7 @@ def test_a_stopped_debate_has_no_synthesis_and_no_judge_call():
     message = judge_message(judge, gateway=gateway)
     assert judge.calls == []
     assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
+    assert message["content"].startswith(tr("speech_outcome.STOPPED", "en") + " ")  # F19
 
 
 def test_a_stop_during_the_judge_call_is_not_retried():

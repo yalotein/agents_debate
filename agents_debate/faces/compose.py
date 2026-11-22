@@ -106,8 +106,7 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
             return _fail(page, status, ns.json, lang)
         for event in _clean(page["items"]):
             after = event["seq"]
-            text = event["payload"].get("text") or event["payload"].get("reason") or ""
-            print(f"#{after} {event['type']} {text}".rstrip(), file=sys.stderr, flush=True)
+            print(event_line(event, lang), file=sys.stderr, flush=True)
             if event["type"] == "turn.offered" and event["seat_id"] in mine:
                 _human_turn(client, debate_id, event["seat_id"], workspace, lang)
             if event["type"] == "debate.completed":
@@ -118,6 +117,14 @@ def run(ns: argparse.Namespace, parser: Any, lang: str) -> int:
     elif status == 200:
         print(_clean(result.get("markdown") or ""))
     return END_EXIT.get(end, 11)
+
+
+def event_line(event: dict, lang: str) -> str:
+    """One event for a person: a failed speech by its outcome text (``speech_outcome.<CODE>``)."""
+    payload = event["payload"]
+    code = payload.get("code")
+    text = tr(f"speech_outcome.{code}", lang) if code else payload.get("text") or ""
+    return f"#{event['seq']} {event['type']} {text or payload.get('reason') or ''}".rstrip()
 
 
 def _human_turn(
