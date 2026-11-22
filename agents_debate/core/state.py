@@ -112,7 +112,7 @@ class TerminationStatus(TypedDict):
     """Termination Status"""
 
     should_terminate: bool  # Whether should terminate
-    reason: Optional[str]  # Termination reason (English, for logs and archives)
+    reason: Optional[str]  # Termination reason (English, for logs)
     code: NotRequired[str]  # max_rounds / all_muted / stopped: picks the transcript text
     consensus_level: float  # Consensus level (0-1)
     convergence_score: float  # Convergence score (0-1)
@@ -128,8 +128,7 @@ class DebateState(TypedDict):
     # Agent information
     agents: Dict[str, AgentState]  # Agent state (name -> AgentState)
     agent_order: List[str]  # Agent speaking order
-    original_agent_order: List[str]  # Initial agent order (for shuffle reference)
-    shuffle_history: List[Dict[str, Any]]  # Track order changes per round
+    original_agent_order: List[str]  # Seat order; each round's rotation starts from it
 
     # Debate process
     messages: List[DebateMessage]  # All message history
@@ -205,7 +204,6 @@ def create_initial_state(
         agents=agent_states,
         agent_order=agent_order,
         original_agent_order=agent_order.copy(),
-        shuffle_history=[],
         messages=[],
         current_stage=DebateStage.INIT,
         current_round=0,

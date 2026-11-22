@@ -27,7 +27,7 @@ function open(id: string) {
 
 <template>
   <DropdownMenuRoot>
-    <DropdownMenuTrigger class="btn" :aria-label="t('nav.switch_workspace')">
+    <DropdownMenuTrigger class="btn min-w-0" :aria-label="t('nav.switch_workspace')">
       <span class="max-w-[200px] truncate">{{ current ? workspaceName(current, t) : t('nav.choose_workspace') }}</span>
       <ChevronDown :size="16" aria-hidden="true" />
     </DropdownMenuTrigger>

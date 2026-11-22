@@ -13,7 +13,6 @@ from agents_debate.core.config import (
     WorkspaceConfig,
 )
 from agents_debate.engine import DebateOrchestrator, quick_debate
-from agents_debate.core.message_gateway import MessageGateway
 import agents_debate.engine.run as orchestrator_module
 from agents_debate.utils.memory import MemoryClient
 
@@ -78,7 +77,7 @@ def test_api_docs_place_provider_config_on_debate_config():
 
 def test_documented_result_and_precondition_error_shapes_match_runtime():
     normalized_doc = " ".join(DOC.splitlines())
-    assert "`state`, `conclusion`, `synthesis`, `summary`, and `export_path`" in normalized_doc
+    assert "`state`, `conclusion`, `synthesis`, `summary`, and `memory`" in normalized_doc
     assert (
         "`status` is one of `completed`, `aborted` (a speech failed), `stopped` "
         "(a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only "
@@ -91,8 +90,8 @@ def test_documented_result_and_precondition_error_shapes_match_runtime():
         DebateOrchestrator().run_debate()
 
 
-def _configured_orchestrator(gateway):
-    orchestrator = DebateOrchestrator(message_gateway=gateway)
+def _configured_orchestrator():
+    orchestrator = DebateOrchestrator()
     orchestrator.setup(
         DebateConfig(
             topic="API contract branch",
@@ -104,15 +103,12 @@ def _configured_orchestrator(gateway):
 
 
 def test_prestart_stop_matches_documented_failure_contract():
-    gateway = MessageGateway()
-    gateway.request_stop()
-    result = _configured_orchestrator(gateway).run_debate()
+    orchestrator = _configured_orchestrator()
+    orchestrator.stop.set()
+    result = orchestrator.run_debate()
 
-    assert result == {
-        "success": False,
-        "status": "stopped",
-        "error": "Stop requested via message gateway",
-    }
+    assert result == {"success": False, "status": "stopped", "error": "Stop requested"}
+    assert not orchestrator.stop.is_set()  # no stop sticks to the next run
 
 
 def test_capacity_refusal_matches_documented_result_and_cleans_provider(monkeypatch):
@@ -124,8 +120,7 @@ def test_capacity_refusal_matches_documented_result_and_cleans_provider(monkeypa
             self.cleaned += 1
 
     provider = Provider()
-    gateway = MessageGateway()
-    orchestrator = _configured_orchestrator(gateway)
+    orchestrator = _configured_orchestrator()
     orchestrator.agents["Agent"].provider = provider
     graph_called = False
 
@@ -142,7 +137,6 @@ def test_capacity_refusal_matches_documented_result_and_cleans_provider(monkeypa
         "success": False,
         "status": "refused",
         "error": "At most 2 debates may run concurrently in this process",
-        "export_path": None,
     }
     assert provider.cleaned == 1
     assert graph_called is False
@@ -162,7 +156,8 @@ def test_run_failure_returns_sanitized_documented_shape(monkeypatch):
     )
     result = orchestrator.run_debate()
 
-    assert set(result) == {"success", "status", "error", "export_path"}
+    assert set(result) == {"success", "status", "state", "error"}
+    assert result["state"] == {}
     assert result["success"] is False
     assert result["status"] == "failed"
     assert result["error"] == "Debate run failed; exception details omitted"

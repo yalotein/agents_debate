@@ -24,10 +24,6 @@ The integration is **optional and fail-safe**: without agents_memory, debates ru
 - **The conclusion.** Only a decided verdict (the judge seat wrote one and its JSON footer parsed, `synthesis.decided` is true) is stored, as decided. A verdict with an unreadable footer, and the "no synthesis" result with its state-derived facts, are never stored. When a human took a seat, the verdict is not stored at all, because it can quote them.
 - **Recall.** `MemoryClient.get_debate_memory_summary()` is injected into each AI-controlled agent's prompt; human turns do not fetch or receive this context. It can use the optional tenant-scoped semantic index for single-user/CLI configurations. That index is shared by all users in the same tenant: the supported `MemoryRepo.search_index()` API accepts a tenant, not a user, and indexed memory metadata does not currently carry `user_id`. If no index is configured or it is unavailable, the client requests investigations in the configured tenant/user scope and recalls summaries from at most the first 20 entries returned by `MemoryRepo.list_investigations()`, skipping the running debate's own investigation. This adapter does not sort that list itself, so ordering follows the upstream API response; it is not a project-guaranteed “most recent first” ordering or semantic ranking. `recall_investigation()` returns the structured summary (`what_matters_now` / `decided` / `still_open` / `why`).
 
-  **Multi-user GUI boundary.** The GUI derives a stable opaque memory identity (`web_<hmac>`, used as both tenant and user) from the authenticated subject header supplied by a trusted reverse proxy. Configure `AGENTS_DEBATE_TRUSTED_USER_HEADER` and a random `AGENTS_DEBATE_USER_ID_SECRET` of at least 32 characters. Use an immutable subject ID, not a display name; keep the secret stable in the deployment secret store, since changing it changes every derived memory scope. The proxy must authenticate the user, remove client-supplied copies of the identity header, set its own subject ID, and be the only network path to the loopback-bound Streamlit process. When either variable is set and GUI memory is enabled, missing identity fails closed. With neither set, the GUI is single-user: it keeps the configured `tenant`/`user`, as the CLI does. In both modes the GUI disables semantic-index search and uses the database fallback. Do not expose the app publicly until the proxy identity path is configured and verified.
-
-  The same trusted principal also owns GUI live runtimes and a per-user archive directory: another principal cannot reattach by guessing a run ID or load that user's GUI archive. When trusted proxy identity is configured, legacy archives in the shared root are not listed to authenticated GUI users. CLI and Feishu entrypoints continue to use their configured `tenant`/`user` and output directory unless they explicitly supply another scope.
-
 ## Setup
 
 ### 1. Install the agents_memory package
@@ -86,7 +82,7 @@ EOF
 | `dsn` | env var | Direct Postgres DSN (am_app role) |
 | `tenant` | `agents_debate` | Tenant scope for all writes; your agents_memory account id to see debates when you sign in there |
 | `user` | same as `tenant` | agents_memory user scope; must equal `tenant` unless `tenant` is a `team_<hex>` team you belong to. Not an authenticated end-user identity |
-| `semantic_index_enabled` | `True` | Enables tenant-only semantic search; GUI disables it when using per-user identity scopes |
+| `semantic_index_enabled` | `True` | Enables tenant-only semantic search |
 | `auto_store` | `True` | Reserved for future selective storage |
 
 ## Failure behavior
@@ -108,7 +104,7 @@ Not fixed on this direct path: the process holds a database login (`am_app`) tha
 
 ## Rows stored under the old identity
 
-Before this change the defaults were tenant `agents_debate`, user `debate_system`. agents_memory 0.3 refuses that pair, so nothing new is written under it, and agents_debate never reads it again. Rows written there by an older agents_memory (and GUI rows under tenant `agents_debate`, user `web_<hmac>`) stay in the database untouched and unseen. The owner decides once, over the owner database connection, and records the decision in the issue register:
+Before this change the defaults were tenant `agents_debate`, user `debate_system`. agents_memory 0.3 refuses that pair, so nothing new is written under it, and agents_debate never reads it again. Rows written there by an older agents_memory (and rows the removed Streamlit GUI wrote under tenant `agents_debate`, user `web_<hmac>`) stay in the database untouched and unseen. The owner decides once, over the owner database connection, and records the decision in the issue register:
 
 - **Move** them into the new personal scopes, once, as the database owner. This updates every `agents_memory` table that has both `tenant` and `user_id` (checked against a throwaway agents_memory 0.3 database):
 
@@ -126,7 +122,7 @@ Before this change the defaults were tenant `agents_debate`, user `debate_system
       -- CLI rows: (agents_debate, debate_system) -> (agents_debate, agents_debate)
       EXECUTE format('UPDATE agents_memory.%I SET user_id = tenant
                       WHERE tenant = ''agents_debate'' AND user_id = ''debate_system''', t);
-      -- GUI rows: (agents_debate, web_<hmac>) -> (web_<hmac>, web_<hmac>)
+      -- old GUI rows: (agents_debate, web_<hmac>) -> (web_<hmac>, web_<hmac>)
       EXECUTE format('UPDATE agents_memory.%I SET tenant = user_id
                       WHERE tenant = ''agents_debate'' AND user_id LIKE ''web\_%%''', t);
     END LOOP;

@@ -17,7 +17,7 @@ def test_env_example_names_no_model_api_key():
 
 
 def test_literal_environment_reads_are_documented():
-    roots = (Path("agents_debate"), Path("gui"), Path("examples"))
+    roots = (Path("agents_debate"), Path("examples"))
     source = "\n".join(
         path.read_text(encoding="utf-8", errors="ignore")
         for root in roots

@@ -217,6 +217,8 @@ class CliProcess:
                     error = too_large_error
                 elif time.monotonic() >= deadline:
                     error = f"Execution timeout (exceeded {timeout} seconds)"
+                elif self.cancel is not None and self.cancel.is_set():
+                    error = f"{self.label} call stopped"  # the runner's stop: killed below
                 elif proc.poll() is not None and not stdout_reader.is_alive():
                     break
                 else:

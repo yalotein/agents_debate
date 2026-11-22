@@ -1,5 +1,5 @@
 # Single source of truth for dependencies is pyproject.toml. This file is the
 # README quick-start path: the package editable, plus every optional
-# integration (the debate API and runner, web GUI, memory) and the dev tools.
+# integration (the debate API and runner, memory) and the dev tools.
 # Version floors and major-version compatibility caps live in pyproject.toml.
--e .[server,gui,memory,dev]
+-e .[server,memory,dev]

@@ -24,7 +24,6 @@ class CaptureGraph:
 
 
 def test_secrets_stay_out_of_state_and_reach_their_clients(tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
     config = DebateConfig(
         topic="secrets",
         memory={"enabled": False, "dsn": "postgresql://u:DSN_CANARY@h/db", "api_key": "MEM_CANARY"},
@@ -51,20 +50,3 @@ def test_memory_client_gets_plain_dsn_from_config_dump():
         create_memory_client(config.model_dump())
     assert init.call_args.kwargs["dsn"] == "postgresql://cfg"
     assert init.call_args.kwargs["api_key"] == "k"
-
-
-def test_gui_worker_builds_no_initial_state_of_its_own():
-    """Review F3, RC-10: the GUI worker runs run_debate, whose initial state
-    drops SECRET_FIELDS (test above); a second copy in the GUI could not."""
-    import ast
-    from pathlib import Path
-
-    tree = ast.parse((Path(__file__).resolve().parents[1] / "gui" / "app.py").read_text())
-    dumps = [
-        ast.unparse(keyword.value)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "create_initial_state"
-        for keyword in node.keywords
-        if keyword.arg == "config"
-    ]
-    assert dumps == []

@@ -1,30 +1,33 @@
 """Stops that land at awkward moments (RC-09); the child environment is in test_cli_process."""
 
 import stat
+import threading
 import time
 
 import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
+from agents_debate.engine.speaker import create_agent_node
 from agents_debate.providers import claude_code_provider
 from agents_debate.providers import process
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
 
-def test_stop_before_callbacks_are_registered_aborts_without_calling_cli(monkeypatch):
+def test_a_stop_before_the_speech_ends_the_rounds_without_calling_the_cli(monkeypatch):
     provider = ClaudeCodeProvider(claude_path="must-not-be-invoked", timeout=1)
     monkeypatch.setattr(
         provider, "call_agent", lambda **_kw: pytest.fail("a stopped speech must not start")
     )
     agent = ProviderAgent(name="Late", persona="Debater", provider=provider)
-    agent.message_gateway = MessageGateway()
-    agent.message_gateway.request_stop()  # fires before generate_response registers its hook
+    stop = threading.Event()
+    stop.set()
     state = create_initial_state("stop race", agents=[{"name": "Late"}], config={})
 
-    with pytest.raises(RuntimeError, match="speech aborted by interrupt"):
-        agent.generate_response(state)
+    command = create_agent_node(agent, stop=stop)(state)
+
+    assert command.goto == "judge_node"
+    assert command.update["termination_status"]["code"] == "stopped"
 
 
 def test_timed_out_call_is_not_retried_once_stop_is_set(tmp_path, monkeypatch):

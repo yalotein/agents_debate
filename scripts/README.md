@@ -8,4 +8,4 @@ Repository scripts: the local gate, its pre-push hook and the scanners it runs.
 | [gen_secrets.sh](gen_secrets.sh), [secrets.sh](secrets.sh) | Make and load the host's `secrets.env` from [`config/secrets.env.example`](../config/secrets.env.example); see [docs/usage/secrets.md](../docs/usage/secrets.md) |
 | [hooks/pre-push](hooks/pre-push) | Runs the gate before each push. Install: `git config core.hooksPath scripts/hooks` |
 | [scan_secrets.py](scan_secrets.py) | Fails on credential-shaped strings in tracked files, candidate paths (`--candidate`), Git history (`--history`, minus the reviewed rows in [`config/secrets-history-allow.txt`](../config/secrets-history-allow.txt)) or release archives (`--artifacts`) |
-| [scan_container.sh](scan_container.sh) | Builds the GUI image and fails on any HIGH or CRITICAL OS CVE (pinned Trivy in Docker, honours `.trivyignore.yaml`) |
+| [scan_container.sh](scan_container.sh) | Builds the API image (web app built first) and fails on any HIGH or CRITICAL OS CVE (pinned Trivy in Docker, honours `.trivyignore.yaml`) |

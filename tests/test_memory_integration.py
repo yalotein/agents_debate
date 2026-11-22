@@ -51,7 +51,7 @@ class TestFactory:
         assert output.count("Shared memory was enabled but no DSN is configured") == 1
 
     def test_env_dsn_overrides_pydantic_default(self):
-        """The GUI/CLI path: model_dump() has enabled=None and env DSN set."""
+        """The Python API path: model_dump() has enabled=None and env DSN set."""
         config = {"memory": {"enabled": None, "dsn": None}}
         with mock.patch.object(MemoryClient, "__init__", return_value=None) as init:
             with mock.patch.dict(os.environ, {"AGENTS_MEMORY_DSN": "postgresql://env"}):

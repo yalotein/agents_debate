@@ -18,7 +18,7 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      # requirements.txt installs the package editable with the server, gui,
+      # requirements.txt installs the package editable with the server,
       # memory and dev extras; pyproject.toml is the single dependency source.
       # Lint tools are pinned: an unpinned ruff upgrade once widened the
       # default rule set from E4/E7/E9/F to 418 findings and broke main.
@@ -36,7 +36,7 @@ jobs:
       - name: Lint
         run: |
           ruff check agents_debate/ tests/
-          black --check agents_debate/ gui/ tests/
+          black --check agents_debate/ tests/
           mypy agents_debate/
 
   wheel:
@@ -96,8 +96,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build GUI container image
-        run: docker build -t agents-debate:ci .
+      # The image copies the built web app.
+      - name: Build the web app and the API container image
+        run: |
+          corepack enable pnpm
+          pnpm -C web install --frozen-lockfile && pnpm -C web build
+          docker build -t agents-debate:ci .
 
       # Pin the official scanner binary and verify the release asset checksum.
       # The OS-only gate avoids Trivy's third-party Python SBOM heuristics;

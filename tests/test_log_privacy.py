@@ -46,47 +46,17 @@ def test_agent_node_omits_memory_backend_exception_details(capsys):
     assert output.count("exception details omitted") == 2
 
 
-def test_agent_node_does_not_log_post_generation_interrupt_text_or_target(capsys):
-    message_marker = "PRIVATE_POST_GENERATION_INTERRUPT_CANARY"
-    target_marker = "PRIVATE_AGENT_TARGET_CANARY"
-
-    class Gateway:
-        interrupt = None
-
-        def set_current_speaker(self, _name):
-            pass
-
-        def wait_if_paused(self):
-            return False
-
-        def check_stop(self):
-            return False
-
-        def check_interrupt(self):
-            return self.interrupt
-
-        def clear_interrupt(self):
-            self.interrupt = None
-
-        def get_pending_messages(self, _name):
-            return []
-
-        def has_pending_messages(self, _name):
-            return False
-
-    gateway = Gateway()
+def test_agent_node_does_not_log_a_room_message_or_its_sender(capsys):
+    message_marker = "PRIVATE_ROOM_MESSAGE_CANARY"
+    sender_marker = "PRIVATE_SENDER_CANARY"
 
     class Agent:
         name = "Bot_1"
         stance = "support"
         role = "analyst"
 
-        def generate_response(self, _state, memory_context=None):
-            gateway.interrupt = {
-                "requested": True,
-                "message": message_marker,
-                "target_agent": target_marker,
-            }
+        def generate_response(self, _state, memory_context=None, extra_context=None):
+            assert message_marker in extra_context  # the speaker gets it, the log does not
             return "A routine debate claim."
 
     state = create_initial_state(
@@ -94,11 +64,12 @@ def test_agent_node_does_not_log_post_generation_interrupt_text_or_target(capsys
         [{"name": "Bot_1", "stance": "support", "role": "analyst"}],
         {},
     )
-    create_agent_node(Agent(), message_gateway=gateway)(state)
+    note = {"id": "i1", "sender": sender_marker, "kind": "question", "text": message_marker}
+    create_agent_node(Agent(), room=lambda _seat: [note])(state)
 
     output = capsys.readouterr().out
     assert message_marker not in output
-    assert target_marker not in output
+    assert sender_marker not in output
 
 
 def test_provider_cleanup_does_not_log_exception_details(capsys):

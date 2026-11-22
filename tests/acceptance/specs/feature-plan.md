@@ -202,6 +202,8 @@ The final denominator comes from M0's source/document inventory. These case fami
 
 ### F. Real Streamlit GUI (W01-W22)
 
+> Retired: these W cases were written for the Streamlit GUI, which plan row 6.5 removed. The Vue web app's browser checks are the tier-2 tests in `tests/web/` (two browsers on real services, every page in English and Chinese, light and dark, at 1440 and 390 wide).
+
 - W01 Home, navigation, and initial state.
 - W02 Configure 2-4 agents, name/stance/role, rounds, shuffle, termination.
 - W03 duplicate name, empty/long topic, invalid agent count, refresh.

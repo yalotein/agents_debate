@@ -18,7 +18,6 @@ import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.i18n import pick_lang, reader_lang, resolve_debate_language, tr
 from agents_debate.engine import DebateOrchestrator
@@ -123,7 +122,6 @@ class CapturingProvider:
 def test_a_zh_debater_prompt_holds_the_chinese_rule_line_and_stage_name():
     provider = CapturingProvider()
     agent = ProviderAgent(name="Pro", persona="advocate", provider=provider)
-    agent.message_gateway = MessageGateway()
     state = create_initial_state("t", [{"name": "Pro"}], {"language": "zh"})
     state["current_round"] = 2
     state["current_stage"] = "rebuttal"
@@ -139,7 +137,6 @@ def test_a_zh_debater_prompt_holds_the_chinese_rule_line_and_stage_name():
 def test_an_en_debater_prompt_names_english():
     provider = CapturingProvider()
     agent = ProviderAgent(name="Pro", persona="advocate", provider=provider)
-    agent.message_gateway = MessageGateway()
     agent.generate_response(create_initial_state("t", [{"name": "Pro"}], {"language": "en"}))
     assert "Write every speech in English." in provider.calls[0][1]
 
@@ -150,17 +147,6 @@ class ChineseSeat:
 
     def generate_response(self, state, memory_context=None, extra_context=None):
         return f"第{state['current_round']}轮，我认为成本和风险都需要重新评估。", []
-
-
-class InterruptedSeat(ChineseSeat):
-    """While it speaks in round 1, a human types into the interrupt box (F4)."""
-
-    gateway = None
-
-    def generate_response(self, state, memory_context=None, extra_context=None):
-        if state["current_round"] == 1:
-            assert self.gateway.request_human_intervention(message="请回应成本问题")
-        return super().generate_response(state, memory_context, extra_context)
 
 
 class BrokenSeat(ChineseSeat):
@@ -189,9 +175,11 @@ def run_zh_debate(judge=None):
         agents=[AgentConfig(name=name) for name in names],
         termination=TerminationConfig(max_rounds=3),
     )
-    seats = {"Pro": InterruptedSeat("Pro"), "Con": ChineseSeat("Con"), "Down": BrokenSeat("Down")}
+    seats = {"Pro": ChineseSeat("Pro"), "Con": ChineseSeat("Con"), "Down": BrokenSeat("Down")}
     orchestrator = DebateOrchestrator()
-    seats["Pro"].gateway = orchestrator.message_gateway
+    # A person in the room writes to Pro before its first speech (F4; the runner's room).
+    notes = {"Pro": [{"id": "i1", "sender": "林", "kind": "comment", "text": "请回应成本问题"}]}
+    orchestrator.room = lambda seat: notes.pop(seat, [])
     with contextlib.redirect_stdout(io.StringIO()):
         orchestrator.setup(config, prebuilt_agents=seats)
         if judge is not None:
@@ -211,22 +199,19 @@ def assert_no_english_system_line(messages):
             assert not ENGLISH_WORDS.search(line), f"{message['agent_name']}: {line!r}"
 
 
-def test_a_zh_debate_with_no_synthesis_has_no_english_system_line(tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+def test_a_zh_debate_with_no_synthesis_has_no_english_system_line():
     result = run_zh_debate()
     messages = result["state"]["messages"]
     kinds = {message["agent_name"] for message in messages}
-    # opening, facts, circuit, failure, and the human's interrupt
+    # opening, facts, circuit, failure, and the person's message
     assert {"Moderator", "Judge", "System", "Down", "Human"} <= kinds
     assert messages[-1]["content"].startswith(tr("transcript.judge.no_synthesis", "zh"))
     assert result["status"] == "aborted"  # a failed speech still marks the run, in any language
     assert_no_english_system_line(messages)
-    archive = json.loads(open(result["export_path"], encoding="utf-8").read())
-    assert archive["config"]["language"] == "zh"
+    assert result["state"]["config"]["language"] == "zh"
 
 
-def test_a_zh_judge_verdict_has_chinese_labels_and_prompt_line(tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+def test_a_zh_judge_verdict_has_chinese_labels_and_prompt_line():
     footer = {
         "recommendation": "先试点。",
         "confidence": 0.6,

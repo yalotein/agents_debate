@@ -138,7 +138,7 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
 button.link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 
 /* Tabs: the selected one has the 4px accent bar. Rows: 2px dividers, cards at 768px and below. */
-.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 2px solid var(--ds-border); }
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 2px solid var(--ds-border); flex-wrap: wrap; }
 .tab {
   min-height: 40px; padding: 0 12px; background: transparent; border: 0; border-bottom: 4px solid transparent;
   color: var(--ds-text-secondary); font: 700 14px/20px var(--ds-font-heading); cursor: pointer;

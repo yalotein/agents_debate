@@ -7,14 +7,13 @@ from typing import Any, Optional, Tuple
 from langgraph.types import Command
 
 from agents_debate.core.state import DebateState, Resource, append_messages, create_message
-from agents_debate.engine.termination import stop_termination_command
 from agents_debate.i18n import state_lang, tr
 from agents_debate.protocol import evidence
 from agents_debate.protocol.footer import parse_speech
 from agents_debate.protocol.ledger import apply_footer, room_entries
 from agents_debate.protocol.stages import misses
 from agents_debate.utils.diagnostics import log_failure
-from agents_debate.utils.display import print_info, print_warning
+from agents_debate.utils.display import print_warning
 
 logger = logging.getLogger(__name__)
 
@@ -175,31 +174,13 @@ def room_context(notes: list) -> Optional[str]:
     return "People in the room said, in this order:\n" + "\n".join(lines)
 
 
-def precheck_speech(agent_name: str, message_gateway: Optional[Any]) -> Optional[Command]:
-    """Pause/stop pre-checks shared by the speech paths.
-
-    Returns the terminate Command when the debate must abort before the
-    agent speaks (stop requested while paused, or a stop already pending),
-    None when the agent may speak.
-    """
-    if not message_gateway:
-        return None
-    if message_gateway.wait_if_paused():
-        print_info("Stop requested while paused, terminating debate")
-        return stop_termination_command()
-    if message_gateway.check_stop():
-        print_info("Stop requested, terminating debate")
-        return stop_termination_command()
-    return None
-
-
 def failed_speech_command(
     agent: Any, state: DebateState, consumed_human_messages: list, ledger: Optional[list] = None
 ) -> Command[Any]:
     """Record a failed speech in the debate language and count it for the circuit.
 
-    *consumed_human_messages* are human messages already taken off the
-    gateway; they still reach the transcript, ahead of the failure line.
+    *consumed_human_messages* are interventions already taken from the room;
+    they still reach the transcript, ahead of the failure line.
     *ledger* holds the room's questions and flags that turn carried.
     """
     agent_name = agent.name

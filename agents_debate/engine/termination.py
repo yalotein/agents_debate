@@ -9,6 +9,9 @@ from langgraph.types import Command
 from agents_debate.core.state import DebateStage, DebateState, MessageRole
 from agents_debate.utils.text_tokens import text_tokens
 
+#: A stop's termination reason. The words predate the runner and are kept: stored states hold them.
+USER_STOP_REASON = "Human requested stop via message gateway"
+
 
 def max_rounds_of(config: Dict[str, Any]) -> int:
     """The debate's round limit as the state's config carries it."""
@@ -176,16 +179,11 @@ def all_muted_command(agents: Dict[str, Any]) -> Command:
 
 
 def stop_termination_command() -> Command:
-    """The one terminate Command every stop path returns.
-
-    Pause-abort, pre-speech stop, ghost-mode stop and post-speech stop all
-    end the debate at the judge with the same state; building it here keeps
-    the four call sites from drifting apart again.
-    """
+    """The one terminate Command every stop path returns: the rounds end at the judge."""
     return _to_judge(
         {
             "should_terminate": True,
-            "reason": "Human requested stop via message gateway",
+            "reason": USER_STOP_REASON,
             "code": "stopped",
             "consensus_level": 0.0,
             "convergence_score": 0.0,

@@ -1,7 +1,6 @@
 """Exercise the provider-debate example without external credentials or APIs."""
 
 import importlib.util
-import json
 from pathlib import Path
 
 from agents_debate.engine import DebateOrchestrator
@@ -19,7 +18,7 @@ def _load_example():
     return module
 
 
-def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch):
+def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch, capsys):
     class FakeProvider(AgentProvider):
         def get_name(self):
             return "local-fixture"
@@ -54,17 +53,10 @@ def test_run_provider_debate_completes_with_local_provider(tmp_path, monkeypatch
     module = _load_example()
 
     assert module.run_provider_debate(confirmed=True) == 0
-    archives = list((tmp_path / "archives").glob("*.json"))
-    assert len(archives) == 1
-    archive = json.loads(archives[0].read_text(encoding="utf-8"))
-    assert archive["metadata"]["status"] == "completed"
-    assert archive["metadata"]["topic"] == "Should we implement a 4-day work week?"
-    assert {message["agent"] for message in archive["messages"]} >= {
-        "Dr. Economist",
-        "Green Activist",
-        "Tech Founder",
-        "Judge",
-    }
+    assert not (tmp_path / "archives").exists()  # row 6.5: no JSON archive is written
+    output = capsys.readouterr().out
+    for name in ("Dr. Economist", "Green Activist", "Tech Founder"):
+        assert name in output
 
 
 def test_run_provider_debate_warns_once_and_completes_without_memory_package(
@@ -129,16 +121,4 @@ def test_run_provider_debate_warns_once_and_completes_without_memory_package(
     assert "Install the sibling package alongside agents_debate" in output
     assert synthetic_dsn not in output
 
-    archives = list((tmp_path / "archives").glob("*.json"))
-    assert len(archives) == 1
-    archive_text = archives[0].read_text(encoding="utf-8")
-    archive = json.loads(archive_text)
-    assert archive["metadata"]["status"] == "completed"
-    assert archive["metadata"]["topic"] == "Should we implement a 4-day work week?"
-    assert synthetic_dsn not in archive_text
-    assert {message["agent"] for message in archive["messages"]} >= {
-        "Dr. Economist",
-        "Green Activist",
-        "Tech Founder",
-        "Judge",
-    }
+    assert not (tmp_path / "archives").exists()  # row 6.5: no JSON archive is written

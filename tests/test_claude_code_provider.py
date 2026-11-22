@@ -1,4 +1,4 @@
-"""Claude Code provider: output parsing, sandbox flags, retry and interrupt.
+"""Claude Code provider: output parsing, sandbox flags, retry and stop.
 
 Readiness lives in tests/test_claude_readiness.py.
 
@@ -20,7 +20,6 @@ from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.base import validate_agent_result
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.engine.speaker import create_agent_node
 from tests.test_cli_process import pid_alive, wait_for_death, wait_for_marker
 
@@ -359,21 +358,21 @@ print(json.dumps({"type": "result", "result": "safe public answer"}))
     assert "PRIVATE_SYNTHETIC_CLAUDE_KEY" not in command.update["messages"][0]["content"]
 
 
-def test_during_speech_interrupt_kills_provider_and_discards_stale_transcript(
-    fake_claude,
-):
+def test_a_stop_during_a_speech_kills_the_cli_and_discards_its_output(fake_claude):
+    """The runner's stop (row 6.5: the run's stop event, no gateway): the child dies at once,
+    nothing it printed reaches the transcript, and the rounds end at the judge."""
     _, marker = fake_claude(GHOST_OUTPUT_SPAWNER_SCRIPT)
     provider = ClaudeCodeProvider(claude_path="claude", timeout=30)
+    stop = threading.Event()
+    provider._process.cancel = stop  # the runner wires every provider's child to its cancel
     agent = ProviderAgent(name="Speaking", persona="Debater", provider=provider)
-    gateway = MessageGateway()
-    agent.message_gateway = gateway  # production wiring (orchestrator.setup)
     state = create_initial_state(
-        "interrupt latency", agents=[{"name": "Speaking", "stance": "neutral"}], config={}
+        "stop latency", agents=[{"name": "Speaking", "stance": "neutral"}], config={}
     )
     outcome = {}
 
     def run_node():
-        outcome["command"] = create_agent_node(agent, message_gateway=gateway)(state)
+        outcome["command"] = create_agent_node(agent, stop=stop)(state)
 
     thread = threading.Thread(target=run_node)
     thread.start()
@@ -383,47 +382,17 @@ def test_during_speech_interrupt_kills_provider_and_discards_stale_transcript(
         assert pid_alive(child_pid)
 
         started = time.monotonic()
-        gateway.request_human_intervention("urgent correction", source="test", target_agent="Next")
-        provider.stop()
+        stop.set()
         thread.join(timeout=5)
         latency = time.monotonic() - started
-        assert not thread.is_alive(), "speech did not stop promptly after interrupt"
+        assert not thread.is_alive(), "speech did not stop promptly"
     finally:
         provider.cleanup()
         thread.join(timeout=5)
 
     command = outcome["command"]
     assert latency < 2
-    recorded = command.update["messages"]
-    assert len(recorded) == 1
-    assert recorded[0]["agent_name"] == "Human"
-    assert "urgent correction" in recorded[0]["content"]
-    assert "STALE_GHOST_OUTPUT" not in recorded[0]["content"]
-    assert command.update["current_speaker"] == "Next"
-    assert gateway.check_interrupt() is None
-    assert command.goto == "moderator"
-    assert wait_for_death(child_pid), "interrupted CLI descendant survived"
-
-
-def test_idle_interrupt_is_recorded_without_starting_cli(monkeypatch):
-    provider = ClaudeCodeProvider(claude_path="must-not-be-invoked", timeout=1)
-    monkeypatch.setattr(
-        provider,
-        "call_agent",
-        lambda **_kwargs: pytest.fail("idle interrupt must not start a provider call"),
-    )
-    agent = ProviderAgent(name="IdleAgent", persona="Debater", provider=provider)
-    gateway = MessageGateway()
-    gateway.request_human_intervention("idle correction", source="test")
-    state = create_initial_state(
-        "idle interrupt", agents=[{"name": "IdleAgent", "stance": "neutral"}], config={}
-    )
-
-    command = create_agent_node(agent, message_gateway=gateway)(state)
-
-    assert command.goto == "moderator"
-    assert len(command.update["messages"]) == 1
-    assert command.update["messages"][0]["agent_name"] == "Human"
-    assert "idle correction" in command.update["messages"][0]["content"]
-    assert provider._process.proc is None
-    assert gateway.check_interrupt() is None
+    assert command.goto == "judge_node"
+    assert command.update["termination_status"]["code"] == "stopped"
+    assert "STALE_GHOST_OUTPUT" not in str(command.update.get("messages", ""))
+    assert wait_for_death(child_pid), "stopped CLI descendant survived"

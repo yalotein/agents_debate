@@ -8,7 +8,6 @@ reopens on failure.
 """
 
 from agents_debate.agents.provider_agent import ProviderAgent
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state
 from agents_debate.core.state import DebateStage
 from agents_debate.engine.accept import MAX_CONSECUTIVE_FAILURES
@@ -39,9 +38,7 @@ def make_state(names=("Broken",)):
 
 
 def run_times(agent, state, n):
-    gateway = MessageGateway()
-    agent.message_gateway = gateway  # production wiring (orchestrator.setup)
-    node = create_agent_node(agent, message_gateway=gateway)
+    node = create_agent_node(agent)
     for _ in range(n):
         command = node(state)
         for key, value in command.update.items():
@@ -127,12 +124,7 @@ def test_open_circuit_enters_half_open_at_recovery_round_and_closes_on_success()
     state["current_round"] = state["agents"]["Broken"]["circuit_reopen_round"]
     state["current_speaker"] = "Other"
 
-    class NoMentions:
-        @staticmethod
-        def has_pending_messages(_name):
-            return False
-
-    command = ModeratorNode(message_gateway=NoMentions())._select_next_speaker(state)
+    command = ModeratorNode()._select_next_speaker(state)
     assert command.goto == "agent_Broken"
     recovered_agents = command.update["agents"]
     assert recovered_agents["Broken"]["is_active"] is True
@@ -154,12 +146,7 @@ def test_failed_half_open_probe_reopens_until_next_round():
     state["current_round"] = state["agents"]["Broken"]["circuit_reopen_round"]
     state["current_speaker"] = "Other"
 
-    class NoMentions:
-        @staticmethod
-        def has_pending_messages(_name):
-            return False
-
-    command = ModeratorNode(message_gateway=NoMentions())._select_next_speaker(state)
+    command = ModeratorNode()._select_next_speaker(state)
     state.update(command.update)
     state = run_times(agent, state, 1)
     assert state["agents"]["Broken"]["is_active"] is False

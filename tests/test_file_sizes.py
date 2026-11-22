@@ -14,8 +14,6 @@ SOURCE_SUFFIXES = {".py", ".sh", ".js", ".ts", ".vue", ".css"}
 
 #: Set 2026-11-22 (Wave 3 row 3.7). path -> (line ceiling, the wave that deletes it).
 EXEMPT = {
-    "gui/app.py": (2354, "Wave 6: the Vue room replaces Streamlit"),
-    "tests/test_gui_hardening.py": (1289, "Wave 6: deleted with gui/"),
     "agents_debate/utils/memory.py": (726, "Wave 8: memory/front_door.py"),
     "tests/test_memory_recall.py": (845, "Wave 8: deleted with utils/memory.py"),
 }

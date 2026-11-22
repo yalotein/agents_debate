@@ -4,8 +4,8 @@
 This uses the authenticated Claude Code CLI for up to ten speeches. No second
 LLM/API provider, research tool, memory database, or citation network check is
 used. Transcript text is held in memory only and never printed or saved by this
-runner. Archives are verified inside a private temporary directory and removed
-when the run ends.
+runner. The old archive setting points at a private temporary directory, which
+must stay empty: no JSON archive is written (plan row 6.5).
 
 Usage: python "tests/acceptance/scripts/run_live_e03.py" --confirm-live
 """
@@ -91,8 +91,6 @@ def main(argv: list[str] | None = None) -> int:
 
     saved_env = dict(os.environ)
     app: DebateOrchestrator | None = None
-    archive_path: Path | None = None
-    temp_root: str | None = None
     try:
         for key in MODEL_ENV_KEYS:
             os.environ.pop(key, None)
@@ -100,7 +98,6 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
         with tempfile.TemporaryDirectory(prefix="agents-debate-e03-") as output_dir:
-            temp_root = output_dir
             os.environ["AGENTS_DEBATE_OUTPUTS_DIR"] = output_dir
             config = DebateConfig(
                 topic="Should public libraries extend weekend opening hours when budgets are limited?",
@@ -148,17 +145,14 @@ def main(argv: list[str] | None = None) -> int:
 
             state = result.get("state") or {}
             summary = summarize_state(state)
-            archive_path = Path(result.get("export_path") or "")
-            private_archive = archive_path.is_file() and archive_path.resolve().is_relative_to(
-                Path(output_dir).resolve()
-            )
+            no_archive = not any(Path(output_dir).iterdir())
             passed = (
                 summary["rounds"] == [1, 2, 3, 4, 5]
                 and summary["stages"] == list(EXPECTED_STAGES)
                 and summary["per_round"] == {number: 2 for number in range(1, 6)}
                 and summary["speaker_counts"] == {AGENTS[0]: 5, AGENTS[1]: 5}
                 and summary["judge_conclusion"]
-                and private_archive
+                and no_archive
             )
             print(
                 "debate_success=True",
@@ -167,21 +161,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"per_round={summary['per_round']}",
                 f"speaker_counts={summary['speaker_counts']}",
                 f"judge_conclusion={summary['judge_conclusion']}",
-                f"private_archive={private_archive}",
+                f"no_archive={no_archive}",
                 f"assertions_passed={passed}",
             )
             if not passed:
                 return 1
 
-        print(
-            "temporary_archive_cleanup="
-            + str(
-                archive_path is not None
-                and not archive_path.exists()
-                and temp_root is not None
-                and not Path(temp_root).exists()
-            )
-        )
         return 0
     finally:
         if app is not None:

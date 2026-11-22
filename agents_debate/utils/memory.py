@@ -148,8 +148,8 @@ class MemoryClient:
         self.investigation_id: Optional[str] = None
         self._topic: Optional[str] = None
         self._repo = None
-        # Last summary served to an agent; the GUI result page shows it so
-        # users can see what memory recall actually injected.
+        # Last summary served to an agent, so a caller can see what memory
+        # recall actually injected.
         self.last_memory_summary: str = ""
         self._semantic_scope_warning_shown = False
         self.failures = 0  # failed memory calls this debate; any makes ``status`` partial

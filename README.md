@@ -14,8 +14,6 @@
 
 [中文文档](README_zh.md)
 
-**📺 UI walkthroughs:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). Both show a real Codex CLI debate about evaluating Kimi K3 as an in-house model candidate; live messages and source links scroll into view, followed by the completed result. Captions and interface text match each video's language.
-
 </div>
 
 ---
@@ -23,20 +21,20 @@
 ## 🤔 What is agents_debate?
 
 **agents_debate** is an out-of-the-box **multi-agent debate platform**.
-Give it a topic: multiple AI agents take stances, can use available research tools, rebut each other in structured rounds, and produce a conclusion with a round-vocabulary-overlap indicator — while you can interrupt at any time (up to 50 interruptions per debate; later ones are refused). Vocabulary overlap is not a measure of agreement.
+Give it a topic: multiple AI agents take stances, can use available research tools, rebut each other in structured rounds, and produce a conclusion with a round-vocabulary-overlap indicator — while you and your team watch the same room, send messages that reach the next speaker, or take a seat yourself. Vocabulary overlap is not a measure of agreement.
 
 The one-line version:
 
 > Ordinary "multi-agent discussions" talk past each other. agents_debate agents **actually argue** —
-> they name and attack each other's points, tag every reason with its round and evidence source, and hand the mic to whoever @mentions them. You're in the meeting too, and you can bang the table anytime.
+> they name and attack each other's points and tag every reason with its round and evidence source. You're in the meeting too: ask a seat a question, pause, or stop the debate.
 
 You can use it as:
 
 - 🗣️ **An AI opinion arena** — any topic, pro/con/neutral agents debate, with a conclusion and an adjacent-round vocabulary-overlap indicator (not an agreement score)
 - 🔬 **Research with source citations** — debaters can use available search tools and are prompted to cite sources; URL checks report link reachability separately from citation format, not factual correctness ([status semantics](docs/resource_citations.md))
 - 🧭 **Decision-focused setup** — add a shared decision brief so agents and the Judge can use your goals, constraints, and priorities
-- 🛠️ **Per-agent prompt controls** — inspect and edit each debater's fixed system rules in the GUI; defaults start from the built-in rules
-- 🔎 **Visible search activity** — the live view reports whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
+- 🛠️ **Per-seat controls** — each seat picks its agent CLI and model; fixed rules per seat are set through the Python API (`AgentConfig.system_rules`), with defaults from the built-in rules
+- 🔎 **Recorded search activity** — each speech records whether search was disabled, observed, failed, or returned source links; links are not proof that a claim is supported
 - 🧑‍🏫 **A teaching & critical-thinking tool** — watch a viewpoint get attacked, refined, and summarized
 - 👥 **Shared debates** — run a debate on the debate API and everyone in the workspace follows it, steers it or takes a seat
 - 💾 **Debates with memory** — when [agents_memory](https://github.com/yalotein/agents_memory) is installed, configured, and reachable, debates are recorded as structured findings + evidence chains; write failures are non-fatal and may leave memory incomplete
@@ -44,8 +42,8 @@ You can use it as:
 ## ✨ Why agents_debate?
 
 agents_debate focuses on moderated, structured debates. Its repository includes a debate
-state machine, provider-backed agents, a Judge, human-in-the-loop controls, and optional
-integrations for Streamlit and [agents_memory](https://github.com/yalotein/agents_memory).
+state machine, provider-backed agents, a Judge, the debate API with a runner, a web app
+for live rooms, and the required [agents_memory](https://github.com/yalotein/agents_memory) integration.
 The sections below describe the supported components and their setup boundaries; live
 provider and external-service behavior depends on the configuration you supply.
 
@@ -53,28 +51,27 @@ provider and external-service behavior depends on the configuration you supply.
 
 ### 1. Debate engine
 - LangGraph state machine: stages follow from the round count — blind opening → cross-examination (4 rounds or more) → rebuttal → closing
-- Moderator routing: the first speaker moves one seat each round, optional shuffling (Python API), @mention priority jump
-- Termination: the debate runs its rounds unless you stop it, or skips to its closing round once the claim ledger has settled (never on an empty ledger); Judge outputs a conclusion, while the UI separately reports round-vocabulary overlap (not agreement)
+- Moderator routing: the first speaker moves one seat each round
+- Termination: the debate runs its rounds unless you stop it, or skips to its closing round once the claim ledger has settled (never on an empty ledger); Judge outputs a conclusion, while the result separately reports round-vocabulary overlap (not agreement)
 - Debate language: `--language en|zh`, or left out it follows the topic (Chinese characters give `zh`); system lines, stage names and the judge's labels follow it; `--lang` sets the terminal's own language
 
 ### 2. Human control (Human-in-the-loop)
-- Interrupt: send a message mid-debate to cut off the current speech (process-group kill + ghost-mode discard)
-- @mention: promote a specific agent to speak next, carrying your question
-- Pause / resume / stop: full debate lifecycle controls
-- On the debate API: `debates pause|resume|stop` and `debates say` for every member of the workspace
+- Messages to the room: a comment to everyone or a question to one seat rides into the next speech of the seat it is for, fenced as data; it never cuts a speech off
+- A seat for a person: a member takes a human seat and writes the speech in the browser or the terminal
+- Pause / resume / stop: the host's controls; a stop ends the rounds at once and the judge writes no synthesis
+- The same on every face: `debates pause|resume|stop` and `debates say` on the CLI, HTTP and MCP
 
-### 3. Three interfaces
-- 🖥️ **Streamlit web UI**: bilingual (EN/中文), live streaming, archive survives page refreshes; Home + Configure + Live + Results pages
-- Configure the debater CLI, shared decision brief, and each agent's editable system rules; web search can be toggled in advanced settings
-- ⌨️ **CLI & Python API**: install the package to use `agents-debate run "topic"` and `agents-debate debates ...` against the debate API; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
+### 3. Interfaces
+- 🖥️ **Web app** ([`web/`](web/README.md), served by `agents-debate serve`): English and Chinese, light and dark, phone width; sign in with your agents_memory account; workspaces and members, the guided create flow with a seat builder, a live room many people share (the stream resumes after a reload), the report, agents and seat tokens
+- ⌨️ **CLI, MCP & Python API**: `agents-debate run "topic"` and `agents-debate debates ...` against the debate API, the same capabilities as MCP tools; the [confirmed example](examples/quick_start.py) and Python API run a debate in-process
 
 ### 4. Memory & export
-- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy (the GUI shows recalled context); richer retrieval is v0.2. For multi-user GUI deployments, configure a trusted authenticated proxy identity header and stable server-side HMAC secret; the GUI uses it for per-user memory, live-run ownership, and archive directories, fails closed if the identity is missing, and disables the tenant-only semantic index. Do not expose the GUI publicly until the authenticated HTTPS proxy is configured. The Python API uses its configured `tenant`/`user` scope.
-- Completed debates are automatically archived as JSON (`outputs/`) when storage is writable, and browsable in the UI; if saving fails, Results warns and lets you retry export
+- [agents_memory](https://github.com/yalotein/agents_memory) integration: needs the sibling package installed alongside plus `AGENTS_MEMORY_DSN`; failures do not stop the debate but may leave records missing. v0.1 supports finding writes and later recall when the service is healthy; richer retrieval is v0.2. The Python API uses its configured `tenant`/`user` scope.
+- Debates on the debate API are stored in the workspace's tenant store, speech by speech; the report page exports Markdown and JSON. JSON archives written by earlier versions (`outputs/debate_*.json`) become ended debates with `agents-debate import-archive`. The Python API returns its result and writes no file
 
 ### 5. Deployment
-- pip install from a clone, one command; self-hosted. The wheel ships the engine, the debate API and the runner (`pip install agents-debate[server]`); the Streamlit GUI runs from a source checkout (`gui/` is not packaged)
-- Self-hosted: the app and local archives run on your machine. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. Human (HITL) text stays in the local debate archive and is not copied to shared memory. agents_debate itself calls no model API.
+- pip install from a clone, one command; self-hosted. The wheel ships the engine, the debate API and the runner (`pip install agents-debate[server]`); the web app is built from a source checkout (`pnpm -C web build`) and is in the Docker image
+- Self-hosted: the API, the runner and the store run on your hosts. When enabled, the selected CLI sends debate prompts/transcripts to its provider (Anthropic or OpenAI); agents_memory writes extracted findings/evidence from AI-controlled agent speeches to its configured database. Human (HITL) text stays in the debate store and is not copied to shared memory. agents_debate itself calls no model API.
 
 ## 🚀 Quick Start
 
@@ -82,34 +79,36 @@ provider and external-service behavior depends on the configuration you supply.
 
 - Python 3.13+
 - [Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli) installed and logged in (drives the debaters and the judge; no model API key needed)
+- [agents_memory](https://github.com/yalotein/agents_memory), required: it signs people in, hosts the debate store and keeps the memory
 
 A debate runs every round unless a person stops it, or skips to its closing round once the claim ledger has settled (every footer parsed, nothing open; never on an empty ledger). The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
 
-### Three steps
+### Steps
 
 ```bash
-# 1. Clone and install
+# 1. Clone and install (the web app needs Node 20+ and pnpm)
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
 pip install -r requirements.txt
+pnpm -C web install --frozen-lockfile && pnpm -C web build
 
 # 2. Verify the debater engine
 claude --version
 claude auth status
 
-# 3. Launch the web UI
-streamlit run gui/app.py --server.address 127.0.0.1 --server.port 8501
+# 3. Provision and migrate the store once (docs/usage/secrets.md), then start the API and a runner
+source scripts/secrets.sh
+agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
 ```
 
-Open **http://localhost:8501** — type a topic, hit 🚀 开始辩论. The self-hosted GUI opts out of Streamlit usage statistics by default.
-The GUI is available from this source checkout; `gui/` is not included in the wheel or sdist.
+Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. The API needs agents_memory running (sign-in, workspaces) and its database (the debate store); see [docs/usage/secrets.md](docs/usage/secrets.md). Without any service, `python examples/quick_start.py --confirm-live` runs one debate in this process.
 
 **Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
 integration supports Claude Code and Codex); runtime depends on the provider, model, and
-debate settings. The archive lands in `outputs/` when it finishes; a
-crash mid-debate still exports the transcript so far, tagged `aborted`.
+debate settings. Each accepted speech is stored as it lands, so a runner that dies is replaced
+by another that finishes the debate.
 
 <details>
 <summary><b>Headless / programmatic</b></summary>
@@ -142,7 +141,7 @@ print(result["conclusion"])
 </details>
 
 <details>
-<summary><b>Optional: cross-debate memory (agents_memory)</b></summary>
+<summary><b>Cross-debate memory (agents_memory, required)</b></summary>
 
 ```bash
 # Prerequisite: the sibling agents_memory package, installed alongside
@@ -155,7 +154,7 @@ echo 'AGENTS_MEMORY_DSN=postgresql://am_app:<password>@localhost:5432/agents_mem
 Both the sibling package and a working DSN are required. Without either,
 debates run unchanged. When enabled, each debate
 persists as structured findings + citation provenance, and later debates
-recall those findings (the GUI shows what memory recalled). See
+recall those findings. See
 [docs/agents_memory_integration.md](docs/agents_memory_integration.md).
 Important: optional semantic-index recall is tenant-scoped and shared by users
 in the same tenant; it does not enforce per-user privacy within that tenant.
@@ -163,12 +162,12 @@ in the same tenant; it does not enforce per-user privacy within that tenant.
 </details>
 
 <details>
-<summary><b>Docker: not supported yet</b></summary>
+<summary><b>Docker: the API and the web app, no runner</b></summary>
 
-The image does not ship an authenticated debater CLI, so debaters cannot run inside
-it and the GUI's Start button stays disabled. `Dockerfile` and
-`docker-compose.yml` are kept for the GUI shell only. Run the pip path above
-instead; tracked in [issues](docs/issues/README.md).
+The image runs `agents-debate serve` with the built web app (build it first:
+`pnpm -C web build`); `docker-compose.yml` publishes it on host loopback only.
+It ships no agent CLI, so a runner on a host with a logged-in CLI
+(`agents-debate runner`) plays the debates. A runner image is planned.
 
 </details>
 
@@ -177,37 +176,42 @@ instead; tracked in [issues](docs/issues/README.md).
 ```mermaid
 flowchart TB
     subgraph client["Your entry points"]
-        UI["Streamlit Web UI (8501)"]
-        CLI["CLI / Python API"]
+        UI["Web app (Vue)"]
+        CLI["CLI / MCP"]
     end
-    subgraph debate["agents_debate (LangGraph StateGraph)"]
+    API["Debate API<br/>agents-debate serve"]
+    RUN["Runner<br/>agents-debate runner"]
+    subgraph debate["agents_debate engine (LangGraph StateGraph)"]
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
-        MOD["Moderator<br/>routing · interrupts · stages"]
+        MOD["Moderator<br/>routing · stages"]
         TER["Termination (max rounds or stop)<br/>+ Judge on the debater CLI"]
         MEM["MemoryClient<br/>→ agents_memory"]
     end
-    DB[("outputs/*.json<br/>debate archives")]
+    DB[("tenant store<br/>debates · events · speeches")]
     AM[("agents_memory<br/>findings + provenance")]
 
-    UI --> ORCH
-    CLI --> ORCH
+    UI --> API
+    CLI --> API
+    API --> DB
+    RUN --> DB
+    RUN --> ORCH
     ORCH --> AG
     AG --> MOD
     MOD --> TER
     ORCH --> MEM
-    ORCH --> DB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — the UI shows 🟢 URL responded (not fact-checked) / 🟡 format checked only (not fetched) / 🔴 malformed locator per source. Search activity is reported separately from citation status. **Interrupt ≠ wait**: process-group kill + ghost mode means the human voice always wins. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — each source carries `verified` (URL responded, not fact-checked) and `format_valid` (well-formed locator). Search activity is reported separately from citation status. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 
 ```bash
 pytest tests/test_basic.py tests/test_memory_integration.py   # hermetic suite
-black agents_debate/ gui/                                      # formatting
+black agents_debate/ tests/                                    # formatting
 ruff check agents_debate/                                      # lint
+bash scripts/gate_local.sh --tier 2                            # the whole gate, with services
 ```
 
 ## 🗺️ Roadmap
@@ -221,7 +225,7 @@ ruff check agents_debate/                                      # lint
 
 - 📖 Full docs: [`docs/README.md`](docs/README.md)
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
-- 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web app [`web/`](web/README.md) · Streamlit UI [`gui/`](gui/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
+- 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web app [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
 - 🐛 Issues: search [GitHub Issues](https://github.com/yalotein/agents_debate/issues) first; security-sensitive reports must not contain credentials, private debate text, or raw authentication output
 
 Contributions come from the Yalotein dev worker and collaborators. Workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).

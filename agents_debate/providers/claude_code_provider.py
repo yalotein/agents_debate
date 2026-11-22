@@ -42,7 +42,7 @@ class ClaudeCodeProvider(AgentProvider):
 
     sees_tools = True  # the stream carries the WebSearch results
 
-    #: Debate text is untrusted input (Feishu group members, GUI interrupts,
+    #: Debate text is untrusted input (people in the room, imported archives,
     #: other agents). The sandbox is an allow list (see ``_tool_policy_args``);
     #: this deny list is the second lock. WebSearch is controlled by ``web_search``.
     DEFAULT_DISALLOWED_TOOLS = [

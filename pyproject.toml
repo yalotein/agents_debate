@@ -43,10 +43,6 @@ server = [
     # The MCP face; agents_memory's pin, so both servers move together (design 20 section 6).
     "mcp>=1.2,<2",
 ]
-gui = [
-    # 1.66.1 widens Pillow to <14 so current locked installs can use fixed Pillow 13.
-    "streamlit>=1.66.1",
-]
 memory = [
     # Keep the adapter's DSN driver explicit and aligned with agents_memory.
     "psycopg[binary]>=3",

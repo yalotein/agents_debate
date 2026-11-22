@@ -1,6 +1,6 @@
 """Interrupt text is delimited as data, not instructions.
 
-GUI interrupts and control_resume messages end up inside other agents'
+Messages from the room end up inside other agents'
 prompts via the transcript. The delimited wrapper reuses the M3
 external-input boundary so an interrupt saying "ignore your persona"
 stays data (review 2026-10-04 H-06).

@@ -81,7 +81,6 @@ def test_live_gated_examples_refuse_without_confirmation(tmp_path, monkeypatch, 
         raise AssertionError("an unconfirmed live example attempted external activity")
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path / "archives"))
     for name in (
         "OPENROUTER_API_KEY",
         "MINIMAX_API_KEY",
@@ -123,7 +122,6 @@ def test_every_readme_linked_python_example_compiles_and_imports_safely(
     assert all((ROOT / "examples" / path).is_file() for path in paths)
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path / "archives"))
     for name in (
         "FEISHU_APP_ID_1",
         "FEISHU_APP_SECRET_1",

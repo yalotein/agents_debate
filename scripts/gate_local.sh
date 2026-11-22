@@ -128,10 +128,10 @@ for step in $STEPS; do
             if has_mod pytest; then run tests "$PY" -m pytest -q -p no:cacheprovider tests
             else skip tests "pytest not installed"; fi ;;
         ruff)
-            if has_mod ruff; then run ruff "$PY" -m ruff check agents_debate/ gui/ tests/ examples/
+            if has_mod ruff; then run ruff "$PY" -m ruff check agents_debate/ tests/ examples/
             else skip ruff "ruff not installed"; fi ;;
         black)
-            if has_mod black; then run black "$PY" -m black --check agents_debate/ gui/ tests/ examples/
+            if has_mod black; then run black "$PY" -m black --check agents_debate/ tests/ examples/
             else skip black "black not installed"; fi ;;
         mypy)
             if has_mod mypy; then run mypy "$PY" -m mypy agents_debate/

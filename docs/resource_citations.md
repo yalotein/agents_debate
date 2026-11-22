@@ -11,7 +11,7 @@ The resource citation system enables debate agents to provide explicit, structur
 - **Destination Safety**: Probes reject non-public IP destinations, validate each redirect manually (maximum five), and ignore ambient proxy environment variables. Each request resolves the host once, checks every address, and the default transport dials the validated address itself (the URL's host name is kept for `Host` and TLS), so a second DNS answer cannot redirect the probe.
 - **DOI Validation**: Validates DOI format (10.xxxx/xxxxx)
 - **URL Validation**: Checks URL format
-- **Structured Export**: Resources are included in JSON exports with full metadata
+- **Structured Storage**: Resources are kept with each accepted speech, with full metadata
 - **Resource Aggregation**: Collects and categorizes all resources across the debate
 - **Agent Attribution**: Tracks which agents cited which resources
 
@@ -87,60 +87,31 @@ probe confirms existence.
 
 ### Status semantics
 
-| UI status | Meaning | Does not mean |
+| Field values | Meaning | Does not mean |
 |---|---|---|
-| Green / `verified: true` | The HTTP URL check received a successful response | The page supports the citation, the DOI metadata matches, or the cited claim is true |
-| Amber / `format_valid: true`, `verified` false or null | The locator passed a shape check, but was not confirmed by the bounded URL check: it answered 400 or more (`false`), or was not checked (`null`: over the speech's budget or a network error; `false` also when checks are disabled) | That the URL is reachable |
-| Red / `format_valid: false` | The locator failed the supported format check | A network probe was attempted |
+| `verified: true` | The HTTP URL check received a successful response | The page supports the citation, the DOI metadata matches, or the cited claim is true |
+| `format_valid: true`, `verified` false or null | The locator passed a shape check, but was not confirmed by the bounded URL check: it answered 400 or more (`false`), or was not checked (`null`: over the speech's budget or a network error; `false` also when checks are disabled) | That the URL is reachable |
+| `format_valid: false` | The locator failed the supported format check | A network probe was attempted |
 
-These fields are exported as machine-readable values without localized
+These fields are stored as machine-readable values without localized
 display strings. Consumers should preserve this distinction and must not
 present `verified` as factual verification. See the [Chinese status reference](resource_citations_zh.md).
 
-### Search activity in the live view
+### Search activity
 
-For CLI-backed agents, the live view separately reports whether web search was
+For CLI-backed agents, each speech records (`web_research` in its metadata) whether web search was
 disabled, could not be confirmed, failed, returned no source links, or returned
 source links. These statuses are based on provider tool events. An observed
 search call does not mean its results were cited, and returned links do not mean
 the source content supports a claim. Citation URL checks remain separate from
 search activity and do not verify factual accuracy.
 
-## JSON Export Structure
+## Where resources are kept
 
-```json
-{
-  "metadata": { ... },
-  "agents": [ ... ],
-  "messages": [
-    {
-      "id": "...",
-      "agent": "Agent Name",
-      "content": "...",
-      "resources": [
-        {
-          "type": "paper",
-          "title": "...",
-          "authors": [...],
-          "year": 2024,
-          "url": "https://...",
-          "verified": true,
-          "format_valid": true,
-          "confidence": 0.8
-        }
-      ]
-    }
-  ],
-  "resources": {
-    "total_count": 5,
-    "by_type": {
-      "paper": [...],
-      "clinical_trial": [...]
-    },
-    "all_resources": [...]
-  }
-}
-```
+Each accepted speech keeps its resources with the fields above: on the debate API in the store
+(`agents_debate.turns.sources`), and in the Python API's result as
+`result["state"]["messages"][i]["resources"]`. JSON archives written by earlier versions carry the
+same fields per message; `agents-debate import-archive` reads them.
 
 ## API Reference
 

@@ -11,10 +11,6 @@ Related: orchestrator.setup() must refuse provider_type="codex" up front
 speech fail per-turn after the debate has started.
 """
 
-import importlib.util
-import json
-from pathlib import Path
-
 import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
@@ -22,7 +18,6 @@ from agents_debate.core.state import create_initial_state
 from agents_debate.engine.speaker import create_agent_node
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.providers.base import AgentResult, validate_agent_result
-from agents_debate.utils.export import DebateExporter
 
 
 def valid_success(result_text="a real speech") -> AgentResult:
@@ -94,9 +89,6 @@ def agent_state():
 
 
 class TestCallPathDegrades:
-    @pytest.fixture(autouse=True)
-    def clean_message_gateway(self):
-        yield
 
     def test_success_with_empty_result_degrades_to_failed_speech(self):
         agent = make_agent(ContractBreakingProvider(valid_success(result_text="")))
@@ -156,102 +148,6 @@ class TestSpeechFooterWiring:
         assert message["content"] == "my opinion, stated plainly"
         assert message["metadata"]["ledger_parse"] == "absent"
         assert message["metadata"]["footer_code"] == "FOOTER_MISSING"
-
-    def test_export_carries_the_metadata(self, tmp_path):
-        message = run_speech(TaglessAgent("no footer here"))
-        state = create_initial_state(
-            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
-        )
-        state["messages"] = [message]
-        path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "e.json"))
-        exported = json.loads(Path(path).read_text())
-        assert exported["messages"][0]["metadata"]["ledger_parse"] == "absent"
-
-    def test_export_archive_is_private_and_created_atomically(self, tmp_path):
-        message = run_speech(TaglessAgent("private transcript"))
-        state = create_initial_state(
-            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
-        )
-        state["messages"] = [message]
-        destination = tmp_path / "private.json"
-
-        DebateExporter.export_to_json(state, output_path=str(destination))
-
-        assert destination.stat().st_mode & 0o777 == 0o600
-        assert json.loads(destination.read_text())["messages"][0]["content"] == "private transcript"
-        assert list(tmp_path.iterdir()) == [destination]
-
-    def test_failed_export_leaves_no_partial_json_or_temporary_file(self, tmp_path, monkeypatch):
-        import agents_debate.utils.export as export_module
-
-        message = run_speech(TaglessAgent("private transcript"))
-        state = create_initial_state(
-            "tag compliance", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
-        )
-        state["messages"] = [message]
-        destination = tmp_path / "private.json"
-
-        def fail_dump(*args, **kwargs):
-            raise OSError("simulated disk write failure")
-
-        monkeypatch.setattr(export_module.json, "dump", fail_dump)
-        with pytest.raises(OSError, match="simulated disk write failure"):
-            DebateExporter.export_to_json(state, output_path=str(destination))
-
-        assert not destination.exists()
-        assert list(tmp_path.iterdir()) == []
-
-    def test_export_creates_missing_unicode_path_and_replaces_collision(self, tmp_path):
-        message = run_speech(TaglessAgent("new transcript"))
-        state = create_initial_state(
-            "unicode archive", [{"name": "Bot_1", "stance": "support", "role": "Proponent"}], {}
-        )
-        state["messages"] = [message]
-        destination = tmp_path / "缺失目录" / "辩论结果.json"
-        destination.parent.mkdir()
-        destination.write_text("old archive", encoding="utf-8")
-
-        exported_path = DebateExporter.export_to_json(state, output_path=str(destination))
-
-        assert Path(exported_path) == destination
-        assert json.loads(destination.read_text(encoding="utf-8"))["messages"][0]["content"] == (
-            "new transcript"
-        )
-        assert list(destination.parent.iterdir()) == [destination]
-
-
-@pytest.fixture(scope="module")
-def gui():
-    app_path = Path(__file__).resolve().parents[1] / "gui" / "app.py"
-    spec = importlib.util.spec_from_file_location("agents_debate_gui_app_tag_test", app_path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class TestGuiTagBadge:
-    """W7-12: the badge reads the engine's own footer mark, not the deleted tag check."""
-
-    @staticmethod
-    def message(text):
-        from types import SimpleNamespace
-
-        from agents_debate.engine.accept import speech_message
-
-        state = create_initial_state("t", [{"name": "Ada"}], {})
-        agent = SimpleNamespace(name="Ada", provider=None, last_obligations=[])
-        return speech_message(agent, text, state, [])
-
-    def test_a_speech_whose_footer_was_not_read_gets_a_badge(self, gui):
-        badge = gui.tag_badge(self.message('Prose.\n\n```json\n{"position": oops}\n```'))
-        assert "FOOTER_NOT_JSON" in badge
-
-    def test_a_speech_with_a_read_footer_gets_no_badge(self, gui):
-        footer = {"position": "p", "claims": [], "replies": []}
-        assert (
-            gui.tag_badge(self.message("Prose.\n\n```json\n" + json.dumps(footer) + "\n```")) == ""
-        )
-        assert gui.tag_badge({}) == ""
 
 
 class TestCodexFailFast:

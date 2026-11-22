@@ -6,7 +6,7 @@ This directory contains repeatable test code and fixtures for the project. It in
 - `scripts/`: opt-in browser, lifecycle, security, and integration probes.
 - `specs/requirements.md`: project-level test requirements.
 - `specs/feature-plan.md`: reusable feature families and release acceptance criteria.
-- `specs/web-cases.md`: real-browser acceptance actions.
+- `specs/web-cases.md`: the real-browser actions written for the removed Streamlit GUI; the web app's are in `tests/web/`.
 
 The regular automated suite remains `pytest tests/ -q`. Scripts in `scripts/` are not auto-run by pytest. Read each script's module docstring first. Scripts marked live may call Codex, Feishu, a configured memory service, or systemd; run them only against an explicitly selected test environment and with the required confirmation flag. They must not be pointed at production data unless the operator has approved that run.
 

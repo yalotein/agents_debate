@@ -1,6 +1,5 @@
 """Exercise the public quick_debate API through a deterministic local model."""
 
-import json
 from types import SimpleNamespace
 
 from agents_debate.engine import quick_debate
@@ -49,7 +48,6 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
         "conclusion",
         "synthesis",
         "summary",
-        "export_path",
         "memory",
     }
     assert result["memory"] == "off"
@@ -71,70 +69,11 @@ def test_quick_debate_completes_with_local_deterministic_model(tmp_path, monkeyp
         "start_time",
         "end_time",
     } <= result["summary"].keys()
-    archives = list((tmp_path / "archives").glob("*.json"))
-    assert len(archives) == 1
-    archive = json.loads(archives[0].read_text(encoding="utf-8"))
-    assert {
-        "topic",
-        "description",
-        "start_time",
-        "end_time",
-        "total_rounds",
-        "total_messages",
-        "final_stage",
-        "shuffle_enabled",
-        "status",
-    } <= archive["metadata"].keys()
-    assert archive["metadata"]["status"] == "completed"
-    assert archive["metadata"]["topic"] == "Should cities expand public transit?"
-    assert archive["shuffle_history"] == []
-    assert archive["termination"]["round_vocabulary_overlap"] is None
-    assert archive["termination"]["round_vocabulary_overlap_measured"] is False
-    assert isinstance(archive["agents"], list) and archive["agents"]
-    assert {
-        "name",
-        "stance",
-        "role",
-        "speak_count",
-        "is_active",
-        "last_speak_time",
-    } <= archive[
-        "agents"
-    ][0].keys()
-    assert archive["messages"]
-    assert {
-        "id",
-        "agent",
-        "stance",
-        "role",
-        "content",
-        "timestamp",
-        "round",
-        "stage",
-        "metadata",
-        "resources",
-    } <= archive["messages"][0].keys()
-    assert {"content", "timestamp"} <= archive["conclusion"].keys()
-    assert {
-        "should_terminate",
-        "reason",
-        "consensus_level",
-        "convergence_score",
-        "round_vocabulary_overlap",
-        "round_vocabulary_overlap_measured",
-    } <= archive["termination"].keys()
-    assert archive["metadata"]["total_messages"] == len(archive["messages"])
-    assert archive["metadata"]["total_rounds"] >= 1
-    assert {
-        "agents",
-        "termination",
-        "shuffle_speakers",
-        "timeout",
-        "verbose",
-    } <= archive["config"].keys()
-    assert archive["config"]["termination"]["max_rounds"] == 1
-    assert archive["resources"] == {"total_count": 0, "by_type": {}, "all_resources": []}
-    assert {message["agent"] for message in archive["messages"]} >= {
+    # Row 6.5: the run writes no JSON archive, even where the old setting pointed one.
+    assert not (tmp_path / "archives").exists()
+    state = result["state"]
+    assert state["termination_status"]["reason"]
+    assert {message["agent_name"] for message in state["messages"]} >= {
         "Transit planner",
         "Budget analyst",
         "Judge",

@@ -11,17 +11,16 @@ CLI, no API key and no network. Two defects these tests pin:
 
 import contextlib
 import io
-import json
 from collections import Counter
 
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import DebateStage
 from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.engine.termination import round_complete
-from agents_debate.engine import DebateOrchestrator, graph_recursion_limit
+from agents_debate.engine import DebateOrchestrator
+from agents_debate.engine.graph import graph_step_limit
 
 VOCABULARY = [
     "policy",
@@ -55,7 +54,7 @@ class VariedAgent:
         self.provider = None
         self.seed = seed
 
-    def generate_response(self, state, memory_context=None):
+    def generate_response(self, state, memory_context=None, extra_context=None):
         round_number = state["current_round"]
         words = [
             VOCABULARY[(self.seed * 7 + round_number * 5 + i) % len(VOCABULARY)] for i in range(6)
@@ -72,7 +71,7 @@ class RepetitiveAgent:
         self.role = "participant"
         self.provider = None
 
-    def generate_response(self, state, memory_context=None):
+    def generate_response(self, state, memory_context=None, extra_context=None):
         return ("we agree on the budget and the timeline", [])
 
 
@@ -80,8 +79,6 @@ def run_debate(
     agent_count: int,
     max_rounds: int,
     *,
-    shuffle_speakers=False,
-    shuffle_seed=None,
     agent_cls=VariedAgent,
 ):
     """Drive the real graph with fakes; return (result, agent names)."""
@@ -90,8 +87,6 @@ def run_debate(
         topic="test topic",
         agents=[AgentConfig(name=n, role="participant") for n in names],
         termination=TerminationConfig(max_rounds=max_rounds),
-        shuffle_speakers=shuffle_speakers,
-        shuffle_seed=shuffle_seed,
     )
     orchestrator = DebateOrchestrator()
     with contextlib.redirect_stdout(io.StringIO()):
@@ -136,7 +131,7 @@ class TestRoundAccounting:
         assert set(per_agent.values()) == {max_rounds}
 
     def test_the_first_speaker_moves_one_seat_each_round(self):
-        result, names = run_debate(4, 3, shuffle_speakers=False)
+        result, names = run_debate(4, 3)
 
         assert result["success"], result.get("error")
         spoken = speeches(result, names)
@@ -168,45 +163,6 @@ class TestRoundAccounting:
         )
         assert round_complete(state) is True
 
-    def test_configured_shuffle_changes_round_order_and_keeps_speaker_accounting(self):
-        result, names = run_debate(
-            4,
-            2,
-            shuffle_speakers=True,
-            shuffle_seed=0,
-        )
-
-        assert result["success"], result.get("error")
-        spoken = speeches(result, names)
-        round_orders = [
-            [message["agent_name"] for message in spoken if message["round_number"] == round_number]
-            for round_number in (1, 2)
-        ]
-        assert round_orders[0] == ["A3", "A0", "A2", "A1"]
-        assert round_orders[1] == ["A0", "A2", "A1", "A3"]
-        assert all(sorted(order) == sorted(names) for order in round_orders)
-        assert [record["round"] for record in result["state"]["shuffle_history"]] == [1, 2]
-        assert [record["order"] for record in result["state"]["shuffle_history"]] == round_orders
-
-    def test_unseeded_shuffle_records_the_actual_order_for_every_round(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        result, names = run_debate(4, 3, shuffle_speakers=True)
-
-        assert result["success"], result.get("error")
-        spoken = speeches(result, names)
-        round_orders = [
-            [message["agent_name"] for message in spoken if message["round_number"] == round_number]
-            for round_number in (1, 2, 3)
-        ]
-        history = result["state"]["shuffle_history"]
-        assert [record["round"] for record in history] == [1, 2, 3]
-        assert [record["order"] for record in history] == round_orders
-        assert all(len(order) == len(names) and set(order) == set(names) for order in round_orders)
-        assert len(spoken) == len(names) * 3
-        with open(result["export_path"], encoding="utf-8") as archive_file:
-            archive = json.load(archive_file)
-        assert archive["shuffle_history"] == history
-
 
 class TestStageLadder:
     def test_stage_follows_round_position_not_a_fixed_ladder(self):
@@ -226,37 +182,35 @@ class TestStageLadder:
 
 class TestRecursionLimit:
     def test_limit_scales_with_agents_and_rounds(self):
-        assert graph_recursion_limit(3, 5) > 25
-        assert graph_recursion_limit(6, 20) > graph_recursion_limit(3, 5)
+        assert graph_step_limit(3, 5) > 25
+        assert graph_step_limit(6, 20) > graph_step_limit(3, 5)
 
-    def test_ten_interruptions_still_reach_the_judge(self):
-        """RC-02: the fourth interruption used to exhaust the step budget."""
-        gateway = MessageGateway()
+    def test_ten_interventions_still_reach_the_judge(self):
+        """RC-02: interventions ride inside the next speech and cost no graph step."""
         sent = []
-        original = gateway.set_current_speaker
 
-        def speaker_then_interrupt(name):
-            original(name)
-            if len(sent) < 10:  # pending when the next agent node starts
-                sent.append(
-                    gateway.request_human_intervention(f"human note {len(sent)}", source="human")
-                )
+        def room(_seat):
+            if len(sent) >= 10:
+                return []
+            sent.append(len(sent))
+            return [{"id": f"i{len(sent)}", "sender": "Lin", "kind": "comment",
+                     "text": f"human note {len(sent)}"}]  # fmt: skip
 
-        gateway.set_current_speaker = speaker_then_interrupt
         names = ["A0", "A1", "A2"]
         config = DebateConfig(
             topic="t",
             agents=[AgentConfig(name=n, role="participant") for n in names],
             termination=TerminationConfig(max_rounds=5),
         )
-        orchestrator = DebateOrchestrator(message_gateway=gateway)
+        orchestrator = DebateOrchestrator()
+        orchestrator.room = room
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.setup(
                 config, prebuilt_agents={n: VariedAgent(n, i) for i, n in enumerate(names)}
             )
             result = orchestrator.run_debate()
 
-        assert sent == [True] * 10
+        assert len(sent) == 10
         assert result["success"], result.get("error")
         assert len(speeches(result, names)) == 15
         messages = result["state"]["messages"]

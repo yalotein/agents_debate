@@ -1,5 +1,7 @@
 # Browser Acceptance Cases
 
+> Retired: these W cases were written for the Streamlit GUI, which plan row 6.5 removed. The Vue web app's browser checks are the tier-2 tests in `tests/web/` (two browsers on real services, every page in English and Chinese, light and dark, at 1440 and 390 wide).
+
 These cases require a real browser against the frozen candidate. Component tests, source inspection, and a page-open screenshot do not satisfy them. Record browser version, viewport, server command, network/console errors, timestamps, debate ID, and sanitized screenshots/video.
 
 | ID | Real action | Required result |

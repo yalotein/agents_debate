@@ -8,7 +8,6 @@ from threading import Barrier, Event
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.engine import DebateOrchestrator
-from agents_debate.utils.export import DebateExporter
 
 from agents_debate.engine.run import (
     MAX_CONCURRENT_DEBATES,
@@ -102,16 +101,6 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
                 both_first_speakers_ready.wait(timeout=5)
             return f"{self.marker} {self.name} speaking on {state['topic']}", []
 
-    original_export = DebateExporter.export_to_json
-
-    def export_to_topic_file(state, output_path=None, pretty=True, aborted=False, output_dir=None):
-        # Keep the real serializer and filesystem write, but route each run to
-        # its own deterministic path rather than the timestamp-based default.
-        destination = tmp_path / f"{state['topic']}.json"
-        return original_export(state, output_path=str(destination), pretty=pretty, aborted=aborted)
-
-    monkeypatch.setattr(DebateExporter, "export_to_json", staticmethod(export_to_topic_file))
-
     def run_one(topic, scenario):
         names = scenario["agents"]
         config = DebateConfig(
@@ -169,12 +158,5 @@ def test_concurrent_graph_runs_isolate_threads_messages_conclusions_and_exports(
             m["agent_name"] for m in state["messages"] if m["agent_name"] in scenario["agents"]
         } == set(scenario["agents"])
         message_ids.extend(m["id"] for m in state["messages"])
-
-        archive = json.loads((tmp_path / f"{topic}.json").read_text(encoding="utf-8"))
-        assert archive["metadata"]["topic"] == topic
-        assert {agent["name"] for agent in archive["agents"]} == set(scenario["agents"])
-        archived_text = json.dumps(archive, ensure_ascii=False)
-        assert scenario["marker"] in archived_text
-        assert other_marker not in archived_text and other_topic not in archived_text
 
     assert len(message_ids) == len(set(message_ids))

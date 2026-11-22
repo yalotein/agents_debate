@@ -9,12 +9,10 @@ speech or a stopped debate gives the honest "no synthesis" result.
 
 import json
 import threading
-import time
 
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.engine.judge import (
     JUDGE_ATTEMPTS,
@@ -27,7 +25,6 @@ from agents_debate.i18n import tr
 from agents_debate.prompts import JUDGE_SYSTEM_PROMPT
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
-from agents_debate.utils.export import DebateExporter
 
 FOOTER = {
     "recommendation": "Adopt the pilot first.",
@@ -75,8 +72,8 @@ def debate_state(speak: bool = True) -> dict:
     return state
 
 
-def judge_message(provider, state=None, gateway=None):
-    command = JudgeNode(provider, message_gateway=gateway)(state or debate_state())
+def judge_message(provider, state=None, stop=None):
+    command = JudgeNode(provider, stop=stop)(state or debate_state())
     message = command.update["messages"][-1]
     assert message["agent_name"] == "Judge"
     return message
@@ -179,74 +176,27 @@ def test_absent_judge_is_reported():
 
 
 def test_a_stopped_debate_has_no_synthesis_and_no_judge_call():
-    gateway = MessageGateway()
-    gateway.request_stop()
+    stop = threading.Event()
+    stop.set()
     judge = ScriptedJudge(DECIDED_OUTPUT)
-    message = judge_message(judge, gateway=gateway)
+    message = judge_message(judge, stop=stop)
     assert judge.calls == []
     assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
     assert message["content"].startswith(tr("speech_outcome.STOPPED", "en") + " ")  # F19
 
 
 def test_a_stop_during_the_judge_call_is_not_retried():
-    gateway = MessageGateway()
+    stop = threading.Event()
 
     class StoppedMidCall(ScriptedJudge):
         def call_agent(self, instruction, system_prompt=None, work_dir=None):
-            gateway.request_stop()  # the stop kills the call in flight
+            stop.set()  # the runner's cancel kills the call in flight
             return super().call_agent(instruction, system_prompt, work_dir)
 
     judge = StoppedMidCall(None, DECIDED_OUTPUT)
-    message = judge_message(judge, gateway=gateway)
+    message = judge_message(judge, stop=stop)
     assert len(judge.calls) == 1
     assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
-
-
-def test_a_stop_kills_a_slow_judge_call_at_once():
-    gateway = MessageGateway()
-
-    class SlowJudge(ScriptedJudge):
-        def __init__(self):
-            super().__init__()
-            self.killed = threading.Event()
-
-        def call_agent(self, instruction, system_prompt=None, work_dir=None):
-            self.calls.append((instruction, system_prompt))
-            threading.Timer(0.1, gateway.request_stop).start()
-            if self.killed.wait(30):
-                return AgentResult(success=False, result="", trajectory=[], metadata={}, error="x")
-            return AgentResult(success=True, result=DECIDED_OUTPUT, trajectory=[], metadata={})
-
-        def stop(self):
-            self.killed.set()
-
-    judge = SlowJudge()
-    started = time.monotonic()
-    message = judge_message(judge, gateway=gateway)
-    assert time.monotonic() - started < 5
-    assert len(judge.calls) == 1
-    assert message["metadata"]["synthesis"]["reason"] == "STOPPED"
-    assert gateway._callbacks["stop"] == []
-
-
-def test_archive_carries_the_synthesis_and_blind_spots(tmp_path):
-    state = debate_state()
-    state["messages"].append(judge_message(ScriptedJudge(DECIDED_OUTPUT), state=state))
-    archive = json.loads(
-        open(
-            DebateExporter.export_to_json(state, str(tmp_path / "d.json")), encoding="utf-8"
-        ).read()
-    )
-    assert archive["synthesis"]["decided"] is True
-    assert archive["blind_spots"][0]["source"] == "judge_note"
-
-    no_judge = json.loads(
-        open(
-            DebateExporter.export_to_json(debate_state(), str(tmp_path / "e.json")),
-            encoding="utf-8",
-        ).read()
-    )
-    assert no_judge["synthesis"]["reason"] == "JUDGE_ABSENT" and no_judge["blind_spots"] == []
 
 
 def test_setup_gives_the_judge_the_debate_cli_with_web_search_off(monkeypatch):
@@ -268,8 +218,7 @@ def test_setup_gives_the_judge_the_debate_cli_with_web_search_off(monkeypatch):
     orchestrator.stop_all_providers()
 
 
-def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up(tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up():
 
     class Agent:
         def __init__(self, name):
@@ -295,5 +244,4 @@ def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up(tmp_path, 
     assert result["synthesis"]["recommendation"] == "Adopt the pilot first."
     assert "speech from A" in judge.calls[0][0]
     assert judge.cleaned is True
-    archive = json.loads(open(result["export_path"], encoding="utf-8").read())
-    assert archive["synthesis"] == result["synthesis"]
+    assert result["state"]["messages"][-1]["metadata"]["synthesis"] == result["synthesis"]

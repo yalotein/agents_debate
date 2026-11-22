@@ -28,18 +28,8 @@ def _cleanup_all_providers() -> None:
             pass
 
 
-def _export_all_live_checkpoints() -> None:
-    """Best-effort save of committed debate messages before process exit."""
-    for orchestrator in list(_LIVE_ORCHESTRATORS):
-        try:
-            orchestrator.export_partial_checkpoint()
-        except Exception:
-            # A shutdown path must remain fail-safe and never mask the signal.
-            pass
-
-
 def _reap_providers(signum, frame) -> None:
-    """Save committed debate state, stop providers, then die by the signal."""
+    """Stop providers, then die by the signal."""
     _bounded_shutdown_cleanup()
     # Restore the default disposition and re-raise so exit codes and
     # downstream supervisors (docker restart policies, systemd) still see
@@ -51,10 +41,9 @@ def _reap_providers(signum, frame) -> None:
 def install_signal_reapers() -> None:
     """Kill debater CLI subprocesses on SIGINT/SIGTERM/interpreter exit.
 
-    Entry points (cli.main, the GUI, the webhook server) call this once.
-    Signal registration is skipped off the main thread (Streamlit scripts
-    run in worker threads) and in interpreters without full signal
-    support; the atexit hook still covers normal interpreter shutdown.
+    Entry points call this once. Signal registration is skipped off the main
+    thread and in interpreters without full signal support; the atexit hook
+    still covers normal interpreter shutdown.
     """
     global _REAPERS_INSTALLED
     if not _REAPERS_INSTALLED:
@@ -78,9 +67,9 @@ def _reap_all_on_exit() -> None:
 
 
 def _bounded_shutdown_cleanup() -> None:
-    """Best-effort export and cleanup without letting either block shutdown.
+    """Best-effort provider cleanup without letting it block shutdown.
 
-    Filesystem operations and provider implementations can stall indefinitely.
+    Provider implementations can stall indefinitely.
     Run them on a daemon thread and wait for a short shared deadline. The
     interpreter can then exit even if the worker is still blocked; the OS
     reclaims the process memory and remaining handles on process termination.
@@ -89,7 +78,6 @@ def _bounded_shutdown_cleanup() -> None:
 
     def cleanup() -> None:
         try:
-            _export_all_live_checkpoints()
             _cleanup_all_providers()
         finally:
             finished.set()

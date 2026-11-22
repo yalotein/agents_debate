@@ -1,7 +1,7 @@
-"""Reading the JSON archives that ``DebateExporter`` writes (``outputs/debate_*.json``).
+"""Reading the JSON archives older versions wrote (``outputs/debate_*.json``).
 
-One reader for the GUI's history page and for ``agents-debate import-archive``. An archive is
-untrusted data: it is checked for shape here and its text is never interpreted.
+The reader of ``agents-debate import-archive``; nothing writes archives any more (plan row 6.5).
+An archive is untrusted data: it is checked for shape here and its text is never interpreted.
 """
 
 from __future__ import annotations
@@ -10,8 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agents_debate.utils.export import ARCHIVE_SCHEMA_VERSION
-
+ARCHIVE_SCHEMA_VERSION = 1  # the last version written; 0 is an archive with no schema_version
 STATUSES = {"completed", "aborted", "error"}
 
 

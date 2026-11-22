@@ -1,8 +1,9 @@
 """Debate set-up: agents, providers, the judge seat and the LangGraph graph."""
 
 import logging
+import threading
 import uuid
-from typing import Any, Callable, Dict, Optional, cast
+from typing import Any, Callable, Dict, Optional
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph
@@ -10,8 +11,7 @@ from langchain_core.runnables import RunnableLambda
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.agents.provider_agent import ProviderAgent, create_provider_agent
-from agents_debate.core.config import MAX_INTERVENTIONS_PER_DEBATE, DebateConfig
-from agents_debate.core.message_gateway import MessageGateway
+from agents_debate.core.config import DebateConfig
 from agents_debate.core.state import DebateState
 from agents_debate.engine import shutdown
 from agents_debate.engine.judge import JudgeNode
@@ -42,13 +42,6 @@ def graph_step_limit(agent_count: int, max_rounds: int) -> int:
     return 2 * max(1, agent_count) * max(1, max_rounds) + 10
 
 
-def graph_recursion_limit(agent_count: int, max_rounds: int) -> int:
-    """The step budget of the in-process run (the GUI), whose gateway interrupts each
-    cost about two steps (four kept); the gateway refuses any past
-    MAX_INTERVENTIONS_PER_DEBATE. Goes with the gateway (plan row 6.5)."""
-    return graph_step_limit(agent_count, max_rounds) + 4 * MAX_INTERVENTIONS_PER_DEBATE
-
-
 class DebateGraph:
     """Sets up one debate: seats, judge, memory client and the compiled graph.
 
@@ -59,14 +52,12 @@ class DebateGraph:
         self,
         config: Optional[DebateConfig] = None,
         provider_type: str = "claude_code",
-        message_gateway: Optional[MessageGateway] = None,
     ):
         """Initialize orchestrator
 
         Args:
             config: Debate configuration, if None use default configuration
             provider_type: Provider type ("claude_code" or "codex")
-            message_gateway: Optional message gateway for human-in-the-loop (the GUI's)
         """
         self.config = config
         self.agents: Dict[str, BaseAgent] = {}
@@ -75,12 +66,11 @@ class DebateGraph:
         self.memory_client: Optional[MemoryClient] = None
         self.judge_provider: Optional[AgentProvider] = None
         self.provider_type = provider_type
-        # One gateway per debate, reset when the run ends.
-        self.message_gateway = message_gateway or MessageGateway()
+        # Set by the runner's stop: the nodes end the rounds at the next check and the judge
+        # writes no synthesis. The runner's cancel event kills the CLI child in flight.
+        self.stop = threading.Event()
         # Replaced with a fresh id by setup(); see thread_config().
         self.thread_id = f"debate-{uuid.uuid4()}"
-        self._debate_active = False
-        self._output_dir: Optional[str] = None  # run_debate's archive folder
         # The runner's interventions for a seat at a turn boundary (runner/drive.py).
         self.room: Optional[Callable[[str], list]] = None
         # The runner seats a judge CLI also when no debater runs one (a judge seat; F20).
@@ -89,40 +79,13 @@ class DebateGraph:
         shutdown.register(self)
 
     def thread_config(self) -> Dict[str, Any]:
-        """LangGraph config for this debate.
-
-        The GUI reads live messages from the checkpoint, so it must use the
-        same thread id and recursion limit the run uses.
-        """
+        """LangGraph config for this debate: its checkpoint thread and step budget."""
         agent_count = len(self.agents) or len(getattr(self.config, "agents", []) or [])
         max_rounds = self.config.termination.max_rounds if self.config else 5
         return {
             "configurable": {"thread_id": self.thread_id},
-            "recursion_limit": graph_recursion_limit(agent_count, max_rounds),
+            "recursion_limit": graph_step_limit(agent_count, max_rounds),
         }
-
-    def export_partial_checkpoint(self) -> Optional[str]:
-        """Export the latest committed graph state during process shutdown.
-
-        This is intentionally best-effort: signal and interpreter-exit paths
-        must preserve the original exit behavior even if checkpoint reading or
-        archive writing fails.
-        """
-        if not self._debate_active or self.graph is None:
-            return None
-        try:
-            snapshot = self.graph.get_state(self.thread_config())
-            state = getattr(snapshot, "values", None)
-            if not isinstance(state, dict) or not state.get("messages"):
-                return None
-            from agents_debate.utils.export import DebateExporter
-
-            export_path = DebateExporter.export_to_json(
-                cast(DebateState, state), aborted=True, output_dir=self._output_dir
-            )
-            return export_path if isinstance(export_path, str) else None
-        except Exception:
-            return None
 
     def setup(self, config: DebateConfig, prebuilt_agents: Optional[Dict[str, Any]] = None) -> None:
         """Setup debate
@@ -210,7 +173,6 @@ class DebateGraph:
                         stance=agent_config.stance,
                         system_rules=agent_config.system_rules,
                     )
-                    agent.message_gateway = self.message_gateway
                 else:
                     # Create ProviderAgent on this seat's CLI kind and model
                     agent = create_provider_agent(
@@ -223,9 +185,6 @@ class DebateGraph:
                         ),
                         system_rules=agent_config.system_rules,
                     )
-                    # ProviderAgent checks whether a failed CLI call was
-                    # interrupted or stopped; bind that check to this run.
-                    agent.message_gateway = self.message_gateway
 
                 self.agents[agent_config.name] = agent
 
@@ -241,14 +200,14 @@ class DebateGraph:
         workflow = StateGraph(DebateState)
 
         # Add moderator node
-        moderator = ModeratorNode(message_gateway=self.message_gateway)
+        moderator = ModeratorNode()
         workflow.add_node("moderator", moderator)
 
         # Add judge node
         judge = JudgeNode(
             self.judge_provider,
             memory_client=self.memory_client,
-            message_gateway=self.message_gateway,
+            stop=self.stop,
         )
         workflow.add_node("judge_node", judge)
 
@@ -275,7 +234,7 @@ class DebateGraph:
         # Add agent nodes
         for agent_name, agent in self.agents.items():
             node_func = create_agent_node(
-                agent, self.memory_client, self.message_gateway, citation_checker,
+                agent, self.memory_client, self.stop, citation_checker,
                 room=lambda name: self.room(name) if self.room else [],
             )  # fmt: skip
             node_name = f"agent_{agent_name}"

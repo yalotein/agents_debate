@@ -15,8 +15,6 @@ These tests pin:
   measurable; otherwise the label says "no measured consensus".
 """
 
-import json
-
 from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.engine.judge import (
@@ -26,7 +24,6 @@ from agents_debate.engine.judge import (
 )
 from agents_debate.engine.termination import measured_consensus
 from agents_debate.providers.base import AgentResult
-from agents_debate.utils.export import DebateExporter
 from agents_debate.utils.display import print_conclusion
 
 OLD_TEMPLATE_FRAGMENT = "Further discussion or compromise solutions are recommended"
@@ -224,21 +221,6 @@ def test_judge_prompts_reject_unstated_qualitative_inferences():
         assert "only categories explicitly identified" in lowered
         assert "do not infer a speaker's occupation, group membership, or affiliation" in lowered
         assert "does not make the speaker a business owner" in lowered
-
-
-def test_export_keeps_flow_score_separate_from_measured_round_overlap(tmp_path):
-    state = make_state(stop_after_round=2)
-    state["current_round"] = 2
-    state["termination_status"]["consensus_level"] = 0.99
-    expected_overlap = measured_consensus(state)
-    assert expected_overlap is not None and expected_overlap != 0.99
-
-    archive_path = DebateExporter.export_to_json(state, str(tmp_path / "debate.json"))
-    archive = json.loads(open(archive_path, encoding="utf-8").read())
-
-    assert archive["termination"]["consensus_level"] == 0.99
-    assert archive["termination"]["round_vocabulary_overlap"] == expected_overlap
-    assert archive["termination"]["round_vocabulary_overlap_measured"] is True
 
 
 def _answer(text):

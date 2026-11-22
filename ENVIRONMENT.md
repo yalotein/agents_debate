@@ -40,7 +40,7 @@ The Vue app in `web/` needs Node 20 or newer and pnpm (`corepack enable pnpm`). 
 - `langgraph>=1.0.10,<2.0`
 - No model API SDK: debaters and the judge run on the agent CLI
 - `psycopg[binary]>=3` and `sqlalchemy>=2` for the optional memory extra
-- `server`, `gui`, `memory`, and `dev` extras are declared in `pyproject.toml`
+- `server`, `memory`, and `dev` extras are declared in `pyproject.toml`
 
 Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; CI installs the declared requirements and runs a dependency vulnerability audit against that resolution.
 
@@ -63,9 +63,8 @@ Debaters and the judge need the selected local CLI (Claude Code or Codex), logge
 | --- | --- |
 | `AGENTS_DEBATE_LANG`, `LANG` | Language of the `agents-debate` terminal, `en` or `zh`. Order: the `--lang` flag, then `AGENTS_DEBATE_LANG`, then `LANG`, else English. This is the reader's language only; a debate's own language comes from `--language` or, left out, from its topic. |
 | `AGENTS_MEMORY_DSN`, `AGENTS_MEMORY_API_KEY` | Optional shared-memory connection and service credential. See [agents_memory integration](docs/agents_memory_integration.md). |
-| `AGENTS_DEBATE_TRUSTED_USER_HEADER`, `AGENTS_DEBATE_USER_ID_SECRET` | Optional multi-user GUI identity binding. Use only behind an authenticated reverse proxy that removes client-supplied identity headers and sets the configured trusted header. Keep the HMAC secret stable in deployment secret storage; invalid or missing identity fails closed for user-scoped memory access. |
 | `DEBATE_DEBUG`, `AD_ENABLE_CODEX` | `DEBATE_DEBUG=1` turns on debug logs, which can contain private debate content. Codex is refused unless `AD_ENABLE_CODEX=1`, which belongs only on a runner where its read-only sandbox cannot read anything private. The Feishu bot keys, the webhook server settings and `DEBATE_CONTROL_TOKEN` went with the in-process Feishu agents and the webhook server (plan row 5.6); Feishu returns as a bridge that is a client of the debate API. |
 
 Model API keys and `MODERATOR_LLM_*` (which agents_memory's `scripts/secrets.sh` exports) are ignored: no agents_debate code reads them and the debater CLI child does not receive them.
 
-Docker Compose is currently an unsupported GUI-shell preview, not a debate deployment: it does not load `.env` or forward these provider/integration variables. Do not infer source-install environment behavior from the Compose service; see [installation notes](docs/installation.md#docker-not-supported-yet).
+Docker Compose runs the API and the web app only (`AD_DSN` and `AD_PLATFORM_URL` from your shell); it does not load `.env` or forward these variables, and it runs no debater. See [installation notes](docs/installation.md#docker).

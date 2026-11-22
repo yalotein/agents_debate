@@ -1,10 +1,7 @@
-"""User-path polish: quick_start env honoring + GUI browser-locale default (plan M5.4).
+"""User-path polish: quick_start env honoring (plan M5.4).
 
 - examples/quick_start.py builds a config with no model API key; debaters
   and the judge run on the agent CLI.
-- The GUI defaulted to Chinese for every visitor; the default language now
-  derives from the browser locale, falling back to the old default (Chinese)
-  when the locale is missing or maps to neither language.
 """
 
 import importlib.util
@@ -21,16 +18,6 @@ def quick_start():
     """Import examples/quick_start.py without mutating the process environment."""
     path = Path(__file__).resolve().parents[1] / "examples" / "quick_start.py"
     spec = importlib.util.spec_from_file_location("quick_start_example", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-@pytest.fixture(scope="module")
-def gui():
-    """Import gui/app.py without running streamlit (bare mode tolerates it)."""
-    app_path = Path(__file__).resolve().parents[1] / "gui" / "app.py"
-    spec = importlib.util.spec_from_file_location("agents_debate_gui_app_polish_test", app_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -116,26 +103,6 @@ class TestExampleImportPurity:
         monkeypatch.setattr(module, "load_dotenv", lambda *_args, **_kwargs: None)
         assert module.main(["--confirm-live"]) == 2
         assert "Set AGENTS_MEMORY_DSN" in capsys.readouterr().out
-
-
-class TestGuiBrowserLocaleDefault:
-    def test_chinese_locale_maps_to_chinese(self, gui):
-        assert gui._default_language("zh-CN") == "中文"
-        assert gui._default_language("zh_TW") == "中文"
-
-    def test_english_locale_maps_to_english(self, gui):
-        assert gui._default_language("en-US") == "English"
-        assert gui._default_language("EN-gb") == "English"
-
-    def test_missing_or_other_locale_falls_back_to_current_default(self, gui):
-        assert gui._default_language(None) == "中文"
-        assert gui._default_language("") == "中文"
-        assert gui._default_language("fr-FR") == "中文"
-
-    def test_browser_locale_reader_never_crashes_outside_script_run(self, gui):
-        # Bare import context: no script run, so this must return None (or a
-        # string), never raise — the default language must stay derivable.
-        assert gui._browser_locale() is None or isinstance(gui._browser_locale(), str)
 
 
 class TestResearchReportsNotAnnounced:

@@ -1,6 +1,5 @@
 """Run the documented Quick Start entrypoint with a local fake Claude CLI."""
 
-import json
 import stat
 import subprocess
 import sys
@@ -65,15 +64,6 @@ def test_confirmed_quick_start_runs_without_llm_api_keys(tmp_path):
     assert "Debate completed!" in result.stdout
     assert calls_file.exists() and int(calls_file.read_text()) > 0
 
-    archives = list(output_dir.glob("*.json"))
-    assert len(archives) == 1
-    archive = json.loads(archives[0].read_text(encoding="utf-8"))
-    assert archive["metadata"]["status"] == "completed"
-    assert archive["metadata"]["topic"] == "Should we implement universal basic income?"
-    assert {message["agent"] for message in archive["messages"]} >= {
-        "Dr. Sociologist",
-        "Prof. Economist",
-        "Tech Founder",
-        "Union Representative",
-        "Judge",
-    }
+    assert not output_dir.exists()  # row 6.5: no JSON archive is written
+    for name in ("Dr. Sociologist", "Prof. Economist", "Tech Founder", "Union Representative"):
+        assert name in result.stdout

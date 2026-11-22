@@ -1,14 +1,11 @@
-"""Provider shutdown and abort-path export.
-
-Two gaps from review 2026-10-04:
+"""Provider shutdown and the abort path.
 
 - H-31/M-05: nothing killed debater CLI subprocesses when the host process
   got SIGTERM (Ctrl-C, docker stop); scratch dirs also accumulated forever.
-- M-08: when the debate graph crashed mid-run, nothing was exported — the
-  transcript written so far was lost.
+- M-08: when the debate graph crashed mid-run the transcript so far was lost;
+  the result now carries it (no JSON archive is written since plan row 6.5).
 """
 
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,14 +28,6 @@ class TestProviderCleanup:
         provider = ClaudeCodeProvider()
         provider.cleanup()  # must not raise
         assert provider._scratch_dir is None
-
-
-def test_checkpoint_export_ignores_non_mapping_snapshot_values():
-    orchestrator = DebateOrchestrator()
-    orchestrator._debate_active = True
-    orchestrator.graph = SimpleNamespace(get_state=lambda _config: SimpleNamespace(values=object()))
-
-    assert orchestrator.export_partial_checkpoint() is None
 
 
 class FakeProvider:
@@ -91,11 +80,8 @@ class CrashGraph:
         return SimpleNamespace(values=self.values)
 
 
-class TestAbortPathExport:
-    def make_orchestrator(self, tmp_path, monkeypatch):
-        # Exports are anchored at the repo root by default; point them at a
-        # tmp dir via the env override instead of chdir.
-        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
+class TestAbortPath:
+    def make_orchestrator(self):
         orchestrator = DebateOrchestrator(config=DebateConfig(topic="PRIVATE_TOPIC_LOG_CANARY"))
         partial = create_initial_state(
             topic="PRIVATE_TOPIC_LOG_CANARY",
@@ -108,48 +94,20 @@ class TestAbortPathExport:
         orchestrator.graph = CrashGraph(partial)
         return orchestrator
 
-    def test_crash_still_exports_partial_state(self, tmp_path, monkeypatch, capsys):
-        orchestrator = self.make_orchestrator(tmp_path, monkeypatch)
+    def test_crash_returns_the_partial_state_and_writes_no_file(self, tmp_path, capsys):
+        orchestrator = self.make_orchestrator()
         result = orchestrator.run_debate()
 
         assert result["success"] is False
+        assert result["status"] == "failed"
         assert result["error"] == "Debate run failed; exception details omitted"
         output = capsys.readouterr().out
         assert "PRIVATE_MID_DEBATE_CRASH_CANARY" not in output
         assert "PRIVATE_TOPIC_LOG_CANARY" not in output
-        assert result["export_path"], "crash path exported nothing"
-        exported = json.loads(Path(result["export_path"]).read_text())
-        contents = json.dumps(exported)
-        assert "partial speech" in contents
+        assert result["state"]["messages"][0]["content"] == "partial speech"
+        assert "export_path" not in result  # row 6.5: no JSON archive
 
-    def test_crash_export_is_tagged_aborted(self, tmp_path, monkeypatch):
-        # A crash-path export must be distinguishable from a completed
-        # debate's archive: filename and metadata both say aborted.
-        orchestrator = self.make_orchestrator(tmp_path, monkeypatch)
-        result = orchestrator.run_debate()
-
-        assert "aborted" in Path(result["export_path"]).name
-        exported = json.loads(Path(result["export_path"]).read_text())
-        assert exported["metadata"]["status"] == "aborted"
-
-    def test_normal_export_is_not_tagged_aborted(self, tmp_path):
-        from agents_debate.utils.export import DebateExporter
-
-        state = create_initial_state(
-            topic="clean debate", agents=[{"name": "A", "stance": "neutral"}], config={}
-        )
-        state["messages"] = [create_message(agent_name="A", content="done speech", state=state)]
-        path = DebateExporter.export_to_json(state, output_path=str(tmp_path / "clean.json"))
-        assert "aborted" not in Path(path).name
-        exported = json.loads(Path(path).read_text())
-        assert exported["metadata"]["status"] == "completed"
-
-    def test_human_stop_exports_partial_archive_as_aborted(self, tmp_path, monkeypatch):
-        from agents_debate.core.message_gateway import MessageGateway
-
-        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-        gateway = MessageGateway()
-
+    def test_a_stop_mid_run_ends_at_the_judge_with_the_partial_transcript(self):
         class StopOnSecondAgent:
             def __init__(self, name):
                 self.name = name
@@ -159,7 +117,7 @@ class TestAbortPathExport:
 
             def generate_response(self, state, memory_context=None):
                 if self.name == "B":
-                    gateway.request_stop()  # the GUI's stop button mid-run
+                    orchestrator.stop.set()  # the runner's stop, mid-speech
                 return f"speech from {self.name}", []
 
         config = DebateConfig(
@@ -169,7 +127,7 @@ class TestAbortPathExport:
                 {"name": "B", "stance": "neutral", "role": "participant"},
             ],
         )
-        orchestrator = DebateOrchestrator(message_gateway=gateway)
+        orchestrator = DebateOrchestrator()
         orchestrator.setup(
             config,
             prebuilt_agents={name: StopOnSecondAgent(name) for name in ("A", "B")},
@@ -178,16 +136,13 @@ class TestAbortPathExport:
 
         assert result["success"] is False
         assert result["status"] == "stopped"
-        archive = json.loads(Path(result["export_path"]).read_text(encoding="utf-8"))
-        assert archive["metadata"]["status"] == "aborted"
-        assert "_aborted" in Path(result["export_path"]).name
-        speakers = [message["agent"] for message in archive["messages"]]
+        assert result["synthesis"]["reason"] == "STOPPED"
+        speakers = [message["agent_name"] for message in result["state"]["messages"]]
         assert "A" in speakers
         assert "B" not in speakers
+        assert not orchestrator.stop.is_set()  # cleared for the next run
 
-    def test_provider_failure_exports_partial_archive_as_aborted(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("AGENTS_DEBATE_OUTPUTS_DIR", str(tmp_path))
-
+    def test_provider_failure_marks_the_run_aborted(self):
         class AlwaysFailsAgent:
             name = "Broken"
             stance = "neutral"
@@ -207,12 +162,10 @@ class TestAbortPathExport:
 
         assert result["success"] is False
         assert result["status"] == "aborted"
-        archive = json.loads(Path(result["export_path"]).read_text(encoding="utf-8"))
-        assert archive["metadata"]["status"] == "aborted"
-        assert any("Speech failed" in message["content"] for message in archive["messages"])
+        assert any(m["metadata"].get("speech_failed") for m in result["state"]["messages"])
 
-    def test_providers_stopped_even_after_crash(self, tmp_path, monkeypatch):
-        orchestrator = self.make_orchestrator(tmp_path, monkeypatch)
+    def test_providers_stopped_even_after_crash(self):
+        orchestrator = self.make_orchestrator()
         provider = FakeProvider()
         orchestrator.agents = {"A": FakeAgent(provider)}
         orchestrator.run_debate()

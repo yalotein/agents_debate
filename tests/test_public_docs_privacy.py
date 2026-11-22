@@ -8,7 +8,6 @@ DOC_ROOTS = (
     ROOT / "docs",
     ROOT / "examples",
     ROOT / "agents_debate",
-    ROOT / "gui",
     ROOT / "tests",
 )
 ROOT_DOCS = (

@@ -26,7 +26,7 @@ result = orchestrator.run_debate()
 if result["success"]:
     print(result["conclusion"])          # judge's final conclusion
     print(result["state"]["termination_status"])  # termination reason and round overlap
-    # full transcript also exported to outputs/debate_<timestamp>.json
+    # result["state"]["messages"] is the transcript; nothing is written to disk
 ```
 
 #### Return and error contracts
@@ -36,24 +36,24 @@ if result["success"]:
 (a human stop), `failed` (the run crashed) or `refused`; `success` is `True` only
 for `completed`. A run that reached the end of the graph (`completed`, `aborted`,
 or `stopped` mid-run) also contains `state`, `conclusion`, `synthesis`, `summary`,
-and `export_path` (a path or `None` if export failed). `synthesis` is the judge's
+and `memory` (`ok`, `partial` or `off`). `synthesis` is the judge's
 verdict in a fixed shape: `method` (`judge_seat` or `none`), `text`,
 `recommendation`, `confidence`, `decisive_claims`, `decided` and `reason`.
 `decided` is `True` only when the judge seat (the debate's own CLI, web search
 off) wrote a verdict whose JSON footer parsed. Otherwise `reason` says why:
 `JUDGE_FOOTER` (text kept, footer unreadable), `JUDGE_FAILED` (two failed
 calls), `JUDGE_ABSENT`, `NO_SPEECHES` or `STOPPED`; `conclusion` then starts
-with the fixed "no synthesis" line, never a template. The JSON archive carries
-the same `synthesis` and the judge's `blind_spots`. Every other status carries a
-sanitized `error`; a stop requested before execution returns
-`"Stop requested via message gateway"` without an archive. A process-wide
+with the fixed "no synthesis" line, never a template. Every other status carries a
+sanitized `error`. `orchestrator.stop` is a `threading.Event`: set before the run,
+it returns `"Stop requested"`; set during the run, the rounds end at the next
+speech boundary and the judge writes no synthesis. A process-wide
 concurrency refusal returns `"At most 2 debates may run concurrently in this
-process"` and `export_path=None`. A `failed` run includes `export_path` when an
-aborted transcript was saved. A stop that kills an in-flight speech and unwinds
-the graph with an exception is `stopped`, not `failed`, and carries the partial
-`state` and `export_path`. `output_dir` sets the archive folder (the GUI passes
-its per-user folder); the default is `outputs/`. The GUI worker calls
-`run_debate()` too, so a GUI debate joins its process's live set like any other, and a shutdown's partial archive also lands in `output_dir`. A stop kills the judge's call in flight as it does a speech. Raw provider exceptions are not returned; their
+process"`. A `failed` run, and a stop that kills an in-flight speech and unwinds
+the graph with an exception, carry the partial `state` read from the run's
+checkpoint (`{}` when there is none). `run_debate()` writes no file: keep what
+you need from the result. Debates that must outlive the process run on the
+debate API and its runner (`agents-debate serve --with-runner`), which store them.
+Raw provider exceptions are not returned; their
 type and stack frames go to the `agents_debate` logger (the message text only
 with `DEBATE_DEBUG=1`). Calling `run_debate()` before `setup()` raises
 `RuntimeError`.
@@ -68,9 +68,9 @@ structured summary when found, or `{"error": ...}` when unavailable/not started;
 Current public call signatures (arguments and defaults; annotations omitted):
 
 ```text
-DebateOrchestrator(config=None, provider_type='claude_code', message_gateway=None)
+DebateOrchestrator(config=None, provider_type='claude_code')
 DebateOrchestrator.setup(config, prebuilt_agents=None)
-DebateOrchestrator.run_debate(config=None, output_dir=None)
+DebateOrchestrator.run_debate(config=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None, language=None)
 MemoryClient(dsn=None, api_key=None, tenant='agents_debate', user=None, semantic_index_enabled=True)
 MemoryClient.record_finding(claim, agent_name, stance='neutral', evidence=None, status='claimed')
@@ -83,7 +83,7 @@ Every configuration model rejects unknown fields with a validation error.
 
 | Model | Key fields |
 |---|---|
-| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `memory=MemoryConfig()`, `workspace=None`, `shuffle_speakers=False`, `shuffle_seed=None`, `timeout=300` (30–600 seconds), `verbose=True` |
+| `DebateConfig` | `topic` (required; ≤2,000 chars), `description=None` (≤10,000 chars; shared human decision brief), `language=None` (`en`/`zh`; left out, it is settled when the config is built: `zh` if the topic holds a Chinese character, else `en`), `agents=[]`, `termination=TerminationConfig()`, `provider_config=None` (only `model`, `web_search`, `timeout`), `memory=MemoryConfig()`, `workspace=None`, `timeout=300` (30–600 seconds), `verbose=True` |
 | `AgentConfig` | `name=''` (≤80 chars), `stance='neutral'` (`support`/`oppose`/`neutral`), `role=''` (≤3,000 chars; empty becomes the debate language's generic participant role), `system_prompt=None` (≤12,000 chars), `system_rules=None` (≤12,000 chars; per-agent fixed CLI rules), `provider=None` (`claude_code`/`codex`; None uses the debate's), `model=None` (≤200 chars; this seat's model) |
 | `TerminationConfig` | `max_rounds=5` (1–20), `early_stop=True` (skip to the closing round once the claim ledger settles) |
 | `MemoryConfig` | `enabled=None` (auto-enable from `AGENTS_MEMORY_DSN`; explicit `False` opts out), `dsn=None`, `api_key=None`, `tenant='agents_debate'`, `user=None` (means the tenant value), `semantic_index_enabled=True`, `auto_store=True` — see [agents_memory_integration.md](agents_memory_integration.md) |
@@ -91,15 +91,13 @@ Every configuration model rejects unknown fields with a validation error.
 
 A debate runs `max_rounds` rounds unless a person stops it or every seat is muted, except that the debate skips to its closing round only when the claim ledger has settled: from round 3 on, every active debater's footers parsed in the last two rounds, each owns a claim, nothing was added in those rounds and no claim, attack or question is open (`early_stop`, default on; never on an empty ledger). Closing and the judge still run (decision B16; `status_reason` `early_stop`). Stages follow from the round count: round 1 is a blind opening (no seat sees another seat's speech or claims), round 2 is cross-examination when there are 4 rounds or more, the middle rounds are rebuttals and the last is the closing; the first speaker moves one seat each round. A footer that lacks what its stage asks for (a claim, a cross-question, an answer to each listed duty, `would_change_my_mind`; no new claim in closing) is a miss stored in `speech.accepted.ledger.misses`, never a failed speech. The word-overlap stop is gone. The adjacent-round vocabulary overlap is measured and reported, never acted on; it is a repetition/topic-overlap signal, not a measure of agreement. Chinese text counts as overlapping two-character pairs (`agents_debate.utils.text_tokens`).
 
-The debate language drives every system line stored in the transcript (opening notice, failure and circuit notices, the judge's "no synthesis" facts and verdict labels), the stage name and one language rule line in each debater and judge prompt. The rest of the prompt frame stays English and speeches are never translated. The texts live in `agents_debate/locales/en.json` and `zh.json`, read through `agents_debate.i18n.tr`. The archive config records `language`.
+The debate language drives every system line stored in the transcript (opening notice, failure and circuit notices, the judge's "no synthesis" facts and verdict labels), the stage name and one language rule line in each debater and judge prompt. The rest of the prompt frame stays English and speeches are never translated. The texts live in `agents_debate/locales/en.json` and `zh.json`, read through `agents_debate.i18n.tr`.
 
-In JSON archives, `termination.consensus_level` is the adjacent-round overlap at the end of the last round (kept for compatibility). `termination.round_vocabulary_overlap` is the transcript-derived value (or `null`), paired with `termination.round_vocabulary_overlap_measured`; consumers should use the latter fields for the displayed round-overlap metric. Legacy archives without these fields are treated as unmeasured by the GUI.
-
-Full debate archives declare top-level `schema_version: 1`. Archives without `schema_version` are treated as legacy version 0 and remain readable when their required structure is valid; explicit unsupported or malformed versions are rejected with the generic unsupported-format message. The GUI does not rewrite or migrate legacy files in place. Transcript-only `export_messages_only()` output is a JSON list, not a full debate archive, and does not use this schema field.
+Archives written by earlier versions (`outputs/debate_*.json`, `schema_version: 1`, or none for legacy version 0) are read only by `agents-debate import-archive`, which turns each into an ended debate of a workspace; see [secrets](usage/secrets.md#import-old-archives).
 
 ### Resource limits
 
-`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 4 probes per speech, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. A GUI intervention is capped at 2,000 characters.
+`DebateConfig` accepts at most 6 agents, 20 rounds, and a 2,000-character topic. The optional shared human decision brief is capped at 10,000 characters; role descriptions at 3,000 and agent system prompts at 12,000. Workspace inputs have per-list and per-item bounds enforced by Pydantic. Each process runs at most 2 debate graphs concurrently; further starts return a capacity error. Citation existence checks allow at most 4 probes per speech, at most 4 concurrently, with each connect/read timeout no greater than 30 seconds. A message to the room is capped at 2,000 characters.
 
 ### MemoryClient (`agents_debate.utils.memory`)
 
@@ -164,17 +162,7 @@ CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is
 
 ### Web app
 
-`agents-debate serve` also serves the Vue app built into `web/dist` (`pnpm -C web build`) on the same origin as `/ad/v1`, with a Content-Security-Policy that loads only from that origin. Any path outside `/ad` and `/am` that is not a built file gets the app, whose router answers it; this includes the mailed-link landings `/workbench#/auth/invite`, `#/auth/reset` and `#/auth/magic`, which agents_memory points at this origin when its `AM_AUTH_LINK_BASE` is set. The app signs in with the `ad_session` cookie and calls only the routes below; its types are generated from `/openapi.json` (`pnpm -C web check:api`). This build has sign-in, the three mailed-link pages, the workspace switcher, members and invites, access keys, the debate list and archive, the guided create flow with its seat builder, the live room of a debate that has not ended (the stream below with `Last-Event-ID` resume, presence, the current speaker and the next two, messages, the host's pause, resume and stop, and a human seat played from the browser through `turns.next`, `turns.submit` and `turns.decline`), and the report of an ended debate (its verdict as `result.get` returns it, and the transcript); see [`web/README.md`](../web/README.md).
-
-### GUI
-
-The Streamlit GUI is available only from a source checkout; `gui/` is not included in the wheel or sdist. Run the command below from the repository root.
-
-```bash
-streamlit run gui/app.py --server.port 8501
-```
-
-Programmatically the GUI is a thin client over the same API: it builds a `DebateConfig`, calls `DebateOrchestrator` in a background thread, and streams `MessageGateway` traffic to the page. Pause, resume, stop and its interventions (to everyone or to one seat) map to `MessageGateway` calls; the gateway goes with the GUI.
+`agents-debate serve` also serves the Vue app built into `web/dist` (`pnpm -C web build`) on the same origin as `/ad/v1`, with a Content-Security-Policy that loads only from that origin. Any path outside `/ad` and `/am` that is not a built file gets the app, whose router answers it; this includes the mailed-link landings `/workbench#/auth/invite`, `#/auth/reset` and `#/auth/magic`, which agents_memory points at this origin when its `AM_AUTH_LINK_BASE` is set. The app signs in with the `ad_session` cookie and calls only the routes below; its types are generated from `/openapi.json` (`pnpm -C web check:api`). This build has sign-in, the three mailed-link pages, the workspace switcher, members and invites, access keys, the debate list and archive, the guided create flow with its seat builder, the live room of a debate that has not ended (the stream below with `Last-Event-ID` resume, presence, the current speaker and the next two, messages, the host's pause, resume and stop, and a human seat played from the browser through `turns.next`, `turns.submit` and `turns.decline`), the agents page with seat tokens, settings, and the report of an ended debate (its verdict as `result.get` returns it, and the transcript); see [`web/README.md`](../web/README.md). It replaces the Streamlit GUI, which was removed in plan row 6.5.
 
 ## Debate API (`/ad/v1`)
 

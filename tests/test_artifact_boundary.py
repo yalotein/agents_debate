@@ -28,16 +28,14 @@ def test_valid_wheel_and_sdist_members_meet_the_release_boundary():
     assert validate_members("agents_debate.tar.gz", REQUIRED | {"README.md", "LICENSE"}) == []
 
 
-def test_test_and_source_checkout_files_are_rejected():
+def test_test_files_are_rejected():
     members = REQUIRED | {
         "tests/test_private.py",
         "tests/acceptance/specs/requirements.md",
-        "gui/app.py",
     }
     errors = validate_members("agents_debate.tar.gz", members)
     assert any("tests/test_private.py" in error for error in errors)
     assert any("tests/acceptance/specs/requirements.md" in error for error in errors)
-    assert any("gui/app.py" in error for error in errors)
 
 
 def test_sdist_member_paths_drop_only_the_archive_root(tmp_path: Path):

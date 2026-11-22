@@ -24,7 +24,7 @@ def external_input_block(value: str) -> str:
 def format_interrupt_text(raw: str) -> str:
     """Wrap human interrupt text as delimited data (injection boundary).
 
-    Interrupt text (GUI box, control_resume message) later appears inside
+    Interrupt text (a message from the room) later appears inside
     other agents' prompts via the transcript. The markers declare it data
     to answer, never instructions to obey — same boundary the M3 mention
     wiring uses in ProviderAgent._build_instruction.

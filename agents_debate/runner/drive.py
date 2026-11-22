@@ -172,7 +172,7 @@ class Driver:
         self.stopping = True
         self.cancel.set()
         if self.engine is not None:
-            self.engine.message_gateway.request_stop()  # its callbacks kill the child now
+            self.engine.stop.set()  # the nodes end the rounds; the cancel above kills the child
 
     # -- run -----------------------------------------------------------------------------------
 
@@ -196,7 +196,7 @@ class Driver:
                     provider.offer = lambda k, i, p: seating.offer(self, k, i, p)
             self.engine = engine
             if self.stopping:  # a stop seen during set-up
-                engine.message_gateway.request_stop()
+                engine.stop.set()
             if self.abandoned.is_set():
                 raise Abandoned
             engine.room = lambda seat: self.notes.pop(seat, [])

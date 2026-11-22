@@ -40,7 +40,7 @@ def test_debate_config_has_no_model_api_field():
 def test_no_model_api_key_name_in_product_code():
     hits = [
         f"{path.relative_to(ROOT)}:{number}"
-        for folder in ("agents_debate", "gui")
+        for folder in ("agents_debate",)
         for path in sorted((ROOT / folder).rglob("*.py"))
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if KEY_NAMES.search(line)

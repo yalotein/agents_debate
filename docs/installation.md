@@ -32,29 +32,21 @@ To run debates a team shares, start the debate API and a runner (`agents-debate 
 
 Before starting, verify the CLI you selected with `claude --version` or `codex --version`.
 
-## GUI
+## Web app
 
-The web UI is built with Streamlit and is available only from a source checkout; `gui/` is not included in the wheel or sdist. Run this from the cloned repository root:
+The web app lives in `web/` (Vue). It needs Node 20 or newer and pnpm (`corepack enable pnpm`):
 
 ```bash
-streamlit run gui/app.py --server.port 8501
-# Open http://localhost:8501
+pnpm -C web install --frozen-lockfile
+pnpm -C web build                       # writes web/dist
+agents-debate serve --with-runner       # loopback only; open http://127.0.0.1:8010
 ```
 
-The GUI has no sign-in, so the repository's `.streamlit/config.toml` binds it to `127.0.0.1`; put an authenticating proxy in front before exposing it. The GUI reads the repository's `.env` at start. A browser refresh keeps you attached to a running debate: the page URL carries the run id and a private owner token, so do not share that URL.
+`agents-debate serve` serves `web/dist` on the API's own origin. You sign in with your agents_memory account, so agents_memory must be running at `AD_PLATFORM_URL`, and the store must be provisioned and migrated first ([usage/secrets.md](usage/secrets.md)). Pages: the workspace and its members, invites and access keys; the debate list and archive; the guided create flow with a seat builder; the live room (messages to the room, the host's pause, resume and stop, a human seat played in the browser); the report with Markdown and JSON export; agents and seat tokens; settings. English and Chinese, light and dark. See [`web/README.md`](../web/README.md).
 
-GUI pages:
-- **Configure** — select the debater CLI, enter a topic and shared decision brief, choose agent roles, and edit each agent's fixed system rules; advanced settings include model and web-search controls
-- **Live** — real-time debate stream with pause/resume/stop and interventions to everyone or one seat
-- **Result** — full transcript, conclusion, adjacent-round vocabulary-overlap indicator (not agreement), JSON export
+## Docker
 
-## Docker (not supported yet)
-
-Docker Path B is frozen for v0.1. `docker compose up` starts only a
-loopback-bound Streamlit shell. The image does not install or authenticate a
-debater CLI, so no debate can run and the GUI disables Start. It is not a
-local, remote, or production deployment path. Use the source installation
-above; remaining image work is tracked as [I-015](issues/2026-09-04-docker-image-cannot-run-debates.md).
+`docker compose up` builds the image of `agents-debate serve` with the built web app (run `pnpm -C web build` first) and publishes it on host loopback only. It reads `AD_DSN` and `AD_PLATFORM_URL` from your shell. It ships no agent CLI: debates are played by `agents-debate runner` on a host where the CLI is logged in.
 
 ## Optional: agents_memory (shared memory)
 
@@ -74,7 +66,7 @@ forms; the sibling `agents_memory` package supplies SQLAlchemy and its
 
 Auto-enabled when `AGENTS_MEMORY_DSN` is present and `memory.enabled` is unset; `memory.enabled=False` explicitly opts out. Debates run unchanged if memory is unavailable. Full guide: [agents_memory_integration.md](agents_memory_integration.md).
 
-Privacy note: optional semantic-index recall is tenant-scoped and cannot isolate users in the same tenant. The multi-user GUI therefore requires an authenticated reverse proxy, derives the memory `user` from its trusted subject header, fails closed if identity is missing, and disables the semantic index. The same identity scopes GUI live-run ownership and archive directories. Configure `AGENTS_DEBATE_TRUSTED_USER_HEADER` and `AGENTS_DEBATE_USER_ID_SECRET` in the deployment secret store. Do not expose the GUI publicly until this proxy path is configured and verified.
+Privacy note: optional semantic-index recall is tenant-scoped and cannot isolate users in the same tenant.
 
 ## Environment notes
 

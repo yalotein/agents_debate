@@ -17,7 +17,6 @@ REQUIRED_MEMBERS = {
     "agents_debate/migrations/0001_tenant.sql",
 }
 FORBIDDEN_COMPONENTS = {"tests", ".env", ".venv", "outputs"}
-FORBIDDEN_PATHS = {"gui/app.py", "gui/interventions.py"}
 
 
 def archive_members(artifact: str) -> set[str]:
@@ -43,8 +42,6 @@ def validate_members(artifact: str, members: set[str]) -> list[str]:
         path = PurePosixPath(member)
         if FORBIDDEN_COMPONENTS.intersection(path.parts):
             errors.append(f"forbidden member: {member}")
-        if member in FORBIDDEN_PATHS or member.endswith(("/gui/app.py", "/gui/interventions.py")):
-            errors.append(f"source-checkout-only GUI member: {member}")
     return errors
 
 

@@ -20,9 +20,6 @@ PROBE_ROOT = ROOT / "tests" / "acceptance" / "scripts"
         ("p05_codex_prompt_boundary_probe.py", "--confirm-live"),
         ("claude_debater_read_canary.py", "--confirm-live"),
         ("run_live_e03.py", "--confirm-live"),
-        ("w06_codex_apptest_probe.py", "--confirm-live"),
-        ("w15_codex_concurrent_browser_probe.py", "--confirm-live"),
-        ("w18_codex_slow_provider_probe.py", "--confirm-live"),
     ),
 )
 def test_real_provider_probes_exit_before_external_work_without_confirmation(

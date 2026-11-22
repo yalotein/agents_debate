@@ -12,7 +12,6 @@ import io
 from datetime import datetime, timedelta, timezone
 
 from agents_debate.core.config import SECRET_FIELDS, AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.core.state import create_initial_state, get_debate_history
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.engine.accept import room_messages
@@ -53,7 +52,7 @@ def run(deadline: datetime | None = None) -> tuple[dict, list]:
         agents=[AgentConfig(name=n, role="participant") for n in NAMES],
         termination=TerminationConfig(max_rounds=5),
     )
-    engine = DebateOrchestrator(message_gateway=MessageGateway())
+    engine = DebateOrchestrator()
     with contextlib.redirect_stdout(io.StringIO()):
         engine.setup(config, prebuilt_agents={n: RoomAgent(n, queue, heard) for n in NAMES})
 

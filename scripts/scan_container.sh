@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the GUI image and fail on any HIGH or CRITICAL OS-package CVE.
+# Build the API image and fail on any HIGH or CRITICAL OS-package CVE.
+# The image copies web/dist: build the web app first (the gate's web step does).
 # Local-gate step (this repo has no CI). Needs Docker; Trivy runs as a pinned
 # container, so nothing is installed on the host. A missing Docker is a
 # failure, not a skip.

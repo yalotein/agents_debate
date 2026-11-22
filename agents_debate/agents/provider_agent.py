@@ -5,19 +5,16 @@ Generate statements through an implemented Provider Agent integration.
 
 import logging
 import re
-import threading
 from typing import List, Optional, Tuple, cast
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.citations.resources import extract_resources_from_text
 from agents_debate.core.state import DebateState, MessageRole, Resource, get_debate_history
-from agents_debate.core.message_gateway import MessageGateway
 from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
 from agents_debate.providers.base import (
     SPEECH_BYTES,
     AgentProvider,
-    AgentResult,
     enforce_agent_result_contract,
 )
 from agents_debate.protocol.footer import FOOTER_FORMAT, FOOTER_REMINDER, parse_speech
@@ -127,8 +124,8 @@ class ProviderAgent(BaseAgent):
             background: Background description
             values: Values description
             perspective: Perspective description
-            stance: support / oppose / neutral. The GUI and the README both
-                ask for one; it used to be hardcoded to "neutral" here, so the
+            stance: support / oppose / neutral. Every seat
+                has one; it used to be hardcoded to "neutral" here, so the
                 choice was collected, displayed, stored in memory, and never
                 reached the agent.
         """
@@ -149,7 +146,6 @@ class ProviderAgent(BaseAgent):
         self.last_research_status: Optional[dict] = None
         self.last_error_code: Optional[str] = None  # a failed speech's code for the record
         self.last_obligations: list = []  # what this seat's last instruction told it to answer
-        self.message_gateway: Optional[MessageGateway] = None
 
         # Build full persona
         self.full_persona = self._build_full_persona()
@@ -233,45 +229,11 @@ class ProviderAgent(BaseAgent):
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt(lang)
 
-        # Outside a run (no gateway bound) nothing can interrupt this speech.
-        gateway = getattr(self, "message_gateway", None) or MessageGateway()
-        interrupted = threading.Event()
-
-        def stop_active_provider(_event):
-            interrupted.set()
-            self.provider.stop()
-
-        gateway.register_callback("interrupt", stop_active_provider)
-        gateway.register_callback("stop", stop_active_provider)
-        try:
-            # A stop that fired before the callbacks above were registered
-            # would otherwise be missed for the whole speech. Interrupts still
-            # queued from before this speech are not a reason to abort it: an
-            # @mention reply runs while a later note waits its turn.
-            if gateway.check_stop() or interrupted.is_set():
-                raise RuntimeError("speech aborted by interrupt")
-            # An interrupt or stop must terminate the active provider call,
-            # not only set a flag observed after the CLI eventually returns.
-            provider_result = self.provider.call_agent(
-                instruction=instruction, system_prompt=system_prompt
-            )
-        finally:
-            gateway.unregister_callback("interrupt", stop_active_provider)
-            gateway.unregister_callback("stop", stop_active_provider)
-
-        if interrupted.is_set():
-            raise RuntimeError("speech aborted by interrupt")
-        if (
-            isinstance(provider_result, AgentResult)
-            and not provider_result.success
-            and provider_result.error is None
-            and gateway is not None
-            and (gateway.interrupt_requested or gateway.stop_requested)
-        ):
-            # Killing a CLI process can leave an empty, errorless result. When
-            # the run was explicitly interrupted, classify it as an abort
-            # before contract validation emits a misleading provider warning.
-            raise RuntimeError("speech aborted by interrupt")
+        # A stop kills the CLI child (the runner's cancel); the failed call raises below and
+        # the speaker node ends the rounds when it sees the stop.
+        provider_result = self.provider.call_agent(
+            instruction=instruction, system_prompt=system_prompt
+        )
 
         result = enforce_agent_result_contract(provider_result, context=f"[{self.name}]")
         self.last_research_status = normalize_search_activity(
@@ -280,14 +242,8 @@ class ProviderAgent(BaseAgent):
         )
 
         if not result.success:
-            # The process tree was killed (human interrupt/stop) or the CLI
-            # failed. Distinguish: a killed in-flight speech must NOT be
-            # recorded as a "(failed to speak)" utterance — raise so the node
-            # enters ghost mode and silently discards it.
-            if gateway is not None and (gateway.interrupt_requested or gateway.stop_requested):
-                raise RuntimeError("speech aborted by interrupt")
             # Raise, never return a fake speech: agent_node counts the failure,
-            # opens the circuit and the export marks the run aborted.
+            # opens the circuit and the run is marked aborted.
             log_failure(logger, "Provider speech failed", result.error)
             if re.fullmatch(r"[A-Z][A-Z_]+", result.error or ""):  # an outcome code (a2a seats)
                 self.last_error_code = result.error

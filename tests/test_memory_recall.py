@@ -16,13 +16,10 @@ fake client stands in, injected through the real create_memory_client path):
 """
 
 import contextlib
-import importlib.util
 import io
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import pytest
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, MemoryConfig, TerminationConfig
@@ -447,7 +444,7 @@ class TestCitationRecording:
                 )
 
         fake = FakeMemoryClient()
-        node = create_agent_node(CitingAgent(), memory_client=fake, message_gateway=None)
+        node = create_agent_node(CitingAgent(), memory_client=fake)
         state = create_initial_state("birdsong", _agent_dicts("Bot_1"), {})
         node(state)
 
@@ -469,7 +466,7 @@ class TestCitationRecording:
 
         disabled = FakeMemoryClient()
         disabled.enabled = False
-        node = create_agent_node(PlainAgent(), memory_client=disabled, message_gateway=None)
+        node = create_agent_node(PlainAgent(), memory_client=disabled)
         result = node(create_initial_state("birdsong", _agent_dicts("Bot_1"), {}))
 
         assert result.update["messages"], "the speech must still land with memory off"
@@ -497,7 +494,7 @@ class TestCitationRecording:
         client.investigation_id = "test-investigation"
         with mock.patch.object(client, "_scope_for", return_value=object()):
             with mock.patch.object(client, "_require_scope", return_value=object()):
-                node = create_agent_node(agent, memory_client=client, message_gateway=None)
+                node = create_agent_node(agent, memory_client=client)
                 result = node(create_initial_state("work week", _agent_dicts("Bot_1"), {}))
 
         messages = result.update["messages"]
@@ -510,7 +507,7 @@ class TestCitationRecording:
 class TestTwoDebateRecall:
     """The plan's headline acceptance test for M5.1."""
 
-    def _run_debate(self, topic, agent, outputs_dir):
+    def _run_debate(self, topic, agent):
         """One real orchestrator run, memory injected via create_memory_client."""
         config = DebateConfig(
             topic=topic,
@@ -518,16 +515,13 @@ class TestTwoDebateRecall:
             termination=TerminationConfig(max_rounds=1),
         )
         orchestrator = DebateOrchestrator()
-        with mock.patch.dict("os.environ", {"AGENTS_DEBATE_OUTPUTS_DIR": str(outputs_dir)}):
-            with mock.patch(
-                "agents_debate.engine.graph.create_memory_client", return_value=self.fake
-            ):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    orchestrator.setup(config, prebuilt_agents={agent.name: agent})
-                    result = orchestrator.run_debate()
+        with mock.patch("agents_debate.engine.graph.create_memory_client", return_value=self.fake):
+            with contextlib.redirect_stdout(io.StringIO()):
+                orchestrator.setup(config, prebuilt_agents={agent.name: agent})
+                result = orchestrator.run_debate()
         return result
 
-    def test_invalid_memory_initialization_does_not_abort_provider_debate(self, tmp_path):
+    def test_invalid_memory_initialization_does_not_abort_provider_debate(self):
         agent = _provider_agent("Bot_1", ["A deterministic debate speech."])
         config = DebateConfig(
             topic="Does memory startup failure affect debate?",
@@ -543,10 +537,7 @@ class TestTwoDebateRecall:
             "_create_repo",
             side_effect=ValueError("synthetic memory initialization failure"),
         ):
-            with (
-                mock.patch.dict("os.environ", {"AGENTS_DEBATE_OUTPUTS_DIR": str(tmp_path)}),
-                contextlib.redirect_stdout(output),
-            ):
+            with contextlib.redirect_stdout(output):
                 orchestrator.setup(config, prebuilt_agents={agent.name: agent})
                 result = orchestrator.run_debate()
 
@@ -557,7 +548,7 @@ class TestTwoDebateRecall:
         assert agent.provider.instructions
         assert "synthetic memory initialization failure" not in output.getvalue()
 
-    def test_debate_two_quotes_debate_one_but_archive_omits_recall_payload(self, tmp_path):
+    def test_debate_two_quotes_debate_one_but_the_transcript_omits_the_recall_payload(self):
         self.fake = FakeMemoryClient()
 
         # Debate 1: the agent states the distinctive fact with two sources.
@@ -565,7 +556,7 @@ class TestTwoDebateRecall:
             "Bot_1",
             [f"{DISTINCTIVE_FACT} — see {URL_TEXT} and {DOI_TEXT}."],
         )
-        result1 = self._run_debate("How do finches learn songs?", first, tmp_path)
+        result1 = self._run_debate("How do finches learn songs?", first)
 
         assert result1["success"], result1.get("error")
         assert any(
@@ -585,7 +576,7 @@ class TestTwoDebateRecall:
         # Debate 2: a NEW orchestrator, same memory — the fact must reach the
         # provider agent's built instruction as recalled background.
         second = _provider_agent("Bot_2", ["Tutoring matters for learning."])
-        result2 = self._run_debate("Do tutors help young birds sing?", second, tmp_path)
+        result2 = self._run_debate("Do tutors help young birds sing?", second)
 
         assert result2["success"], result2.get("error")
         instruction = second.provider.instructions[0]
@@ -597,185 +588,14 @@ class TestTwoDebateRecall:
         assert len(self.fake.closed) == 2, "each debate closes its investigation"
         assert self.fake.summarized_topics, "agent_node must ask for a topic-scoped summary"
 
-        # The recalled fact is provider context, not archive metadata or a
-        # separately exported memory payload. The actual debate speech remains
-        # archivable as normal conversation content.
+        # The recalled fact is provider context, not transcript metadata or a
+        # separately stored memory payload.
         import json
 
-        archive = json.loads(Path(result2["export_path"]).read_text(encoding="utf-8"))
-        archive_text = json.dumps(archive, ensure_ascii=False)
-        assert DISTINCTIVE_FACT not in archive_text
-        assert not {"memory", "memory_context", "recalled_memory", "investigation_id"} & set(
-            archive["metadata"]
-        )
+        messages = result2["state"]["messages"]
+        assert DISTINCTIVE_FACT not in json.dumps(messages, ensure_ascii=False, default=str)
         assert all(
             not {"memory", "memory_context", "recalled_memory", "investigation_id"}
             & set(message["metadata"])
-            for message in archive["messages"]
+            for message in messages
         )
-
-
-@pytest.fixture(scope="module")
-def gui():
-    """Import gui/app.py without running streamlit (bare mode tolerates it)."""
-    app_path = Path(__file__).resolve().parents[1] / "gui" / "app.py"
-    spec = importlib.util.spec_from_file_location("agents_debate_gui_app_test", app_path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class TestGuiMemoryExpander:
-    def test_disabled_memory_hides_the_expander(self, gui):
-        orchestrator = SimpleNamespace(memory_client=None)
-        assert gui.memory_recall_info(orchestrator) == {}
-
-    def test_enabled_memory_shows_context_and_investigation(self, gui):
-        client = SimpleNamespace(
-            enabled=True, investigation_id="inv-7", last_memory_summary="recalled fact"
-        )
-        info = gui.memory_recall_info(SimpleNamespace(memory_client=client))
-        assert info == {
-            "enabled": True,
-            "investigation_id": "inv-7",
-            "context_used": "recalled fact",
-        }
-
-    def test_gui_memory_snapshot_uses_the_tenant_scoped_client_result(self, gui, monkeypatch):
-        class Scope:
-            def __init__(self, **values):
-                self.__dict__.update(values)
-                self.investigation_id = values.get("thread_id")
-
-        class TenantScopedRepo:
-            def __init__(self):
-                self.queried_tenants = []
-
-            def search_index(self, tenant, topic, top_k=10):
-                self.queried_tenants.append(tenant)
-                assert topic == "cross-border policy"
-                assert tenant == "tenant-alpha"
-                return {
-                    "results": [
-                        {
-                            "content": "TENANT_ALPHA_PRIOR_FINDING",
-                            "source_ref": "investigation-alpha",
-                            "score": 0.94,
-                        }
-                    ]
-                }
-
-            def recall(self, scope, *, use_llm=True):
-                assert scope.tenant == "tenant-alpha"
-                assert scope.user_id == "tenant-alpha"
-                return SimpleNamespace(what_matters_now=[], decided=[], still_open=[], why=[])
-
-        repo = TenantScopedRepo()
-        client = MemoryClient(dsn=None, tenant="tenant-alpha")
-        client.enabled = True
-        client._repo = repo
-        client.investigation_id = "current-investigation"
-        with mock.patch.object(MemoryClient, "_memory_api", return_value=(object, Scope)):
-            client.get_debate_memory_summary("cross-border policy")
-
-        info = gui.memory_recall_info(SimpleNamespace(memory_client=client))
-
-        assert repo.queried_tenants == ["tenant-alpha"]
-        assert info["enabled"] is True
-        assert info["investigation_id"] == "current-investigation"
-        assert "TENANT_ALPHA_PRIOR_FINDING" in info["context_used"]
-        assert "tenant-beta" not in info["context_used"]
-
-        class FakeStreamlit:
-            def __init__(self):
-                self.session_state = SimpleNamespace(
-                    language="English",
-                    debate_finished=True,
-                    debate_result={
-                        "success": True,
-                        "summary": {"topic": "cross-border policy", "rounds": 1},
-                        "conclusion": "fixture conclusion",
-                        "messages": [],
-                        "memory": info,
-                    },
-                )
-                self.text_values = []
-
-            def __getattr__(self, name):
-                if name == "columns":
-                    return lambda count: [contextlib.nullcontext() for _ in range(count)]
-                if name == "expander":
-                    return lambda *_args, **_kwargs: contextlib.nullcontext()
-                if name == "text":
-                    return self.text_values.append
-                if name == "button":
-                    return lambda *_args, **_kwargs: False
-                return lambda *_args, **_kwargs: None
-
-        fake = FakeStreamlit()
-        monkeypatch.setattr(gui, "st", fake)
-        monkeypatch.setattr(gui, "_scan_archived_debates", lambda: ([], 0))
-        gui.page_result()
-        assert any("TENANT_ALPHA_PRIOR_FINDING" in text for text in fake.text_values)
-
-    def test_finished_result_carries_memory_block(self, gui):
-        """The GUI worker's result dict must include the memory snapshot."""
-        client = SimpleNamespace(enabled=False)
-        info = gui.memory_recall_info(SimpleNamespace(memory_client=client))
-        assert info == {}
-
-    @pytest.mark.parametrize(
-        ("memory", "shows_memory", "context"),
-        [
-            (
-                {"enabled": True, "investigation_id": "inv-7", "context_used": "recalled fact"},
-                True,
-                "recalled fact",
-            ),
-            ({}, False, None),
-        ],
-    )
-    def test_result_page_memory_panel_is_optional_and_safe(
-        self, gui, monkeypatch, memory, shows_memory, context
-    ):
-        class FakeStreamlit:
-            def __init__(self):
-                self.session_state = SimpleNamespace(
-                    language="English",
-                    debate_finished=True,
-                    debate_result={
-                        "success": True,
-                        "summary": {"topic": "memory UI", "rounds": 1, "total_messages": 1},
-                        "conclusion": "safe conclusion",
-                        "messages": [],
-                        "memory": memory,
-                    },
-                )
-                self.expanders = []
-                self.text_values = []
-
-            def __getattr__(self, name):
-                if name == "columns":
-                    return lambda count: [contextlib.nullcontext() for _ in range(count)]
-                if name == "expander":
-
-                    def expander(label, **_kwargs):
-                        self.expanders.append(label)
-                        return contextlib.nullcontext()
-
-                    return expander
-                if name == "text":
-                    return self.text_values.append
-                if name == "button":
-                    return lambda *_args, **_kwargs: False
-                return lambda *_args, **_kwargs: None
-
-        fake = FakeStreamlit()
-        monkeypatch.setattr(gui, "st", fake)
-        monkeypatch.setattr(gui, "_scan_archived_debates", lambda: ([], 0))
-
-        gui.page_result()
-
-        assert ("🧠 Memory recall (agents_memory)" in fake.expanders) is shows_memory
-        if context:
-            assert context in fake.text_values

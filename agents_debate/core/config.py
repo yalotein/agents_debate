@@ -16,10 +16,6 @@ from agents_debate.i18n import resolve_debate_language, tr
 MAX_AGENTS = 6
 MAX_TOPIC_CHARS = 2_000
 MAX_ROLE_CHARS = 3_000
-MAX_INTERRUPT_CHARS = 2_000
-# Each accepted human interruption costs graph steps; past the cap the
-# gateway refuses more so the step budget can never run out (RC-02).
-MAX_INTERVENTIONS_PER_DEBATE = 50
 # Secret fields stay on the config object and never enter the debate state.
 SECRET_FIELDS: dict[str, Any] = {
     "memory": {"dsn", "api_key"},
@@ -195,15 +191,6 @@ class DebateConfig(BaseModel):
     # Workspace configuration
     workspace: Optional[WorkspaceConfig] = Field(
         default=None, description="Pre-debate background information and context"
-    )
-
-    # Speaker order configuration
-    shuffle_speakers: bool = Field(
-        default=False, description="Randomize speaker order each round (reduces order bias)"
-    )
-    shuffle_seed: Optional[int] = Field(
-        default=None,
-        description="Random seed for reproducibility (None = use timestamp for true random)",
     )
 
     # Other configuration

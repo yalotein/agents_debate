@@ -30,7 +30,7 @@ _SUPPRESS_DEBATE_CONTENT = ContextVar("suppress_debate_content_output", default=
 def suppress_debate_content_output():
     """Hide private transcript/conclusion text from service stdout.
 
-    GUI sessions render this content in the authenticated browser. Keeping it
+    Browsers read this content through the authenticated API. Keeping it
     out of shared server logs prevents one user's topic or transcript from
     being exposed to service operators or other log readers. CLI hosts retain
     the existing console output by default.

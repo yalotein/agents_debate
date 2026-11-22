@@ -1,4 +1,4 @@
-"""The one run lifecycle the GUI worker and the Python API share."""
+"""The in-process run lifecycle of the Python API (the runner drives the graph itself)."""
 
 import logging
 from datetime import datetime, timezone
@@ -13,7 +13,7 @@ from agents_debate.engine.slots import (
     release_debate_slot as _release_debate_slot,
     try_acquire_debate_slot as _try_acquire_debate_slot,
 )
-from agents_debate.engine.termination import measured_consensus
+from agents_debate.engine.termination import USER_STOP_REASON, measured_consensus
 from agents_debate.i18n import Lang
 from agents_debate.utils.diagnostics import log_failure
 from agents_debate.utils.display import (
@@ -21,23 +21,29 @@ from agents_debate.utils.display import (
     print_error,
     print_info,
     print_stage_header,
-    print_warning,
 )
 
 logger = logging.getLogger(__name__)
 
 
+def debate_state_is_aborted(state: DebateState) -> bool:
+    """Whether a finished state is incomplete: a stop, or a recorded speech failure."""
+    if state.get("termination_status", {}).get("reason") == USER_STOP_REASON:
+        return True
+    return any(
+        (message.get("metadata") or {}).get("speech_failed")
+        for message in state.get("messages", [])
+    )
+
+
 class DebateOrchestrator(DebateGraph):
     """Sets up and runs one multi-agent debate."""
 
-    def run_debate(
-        self, config: Optional[DebateConfig] = None, output_dir: Optional[str] = None
-    ) -> Dict[str, Any]:
-        """Run debate: the one run lifecycle the GUI and the Python API share.
+    def run_debate(self, config: Optional[DebateConfig] = None) -> Dict[str, Any]:
+        """Run debate in this process. Nothing is written to disk: the result is returned.
 
         Args:
             config: Debate configuration, if None use already set configuration
-            output_dir: Archive folder (the GUI's per-user folder); default outputs/
 
         Returns:
             Debate result, containing state, conclusion, etc.
@@ -63,34 +69,25 @@ class DebateOrchestrator(DebateGraph):
         print()
         print_stage_header("init", "Starting debate")
 
-        # The reaper's partial export lands in the same (per-user) folder.
-        self._output_dir = output_dir
-
         # A stop before start, or a refused slot, must not open a memory
         # investigation; both release what setup() created.
         refusal: Optional[Dict[str, Any]] = None
-        if self.message_gateway.check_stop():
+        if self.stop.is_set():
             print_info("Debate stop requested before start")
-            refusal = {
-                "success": False,
-                "status": "stopped",
-                "error": "Stop requested via message gateway",
-            }
+            refusal = {"success": False, "status": "stopped", "error": "Stop requested"}
         elif not _try_acquire_debate_slot():
             refusal = {
                 "success": False,
                 "status": "refused",
                 "error": f"At most {MAX_CONCURRENT_DEBATES} debates may run concurrently in this process",
-                "export_path": None,
             }
         if refusal is not None:
             self.stop_all_providers()
             if self.memory_client:
                 self.memory_client.close()
-            self.message_gateway.reset()
+            self.stop.clear()
             return refusal
 
-        export_path: Optional[str] = None
         try:
             if self.memory_client and self.memory_client.enabled:
                 investigation_id = self.memory_client.start_investigation(self.config.topic)
@@ -99,18 +96,10 @@ class DebateOrchestrator(DebateGraph):
 
             # Each round is one moderator hop plus one hop per agent;
             # LangGraph's default limit of 25 aborts past ~8 rounds.
-            self._debate_active = True
             final_state = self.graph.invoke(initial_state, config=self.thread_config())
-            self._debate_active = False
 
             # Print summary
             print_debate_summary(final_state)
-
-            from agents_debate.utils.export import (
-                USER_STOP_REASON,
-                DebateExporter,
-                debate_state_is_aborted,
-            )
 
             partial_run = debate_state_is_aborted(final_state)
             if not partial_run:
@@ -120,19 +109,6 @@ class DebateOrchestrator(DebateGraph):
             else:
                 status = "aborted"  # one or more speeches failed
 
-            # Export to JSON
-            try:
-                export_path = DebateExporter.export_to_json(
-                    final_state, aborted=partial_run, output_dir=output_dir
-                )
-                if partial_run:
-                    print_info(f"Partial debate exported to: {export_path}")
-                else:
-                    print_info(f"Debate result exported to: {export_path}")
-            except Exception:
-                print_warning("Failed to export debate result; exception details omitted")
-                log_failure(logger, "Debate export failed")
-
             result: Dict[str, Any] = {
                 "success": not partial_run,
                 "status": status,
@@ -140,7 +116,6 @@ class DebateOrchestrator(DebateGraph):
                 "conclusion": self._extract_conclusion(final_state),
                 "synthesis": synthesis_of(final_state),
                 "summary": self._create_summary(final_state),
-                "export_path": export_path,
                 # ok / partial (some memory writes failed) / off
                 "memory": self.memory_client.status if self.memory_client else "off",
             }
@@ -150,44 +125,30 @@ class DebateOrchestrator(DebateGraph):
 
         except Exception:
             # A stop kills the in-flight CLI and can unwind the graph with an
-            # exception; that is a stop, not a crash. Read before end_debate resets it.
-            stopped = self.message_gateway.check_stop()
+            # exception; that is a stop, not a crash.
+            stopped = self.stop.is_set()
             print_error("Debate run failed; exception details omitted")
             log_failure(logger, "Debate run failed")
-
-            # The graph crashed mid-run, but the checkpointer holds every
-            # speech delivered so far. Export that partial transcript
-            # instead of losing it, tagged aborted so it cannot masquerade
-            # as a completed debate's archive (review 2026-10-04 M-08).
-            partial_state: Optional[Dict[str, Any]] = None
+            # The checkpointer holds every speech delivered so far: hand the caller that.
+            partial_state: Dict[str, Any] = {}
             try:
                 snapshot = self.graph.get_state(self.thread_config())
-                partial_state = getattr(snapshot, "values", None)
-                if partial_state and partial_state.get("messages"):
-                    from agents_debate.utils.export import DebateExporter
-
-                    export_path = DebateExporter.export_to_json(
-                        partial_state, aborted=True, output_dir=output_dir
-                    )
-                    print_info(f"Partial debate exported to: {export_path}")
+                values = getattr(snapshot, "values", None)
+                partial_state = values if isinstance(values, dict) else {}
             except Exception:
-                print_warning("Failed to export partial debate; exception details omitted")
-                log_failure(logger, "Partial debate export failed")
-
-            self._debate_active = False
+                log_failure(logger, "Partial debate state unreadable")
             if stopped:
                 return {
                     "success": False,
                     "status": "stopped",
-                    "state": partial_state or {},
+                    "state": partial_state,
                     "error": "Debate stopped before completion",
-                    "export_path": export_path,
                 }
             return {
                 "success": False,
                 "status": "failed",
+                "state": partial_state,
                 "error": "Debate run failed; exception details omitted",
-                "export_path": export_path,
             }
 
         finally:
@@ -197,7 +158,7 @@ class DebateOrchestrator(DebateGraph):
             if self.memory_client:
                 self.memory_client.close()
             _release_debate_slot()
-            self.message_gateway.reset()  # no stop or message sticks to the next run
+            self.stop.clear()  # no stop sticks to the next run
 
     def _extract_conclusion(self, state: DebateState) -> str:
         """Extract final conclusion"""
@@ -225,7 +186,7 @@ class DebateOrchestrator(DebateGraph):
             }
 
         # Round vocabulary overlap, not agreement; 0.0 when it cannot be
-        # measured (the GUI labels it as overlap).
+        # measured.
         consensus = measured_consensus(state)
 
         return {

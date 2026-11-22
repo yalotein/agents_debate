@@ -23,6 +23,7 @@ import getpass
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import unicodedata
@@ -443,6 +444,8 @@ def _serve(ns: argparse.Namespace, lang: str) -> int:
         print(tr("cli.serve.with_runner_loopback", lang), file=sys.stderr)
         return 2
     runner = subprocess.Popen([sys.executable, "-m", "agents_debate", "runner"])
+    # uvicorn raises a caught SIGTERM again after its shutdown; exit then, so the finally runs.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     try:
         return int(serve(ns.host, ns.port))
     finally:

@@ -3,16 +3,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: agents-debate-gui
+    container_name: agents-debate-api
     ports:
-      # Loopback only: the GUI has no authentication and can start debates
-      # that spend your Claude quota. Put a reverse proxy with auth in front
-      # before exposing it.
-      - "127.0.0.1:8501:8501"
-    volumes:
-      # GUI-shell archives only. This image has no Claude CLI and cannot run
-      # a debate; do not mount credentials into the unsupported preview.
-      - ./outputs:/app/outputs:ro
+      # Loopback only: put a TLS reverse proxy in front before exposing it.
+      - "127.0.0.1:8010:8010"
     read_only: true
     cap_drop:
       - ALL
@@ -22,10 +16,10 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
       - /home/appuser:rw,noexec,nosuid,size=16m,uid=10001,gid=10001,mode=0700
     environment:
-      # Python environment
       - PYTHONUNBUFFERED=1
-      - STREAMLIT_SERVER_HEADLESS=true
-      - STREAMLIT_SERVER_PORT=8501
+      # From your shell after `source scripts/secrets.sh` (docs/usage/secrets.md).
+      - AD_DSN
+      - AD_PLATFORM_URL
     restart: unless-stopped
     networks:
       - agents-debate-network
