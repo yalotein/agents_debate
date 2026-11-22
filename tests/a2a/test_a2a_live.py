@@ -5,9 +5,9 @@ The API runs in process, a real runner process runs the debate with the fake deb
 ``connected`` seat itself (E16), and the ``a2a`` seat is a real A2A 1.0 server built with the
 official SDK on loopback (``AD_A2A_ALLOW_PRIVATE=1``). Registration is owner-only and stores the
 credential sealed (the API's role cannot select the column; it gets one agent's sealed value of
-its own workspace through the probe's definer only); a new agent counts only after one probe
-turn; a changed card is refused at start until an owner accepts it; a card on a private address
-is refused; a send that failed once is sent again with the same message id and the turn still
+its own workspace through the probe's definer only, for the registrant or a workspace owner,
+ruling F45); a new agent counts only after one probe turn; a changed card is refused at start
+until an owner accepts it; a card on a private address is refused; a send that failed once is sent again with the same message id and the turn still
 makes one speech. Gate tier 2 only.
 """
 
@@ -82,9 +82,12 @@ def test_registration_is_owner_only_and_the_credential_is_sealed(room, remote):
     probe = "SELECT agents_debate.ad_agent_credential(%s)"  # agents.check's definer (W9-02)
     with connect("AD_DSN") as conn:  # outside a workspace context: nothing
         assert conn.execute(probe, (agent["id"],)).fetchone()[0] is None
-    with connect("AD_DSN") as conn:  # in it, any member: the sealed value, which the API opens
-        conn.execute("SELECT agents_debate.ad_set_context(%s, %s)", (team, b.user_id))
+    with connect("AD_DSN") as conn:  # in it, the registrant: the sealed value, the API opens it
+        conn.execute("SELECT agents_debate.ad_set_context(%s, %s)", (team, a.user_id))
         assert bytes(conn.execute(probe, (agent["id"],)).fetchone()[0]) == bytes(sealed)
+    with connect("AD_DSN") as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute("SELECT agents_debate.ad_set_context(%s, %s)", (team, b.user_id))
+        conn.execute(probe, (agent["id"],))  # a member who is neither: refused (ruling F45)
     minted = api.post(f"/ad/v1/w/{team}/agents/{name}/tokens", headers=auth(a.token))
     assert (minted.status_code, code_of(minted)) == (404, "NOT_FOUND")  # it pulls nothing
 
@@ -108,7 +111,11 @@ def test_a_changed_card_is_refused_until_an_owner_accepts_it(room, remote):
     start = f"/ad/v1/w/{team}/debates/{debate}/start"
     unchecked = api.post(start, headers=auth(a.token))
     assert (unchecked.status_code, code_of(unchecked)) == (409, "AGENT_NOT_VERIFIED")
-    checked = check(api, b, team, name)  # a member may probe
+    sends = len(remote.state.sends)
+    member = check(api, b, team, name)  # a member compares the card, but sends no credential
+    assert (member.status_code, code_of(member)) == (403, "OWNER_REQUIRED")  # ruling F45
+    assert len(remote.state.sends) == sends
+    checked = check(api, a, team, name)  # the registrant may probe
     assert checked.status_code == 200 and checked.json()["status"] == "healthy", checked.text
     pinned = checked.json()["card_sha256"]
 
@@ -119,6 +126,7 @@ def test_a_changed_card_is_refused_until_an_owner_accepts_it(room, remote):
     shown = api.get(f"/ad/v1/w/{team}/agents/{name}", headers=auth(a.token)).json()
     assert shown["status"] == "unverified" and shown["card_sha256"] == pinned
     assert code_of(check(api, a, team, name)) == "AGENT_NOT_VERIFIED"
+    assert code_of(check(api, b, team, name)) == "AGENT_NOT_VERIFIED"  # a member sees the change
     assert code_of(check(api, b, team, name, accept_card=True)) == "OWNER_REQUIRED"
     accepted = check(api, a, team, name, accept_card=True)
     assert accepted.json()["status"] == "healthy" and accepted.json()["card_sha256"] != pinned

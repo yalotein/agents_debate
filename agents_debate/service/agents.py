@@ -251,7 +251,11 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     """One probe turn to an a2a agent: a text reply within 60 s makes it ``healthy``. The card
     is fetched again first; one that changed since it was pinned makes the agent
     ``unverified`` (``AGENT_NOT_VERIFIED``) unless a workspace owner accepts it with
-    ``accept_card``, which pins it again. No transaction is held while the network answers."""
+    ``accept_card``, which pins it again. No transaction is held while the network answers.
+    A probe that sends the stored credential is the agent's registrant's or a workspace
+    owner's (ruling F45): anyone else has the card compared, then ``OWNER_REQUIRED``."""
+    import psycopg  # not at import: the CLI's tree loads this module without a driver
+
     from .. import db
     from ..providers import a2a
 
@@ -259,10 +263,16 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
         agent_id = find(ctx, req.agent_id, "a2a")[0]
         row = ctx.conn.execute(
-            "SELECT card_url, card_sha256, agents_debate.ad_agent_credential(id)"
-            " FROM agents_debate.agents WHERE id = %s",
-            (agent_id,),
+            "SELECT card_url, card_sha256 FROM agents_debate.agents WHERE id = %s", (agent_id,)
         ).fetchone()
+        try:
+            with ctx.conn.transaction():  # the definer refuses (F45): this savepoint ends
+                sealed = ctx.conn.execute(
+                    "SELECT agents_debate.ad_agent_credential(%s)", (agent_id,)
+                ).fetchone()[0]
+            refused = False
+        except psycopg.errors.InsufficientPrivilege:
+            sealed, refused = None, True
     ctx.conn = None
     if req.accept_card and ctx.role != "owner":
         raise ApiError("OWNER_REQUIRED")
@@ -271,8 +281,10 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     if changed and not req.accept_card:
         _after_check(ctx, agent_id, "unverified", "AGENT_NOT_VERIFIED")
         raise ApiError("AGENT_NOT_VERIFIED", {"reason": "card_changed"})
+    if refused:
+        raise ApiError("OWNER_REQUIRED")
     try:
-        credential = a2a.unseal(row[2]) if row[2] is not None else None
+        credential = a2a.unseal(sealed) if sealed is not None else None
         remote = a2a.Remote(card["interface_url"], card["auth_scheme"], card["auth_header"],
                             credential)  # fmt: skip
         ok, code = a2a.probe(remote)

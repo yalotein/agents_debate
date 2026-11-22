@@ -5,8 +5,9 @@
 --
 -- The API never reads credential_enc and never writes it directly: column grants for ad_app,
 -- and two definers, one that stores a sealed value and one that hands back the sealed value of
--- one agent of the caller's workspace for its probe turn (agents.check). The runner reads the
--- column only under a live lease (ad_set_runner_context sets its workspace).
+-- one agent of the caller's workspace for its probe turn (agents.check), to the agent's
+-- registrant or a workspace owner only (ruling F45). The runner reads the column only under a
+-- live lease (ad_set_runner_context sets its workspace).
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE agents_debate.agents
@@ -48,10 +49,20 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT count(*) = 1 FROM done $$;
 
 -- The sealed credential of one a2a agent in the caller's workspace, for agents.check's probe.
+-- Only the agent's registrant or a workspace owner gets it (ruling F45); anyone else is refused
+-- (42501) when there is one, and gets NULL when there is none.
 CREATE FUNCTION agents_debate.ad_agent_credential(p_agent uuid) RETURNS bytea
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT credential_enc FROM agents_debate.agents
-     WHERE id = p_agent AND kind = 'a2a' AND tenant = (SELECT agents_debate.ad_tenant()) $$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_sealed bytea; v_owner text;
+BEGIN
+    SELECT credential_enc, owner_user_id INTO v_sealed, v_owner FROM agents_debate.agents
+     WHERE id = p_agent AND kind = 'a2a' AND tenant = (SELECT agents_debate.ad_tenant());
+    IF v_sealed IS NOT NULL AND v_owner IS DISTINCT FROM (SELECT agents_debate.ad_user())
+       AND (SELECT agents_debate.ad_role()) IS DISTINCT FROM 'owner' THEN
+        RAISE EXCEPTION 'owner only' USING ERRCODE = '42501';
+    END IF;
+    RETURN v_sealed;
+END $$;
 
 REVOKE ALL ON FUNCTION agents_debate.ad_store_agent_credential(uuid, bytea),
     agents_debate.ad_agent_credential(uuid) FROM PUBLIC;
