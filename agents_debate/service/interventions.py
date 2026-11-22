@@ -3,8 +3,9 @@
 An intervention is a row in a queue, never a slot: it gets its ``seq`` under the debate's row
 lock, so everyone sees one order, and the runner hands every waiting one to the next speaker at
 a turn boundary, in that order, with the sender's name. A question to one seat waits for that
-seat's turn. Limits: 2,000 characters, 50 waiting per debate, 200 per debate, and 10 a minute
-per credential (``live.RATES``).
+seat's turn. With ``config.interventions = "hosts"`` only a host may post (``HOST_REQUIRED``);
+the default ``"all"`` lets every member. Limits: 2,000 characters, 50 waiting per debate, 200
+per debate, and 10 a minute per credential (``live.RATES``).
 """
 
 from __future__ import annotations
@@ -44,10 +45,14 @@ def sender_name(ctx: Ctx) -> str:
 
 def post(ctx: Ctx, req: InterventionRequest) -> Intervention:
     row = ctx.conn.execute(
-        "SELECT status FROM agents_debate.debates WHERE id = %s FOR UPDATE", (req.debate_id,)
+        "SELECT status, created_by, config->>'interventions' FROM agents_debate.debates"
+        " WHERE id = %s FOR UPDATE",
+        (req.debate_id,),
     ).fetchone()
     if row is None:
         raise ApiError("NOT_FOUND", {"object": "debate"})
+    if row[2] == "hosts":  # config.interventions: participants only read
+        ctx.require_host(row[1])
     if req.idempotency_key:  # the same key again: the intervention that exists (ruling B9)
         same = ctx.conn.execute(
             "SELECT id, status, event_seq FROM agents_debate.interventions"

@@ -60,6 +60,7 @@ class Limits(Strict):
 class Settings(Strict):
     rounds: int = Field(5, ge=3, le=20)
     web_search: bool = True
+    interventions: Literal["all", "hosts"] = "all"  # "hosts": participants only read (design 10)
     limits: Limits = Field(default_factory=lambda: Limits.model_validate({}))
 
 

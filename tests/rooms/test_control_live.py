@@ -214,3 +214,27 @@ def test_time_and_pause_limits_end_the_run_at_the_judge_with_their_reason(room, 
         done = one("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
                    " AND type = 'debate.completed'", debate)[0]  # fmt: skip
         assert done["status"] == "completed"
+
+
+def test_config_interventions_hosts_lets_participants_only_read(room):
+    """Design 10 section 6 (NEW-144): "all" (the default) lets every member post; "hosts" only
+    the host; any other value is refused on create and on update."""
+    api, a, b, team = room
+    default = make(room)
+    assert say(room, b, default, "May I?").status_code == 202
+    hosts = make(room, start=False)
+    path = f"/ad/v1/w/{team}/debates/{hosts}"
+    for value in ("everyone", 1):
+        bad = api.patch(path, json={"config": {"interventions": value}}, headers=auth(a))
+        assert code_of(bad) == "VALIDATION_ERROR", value
+    set_ = api.patch(path, json={"config": {"interventions": "hosts"}}, headers=auth(a))
+    assert set_.status_code == 200 and set_.json()["config"]["interventions"] == "hosts"
+    assert act(room, a, hosts, "start").status_code == 200
+    refused = say(room, b, hosts, "May I?")
+    assert (refused.status_code, code_of(refused)) == (403, "HOST_REQUIRED")
+    assert say(room, a, hosts, "I may.").status_code == 202
+    body = {"topic": "T", "seats": [{"name": "A", "stance": "support", "kind": "claude_code"},
+                                    {"name": "B", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"interventions": "nobody"}}  # fmt: skip
+    created = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a))
+    assert code_of(created) == "VALIDATION_ERROR"
