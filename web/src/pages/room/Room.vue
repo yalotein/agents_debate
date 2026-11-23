@@ -208,6 +208,7 @@ function scrollTo(top: number) {
   nextFrame(() => (ownScroll = false)) // the scroll event of this call comes before the next frame
 }
 const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120
+const atEnd = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 1
 watch(() => entries.value.length + pending.value.length, async (count, before) => {
   if (!before) return
   if (!atBottom()) {
@@ -221,9 +222,11 @@ function jump() {
   unseen.value = 0
   scrollTo(document.body.scrollHeight)
 }
+// A reader who stands at the live end did not scroll: when the page settles after its first render
+// and gets shorter, the browser keeps them there and reports a scroll all the same.
 const onScroll = () => {
   if (ownScroll) return
-  catchUpDismissed.value = true
+  if (!atEnd()) catchUpDismissed.value = true
   if (atBottom()) unseen.value = 0
 }
 window.addEventListener('scroll', onScroll, { passive: true })

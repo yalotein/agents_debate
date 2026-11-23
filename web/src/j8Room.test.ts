@@ -78,7 +78,7 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
     again.wrapper.unmount()
   })
 
-  it('is dismissed by the reader scrolling, not by the room following the live end', async () => {
+  it('is dismissed by the reader scrolling, not by the room following the live end or by the page settling', async () => {
     scrollToDispatchesScroll()
     const check = failOnVueWarn()
     const { wrapper } = await mountRoom()
@@ -94,9 +94,26 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(true)
 
-    window.dispatchEvent(new Event('scroll')) // the reader scrolls
-    await flushPromises()
-    expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
+    // The page settles after its first render (a panel loads and it gets shorter): the browser keeps
+    // the reader at the live end and reports a scroll all the same, after the room's own frame.
+    const height = vi.spyOn(document.body, 'scrollHeight', 'get')
+    const where = vi.spyOn(window, 'scrollY', 'get')
+    try {
+      height.mockReturnValue(1400)
+      where.mockReturnValue(window.innerHeight) // 768 in jsdom: the last line of a 1400 page
+      await nextFrame()
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(true)
+
+      where.mockReturnValue(600) // the reader scrolls up, away from the live end
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
+    } finally {
+      height.mockRestore()
+      where.mockRestore()
+    }
   })
 
   it('counts claims by the ledger states, and by their events when the ledger is missing', () => {
