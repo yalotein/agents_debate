@@ -77,6 +77,8 @@ def test_two_browsers_share_one_live_room(tmp_path):
             expect(host.get_by_role("button", name="Pause")).to_be_visible()
             expect(member.get_by_role("button", name="Pause")).to_have_count(0)
             expect(member.get_by_role("button", name="Stop")).to_have_count(0)
+            # The roster and the watchers are the ledger's People tab (the join row); "n here" opens it.
+            host.get_by_test_id("room-here").click()
             expect(host.get_by_test_id("watching")).to_contain_text(b.email.split("@")[0])
 
             host.get_by_placeholder("Type a message to the room").fill("first note")
