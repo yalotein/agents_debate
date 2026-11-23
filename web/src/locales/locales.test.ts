@@ -60,6 +60,7 @@ const FAMILIES: Record<string, string[]> = {
   'room.kind_': ['comment', 'question', 'flag'],
   'room.message_': ['queued', 'delivered', 'dropped'],
   'room.conn_': ['connecting', 'connected', 'offline'],
+  'human.move_': ['clarify', 'rebut', 'concede'],
   'agents.health_': ['waiting', 'ready', 'offline'],
   'settings.check_': ['identity', 'database', 'schema', 'rls'],
 }

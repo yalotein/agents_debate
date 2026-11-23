@@ -151,12 +151,17 @@ def room_entries(log: list[dict], notes: list[dict], seat: str, round_: int) -> 
 
 def apply_footer(
     log: list[dict], seat: str, round_: int, stage: str, footer: Optional[dict],
-    told: list[dict], active: Iterable[str],
+    told: list[dict], active: Iterable[str], *,
+    silent: Optional[Iterable[str]] = None,
+    dropped_items: Optional[list[dict[str, str]]] = None,
 ) -> tuple[list[dict], int]:  # fmt: skip
     """The entries one accepted speech adds (4.2), and how many footer items were dropped.
 
     ``told`` is what the seat's instruction listed: it is recorded even when the footer was
-    broken, so a broken footer is no way out of a duty. ``active`` are the active debaters.
+    broken, so a broken footer is no way out of a duty. ``active`` are the active debaters;
+    ``silent`` are debater seat letters that have never spoken (replies to them are refused
+    with reason ``silent_seat``). When ``dropped_items`` is given, each dropped item is appended
+    as ``{"kind": ..., "reason": ..., ...}`` with no raw agent text.
     In the blind opening a label the seat was not shown is dropped: it could only guess it."""
     v = view(log)
     claims, questions = v["claims"], v["questions"]
@@ -170,39 +175,64 @@ def apply_footer(
     if footer is None:
         return new, 0
     dropped = 0
+    silent_set = set(silent or ())
+    active_set = set(active)
     sources = footer.get("sources") or []
+
+    def drop(kind: str, reason: str, **extra: str) -> None:
+        nonlocal dropped
+        dropped += 1
+        if dropped_items is not None:
+            dropped_items.append({"kind": kind, **extra, "reason": reason})
 
     def evidence(refs: list[int]) -> list[dict]:
         return [sources[i - 1] for i in refs if i <= len(sources)]
 
     mine = sum(1 for c in claims.values() if c["seat"] == seat)
     for claim in footer.get("claims") or []:
-        if stage == "closing" or mine >= 99:  # LATE_CLAIM: nobody could examine it
-            dropped += 1
+        if stage == "closing":  # LATE_CLAIM: nobody could examine it
+            drop("claim", "late_claim")
+            continue
+        if mine >= 99:
+            drop("claim", "claim_limit")
             continue
         mine += 1
         new.append({"type": "claim.added", "label": f"{seat}{mine}", "seat": seat,
                     "round": round_, "text": claim["text"],
                     "evidence": evidence(claim.get("sources") or [])})  # fmt: skip
     for reply in footer.get("replies") or []:
-        entries = _reply(claims, seat, round_, reply, set(active))
-        if entries is None or reply["claim"] in hidden:
-            dropped += 1
+        label = reply["claim"]
+        if label in hidden:
+            drop("reply", "hidden_in_opening", label=label)
+            continue
+        if label[:1] in silent_set:
+            drop("reply", "silent_seat", label=label)
+            continue
+        entries, reason = _reply(claims, seat, round_, reply, active_set)
+        if entries is None:
+            drop("reply", reason or "invalid_reply", label=label)
             continue
         entries[0]["evidence"] = evidence(reply.get("sources") or [])
         new += entries
         v = view([*log, *new])  # a later reply in the same footer sees this one
         claims = v["claims"]
     for answer in footer.get("answers") or []:
-        q = questions.get(answer["question"])
-        if (
-            q is None
-            or q["label"] in hidden
-            or q["status"] != "open"
-            or q["to"] not in (None, seat)
-            or q["from"] == seat  # nobody answers its own question
-        ):
-            dropped += 1
+        q_label = answer["question"]
+        q = questions.get(q_label)
+        if q is None:
+            drop("answer", "unknown_question", label=q_label)
+            continue
+        if q["label"] in hidden:
+            drop("answer", "hidden_in_opening", label=q_label)
+            continue
+        if q["status"] != "open":
+            drop("answer", "question_closed", label=q_label)
+            continue
+        if q["to"] not in (None, seat):
+            drop("answer", "wrong_seat", label=q_label)
+            continue
+        if q["from"] == seat:  # nobody answers its own question
+            drop("answer", "own_question", label=q_label)
             continue
         q["status"] = "answered"
         new.append({"type": "question.answered", "label": q["label"], "seat": seat,
@@ -210,13 +240,23 @@ def apply_footer(
     count = len(questions)
     for ask in footer.get("open_questions") or []:
         to, about = ask.get("to"), ask.get("claim")
-        if (
-            to == seat
-            or count >= MAX_QUESTIONS
-            or (to is not None and to not in active)
-            or (about is not None and (about not in claims or about in hidden))
-        ):
-            dropped += 1
+        if to == seat:
+            drop("question", "self_target")
+            continue
+        if count >= MAX_QUESTIONS:
+            drop("question", "question_limit")
+            continue
+        if to is not None and to not in active_set:
+            drop("question", "inactive_seat", target=to)
+            continue
+        if about is not None and about in hidden:
+            drop("question", "hidden_in_opening", label=about)
+            continue
+        if about is not None and about[:1] in silent_set:
+            drop("question", "silent_seat", label=about)
+            continue
+        if about is not None and about not in claims:
+            drop("question", "unknown_claim", label=about)
             continue
         count += 1
         new.append({"type": "question.added", "label": f"Q{count}", "from": seat, "to": to,
@@ -224,19 +264,23 @@ def apply_footer(
     return new, dropped
 
 
-def _reply(claims: dict, seat: str, round_: int, reply: dict, active: set) -> Optional[list]:
-    """One reply's entries (4.2), or None when it is dropped: an unknown label, a claim in a
-    final state, or a move its guard does not allow."""
+def _reply(
+    claims: dict, seat: str, round_: int, reply: dict, active: set
+) -> tuple[Optional[list], Optional[str]]:
+    """One reply's entries (4.2), or ``(None, reason)`` when it is dropped: an unknown label,
+    a claim in a final state, or a move its guard does not allow."""
     claim = claims.get(reply["claim"])
-    if claim is None or claim["status"] in FINAL:
-        return None
+    if claim is None:
+        return None, "unknown_claim"
+    if claim["status"] in FINAL:
+        return None, "final_claim"
     move, owner, status = reply["move"], claim["seat"] == seat, claim["status"]
     effect, to = None, None
     if owner and move == "concede":
         to = "conceded"
     elif owner:  # rebut or clarify of its own claim answers the attacks on it
         if status != "contested":
-            return None
+            return None, "own_claim_not_contested"
         effect = "answers"
     elif move == "rebut":
         to = "contested" if status == "open" else None
@@ -256,7 +300,7 @@ def _reply(claims: dict, seat: str, round_: int, reply: dict, active: set) -> Op
     if to:
         entries.append({"type": "claim.status_changed", "label": claim["label"], "status": to,
                         "round": round_})  # fmt: skip
-    return entries
+    return entries, None
 
 
 def close(log: list[dict]) -> list[dict]:

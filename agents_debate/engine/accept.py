@@ -6,7 +6,12 @@ from typing import Any, Optional
 
 from langgraph.types import Command
 
-from agents_debate.core.state import DebateState, append_messages, create_message
+from agents_debate.core.state import (
+    DebateState,
+    append_messages,
+    create_message,
+    silent_seat_letters,
+)
 from agents_debate.i18n import state_lang, tr
 from agents_debate.protocol import evidence
 from agents_debate.protocol.footer import parse_speech
@@ -76,12 +81,17 @@ def ledgered(agent: Any, message: Any, state: DebateState, log: list) -> list:
     if not letter:
         return log
     active = [str(a.get("letter")) for a in state["agents"].values() if a["is_active"]]
+    silent = [s for s in silent_seat_letters(state, log) if s != letter]
     footer = meta.get("footer")
     if footer is not None:  # claims and replies carry their sources with the measured states
         footer = {**footer, "sources": meta["evidence"]}
+    dropped_items: list[dict[str, str]] = []
     new, meta["ledger_dropped"] = apply_footer(
-        log, letter, message["round_number"], stage, footer, told, active
-    )
+        log, letter, message["round_number"], stage, footer, told, active,
+        silent=silent, dropped_items=dropped_items,
+    )  # fmt: skip
+    if dropped_items:
+        meta["ledger_dropped_items"] = dropped_items
     return [*log, *new]
 
 

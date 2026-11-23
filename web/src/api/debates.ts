@@ -81,8 +81,10 @@ export const seats_release = (ws: string, id: string, seatId: string) =>
 /** The caller's offered turn on this seat, with a fresh one-turn token; null (204) when none is open. */
 export const turns_next = (ws: string, debateId: string, seatId: string) =>
   call<Offered | null>('POST', `/ad/v1/w/${seg(ws)}/turns/next`, { body: { debateId, seatId } })
-export const turns_submit = (ws: string, turnId: string, turnToken: string, text: string) =>
-  call<unknown>('POST', `/ad/v1/w/${seg(ws)}/turns/${seg(turnId)}/speech`, { body: { turnToken, text } })
+export const turns_submit = (ws: string, turnId: string, turnToken: string, text: string, sources?: string[]) =>
+  call<unknown>('POST', `/ad/v1/w/${seg(ws)}/turns/${seg(turnId)}/speech`, {
+    body: sources?.length ? { turnToken, text, sources } : { turnToken, text },
+  })
 export const turns_decline = (ws: string, turnId: string, turnToken: string) =>
   call<unknown>('POST', `/ad/v1/w/${seg(ws)}/turns/${seg(turnId)}/decline`, { body: { turnToken } })
 

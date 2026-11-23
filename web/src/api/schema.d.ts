@@ -1316,6 +1316,13 @@ export interface components {
              */
             wait_s: number;
         };
+        /** Obligation */
+        Obligation: {
+            /** Label */
+            label: string;
+            /** By */
+            by: string;
+        };
         /**
          * Offered
          * @description One turn for its holder. ``instruction`` and ``system_prompt`` hold debate text.
@@ -1352,6 +1359,8 @@ export interface components {
             policy: {
                 [key: string]: unknown;
             };
+            /** Obligations */
+            obligations?: components["schemas"]["Obligation"][];
             /**
              * Deadline At
              * Format: date-time

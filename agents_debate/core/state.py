@@ -294,6 +294,34 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
     return "\n".join(history_parts)
 
 
+def silent_seat_letters(
+    state: DebateState, log: Optional[List[Dict[str, Any]]] = None
+) -> List[str]:
+    """Sorted seat letters of debater seats that have no accepted speech yet."""
+    spoken_names = {
+        msg["agent_name"]
+        for msg in state.get("messages") or []
+        if msg.get("role") == MessageRole.AGENT
+        and not (msg.get("metadata") or {}).get("speech_failed")
+    }
+    entries = log if log is not None else (state.get("ledger") or [])
+    spoken_letters = {
+        str(e.get("seat") or e.get("from"))
+        for e in entries
+        if e.get("type") in ("claim.added", "reply.added", "question.added", "question.answered")
+        and (e.get("seat") or e.get("from")) not in (None, "room")
+    }
+    silent = [
+        str(seat["letter"])
+        for name, seat in (state.get("agents") or {}).items()
+        if seat.get("letter")
+        and seat.get("speaks_count", 0) == 0
+        and name not in spoken_names
+        and seat["letter"] not in spoken_letters
+    ]
+    return sorted(silent)
+
+
 def get_agent_stance_emoji(stance: AgentStance) -> str:
     """Get emoji for stance"""
     return {AgentStance.SUPPORT: "✅", AgentStance.OPPOSE: "❌", AgentStance.NEUTRAL: "⚪"}.get(

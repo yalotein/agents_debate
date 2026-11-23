@@ -12,9 +12,10 @@ import {
   debates_get, ENDED, events_list, events_stream, interventions_post, ledger_get,
   type Debate, type DebateEvent, type Ledger, type LiveFrame, type MessageBody,
 } from '../api/debates'
-import { applyLedgerEvent } from '../components/ledgerLive'
+import { applyLedgerEvent, obligationsForSeat } from '../components/ledgerLive'
+import type { Obligation } from '../components/ledgerModel'
 import { loadMemberNames, recordName, resolveName } from '../components/names'
-import type { Progress } from '../pages/room/live'
+import { openTurn, type Progress } from '../pages/room/live'
 import { letter } from '../pages/setup/plan'
 import { useSession } from './session'
 
@@ -76,6 +77,16 @@ export const useRoom = defineStore('room', () => {
   )
   const lastSeq = computed(() => events.value.at(-1)?.seq ?? 0)
   const ended = computed(() => Boolean(debate.value && ENDED.includes(debate.value.status)))
+  const seatLetters = computed(() => {
+    const debaters = (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge')
+    return new Map(debaters.map((seat, i) => [seat.id, letter(i)]))
+  })
+  const openDuties = computed<Obligation[]>(() => {
+    const current = debate.value && !ended.value ? openTurn(debate.value, events.value) : null
+    if (!current || current.seat.stance === 'judge') return []
+    if (current.obligations.length) return current.obligations
+    return obligationsForSeat(ledger.value, current.seat.id, seatLetters.value)
+  })
 
   let close: (() => void) | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -339,6 +350,6 @@ export const useRoom = defineStore('room', () => {
 
   return {
     ws, id, debate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, full, signedOut,
-    error, pending, asked, names, lastSeq, ended, open, leave, refresh, loadLedger, send, discard, control, nameOf,
+    error, pending, asked, names, lastSeq, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
   }
 })

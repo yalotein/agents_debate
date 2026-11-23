@@ -27,7 +27,7 @@ import Composer, { type ComposerPrefill } from './Composer.vue'
 import LedgerPanel, { type SideTab } from './LedgerPanel.vue'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import People from './People.vue'
-import SpeechEditor from './SpeechEditor.vue'
+import HumanTurnForm from './HumanTurnForm.vue'
 import TurnStrip from './TurnStrip.vue'
 
 const { t } = useI18n()
@@ -266,7 +266,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       </aside>
     </div>
     <div class="dock">
-      <SpeechEditor v-if="mine && turn" :turn="turn" :locked="locked" />
+      <HumanTurnForm v-if="mine && turn" :turn="turn" :locked="locked" :letters="letters" />
       <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
     </div>
     <ConfirmDialog

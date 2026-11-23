@@ -5,11 +5,17 @@ Generate statements through an implemented Provider Agent integration.
 
 import logging
 import re
-from typing import List, Optional, Tuple, cast
+from typing import Iterable, List, Optional, Tuple, cast
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.citations.resources import extract_resources_from_text
-from agents_debate.core.state import DebateState, MessageRole, Resource, get_debate_history
+from agents_debate.core.state import (
+    DebateState,
+    MessageRole,
+    Resource,
+    get_debate_history,
+    silent_seat_letters,
+)
 from agents_debate.i18n import state_lang, tr
 from agents_debate.providers import create_provider
 from agents_debate.providers.base import (
@@ -62,13 +68,24 @@ def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[s
     return get_debate_history(cast(DebateState, {**state, "messages": messages})), log
 
 
-def ledger_section(letter: Optional[str], log: list, told: list, human: bool = False) -> str:
-    """The seat's letter, its claims and its duties outside the fence, as labels and letters
-    only (B15); every claim, reply and question text inside it. A person writes no footer."""
+def ledger_section(
+    letter: Optional[str],
+    log: list,
+    told: list,
+    human: bool = False,
+    silent: Iterable[str] = (),
+    lang: str = "en",
+) -> str:
+    """The seat's letter, its claims, silent seats and its duties outside the fence, as labels
+    and seat letters only (B15, F2); every claim, reply and question text inside it."""
     if not letter:
         return ""
     mine = ", ".join(own_claims(log, letter)) or "none yet"
     lines = ["## Claim ledger", f"You are seat {letter}. Your claims: {mine}."]
+    silent_list = [s for s in silent if s and s != letter]
+    if silent_list:
+        sep = "、" if lang == "zh" else ", "
+        lines.append(tr("prompt.silent_seats", lang, seats=sep.join(silent_list)))
     if told:
         lines.append(obligation_line(told))
         lines.append(
@@ -204,6 +221,7 @@ class ProviderAgent(BaseAgent):
         if memory_context is None and current_stage == "opening":
             memory_context = self.recalled
         self.last_obligations = obligations(log, letter) if letter else []
+        silent = silent_seat_letters(state, log) if current_stage != "opening" else []
 
         def build(history: str) -> str:
             return self._build_instruction(
@@ -221,6 +239,8 @@ class ProviderAgent(BaseAgent):
                     log,
                     self.last_obligations,
                     getattr(self.provider, "kind", None) == "human",
+                    silent=silent,
+                    lang=lang,
                 ),
             )
 

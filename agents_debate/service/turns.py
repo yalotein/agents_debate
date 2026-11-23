@@ -25,6 +25,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints
 
 from ..errors import ApiError
+from ..protocol.footer import PARSED, parse_speech
 from ..providers.base import SPEECH_BYTES
 from .agents import find, sha256
 from .context import Ctx
@@ -62,6 +63,11 @@ class AssignRequest(Strict):
     release: bool = False
 
 
+class Obligation(BaseModel):
+    label: str
+    by: str
+
+
 class Offered(BaseModel):
     """One turn for its holder. ``instruction`` and ``system_prompt`` hold debate text."""
 
@@ -75,6 +81,7 @@ class Offered(BaseModel):
     instruction: str
     system_prompt: str
     policy: dict
+    obligations: list[Obligation] = Field(default_factory=list)
     deadline_at: datetime
     turn_token: str
 
@@ -111,7 +118,7 @@ def _take(ctx: Ctx, req: NextRequest) -> Offered | None:
             params[name] = getattr(req, name)
     row = ctx.conn.execute(
         "SELECT t.id, t.debate_id, t.seat_id, s.name, s.kind, t.round, t.stage, t.instruction,"
-        " t.system_prompt, t.policy, t.deadline_at, t.status, t.attempt"
+        " t.system_prompt, t.policy, t.obligations, t.deadline_at, t.status, t.attempt"
         " FROM agents_debate.turns t JOIN agents_debate.seats s ON s.id = t.seat_id"
         " JOIN agents_debate.debates d ON d.id = t.debate_id"
         f" WHERE {' AND '.join(where)} AND t.error_code IS NULL AND t.deadline_at > now()"
@@ -128,13 +135,15 @@ def _take(ctx: Ctx, req: NextRequest) -> Offered | None:
         " claimed_at = coalesce(claimed_at, now()), token_sha256 = %s WHERE id = %s",
         (holder, sha256(token), row[0]),
     )
-    if row[11] == "offered":
+    if row[12] == "offered":
         _append_event(ctx, row[1], "turn.claimed",
-                      {"turn_id": str(row[0]), "stage": row[6], "attempt": row[12]},
+                      {"turn_id": str(row[0]), "stage": row[6], "attempt": row[13]},
                       seat=(row[2], row[5]))  # fmt: skip
     names = ("turn_id", "debate_id", "seat_id", "seat", "kind", "round", "stage", "instruction",
-             "system_prompt", "policy", "deadline_at")  # fmt: skip
-    return Offered(turn_token=token, **dict(zip(names, row)))
+             "system_prompt", "policy", "obligations", "deadline_at")  # fmt: skip
+    fields = dict(zip(names, row))
+    fields["obligations"] = fields["obligations"] or []
+    return Offered(turn_token=token, **fields)
 
 
 def next_turn(ctx: Ctx, req: NextRequest) -> Offered | None:
@@ -182,7 +191,12 @@ def _claimed(ctx: Ctx, turn_id: UUID, token: str) -> str:
 
 def submit(ctx: Ctx, req: SubmitRequest) -> Answered:
     human = _claimed(ctx, req.turn_id, req.turn_token) == "human"
-    if len(req.text.encode()) > SPEECH_BYTES or (human and len(req.text) > HUMAN_MAX):
+    prose_len = len(req.text)
+    if human:
+        parsed = parse_speech(req.text)
+        if parsed.parse == PARSED:
+            prose_len = len(parsed.prose)
+    if len(req.text.encode()) > SPEECH_BYTES or (human and prose_len > HUMAN_MAX):
         raise ApiError("VALIDATION_ERROR", {"fields": [{"field": "text", "reason": "too_long"}]})
     ctx.conn.execute(
         "UPDATE agents_debate.turns SET status = 'submitted', text = %s, sources = %s::jsonb"
