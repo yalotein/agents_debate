@@ -116,6 +116,38 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
     }
   })
 
+  it('stays while the keyboard brings controls into view, so its own buttons can be reached', async () => {
+    scrollToDispatchesScroll()
+    const check = failOnVueWarn()
+    const { wrapper } = await mountRoom()
+    FakeSource.latest?.open()
+    await flushPromises()
+    check()
+    const card = () => wrapper.find('[data-testid="catchup-card"]').exists()
+
+    // The keyboard goes to the top of the page: the browser scrolls the focused control into view.
+    const height = vi.spyOn(document.body, 'scrollHeight', 'get')
+    const where = vi.spyOn(window, 'scrollY', 'get')
+    try {
+      height.mockReturnValue(1400)
+      where.mockReturnValue(0) // the top of the page, where the first control stands
+      ;(wrapper.get('a').element as HTMLElement).dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await nextFrame()
+      window.dispatchEvent(new Event('scroll')) // reported a frame later
+      await flushPromises()
+      expect(card()).toBe(true)
+
+      await new Promise((done) => setTimeout(done, 150)) // no focus change now: the reader scrolls
+      where.mockReturnValue(300)
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      expect(card()).toBe(false)
+    } finally {
+      height.mockRestore()
+      where.mockRestore()
+    }
+  })
+
   it('counts claims by the ledger states, and by their events when the ledger is missing', () => {
     const entries: Entry[] = [speechEntry(2, ana, 'Ana', 1), { kind: 'message', seq: 3, id: 'm1', sender: 'host', messageKind: 'comment', target: null, text: 'Note.' }]
     const claims = [

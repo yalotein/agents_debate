@@ -198,8 +198,11 @@ async function open() {
   if (prefs.follow && !namedSpeech.value) scrollTo(document.body.scrollHeight) // open at the live end, following it
 }
 
-// The room's own scrolls (to the live end, or to the start from the catch-up card) are not the
-// reader's: only a scroll the reader makes dismisses that card (design 34 section 9.3).
+// What is not the reader's scrolling: the room's own scrolls (to the live end, or to the start from
+// the catch-up card); the scroll the browser reports when the page settles after its first render and
+// gets shorter under a reader who stands at the live end; and the scroll that brings a control the
+// keyboard just focused into view, which would take the card away before the keyboard reached its own
+// buttons. Only a scroll the reader makes dismisses that card (design 34 section 9.3).
 const nextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 0)
 let ownScroll = false
 function scrollTo(top: number) {
@@ -209,6 +212,11 @@ function scrollTo(top: number) {
 }
 const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120
 const atEnd = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 1
+const FOCUS_SCROLL_MS = 150 // the frame or two in which the browser scrolls a focused control into view
+let focusedAt = -Infinity
+const onFocusIn = () => {
+  focusedAt = performance.now()
+}
 watch(() => entries.value.length + pending.value.length, async (count, before) => {
   if (!before) return
   if (!atBottom()) {
@@ -222,14 +230,13 @@ function jump() {
   unseen.value = 0
   scrollTo(document.body.scrollHeight)
 }
-// A reader who stands at the live end did not scroll: when the page settles after its first render
-// and gets shorter, the browser keeps them there and reports a scroll all the same.
 const onScroll = () => {
   if (ownScroll) return
-  if (!atEnd()) catchUpDismissed.value = true
+  if (!atEnd() && performance.now() - focusedAt >= FOCUS_SCROLL_MS) catchUpDismissed.value = true
   if (atBottom()) unseen.value = 0
 }
 window.addEventListener('scroll', onScroll, { passive: true })
+window.addEventListener('focusin', onFocusIn)
 
 watch(id, open, { immediate: true })
 watch(signedOut, (value) => {
@@ -239,6 +246,7 @@ onBeforeUnmount(() => {
   clearInterval(tick)
   narrowQuery?.removeEventListener('change', onNarrow)
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('focusin', onFocusIn)
   room.leave()
 })
 
