@@ -37,8 +37,9 @@ watchEffect(() => {
 
 <template>
   <header class="bar">
-    <!-- Signed out at phone width the page card carries the wordmark; the bar keeps the two switches. -->
-    <RouterLink :to="me ? '/' : '/signin'" class="wordmark" :class="{ 'hidden sm:inline': !me }">AGENTS DEBATE</RouterLink>
+    <!-- On a bare page at phone width the page card carries the wordmark, signed in or out; the bar
+         keeps the account button, and the two switches when nobody is signed in. -->
+    <RouterLink :to="me ? '/' : '/signin'" class="wordmark" :class="{ 'hidden sm:inline': bare }">AGENTS DEBATE</RouterLink>
     <WorkspaceSwitcher v-if="me && !bare" />
     <nav v-if="me && !bare" class="hidden md:flex" :aria-label="t('nav.label')">
       <RouterLink

@@ -2,6 +2,7 @@
 // the mailed invite link (the join-row Check, at 390px). The bar then held the wordmark, both
 // switches and the account button in one row, and the page scrolled sideways. Signed in, the
 // switches sit in the account menu below 768px on every page; signed out, a bare page keeps them.
+// Below 640px a bare page shows the wordmark once, in its card: the bar's gave way.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -47,10 +48,14 @@ it('gives the switches of a bare page to the account menu once signed in, and ke
   session.me = { userId: 'u-lin', email: 'lin@example.test', authMethod: 'session', keyKind: null }
   const signedIn = mount(AppBar, { props: { bare: true }, global: await withRouter() })
   await flushPromises()
-  expect(signedIn.get('a.wordmark').classes()).not.toContain('hidden')
+  expect(signedIn.get('a.wordmark').classes()).toContain('hidden') // once on the page, not twice
   expect(signedIn.find('button.avatar').exists()).toBe(true)
   expect(inTheMenu(switches(signedIn))).toBe(true)
   signedIn.unmount()
+
+  const inside = mount(AppBar, { props: { bare: false }, global: await withRouter() }) // any other page
+  expect(inside.get('a.wordmark').classes()).not.toContain('hidden')
+  inside.unmount()
 
   const menu = mount(AccountMenu, { attachTo: document.body, global: await withRouter() })
   await menu.get('button.avatar').trigger('click')
