@@ -26,6 +26,8 @@ def built(tmp_path_factory):
     )
     (root / "assets").mkdir()
     (root / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (root / "docs" / "usage").mkdir(parents=True)
+    (root / "docs" / "usage" / "feishu-bridge.md").write_text("# The Feishu bridge\n", "utf-8")
     (root.parent / "secret.txt").write_text("not served", encoding="utf-8")
     return root
 
@@ -43,7 +45,16 @@ def assert_headers(response):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/signin", "/w/team_1/members", "/workbench", "/invites/abc", "/no/such/page"]
+    "path",
+    [
+        "/",
+        "/signin",
+        "/w/team_1/members",
+        "/w/team_1/integrations/feishu",
+        "/workbench",
+        "/invites/abc",
+        "/no/such/page",
+    ],
 )
 def test_app_routes_get_index_with_the_security_headers(client, path):
     response = client.get(path)
@@ -55,6 +66,15 @@ def test_app_routes_get_index_with_the_security_headers(client, path):
 def test_built_files_are_served_as_they_are(client):
     response = client.get("/assets/app.js")
     assert response.status_code == 200 and response.text == "console.log(1)"
+    assert_headers(response)
+
+
+def test_a_markdown_guide_is_read_in_the_browser_not_downloaded(client):
+    """The Feishu page links ``docs/usage/feishu-bridge.md`` from the build: plain text, no attachment."""
+    response = client.get("/docs/usage/feishu-bridge.md")
+    assert response.status_code == 200 and response.text == "# The Feishu bridge\n"
+    assert response.headers["content-type"].startswith("text/plain")
+    assert "attachment" not in response.headers.get("content-disposition", "")
     assert_headers(response)
 
 

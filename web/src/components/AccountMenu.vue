@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The account menu: who is signed in, settings, access keys, workspaces and Sign out. At 768px and below it
-// also holds the language and theme switches (design 30 section 6.3).
+// The account menu: who is signed in, settings, access keys, the current workspace's Integrations page,
+// workspaces and Sign out. At 768px and below it also holds the language and theme switches (design 30
+// section 6.3).
 import { storeToRefs } from 'pinia'
 import {
   DropdownMenuContent,
@@ -15,6 +16,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useSession } from '../stores/session'
+import { useCurrentWorkspace } from './workspace'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
 import LangSwitch from './LangSwitch.vue'
@@ -25,6 +27,9 @@ const router = useRouter()
 const session = useSession()
 const { me } = storeToRefs(session)
 const initials = computed(() => (me.value?.email ?? '?').slice(0, 2).toUpperCase())
+const ws = useCurrentWorkspace()
+/** The Feishu page of the workspace in the address, else of the last one this browser opened. */
+const integrations = computed(() => (ws.value ? `/w/${encodeURIComponent(ws.value)}/integrations/feishu` : null))
 
 async function signOut() {
   try {
@@ -50,6 +55,15 @@ async function signOut() {
         <DropdownMenuItem class="menu-item" @select="router.push('/account/keys')">
           {{ t('nav.keys') }}
           <component :is="meaning.accessKey" :size="16" aria-hidden="true" />
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="integrations"
+          class="menu-item"
+          data-testid="menu-integrations"
+          @select="router.push(integrations)"
+        >
+          {{ t('nav.integrations') }}
+          <component :is="meaning.integrations" :size="16" aria-hidden="true" />
         </DropdownMenuItem>
         <DropdownMenuItem class="menu-item" @select="router.push('/w')">{{ t('nav.all_workspaces') }}</DropdownMenuItem>
         <div class="flex flex-col items-start gap-2 px-3 py-2 md:hidden">

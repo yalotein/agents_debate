@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings (design 33 section 7.14): /account/settings sets how the product looks and speaks for you;
-// /w/:ws/settings shows a workspace's state and the server's own check (`system.doctor`). Language,
-// theme and room preferences live in this browser and apply at once; there is no Save button.
+// /w/:ws/settings shows a workspace's state, the server's own check (`system.doctor`) and the way to the
+// Feishu page (design 33 section 7.15). Language, theme and room preferences live in this browser and
+// apply at once; there is no Save button.
 // Rulings 35 B1, B2, B5: sessions are "Sign out" only, the password changes through the reset link,
 // and ownership transfer and deleting a workspace stay in the memory Workbench.
 import { storeToRefs } from 'pinia'
@@ -192,6 +193,12 @@ watch(() => route.fullPath, load, { immediate: true })
             </p>
             <p class="small text-secondary">{{ t('settings.version', { version: doctor.version }) }}</p>
           </template>
+        </dd>
+      </div>
+      <div class="row">
+        <dt class="label w-full text-secondary sm:w-48">{{ t('settings.integrations') }}</dt>
+        <dd>
+          <RouterLink :to="`/w/${encodeURIComponent(ws)}/integrations/feishu`" data-testid="settings-feishu-link">{{ t('settings.feishu') }}</RouterLink>
         </dd>
       </div>
     </dl>

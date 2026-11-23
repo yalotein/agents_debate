@@ -40,6 +40,34 @@ the binding's name, and `/pause`, `/resume` and `/stop` work only when that acco
 the debate (its creator or a workspace owner). An unbound sender is told their `open_id` and that
 an owner must bind it. Removing the account from the workspace stops its binding at once.
 
+All three calls are a workspace owner's, `bridges list` included: a member is answered `OWNER_REQUIRED`.
+The web app's Integrations page makes the same calls (below).
+
+## The Integrations page
+
+The web app has one page for the bridge, `/w/<workspace>/integrations/feishu`, linked from the
+workspace settings and from the account menu. It shows whether debates can be followed and steered
+from a Feishu group, and what is missing:
+
+- **The badge and the checks.** READY when every check is met. An integration that is not set up is
+  NOT READY in a neutral badge with unticked boxes: it is not an error. A check says only whether
+  something is present: the bridge client (`FEISHU_APP_ID` and `FEISHU_APP_SECRET`), the group chat
+  id, the verification token and the encrypt key, and whether at least one sender is bound. The first
+  three come from `system.doctor`, which reports whether each setting is in the debate server's own
+  environment. The bridge reads the settings where it runs, so a bridge started on another host is not
+  checked here. No value is ever shown.
+- **The set-up steps**, expanded when nothing is configured, and a link to this guide at
+  `/docs/usage/feishu-bridge.md` on the app's own origin (the web build takes the file along and the
+  API serves it as plain text).
+- **The server variables** (owners): each setting's name and what it is for, in a drawer. Nothing on
+  the page edits or shows a secret.
+- **The sender bindings** (owners): the list, Bind a sender, and Unbind, which asks first. The
+  account a sender speaks as and the bridge account are picked from the workspace's members, never
+  typed. A member reads the badge and the checks and is told that the bindings are an owner's to see.
+
+"Check again" reads the server's status once more; the page also reads it again when its window
+regains focus.
+
 ## Run it
 
 Settings (see `config/secrets.env.example`, section 7): `FEISHU_APP_ID`, `FEISHU_APP_SECRET`,

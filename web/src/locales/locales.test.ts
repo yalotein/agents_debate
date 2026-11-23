@@ -68,6 +68,8 @@ const FAMILIES: Record<string, string[]> = {
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
   'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],
   'settings.check_': ['identity', 'database', 'schema', 'rls', 'memory'],
+  'feishu.check_': ['client_set', 'client_missing', 'chat_set', 'chat_missing', 'token_set', 'token_missing', 'senders_set', 'senders_missing', 'senders_owners'],
+  'feishu.step_text_': ['app', 'bot', 'permissions', 'events', 'variables', 'bind', 'run'],
 }
 
 describe('locale catalogues', () => {

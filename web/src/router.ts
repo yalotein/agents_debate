@@ -1,5 +1,5 @@
 // Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered (memory, integrations and lineage come with later waves).
+// not offered (the memory and lineage pages come with later waves).
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
@@ -51,6 +51,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/w/:ws/members', component: () => import('./pages/Members.vue') },
   { path: '/w/:ws/agents', component: () => import('./pages/agents/Agents.vue') },
   { path: '/w/:ws/agents/:agentId', component: () => import('./pages/agents/Agent.vue') },
+  { path: '/w/:ws/integrations/feishu', component: () => import('./pages/integrations/Feishu.vue') },
   { path: '/w/:ws/settings', component: () => import('./pages/Settings.vue') },
   { path: '/account/keys', component: () => import('./pages/Keys.vue') },
   { path: '/account/settings', component: () => import('./pages/Settings.vue') },

@@ -240,6 +240,7 @@ def test_two_browsers_every_page_and_the_keyboard(tmp_path):
             "transcript": f"{d}/{shared}/transcript", "members": f"/w/{team}/members",
             "agents": f"/w/{team}/agents", "agent": f"/w/{team}/agents/{agent}",
             "workspace-settings": f"/w/{team}/settings", "keys": "/account/keys",
+            "feishu": f"/w/{team}/integrations/feishu",
             "account-settings": "/account/settings",
         }  # fmt: skip
         signed_out = {

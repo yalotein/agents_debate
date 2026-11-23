@@ -64,6 +64,18 @@ page a masked key and a key's last use, and the accept page the workspace, the r
 and the inviter's name, each only when agents_memory sends that field: today it sends none of
 them, and nothing is drawn in their place.
 
+Join row J.9 adds the Feishu integration page (`/w/:ws/integrations/feishu`, design 33 section
+7.15), linked from the workspace settings and the account menu: the readiness badge and four
+checks that say only whether something is present (the bridge client, the group chat id, the
+verification token and the encrypt key, read from `system.doctor`; whether a sender is bound, read
+from `bridges.list`), the set-up steps, the server-variables drawer (names and what each is for;
+never a value) and the sender bindings, bound and unbound through the confirm dialog
+(`src/api/bridges.ts`). Owners act; members read the badge and the checks. An integration that is
+not set up is NOT READY in a neutral badge: it is not an error. The guide the page links is
+`docs/usage/feishu-bridge.md` in the repository: `vite.config.ts` takes that one file into
+`dist/docs/usage/` at build time (one copy in git) and serves it from where it is in `pnpm dev`;
+the API answers a `.md` file as plain text.
+
 Rules the checks hold:
 
 - The server is called only from `src/api/` (`client.ts` sends `X-AD-Client: web` and `X-AD-Lang`,

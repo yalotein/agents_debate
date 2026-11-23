@@ -13,6 +13,7 @@ applied. Each check names its cause (``store_unavailable``, ``schema_behind``, `
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -68,9 +69,15 @@ class RemoteProtocolStatus(BaseModel):
     runners_online: int
 
 
+class BridgeSetting(BaseModel):
+    name: str  # the variable's name; a value never leaves the process
+    set: bool  # present in this server's environment
+
+
 class BridgeStatus(BaseModel):
     channels: list[str]
     mode: str
+    settings: list[BridgeSetting]
 
 
 class DoctorReport(BaseModel):
@@ -225,9 +232,19 @@ def remote_protocol_status(runners: RunnersStatus) -> RemoteProtocolStatus:
     )
 
 
-def bridge_status() -> BridgeStatus:
-    """Chat bridge capability (ruling 35 B10, F65): API-client bridges with workspace bindings."""
-    return BridgeStatus(channels=["feishu"], mode="api_client")
+def bridge_status(env: Mapping[str, str] | None = None) -> BridgeStatus:
+    """Chat bridge capability (ruling 35 B10, F65): API-client bridges with workspace bindings.
+    ``settings`` says whether each Feishu setting the bridge needs is in this server's own
+    environment, presence only (design 33 section 7.15), by the bridge's own rule for "missing".
+    The bridge reads the settings where it runs; this is what the answering server holds."""
+    from ..bridges import FEISHU
+
+    env = os.environ if env is None else env
+    return BridgeStatus(
+        channels=["feishu"],
+        mode="api_client",
+        settings=[BridgeSetting(name=name, set=bool(env.get(name, "").strip())) for name in FEISHU],
+    )
 
 
 def doctor(ctx: Ctx, req: DoctorRequest) -> DoctorReport:

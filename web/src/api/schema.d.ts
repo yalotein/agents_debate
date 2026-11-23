@@ -826,12 +826,21 @@ export interface components {
             /** Basis */
             basis: string[];
         };
+        /** BridgeSetting */
+        BridgeSetting: {
+            /** Name */
+            name: string;
+            /** Set */
+            set: boolean;
+        };
         /** BridgeStatus */
         BridgeStatus: {
             /** Channels */
             channels: string[];
             /** Mode */
             mode: string;
+            /** Settings */
+            settings: components["schemas"]["BridgeSetting"][];
         };
         /**
          * Carried

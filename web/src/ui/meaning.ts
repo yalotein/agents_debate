@@ -3,6 +3,7 @@
 import {
   Archive,
   ArrowLeftRight,
+  Blocks,
   Brain,
   CheckCheck,
   ChevronDown,
@@ -62,6 +63,7 @@ export const meaning = {
   error: OctagonAlert,
   warning: TriangleAlert,
   success: SquareCheck,
+  unticked: Square, // an empty box: a check that is not met, neutral (it is not an error)
   offline: WifiOff,
   noAccess: Lock,
   accessKey: KeyRound,
@@ -77,6 +79,7 @@ export const meaning = {
   permalink: Link,
   members: Users,
   workspaces: LayoutGrid,
+  integrations: Blocks,
   showSecret: Eye,
   hideSecret: EyeOff,
   debates: MessagesSquare,

@@ -2,9 +2,10 @@
 
 ``agents-debate serve`` serves ``web/dist`` (``pnpm -C web build``) next to ``/ad/v1``, so the
 browser's session cookie and the app share one origin and no CORS exists. A file that exists is
-served as it is; any other path that is not under ``/ad`` or ``/am`` gets ``index.html``, where the
-app's router answers (the mailed-link landings ``/workbench#/auth/...`` included). Every answer
-carries the headers of design 12 section 5: the CSP, ``nosniff`` and ``no-referrer``.
+served as it is (a Markdown guide as plain text, read in the browser); any other path that is not
+under ``/ad`` or ``/am`` gets ``index.html``, where the app's router answers (the mailed-link
+landings ``/workbench#/auth/...`` included). Every answer carries the headers of design 12
+section 5: the CSP, ``nosniff`` and ``no-referrer``.
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ HEADERS = {
 }
 #: Paths that belong to an API, never to the app: an unknown one stays a JSON 404.
 API_PREFIXES = ("ad/", "am/")
+#: Files the browser reads as text, never downloads: a usage guide a page links (the Feishu page).
+READ_AS_TEXT = {".md": "text/plain"}
 
 
 def add_web(app: FastAPI, root: Path | None) -> None:
@@ -44,7 +47,7 @@ def add_web(app: FastAPI, root: Path | None) -> None:
             raise ApiError("NOT_FOUND", {"object": "route"})
         found = (root / path).resolve()
         if root in found.parents and found.is_file():
-            return FileResponse(found, headers=HEADERS)
+            return FileResponse(found, headers=HEADERS, media_type=READ_AS_TEXT.get(found.suffix))
         return FileResponse(index, headers={**HEADERS, "Cache-Control": "no-cache"})
 
     app.add_api_route("/{path:path}", web_file, methods=["GET", "HEAD"], include_in_schema=False)
