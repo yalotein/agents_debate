@@ -12,6 +12,7 @@ import {
   Copy,
   CornerDownRight,
   Download,
+  Ellipsis,
   Eye,
   EyeOff,
   FilePen,
@@ -54,6 +55,7 @@ import {
   Unlink,
   Users,
   WifiOff,
+  X,
 } from 'lucide-vue-next'
 
 export const meaning = {
@@ -69,7 +71,10 @@ export const meaning = {
   themeSystem: Monitor,
   signOut: LogOut,
   remove: Trash2,
+  close: X,
+  more: Ellipsis,
   copy: Copy,
+  permalink: Link,
   members: Users,
   workspaces: LayoutGrid,
   showSecret: Eye,

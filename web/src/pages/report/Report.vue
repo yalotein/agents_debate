@@ -406,6 +406,7 @@ onBeforeUnmount(() => {
       :seats="debate.seats"
       :claim-filter="claimFilter"
       :lang="debate.language"
+      :speech="route.query.speech"
       @clear-claim="selectedClaim = null"
     />
     <PublishDialog

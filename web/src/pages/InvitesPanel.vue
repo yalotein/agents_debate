@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The invites tab (design 33 section 7.11), owners only: invite people (one address per line or
 // comma-separated, a result per address), copy an invite's link, resend (revoke, then invite again:
-// a new link and expiry) and revoke. agents_memory lists invitees by account id, not by email.
+// a new link and expiry) and revoke. Each invitee is named by email when agents_memory sends one;
+// `GET /am/v1/teams/{team_id}/invites` returns only the account id today, and that is what shows.
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
@@ -63,7 +64,7 @@ async function send() {
 async function resend(invite: Invite) {
   try {
     await invites_revoke(props.ws, invite.inviteId)
-    await invites_create(props.ws, { user: invite.userId, role: invite.role })
+    await invites_create(props.ws, { user: invite.email || invite.userId, role: invite.role })
     toast(t('invites.resent'))
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
@@ -90,7 +91,7 @@ onMounted(load)
   <ul v-if="invites?.length" class="rows">
     <li v-for="invite in invites" :key="invite.inviteId" class="row">
       <div class="min-w-0 flex-1">
-        <p class="mono truncate">{{ invite.userId }}</p>
+        <p :class="invite.email ? 'truncate' : 'mono truncate'" data-testid="invite-recipient">{{ invite.email || invite.userId }}</p>
         <p class="small text-secondary">
           {{ t('invites.sent_expires', { sent: absolute(invite.createdAt, false), expires: absolute(invite.expiresAt, false) }) }}
         </p>
@@ -127,7 +128,7 @@ onMounted(load)
   </Modal>
   <ConfirmDialog
     :open="revoking !== null"
-    :title="t('invites.revoke_title', { name: revoking?.userId })"
+    :title="t('invites.revoke_title', { name: revoking?.email ?? revoking?.userId })"
     :text="t('invites.revoke_text')"
     :action="t('invites.revoke')"
     :run="revoke"

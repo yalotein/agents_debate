@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // The empty state: a 24px icon, a title, one sentence, at most one button (design 32 section 7.0).
-defineProps<{ icon: object; title: string; text: string }>()
+import type { Component } from 'vue'
+
+// A Lucide v1 icon is a functional component, a function: the prop is a component, never `object`.
+defineProps<{ icon: Component; title: string; text: string }>()
 </script>
 
 <template>

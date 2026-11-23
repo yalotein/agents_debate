@@ -172,12 +172,15 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
   min-height: 40px; padding: 0 12px; cursor: pointer; outline: none; color: var(--ds-text-primary);
 }
 .menu-item[data-highlighted] { background: var(--ds-accent-muted); box-shadow: inset 4px 0 0 var(--ds-accent); }
+.menu-item[data-disabled] { color: var(--ds-text-muted); cursor: not-allowed; }
+.menu-item-danger { color: var(--ds-error); }
 .menu-label { padding: 8px 12px; color: var(--ds-text-secondary); }
 .menu-sep { height: 2px; margin: 4px 0; background: var(--ds-border); }
 .overlay { position: fixed; inset: 0; z-index: 40; background: var(--ds-overlay); }
 .dialog {
   position: fixed; z-index: 50; top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  overscroll-behavior: contain;
 }
 .btn-small { min-height: 32px; padding: 0 8px; font-size: 13px; }
 button.link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }

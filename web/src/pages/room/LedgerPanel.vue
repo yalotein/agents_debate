@@ -24,6 +24,8 @@ const props = defineProps<{
   letters: Map<string, string>
   selectedClaim: string | null
   canAsk: boolean
+  /** The state the Claims tab opens on ("attacked", from the catch-up card's "Show what is under attack"). */
+  claimFilter?: 'attacked' | null
 }>()
 const emit = defineEmits<{
   'update:tab': [tab: SideTab]
@@ -164,6 +166,7 @@ watch(
         <ClaimList
           :claims="view.claims"
           :selected="selectedClaim"
+          :initial-filter="claimFilter ?? undefined"
           :can-ask="canAsk"
           :lang="debate?.language"
           show-stream-link

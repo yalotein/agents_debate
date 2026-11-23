@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Every destructive action asks first and names the object; revoking a key also needs its name typed.
 // Cancel has the first focus, never the destructive button (design 31 section 2.4).
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
 import { meaning } from '../ui/meaning'
@@ -11,10 +11,13 @@ import Modal from './Modal.vue'
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{
   title: string
+  /** An icon of `meaning`: a Lucide v1 icon is a functional component, a function, not an object. */
+  icon?: Component
   text: string
   action: string
   typed?: string
-  icon?: object
+  /** The action waits, and `text` says why (design 34 section 9.4: the stop dialog when the state changed under it). */
+  disabled?: boolean
   run: () => Promise<void>
 }>()
 const { t } = useI18n()
@@ -62,7 +65,7 @@ async function confirm() {
     </label>
     <div class="flex flex-wrap justify-end gap-2">
       <button ref="cancel" type="button" class="btn" @click="open = false">{{ t('common.cancel') }}</button>
-      <button type="button" class="btn btn-danger" :disabled="!ready || busy" @click="confirm">
+      <button type="button" class="btn btn-danger" :disabled="disabled || !ready || busy" @click="confirm">
         <component :is="icon ?? meaning.remove" :size="16" aria-hidden="true" />
         {{ action }}
       </button>

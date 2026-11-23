@@ -6,16 +6,16 @@
 // reload loads what is stored and follows on from the last event. Nothing is queued while the
 // stream is down: the composer and the controls lock (section 9.6).
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/client'
 import {
-  debates_get, ENDED, events_list, events_stream, interventions_post, ledger_get,
+  agents_list, debates_get, ENDED, events_list, events_stream, interventions_post, ledger_get,
   type Debate, type DebateEvent, type Ledger, type LiveFrame, type MessageBody,
 } from '../api/debates'
 import { applyLedgerEvent, obligationsForSeat } from '../components/ledgerLive'
 import type { Obligation } from '../components/ledgerModel'
 import { loadMemberNames, recordName, resolveName } from '../components/names'
-import { openTurn, type Progress } from '../pages/room/live'
+import { openTurn, runSeconds, type Progress } from '../pages/room/live'
 import { letter } from '../pages/setup/plan'
 import { useSession } from './session'
 
@@ -33,6 +33,14 @@ export interface Asked {
   error: ApiError | null
 }
 
+/** The stream's line after a drop or a `reset` (design 34 section 9.6): how long, and how much came back. */
+export interface RestoredNotice {
+  /** The last event that came back: the line follows it in the stream. */
+  seq: number
+  count: number
+  durationS: number
+}
+
 const BACKOFF = [1, 2, 4, 8, 15]
 const SILENT_MS = 30000 // no frame for this long during a live debate: reopen (pings come every 15 s)
 const SNAPSHOT_MS = 15000 // a full room refreshes its snapshot this often
@@ -47,6 +55,8 @@ const LEDGER_EVENTS = new Set([
   'blind_spot.added',
 ])
 const CONFIRMS: Record<Asked['verb'], string> = { pause: 'control.paused', resume: 'control.resumed', stop: 'control.stop_requested' }
+/** What makes a reader a late joiner: a speech or a claim was already stored (design 34 section 9.3). */
+const HISTORY = new Set(['speech.accepted', 'claim.added'])
 
 export const useRoom = defineStore('room', () => {
   const ws = ref('')
@@ -61,6 +71,13 @@ export const useRoom = defineStore('room', () => {
   const connection = ref<Connection>('connecting')
   const attempt = ref(0)
   const lostAt = ref<Date | null>(null)
+  // Shallow: the notice is replaced whole, and the store tells its own notice from a later one by identity.
+  const restored = shallowRef<RestoredNotice | null>(null)
+  /** Speeches or claims were already stored when this reader opened the room (the catch-up card, 9.3). */
+  const joinedHistory = ref(false)
+  const joinedElapsed = ref(0)
+  /** When each registered agent last polled `turns.next`: a connected seat's "last seen" (7.5). */
+  const agentSeen = ref(new Map<string, string | null>())
   const full = ref(false)
   const signedOut = ref(false)
   const error = ref<ApiError | null>(null)
@@ -92,14 +109,33 @@ export const useRoom = defineStore('room', () => {
   let close: (() => void) | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
   let poll: ReturnType<typeof setInterval> | undefined
+  let seen: ReturnType<typeof setInterval> | undefined
   let watchdog: ReturnType<typeof setInterval> | undefined
   let heard = 0
   let summary: Promise<void> | null = null
   let catching: Promise<void> | null = null
   let generation = 0
   let opened = 0 // which open() is current: work an earlier room started drops its result
+  let seqAtDrop: number | null = null
 
   const fail = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', ''))
+
+  function markDisconnected(): void {
+    lostAt.value ??= new Date()
+    seqAtDrop ??= lastSeq.value
+    restored.value = null
+  }
+
+  /** On a 401 from any room write, pause the stream and prompt in-room sign-in without redirecting. */
+  function handleAuthError(caught: unknown): boolean {
+    if (caught instanceof ApiError && (caught.status === 401 || caught.code === 'UNAUTHORIZED')) {
+      markDisconnected()
+      disconnect()
+      signedOut.value = true
+      return true
+    }
+    return false
+  }
 
   function seatByLetter(): Map<string, string> {
     const debaters = (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge')
@@ -190,11 +226,17 @@ export const useRoom = defineStore('room', () => {
       for (const user of data.users) recordName(names.value, user.userId, user.displayName)
     } else if (data.type === 'turn.progress') {
       progress.value = { turnId: data.turnId, phase: data.phase, elapsedS: data.elapsedS, received: Date.now() }
-    } else if (data.type === 'reset' && data.reason !== 'slow') {
-      // slow: the browser reconnects by itself with Last-Event-ID and the server replays what was missed
+    } else if (data.type === 'reset') {
+      if (data.reason === 'slow') {
+        // slow: the browser reconnects by itself with Last-Event-ID and replays what was missed
+        markDisconnected()
+        return
+      }
       disconnect()
-      if (data.reason === 'auth') signedOut.value = true
-      else snapshot()
+      if (data.reason === 'auth') {
+        markDisconnected()
+        signedOut.value = true
+      } else snapshot()
     }
   }
 
@@ -215,14 +257,29 @@ export const useRoom = defineStore('room', () => {
       },
       open: () => {
         if (mine !== generation) return
+        const droppedAt = lostAt.value
+        const fromSeq = seqAtDrop ?? lastSeq.value
         connection.value = 'connected'
         attempt.value = 0
         lostAt.value = null
+        seqAtDrop = null
+        if (droppedAt) {
+          // What was missed is whatever stands after `fromSeq` once the stored events are loaded.
+          const notice: RestoredNotice = { seq: lastSeq.value, count: 0, durationS: Math.max(0, Math.round((Date.now() - droppedAt.getTime()) / 1000)) }
+          restored.value = notice
+          void catchUp()
+            .then(() => {
+              if (mine === generation && restored.value === notice) {
+                restored.value = { ...notice, seq: lastSeq.value, count: Math.max(0, lastSeq.value - fromSeq) }
+              }
+            })
+            .catch(() => undefined)
+        }
         refresh()
       },
       drop: (closed) => {
         if (mine !== generation) return
-        lostAt.value ??= new Date()
+        markDisconnected()
         connection.value = navigator.onLine ? 'reconnecting' : 'offline'
         if (closed) later()
       },
@@ -274,6 +331,12 @@ export const useRoom = defineStore('room', () => {
     progress.value = null
     pending.value = []
     asked.value = null
+    lostAt.value = null
+    restored.value = null
+    seqAtDrop = null
+    joinedHistory.value = false
+    joinedElapsed.value = 0
+    agentSeen.value = new Map()
     full.value = signedOut.value = false
     error.value = null
     attempt.value = 0
@@ -285,6 +348,10 @@ export const useRoom = defineStore('room', () => {
       await namesReady
       if (mine !== opened) return
       debate.value = found
+      if (!ENDED.includes(found.status)) {
+        joinedHistory.value = events.value.some((event) => HISTORY.has(event.type))
+        joinedElapsed.value = runSeconds(found, events.value, Date.now())
+      }
       if (found.fromDebateId) {
         void debates_get(workspace, found.fromDebateId)
           .then((parent) => {
@@ -301,8 +368,24 @@ export const useRoom = defineStore('room', () => {
     watchdog = setInterval(() => {
       if (close && !ended.value && Date.now() - heard > SILENT_MS) later()
     }, 5000)
+    if (debate.value.seats.some((seat) => seat.kind === 'connected')) {
+      void loadAgents(mine)
+      seen = setInterval(() => void loadAgents(), SNAPSHOT_MS)
+    }
     window.addEventListener('online', wake)
     document.addEventListener('visibilitychange', wake)
+  }
+
+  /** When each registered agent last polled: the heartbeat of a connected seat (`turns.next`). */
+  function loadAgents(mine = opened): Promise<void> {
+    const targetWs = ws.value
+    if (!targetWs) return Promise.resolve()
+    return agents_list(targetWs)
+      .then((page) => {
+        if (mine !== opened || ws.value !== targetWs) return
+        agentSeen.value = new Map(page.items.map((agent) => [agent.id, agent.lastSeenAt]))
+      })
+      .catch(() => undefined) // the seat then shows no "last seen" line
   }
 
   async function loadNames(mine = opened, targetWs = ws.value, targetId = id.value): Promise<void> {
@@ -320,6 +403,7 @@ export const useRoom = defineStore('room', () => {
   function stop(): void {
     disconnect()
     clearInterval(poll)
+    clearInterval(seen)
   }
 
   function leave(): void {
@@ -341,12 +425,20 @@ export const useRoom = defineStore('room', () => {
       if (found) found.seq = done.eventSeq
       if (lastSeq.value >= done.eventSeq) pending.value = pending.value.filter((p) => p.key !== item.key)
     } catch (caught) {
+      handleAuthError(caught)
       const found = pending.value.find((p) => p.key === item.key)
       if (found) found.error = fail(caught)
     }
   }
 
   const discard = (key: string) => (pending.value = pending.value.filter((item) => item.key !== key))
+
+  /** Re-establish the live stream after an in-room sign-in (design 34 section 9.6: a dialog, not a redirect). */
+  function reconnect(): void {
+    signedOut.value = false
+    attempt.value = 0
+    connect()
+  }
 
   /** A control: confirmed by its event, never optimistic; no event in 10 seconds is an error. */
   async function control(verb: Asked['verb'], run: () => Promise<unknown>): Promise<void> {
@@ -355,6 +447,7 @@ export const useRoom = defineStore('room', () => {
     try {
       await run()
     } catch (caught) {
+      handleAuthError(caught)
       if (asked.value === mine) asked.value = { verb, error: fail(caught) }
       refresh()
       return
@@ -365,7 +458,8 @@ export const useRoom = defineStore('room', () => {
   }
 
   return {
-    ws, id, debate, parentDebate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, full, signedOut,
-    error, pending, asked, names, lastSeq, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
+    ws, id, debate, parentDebate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, restored, full, signedOut,
+    error, pending, asked, names, lastSeq, joinedHistory, joinedElapsed, agentSeen, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
+    handleAuthError, reconnect,
   }
 })

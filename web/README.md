@@ -32,8 +32,8 @@ role (`config.interventions` "hosts" leaves participants reading). A human seat'
 the speech in the browser when the runner offers the turn. The room store (`src/stores/room.ts`)
 applies events in seq order from the server-sent stream; the browser resumes it with
 `Last-Event-ID`, the store reopens it with back-off when the browser gives up, and a reload loads
-what is stored and follows on from the last event. The claim ledger panel, its claim states and
-the `debate-result/1` sections wait for Wave 7 (a join row after rows 6.3 and 7.5). Row 6.4
+what is stored and follows on from the last event. The claim ledger panel
+(`src/pages/room/LedgerPanel.vue`) and the `debate-result/1` result screen are join row J.4. Row 6.4
 adds the Agents page (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
 connected agents with their health from the last poll; any member registers one and sees its
 first seat token once, with the `agents-debate seat` commands that read it from stdin) and an
@@ -41,7 +41,28 @@ agent's page (`/w/:ws/agents/:agentId`: its seat tokens, a new one shown once, r
 remove; read-only for members who did not register it), and Settings (`/account/settings`:
 language, theme and the room preferences kept in this browser, the password through the reset
 link, sign out; `/w/:ws/settings`: the workspace, your role and the server's own check from
-`system.doctor`). Endpoint (A2A) agents and their checks are Wave 9.
+`system.doctor`). Endpoint (A2A) agents and their checks are join row J.7.
+
+Join row J.8 finishes the room and the identity pages the spec asks for (design 32 section 7.5,
+design 33 sections 7.11 to 7.13, design 34 sections 9.3 and 9.6). In the room: a reader who
+joins after speeches or claims were stored gets a catch-up card (when they joined; the rounds,
+speeches, claims by ledger state and messages so far) that goes with its buttons, its close
+button or their first scroll, and "Show what is under attack" opens the Claims tab on the
+attacked claims. After a drop or a slow `reset` the stream carries one line, "You were
+disconnected for hh:mm:ss. Events restored: n". The People panel shows a connected agent's last
+poll of `turns.next`, read from `agents.list`. The stream's filter offers "Messages only". Each
+speech has a permalink button that copies `?speech=<seq>`; a link with it highlights that speech
+and opens the room on it rather than at the live end. The Stop dialog changes its text and
+waits when the debate is paused or ended under it. A `reset` for auth, or a 401 on a room write,
+opens a sign-in dialog over the room instead of a redirect, then reconnects the stream. The
+overflow menu holds the People, Questions and Memory panels, Export so far and Text size
+everywhere, and at 640px and narrower also the room link and the host's Pause or Resume and
+Stop. The review step of a saved draft is a live lobby: who is here and the seats taken update
+over the debate's stream, a seated person who is not here is a warning, and everyone on the
+page moves to the room when the host starts. The invites list shows an invitee's email, the keys
+page a masked key and a key's last use, and the accept page the workspace, the role, the expiry
+and the inviter's name, each only when agents_memory sends that field: today it sends none of
+them, and nothing is drawn in their place.
 
 Rules the checks hold:
 

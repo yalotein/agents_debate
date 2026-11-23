@@ -1,34 +1,39 @@
 <script setup lang="ts">
 // The debate room (design 32 section 7.5): many people in different places watch one debate, see who
-// has the turn and step in by their role. The room bar, the current-speaker card, the stream with
-// round dividers and claim filtering, the live Ledger panel (Claims, Evidence, Questions, People,
-// Memory slot), and the composer or the human seat's editor.
+// has the turn and step in by their role. The room bar, the turn strip, the stream with round
+// dividers, a claim filter, "Messages only" and speech permalinks, the catch-up card of a late
+// joiner, the live Ledger panel (Claims, Evidence, Questions, People, Memory), and the composer or
+// the human seat's editor. Controls are confirmed by their event, never optimistic.
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { debates_pause, debates_resume, debates_stop } from '../../api/debates'
+import { debates_pause, debates_resume, debates_stop, type Status } from '../../api/debates'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import CopyButton from '../../components/CopyButton.vue'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
-import { roomObligations } from '../../components/ledgerLive'
+import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
 import { speechesForClaim, type ViewClaim } from '../../components/ledgerModel'
 import { online } from '../../online'
 import { prefs } from '../../prefs'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
-import { transcript } from '../report/record'
+import { fileName, toMarkdown, transcript } from '../report/record'
 import Transcript from '../report/Transcript.vue'
 import { letter } from '../setup/plan'
+import CatchUpCard from './CatchUpCard.vue'
+import { catchUp } from './catchUp'
 import Composer, { type ComposerPrefill } from './Composer.vue'
 import LedgerPanel, { type SideTab } from './LedgerPanel.vue'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import MemoryTab from './MemoryTab.vue'
 import People from './People.vue'
 import HumanTurnForm from './HumanTurnForm.vue'
+import RoomMenu from './RoomMenu.vue'
+import RoomSignInDialog from './RoomSignInDialog.vue'
 import TurnStrip from './TurnStrip.vue'
 
 const { t } = useI18n()
@@ -36,7 +41,10 @@ const route = useRoute()
 const router = useRouter()
 const room = useRoom()
 const session = useSession()
-const { debate, parentDebate, events, ledger, presence, connection, attempt, full, signedOut, error, pending, asked, ended } = storeToRefs(room)
+const {
+  debate, parentDebate, events, ledger, presence, connection, attempt, restored, full, signedOut,
+  error, pending, asked, joinedHistory, joinedElapsed, ended,
+} = storeToRefs(room)
 const { me, workspaces } = storeToRefs(session)
 const ws = computed(() => String(route.params.ws))
 const id = computed(() => String(route.params.id))
@@ -48,8 +56,8 @@ const panel = ref<'stream' | 'ledger'>('stream')
 const sideTab = ref<SideTab>('claims')
 const selectedClaim = ref<ViewClaim | null>(null)
 const prefill = ref<ComposerPrefill | null>(null)
-const stopping = ref(false)
 const unseen = ref(0)
+const catchUpDismissed = ref(false)
 
 const host = computed(() => {
   const role = workspaces.value?.find((item) => item.workspaceId === ws.value)?.role
@@ -88,10 +96,48 @@ const mine = computed(() => turn.value?.seat.kind === 'human' && turn.value.seat
 const asking = computed(() => (asked.value && !asked.value.error ? asked.value.verb : null))
 const askedError = computed(() => (asked.value?.error?.code === 'NO_CONFIRMATION' ? t('room.no_confirmation') : (asked.value?.error ?? null)))
 
-function openPeople() {
-  sideTab.value = 'people'
+// A late joiner's catch-up card (design 34 section 9.3); "Show what is under attack" opens the
+// Claims tab on the attacked claims.
+const ledgerView = computed(() => viewFromLedger(ledger.value, debate.value?.seats ?? [], letters.value))
+const summary = computed(() =>
+  catchUp(debate.value?.round || 0, ledgerView.value.claims, events.value.filter((e) => e.type === 'claim.added').length, entries.value),
+)
+const showCatchUp = computed(() => joinedHistory.value && !catchUpDismissed.value && !ended.value)
+const attackedOnly = ref<'attacked' | null>(null)
+
+// The stop dialog follows the room (design 34 section 9.4): when the status changes under it, by
+// another host's pause or by the end, its text says so and its button waits.
+const stopping = ref(false)
+const stopStatus = ref<Status | null>(null)
+const stopChanged = computed(() => Boolean(debate.value && debate.value.status !== stopStatus.value))
+const stopDisabled = computed(() => ended.value || locked.value || stopChanged.value || Boolean(asking.value))
+const stopText = computed(() => {
+  if (ended.value) return t('room.stop_already_ended')
+  if (stopChanged.value) return t('room.stop_state_changed')
+  return locked.value ? t('room.stop_disconnected') : t('room.stop_text')
+})
+const openStop = () => {
+  stopStatus.value = debate.value?.status ?? null
+  stopping.value = true
+}
+
+// 640px and narrower the bar hides its own controls and the overflow menu carries them (7.5).
+const NARROW = '(max-width: 640px)'
+const narrowQuery = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null
+const narrow = ref(narrowQuery?.matches ?? false)
+const onNarrow = (event: MediaQueryListEvent) => (narrow.value = event.matches)
+narrowQuery?.addEventListener('change', onNarrow)
+
+// A shared link may name one speech, `?speech=<seq>`: it is highlighted, and the room opens on it
+// rather than at the live end.
+const namedSpeech = computed(() => (typeof route.query.speech === 'string' && /^\d+$/.test(route.query.speech) ? route.query.speech : null))
+
+function openSideTab(tab: SideTab) {
+  sideTab.value = tab
   panel.value = 'ledger'
 }
+
+const openPeople = () => openSideTab('people')
 
 function selectClaim(claim: ViewClaim) {
   if (selectedClaim.value?.label === claim.label) {
@@ -102,7 +148,7 @@ function selectClaim(claim: ViewClaim) {
   panel.value = 'stream'
   const seqs = speechesForClaim(entries.value, claim, seatIdByLetter.value)
   const first = [...seqs].sort((a, b) => a - b)[0]
-  if (first != null) nextTick(() => document.getElementById(`s${first}`)?.scrollIntoView?.({ block: 'nearest' }))
+  if (first != null) nextTick(() => document.getElementById(`seq-${first}`)?.scrollIntoView?.({ block: 'nearest' }))
 }
 
 function askClaim(claim: ViewClaim) {
@@ -115,8 +161,32 @@ function askClaim(claim: ViewClaim) {
   }
 }
 
+function exportSoFar() {
+  if (!debate.value) return
+  const mdLabel = (key: string) => (key.startsWith('status_') ? t(`debate.${key}`) : t(`report.md_${key}`))
+  const content = toMarkdown(debate.value, null, entries.value, mdLabel)
+  const anchor = document.createElement('a')
+  anchor.href = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }))
+  anchor.download = fileName(debate.value.topic, debate.value.createdAt, 'md')
+  anchor.click()
+  URL.revokeObjectURL(anchor.href)
+}
+
+function readFromStart() {
+  catchUpDismissed.value = true
+  scrollTo(0)
+}
+
+function showAttacked() {
+  catchUpDismissed.value = true
+  attackedOnly.value = 'attacked'
+  openSideTab('claims')
+}
+
 async function open() {
   selectedClaim.value = null
+  catchUpDismissed.value = false
+  attackedOnly.value = null
   const known = await session.loadWorkspaces().catch(() => null)
   if (known && !known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
   await room.open(ws.value, id.value)
@@ -125,9 +195,18 @@ async function open() {
   if (found?.status === 'draft') return router.replace(`${base.value}/setup/review`)
   if (found && ended.value) return router.replace(`${base.value}/report`)
   await nextTick()
-  if (prefs.follow) window.scrollTo({ top: document.body.scrollHeight }) // open at the live end, following it
+  if (prefs.follow && !namedSpeech.value) scrollTo(document.body.scrollHeight) // open at the live end, following it
 }
 
+// The room's own scrolls (to the live end, or to the start from the catch-up card) are not the
+// reader's: only a scroll the reader makes dismisses that card (design 34 section 9.3).
+const nextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 0)
+let ownScroll = false
+function scrollTo(top: number) {
+  ownScroll = true
+  window.scrollTo({ top })
+  nextFrame(() => (ownScroll = false)) // the scroll event of this call comes before the next frame
+}
 const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120
 watch(() => entries.value.length + pending.value.length, async (count, before) => {
   if (!before) return
@@ -136,20 +215,27 @@ watch(() => entries.value.length + pending.value.length, async (count, before) =
     return
   }
   await nextTick()
-  window.scrollTo({ top: document.body.scrollHeight })
+  scrollTo(document.body.scrollHeight)
 })
 function jump() {
   unseen.value = 0
-  window.scrollTo({ top: document.body.scrollHeight })
+  scrollTo(document.body.scrollHeight)
 }
-const seen = () => atBottom() && (unseen.value = 0)
-window.addEventListener('scroll', seen, { passive: true })
+const onScroll = () => {
+  if (ownScroll) return
+  catchUpDismissed.value = true
+  if (atBottom()) unseen.value = 0
+}
+window.addEventListener('scroll', onScroll, { passive: true })
 
 watch(id, open, { immediate: true })
-watch(signedOut, (value) => value && router.replace({ path: '/signin', query: { next: route.fullPath } }))
+watch(signedOut, (value) => {
+  if (value) stopping.value = false // one dialog over the room at a time
+})
 onBeforeUnmount(() => {
   clearInterval(tick)
-  window.removeEventListener('scroll', seen)
+  narrowQuery?.removeEventListener('change', onNarrow)
+  window.removeEventListener('scroll', onScroll)
   room.leave()
 })
 
@@ -167,27 +253,43 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
   <ErrorBlock v-if="error" :error="error" retry @retry="open" />
   <Skeleton v-if="!debate && !error" :rows="6" @retry="open" />
   <template v-else-if="debate">
-    <header class="bar">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <h1 class="topic w-full min-w-0 md:w-auto md:flex-1" :title="debate.topic">{{ debate.title || debate.topic }}</h1>
-        <div class="flex flex-wrap items-center gap-2">
-          <CopyButton :text="link" small />
-          <template v-if="host && !ended">
-            <button v-if="debate.status === 'paused'" type="button" class="btn" :disabled="locked || Boolean(asking)" @click="resume">
-              {{ asking === 'resume' ? t('room.resuming') : t('room.resume') }}
-            </button>
-            <button v-else type="button" class="btn" :disabled="locked || Boolean(asking)" @click="pause">
-              <component :is="meaning.status_paused" :size="16" aria-hidden="true" />{{ asking === 'pause' ? t('room.pausing') : t('room.pause') }}
-            </button>
-            <button type="button" class="btn btn-danger" :disabled="locked || Boolean(asking)" @click="stopping = true">
-              <component :is="meaning.status_stopped" :size="16" aria-hidden="true" />{{ asking === 'stop' ? t('room.stopping') : t('room.stop') }}
-            </button>
-          </template>
+    <header class="bar" :class="{ narrow }">
+      <div class="top-row">
+        <h1 class="topic" :title="debate.topic">{{ debate.title || debate.topic }}</h1>
+        <div class="room-actions">
+          <div class="bar-controls">
+            <CopyButton :text="link" small />
+            <template v-if="host && !ended">
+              <button v-if="debate.status === 'paused'" type="button" class="btn" :disabled="locked || Boolean(asking)" @click="resume">
+                {{ asking === 'resume' ? t('room.resuming') : t('room.resume') }}
+              </button>
+              <button v-else type="button" class="btn" :disabled="locked || Boolean(asking)" @click="pause">
+                <component :is="meaning.status_paused" :size="16" aria-hidden="true" />{{ asking === 'pause' ? t('room.pausing') : t('room.pause') }}
+              </button>
+              <button type="button" class="btn btn-danger" :disabled="locked || Boolean(asking)" @click="openStop">
+                <component :is="meaning.status_stopped" :size="16" aria-hidden="true" />{{ asking === 'stop' ? t('room.stopping') : t('room.stop') }}
+              </button>
+            </template>
+          </div>
+          <RoomMenu
+            :compact="narrow"
+            :link="link"
+            :host="host"
+            :ended="ended"
+            :paused="debate.status === 'paused'"
+            :locked="locked"
+            :asking="asking"
+            @pause="pause"
+            @resume="resume"
+            @stop="openStop"
+            @export="exportSoFar"
+            @open-tab="openSideTab"
+          />
         </div>
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <StatusBadge :status="debate.status" />
-        <span class="label">{{ t('room.language', { lang: t(`debate.language_${debate.language ?? 'en'}`) }) }}</span>
+        <span class="label debate-lang">{{ t('room.language', { lang: t(`debate.language_${debate.language ?? 'en'}`) }) }}</span>
         <ol class="rail" :aria-label="t('room.stages')">
           <li v-for="step in rail" :key="step.stage" class="label" :class="step.state" :aria-current="step.state === 'current' ? 'step' : undefined">
             <component :is="meaning.success" v-if="step.state === 'done'" :size="12" aria-hidden="true" />
@@ -200,7 +302,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           <component :is="connection === 'offline' ? meaning.offline : meaning.status_running" :size="14" aria-hidden="true" />
           {{ connection === 'reconnecting' ? t('room.conn_reconnecting', { n: attempt }) : t(`room.conn_${connection}`) }}
         </span>
-        <button type="button" class="link label" @click="openPeople">{{ t('room.here', { n: presence.length }) }}</button>
+        <button type="button" class="link label" data-testid="room-here" @click="openPeople">{{ t('room.here', { n: presence.length }) }}</button>
       </div>
       <p v-if="debate.fromDebateId" class="small m-0 mt-2 flex flex-wrap items-center gap-1" data-testid="room-lineage">
         <component :is="meaning.followUp" :size="14" aria-hidden="true" />
@@ -226,6 +328,14 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <div class="layout">
       <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
+        <CatchUpCard
+          v-if="showCatchUp"
+          :elapsed="joinedElapsed"
+          :summary="summary"
+          @dismiss="catchUpDismissed = true"
+          @read-start="readFromStart"
+          @show-attacked="showAttacked"
+        />
         <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
         <Transcript
           :entries="entries"
@@ -234,6 +344,9 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           :states="states"
           :claim-filter="claimFilter"
           :lang="debate.language"
+          messages-only
+          :speech="namedSpeech"
+          :notice="restored && { seq: restored.seq, text: t('room.restored', { duration: duration(restored.durationS, true), n: restored.count }) }"
           @clear-claim="selectedClaim = null"
         />
         <div v-if="turn" class="turn-block mt-4" :class="`rail-${turn.seat.stance}`">
@@ -264,11 +377,12 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           :letters="letters"
           :selected-claim="selectedClaim?.label ?? null"
           :can-ask="canAsk"
+          :claim-filter="attackedOnly"
           @select-claim="selectClaim"
           @ask-claim="askClaim"
         >
           <template #people>
-            <People :turn="turn" :letters="letters" :locked="locked" />
+            <People :turn="turn" :letters="letters" :locked="locked" :now="now" />
           </template>
           <template #memory>
             <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" />
@@ -281,15 +395,19 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
     </div>
     <ConfirmDialog
-      v-model:open="stopping" :title="t('room.stop_title')" :text="t('room.stop_text')"
-      :action="t('room.stop')" :icon="meaning.status_stopped" :run="stop"
+      v-model:open="stopping" :title="t('room.stop_title')" :text="stopText"
+      :action="t('room.stop')" :disabled="stopDisabled" :icon="meaning.status_stopped" :run="stop"
     />
+    <RoomSignInDialog v-model:open="signedOut" @authenticated="room.reconnect()" />
   </template>
 </template>
 
 <style scoped>
 .bar { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 2px solid var(--ds-border); }
-.topic { font-size: 20px; line-height: 28px; overflow-wrap: anywhere; }
+.top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.topic { min-width: 0; flex: 1; font-size: 20px; line-height: 28px; overflow-wrap: anywhere; }
+.room-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.bar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rail { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .rail li { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 2px solid transparent; }
 .rail .done { color: var(--ds-text-secondary); }
@@ -299,6 +417,11 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .sticky-strip { position: sticky; top: 0; z-index: 10; background: var(--ds-bg); }
 .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .switch { display: inline-flex; }
+/* `narrow` comes from the same media query the menu reads, so the two never disagree. */
+.narrow .bar-controls { display: none; }
+@media (max-width: 640px) {
+  .rail, .debate-lang { display: none; }
+}
 @media (min-width: 1024px) {
   .layout { grid-template-columns: minmax(0, 1fr) 360px; }
   .switch { display: none; }

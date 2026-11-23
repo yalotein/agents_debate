@@ -1,0 +1,238 @@
+// Row J.8 (NEW-278), the identity remainders (design 33 sections 7.11 to 7.13). agents_memory owns
+// the data: each test first feeds the shape its routes answer today, then the same with the field
+// the design asks for, and checks that a field draws nothing until the server sends it.
+// Today's shapes, read from agents_memory (am-review 4e6b8ccd):
+//   team_invites.list_team_invites: invite_id, user_id, role, invited_by, status, created_at, expires_at
+//   team_invites.list_invites_for_user: invite_id, team_id, team_name, role, invited_by, expires_at
+//   keymint.list_keys: key_id, label, host, status, created_at, revoked_at, revoked_reason, expires_at, pinned_workspace_id
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n, setLang } from './i18n'
+import AcceptInvite from './pages/AcceptInvite.vue'
+import InvitesPanel from './pages/InvitesPanel.vue'
+import Keys from './pages/Keys.vue'
+import { failOnVueWarn } from './testSupport/vueWarn'
+import { useSession } from './stores/session'
+
+const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+const INVITEE = '3f1c9a2e-8b7d-4c6a-9e2f-1d0a5b4c7e81' // an account id, as agents_memory issues them
+const INVITER = 'b2a4c6e8-0f1e-4d3c-8a7b-9e5f1d3c0b2a'
+
+/** `GET /am/v1/teams/{team_id}/invites` as agents_memory answers it today. */
+const amInvite = (extra: Record<string, unknown> = {}) => ({
+  invite_id: 'inv-1', user_id: INVITEE, role: 'member', invited_by: INVITER, status: 'pending',
+  created_at: '2026-11-20T09:00:00+00:00', expires_at: '2026-12-04T09:00:00+00:00', ...extra,
+})
+
+/** `GET /am/v1/keys` as agents_memory answers it today (metadata only; only a hash is stored). */
+const amKey = (extra: Record<string, unknown> = {}) => ({
+  key_id: 'k-1', label: 'laptop cli', host: null, status: 'active', created_at: '2026-11-20T09:00:00+00:00',
+  revoked_at: null, revoked_reason: null, expires_at: null, pinned_workspace_id: 'team_1', ...extra,
+})
+
+/** `fetch` answered by `answer`: a body (200), a `Response`, or a promise of one; anything else is refused. */
+const fetchStub = (calls: string[], answer: (method: string, path: string, body: Record<string, unknown>) => unknown) =>
+  vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const path = url.pathname
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+    calls.push(`${method} ${path}`)
+    const found = answer(method, path, body)
+    if (found instanceof Response || found instanceof Promise) return found
+    return found === undefined ? Promise.reject(new Error(`unexpected ${method} ${path}`)) : Promise.resolve(ok(found))
+  })
+
+/** A memory router with one page of this suite at `pattern`, opened at `location`. */
+const router = async (pattern: string, component: typeof AcceptInvite | typeof Keys, location = pattern) => {
+  const instance = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: pattern, component },
+      { path: '/w/:ws', component: { template: '<div />' } },
+      { path: '/signin', component: { template: '<div />' } },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await instance.push(location)
+  await instance.isReady()
+  return instance
+}
+
+const signedIn = (email = 'ana@example.test') => {
+  setActivePinia(createPinia())
+  useSession().me = { userId: 'u-ana', email, authMethod: 'session', keyKind: null }
+}
+
+beforeEach(() => setLang('en'))
+afterEach(() => {
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  setLang('en')
+})
+
+describe('the invites list (design 33 section 7.11)', () => {
+  it('shows an invitee\'s email in place of the account id only when agents_memory sends one', async () => {
+    const check = failOnVueWarn()
+    fetchStub([], (method, path) =>
+      method === 'GET' && path === '/ad/v1/w/team_1/invites'
+        ? { invites: [amInvite(), amInvite({ invite_id: 'inv-2', email: 'bo@example.test' })] }
+        : undefined,
+    )
+    const panel = mount(InvitesPanel, { props: { ws: 'team_1' }, global: { plugins: [i18n] } })
+    await flushPromises()
+    check()
+    const rows = panel.findAll('[data-testid="invite-recipient"]')
+    expect(rows.map((row) => row.text())).toEqual([INVITEE, 'bo@example.test'])
+    expect(rows[0].classes()).toContain('mono') // an id reads as code, a name as text
+    expect(rows[1].classes()).not.toContain('mono')
+    expect(panel.text()).not.toContain('sent by') // the inviter is an account id: not put on screen
+    panel.unmount()
+  })
+
+  it('resends to the email when there is one, and to the account id otherwise', async () => {
+    const calls: string[] = []
+    const bodies: Record<string, unknown>[] = []
+    fetchStub(calls, (method, path, body) => {
+      if (method === 'GET' && path === '/ad/v1/w/team_1/invites') return { invites: [amInvite(), amInvite({ invite_id: 'inv-2', email: 'bo@example.test' })] }
+      if (method === 'POST' && path === '/ad/v1/w/team_1/invites') {
+        bodies.push(body)
+        return { invite_id: 'inv-new', expires_at: '2026-12-10T09:00:00+00:00', mail_sent: false }
+      }
+      return {}
+    })
+    const check = failOnVueWarn()
+    const panel = mount(InvitesPanel, { props: { ws: 'team_1' }, global: { plugins: [i18n] } })
+    await flushPromises()
+    check()
+    const resend = panel.findAll('button').filter((button) => button.text() === 'Resend')
+    expect(resend).toHaveLength(2)
+    await resend[1].trigger('click')
+    await flushPromises()
+    await resend[0].trigger('click')
+    await flushPromises()
+    // Resend is Revoke, then Invite again (design 33 section 7.11), then the list is read once more.
+    expect(calls).toEqual([
+      'GET /ad/v1/w/team_1/invites',
+      'DELETE /ad/v1/w/team_1/invites/inv-2', 'POST /ad/v1/w/team_1/invites', 'GET /ad/v1/w/team_1/invites',
+      'DELETE /ad/v1/w/team_1/invites/inv-1', 'POST /ad/v1/w/team_1/invites', 'GET /ad/v1/w/team_1/invites',
+    ])
+    expect(bodies.map((body) => body.user)).toEqual(['bo@example.test', INVITEE])
+    panel.unmount()
+  })
+})
+
+describe('access keys (design 33 section 7.13)', () => {
+  const mountKeys = async (keys: unknown[]) => {
+    signedIn()
+    fetchStub([], (_method, path) => {
+      if (path === '/ad/v1/workspaces') return { workspaces: [{ workspace_id: 'team_1', name: 'Lab', kind: 'team', role: 'owner' }] }
+      if (path === '/ad/v1/meta') return { service: 'agents-debate', version: '1.0', min_cli: '1.0', memory_public_url: null }
+      if (path === '/ad/v1/keys') return { keys, next_cursor: null }
+      return {}
+    })
+    const instance = await router('/account/keys', Keys)
+    const page = mount(Keys, { global: { plugins: [i18n, instance] } })
+    await flushPromises()
+    return page
+  }
+
+  it('draws no masked key and no "last used" while agents_memory sends neither', async () => {
+    const check = failOnVueWarn()
+    const page = await mountKeys([amKey()])
+    check()
+    expect(page.text()).toContain('laptop cli')
+    expect(page.find('[data-testid="key-masked"]').exists()).toBe(false)
+    expect(page.find('[data-testid="key-last-used"]').exists()).toBe(false)
+    expect(page.text()).not.toContain('last used')
+    page.unmount()
+  })
+
+  it('shows exactly the masked key and the last use it sends, key by key, inventing nothing', async () => {
+    const page = await mountKeys([
+      amKey({ key_id: 'a', key_prefix: 'sk_am_ab12', key_last4: '9f2c', last_used_at: '2026-11-23T07:00:00Z' }),
+      amKey({ key_id: 'b', key_last4: '0b22' }),
+      amKey({ key_id: 'c', key_prefix: 'sk_am_cd34' }),
+      amKey({ key_id: 'd' }),
+    ])
+    expect(page.findAll('[data-testid="key-masked"]').map((node) => node.text())).toEqual(['sk_am_ab12...9f2c', '...0b22', 'sk_am_cd34...'])
+    expect(page.findAll('[data-testid="key-last-used"]')).toHaveLength(1)
+    expect(page.get('[data-testid="key-last-used"]').text()).toContain('last used')
+    expect(page.get('[data-testid="key-last-used"]').attributes('datetime')).toBe('2026-11-23T07:00:00Z')
+    page.unmount()
+  })
+})
+
+describe('accepting an invite (design 33 section 7.12)', () => {
+  /** `GET /am/v1/invites` as agents_memory answers it today: the inviter is an account id. */
+  const mine = (extra: Record<string, unknown> = {}) => ({
+    invite_id: 'inv-42', team_id: 'team_lab', team_name: 'Yalotein Lab', role: 'member', invited_by: INVITER, expires_at: '2026-12-01T09:00:00+00:00', ...extra,
+  })
+  /** A signed-in reader on the accept page; `answer` hands the test the reply to `invites.mine`. */
+  const open = async (calls: string[]) => {
+    let resolve!: (value: Response) => void
+    fetchStub(calls, (method, path) => {
+      if (method === 'GET' && path === '/ad/v1/invites') return new Promise<Response>((done) => {
+        resolve = done
+      })
+      if (method === 'POST' && path === '/ad/v1/invites/inv-42/accept') return { team_id: 'team_lab', status: 'accepted' }
+      if (method === 'GET' && path === '/ad/v1/workspaces') return { workspaces: [{ workspace_id: 'team_lab', name: 'Yalotein Lab', kind: 'team', role: 'member' }] }
+      return {}
+    })
+    const instance = await router('/invites/:inviteId', AcceptInvite, '/invites/inv-42')
+    const page = mount(AcceptInvite, { global: { plugins: [i18n, instance] } })
+    await flushPromises()
+    return { page, router: instance, answer: (value: unknown) => resolve(ok(value)) }
+  }
+
+  it('signed out, keeps the invite private and asks for a sign-in', async () => {
+    setActivePinia(createPinia())
+    const calls: string[] = []
+    const { page } = await open(calls)
+    expect(calls).toEqual([]) // no read of the caller's invites before there is a caller
+    expect(page.text()).toContain('Sign in to accept')
+    expect(page.find('[data-testid="invite-details"]').exists()).toBe(false)
+    page.unmount()
+  })
+
+  it('signed in, shows the workspace, the role and the expiry, and never the inviter\'s account id', async () => {
+    signedIn()
+    const check = failOnVueWarn()
+    const calls: string[] = []
+    const { page, answer } = await open(calls)
+    expect(page.find('[data-testid="invite-loading"]').exists()).toBe(true)
+    expect(calls).toEqual(['GET /ad/v1/invites'])
+    answer({ invites: [mine()] })
+    await flushPromises()
+    await flushPromises() // the reply's body is read on a later tick
+    check()
+    expect(page.find('[data-testid="invite-loading"]').exists()).toBe(false)
+    expect(page.text()).toContain('Join Yalotein Lab')
+    const details = page.get('[data-testid="invite-details"]').text()
+    expect(details).toContain('You are invited as Member.')
+    expect(details).toContain('Expires 1 Dec 2026')
+    expect(page.text()).not.toContain(INVITER)
+    page.unmount()
+  })
+
+  it('names the inviter when agents_memory sends an email for them, in both languages, then accepts', async () => {
+    signedIn()
+    const calls: string[] = []
+    const { page, router: instance, answer } = await open(calls)
+    answer({ invites: [mine({ invited_by_email: 'diana@example.test' })] })
+    await flushPromises()
+    await flushPromises()
+    expect(page.get('[data-testid="invite-details"]').text()).toContain('Invited by diana as Member.')
+    expect(page.text()).not.toContain(INVITER)
+    setLang('zh')
+    await flushPromises()
+    expect(page.text()).toContain('加入 Yalotein Lab')
+    expect(page.get('[data-testid="invite-details"]').text()).toContain('由 diana 邀请，角色为成员。')
+    await page.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('POST /ad/v1/invites/inv-42/accept')
+    expect(instance.currentRoute.value.path).toBe('/w/team_lab')
+    page.unmount()
+  })
+})

@@ -223,6 +223,7 @@ async function act(run: () => Promise<unknown>) {
   try {
     await run()
   } catch (caught) {
+    room.handleAuthError(caught)
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   } finally {
     busy.value = false

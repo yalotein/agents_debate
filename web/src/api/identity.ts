@@ -1,6 +1,9 @@
 // The identity capabilities (design 20 section 3.2, ruling B1): pass-throughs to agents_memory.
 // One function per capability, named after its operationId. Request shapes come from the generated
 // schema; agents_memory's answers pass through AD as they came, so their shapes are written here.
+// The optional fields (`email`, `keyPrefix`, `keyLast4`, `lastUsedAt`, `invitedByEmail`) are ones
+// the pages show when agents_memory sends them; `GET /am/v1/teams/{id}/invites`, `GET /am/v1/invites`
+// and `GET /am/v1/keys` send none of them today, and a page draws nothing in their place.
 import { call, seg, type Camel } from './client'
 import type { components } from './schema'
 
@@ -34,18 +37,22 @@ export interface Member {
 export interface Invite {
   inviteId: string
   userId: string
+  email?: string | null
   role: Role
   invitedBy: string
   status: string
   createdAt: string
   expiresAt: string
 }
+/** `invites.mine`: the caller's pending invites. `invitedByEmail` is shown only when agents_memory sends it. */
 export interface MyInvite {
   inviteId: string
   teamId: string
   teamName: string | null
   role: Role
+  /** The inviter's account id: never shown (ruling F40 names a person by the email part, else not at all). */
   invitedBy: string
+  invitedByEmail?: string | null
   expiresAt: string
 }
 export interface ServiceMeta {
@@ -57,8 +64,11 @@ export interface ServiceMeta {
 export interface Key {
   keyId: string
   label: string
+  keyPrefix?: string | null
+  keyLast4?: string | null
   status: string
   createdAt: string | null
+  lastUsedAt?: string | null
   expiresAt: string | null
   pinnedWorkspaceId: string | null
 }

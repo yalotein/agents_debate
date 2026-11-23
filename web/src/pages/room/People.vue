@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The People panel (design 32 section 7.5, design 34 section 9.7): the seats in stance order with
-// their state and speeches made, a human seat's holder as here or away, "Take this seat" on an open
-// human seat and "Leave the seat" on one's own (confirmed by event, 9.5); then the judge and everyone
-// watching, more than 30 folded. Names are other people's text: interpolated, never HTML.
+// their state and speeches made, a human seat's holder as here or away and a connected agent's last
+// poll, "Take this seat" on an open human seat and "Leave the seat" on one's own (confirmed by
+// event, 9.5); then the judge and everyone watching, more than 30 folded. Names are other people's
+// text: interpolated, never HTML.
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -10,14 +11,15 @@ import { ApiError } from '../../api/client'
 import { seats_assign, seats_release, type SeatOut } from '../../api/debates'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import SeatLine from '../../components/SeatLine.vue'
+import { absolute, when } from '../../format'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import type { Turn } from './live'
 
-const props = defineProps<{ turn: Turn | null; letters: Map<string, string>; locked: boolean }>()
+const props = defineProps<{ turn: Turn | null; letters: Map<string, string>; locked: boolean; now?: number }>()
 const { t } = useI18n()
 const room = useRoom()
-const { debate, events, presence, ended } = storeToRefs(room)
+const { debate, events, presence, agentSeen, ended } = storeToRefs(room)
 const { me } = storeToRefs(useSession())
 const busy = ref('')
 const error = ref<ApiError | null>(null)
@@ -31,6 +33,9 @@ const spoke = computed(() => {
   return count
 })
 const shown = computed(() => presence.value.slice(0, 30))
+
+/** A connected agent's last poll of `turns.next`, from `agents.list`; blank until that is known. */
+const lastSeen = (seat: SeatOut): string | null => (seat.kind === 'connected' && seat.agent ? (agentSeen.value.get(seat.agent) ?? null) : null)
 
 function state(seat: SeatOut): string {
   if (props.turn?.seat.id === seat.id) return props.turn.offered ? t('room.state_offered') : t('room.state_turn')
@@ -46,6 +51,7 @@ async function take(seat: SeatOut, release: boolean) {
     else await seats_assign(room.ws, room.id, seat.id, me.value?.userId as string)
     await room.refresh()
   } catch (caught) {
+    room.handleAuthError(caught)
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   } finally {
     busy.value = ''
@@ -68,6 +74,9 @@ async function take(seat: SeatOut, release: boolean) {
               - {{ room.nameOf(seat.userId) }} ({{ here.has(seat.userId) ? t('room.here_word') : t('room.away') }})
             </template>
             <template v-else-if="seat.kind === 'human'"> - {{ t('room.open_seat') }}</template>
+            <template v-else-if="lastSeen(seat)">
+              - <time :datetime="lastSeen(seat)!" :title="absolute(lastSeen(seat)!)" data-testid="seat-last-seen">{{ t('room.seat_last_seen', { when: when(lastSeen(seat)!, now) }) }}</time>
+            </template>
           </span>
         </div>
         <template v-if="seat.kind === 'human' && !ended">

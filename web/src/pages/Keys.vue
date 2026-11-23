@@ -46,6 +46,12 @@ function pinnedName(key: Key): string {
   return workspaces.value?.find((ws) => ws.workspaceId === key.pinnedWorkspaceId)?.name ?? key.pinnedWorkspaceId
 }
 
+/** The masked key (design 33 section 7.13): exactly what agents_memory sends, and nothing until it
+ * sends it. `GET /am/v1/keys` returns no key shape today (only `key_hash` is stored), so no key shows one. */
+function maskedKey(key: Key): string | null {
+  return key.keyPrefix || key.keyLast4 ? `${key.keyPrefix ?? ''}...${key.keyLast4 ?? ''}` : null
+}
+
 async function revoke() {
   const key = revoking.value as Key
   await keys_revoke(key.keyId)
@@ -77,10 +83,16 @@ onMounted(() => {
   <ul v-if="keys?.length" class="rows">
     <li v-for="key in keys" :key="key.keyId" class="row">
       <div class="min-w-0 flex-1">
-        <p class="truncate">{{ key.label }}</p>
+        <p class="flex flex-wrap items-baseline gap-2">
+          <span class="truncate">{{ key.label }}</span>
+          <span v-if="maskedKey(key)" class="mono small text-secondary" data-testid="key-masked">{{ maskedKey(key) }}</span>
+        </p>
         <p class="small text-secondary">
           {{ pinnedName(key) }} ·
           <time v-if="key.createdAt" :datetime="key.createdAt" :title="absolute(key.createdAt)">{{ t('keys.created', { when: when(key.createdAt) }) }}</time>
+          <template v-if="key.lastUsedAt">
+            · <time :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
+          </template>
           ·
           {{ key.expiresAt ? t('keys.expires', { when: absolute(key.expiresAt, false) }) : t('keys.no_expiry') }}
         </p>

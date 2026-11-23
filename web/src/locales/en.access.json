@@ -16,6 +16,7 @@
   "keys.none_title": "No access keys yet",
   "keys.none_text": "Create one to connect the CLI, an MCP client or a script.",
   "keys.created": "Created {when}",
+  "keys.last_used": "last used {when}",
   "keys.expires": "expires {when}",
   "keys.no_expiry": "no expiry",
   "keys.state_active": "Active",
