@@ -5,8 +5,8 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - Waves 1-9 done; rows 10.1, 10.3, 10.4, 10.6, 10.7 done; Wave 0 blocked on the owner; row 10.1 live group: owner; next the join row, then rows 10.2 and 10.5
-  next_evidence: 'Wave 0: I-001 rotation confirmed and D1-D6 answered. Wave 1: clean-venv pytest reports 0 failed on PR #2, all CI jobs green, read canary refused.'
+  status: in progress - Waves 1-9 done; rows 10.1, 10.2, 10.3, 10.4, 10.6, 10.7 done (NEW-069/070 closed); Wave 0 and live 10.1/10.2 checks blocked on the owner; join row in flight, row 10.5 next
+  next_evidence: 'Join row extended two-browser Check + row 10.5 Chinese doc mirrors and new UI demo recordings + DONE WHEN 4/5 live proof + final review rounds.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
   - Wave 2 (agents_memory) runs beside Wave 1
@@ -18,7 +18,7 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-22T15:40:00Z'
+updated_at: '2026-11-23T00:05:00Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -69,5 +69,14 @@ plan:
 - step: 'Wave 10 Feishu bridge (D2), runner image, Workbench restyle, remaining Medium and Low rows, Chinese doc mirrors (D4)'
   owner: dev worker + Frank
   status: in progress
-  note: 'agents_memory rows 10.4 and 10.7 done early (3c25d77a..546fe172); rows 10.3 (Workbench restyle, gated keyboard walk) and 10.6 (package agents_memory, shared store and index, claim id 0024) and 9.3 (relay frozen) done in lane rescue/am-w10-polish, fast-forwarded onto rescue/2026-11-21-memory-hardening at eb657a58: full gate PASS run by the coordinator (unit 1139, platform-db 1182, e2e 14, restore, coverage 90%, js 8 incl. the keyboard walk, image). agents_debate moved to agents_memory.* in 3049289. Row 10.1 (Feishu bridge as an API client) cherry-picked as 1325dd4..c96f61d + 620f6fe: 21 bridge tests passed on a fresh tier-2 stack (coordinator), merge gate tier2 121 passed; live group check blocked: owner (rotated Feishu secrets, public address; steps in docs/usage/feishu-bridge.md). Rows 10.2, 10.5 wait for the join row.'
+  note: 'agents_memory rows 10.4 and 10.7 done early (3c25d77a..546fe172); rows 10.3, 10.6 and 9.3 done in eb657a58; remainder NEW-069/070 closed in e305c85b..4e6b8ccd with full AM gate PASS (unit 1144, memory-gates 12, platform-db 1187, e2e 14, restore 24 migrations, ad-contract 8 passed, coverage 90%, js 8 passed, image PASS). agents_debate moved to agents_memory.* in 3049289. Row 10.1 (Feishu bridge) cherry-picked as 1325dd4..c96f61d + 620f6fe (live group check blocked: owner, docs/usage/feishu-bridge.md). Row 10.2 (runner Docker image & systemd contract, RC-23) cherry-picked as 7369363..3ae56bf: merged tier-2 gate on 3ae56bf PASS on every step (tests 899, tier2 136 incl. test_runner_image.py, container-audit api+runner 0 HIGH/CRITICAL) except secrets-history (I-001). Row 10.5 waits for the join row.'
+  blocked_on: |
+    10.1 Live Feishu group check: requires rotated Feishu secrets and a public host (docs/usage/feishu-bridge.md).
+    10.2 Live headless Docker runner check (requires owner's real CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token` or F18 login and a reachable AD_RUNNER_DSN):
+        docker build --target runner -t agents-debate-runner .
+        docker run --rm --name agents-debate-runner --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /home/appuser:rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=0700 -e AD_RUNNER_DSN -e CLAUDE_CODE_OAUTH_TOKEN agents-debate-runner
+    10.2 Real Linux systemd start (dev host is macOS; provision user agents-debate, /srv/agents-debate/.venv, /var/cache/agents-debate, /home/agents-debate/.claude mode 0700, /etc/agents-debate/agents-debate.env mode 0600 root:root):
+        sudo install -m 0644 deploy/agents-debate.service.example /etc/systemd/system/agents-debate.service
+        sudo systemd-analyze verify /etc/systemd/system/agents-debate.service
+        sudo systemctl daemon-reload && sudo systemctl enable --now agents-debate.service && sudo systemctl status agents-debate.service
 side_tracks: []

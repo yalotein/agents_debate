@@ -44,7 +44,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-12 | Medium | both | The debate reaches memory with a database login and a private import; no contract pins the two repos | DSEC-05, ARCH-11, MEMA-02, MSEC-02, MEMA-10, MEMA-07, MEMA-08 | 8.1, 8.4 | closed (rows 8.1, 8.4) |
 | RC-15 | Medium | AD | One failed memory call turns memory off for the rest of the debate and the run still reports success | ADV-08, MEMA-09 | 1.8 | closed (rows 1.8) |
 | RC-17 | Medium | AD | Claims, rebuttals and concessions are not data; nothing forces an answer; evidence checks are weak | DISC-04, DISC-08, DISC-09, DISC-10 | 7.1, 7.2, 7.3, 7.4 | closed (rows 7.1, 7.2, 7.3, 7.4) |
-| RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | done 5.1, 5.2, 5.4; open 10.2 |
+| RC-23 | Medium | AD | A debate lives in process memory: no restart, no time limit, archives land in site-packages, the Docker image cannot run one | ADV-11, ARCH-10, DTR-09, ARCH-09, DTR-07 | 5.1, 5.2, 5.4, 10.2 | closed (rows 5.1, 5.2, 5.4, 10.2) |
 | RC-24 | Medium | AD | No service layer: only the GUI can list or open a debate, no stable id, each surface builds its own config, no HTTP API and no MCP | DIFC-02, DIFC-09, DIFC-10 | 4.1, 4.3, 4.7 | closed (rows 4.1, 4.3, 4.7) |
 | RC-25 | Medium | AD | CLI traps: typos exit 0 and run nothing, two readers on one terminal, documented commands that do nothing | DIFC-05, USER-09, DIFC-08, DTR-12, DIFC-11, USER-10 | 1.12 | closed (rows 1.12) |
 | RC-26 | Medium | AD | Only the GUI labels are bilingual: no debate language, hardcoded mixed-language system text, CLI and Feishu English or Chinese only | I18N-03, I18N-04, I18N-07, USER-11, DIFC-12, ARCH-12, I18N-08, I18N-09, I18N-12, DUI-09 | 3.6, 4.3, 10.5 | done 3.6, 4.3; open 10.5 |
@@ -63,7 +63,7 @@ Status is computed from the plan rows that are done (see the plan's tracker). `o
 | RC-52 | Medium | AM | Bilingual gaps in the memory layer: browser header beats the user's choice, CLI partly Chinese, English fragments in recall | I18N-05, I18N-06, I18N-10, I18N-11, USER-12 | 2.9, 10.4 | closed (rows 2.9, 10.4) |
 | RC-53 | Medium | both | Settings and documents promise things the code does not keep: the memory loader turns the debate judge on with another product's key; the local secret scan is not the CI scan | CRIT-DOC-01, CRIT-DOC-03 | 1.13, 2.5, 10.5 | done 1.13, 2.5; open 10.5 |
 
-**44 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
+**45 of 48 root causes closed.** New findings found during the work: [43-new-findings.md](43-new-findings.md).
 
 ## Coordinator rulings
 

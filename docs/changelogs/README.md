@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-23 | [Rescue row 10.2 (runner image & systemd) and agents_memory remainder](2026-11-23-rescue-row-10-2-and-am-remainder.md) | feature, security, ops, test |
 | 2026-11-22 | [Rescue Wave 8: memory through the front door](2026-11-22-rescue-wave-8.md) | feature, security, test |
 | 2026-11-22 | [Rescue row 10.1: the Feishu bridge as an API client](2026-11-22-rescue-row-10-1-feishu-bridge.md) | feature, security |
 | 2026-11-22 | [Rescue Wave 6: the web app, Streamlit deleted](2026-11-22-rescue-wave-6.md) | feature, i18n, test |

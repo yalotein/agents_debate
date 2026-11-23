@@ -3,66 +3,70 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-22, rescue plan Waves 1-9 and row 10.1 done; the join row next)
+## State (as of 2026-11-23, rescue plan Waves 1-9 and rows 10.1-10.4, 10.6-10.7 done; join row in flight)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
-  worktree beside the main checkout) on top of PR #2; agents_memory work on its branch
-  `rescue/2026-11-21-memory-hardening`. Waves 6 and 7 run in their own worktrees on branches
-  `rescue/w6-frontend` and `rescue/w7-protocol` and come onto the review branch when their
-  checks pass; Waves 6 to 9 and row 10.1 are on it; agents_memory's Wave 8 lane is fast-forwarded onto its
-  branch (`fbc29138`). Nothing is pushed or merged yet.
+  worktree beside the main checkout) on top of PR #2 (`3ae56bf`); agents_memory work on its branch
+  `rescue/2026-11-21-memory-hardening` (`4e6b8ccd`). Waves 1 to 9 and rows 10.1 and 10.2 are on
+  the review branch; agents_memory's remainder (`e305c85b`, `4e6b8ccd`, closing `NEW-069` and
+  `NEW-070`) is fast-forwarded onto its branch. The join row (`rescue/join`) is running in its own
+  worktree. Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 9 of the
-  [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus the
-  agents_memory rows 8.5, 10.3, 10.4, 10.6, 10.7 and 9.3. One engine, no model API key anywhere: the judge is a
-  seat on the debate's own agent CLI. Debates are rows in schema `agents_debate` inside
-  agents_memory's Postgres behind row-level security; identity comes from agents_memory; HTTP,
-  CLI and MCP are generated from one registry with a parity test. Since Wave 5,
-  `agents-debate runner` runs debates with a lease and resumes them from a snapshot; members
-  follow a debate live over the event stream (`debates watch` on the CLI), post interventions,
-  and steer it (start, pause, resume, stop); an agent on another machine takes a connected seat
-  with `agents-debate seat` and a seat token, and since Wave 9 a remote agent takes an `a2a`
-  seat over A2A (HTTP+JSON) behind one egress guard. Since Wave 7 a speech carries a JSON
-  footer, the claim ledger holds claims, replies, questions and blind spots, and every debate
-  ends in `debate-result/1`. The old CLI modes, the Feishu stack and the
-  webhook server are deleted. Since Wave 6 the web app in `web/` (Vue, red and bilingual, light and dark) is the
-  only GUI; Streamlit is deleted. Since Wave 8 a debate recalls earlier debates at start and a
-  host publishes a finished one, both through agents_memory's HTTP front door with the caller's
-  own credential; one contract test runs in both repos' gates. 44 of 48
-  root causes are closed (status column in the
+  [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus
+  agents_debate rows 10.1 and 10.2 and agents_memory rows 8.5, 9.3, 10.3, 10.4, 10.6, 10.7 (and
+  NEW-069/NEW-070). One engine, no model API key anywhere: the judge is a seat on the debate's own
+  agent CLI. Debates are rows in schema `agents_debate` inside agents_memory's Postgres behind
+  row-level security; identity comes from agents_memory; HTTP, CLI and MCP are generated from one
+  registry with a parity test. Since Wave 5, `agents-debate runner` runs debates with a lease and
+  resumes them from a snapshot; members follow a debate live over the event stream (`debates watch`
+  on the CLI), post interventions, and steer it (start, pause, resume, stop); an agent on another
+  machine takes a connected seat with `agents-debate seat` and a seat token, and since Wave 9 a
+  remote agent takes an `a2a` seat over A2A (HTTP+JSON) behind one egress guard. Since Wave 7 a
+  speech carries a JSON footer, the claim ledger holds claims, replies, questions and blind spots,
+  and every debate ends in `debate-result/1`. Since Wave 6 the web app in `web/` (Vue, red and
+  bilingual, light and dark) is the only GUI; Streamlit is deleted. Since Wave 8 a debate recalls
+  earlier debates at start and a host publishes a finished one, both through agents_memory's HTTP
+  front door with the caller's own credential; one contract test runs in both repos' gates. Since
+  row 10.2 (`7369363`, `3ae56bf`), `Dockerfile` builds both `api` and `runner` (pinned native musl
+  Claude Code CLI, both Trivy-clean), `docker-compose.yml` isolates `agents-debate-runner`, and
+  `deploy/agents-debate.service.example` has contract coverage. 45 of 48 root causes are closed
+  (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
-- **The gate:** no CI. `bash scripts/gate_local.sh` passes every step except
-  `secrets-history`, which waits on I-001. Install the hook once:
-  `git config core.hooksPath scripts/hooks`. Tier 2:
-  `AD_GATE_AM_ROOT=<agents_memory checkout> bash scripts/gate_local.sh --tier 2` starts a
-  throwaway Postgres and the memory platform, provisions both, runs the tier-2 tests and tears
-  down; set `AD_GATE_PG_PORT` when two gates run at once. `uv sync --all-extras` installs every
-  gate tool. agents_debate needs agents_memory `073737f0` or later (deploy it first).
+- **The gate:** no CI. `bash scripts/gate_local.sh --tier 2` on `3ae56bf` against agents_memory
+  `4e6b8ccd` passes every step (tests 899 passed, tier2 136 passed, web, container-audit on both
+  `api` and `runner`, wheel) except `secrets-history`, which waits on I-001. agents_memory's full
+  gate on `4e6b8ccd` prints `result: PASS` (ad-contract 8 passed, coverage 90%, restore 24
+  migrations, js 8 passed, image PASS). Install the hook once:
+  `git config core.hooksPath scripts/hooks`. `uv sync --all-extras` installs every gate tool.
+  agents_debate needs agents_memory `073737f0` or later (deploy it first).
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude
   settings is not read: use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from
   `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat
   process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a check
   for it.
-- **Blocked on the owner (Wave 0):** I-001 rotation; D1-D6 (defaults in use); optional
+- **Blocked on the owner:** I-001 rotation (Wave 0); D1-D6 (defaults in use); optional
   `codex login` (Codex seats stay off until a Codex read canary passes, F35); a second machine
-  for the two-machine seat run.
+  for the two-machine seat run; live Feishu group check (row 10.1, [steps](usage/feishu-bridge.md));
+  live headless `CLAUDE_CODE_OAUTH_TOKEN` `docker run` and real Linux systemd start for row 10.2
+  (commands in [tracker](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml));
+  one-time move or drop of rows the removed database path wrote into agents_memory (SQL in
+  [agents_memory integration](agents_memory_integration.md)).
 - **agents_memory:** its package is `agents_memory` since row 10.6; this repository's gate and
-  tests call `agents_memory.*` (`3049289`).
-- **agents_memory is required** (owner ruling F57): no standalone mode.
-- **Feishu:** `agents-debate bridge feishu` is an API client; the live group check waits on
-  the owner ([steps](usage/feishu-bridge.md)).
-- **Owner, memory:** move or drop the rows the removed database path wrote into agents_memory
-  (SQL in [agents_memory integration](agents_memory_integration.md)).
-- **Next:** the join row (result screen, ledger panel, human duties F53, NEW-173, memory screens,
-  the Wave 6 leftovers), rows 10.2 and 10.5, then the final review rounds.
+  tests call `agents_memory.*` (`3049289`). agents_memory is required (owner ruling F57): no
+  standalone mode.
+- **Next:** finish and merge the join row (`J.1`-`J.9` + `J.check`), row 10.5 (Chinese doc mirrors
+  D4 and new UI demo recordings, closing RC-26 and RC-53), the DONE WHEN 4/5 end-to-end live proof,
+  clean-environment full gates, final whole-system review rounds, and PRs.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (324, 22 open,
-  each with its plan row). Rulings F1-F73 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (341, 24 open,
+  all in the join row). Rulings F1-F73 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-23 | Rescue row 10.2 (runner Docker image, Trivy scan, compose runner, systemd contract) and agents_memory remainder (`NEW-069`, `NEW-070`) | [changelog](changelogs/2026-11-23-rescue-row-10-2-and-am-remainder.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 8: memory through the front door (recall at start, publish, follow-ups, one contract test in both gates) | [changelog](changelogs/2026-11-22-rescue-wave-8.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue row 10.1: Feishu bridge as an API client behind one inbound gate, owner-made sender bindings | [changelog](changelogs/2026-11-22-rescue-row-10-1-feishu-bridge.md) |
 | 2026-11-22 | Rescue Wave 6: the Vue web app (identity pages, debates, create flow, live room, agents, settings), two-browser test, Streamlit deleted | [changelog](changelogs/2026-11-22-rescue-wave-6.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
