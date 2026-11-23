@@ -31,6 +31,17 @@ FIRST_CEILINGS = {
     "tests/test_memory_recall.py": 845,
 }
 
+#: The lines a file keeps below the limit once a review had to split it (set 2026-11-24, the
+#: join-lane review's second reader, FIXES-7): the next change that needs more splits by job
+#: again before it is due, not in the few lines the file had left.
+ROOM = 30
+#: path -> the line count the review found, a few lines under the limit.
+SPLIT: dict[str, int] = {
+    "web/src/j9Feishu.test.ts": 498,
+    "web/src/stores/room.ts": 488,
+    "tests/bridges/test_feishu_gate.py": 483,
+}
+
 
 def own_source_files():
     listed = subprocess.run(
@@ -61,6 +72,15 @@ def test_no_own_source_file_is_over_500_lines():
         if path not in EXEMPT and path not in GENERATED and line_count(path) > LIMIT
     }
     assert too_long == {}, "split these files by job (house rule, B20)"
+
+
+def test_the_files_a_review_had_to_split_keep_their_room():
+    for path, was in SPLIT.items():
+        assert (ROOT / path).is_file(), f"{path} is gone: drop its SPLIT entry"
+        assert line_count(path) <= LIMIT - ROOM, (
+            f"{path} is back within {ROOM} lines of {LIMIT} (it had {was} before it was split):"
+            " split it by job before adding to it"
+        )
 
 
 def test_generated_files_say_so():

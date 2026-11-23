@@ -154,6 +154,7 @@ def test_create_start_report_and_imported_history(tmp_path):
         expect(owner).to_have_url(re.compile(r"status=stopped.*q=adopt"))
         owner.get_by_role("button", name="Delete").click()
         owner.get_by_role("dialog").get_by_role("button", name="Delete").click()
-        expect(owner.get_by_text("No ended debate matches")).to_be_visible()
+        # The empty words name the chip they are under: a finished debate may still exist.
+        expect(owner.get_by_text("No stopped debate matches")).to_be_visible()
         assert api.get(f"/ad/v1/w/{team}/debates/{debate_id}").status_code == 404
         browser.close()

@@ -153,8 +153,9 @@ describe('the duties of a human turn', () => {
     expect(wrapper.findAll('[data-testid^="duty-Q"]')).toHaveLength(5)
     expect(wrapper.find('#duty-question-Q5').exists()).toBe(true)
     expect(wrapper.find('#duty-question-Q6').exists()).toBe(false)
+    // The count sits in a label, so the line reads the same at one and at many (the second reader's FIXES-6).
     expect(wrapper.get('[data-testid="waiting-questions"]').text()).toBe(
-      '1 more questions wait for a later turn: one footer carries at most 5 answers.',
+      'For a later turn (1): one footer carries at most 5 answers.',
     )
     wrapper.unmount()
   })

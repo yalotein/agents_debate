@@ -2,12 +2,14 @@
 // the debate's stream while the review step is shown, so collaborators see who is here before
 // Start, seats refresh live, and everyone on the page moves to the room when the host starts.
 // Presence frames carry each reader, this one included (design 34 section 9.7). A stream the
-// browser gives up on is reopened on the room's back-off; one the server refuses is not retried,
-// and the page then says that the list is unavailable instead of "Checking" for good.
+// browser gives up on is reopened on the room's back-off; one the server refuses is not retried:
+// the room's `reconnect.gaveUp` asks the server once which of the two it was, and the page then
+// says that the list is unavailable instead of "Checking" for good.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { ApiError } from '../../api/client'
 import { events_stream } from '../../api/debates'
 import { recordName, resolveName } from '../../components/names'
-import { BACKOFF } from '../room/reconnect'
+import { backoffSeconds, gaveUp } from '../room/reconnect'
 import { useSession } from '../../stores/session'
 
 export interface LobbyPerson {
@@ -26,6 +28,8 @@ export function useLobbyPresence(options: {
   names: Ref<Map<string, string>>
   onStarted: () => void
   onUpdated: () => void
+  /** The session ended (a 401 at the gate behind a closed stream): the page says so its own way. */
+  onUnauthorized: (caught: ApiError) => void
 }) {
   const session = useSession()
   const raw = ref<{ userId: string; displayName: string; role: string }[]>([])
@@ -34,6 +38,7 @@ export function useLobbyPresence(options: {
   let close: (() => void) | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
+  let opened = 0 // which stream is current: an answer about an earlier one changes nothing
 
   const people = computed<LobbyPerson[]>(() =>
     raw.value.map((user) => ({
@@ -46,6 +51,7 @@ export function useLobbyPresence(options: {
   const hereIds = computed(() => new Set(people.value.map((person) => person.userId)))
 
   function stop(): void {
+    opened += 1 // a stream that was stopped is asked about no more
     clearTimeout(retry)
     close?.()
     close = null
@@ -53,12 +59,16 @@ export function useLobbyPresence(options: {
     raw.value = []
   }
 
+  /** The server refused this reader for good: the stream stays closed and the lobby says why. */
+  function refuse(): void {
+    stop()
+    unavailable.value = 'auth'
+  }
+
   /** Reopen after the next back-off step, with up to 20 percent jitter. */
   function later(): void {
     clearTimeout(retry)
-    const seconds = BACKOFF[Math.min(attempt, BACKOFF.length - 1)] * (1 + (Math.random() - 0.5) * 0.4)
-    attempt += 1
-    retry = setTimeout(start, seconds * 1000)
+    retry = setTimeout(start, backoffSeconds(attempt++) * 1000)
   }
 
   function start(): void {
@@ -67,6 +77,7 @@ export function useLobbyPresence(options: {
     const targetWs = options.ws.value
     const targetId = options.debateId.value
     if (!targetWs || !targetId) return
+    const mine = opened
     close = events_stream(targetWs, targetId, options.lastSeq.value, {
       event: (event) => {
         if (event.type === 'debate.queued' || event.type === 'debate.started') {
@@ -92,7 +103,19 @@ export function useLobbyPresence(options: {
       },
       drop: (closed) => {
         connected.value = false
-        if (closed) later() // the browser will not retry it by itself
+        // The browser will not retry a closed stream by itself: the back-off goes on only when the
+        // server did not refuse this reader.
+        if (closed && mine === opened) {
+          void gaveUp(targetWs, targetId, {
+            current: () => mine === opened,
+            retry: later,
+            signedOut: (caught) => {
+              refuse()
+              options.onUnauthorized(caught)
+            },
+            refused: refuse,
+          })
+        }
       },
     })
   }

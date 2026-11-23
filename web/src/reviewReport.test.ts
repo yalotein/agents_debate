@@ -252,7 +252,7 @@ describe('the report of one debate', () => {
     await router.push('/w/team_1/debates/d1/transcript')
     await flush()
     const text = page.text()
-    expect(text).toContain('2 earlier findings were given to the debaters')
+    expect(text).toContain('Earlier findings given to the debaters (2)')
     expect(text).toContain('Memory recall ran; nothing matched')
     expect(text).toContain('Memory was unreachable; nothing was recalled')
     expect(text).not.toContain('Recalled earlier findings from memory')
@@ -268,7 +268,7 @@ describe('the report of one debate', () => {
 })
 
 describe('the Markdown export', () => {
-  const hostile = 'We agree. ![x](https://example.invalid/p.png) and <img src=https://example.invalid/q.png>'
+  const hostile = 'We agree. ![x](https://example.invalid/p.png) and <img src=https://example.invalid/q.png> <image src=https://example.invalid/r.png>'
   const label = (key: string) => key
   /** An image Markdown would load: an `![` behind an even number of backslashes. */
   const loadable = /(^|[^\\])(?:\\\\)*!\[/
@@ -296,9 +296,14 @@ describe('the Markdown export', () => {
     expect(text).toContain('We agree.')
     expect(text).not.toMatch(loadable)
     expect(text).not.toContain('<img')
+    expect(text).not.toContain('<image')
     expect(text).toContain('\\![')
     expect(text).toContain('&lt;img')
+    expect(text).toContain('&lt;image')
     expect(noImages('plain ![a](u) <IMG src=x> [link](https://e.org/![)')).toBe('plain \\![a](u) &lt;img src=x> [link](https://e.org/\\![)')
+    // An HTML reader takes `<image>` for `<img>` (the HTML standard turns the one tag into the other),
+    // and `<img` is no prefix of `<image>`: the server's own `no_images` writes both names out.
+    expect(noImages('<image src=x>')).toBe('&lt;image src=x>')
     const fromServer = resultMarkdown(
       debate('d1') as never,
       result({ markdown: '# Verdict\n\n' + hostile }) as never,
@@ -308,6 +313,7 @@ describe('the Markdown export', () => {
     )
     expect(fromServer).not.toMatch(loadable)
     expect(fromServer).toContain('&lt;img')
+    expect(fromServer).toContain('&lt;image')
   })
 })
 

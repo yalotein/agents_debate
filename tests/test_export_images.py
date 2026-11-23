@@ -19,6 +19,8 @@ from tests.test_cli_result_and_export import DEBATE_ID, FakeApi, _run, _sample_b
 
 IMAGE = "![x](https://example.invalid/p.png)"
 TAG = "<IMG src=https://example.invalid/q.png>"
+#: An HTML reader takes ``<image>`` for ``<img>`` (the standard turns that start tag into ``img``).
+IMAGE_TAG = "<image src=https://example.invalid/r.png>"
 AS_TEXT = "\\![x](https://example.invalid/p.png)"
 #: An image a Markdown viewer loads: an ``![`` preceded by an even number of backslashes.
 LIVE = re.compile(r"(^|[^\\])(?:\\\\)*!\[")
@@ -30,6 +32,12 @@ def test_no_images_writes_the_bang_once_and_never_twice():
         == f"a {AS_TEXT} b &lt;img src=https://example.invalid/q.png> c"
     )
     assert not LIVE.search(no_images(f"a {IMAGE} b {TAG} c"))
+    # ``<img`` is no prefix of ``<image>``: both names are written out, in any case, as the web
+    # app's export does too (web/src/pages/report/record.ts).
+    upper = "<IMAGE src=x>"
+    assert no_images(f"a {IMAGE_TAG} b {upper} c") == (
+        "a &lt;image src=https://example.invalid/r.png> b &lt;image src=x> c"
+    )
     # Written as text already (by the server, or by this function): left as it is.
     assert no_images(AS_TEXT) == AS_TEXT
     assert no_images("\\\\\\![x](u)") == "\\\\\\![x](u)"
@@ -72,7 +80,7 @@ def test_result_show_writes_images_as_text_from_a_stored_and_a_rendered_document
     rendered = _sample_bundle(include_markdown_field=False)
     rendered["result"]["synthesis"]["text"] = f"Decided. {IMAGE}"
     rendered["result"]["agreed"][0]["text"] += f" {IMAGE}"
-    rendered["result"]["agreed"][0]["replies"][0]["text"] += f" {TAG}"
+    rendered["result"]["agreed"][0]["replies"][0]["text"] += f" {TAG} {IMAGE_TAG}"
     for bundle in (stored, rendered):
         with FakeApi(bundle) as api:
             code, out, err = _run(
@@ -81,6 +89,7 @@ def test_result_show_writes_images_as_text_from_a_stored_and_a_rendered_document
         assert code == 0 and err == ""
         assert LIVE.search(out) is None
         assert AS_TEXT in out and "<img" not in out.lower().replace("&lt;img", "")
+        assert "<image" not in out.lower()
     assert AS_TEXT in markdown(Document.model_validate(rendered["result"]))
 
 

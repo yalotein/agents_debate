@@ -186,7 +186,9 @@ export function fileName(topic: string, when: string, ext: string): string {
 /** Markdown exports write an image as text, never as a loadable image (design 12 section 5): speech,
  * message and result text are untrusted, and a viewer of the file must fetch nothing from them. The
  * `!` gets one backslash; an `![` the server already wrote this way is left as it is, since a second
- * backslash would make the image live again. */
+ * backslash would make the image live again. An `<img>` tag is text from its `<`, and so is `<image>`:
+ * an HTML reader takes it for `<img>` (the standard turns the one tag into the other), and it is no
+ * prefix of it, so both names are written out. */
 export const noImages = (value: string) => {
   let out = ''
   let last = 0
@@ -197,7 +199,7 @@ export const noImages = (value: string) => {
     out += `${value.slice(last, at)}\\`
     last = at
   }
-  return `${out}${value.slice(last)}`.replace(/<img\b/gi, '&lt;img')
+  return `${out}${value.slice(last)}`.replace(/<img|<image/gi, (tag) => `&lt;${tag.slice(1).toLowerCase()}`)
 }
 
 /** The Markdown export for imported archives or debates without `debate-result/1` markdown. */

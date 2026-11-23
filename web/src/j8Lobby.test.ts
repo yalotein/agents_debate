@@ -184,6 +184,70 @@ describe('lobby presence (design 32 section 7.4)', () => {
     review.unmount()
   })
 
+  /** The review step once the browser gave up on its stream for good; `answer` is what the server
+   * says to the one plain call the gate makes. */
+  async function gaveUp(answer: () => Response) {
+    const { review } = await openReview(ok({ error: { code: 'DEBATE_STATE_CONFLICT', message: 'No' } }, 409))
+    const sources = FakeSource.instances.length
+    const calls: string[] = []
+    vi.stubGlobal('fetch', (url: URL) => {
+      calls.push(`${url.pathname}${url.search}`)
+      return Promise.resolve(answer())
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    FakeSource.latest!.drop(true) // CLOSED: the server refused the stream at its HTTP gate
+    await flushPromises()
+    return {
+      review,
+      calls,
+      sources,
+      throughTheBackoff: async () => {
+        vi.advanceTimersByTime(BACKOFF.at(-1)! * 1.5 * 1000)
+        await flushPromises()
+      },
+    }
+  }
+
+  it('does not reopen a stream the server refused at its gate, and says the list is unavailable', async () => {
+    const { review, calls, sources, throughTheBackoff } = await gaveUp(() =>
+      ok({ error: { code: 'NOT_FOUND', message: 'Nothing answers to this request.' } }, 404),
+    )
+    expect(calls).toEqual(['/ad/v1/w/team_1/debates/draft-1']) // one plain call asks whether the reader was refused
+    await throughTheBackoff()
+    expect(FakeSource.instances.length).toBe(sources) // refused for good: the back-off never starts
+    expect(hereNow(review)).toEqual({ label: 'Here now (0)', people: [], note: 'The list of who is here is unavailable. Reload the page to see it again.' })
+    expect(review.text()).not.toContain('Checking who is in the lobby')
+    review.unmount()
+  })
+
+  it('gives a 401 at that gate to the page, which shows it, and reopens nothing behind it', async () => {
+    const { review, calls, sources, throughTheBackoff } = await gaveUp(() =>
+      ok({ error: { code: 'UNAUTHORIZED', message: 'Sign in to continue.' } }, 401),
+    )
+    expect(calls).toEqual(['/ad/v1/w/team_1/debates/draft-1'])
+    expect(review.get('[role="alert"]').text()).toContain('Sign in to continue.')
+    await throughTheBackoff()
+    expect(FakeSource.instances.length).toBe(sources)
+    expect(hereNow(review).note).toBe('The list of who is here is unavailable. Reload the page to see it again.')
+    review.unmount()
+  })
+
+  it('reopens nothing for a stream that was stopped while the server was being asked', async () => {
+    const { review } = await openReview(ok({ error: { code: 'DEBATE_STATE_CONFLICT', message: 'No' } }, 409))
+    const sources = FakeSource.instances.length
+    let answer: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    FakeSource.latest!.drop(true)
+    await flushPromises()
+    review.unmount() // the reader left the review step while the gate call was out
+    answer(ok(sampleDebate({ id: 'draft-1', status: 'draft', round: 0, last_seq: 1 })))
+    await flushPromises()
+    vi.advanceTimersByTime(BACKOFF.at(-1)! * 1.5 * 1000)
+    await flushPromises()
+    expect(FakeSource.instances.length).toBe(sources) // a late answer about a stopped stream opens nothing
+  })
+
   it('keeps listening when the server refuses Start', async () => {
     const { review } = await openReview(ok({ error: { code: 'DEBATE_STATE_CONFLICT', message: 'It started elsewhere' } }, 409))
     const listening = FakeSource.latest!

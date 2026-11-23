@@ -45,6 +45,9 @@ const lobby = useLobbyPresence({
   onUpdated: () => {
     if (draft.ws && draft.id) void draft.load(draft.ws, draft.id).catch(() => undefined)
   },
+  onUnauthorized: (caught) => {
+    error.value = caught // the session ended: said as a refused Start is, in the page's error block
+  },
 })
 
 const awayHolders = computed(() => {

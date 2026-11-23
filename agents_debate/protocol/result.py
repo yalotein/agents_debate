@@ -24,14 +24,18 @@ CLAIM_MAP = {"agreed": "agreed", "contested": "contested", "unanswered_attacks":
              "unexamined": "open", "conceded": "conceded"}  # fmt: skip
 #: An image syntax that is still live: ``![`` behind an even number of backslashes.
 _IMAGE = re.compile(r"(?<!\\)((?:\\\\)*)!\[")
+#: An HTML image tag. ``<image>`` is one too: the HTML standard turns that start tag into ``img``,
+#: and it is no prefix of it, so both names are written out.
+_TAG = re.compile(r"<(img|image)", re.IGNORECASE)
 
 
 def no_images(markdown: str) -> str:
     """Images as text (design 12 section 5): an agent's ``![x](address)`` keeps its ``!``, the
-    address stays a link to click, and ``<img>`` becomes its characters. Written this way once, it
-    is left as it is, so a document the server wrote so survives a client that writes it again."""
+    address stays a link to click, and ``<img>`` or ``<image>`` becomes its characters. Written this
+    way once, it is left as it is, so a document the server wrote so survives a client that writes
+    it again."""
     escaped = _IMAGE.sub(lambda found: f"{found.group(1)}\\![", markdown)
-    return re.sub(r"<img", "&lt;img", escaped, flags=re.IGNORECASE)
+    return _TAG.sub(lambda found: f"&lt;{found.group(1).lower()}", escaped)
 
 
 class _Doc(BaseModel):

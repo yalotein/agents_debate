@@ -17,10 +17,12 @@ import type { Obligation } from '../components/ledgerModel'
 import { loadMemberNames, recordName, resolveName } from '../components/names'
 import { openTurn, runSeconds, type Progress } from '../pages/room/live'
 import { letter } from '../pages/setup/plan'
-import { BACKOFF, gate } from '../pages/room/reconnect'
+import { backoffSeconds, gaveUp, sessionEnded } from '../pages/room/reconnect'
+import {
+  HISTORY, LEDGER_EVENTS, type Connection, type RestoredNotice, SILENT_MS, SNAPSHOT_MS, SUMMARY,
+} from '../pages/room/stream'
 import { useSession } from './session'
 
-export type Connection = 'connecting' | 'connected' | 'reconnecting' | 'offline'
 export interface Pending {
   key: string
   body: MessageBody
@@ -33,30 +35,8 @@ export interface Asked {
   verb: 'pause' | 'resume' | 'stop'
   error: ApiError | null
 }
-
-/** The stream's line after a drop or a `reset` (design 34 section 9.6): how long, and how much came back. */
-export interface RestoredNotice {
-  /** The last event that came back: the line follows it in the stream. */
-  seq: number
-  count: number
-  durationS: number
-}
-
-const SILENT_MS = 30000 // no frame for this long during a live debate: reopen (pings come every 15 s)
-const SNAPSHOT_MS = 15000 // a full room refreshes its snapshot this often
 const CONFIRM_MS = 10000
-const SUMMARY = /^(debate\.|control\.|seat\.|round\.started|result\.ready)/
-const LEDGER_EVENTS = new Set([
-  'claim.added',
-  'reply.added',
-  'claim.status_changed',
-  'question.added',
-  'question.answered',
-  'blind_spot.added',
-])
 const CONFIRMS: Record<Asked['verb'], string> = { pause: 'control.paused', resume: 'control.resumed', stop: 'control.stop_requested' }
-/** What makes a reader a late joiner: a speech or a claim was already stored (design 34 section 9.3). */
-const HISTORY = new Set(['speech.accepted', 'claim.added'])
 
 export const useRoom = defineStore('room', () => {
   const ws = ref('')
@@ -130,7 +110,7 @@ export const useRoom = defineStore('room', () => {
 
   /** On a 401 from any room write, pause the stream and prompt in-room sign-in without redirecting. */
   function handleAuthError(caught: unknown): boolean {
-    if (caught instanceof ApiError && (caught.status === 401 || caught.code === 'UNAUTHORIZED')) {
+    if (caught instanceof ApiError && sessionEnded(caught)) {
       signedOutNow()
       return true
     }
@@ -145,20 +125,6 @@ export const useRoom = defineStore('room', () => {
     connection.value = 'reconnecting'
     attempt.value = 0
     signedOut.value = true
-  }
-
-  /** The browser gave up on the stream for good: one plain call says whether the server refused
-   * this reader (``reconnect.gate``) or only the stream failed, and the back-off goes on. */
-  async function refused(mine: number): Promise<void> {
-    const here = opened
-    const answer = await gate(ws.value, id.value)
-    if (mine !== generation || here !== opened) return // reconnected, left or reopened meanwhile
-    if (answer === 'retry') return later()
-    if (answer.refused.status === 401 || answer.refused.code === 'UNAUTHORIZED') {
-      handleAuthError(answer.refused)
-      return
-    }
-    denied.value = answer.refused
   }
 
   function seatByLetter(): Map<string, string> {
@@ -266,6 +232,7 @@ export const useRoom = defineStore('room', () => {
     disconnect()
     if (ended.value || full.value || signedOut.value) return
     const mine = ++generation
+    const here = opened
     connection.value = attempt.value ? 'reconnecting' : 'connecting'
     heard = Date.now()
     close = events_stream(ws.value, id.value, lastSeq.value, {
@@ -303,7 +270,19 @@ export const useRoom = defineStore('room', () => {
         if (mine !== generation) return
         markDisconnected()
         connection.value = navigator.onLine ? 'reconnecting' : 'offline'
-        if (closed) void refused(mine)
+        // Gave up for good (design 34 section 9.6): ``reconnect.gaveUp`` asks the server once. The
+        // back-off goes on when only the stream failed; a 401 asks for sign-in over the room, and a
+        // lost debate or membership takes the reader to the permission block.
+        if (closed) {
+          void gaveUp(ws.value, id.value, {
+            current: () => mine === generation && here === opened, // reconnected, left or reopened meanwhile
+            retry: later,
+            signedOut: handleAuthError,
+            refused: (caught) => {
+              denied.value = caught
+            },
+          })
+        }
       },
     })
   }
@@ -312,9 +291,7 @@ export const useRoom = defineStore('room', () => {
   function later(): void {
     disconnect()
     connection.value = navigator.onLine ? 'reconnecting' : 'offline'
-    const seconds = BACKOFF[Math.min(attempt.value, BACKOFF.length - 1)] * (1 + (Math.random() - 0.5) * 0.4)
-    attempt.value += 1
-    retry = setTimeout(connect, seconds * 1000)
+    retry = setTimeout(connect, backoffSeconds(attempt.value++) * 1000)
   }
 
   function disconnect(): void {

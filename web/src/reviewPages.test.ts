@@ -1,7 +1,8 @@
 // Wave J review fixes on the workspace pages: seats and round in the debate list and the live cards
-// (J.1 TRUTH-1, IDENTITY-5), the archive's default filter and time column (IDENTITY-1), the seat
-// drawer for an endpoint agent (J.1 FRONTEND-7), and the small layout rules of IDENTITY-3, IDENTITY-4,
-// IDENTITY-6 and IDENTITY-8, which jsdom does not lay out and which are therefore read from the source.
+// (J.1 TRUTH-1, IDENTITY-5), the archive's time column (IDENTITY-1) and its keeping to the ended
+// debates (the second reader's FIXES-1), the seat drawer for an endpoint agent (J.1 FRONTEND-7), and
+// the small layout rules of IDENTITY-3, IDENTITY-4, IDENTITY-6 and IDENTITY-8, which jsdom does not
+// lay out and which are therefore read from the source.
 import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -38,7 +39,8 @@ const row = (over: Record<string, unknown>) => ({
   ...over,
 })
 
-/** The debate list (or its archive) with the server's answers recorded. */
+/** The debate list (or its archive) with the server's answers recorded. The server answers by the one
+ * `status` it is asked for and by nothing else, as `debates.list` does. */
 async function openList(path: string, items: Record<string, unknown>[]) {
   const session = useSession()
   session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
@@ -47,7 +49,10 @@ async function openList(path: string, items: Record<string, unknown>[]) {
   vi.stubGlobal('fetch', (url: URL) => {
     const path = `${url.pathname}${url.search}`
     asks.push(path)
-    if (path.startsWith('/ad/v1/w/team_1/debates?')) return Promise.resolve(ok({ items, next_cursor: null }))
+    if (path.startsWith('/ad/v1/w/team_1/debates?')) {
+      const status = url.searchParams.get('status')
+      return Promise.resolve(ok({ items: status ? items.filter((item) => item.status === status) : items, next_cursor: null }))
+    }
     return Promise.reject(new Error(`unexpected ${path}`))
   })
   const router = createRouter({
@@ -93,15 +98,48 @@ describe('the debate list', () => {
     page.unmount()
   })
 
-  it('opens the archive on every ended debate, stopped ones included, with the chips as filters', async () => {
-    const { page, asks } = await openList('/w/team_1/archive', [row({ id: 's1', status: 'stopped', ended_at: '2026-11-22T10:30:00Z' })])
-    const list = asks.filter((path) => path.startsWith('/ad/v1/w/team_1/debates?'))
-    expect(list).toHaveLength(1)
-    expect(list[0]).not.toContain('status=') // every ended debate, no status sent
-    expect(page.text()).not.toContain('No ended debates yet.')
-    expect(page.text()).toContain('Four-day week trial')
+  it('keeps the archive to the ended debates: one status at a time, finished first (design 33 section 7.8)', async () => {
+    const { page, asks } = await openList('/w/team_1/archive', [
+      row({ id: 'd-draft', status: 'draft', round: 0, topic: 'Draft question' }),
+      row({ id: 'd-live', status: 'running', topic: 'Live question' }),
+      row({ id: 'd-done', status: 'completed', ended_at: '2026-11-22T10:30:00Z', topic: 'Finished question' }),
+      row({ id: 'd-stopped', status: 'stopped', ended_at: '2026-11-22T10:31:00Z', topic: 'Stopped question' }),
+    ])
+    const lists = () => asks.filter((path) => path.startsWith('/ad/v1/w/team_1/debates?'))
+    const chips = () => page.findAll('[aria-label="Status"] button')
+    expect(chips().map((chip) => chip.text())).toEqual(['Finished', 'Stopped, partial record', 'Failed, partial record'])
+    expect(lists()).toEqual(['/ad/v1/w/team_1/debates?status=completed&limit=25']) // never the whole list
+    expect(chips()[0].attributes('aria-pressed')).toBe('true')
+    expect(page.text()).toContain('Finished question')
+    for (const other of ['Draft question', 'Live question', 'Stopped question']) expect(page.text(), other).not.toContain(other)
     expect(page.findAll('thead th').map((cell) => cell.text())).toContain('Ended')
-    expect(page.get('.chosen').text()).toBe('All') // pressed by default, not Finished
+
+    await chips()[1].trigger('click') // Stopped: its own list
+    await flushPromises()
+    await flushPromises()
+    expect(lists().at(-1)).toBe('/ad/v1/w/team_1/debates?status=stopped&limit=25')
+    expect(page.text()).toContain('Stopped question')
+    expect(page.text()).not.toContain('Finished question')
+
+    await chips()[2].trigger('click') // Failed: nothing has failed, and the page says so in this chip's words
+    await flushPromises()
+    await flushPromises()
+    expect(lists().at(-1)).toBe('/ad/v1/w/team_1/debates?status=failed&limit=25')
+    expect(page.text()).toContain('No failed debates yet.')
+    expect(page.text()).not.toMatch(/No ended debate|Finished question|Stopped question/)
+    page.unmount()
+  })
+
+  it('tells the truth under Finished when only a stopped debate exists, and asks for no status but the ended ones', async () => {
+    const { page, asks } = await openList('/w/team_1/archive?status=draft', [
+      row({ id: 'd-stopped', status: 'stopped', ended_at: '2026-11-22T10:31:00Z', topic: 'Stopped question' }),
+    ])
+    expect(asks.filter((path) => path.startsWith('/ad/v1/w/team_1/debates?'))).toEqual([
+      '/ad/v1/w/team_1/debates?status=completed&limit=25', // the address asked for drafts: the archive lists none
+    ])
+    expect(page.text()).toContain('No finished debates yet.')
+    expect(page.text()).toContain('stopped or failed are under their own status chips')
+    expect(page.text()).not.toContain('Stopped question')
     page.unmount()
   })
 })

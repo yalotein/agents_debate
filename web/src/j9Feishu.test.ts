@@ -2,130 +2,20 @@
 // is NOT READY and neutral, never an error; READY when a sender is bound, whatever a server says about the
 // bridge's settings, which the debate server never holds (design 50 section 3.3); an owner against a member
 // (the bindings and the drawer are an owner's, and a member's badge claims no readiness); a failed status
-// read; bind and unbind with their errors shown where they happened; the route, the workspace-settings link
-// and the account-menu link.
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import type { Role } from './api/identity'
-import AccountMenu from './components/AccountMenu.vue'
-import { i18n, setLang } from './i18n'
-import Feishu from './pages/integrations/Feishu.vue'
-import { GUIDE } from './pages/integrations/feishu'
-import Settings from './pages/Settings.vue'
-import { router as appRouter } from './router'
-import { useSession } from './stores/session'
+// read; bind and unbind with their errors shown where they happened. The route, the guide and the two links
+// to the page are in j9FeishuRoute.test.ts; the server they both show is in testSupport/feishuKit.ts.
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLang } from './i18n'
 import { toasts } from './toast'
 import { failOnVueWarn } from './testSupport/vueWarn'
+import {
+  afterFeishu, api, beforeFeishu, BINDINGS, bindingWire, button, dialog, doctorWire, MEMBERS, membersWire,
+  mountPage, NAMES, ok, refused, retry, signedIn,
+} from './testSupport/feishuKit'
 
-const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const refused = (status: number, code: string, message: string, details: object = {}) =>
-  ok({ error: { code, message, details, request_id: 'req-9' } }, status)
-
-const NAMES = ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_VERIFICATION_TOKEN', 'FEISHU_ENCRYPT_KEY', 'FEISHU_GROUP_CHAT_ID']
-const BINDINGS = 'GET /ad/v1/w/team_1/bridges/feishu/bindings'
-const MEMBERS = 'GET /ad/v1/w/team_1/members'
-
-/** `set`: what a server that still reported the bridge's settings said of them; this one reports none. */
-const doctorWire = (set?: string[]) => ({
-  ok: true,
-  version: '0.9.1',
-  user_id: 'u-owner',
-  checks: [{ name: 'identity', ok: true, cause: null }],
-  runners: { online: 0, kinds: [], last_seen_at: null, by_kind: {} },
-  memory: { ok: true, cause: null, contract_tools: 7, handshake_ok: true, public_url: null },
-  remote_protocol: {
-    protocol: 'a2a/1.0 HTTP+JSON',
-    version: '1.0',
-    binding: 'HTTP+JSON',
-    egress_guard: true,
-    allow_loopback: false,
-    credential_sealing_configured: false,
-    runners_online: 0,
-  },
-  bridges: {
-    channels: ['feishu'],
-    mode: 'api_client',
-    ...(set ? { settings: NAMES.map((name) => ({ name, set: set.includes(name) })) } : {}),
-  },
-})
-const bindingWire = (over: object = {}) => ({
-  channel: 'feishu',
-  external_id: 'ou_ann',
-  user_id: 'u-owner',
-  bridge_user_id: 'u-bot',
-  display_name: 'Ann',
-  created_by: 'u-owner',
-  created_at: '2026-11-23T09:00:00Z',
-  ...over,
-})
-const membersWire = {
-  members: [
-    { user_id: 'u-owner', email: 'owner@example.test', status: 'active', role: 'owner', added_at: '2026-11-01T00:00:00Z' },
-    { user_id: 'u-bot', email: 'bot@example.test', status: 'active', role: 'member', added_at: '2026-11-01T00:00:00Z' },
-  ],
-  next_cursor: null,
-}
-
-/** The server, by `METHOD path` (a key that ends in `/` takes every path under it); one not listed fails. */
-function api(answers: Record<string, (init: RequestInit | undefined, url: URL) => Response>) {
-  const calls: string[] = []
-  vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
-    const path = `${init?.method ?? 'GET'} ${url.pathname}`
-    calls.push(path)
-    const answer = answers[path] ?? answers[Object.keys(answers).filter((key) => key.endsWith('/') && path.startsWith(key)).sort().at(-1) ?? '']
-    return answer
-      ? Promise.resolve()
-          .then(() => answer(init, url))
-          .catch(() => Promise.reject(new TypeError('Failed to fetch')))
-      : Promise.reject(new Error(`unexpected ${path}`))
-  })
-  return calls
-}
-
-const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
-const retry = (page: { findAll: (selector: string) => { text: () => string; trigger: (event: string) => Promise<void> }[] }) => {
-  const button = page.findAll('[role="alert"] button').find((item) => item.text() === 'Retry')
-  expect(button, 'the error block offers Retry').toBeDefined()
-  return button!.trigger('click')
-}
-const button = (root: HTMLElement, text: string) =>
-  [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(text)) as HTMLButtonElement
-
-async function signedIn(role: Role) {
-  const session = useSession()
-  session.me = { userId: role === 'owner' ? 'u-owner' : 'u-member', email: `${role}@example.test`, authMethod: 'session', keyKind: null }
-  session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'team', role }]
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/w/:ws/integrations/feishu', component: Feishu },
-      { path: '/w/:ws/settings', component: Settings },
-      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
-    ],
-  })
-  await router.push('/w/team_1/integrations/feishu')
-  await router.isReady()
-  return router
-}
-
-const mountPage = (router: Awaited<ReturnType<typeof signedIn>>) =>
-  mount(Feishu, { attachTo: document.body, global: { plugins: [i18n, router] } })
-
-beforeEach(() => {
-  setActivePinia(createPinia())
-  setLang('en')
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  toasts.value = []
-  setLang('en')
-  document.body.innerHTML = ''
-})
+beforeEach(beforeFeishu)
+afterEach(afterFeishu)
 
 describe('the Feishu page: not set up, ready, and the owner-only drawer', () => {
   it('shows an integration that is not set up as NOT READY in a neutral badge, unticked checks and the steps expanded', async () => {
@@ -447,52 +337,5 @@ describe('the Feishu page: bind and unbind, with their errors shown', () => {
     expect(toasts.value.map((toast) => toast.text)).toEqual(['Ann was unbound.'])
     warned()
     page.unmount()
-  })
-})
-
-describe('the route and the two links to the page', () => {
-  it("routes /w/:ws/integrations/feishu to the Feishu page", () => {
-    const resolved = appRouter.resolve('/w/team_1/integrations/feishu')
-    expect(resolved.matched.map((record) => record.path)).toEqual(['/w/:ws/integrations/feishu'])
-    expect(String(resolved.matched[0].components?.default)).toContain('integrations/Feishu.vue')
-  })
-
-  it('takes the guide into the build at the path the page links', () => {
-    const path = 'docs/usage/feishu-bridge.md'
-    const web = join(__dirname, '..')
-    expect(GUIDE).toBe(`/${path}`)
-    expect(existsSync(join(web, '..', path))).toBe(true) // one copy in git: the repository's guide
-    const config = readFileSync(join(web, 'vite.config.ts'), 'utf8') // the build copies it, same path
-    expect(config).toContain(path)
-    // The exact destination: a copy to another folder would leave the page's link at 404.
-    expect(config).toMatch(/copyFileSync\(guide, `\$\{here\}dist\/\$\{GUIDE\}`\)/)
-  })
-
-  it('links the page from the workspace settings and from the account menu', async () => {
-    const warned = failOnVueWarn()
-    api({
-      'GET /ad/v1/doctor': () => ok(doctorWire()),
-      [MEMBERS]: () => ok(membersWire),
-      'GET /ad/v1/meta': () => ok({ service: 'agents-debate', version: '1.0', min_cli: '1.0', memory_public_url: null }),
-    })
-    const router = await signedIn('member')
-    await router.push('/w/team_1/settings')
-    const settings = mount(Settings, { attachTo: document.body, global: { plugins: [i18n, router] } })
-    await flushPromises()
-    expect(settings.get('[data-testid="settings-feishu-link"]').attributes('href')).toBe('/w/team_1/integrations/feishu')
-    expect(settings.get('[data-testid="settings-feishu-link"]').text()).toBe('Feishu bridge')
-    settings.unmount()
-    document.body.innerHTML = ''
-
-    const menu = mount(AccountMenu, { attachTo: document.body, global: { plugins: [i18n, router] } })
-    await menu.get('button.avatar').trigger('click')
-    await flushPromises()
-    const item = document.body.querySelector('[role="menu"] [data-testid="menu-integrations"]') as HTMLElement
-    expect(item.textContent).toContain('Integrations')
-    item.click()
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/w/team_1/integrations/feishu')
-    warned()
-    menu.unmount()
   })
 })

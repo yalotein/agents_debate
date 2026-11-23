@@ -36,7 +36,8 @@ OWN_TRANSACTIONS = frozenset(
 )
 #: Pass-throughs that still pass the store gate. ``members.list`` answers from a 30 s cache that
 #: only a change made through this process drops (NEW-254); the gate is what refuses a member
-#: removed any other way, live, before the cached roster can answer.
+#: removed any other way, live, before the cached roster can answer. The gate's transaction is
+#: closed before the roster is asked for: ``run`` holds none while the capability waits.
 GATED_PASS_THROUGH = frozenset({"members.list"})
 SEAT_PREFIX = "sk_ad_seat_"
 #: The only capabilities a seat token opens (B5, design 12 section 2).
@@ -100,13 +101,19 @@ def run(
         from .bridges import act_for
 
         act_for(cap.id, ctx, sender)
-    if (
-        cap.permission not in SCOPED
-        or (cap.id in PASS_THROUGH and cap.id not in GATED_PASS_THROUGH)
-        or cap.id in OWN_TRANSACTIONS
-    ):
+    if cap.permission not in SCOPED:
         return cap.fn(ctx, req)
     assert ctx.workspace is not None and ctx.principal is not None
+    if cap.id in PASS_THROUGH and cap.id not in GATED_PASS_THROUGH:
+        return cap.fn(ctx, req)  # agents_memory checks the caller and the membership itself
+    if cap.id in OWN_TRANSACTIONS:
+        return cap.fn(ctx, req)  # a capability that waits holds no transaction
+    if cap.id in GATED_PASS_THROUGH:
+        # The gate is a transaction of its own, closed before the capability waits on agents_memory
+        # (the rule at OWN_TRANSACTIONS): the roster read uses neither the connection nor the role.
+        with db.tenant(ctx.workspace, ctx.principal.user_id):
+            pass
+        return cap.fn(ctx, req)
     with db.tenant(ctx.workspace, ctx.principal.user_id) as (ctx.conn, ctx.role):
         return cap.fn(ctx, req)
 

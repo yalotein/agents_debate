@@ -2,8 +2,9 @@
 // The workspace home (design 32 section 7.3) and the archive (design 33 section 7.8): one list of
 // `debates.list`, 25 rows a page by cursor, one status chip at a time, the topic search `q` and
 // Mine or All, all kept in the query string so a filtered list can be shared. The home adds the
-// LIVE NOW band and the question box; the archive lists ended debates, finished first. A debate made
-// from an old JSON archive is marked "Imported" (ruling F30).
+// LIVE NOW band and the question box; the archive is the same list for the ended debates only, one
+// status at a time and finished first. A debate made from an old JSON archive is marked "Imported"
+// (ruling F30).
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -34,13 +35,20 @@ const archive = computed(() => route.meta.archive === true)
 const ws = computed(() => String(route.params.ws))
 const workspace = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value))
 const chips = computed<(Status | '')[]>(() =>
-  archive.value ? ['', ...ENDED] : ['', 'running', 'paused', 'draft', 'completed', 'stopped', 'failed'],
+  archive.value ? [...ENDED] : ['', 'running', 'paused', 'draft', 'completed', 'stopped', 'failed'],
 )
-// No default filter: the archive opens on every ended debate, so "No ended debates yet" is true whenever it shows.
-const status = computed(() => (route.query.status as Status | undefined) ?? '')
+// The archive is ended-only (design 33 section 7.8): whatever the address asks for, it lists one
+// ended status at a time, FINISHED first, and never a draft or a live debate.
+const status = computed<Status | ''>(() => {
+  const asked = route.query.status as Status | undefined
+  if (archive.value) return asked && ENDED.includes(asked) ? asked : 'completed'
+  return asked ?? ''
+})
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const mine = computed(() => route.query.mine === '1')
-const filtered = computed(() => Boolean(route.query.status || q.value || mine.value))
+// A status the archive always asks for is no filter: only the search, Mine or a later page can leave
+// its list empty by the reader's own choice.
+const filtered = computed(() => Boolean(q.value || mine.value || (!archive.value && route.query.status)))
 const items = ref<DebateSummary[] | null>(null)
 const next = ref<string | null>(null)
 const seen = ref<string[]>([]) // the cursors of the pages before this one, for Previous
@@ -183,10 +191,12 @@ onBeforeUnmount(() => {
 
   <ErrorBlock v-if="error" :error="error" retry @retry="load()" />
   <Skeleton v-if="!items && !error" :rows="8" @retry="load()" />
+  <!-- The archive says which of its statuses it found nothing under: with only a stopped debate in
+       the workspace, "No finished debates yet" is true and "No ended debates yet" is not. -->
   <EmptyState
     v-else-if="items && !items.length && (filtered || cursor)"
     :icon="meaning.search"
-    :title="archive ? t('debates.archive_no_match') : t('debates.no_match')"
+    :title="archive ? t(`debates.archive_no_match_${status}`) : t('debates.no_match')"
     :text="q ? t('debates.no_match_q', { q }) : t('debates.no_match_text')"
   >
     <button type="button" class="btn" @click="router.replace({ query: {} })">{{ t('debates.clear') }}</button>
@@ -194,8 +204,8 @@ onBeforeUnmount(() => {
   <EmptyState
     v-else-if="items && !items.length"
     :icon="meaning.debates"
-    :title="archive ? t('debates.archive_empty') : t('debates.empty_title')"
-    :text="archive ? t('debates.archive_empty_text') : t('debates.empty_text')"
+    :title="archive ? t(`debates.archive_empty_${status}`) : t('debates.empty_title')"
+    :text="archive ? t(`debates.archive_empty_text_${status}`) : t('debates.empty_text')"
   >
     <button v-if="!archive" type="button" class="btn btn-primary" :disabled="!online" @click="start">{{ t('debates.new') }}</button>
   </EmptyState>

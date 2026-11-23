@@ -17,7 +17,8 @@ This build has the shell (app bar, language and theme switches, account menu), s
 reset request, the mailed-link landings (`/workbench#/auth/invite|reset|magic`), invite accept,
 the workspace switcher, members and invites, and access keys. Row 6.2 adds the debate list on
 `/w/:ws` (live band, topic search, status chips, Mine, cursor pages) and the archive
-(`/w/:ws/archive`, ended and imported debates); the guided create flow with the question first
+(`/w/:ws/archive`: the ended debates only, one status chip at a time with Finished first, imported
+debates included under their status); the guided create flow with the question first
 (`/w/:ws/debates/new`, then `/w/:ws/debates/:id/setup/topic|roster|protocol|review`) with a seat
 builder that picks the agent CLI and model per seat; and the debate's own page
 (`/w/:ws/debates/:id` and its `report`, `claims`, `evidence`, `transcript` and `memory`
@@ -32,7 +33,9 @@ panel (seats, their state and holders, Take this seat, everyone watching) and th
 role (`config.interventions` "hosts" leaves participants reading). A human seat's holder writes
 the speech in the browser when the runner offers the turn. The room store (`src/stores/room.ts`)
 applies events in seq order from the server-sent stream; the browser resumes it with
-`Last-Event-ID`, the store reopens it with back-off when the browser gives up, and a reload loads
+`Last-Event-ID`, the store reopens it with back-off when the browser gives up (the back-off and
+the gate call behind a stream given up are in `src/pages/room/reconnect.ts`, shared with the
+lobby; the stream's states and timings are in `src/pages/room/stream.ts`), and a reload loads
 what is stored and follows on from the last event.
 
 Join rows J.4 to J.7 finish the debate's pages. In the room: the claim ledger panel
@@ -90,7 +93,9 @@ overflow menu holds the People, Questions and Memory panels, Export so far and T
 everywhere, and at 640px and narrower also the room link and the host's Pause or Resume and
 Stop. The review step of a saved draft is a live lobby: who is here and the seats taken update
 over the debate's stream, a seated person who is not here is a warning, and everyone on the
-page moves to the room when the host starts. The accept page shows the workspace, the role offered
+page moves to the room when the host starts. A lobby stream the server refuses, on a `reset` or
+at its HTTP gate, is not reopened: the lobby says its list is unavailable, and a 401 at the gate
+is shown in the page's error block too. The accept page shows the workspace, the role offered
 and the expiry, which `invites.mine` answers today. The inviter's name there, an invitee's email on
 the invites list, and a key's masked value and last use on the keys page are drawn only when
 agents_memory sends that field: it does not yet, and nothing is drawn in their place.

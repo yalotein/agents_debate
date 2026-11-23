@@ -167,18 +167,20 @@ def session(browser, base: str, email: str | None):
 
 
 #: For the picture only. A full-page capture paints what a viewport has shown: speech cards the
-#: browser skips off-screen (``content-visibility: auto``) come out blank, and a sticky composer, the
-#: sticky turn strip or the fixed bottom bar is painted where it stood, over the rows beneath it, so
-#: those parts were verified by no file. Render every card whatever the viewport, and take the bars
-#: out of the way. Nothing here scrolls: the room dismisses its catch-up card on a reader's scroll
-#: (design 34 section 9.3), and the picture must show the page as it opened. The app's
-#: Content-Security-Policy admits no inline style and the capture does not loosen it: the rules go
-#: into a stylesheet the app itself serves. The checks before it read the page as a reader gets it.
+#: browser skips off-screen (``content-visibility: auto``) come out blank, and a sticky composer or
+#: the sticky turn strip is painted where it stuck, over the rows beneath it, so those parts were
+#: verified by no file. Render every card whatever the viewport, and lay the bars in the flow of the
+#: page: a phone's fixed bottom tab bar comes after ``main``, so with no position of its own it is
+#: painted at the end of the page, in the picture and over no row (``BOTTOM_BAR`` reads that). It is
+#: not hidden: a picture without the phone's navigation showed no file either. Nothing here
+#: scrolls: the room dismisses its catch-up card on a reader's scroll (design 34 section 9.3), and
+#: the picture must show the page as it opened. The app's Content-Security-Policy admits no inline
+#: style and the capture does not loosen it: the rules go into a stylesheet the app itself serves.
+#: The checks before it read the page as a reader gets it.
 PAINTED = """async () => {
   const rules = [
     '.stream > li { content-visibility: visible !important }',
-    'nav.bottom { display: none !important }',
-    '.sticky-strip, .dock, .jump, .turn-footer, .bar { position: static !important }',
+    'nav.bottom, .sticky-strip, .dock, .jump, .turn-footer, .bar { position: static !important }',
   ];
   const given = [...document.styleSheets].find((sheet) => {
     try {
@@ -190,6 +192,15 @@ PAINTED = """async () => {
   });
   if (!given) throw new Error('no stylesheet of this origin takes the capture rules');
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+}"""
+#: Where the capture put a phone's bottom tab bar (design 30 section 6.3): shown, out of its fixed
+#: band and after the page's ``main``, so the picture has it at the end of the page over no row.
+BOTTOM_BAR = """() => {
+  const bar = document.querySelector('nav.bottom');
+  if (!bar) return null;
+  const box = bar.getBoundingClientRect(), flow = document.getElementById('content').getBoundingClientRect();
+  const style = getComputedStyle(bar);
+  return { shown: style.display !== 'none', inFlow: style.position === 'static', afterMain: box.top >= flow.bottom - 1 };
 }"""
 
 
@@ -223,6 +234,9 @@ def capture(browser, base: str, pages: dict, email: str | None) -> None:
                     wide = page.evaluate(WIDE)
                     assert not wide, f"{name} scrolls sideways at {width} ({lang}, {theme}): {wide}"
                     page.evaluate(PAINTED)
+                    # A phone's navigation is in the picture; a room and a bare page draw none.
+                    bar = page.evaluate(BOTTOM_BAR) if width == 390 else None
+                    assert bar is None or all(bar.values()), f"{name}: bottom tab bar {bar}"
                     page.screenshot(
                         path=SHOTS / f"{name}.{lang}.{theme}.{width}.png", full_page=True
                     )

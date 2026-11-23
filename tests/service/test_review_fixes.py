@@ -1,6 +1,7 @@
 """Unit tests for the fixes of the join-lane review (no Postgres or agents_memory required).
 
-- BACKEND-1: ``members.list`` passes the store gate before its cached roster can answer.
+- BACKEND-1: ``members.list`` passes the store gate before its cached roster can answer, in a
+  transaction that is closed before agents_memory is asked.
 - BACKEND-2: ``agents.remove`` and the writer of a seat hold the agent's row against each other.
 - SECURITY-1: ``AD_MEMORY_PUBLIC_URL`` with user information is never published.
 """
@@ -109,6 +110,35 @@ def test_members_list_passes_the_store_gate_before_its_cached_answer(monkeypatch
         roster()
     assert caught.value.code == "WORKSPACE_NOT_AVAILABLE"
     assert am.rosters == 1
+
+
+def test_members_list_holds_no_transaction_while_it_waits_on_agents_memory(monkeypatch):
+    """The gate is a transaction of its own: closed before the roster is asked for, so a slow
+    agents_memory holds no ``ad_app`` transaction open (the rule at the top of ``context.py``)."""
+    held: list[str] = []
+
+    @contextmanager
+    def tenant(workspace, user_id):
+        held.append(workspace)
+        try:
+            yield object(), "member"
+        finally:
+            held.pop()
+
+    monkeypatch.setattr(db, "tenant", tenant)
+    am = Am()
+    answer = am.call
+
+    def call(method, path, **kwargs):
+        assert held == [], "the store gate's transaction is open while agents_memory is asked"
+        return answer(method, path, **kwargs)
+
+    am.call = call  # type: ignore[method-assign]
+    context.run(
+        BY_ID["members.list"], idn.Page(), platform=am, bearer=B, workspace=TEAM,
+        lang="en", request_id="req_6",
+    )  # fmt: skip
+    assert held == [] and am.rosters == 1
 
 
 def test_other_pass_throughs_still_never_open_the_store(monkeypatch):
