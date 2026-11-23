@@ -332,6 +332,44 @@ describe('MemoryTab and memoryModel (B22 trust labels, share_with_remote, empty/
     wrapper.unmount()
   })
 
+  it("names a recalled blind spot by its source in the reader's language, never by its identifier (the join-row Check)", async () => {
+    // The room's Memory tab of a follow-up showed `[blind spot: unexamined_claim]` as the line's label:
+    // `unexamined_claim`, `unanswered_question` and `judge_note` as identifiers, in English and Chinese
+    // alike, where the result screen names the same sources in words.
+    const router = await mkRouter()
+    const events: DebateEvent[] = [
+      ev(1, 'memory.recalled', {
+        status: 'ok',
+        method: 'title',
+        investigations: [{ id: PARENT_ID, title: 'Four-day week trial' }],
+        lines: [
+          '[not settled] "Four-day week trial" (2026-11-20): [blind spot: unexamined_claim] The flaky-test rate was never measured.',
+          '[not settled] "Four-day week trial" (2026-11-20): [blind spot: judge_note] Nobody measured absences.',
+        ],
+        sharedWithRemote: false,
+      }),
+    ]
+    const wrapper = mount(MemoryTab, {
+      props: { ws: 'team_01', debate: baseDebate, events, host: true, ended: false },
+      global: { plugins: [i18n, router] },
+    })
+    const items = wrapper.findAll('[data-testid="recalled-item"]')
+    expect(items).toHaveLength(2)
+    expect(items[0].text()).toContain('Unexamined claim')
+    expect(items[0].text()).toContain('Blind spot')
+    expect(items[0].text()).toContain('The flaky-test rate was never measured.')
+    expect(items[1].text()).toContain('Added by the judge')
+    expect(wrapper.text()).not.toContain('unexamined_claim')
+    expect(wrapper.text()).not.toContain('judge_note')
+
+    setLang('zh')
+    await flushPromises()
+    expect(items[0].text()).toContain('未经质询的主张')
+    expect(items[1].text()).toContain('裁判补充')
+    expect(wrapper.text()).not.toContain('judge_note')
+    wrapper.unmount()
+  })
+
   it('shows honest empty, unavailable, shared-with-remote ON, and memory.published event states', async () => {
     const router = await mkRouter()
     const failed = mount(MemoryTab, {

@@ -729,6 +729,7 @@
   "memory.status_open": "未经质询",
   "memory.kind_question": "未回答的问题",
   "memory.kind_blind_spot": "盲点",
+  "memory.blind_spot_of": "盲点：{source}",
   "memory.kind_verdict": "裁决（裁判席位）",
   "memory.included_groups": "包含分组：{groups}",
   "room.catchup_label": "进展概览",

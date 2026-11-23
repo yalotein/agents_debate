@@ -729,6 +729,7 @@
   "memory.status_open": "Open",
   "memory.kind_question": "Unanswered question",
   "memory.kind_blind_spot": "Blind spot",
+  "memory.blind_spot_of": "Blind spot: {source}",
   "memory.kind_verdict": "Verdict (judge seat)",
   "memory.included_groups": "Included: {groups}",
   "room.catchup_label": "Catch-up",

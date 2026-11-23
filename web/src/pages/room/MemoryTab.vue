@@ -59,6 +59,10 @@ function debateLink(debateId: string): string {
   return `/w/${encodeURIComponent(props.ws)}/debates/${debateId}/report`
 }
 
+// A recalled blind spot carries its source where a claim carries its label: named in words, as on
+// the result screen, never as the identifier memory stored.
+const spotSourceLabel = (source: string) => (te(`report.spot_${source}`) ? t(`report.spot_${source}`) : source)
+
 function statusClass(item: RecalledLine): string {
   if (item.status === 'agreed') return 'badge-agreed'
   if (item.status === 'contested') return 'badge-contested'
@@ -124,12 +128,14 @@ function statusClass(item: RecalledLine): string {
               <li v-for="(item, idx) in group.items" :key="idx" class="recalled-item" data-testid="recalled-item">
                 <div class="mb-1 flex flex-wrap items-center gap-2">
                   <span class="badge label" data-testid="recalled-trust">{{ t(`memory.trust_${item.trust}`) }}</span>
-                  <span v-if="item.label" class="mono small font-bold">{{ item.label }}</span>
+                  <span v-if="item.label && item.kind !== 'blind_spot'" class="mono small font-bold">{{ item.label }}</span>
                   <span v-if="item.status" class="badge label" :class="statusClass(item)" data-testid="recalled-status">
                     {{ t(`memory.status_${item.status}`) }}
                   </span>
                   <span v-if="item.kind === 'question'" class="small text-secondary">{{ t('memory.kind_question') }}</span>
-                  <span v-else-if="item.kind === 'blind_spot'" class="small text-secondary">{{ t('memory.kind_blind_spot') }}</span>
+                  <span v-else-if="item.kind === 'blind_spot'" class="small text-secondary">
+                    {{ item.label ? t('memory.blind_spot_of', { source: spotSourceLabel(item.label) }) : t('memory.kind_blind_spot') }}
+                  </span>
                   <span v-else-if="item.kind === 'verdict'" class="small text-secondary">{{ t('memory.kind_verdict') }}</span>
                 </div>
                 <div v-if="item.speaker || item.stance" class="mb-1 flex flex-wrap items-center gap-2 small">
