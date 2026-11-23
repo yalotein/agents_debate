@@ -165,6 +165,8 @@ def test_runner_fails_cleanly_when_schema_missing(monkeypatch, capsys):
 
 
 def test_doctor_fails_cleanly_when_debate_api_or_agents_memory_is_unreachable():
+    """Regression guard, not a statement of row J.2: it holds at a136134 too. What it guards is the CLI's one line for an unreachable service, and the API's 503
+    IDENTITY_UNAVAILABLE whose hint already named AD_PLATFORM_URL and agents_memory there."""
     # Case 1: debate API itself is unreachable.
     dead_api = f"http://127.0.0.1:{closed_port()}"
     res = _run_cli("--lang", "en", "--url", dead_api, "doctor")

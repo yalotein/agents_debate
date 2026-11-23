@@ -1,10 +1,11 @@
-"""The 20 identity capabilities: pass-throughs to agents_memory (design 20 section 3.2, B1, B2).
+"""The 21 identity capabilities: pass-throughs to agents_memory (design 20 section 3.2, B1, B2).
 
 agents_memory (AM) owns accounts, sessions, teams, invites and keys (ruling D1). Each function
 here calls the one AM route that ``web_session.PASS_THROUGH`` allows for its capability, with
 the caller's own credential, and returns AM's body as it came; AM's errors pass on unchanged.
 AD stores nothing about people. None of these is an MCP tool: a model's tool call must not
 carry a password, mint a key or change who has access (E4); the registry records the reason.
+``members.list`` is the one that also passes the store gate (``context.GATED_PASS_THROUGH``).
 """
 
 from __future__ import annotations

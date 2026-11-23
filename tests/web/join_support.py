@@ -223,17 +223,28 @@ def ledger(name: str):
     def open(page) -> None:
         expect(page.locator(".layout")).to_be_visible()
         switch = page.locator(".segmented.switch button").nth(1)
-        if switch.is_visible():
+        narrow = switch.is_visible()  # below 1024px: one column at a time
+        if narrow:
             switch.click()
         page.locator(f"#ledger-tab-{name}").click()
         expect(page.locator(f"#ledger-panel-{name}")).to_be_visible()
+        # Where one column is shown at a time the composer goes with the stream, so the tab's list is
+        # not under it (design 32 line 324); both columns are shown from 1024px, composer included.
+        dock = page.locator(".dock")
+        if narrow:
+            expect(dock).to_be_hidden()
+        else:
+            expect(dock).to_be_visible()
 
     return open
 
 
 def catch_up(page) -> None:
-    """A late joiner's room: the catch-up card stands above the stream."""
-    expect(page.get_by_test_id("catchup-card")).to_be_visible()
+    """A late joiner's room, opened at the live end: the catch-up card is on the first screen,
+    over the stream, until the reader's own scroll dismisses it."""
+    card = page.get_by_test_id("catchup-card")
+    expect(card).to_be_visible()
+    expect(card).to_be_in_viewport()
 
 
 def stop_dialog(page) -> None:

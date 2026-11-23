@@ -68,6 +68,9 @@ PASS_THROUGH: MappingProxyType[str, AmRoute] = MappingProxyType(
 #: Pass-throughs whose AM answer is a new session.
 SESSION_CAPS = frozenset({"auth.login", "auth.reset_confirm", "auth.magic_redeem"})
 #: Read-only lookups cached per credential for 30 s so page loads stay under AM's limit (NEW-254).
+#: Only a change made through this process drops them; ``members.list`` therefore passes the
+#: store gate on every call (``service.context.GATED_PASS_THROUGH``), ``workspaces.list`` opens
+#: nothing by itself (the bound is stated in ``identity``'s docstring).
 CACHED_LOOKUPS = frozenset({"workspaces.list", "members.list"})
 
 

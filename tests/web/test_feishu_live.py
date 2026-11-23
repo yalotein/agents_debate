@@ -58,11 +58,17 @@ def test_feishu_page_an_owner_binds_and_unbinds_and_a_member_reads():
         expect(owner.get_by_test_id("feishu-badge")).to_have_text("Not ready")
         shown, error = colour(owner, "[data-testid=feishu-badge]", "--ds-error")
         assert shown != error  # not set up is neutral: never the error colour
-        expect(
-            owner.get_by_text("Bridge client is not set (FEISHU_APP_ID, FEISHU_APP_SECRET)")
-        ).to_be_visible()
+        # The API holds no Feishu setting (design 50 section 3.3): its report names none, and the page
+        # judges none of them on a server started as documented. What it checks is the sender bindings.
+        report = httpx.get(f"{base}/ad/v1/doctor", headers=auth(a.token), timeout=30).json()
+        assert report["bridges"] == {"channels": ["feishu"], "mode": "api_client"}
+        # the rows of the list only: the "check again" button shares the prefix of a row's id
+        assert owner.get_by_test_id("feishu-checks").locator(":scope > li").count() == 1
+        expect(owner.get_by_test_id("feishu-check-senders")).to_have_attribute(
+            "data-state", "missing"
+        )
         expect(owner.get_by_test_id("feishu-bindings-none")).to_have_text("No sender is bound yet.")
-        assert owner.locator("[data-testid=feishu-step-text]").count() == 7  # nothing configured
+        assert owner.locator("[data-testid=feishu-step-text]").count() == 7  # open on arrival
         assert owner.evaluate(WIDE) == []
 
         owner.get_by_test_id("feishu-bind-btn").click()
@@ -115,10 +121,9 @@ def test_feishu_page_an_owner_binds_and_unbinds_and_a_member_reads():
         signed.close()
         member.goto(f"{base}{page_path}")
         expect(member.get_by_role("heading", name="集成：飞书", level=1)).to_be_visible()
-        expect(member.get_by_test_id("feishu-badge")).to_have_text("未就绪")
-        expect(member.get_by_test_id("feishu-check-chat")).to_have_attribute(
-            "data-state", "missing"
-        )
+        # No readiness is claimed either way: a member cannot read the one check.
+        expect(member.get_by_test_id("feishu-badge")).to_have_text("仅所有者可检查")
+        expect(member.get_by_test_id("feishu-badge")).to_have_attribute("data-state", "owners")
         expect(member.get_by_test_id("feishu-check-senders")).to_have_attribute(
             "data-state", "owners"
         )

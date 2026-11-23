@@ -292,6 +292,7 @@ def test_result_show_chinese_and_no_synthesis_and_fallback_render(capsys):
 
 
 def test_result_show_rejects_unknown_format(capsys):
+    """Regression guard, not a statement of row J.2: it holds at a136134 too. Argparse exits 2 for an unknown choice there too."""
     code, _, err = _run(["result", "show", DEBATE_ID, "--format", "xml"], capsys)
     assert code == 2 and "xml" in err
 

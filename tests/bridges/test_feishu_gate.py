@@ -402,7 +402,9 @@ def test_late_request_deadline_as_last_byte_arrives_closes_quietly(monkeypatch, 
 
 
 def test_broken_socket_during_answer_write_closes_quietly(monkeypatch, capsys):
-    """NEW-293: a socket reset or broken pipe during _answer writes no traceback to stderr."""
+    """NEW-293, as a smoke test with a real peer that disappears: no traceback on stderr. On
+    loopback the writes can finish before the reset lands, so the case that must fail without the
+    fix is the next test, where the body write fails on purpose."""
     real_auth = feishu.authorize_inbound
     client_sock: list[socket.socket] = []
 
@@ -432,3 +434,50 @@ def test_broken_socket_during_answer_write_closes_quietly(monkeypatch, capsys):
 
     captured = capsys.readouterr()
     assert "Traceback" not in captured.err and captured.err == ""
+
+
+def test_a_body_write_that_fails_closes_quietly_and_handles_nothing(capsys):
+    """NEW-293, without a race: the peer reset the connection, so the body write raises
+    BrokenPipeError inside _answer. The handler closes the connection with no traceback on
+    stderr and passes nothing to the relay, since its answer did not go out. At the base commit
+    the error escapes the handler and socketserver prints it."""
+    made: list[BaseHTTPRequestHandler] = []
+    relay = Recorder()
+    server = serve_inbound(relay, SETTINGS, "127.0.0.1", 0)
+    real_setup = server.RequestHandlerClass.setup
+
+    def setup(handler: BaseHTTPRequestHandler) -> None:
+        real_setup(handler)
+        made.append(handler)
+        write = handler.wfile.write
+
+        def write_to_a_lost_peer(data):
+            if data.startswith(b"{"):  # the body: the headers before it went out
+                raise BrokenPipeError(32, "Broken pipe")
+            return write(data)
+
+        handler.wfile.write = write_to_a_lost_peer
+
+    server.RequestHandlerClass.setup = setup
+    try:
+        raw, headers = event("Peer reset?", "ou_bea")
+        req = (
+            b"POST /feishu/events HTTP/1.1\r\nHost: x\r\n"
+            + "".join(f"{k}: {v}\r\n" for k, v in headers.items()).encode()
+            + f"Content-Length: {len(raw)}\r\n\r\n".encode()
+            + raw
+        )
+        with socket.create_connection(server.server_address, timeout=5) as sock:
+            sock.sendall(req)
+            got = b""
+            while chunk := sock.recv(1024):
+                got += chunk  # until the server closes the connection
+        assert got.startswith(b"HTTP/1.0 200") and b"{" not in got  # headers out, no body
+    finally:
+        server.RequestHandlerClass.setup = real_setup
+        server.shutdown()
+
+    captured = capsys.readouterr()
+    assert captured.err == "" and "Traceback" not in captured.err
+    assert len(made) == 1
+    assert relay.handled == []  # the answer did not go out, so the message is not passed on

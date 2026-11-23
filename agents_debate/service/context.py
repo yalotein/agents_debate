@@ -4,9 +4,11 @@
 workspace from the path (``me`` = the caller's own), then the database gate in one transaction
 for a capability that touches debate rows. A public capability (sign-in, the mailed links)
 needs no caller; an identity pass-through never opens AD's store, because agents_memory checks
-the caller and the membership itself. A known credential is counted against the capability's
-rate limit (``live.RATES``, B14) on every face. A seat token (``sk_ad_seat_``, B5) is AD's own:
-it is looked up in the store, never sent to agents_memory, opens only the three turn
+the caller and the membership itself, with one exception: ``members.list``, whose answer is
+cached for 30 s, passes the store gate on every call, so a member removed behind this process's
+back is refused before the cached roster can answer. A known credential is counted against the
+capability's rate limit (``live.RATES``, B14) on every face. A seat token (``sk_ad_seat_``, B5)
+is AD's own: it is looked up in the store, never sent to agents_memory, opens only the three turn
 capabilities, and runs as its agent's owner, whose live membership the gate checks on every use.
 Nothing here imports a web framework or a database driver at module level, so the CLI imports
 the registry without the server extra.
@@ -32,6 +34,10 @@ SCOPED = frozenset({"member", "participant", "host", "owner", "seat_holder"})
 OWN_TRANSACTIONS = frozenset(
     {"events.list", "turns.next", "agents.check", "agents.register", "memory.publish"}
 )
+#: Pass-throughs that still pass the store gate. ``members.list`` answers from a 30 s cache that
+#: only a change made through this process drops (NEW-254); the gate is what refuses a member
+#: removed any other way, live, before the cached roster can answer.
+GATED_PASS_THROUGH = frozenset({"members.list"})
 SEAT_PREFIX = "sk_ad_seat_"
 #: The only capabilities a seat token opens (B5, design 12 section 2).
 TURN_CAPS = frozenset({"turns.next", "turns.submit", "turns.decline"})
@@ -94,7 +100,11 @@ def run(
         from .bridges import act_for
 
         act_for(cap.id, ctx, sender)
-    if cap.permission not in SCOPED or cap.id in PASS_THROUGH or cap.id in OWN_TRANSACTIONS:
+    if (
+        cap.permission not in SCOPED
+        or (cap.id in PASS_THROUGH and cap.id not in GATED_PASS_THROUGH)
+        or cap.id in OWN_TRANSACTIONS
+    ):
         return cap.fn(ctx, req)
     assert ctx.workspace is not None and ctx.principal is not None
     with db.tenant(ctx.workspace, ctx.principal.user_id) as (ctx.conn, ctx.role):

@@ -49,21 +49,20 @@ The web app has one page for the bridge, `/w/<workspace>/integrations/feishu`, l
 workspace settings and from the account menu. It shows whether debates can be followed and steered
 from a Feishu group, and what is missing:
 
-- **The badge and the checks.** READY when every check is met. An integration that is not set up is
-  NOT READY in a neutral badge with unticked boxes: it is not an error. A check says only whether
-  something is present: the bridge client (`FEISHU_APP_ID` and `FEISHU_APP_SECRET`), the group chat
-  id, the verification token and the encrypt key, and whether at least one sender is bound. The first
-  three come from `system.doctor`, which reports whether each setting is in the debate server's own
-  environment. The bridge reads the settings where it runs, so a bridge started on another host is not
-  checked here. No value is ever shown.
-- **The set-up steps**, expanded when nothing is configured, and a link to this guide at
+- **The badge and the check.** READY when a sender is bound. With no sender bound it is NOT
+  READY in a neutral badge with an unticked box: it is not an error. The debate server holds
+  none of the bridge's settings (design 50 section 3.3) and `system.doctor` reports none, so
+  nothing here says whether they are present or whether a bridge is running: the bridge reads
+  them where it runs and refuses to start without them. No value is ever shown.
+- **The set-up steps**, open when the page arrives, and a link to this guide at
   `/docs/usage/feishu-bridge.md` on the app's own origin (the web build takes the file along and the
   API serves it as plain text).
 - **The server variables** (owners): each setting's name and what it is for, in a drawer. Nothing on
   the page edits or shows a secret.
 - **The sender bindings** (owners): the list, Bind a sender, and Unbind, which asks first. The
   account a sender speaks as and the bridge account are picked from the workspace's members, never
-  typed. A member reads the badge and the checks and is told that the bindings are an owner's to see.
+  typed. A member reads the check and is told that the bindings are an owner's to see; the
+  member's badge claims no readiness either way.
 
 "Check again" reads the server's status once more; the page also reads it again when its window
 regains focus.

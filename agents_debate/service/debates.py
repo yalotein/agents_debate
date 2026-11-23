@@ -236,7 +236,9 @@ def _append_event(
 
 
 def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
-    """A new human seat is held by its creator; one that keeps its name keeps its holder."""
+    """A new human seat is held by its creator; one that keeps its name keeps its holder. A seat
+    that names an agent holds a shared lock on that agent's row until the transaction ends, so
+    the agent cannot be removed between the lookup here and the insert below (NEW-259)."""
     from .agents import find
 
     held = dict(
@@ -247,7 +249,7 @@ def _put_seats(ctx: Ctx, debate_id: UUID, seats: list[Seat]) -> None:
     )
     rows = [
         (ctx.workspace, debate_id, i, s.name, s.stance, s.role, s.kind, s.model,
-         find(ctx, s.agent, s.kind)[0] if s.agent else None,
+         find(ctx, s.agent, s.kind, lock="key_share")[0] if s.agent else None,
          held.get(s.name, ctx.user_id) if s.kind == "human" else None)
         for i, s in enumerate(seats)
     ]  # fmt: skip

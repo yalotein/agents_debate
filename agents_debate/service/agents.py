@@ -152,12 +152,24 @@ def _audit(ctx: Ctx, action: str, target: str, **detail: object) -> None:
     )  # fmt: skip
 
 
-def find(ctx: Ctx, ref: str, kind: str | None = None) -> tuple[UUID, str, str]:
+#: Row locks ``find`` can take on the agent it names, held until the transaction ends.
+LOCKS = {"update": "FOR UPDATE", "key_share": "FOR KEY SHARE"}
+
+
+def find(
+    ctx: Ctx,
+    ref: str,
+    kind: str | None = None,
+    *,
+    lock: Literal["update", "key_share"] | None = None,
+) -> tuple[UUID, str, str]:
     """``(id, owner, name)`` of the workspace's agent named ``ref`` (an id or a name), of
-    ``kind`` when one is given."""
+    ``kind`` when one is given. ``lock="update"`` is taken by ``remove`` and ``key_share`` by
+    the writer of a seat that names the agent: the two exclude each other, so a seat written in
+    the same instant as a removal waits for it and then finds no agent (NEW-259)."""
     row = ctx.conn.execute(
         "SELECT id, owner_user_id, name, kind FROM agents_debate.agents"
-        " WHERE name = %s OR id::text = %s",
+        f" WHERE name = %s OR id::text = %s{(' ' + LOCKS[lock]) if lock else ''}",
         (ref, ref),
     ).fetchone()
     if row is None or kind not in (None, row[3]):
@@ -165,9 +177,9 @@ def find(ctx: Ctx, ref: str, kind: str | None = None) -> tuple[UUID, str, str]:
     return row[0], row[1], row[2]
 
 
-def _owned(ctx: Ctx, ref: str) -> UUID:
+def _owned(ctx: Ctx, ref: str, *, lock: Literal["update", "key_share"] | None = None) -> UUID:
     """The agent's owner, or a workspace owner, may act on it."""
-    agent_id, owner, _ = find(ctx, ref)
+    agent_id, owner, _ = find(ctx, ref, lock=lock)
     if owner != ctx.user_id and ctx.role != "owner":
         raise ApiError("OWNER_REQUIRED")
     return agent_id
@@ -339,8 +351,11 @@ def get(ctx: Ctx, req: AgentRef) -> Agent:
 
 def remove(ctx: Ctx, req: AgentRef) -> None:
     """Its seat tokens go with it. Refused with ``AGENT_IN_USE`` while it holds a seat in a
-    debate that has not ended; ``details.debates`` lists them (design 33 section 7.10)."""
-    agent_id = _owned(ctx, req.agent_id)
+    debate that has not ended; ``details.debates`` lists them (design 33 section 7.10). The
+    agent's row is held from the lookup to the end of the transaction, so the seat check and
+    the removal see one state: a seat written meanwhile waits on the row (``find``) and then
+    finds no agent."""
+    agent_id = _owned(ctx, req.agent_id, lock="update")
     seated = ctx.conn.execute(
         "SELECT DISTINCT d.id, d.title, d.topic, d.status, d.created_at"
         " FROM agents_debate.seats s JOIN agents_debate.debates d ON d.id = s.debate_id"

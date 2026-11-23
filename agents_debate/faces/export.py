@@ -18,6 +18,7 @@ from typing import Any
 from urllib.error import URLError
 
 from ..i18n import catalogue, tr
+from ..protocol.result import no_images
 from ..service.registry import BY_ID
 from .cli_format import _when, format_result_markdown
 from .term import _clean, _lines
@@ -382,7 +383,9 @@ def export(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
         payload = {"debate": debate, "events": events, "result": result, "ledger": ledger}
         rendered = json.dumps(payload, ensure_ascii=False) + "\n"
     else:
-        rendered = render_debate_markdown(debate, events, result, ledger, lang)
+        # Speech, intervention and source text is agent output: an image in it is written as text
+        # (design 12 section 5), so a viewer of the file loads nothing from an agent's address.
+        rendered = no_images(render_debate_markdown(debate, events, result, ledger, lang))
 
     if ns.output:
         try:

@@ -124,7 +124,7 @@ agents-debate doctor
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`ledger show`、`result show --format json|md`、`memory publish`、`doctor`、`serve`、`runner` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
+`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`ledger show`、`result show --format json|md`、`memory publish`、`bridges bind|list|unbind`、`doctor`、`serve`、`runner`、`bridge feishu` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code

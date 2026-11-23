@@ -13,7 +13,6 @@ applied. Each check names its cause (``store_unavailable``, ``schema_behind``, `
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -69,15 +68,13 @@ class RemoteProtocolStatus(BaseModel):
     runners_online: int
 
 
-class BridgeSetting(BaseModel):
-    name: str  # the variable's name; a value never leaves the process
-    set: bool  # present in this server's environment
-
-
 class BridgeStatus(BaseModel):
+    """Chat bridge capability by channel and mode, and nothing about the bridge's settings: the
+    debate server never holds them (design 50 section 3.3), so it cannot say whether they are
+    present. Whether a bridge is running is the bridge's to tell (ruling needed, 35 B10)."""
+
     channels: list[str]
     mode: str
-    settings: list[BridgeSetting]
 
 
 class DoctorReport(BaseModel):
@@ -157,12 +154,22 @@ def _secret_key_ok() -> bool:
 
 
 def public_memory_url() -> str | None:
-    """Validated ``AD_MEMORY_PUBLIC_URL`` for the Workbench link (ruling F60), or None."""
+    """Validated ``AD_MEMORY_PUBLIC_URL`` for the Workbench link (ruling F60), or None: only http
+    or https with a host and a real port, and never user information. That is a credential, and
+    ``GET /ad/v1/meta`` needs none, so it publishes none."""
     raw = os.environ.get("AD_MEMORY_PUBLIC_URL", "").strip().rstrip("/")
     if not raw:
         return None
     parts = urlsplit(raw)
-    return raw if parts.scheme in ("http", "https") and parts.netloc else None
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    if parts.username is not None or parts.password is not None:
+        return None
+    try:
+        parts.port  # a port that is not one is refused, not published for a reader to trip on
+    except ValueError:
+        return None
+    return raw
 
 
 _public_memory_url = public_memory_url
@@ -232,19 +239,11 @@ def remote_protocol_status(runners: RunnersStatus) -> RemoteProtocolStatus:
     )
 
 
-def bridge_status(env: Mapping[str, str] | None = None) -> BridgeStatus:
+def bridge_status() -> BridgeStatus:
     """Chat bridge capability (ruling 35 B10, F65): API-client bridges with workspace bindings.
-    ``settings`` says whether each Feishu setting the bridge needs is in this server's own
-    environment, presence only (design 33 section 7.15), by the bridge's own rule for "missing".
-    The bridge reads the settings where it runs; this is what the answering server holds."""
-    from ..bridges import FEISHU
-
-    env = os.environ if env is None else env
-    return BridgeStatus(
-        channels=["feishu"],
-        mode="api_client",
-        settings=[BridgeSetting(name=name, set=bool(env.get(name, "").strip())) for name in FEISHU],
-    )
+    This server's environment is not read: it holds no Feishu setting, and a check of it would
+    only invite the settings here (design 50 section 3.3)."""
+    return BridgeStatus(channels=["feishu"], mode="api_client")
 
 
 def doctor(ctx: Ctx, req: DoctorRequest) -> DoctorReport:

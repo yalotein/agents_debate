@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,14 @@ from agents_debate.service.registry import BY_ID, CAPS, FACES, REASONS, Cap
 from tests.tier2 import requires_tier2
 
 GOLDEN = Path(__file__).parent / "golden" / "faces.json"
+WEB_API = Path(__file__).parent.parent / "web" / "src" / "api"
+#: Wrappers exported under web/src/api that are no capability: name -> its transport route.
+TRANSPORT_WRAPPERS = {"service_meta": ("GET", "/ad/v1/meta")}
+#: A second wrapper of one capability, where a page needs two forms of its body: name -> operationId.
+SAME_OPERATION = {"seats_release": "seats_assign"}
+#: Where a wrapper starts, and its call: ``call<...>('<METHOD>', ...``.
+EXPORTED = re.compile(r"export const (\w+) =")
+CALL = re.compile(r"\bcall<[^\n]*?\(\s*'([A-Z]+)'")
 #: CLI leaves that are not capabilities: the operator commands (design 20 section 5).
 OPERATOR = {
     ("serve",), ("runner",), ("provision",), ("migrate",), ("mcp", "serve"),
@@ -247,6 +256,46 @@ def test_the_error_catalogue_has_both_languages_and_keeps_agents_memorys_codes()
         for lang in ("en", "zh"):
             assert catalogue(lang).get(f"error.{code}.message"), (code, lang)
     assert set(AM_SHARED) <= set(CODES)
+
+
+def _wrappers() -> dict[str, tuple[str, str]]:
+    """Every wrapper under ``web/src/api``: name -> (method, file). A wrapper is an exported ``const``
+    whose statement, over at most two lines, calls ``call`` with a method."""
+    found: dict[str, tuple[str, str]] = {}
+    for path in sorted(WEB_API.glob("*.ts")):
+        if path.name == "client.ts":
+            continue
+        text = path.read_text(encoding="utf-8")
+        starts = list(EXPORTED.finditer(text))
+        for index, start in enumerate(starts):
+            end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
+            statement = text[start.end() : min(end, start.end() + 400)].split("\n\n")[0]
+            called = CALL.search(statement)
+            if called:
+                name = start.group(1)
+                assert name not in found, f"{name} is exported in {found.get(name)} and {path.name}"
+                found[name] = (called.group(1), path.name)
+    return found
+
+
+def test_every_web_face_has_a_wrapper_and_every_wrapper_is_an_operation():
+    """Step 7 (design 20 section 8.1): a capability that declares the web face has one exported
+    wrapper under ``web/src/api``, named after its operationId and calling with its method, and a
+    wrapper names an operation that exists (or is a transport route or a second form listed
+    above). A wrapper's path is built by helpers this read cannot follow: the live tests call each
+    page for that."""
+    wrappers = _wrappers()
+    wanted = {cap.id.replace(".", "_"): cap.http[0] for cap in CAPS if "web" in cap.faces}
+    assert sorted(wanted.keys() - wrappers.keys()) == [], "a web face with no wrapper"
+    assert sorted(set(SAME_OPERATION) - wrappers.keys()) == [], "a second form that is not there"
+    named = {**wanted, **{name: wanted[cap_id] for name, cap_id in SAME_OPERATION.items()}}
+    wrong = [name for name in named if wrappers[name][0] != named[name]]
+    assert wrong == [], "a wrapper calls with another method than its operation"
+    assert {route for _, route in TRANSPORT_WRAPPERS.values()} <= set(TRANSPORT)
+    others = {name: wrappers[name][0] for name in wrappers.keys() - named.keys()}
+    assert others == {
+        name: method for name, (method, _) in TRANSPORT_WRAPPERS.items()
+    }, "no operation"
 
 
 def test_the_whole_table_equals_the_golden_file(openapi, tools, capsys):

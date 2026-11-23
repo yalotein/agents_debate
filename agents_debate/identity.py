@@ -7,6 +7,15 @@ A good answer is cached 30 s and a refusal 5 s, keyed by the SHA-256 of the toke
 is never a cache key or a log line. Team membership is NOT cached here: the database gate
 ``ad_set_context`` checks it live on every transaction, so a removed member's next request fails
 with no restart.
+
+Two read-only lookups are cached per credential for ``LOOKUP_TTL`` seconds (NEW-254):
+``members.list`` and ``workspaces.list``. A change made through this process drops them
+(``web_session._invalidate_after``); one made any other way does not, so the bound is this.
+``members.list`` passes the store gate on every call (``service.context.GATED_PASS_THROUGH``):
+a removed member is refused before the cached roster can answer. ``workspaces.list`` does not:
+a team the caller lost anywhere but through this process stays in their own list for at most
+those 30 seconds. That list opens nothing: every capability that touches the store passes the
+gate, which refuses the caller in that team at once.
 """
 
 from __future__ import annotations

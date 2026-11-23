@@ -120,6 +120,7 @@ def test_agents_remove_refuses_while_seated_in_non_ended_debates():
 
 
 def test_agents_remove_deletes_when_not_seated_in_active_debates():
+    """Regression guard, not a statement of row J.2: it holds at a136134 too. It is the delete path as it was; the AGENT_IN_USE refusal above it is this row's."""
     agent_id = uuid4()
     conn = FakeConn([[(agent_id, "u-host", "my-box", "connected")], [], [], []])
     agents.remove(make_ctx(conn), agents.AgentRef(agent_id="my-box"))
@@ -345,6 +346,7 @@ def test_lookup_cache_hits_and_invalidates_on_mutations_logout_and_expiry():
             ("u-host", "turn-3", "claimed", True, 7.4),
             {"turn_id": "turn-3", "phase": "writing", "elapsed_s": 7},
         ),
+        # Regression guard, not a statement of row J.2: no turn is None at a136134 too.
         (("u-host", None, None, None, None), None),
     ],
 )

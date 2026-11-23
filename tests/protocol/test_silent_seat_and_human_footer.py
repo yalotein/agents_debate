@@ -241,7 +241,8 @@ def test_turn_instruction_names_silent_seats_in_en_and_zh_across_all_seat_kinds(
 def test_human_turn_with_footer_discharges_obligations_and_plain_prose_still_works():
     """NEW-224 / F53: a human seat submitting a fenced speech-footer/2 block enters claims,
     discharges attack & question duties, and strips the footer from display prose; plain prose
-    with no footer is still accepted cleanly."""
+    with no footer is still accepted cleanly. Regression guard, not a statement of row J.2: it holds at a136134 too. What it guards is the engine contract
+    the human turn form depends on."""
     human_provider = OfferedProvider("human")
     human_replies = iter(
         [
@@ -322,7 +323,8 @@ def test_human_turn_with_footer_discharges_obligations_and_plain_prose_still_wor
 
 def test_human_seat_with_structured_footers_participates_in_early_stop():
     """NEW-224 / F53: a human seat submitting structured footers discharges duties and lets B16
-    early stop fire instead of blocking it."""
+    early stop fire instead of blocking it. Regression guard, not a statement of row J.2: it holds at a136134 too. What it guards is the engine contract the
+    human turn form depends on."""
 
     class ByRound:
         def __init__(self, script):

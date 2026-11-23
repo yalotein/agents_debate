@@ -826,21 +826,17 @@ export interface components {
             /** Basis */
             basis: string[];
         };
-        /** BridgeSetting */
-        BridgeSetting: {
-            /** Name */
-            name: string;
-            /** Set */
-            set: boolean;
-        };
-        /** BridgeStatus */
+        /**
+         * BridgeStatus
+         * @description Chat bridge capability by channel and mode, and nothing about the bridge's settings: the
+         *     debate server never holds them (design 50 section 3.3), so it cannot say whether they are
+         *     present. Whether a bridge is running is the bridge's to tell (ruling needed, 35 B10).
+         */
         BridgeStatus: {
             /** Channels */
             channels: string[];
             /** Mode */
             mode: string;
-            /** Settings */
-            settings: components["schemas"]["BridgeSetting"][];
         };
         /**
          * Carried

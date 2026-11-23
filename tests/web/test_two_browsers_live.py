@@ -166,6 +166,33 @@ def session(browser, base: str, email: str | None):
     return storage
 
 
+#: For the picture only. A full-page capture paints what a viewport has shown: speech cards the
+#: browser skips off-screen (``content-visibility: auto``) come out blank, and a sticky composer, the
+#: sticky turn strip or the fixed bottom bar is painted where it stood, over the rows beneath it, so
+#: those parts were verified by no file. Render every card whatever the viewport, and take the bars
+#: out of the way. Nothing here scrolls: the room dismisses its catch-up card on a reader's scroll
+#: (design 34 section 9.3), and the picture must show the page as it opened. The app's
+#: Content-Security-Policy admits no inline style and the capture does not loosen it: the rules go
+#: into a stylesheet the app itself serves. The checks before it read the page as a reader gets it.
+PAINTED = """async () => {
+  const rules = [
+    '.stream > li { content-visibility: visible !important }',
+    'nav.bottom { display: none !important }',
+    '.sticky-strip, .dock, .jump, .turn-footer, .bar { position: static !important }',
+  ];
+  const given = [...document.styleSheets].find((sheet) => {
+    try {
+      rules.forEach((rule) => sheet.insertRule(rule, sheet.cssRules.length));
+      return true;
+    } catch (refused) {
+      return false; // a sheet another origin serves, or a rule it would not hold: the next sheet
+    }
+  });
+  if (!given) throw new Error('no stylesheet of this origin takes the capture rules');
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+}"""
+
+
 def capture(browser, base: str, pages: dict, email: str | None) -> None:
     """Every page in the eight looks. A value is a path, or ``(path, prepare)``: ``prepare(page)``
     drives the open page into a state (a tab, a dialog) before it is checked and captured."""
@@ -195,6 +222,7 @@ def capture(browser, base: str, pages: dict, email: str | None) -> None:
                     assert dark is (theme == "dark"), name
                     wide = page.evaluate(WIDE)
                     assert not wide, f"{name} scrolls sideways at {width} ({lang}, {theme}): {wide}"
+                    page.evaluate(PAINTED)
                     page.screenshot(
                         path=SHOTS / f"{name}.{lang}.{theme}.{width}.png", full_page=True
                     )

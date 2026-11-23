@@ -130,3 +130,12 @@ def test_meta_exposes_validated_memory_public_url(client, monkeypatch):
 
     monkeypatch.setenv("AD_MEMORY_PUBLIC_URL", "javascript:alert(1)")
     assert client.get("/ad/v1/meta").json()["memory_public_url"] is None
+
+    # User information is a credential, and this route needs none: it is never published.
+    for with_user in (
+        "https://viewer:throwaway@memory.example.test/",
+        "https://viewer@memory.example.test/",
+        "https://:throwaway@memory.example.test/",
+    ):
+        monkeypatch.setenv("AD_MEMORY_PUBLIC_URL", with_user)
+        assert client.get("/ad/v1/meta").json()["memory_public_url"] is None, with_user

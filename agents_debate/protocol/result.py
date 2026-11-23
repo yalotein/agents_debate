@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime
+import re
 from typing import Any, Literal, Optional
 from uuid import UUID
 
@@ -21,6 +22,16 @@ LETTERS = "ABCDEFGH"
 #: The claim map: list name -> the ledger state its claims ended in (design 11 section 4.1).
 CLAIM_MAP = {"agreed": "agreed", "contested": "contested", "unanswered_attacks": "unanswered",
              "unexamined": "open", "conceded": "conceded"}  # fmt: skip
+#: An image syntax that is still live: ``![`` behind an even number of backslashes.
+_IMAGE = re.compile(r"(?<!\\)((?:\\\\)*)!\[")
+
+
+def no_images(markdown: str) -> str:
+    """Images as text (design 12 section 5): an agent's ``![x](address)`` keeps its ``!``, the
+    address stays a link to click, and ``<img>`` becomes its characters. Written this way once, it
+    is left as it is, so a document the server wrote so survives a client that writes it again."""
+    escaped = _IMAGE.sub(lambda found: f"{found.group(1)}\\![", markdown)
+    return re.sub(r"<img", "&lt;img", escaped, flags=re.IGNORECASE)
 
 
 class _Doc(BaseModel):
@@ -359,7 +370,7 @@ def _joined(items: list[str]) -> str:
 def markdown(doc: Document) -> str:
     """The document as markdown in the debate's language, headings from ``result.md.*``. Agent
     text sits in one-line cells and list items, the judge's prose in a quote, so none of it can
-    open a heading of its own."""
+    open a heading of its own; an image in it is text (``no_images``)."""
     from agents_debate.i18n import tr  # i18n imports utils, which imports the engine
 
     lang = doc.language or "en"
@@ -459,4 +470,4 @@ def markdown(doc: Document) -> str:
         t("result.md.memory", count=len(doc.memory.recalled)),
         t("result.md.events", first=e.first_seq or "-", last=e.last_seq or "-"),
     ])  # fmt: skip
-    return "\n".join(out).strip() + "\n"
+    return no_images("\n".join(out).strip()) + "\n"
