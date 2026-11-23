@@ -165,6 +165,28 @@ def seat_taken(page, take: bool) -> None:
     expect(row.get_by_role("button", name="Leave the seat" if take else "Take this seat")).to_be_visible()  # fmt: skip
 
 
+#: Run in the page before Submit: the page itself records that the editor showed its "Sent" line
+#: (``data-ad-join-sent`` on the body). The room drops the form, that line included, as soon as the
+#: stream brings the speech back, and the runner stores a submitted speech any time in the second
+#: after Submit (it reads the turn once a second). A line that lives a few milliseconds falls
+#: between two looks of a retrying assertion, so a look that misses it says nothing.
+SENT_NOTICE = """() => {
+  const notice = 'Sent. It appears in the stream';
+  const shown = () => {
+    const editor = document.querySelector('.editor');
+    return Boolean(editor && editor.textContent.includes(notice) && editor.getClientRects().length);
+  };
+  const watch = new MutationObserver(() => {
+    if (shown()) {
+      document.body.dataset.adJoinSent = 'true';
+      watch.disconnect();
+    }
+  });
+  document.body.dataset.adJoinSent = String(shown());
+  watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+}"""
+
+
 def speak(
     page,
     prose: str,
@@ -199,8 +221,9 @@ def speak(
         page.locator("#extra-reply-text-0").fill(reply[1])
     if would_change is not None:
         page.locator("#human-would-change").fill(would_change)
+    page.evaluate(SENT_NOTICE)
     page.locator(".editor").get_by_role("button", name="Submit", exact=True).click()
-    expect(page.get_by_text("Sent. It appears in the stream", exact=False)).to_be_visible()
+    expect(page.locator("body")).to_have_attribute("data-ad-join-sent", "true")  # the Sent line
 
 
 def in_order(page, sentences: list[str]) -> None:
