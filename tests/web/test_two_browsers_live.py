@@ -59,9 +59,20 @@ FOCUSED = """() => {
   if (!el || el === document.body) return null;
   const ring = e => { const s = getComputedStyle(e);
     return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none' };
-  // A roving group (Reka tabs) is a stop of its own that hands focus to its current item.
+  // A roving group (Reka tabs) is a stop of its own that hands focus to its current item: once a
+  // tab was chosen, that item is marked apart, and reaching it is reaching the group.
   const kw = el.dataset.kw ?? el.parentElement?.closest('[data-kw]')?.dataset.kw ?? null;
-  return { kw, ring: ring(el) || (el.parentElement && ring(el.parentElement)) };
+  const tabs = el.closest('[role="tablist"]');
+  const group = tabs && tabs !== el && tabs.dataset.kw !== undefined ? tabs.dataset.kw : null;
+  return { kw, group, ring: ring(el) || (el.parentElement && ring(el.parentElement)) };
+}"""
+#: The marked radios of the group the focused radio belongs to. A radio group is one Tab stop too:
+#: the arrow keys move inside it, so the walk steps through them there.
+GROUP = """() => {
+  const el = document.activeElement;
+  if (!el || el.type !== 'radio') return [];
+  return [...(el.form ?? document).querySelectorAll(`input[type="radio"][name="${el.name}"]`)]
+    .filter(e => e.dataset.kw !== undefined).map(e => e.dataset.kw);
 }"""
 
 
@@ -155,7 +166,9 @@ def session(browser, base: str, email: str | None):
     return storage
 
 
-def capture(browser, base: str, pages: dict[str, str], email: str | None) -> None:
+def capture(browser, base: str, pages: dict, email: str | None) -> None:
+    """Every page in the eight looks. A value is a path, or ``(path, prepare)``: ``prepare(page)``
+    drives the open page into a state (a tab, a dialog) before it is checked and captured."""
     for lang, locale in (("en", "en-US"), ("zh", "zh-CN")):
         for theme in ("light", "dark"):
             for width, height in WIDTHS.items():
@@ -165,9 +178,12 @@ def capture(browser, base: str, pages: dict[str, str], email: str | None) -> Non
                     viewport={"width": width, "height": height},
                 )  # fmt: skip
                 page = context.new_page()
-                for name, path in pages.items():
+                for name, where in pages.items():
+                    path, prepare = (where, None) if isinstance(where, str) else where
                     print("capture", name, lang, theme, width)  # pytest shows it on a failure
                     page.goto(base + path)
+                    if prepare:
+                        prepare(page)
                     expect(page.locator("h1")).to_have_count(1)
                     expect(page.locator("h1")).to_be_visible()
                     expect(page.locator("[aria-busy=true]")).to_have_count(0)
@@ -185,17 +201,31 @@ def capture(browser, base: str, pages: dict[str, str], email: str | None) -> Non
                 context.close()
 
 
-def keyboard_walk(browser, base: str, pages: dict[str, str], email: str | None) -> None:
-    """Tab from the top: every visible control is reached once and shows the focus ring."""
+def keyboard_walk(browser, base: str, pages: dict, email: str | None) -> None:
+    """Tab from the top: every visible control is reached once and shows the focus ring.
+
+    With a dialog open only its controls count: the page under it is hidden from keyboard and
+    reader alike, as ``MARK`` reads it. ``pages`` takes what ``capture`` takes."""
     storage = session(browser, base, email)
     context = browser.new_context(storage_state=storage, viewport={"width": 1440, "height": 900})
     page = context.new_page()
-    for name, path in pages.items():
+    for name, where in pages.items():
+        path, prepare = (where, None) if isinstance(where, str) else where
         page.goto(base + path)
+        if prepare:
+            prepare(page)
         expect(page.locator("h1")).to_be_visible()
         page.wait_for_timeout(300)  # late controls (a stream, a list) are in before the count
         controls = page.evaluate(MARK, FOCUSABLE)
         reached, unringed, order = set(), [], []
+
+        def land(focused) -> None:  # one stop, with its roving group, reached and ringed
+            for kw in (focused["kw"], focused["group"]):
+                if kw is not None and kw not in reached:
+                    reached.add(kw)
+                    if not focused["ring"]:
+                        unringed.append(controls[int(kw)])
+
         for _ in range(len(controls) + 5):
             page.keyboard.press("Tab")
             focused = page.evaluate(FOCUSED)
@@ -204,9 +234,15 @@ def keyboard_walk(browser, base: str, pages: dict[str, str], email: str | None) 
                 continue
             if focused["kw"] in reached:
                 break  # wrapped round
-            reached.add(focused["kw"])
-            if not focused["ring"]:
-                unringed.append(controls[int(focused["kw"])])
+            land(focused)
+            group = page.evaluate(GROUP)
+            for _ in range(len(group) - 1):  # the rest of a radio group: the arrow keys
+                page.keyboard.press("ArrowRight")
+                focused = page.evaluate(FOCUSED)
+                assert (
+                    focused and focused["kw"] in group
+                ), f"{name}: arrow key left {group}: {focused}"
+                land(focused)
         missed = [controls[i] for i in range(len(controls)) if str(i) not in reached]
         assert not missed, f"{name}: Tab never reaches {missed}; it went {order}"
         assert not unringed, f"{name}: no visible focus on {unringed}"
