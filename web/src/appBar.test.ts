@@ -45,6 +45,11 @@ it('gives the switches of a bare page to the account menu once signed in, and ke
   expect(signedOut.get('a.wordmark').classes()).toContain('hidden') // the page card carries it at phone width
   signedOut.unmount()
 
+  const lost = mount(AppBar, { props: { bare: false }, global: await withRouter() }) // not-found: no card
+  expect(inTheBar(switches(lost))).toBe(true)
+  expect(lost.get('a.wordmark').classes()).toContain('hidden') // with the two switches it is wider than a phone
+  lost.unmount()
+
   session.me = { userId: 'u-lin', email: 'lin@example.test', authMethod: 'session', keyKind: null }
   const signedIn = mount(AppBar, { props: { bare: true }, global: await withRouter() })
   await flushPromises()
