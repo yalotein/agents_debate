@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A dialog: flat scrim, square card, 2px border, hard shadow. `locked` dialogs close only through
 // their own buttons (the new-key dialog, design 33 section 7.13).
+import { onBeforeUnmount, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -10,6 +11,27 @@ const emit = defineEmits<{ opened: [event: Event] }>()
 function block(event: Event) {
   if (props.locked) event.preventDefault()
 }
+
+// The page under a dialog is inert, on top of the `aria-hidden` the dialog sets on it. That alone
+// leaves out whatever holds an `aria-live` region, a copy button's label among them: such a control
+// stayed reachable to a reader and to the Tab key beside the dialog.
+let openDialogs = 0
+let counted = false // whether this dialog is in that count (one mounted open counts at once)
+const settlePage = () => {
+  const page = document.getElementById('app')
+  if (!page) return
+  if (openDialogs > 0) page.setAttribute('inert', '')
+  else page.removeAttribute('inert')
+}
+const sync = (isOpen: boolean) => {
+  if (isOpen !== counted) {
+    openDialogs += isOpen ? 1 : -1
+    counted = isOpen
+  }
+  settlePage()
+}
+watch(open, sync, { immediate: true })
+onBeforeUnmount(() => sync(false))
 </script>
 
 <template>
