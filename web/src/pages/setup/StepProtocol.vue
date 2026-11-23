@@ -14,8 +14,16 @@ const { t } = useI18n()
 const draft = useDraft()
 const { config } = storeToRefs(draft)
 const stages = computed(() => stagesFor(config.value.rounds))
+const shareWithRemote = computed({
+  get: () => config.value.memory?.shareWithRemote === true,
+  set: (value: boolean) => {
+    config.value = { ...config.value, memory: { shareWithRemote: value } }
+    save()
+  },
+})
 
 function save() {
+  if (!draft.id) return
   draft.save({ config: config.value }).catch(() => undefined)
 }
 
@@ -71,6 +79,15 @@ function rounds(change: number) {
         <label class="radio"><input v-model="config.interventions" type="radio" value="hosts" :disabled="!online" @change="save" />{{ t('setup.messages_hosts') }}</label>
         <label class="radio"><input v-model="config.interventions" type="radio" value="all" :disabled="!online" @change="save" />{{ t('setup.messages_all') }}</label>
         <p class="small text-secondary">{{ t('setup.messages_help') }}</p>
+      </dd>
+    </div>
+    <div>
+      <dt class="label">{{ t('setup.memory') }}</dt>
+      <dd>
+        <label class="radio">
+          <input v-model="shareWithRemote" type="checkbox" :disabled="!online" />{{ t('setup.memory_share_remote') }}
+        </label>
+        <p class="small text-secondary">{{ t('setup.memory_share_remote_help') }}</p>
       </dd>
     </div>
     <div>

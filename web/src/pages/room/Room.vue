@@ -26,6 +26,7 @@ import { letter } from '../setup/plan'
 import Composer, { type ComposerPrefill } from './Composer.vue'
 import LedgerPanel, { type SideTab } from './LedgerPanel.vue'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
+import MemoryTab from './MemoryTab.vue'
 import People from './People.vue'
 import HumanTurnForm from './HumanTurnForm.vue'
 import TurnStrip from './TurnStrip.vue'
@@ -35,7 +36,7 @@ const route = useRoute()
 const router = useRouter()
 const room = useRoom()
 const session = useSession()
-const { debate, events, ledger, presence, connection, attempt, full, signedOut, error, pending, asked, ended } = storeToRefs(room)
+const { debate, parentDebate, events, ledger, presence, connection, attempt, full, signedOut, error, pending, asked, ended } = storeToRefs(room)
 const { me, workspaces } = storeToRefs(session)
 const ws = computed(() => String(route.params.ws))
 const id = computed(() => String(route.params.id))
@@ -201,6 +202,13 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
         </span>
         <button type="button" class="link label" @click="openPeople">{{ t('room.here', { n: presence.length }) }}</button>
       </div>
+      <p v-if="debate.fromDebateId" class="small m-0 mt-2 flex flex-wrap items-center gap-1" data-testid="room-lineage">
+        <component :is="meaning.followUp" :size="14" aria-hidden="true" />
+        <span class="text-secondary">{{ t('report.follow_up_of') }}</span>
+        <RouterLink :to="`/w/${encodeURIComponent(ws)}/debates/${debate.fromDebateId}/report`">
+          {{ parentDebate?.title || parentDebate?.topic || debate.fromDebateId }}
+        </RouterLink>
+      </p>
       <ErrorBlock v-if="askedError" class="mt-2" :error="askedError" />
     </header>
     <div v-if="full" class="notice mb-4" role="status">
@@ -261,6 +269,9 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
         >
           <template #people>
             <People :turn="turn" :letters="letters" :locked="locked" />
+          </template>
+          <template #memory>
+            <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" />
           </template>
         </LedgerPanel>
       </aside>

@@ -23,6 +23,10 @@ export type BlindSpot = Camel<Schemas['BlindSpot']>
 export type Dissent = Camel<Schemas['Dissent']>
 export type EvidenceSource = Camel<Schemas['Source']>
 export type Carried = Camel<Schemas['Carried']>
+export type Publication = Camel<Schemas['Publication']>
+export type PublishedCounts = Camel<Schemas['PublishedCounts']>
+export type PublishInclude = NonNullable<Schemas['PublishRequestBody']['include']>[number]
+export type PublishBody = Camel<Schemas['PublishRequestBody']>
 export type Ledger = Camel<Schemas['Ledger']>
 export type LedgerClaim = Camel<Schemas['Claim']>
 export type LedgerReply = Camel<Schemas['Reply']>
@@ -66,6 +70,8 @@ export const events_list = (ws: string, id: string, afterSeq: number) =>
     query: { afterSeq, limit: 200 },
   })
 export const result_get = (ws: string, id: string) => call<Result>('GET', `${one(ws, id)}/result`)
+export const memory_publish = (ws: string, id: string, include?: PublishInclude[]) =>
+  call<Publication>('POST', `${one(ws, id)}/memory-publication`, { body: include ? { include } : {} })
 export const ledger_get = (ws: string, id: string) => call<Ledger>('GET', `${one(ws, id)}/ledger`)
 export const agents_list = (ws: string) =>
   call<{ items: Agent[]; nextCursor: string | null }>('GET', `/ad/v1/w/${seg(ws)}/agents`, {

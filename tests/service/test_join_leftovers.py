@@ -149,7 +149,7 @@ def test_put_seats_preserves_existing_human_holders_and_released_seats():
 
 
 def test_list_debates_populates_round_rounds_and_seats_by_kind():
-    d1, now = uuid4(), datetime.now(UTC)
+    d1, parent_id, now = uuid4(), uuid4(), datetime.now(UTC)
     row = (
         d1,
         "Adopt X",
@@ -164,6 +164,7 @@ def test_list_debates_populates_round_rounds_and_seats_by_kind():
         False,
         5,
         {"claude_code": 2, "human": 1},
+        str(parent_id),
     )
     conn = FakeConn([[row]])
     page = debates.list_debates(make_ctx(conn), debates.ListRequest())
@@ -172,6 +173,7 @@ def test_list_debates_populates_round_rounds_and_seats_by_kind():
     assert item.round == 2
     assert item.rounds == 5
     assert item.seats_by_kind == {"claude_code": 2, "human": 1}
+    assert item.from_debate_id == parent_id
     assert "jsonb_object_agg" in conn.queries[0][0]
 
 

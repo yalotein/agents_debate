@@ -195,6 +195,9 @@ onBeforeUnmount(() => {
         <td><StatusBadge :status="item.status" /></td>
         <td class="topic">
           <RouterLink :to="open(item)">{{ item.title || item.topic }}</RouterLink>
+          <span v-if="item.fromDebateId" class="badge label ml-2" data-testid="followup-badge">
+            <component :is="meaning.followUp" :size="14" aria-hidden="true" />{{ t('debate.follow_up') }}
+          </span>
           <span v-if="item.imported" class="badge label ml-2">
             <component :is="meaning.imported" :size="14" aria-hidden="true" />{{ t('debate.imported') }}
           </span>

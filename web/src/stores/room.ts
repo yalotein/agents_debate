@@ -52,6 +52,7 @@ export const useRoom = defineStore('room', () => {
   const ws = ref('')
   const id = ref('')
   const debate = ref<Debate | null>(null)
+  const parentDebate = ref<{ id: string; topic: string; title: string } | null>(null)
   const events = ref<DebateEvent[]>([])
   const ledger = ref<Ledger | null>(null)
   const ledgerError = ref<ApiError | null>(null)
@@ -261,6 +262,7 @@ export const useRoom = defineStore('room', () => {
     ws.value = workspace
     id.value = debateId
     debate.value = null
+    parentDebate.value = null
     events.value = []
     ledger.value = null
     ledgerError.value = null
@@ -279,6 +281,13 @@ export const useRoom = defineStore('room', () => {
       await namesReady
       if (mine !== opened) return
       debate.value = found
+      if (found.fromDebateId) {
+        void debates_get(workspace, found.fromDebateId)
+          .then((parent) => {
+            if (mine === opened) parentDebate.value = { id: parent.id, topic: parent.topic, title: parent.title }
+          })
+          .catch(() => undefined)
+      }
       void loadLedger(mine)
     } catch (caught) {
       if (mine === opened) error.value = fail(caught)
@@ -349,7 +358,7 @@ export const useRoom = defineStore('room', () => {
   }
 
   return {
-    ws, id, debate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, full, signedOut,
+    ws, id, debate, parentDebate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, full, signedOut,
     error, pending, asked, names, lastSeq, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
   }
 })

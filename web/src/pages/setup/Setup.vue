@@ -29,9 +29,10 @@ const router = useRouter()
 const session = useSession()
 const { me, workspaces } = storeToRefs(session)
 const draft = useDraft()
-const { debate, topic, language, seats, config, savedAt, saveError } = storeToRefs(draft)
+const { debate, fromDebateId, parentDebate, topic, language, seats, config, savedAt, saveError } = storeToRefs(draft)
 const ws = computed(() => String(route.params.ws))
 const debateId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
+const fromQuery = computed(() => (typeof route.query.from === 'string' && route.query.from.trim() ? route.query.from.trim() : null))
 const workspace = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value))
 const host = computed(() => !debate.value || debate.value.createdBy === me.value?.userId || workspace.value?.role === 'owner')
 const step = computed<Step>(() => (host.value ? ((route.params.step as Step) ?? 'topic') : 'review'))
@@ -39,17 +40,30 @@ const index = computed(() => STEPS.indexOf(step.value))
 const found = computed(() => problems(seats.value, topic.value))
 const sum = computed(() => estimate(seats.value, config.value.rounds))
 const error = ref<ApiError | null>(null)
+const loadingParent = ref(false)
 const busy = ref(false)
 const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates`)
 const starting = () => defaultSeats((l) => t('setup.default_name', { letter: l }), t('setup.judge_name'))
 
 async function load() {
   error.value = null
+  loadingParent.value = false
   try {
     const known = await session.loadWorkspaces()
     if (!known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
     session.remember(ws.value)
-    if (!debateId.value) return draft.begin(ws.value, typeof route.query.topic === 'string' ? route.query.topic : '', starting())
+    if (!debateId.value) {
+      if (fromQuery.value) {
+        loadingParent.value = true
+        try {
+          await draft.beginFromParent(ws.value, fromQuery.value, starting())
+        } finally {
+          loadingParent.value = false
+        }
+        return
+      }
+      return draft.begin(ws.value, typeof route.query.topic === 'string' ? route.query.topic : '', starting())
+    }
     await draft.load(ws.value, debateId.value)
     if (debate.value?.status !== 'draft') await router.replace(`${base.value}/${debateId.value}`)
   } catch (caught) {
@@ -76,7 +90,7 @@ async function go(to: Step) {
 const stepIssue = (name: Step) =>
   (name === 'topic' && found.value.errors.includes('topic')) || (name === 'roster' && found.value.errors.some((e) => e !== 'topic'))
 
-watch(debateId, load, { immediate: true })
+watch([debateId, fromQuery], load, { immediate: true })
 </script>
 
 <template>
@@ -93,8 +107,20 @@ watch(debateId, load, { immediate: true })
   </PageHeader>
   <ErrorBlock v-if="error" :error="error" retry @retry="load" />
   <ErrorBlock v-if="saveError" :error="saveError" />
-  <Skeleton v-if="debateId && !debate && !error" :rows="6" @retry="load" />
+  <Skeleton v-if="((debateId && !debate) || loadingParent) && !error" :rows="6" @retry="load" />
   <template v-else-if="!error">
+    <div v-if="fromDebateId" class="followup-banner mb-4" role="status" data-testid="followup-banner">
+      <component :is="meaning.followUp" :size="18" class="shrink-0" aria-hidden="true" />
+      <div class="flex flex-col gap-1">
+        <p class="m-0 font-bold">
+          {{ t('setup.followup_banner') }}
+          <RouterLink :to="`${base}/${fromDebateId}/report`">
+            {{ parentDebate?.title || parentDebate?.topic || fromDebateId }}
+          </RouterLink>
+        </p>
+        <p class="small m-0 text-secondary">{{ t('setup.followup_hint') }}</p>
+      </div>
+    </div>
     <ol v-if="host" class="stepper mb-6" :aria-label="t('setup.steps')">
       <li v-for="(name, i) in STEPS" :key="name">
         <button
@@ -158,6 +184,10 @@ watch(debateId, load, { immediate: true })
 .clip { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .summary { align-self: flex-start; }
 .bar { display: flex; gap: 8px; }
+.followup-banner {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px;
+  border: 2px solid var(--ds-border-strong); background: var(--ds-bg-surface);
+}
 @media (max-width: 768px) {
   .stepper { display: none; }
   .bar { position: sticky; bottom: 64px; padding: 8px 0; background: var(--ds-bg); }

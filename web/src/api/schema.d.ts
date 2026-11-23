@@ -980,6 +980,8 @@ export interface components {
              * @default false
              */
             imported: boolean;
+            /** From Debate Id */
+            from_debate_id?: string | null;
             /** Workspace Id */
             workspace_id: string;
             /** Brief */
@@ -994,8 +996,6 @@ export interface components {
             last_seq: number;
             /** Seats */
             seats: components["schemas"]["SeatOut"][];
-            /** From Debate Id */
-            from_debate_id?: string | null;
         };
         /** DebatePage */
         DebatePage: {
@@ -1046,6 +1046,8 @@ export interface components {
              * @default false
              */
             imported: boolean;
+            /** From Debate Id */
+            from_debate_id?: string | null;
         };
         /** DeclineRequestBody */
         DeclineRequestBody: {

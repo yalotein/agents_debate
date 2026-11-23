@@ -5,7 +5,7 @@
 import { useI18n } from 'vue-i18n'
 import type { BlindSpot, Carried, Dissent, OpenQuestion } from '../../api/debates'
 import ClaimBadge from '../../components/ClaimBadge.vue'
-import type { ClaimBadgeKey, SeatInfo, ViewClaim } from '../../components/ledgerModel'
+import type { SeatInfo, ViewClaim } from '../../components/ledgerModel'
 import { meaning } from '../../ui/meaning'
 
 const props = defineProps<{
@@ -22,9 +22,10 @@ const props = defineProps<{
 }>()
 const { t, te } = useI18n()
 
-const VALID_BADGES = new Set<ClaimBadgeKey>(['open', 'attacked', 'defended', 'conceded', 'agreed', 'unanswered'])
-const carriedBadge = (state: string): ClaimBadgeKey =>
-  state === 'contested' ? 'attacked' : VALID_BADGES.has(state as ClaimBadgeKey) ? (state as ClaimBadgeKey) : 'open'
+const carriedStateLabel = (state: string) =>
+  te(`memory.status_${state}`) ? t(`memory.status_${state}`) : state
+const carriedBadgeClass = (state: string) =>
+  state === 'contested' ? 'badge-contested' : state === 'unanswered' ? 'badge-warn' : ''
 const seatName = (letter: string) => {
   if (letter === 'room') return t('report.room_actor')
   const info = props.seatMap.get(letter)
@@ -43,7 +44,9 @@ const questionStatusLabel = (status: string) => (te(`question.status_${status}`)
     <ul class="rows">
       <li v-for="(item, i) in carried" :key="`${item.fromDebateId}-${item.label}-${i}`" class="row">
         <span class="mono font-bold">{{ item.label }}</span>
-        <ClaimBadge :badge="carriedBadge(item.state)" />
+        <span class="badge label" :class="carriedBadgeClass(item.state)">
+          {{ t('report.carried_parent_state', { state: carriedStateLabel(item.state) }) }}
+        </span>
         <span class="prose flex-1" :lang="lang ?? undefined">{{ item.text }}</span>
         <RouterLink :to="`/w/${encodeURIComponent(ws)}/debates/${item.fromDebateId}/report`" class="small">
           {{ t('report.parent_debate') }}

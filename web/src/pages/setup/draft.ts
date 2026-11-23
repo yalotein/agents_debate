@@ -27,11 +27,24 @@ const settings = (): Settings => ({
   webSearch: true,
   interventions: 'hosts', // the create flow preselects "the host only" (design 30 section 6.4)
   limits: { maxDurationMinutes: limits.durationMinutes, maxPauseMinutes: 1440 },
+  memory: { shareWithRemote: false },
 })
+
+function mergeSettings(raw: Partial<Settings> | undefined): Settings {
+  const base = settings()
+  return {
+    ...base,
+    ...raw,
+    limits: { ...base.limits!, ...(raw?.limits ?? {}) },
+    memory: { shareWithRemote: raw?.memory?.shareWithRemote === true },
+  }
+}
 
 export const useDraft = defineStore('draft', () => {
   const ws = ref('')
   const debate = ref<Debate | null>(null)
+  const fromDebateId = ref<string | null>(null)
+  const parentDebate = ref<Debate | null>(null)
   const topic = ref('')
   const title = ref('')
   const brief = ref('')
@@ -43,6 +56,7 @@ export const useDraft = defineStore('draft', () => {
   const names = ref(new Map<string, string>())
   const id = computed(() => debate.value?.id ?? null)
   let namesTicket = 0
+  let parentTicket = 0
 
   async function loadNames(workspace: string): Promise<void> {
     const mine = ++namesTicket
@@ -62,9 +76,12 @@ export const useDraft = defineStore('draft', () => {
 
   /** A new debate starts from the default seats, which the roster step then edits. */
   function begin(workspace: string, question: string, start: DraftSeat[]) {
+    parentTicket++
     if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     debate.value = null
+    fromDebateId.value = null
+    parentDebate.value = null
     topic.value = question
     title.value = ''
     brief.value = ''
@@ -76,6 +93,29 @@ export const useDraft = defineStore('draft', () => {
     void loadNames(workspace)
   }
 
+  /** A follow-up draft (`?from=<id>`, F70 / 35 B7): prefill editable topic, brief, seats and config from parent. */
+  async function beginFromParent(workspace: string, parentId: string, fallbackSeats: DraftSeat[]) {
+    const mine = ++parentTicket
+    if (ws.value !== workspace) names.value = new Map()
+    ws.value = workspace
+    debate.value = null
+    fromDebateId.value = parentId
+    parentDebate.value = null
+    savedAt.value = null
+    saveError.value = null
+    const [parent] = await Promise.all([debates_get(workspace, parentId), loadNames(workspace)])
+    if (mine !== parentTicket) return
+    parentDebate.value = parent
+    fromDebateId.value = parent.id
+    topic.value = parent.topic
+    title.value = parent.title
+    brief.value = parent.brief
+    language.value = (parent.language as Language | null) ?? 'auto'
+    config.value = mergeSettings(parent.config as Partial<Settings>)
+    if (parent.seats.length) fillSeats(parent)
+    else seats.value = fallbackSeats
+  }
+
   function fillSeats(found: Debate) {
     seats.value = found.seats.map((seat) => ({
       name: seat.name, stance: seat.stance, kind: seat.kind, role: seat.role ?? '', model: seat.model ?? null,
@@ -85,19 +125,30 @@ export const useDraft = defineStore('draft', () => {
 
   function fill(found: Debate) {
     debate.value = found
+    fromDebateId.value = found.fromDebateId ?? null
+    if (!found.fromDebateId) parentDebate.value = null
     topic.value = found.topic
     title.value = found.title
     brief.value = found.brief
     language.value = (found.language as Language | null) ?? 'auto'
-    config.value = { ...settings(), ...(found.config as Partial<Settings>) }
+    config.value = mergeSettings(found.config as Partial<Settings>)
     fillSeats(found)
   }
 
   async function load(workspace: string, debateId: string) {
+    const mine = ++parentTicket
     if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     const [found] = await Promise.all([debates_get(workspace, debateId), loadNames(workspace)])
+    if (mine !== parentTicket) return
     fill(found)
+    if (found.fromDebateId && parentDebate.value?.id !== found.fromDebateId) {
+      void debates_get(workspace, found.fromDebateId)
+        .then((parent) => {
+          if (mine === parentTicket) parentDebate.value = parent
+        })
+        .catch(() => undefined)
+    }
   }
 
   // Saves run one after another, each sending the state as it is when its turn comes, so a slow
@@ -127,6 +178,7 @@ export const useDraft = defineStore('draft', () => {
         topic: topic.value.trim(), title: title.value.trim(), brief: brief.value.trim(),
         language: language.value === 'auto' ? null : language.value,
         seats: toRequest(seats.value), config: config.value, start: false,
+        ...(fromDebateId.value ? { fromDebateId: fromDebateId.value } : {}),
       })
       fill(made)
       return made.id
@@ -152,7 +204,7 @@ export const useDraft = defineStore('draft', () => {
   }
 
   return {
-    ws, debate, id, topic, title, brief, language, seats, config, savedAt, saveError, names,
-    begin, load, create, save, saveSeats, rememberMembers, nameOf,
+    ws, debate, id, fromDebateId, parentDebate, topic, title, brief, language, seats, config, savedAt, saveError, names,
+    begin, beginFromParent, load, create, save, saveSeats, rememberMembers, nameOf,
   }
 })

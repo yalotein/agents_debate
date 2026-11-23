@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { ENDED, type Debate, type Result } from '../../api/debates'
 import ClaimList from '../../components/ClaimList.vue'
 import EvidenceTable from '../../components/EvidenceTable.vue'
+import { resolveName } from '../../components/names'
 import SeatLine from '../../components/SeatLine.vue'
 import {
   claimsFromResult,
@@ -16,7 +17,10 @@ import {
   seatsByLetterFromResult,
   type ViewClaim,
 } from '../../components/ledgerModel'
+import { absolute } from '../../format'
+import { online } from '../../online'
 import SafeText from '../../render/SafeText'
+import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
 import FindingsSections from './FindingsSections.vue'
 import PositionsSection from './PositionsSection.vue'
@@ -31,14 +35,23 @@ const props = defineProps<{
   entries: Entry[]
   events: import('../../api/debates').DebateEvent[]
   letters: Map<string, string>
+  host?: boolean
+  names?: Map<string, string>
 }>()
 const emit = defineEmits<{
-  openTab: [tab: 'claims' | 'evidence' | 'transcript']
+  openTab: [tab: 'claims' | 'evidence' | 'transcript' | 'memory']
   selectClaim: [claim: ViewClaim]
+  publish: []
 }>()
 
 const { t, te } = useI18n()
+const session = useSession()
 const showTranscript = ref(false)
+const published = computed(() => props.result?.memory?.published ?? null)
+const publisherName = computed(() =>
+  published.value ? resolveName(props.names ?? new Map(), session.me, published.value.by) : '',
+)
+const recalledCount = computed(() => props.result?.memory?.recalled?.length ?? 0)
 const level = computed(() => (props.verdict?.confidence == null ? null : confidenceLevel(props.verdict.confidence)))
 const filled = computed(() => ({ low: 1, medium: 2, high: 3 })[level.value ?? 'low'])
 const seatMap = computed(() =>
@@ -196,6 +209,45 @@ const methodFooters = computed(() => {
     <ul class="ml-5 list-disc">
       <li v-for="(spot, i) in verdict.blindSpots" :key="i" class="prose">{{ spot }}</li>
     </ul>
+  </section>
+
+  <section v-if="result" class="card mb-6" aria-labelledby="memory-section-heading" data-testid="report-memory-section">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="memory-section-heading" class="label flex items-center gap-2">
+        <component :is="meaning.memory" :size="14" aria-hidden="true" />
+        {{ t('report.tab_memory') }}
+      </h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn btn-small" @click="emit('openTab', 'memory')">
+          {{ t('memory.open_memory_tab') }}
+        </button>
+        <button
+          v-if="!published && host"
+          type="button"
+          class="btn btn-small btn-primary"
+          :disabled="!online"
+          data-testid="publish-memory-btn"
+          @click="emit('publish')"
+        >
+          <component :is="meaning.memory" :size="14" aria-hidden="true" />
+          {{ t('memory.publish_action') }}
+        </button>
+      </div>
+    </div>
+    <template v-if="published">
+      <div class="mb-1 flex flex-wrap items-center gap-2">
+        <span class="badge label badge-agreed">{{ t('memory.published_badge') }}</span>
+        <span class="small text-secondary">{{ t('memory.published_meta', { name: publisherName, at: absolute(published.at) }) }}</span>
+      </div>
+      <p class="small m-0">{{ t('memory.published_counts', published.counts) }}</p>
+    </template>
+    <template v-else>
+      <p class="small m-0 font-bold">{{ t('memory.not_published') }}</p>
+      <p v-if="!host" class="small m-0 mt-1 text-secondary">{{ t('memory.only_host_publish') }}</p>
+    </template>
+    <p v-if="recalledCount" class="small m-0 mt-2 text-secondary">
+      {{ t('memory.recalled_summary', { n: recalledCount }) }}
+    </p>
   </section>
 
   <section class="mb-6" aria-labelledby="method-heading">

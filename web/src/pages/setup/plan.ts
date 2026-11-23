@@ -53,7 +53,7 @@ export function problems(seats: DraftSeat[], topic: string): Problems {
   const names = seats.map((seat) => seat.name.trim())
   if (names.some((n) => !n)) errors.push('names_empty')
   if (new Set(names).size !== names.length) errors.push('names_unique')
-  if (seats.some((seat) => seat.kind === 'connected' && !seat.agent)) errors.push('agent_missing')
+  if (seats.some((seat) => (seat.kind === 'connected' || seat.kind === 'a2a') && !seat.agent)) errors.push('agent_missing')
   if (seats.some((seat) => seat.kind === 'codex')) errors.push('codex_off')
   if (people.length > 1 && new Set(people.map((seat) => seat.stance)).size === 1) warnings.push('one_side')
   const agents = people.filter((seat) => LOCAL.includes(seat.kind))
@@ -71,7 +71,7 @@ export function toRequest(seats: DraftSeat[]): Seat[] {
     kind: seat.kind,
     role: seat.role?.trim() ?? '',
     model: LOCAL.includes(seat.kind) ? seat.model || null : null,
-    agent: seat.kind === 'connected' ? seat.agent || null : null,
+    agent: seat.kind === 'connected' || seat.kind === 'a2a' ? seat.agent || null : null,
   }))
 }
 

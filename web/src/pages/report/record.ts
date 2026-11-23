@@ -50,6 +50,8 @@ const SYSTEM: Record<string, string> = {
   'control.resumed': 'resumed_by_host',
   'control.stop_requested': 'stop_requested',
   'debate.completed': 'completed',
+  'memory.recalled': 'memory_recalled',
+  'memory.published': 'memory_published',
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')

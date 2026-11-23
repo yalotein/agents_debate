@@ -175,6 +175,7 @@ class DebateSummary(BaseModel):
     rounds: int  # rounds planned
     seats_by_kind: dict[str, int]
     imported: bool = False  # made by import-archive from an old JSON archive
+    from_debate_id: UUID | None = None  # the parent of a follow-up (B7)
 
 
 class Debate(DebateSummary):
@@ -184,7 +185,6 @@ class Debate(DebateSummary):
     started_at: datetime | None
     last_seq: int
     seats: list[SeatOut]
-    from_debate_id: UUID | None = None  # the parent of a follow-up (B7)
 
 
 class DebatePage(BaseModel):
@@ -392,11 +392,12 @@ def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
         where.append("(created_at, id) < (%s, %s)")
         params += _after(req.cursor)
     rows = ctx.conn.execute(
-        f"SELECT {SUMMARY}, {IMPORTED}, {ROUNDS}, {KINDS} FROM agents_debate.debates d"
+        f"SELECT {SUMMARY}, {IMPORTED}, {ROUNDS}, {KINDS}, meta->>'from_debate_id'"
+        f" FROM agents_debate.debates d"
         f" WHERE {' AND '.join(where)} ORDER BY created_at DESC, id DESC LIMIT %s",
         (*params, req.limit + 1),
     ).fetchall()
-    names = [*SUMMARY.split(", "), "imported", "rounds", "seats_by_kind"]
+    names = [*SUMMARY.split(", "), "imported", "rounds", "seats_by_kind", "from_debate_id"]
     items = [DebateSummary(**dict(zip(names, row))) for row in rows[: req.limit]]
     more = len(rows) > req.limit
     return DebatePage(

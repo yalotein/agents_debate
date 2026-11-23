@@ -23,7 +23,7 @@ defineEmits<{ edit: [step: Step] }>()
 const { t } = useI18n()
 const router = useRouter()
 const draft = useDraft()
-const { topic, brief, seats, config, debate } = storeToRefs(draft)
+const { topic, brief, seats, config, debate, fromDebateId, parentDebate } = storeToRefs(draft)
 const found = computed(() => problems(seats.value, topic.value))
 const error = ref<ApiError | null>(null)
 const busy = ref(false)
@@ -57,6 +57,15 @@ async function remove() {
   </p>
   <ErrorBlock v-if="error" :error="error" />
   <dl class="review">
+    <template v-if="fromDebateId">
+      <dt class="label">{{ t('setup.followup_parent') }}</dt>
+      <dd class="text">
+        <RouterLink :to="`${home}/debates/${fromDebateId}/report`">
+          {{ parentDebate?.title || parentDebate?.topic || fromDebateId }}
+        </RouterLink>
+      </dd>
+      <dd />
+    </template>
     <dt class="label">{{ t('setup.topic') }}</dt>
     <dd class="text">{{ topic }}</dd>
     <dd><button v-if="host" type="button" class="btn btn-small" @click="$emit('edit', 'topic')">{{ t('setup.edit') }}</button></dd>
