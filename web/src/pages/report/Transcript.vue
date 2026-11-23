@@ -150,7 +150,7 @@ watch(() => props.speech, reveal, { immediate: true })
         </p>
         <SafeText :text="entry.text" />
       </div>
-      <p v-else class="system label">{{ t(`report.event_${entry.key}`, { n: entry.round ?? '' }) }}</p>
+      <p v-else class="system label">{{ t(`report.event_${entry.key}`, { n: entry.count ?? entry.round ?? '' }) }}</p>
       <p v-if="notice && anchorSeq === entry.seq" class="system" role="status" data-testid="restored-notice">{{ notice.text }}</p>
     </li>
   </ol>

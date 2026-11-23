@@ -15,7 +15,6 @@ const props = defineProps<{
   unanswered: ViewClaim[]
   questions: OpenQuestion[]
   blindSpots: BlindSpot[]
-  legacyBlindSpots?: string[]
   dissent: Dissent[]
   seatMap: Map<string, SeatInfo>
   lang?: string | null
@@ -127,10 +126,10 @@ const questionStatusLabel = (status: string) => (te(`question.status_${status}`)
   <section class="mb-6" aria-labelledby="spots-heading" data-testid="blind-spots-section">
     <h2 id="spots-heading" class="label mb-2 flex items-center gap-2">
       <component :is="meaning.blindSpot" :size="14" aria-hidden="true" />
-      {{ t('report.blind_spots', { n: blindSpots.length || legacyBlindSpots?.length || 0 }) }}
+      {{ t('report.blind_spots', { n: blindSpots.length }) }}
     </h2>
-    <p v-if="!blindSpots.length && !legacyBlindSpots?.length" class="small text-secondary">{{ t('report.blind_spots_empty') }}</p>
-    <ul v-else-if="blindSpots.length" class="rows">
+    <p v-if="!blindSpots.length" class="small text-secondary">{{ t('report.blind_spots_empty') }}</p>
+    <ul v-else class="rows">
       <li v-for="(spot, i) in blindSpots" :key="i" class="row">
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex flex-wrap items-center gap-2">
@@ -140,9 +139,6 @@ const questionStatusLabel = (status: string) => (te(`question.status_${status}`)
           <p class="prose m-0" :lang="lang ?? undefined">{{ spot.text }}</p>
         </div>
       </li>
-    </ul>
-    <ul v-else class="ml-5 list-disc">
-      <li v-for="(spot, i) in legacyBlindSpots" :key="i" class="prose">{{ spot }}</li>
     </ul>
   </section>
 

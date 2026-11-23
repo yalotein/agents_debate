@@ -11,6 +11,8 @@ const props = defineProps<{
   cli: string
   label?: string
   url?: string | null
+  /** Nothing comes before the hint that it could be the alternative to: the command stands alone. */
+  standalone?: boolean
 }>()
 
 const { t } = useI18n()
@@ -23,6 +25,8 @@ const href = computed(() => {
   try {
     const parsed = new URL(raw)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    // User information would be put into every link's address; the server refuses it too.
+    if (parsed.username !== '' || parsed.password !== '') return null
   } catch {
     return null
   }
@@ -48,6 +52,6 @@ onMounted(() => {
     {{ label || t('workbench.open') }}
   </a>
   <span v-else class="small text-secondary" data-testid="workbench-cli-hint">
-    {{ t('workbench.cli_hint') }} <code class="mono">{{ cli }}</code>
+    {{ standalone ? t('workbench.cli_only') : t('workbench.cli_hint') }} <code class="mono">{{ cli }}</code>
   </span>
 </template>

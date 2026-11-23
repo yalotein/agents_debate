@@ -109,9 +109,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   `carried[]`: exactly the open claims and questions its publication wrote, rebuilt from its
   stored result and `include`, since AM's `still_open` adds remarks to each line, leaves out an
   open finding with a supporting source and is cut to the recall budget; none when the parent
-  was not published. What to carry into the new brief is the client's choice. Their final state in the
-  follow-up and the web screens (the publish and follow-up dialogs, the lineage page) come with
-  the web app.
+  was not published. What to carry into the new brief is the client's choice. In the web app a
+  follow-up's report shows one line for the debate it continues and each carried item's state
+  in the parent; the publish dialog is built. Not built yet, and open in
+  `docs/issues/README.md`: the lineage page, a carried item's own state in the follow-up, the
+  three-checklist follow-up dialog and the workspace memory page.
 
 ## Errors
 

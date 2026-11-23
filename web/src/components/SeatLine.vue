@@ -45,5 +45,6 @@ const provider = computed(() => ('importedProvider' in props.seat ? props.seat.i
   background: repeating-linear-gradient(45deg, var(--ds-stance-oppose) 0 2px, transparent 2px 4px);
 }
 .tile-neutral { border-color: var(--ds-stance-neutral); background: transparent; }
+.kind { flex: none; white-space: nowrap; } /* one line at 390px, its icon beside the words */
 .kind.remote { border-style: double; border-width: 4px; }
 </style>

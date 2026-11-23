@@ -7,6 +7,8 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuRoot,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -106,16 +108,19 @@ const { t } = useI18n()
           <component :is="meaning.download" :size="16" aria-hidden="true" />
         </DropdownMenuItem>
         <DropdownMenuLabel class="menu-label label">{{ t('room.text_size_menu') }}</DropdownMenuLabel>
-        <DropdownMenuItem
-          v-for="size in SIZES"
-          :key="size"
-          class="menu-item"
-          :data-testid="`menu-size-${size}`"
-          @select="prefs.speechSize = size"
-        >
-          <span>{{ t('room.text_size_px', { n: size }) }}</span>
-          <component :is="meaning.success" v-if="prefs.speechSize === size" :size="14" aria-hidden="true" />
-        </DropdownMenuItem>
+        <!-- A radio group: assistive technology hears which size is the current one (aria-checked). -->
+        <DropdownMenuRadioGroup v-model="prefs.speechSize">
+          <DropdownMenuRadioItem
+            v-for="size in SIZES"
+            :key="size"
+            class="menu-item"
+            :value="size"
+            :data-testid="`menu-size-${size}`"
+          >
+            <span>{{ t('room.text_size_px', { n: size }) }}</span>
+            <component :is="meaning.success" v-if="prefs.speechSize === size" :size="14" aria-hidden="true" />
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>

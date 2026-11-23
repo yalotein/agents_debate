@@ -1,6 +1,7 @@
 // Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered (the memory and lineage pages come with later waves).
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+// not offered: the lineage page and the workspace memory page wait for the rows named in
+// docs/issues/README.md (no later wave carries them).
+import { createRouter, createWebHistory, type NavigationGuard, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
 import { parseLink } from './pages/mailedLink'
@@ -14,7 +15,15 @@ declare module 'vue-router' {
     bare?: boolean
     /** The debate list shows ended debates only (design 33 section 7.8). */
     archive?: boolean
+    /** A room: its own bar and composer fill the screen, so the app shell draws no bottom tab bar. */
+    room?: boolean
   }
+}
+
+/** Ruling F59 (NEW-249): existing-account invite mails land on /workbench#/workspaces -> /w. */
+export const workspacesLanding: NavigationGuard = (to) => {
+  const hash = to.hash || (typeof window !== 'undefined' ? window.location.hash : '')
+  return parseLink(hash).purpose === 'workspaces' ? '/w' : true
 }
 
 const routes: RouteRecordRaw[] = [
@@ -24,11 +33,7 @@ const routes: RouteRecordRaw[] = [
     path: '/workbench',
     component: () => import('./pages/MailedLink.vue'),
     meta: { public: true, bare: true },
-    beforeEnter: (to) => {
-      // Ruling F59 (NEW-249): existing-account invite mails land on /workbench#/workspaces -> /w.
-      const hash = to.hash || (typeof window !== 'undefined' ? window.location.hash : '')
-      return parseLink(hash).purpose === 'workspaces' ? '/w' : true
-    },
+    beforeEnter: workspacesLanding,
   },
   { path: '/invites/:inviteId', component: () => import('./pages/AcceptInvite.vue'), meta: { public: true, bare: true } },
   {
@@ -46,7 +51,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/w/:ws/archive', component: () => import('./pages/Debates.vue'), meta: { archive: true } },
   { path: '/w/:ws/debates/new', component: () => import('./pages/setup/Setup.vue') },
   { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: () => import('./pages/setup/Setup.vue') },
-  { path: '/w/:ws/debates/:id/room', component: () => import('./pages/room/Room.vue') },
+  { path: '/w/:ws/debates/:id/room', component: () => import('./pages/room/Room.vue'), meta: { room: true } },
   { path: '/w/:ws/debates/:id/:tab(report|claims|evidence|transcript|memory)?', component: () => import('./pages/report/Report.vue') },
   { path: '/w/:ws/members', component: () => import('./pages/Members.vue') },
   { path: '/w/:ws/agents', component: () => import('./pages/agents/Agents.vue') },

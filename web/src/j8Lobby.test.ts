@@ -9,6 +9,7 @@ import { i18n } from './i18n'
 import StepReview from './pages/setup/StepReview.vue'
 import { useDraft } from './pages/setup/draft'
 import { failOnVueWarn } from './testSupport/vueWarn'
+import { BACKOFF } from './pages/room/reconnect'
 import { FakeSource, ok, resetRoom, sampleDebate } from './testSupport/roomKit'
 import { useSession } from './stores/session'
 
@@ -127,8 +128,72 @@ describe('lobby presence (design 32 section 7.4)', () => {
 
     FakeSource.latest?.emit('reset', { reason: 'limit' })
     await flushPromises()
-    expect(hereNow(review)).toEqual({ label: 'Here now (0)', people: [], note: 'Checking who is in the lobby...' })
+    // A refusal is final: the page says the list is unavailable, never "Checking" for good.
+    expect(hereNow(review)).toEqual({ label: 'Here now (0)', people: [], note: 'The list of who is here is unavailable. Reload the page to see it again.' })
+    expect(review.text()).not.toContain('Checking who is in the lobby')
     expect(review.text()).not.toContain('not here yet') // unknown is not "away"
+    review.unmount()
+  })
+
+  /** The review step as its host sees it, with a saved draft and the members read. */
+  async function openReview(startAnswer: Response) {
+    const session = useSession()
+    session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'team', role: 'owner' }]
+    const calls: string[] = []
+    vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+      const path = `${init?.method ?? 'GET'} ${url.pathname}`
+      calls.push(path)
+      if (path.includes('/members')) return Promise.resolve(ok({ members: [{ user_id: 'u-host', email: 'diana@example.test', status: 'active', role: 'owner', added_at: '' }], next_cursor: null }))
+      if (path === 'POST /ad/v1/w/team_1/debates/draft-1/start') return Promise.resolve(startAnswer)
+      if (path.includes('/debates/draft-1')) return Promise.resolve(ok(sampleDebate({ id: 'draft-1', status: 'draft', round: 0, last_seq: 1 })))
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    await useDraft().load('team_1', 'draft-1')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/debates/:id/setup/review', component: StepReview },
+        { path: '/w/:ws/debates/:id/room', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/w/team_1/debates/draft-1/setup/review')
+    await router.isReady()
+    const review = mount(StepReview, { props: { host: true }, global: { plugins: [i18n, router] } })
+    await flushPromises()
+    presence([{ user_id: 'u-host', display_name: 'diana', role: 'host' }])
+    await flushPromises()
+    return { review, router, calls }
+  }
+
+  it('reopens its stream on the back-off once the browser gives up on it', async () => {
+    const { review } = await openReview(ok({ error: { code: 'DEBATE_STATE_CONFLICT', message: 'No' } }, 409))
+    const first = FakeSource.latest!
+    const sources = FakeSource.instances.length
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    first.drop(true) // readyState CLOSED: the browser will not retry it by itself
+    await flushPromises()
+    expect(sources).toBe(1) // not at once: after the back-off's first step
+    vi.advanceTimersByTime(BACKOFF[0] * 1.5 * 1000)
+    await flushPromises()
+    expect(FakeSource.instances.length).toBe(sources + 1) // listening again, from what is stored
+    expect(FakeSource.latest?.url).toContain('/debates/draft-1/events/stream?after_seq=1')
+    presence([{ user_id: 'u-host', display_name: 'diana', role: 'host' }, { user_id: 'u-lin', display_name: 'lin', role: 'participant' }])
+    await flushPromises()
+    expect(hereNow(review).people).toEqual(['diana [Host]', 'lin']) // live again
+    review.unmount()
+  })
+
+  it('keeps listening when the server refuses Start', async () => {
+    const { review } = await openReview(ok({ error: { code: 'DEBATE_STATE_CONFLICT', message: 'It started elsewhere' } }, 409))
+    const listening = FakeSource.latest!
+    await review.findAll('button').find((button) => button.text().trim() === 'Start the debate')!.trigger('click')
+    await flushPromises()
+    expect(listening.closed).toBe(false) // the stream outlives a refused Start
+    expect(review.get('[role="alert"]').text()).toContain('It started elsewhere')
+    presence([{ user_id: 'u-host', display_name: 'diana', role: 'host' }])
+    await flushPromises()
+    expect(hereNow(review).people).toEqual(['diana [Host]'])
     review.unmount()
   })
 })

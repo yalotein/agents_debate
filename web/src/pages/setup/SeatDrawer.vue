@@ -26,14 +26,16 @@ const agents = ref<Agent[] | null>(null)
 const members = ref<Member[] | null>(null)
 const team = computed(() => workspaces.value?.find((w) => w.workspaceId === draft.ws)?.kind === 'team')
 const local = computed(() => form.value.kind === 'claude_code' || form.value.kind === 'codex')
+/** A remote agent is one registered in this workspace, of the seat's own kind (connected, or an endpoint agent). */
+const remote = computed(() => form.value.kind === 'connected' || form.value.kind === 'a2a')
 const name = computed(() => form.value.name.trim())
 const nameError = computed(() => (!name.value ? t('setup.name_required') : props.taken.includes(name.value) ? t('setup.name_taken') : null))
-const ready = computed(() => !nameError.value && (form.value.kind !== 'connected' || Boolean(form.value.agent)))
+const ready = computed(() => !nameError.value && (!remote.value || Boolean(form.value.agent)))
 
 onMounted(async () => {
   try {
-    if (form.value.kind === 'connected') {
-      agents.value = (await agents_list(draft.ws)).items.filter((a) => a.kind === 'connected')
+    if (remote.value) {
+      agents.value = (await agents_list(draft.ws)).items.filter((a) => a.kind === form.value.kind)
     }
     if (form.value.kind === 'human') {
       members.value = team.value ? (await members_list(draft.ws)).members : []
@@ -87,7 +89,7 @@ function close(value: boolean) {
           </select>
         </label>
       </template>
-      <label v-else-if="seat.kind === 'connected'" class="flex flex-col gap-2">
+      <label v-else-if="remote" class="flex flex-col gap-2">
         <span class="label">{{ t('setup.agent') }}</span>
         <select v-model="form.agent" class="input" :disabled="!agents?.length">
           <option :value="null" disabled>{{ t('setup.agent_choose') }}</option>

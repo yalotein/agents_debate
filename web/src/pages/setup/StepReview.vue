@@ -58,8 +58,10 @@ async function start() {
   busy.value = true
   error.value = null
   try {
-    lobby.stop()
+    // The lobby keeps listening until the server has started the debate: a refused Start must not
+    // leave the page without its stream.
     const started = await debates_start(draft.ws, draft.id as string)
+    lobby.stop()
     await router.push(`${home.value}/debates/${started.id}`)
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
@@ -126,7 +128,7 @@ async function remove() {
             <span v-if="person.role === 'host'" class="badge label">{{ t('room.host') }}</span>
           </li>
         </ul>
-        <span v-else class="small text-secondary">{{ t('setup.lobby_connecting') }}</span>
+        <span v-else class="small text-secondary" data-testid="lobby-note">{{ lobby.unavailable.value ? t('setup.lobby_unavailable') : t('setup.lobby_connecting') }}</span>
       </dd>
       <dd />
     </template>
@@ -171,7 +173,7 @@ async function remove() {
 </template>
 
 <style scoped>
-.review { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px 16px; align-items: start; }
+.review { display: grid; grid-template-columns: minmax(180px, 240px) 1fr auto; gap: 12px 16px; align-items: start; }
 .text { overflow-wrap: anywhere; }
 @media (max-width: 768px) {
   .review { grid-template-columns: 1fr auto; }

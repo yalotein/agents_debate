@@ -1,7 +1,9 @@
 // Row J.9 tests: the Integrations page for the Feishu bridge (design 33 section 7.15, NEW-282). Not set up
-// is NOT READY and neutral, never an error; ready; an owner against a member (the bindings and the drawer
-// are an owner's); a failed status read; bind and unbind with their errors shown where they happened; the
-// route, the workspace-settings link and the account-menu link.
+// is NOT READY and neutral, never an error; READY when a sender is bound, whatever a server says about the
+// bridge's settings, which the debate server never holds (design 50 section 3.3); an owner against a member
+// (the bindings and the drawer are an owner's, and a member's badge claims no readiness); a failed status
+// read; bind and unbind with their errors shown where they happened; the route, the workspace-settings link
+// and the account-menu link.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -27,7 +29,8 @@ const NAMES = ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_VERIFICATION_TOKEN'
 const BINDINGS = 'GET /ad/v1/w/team_1/bridges/feishu/bindings'
 const MEMBERS = 'GET /ad/v1/w/team_1/members'
 
-const doctorWire = (set: string[] = []) => ({
+/** `set`: what a server that still reported the bridge's settings said of them; this one reports none. */
+const doctorWire = (set?: string[]) => ({
   ok: true,
   version: '0.9.1',
   user_id: 'u-owner',
@@ -46,7 +49,7 @@ const doctorWire = (set: string[] = []) => ({
   bridges: {
     channels: ['feishu'],
     mode: 'api_client',
-    settings: NAMES.map((name) => ({ name, set: set.includes(name) })),
+    ...(set ? { settings: NAMES.map((name) => ({ name, set: set.includes(name) })) } : {}),
   },
 })
 const bindingWire = (over: object = {}) => ({
@@ -139,13 +142,12 @@ describe('the Feishu page: not set up, ready, and the owner-only drawer', () => 
     expect(badge.text()).toBe('Not ready')
     expect(badge.attributes('data-state')).toBe('not-ready')
     expect(badge.classes()).toContain('text-secondary') // neutral outlined: no success, no error
-    for (const id of ['client', 'chat', 'token', 'senders']) {
-      expect(page.get(`[data-testid="feishu-check-${id}"]`).attributes('data-state'), id).toBe('missing')
+    for (const id of ['client', 'chat', 'token']) {
+      expect(page.find(`[data-testid="feishu-check-${id}"]`).exists(), id).toBe(false) // never judged from a server that holds no setting
     }
-    expect(page.get('[data-testid="feishu-check-client"]').text()).toBe('Bridge client is not set (FEISHU_APP_ID, FEISHU_APP_SECRET)')
-    expect(page.get('[data-testid="feishu-check-token"]').text()).toContain('Verification token or encrypt key is not set')
+    expect(page.get('[data-testid="feishu-check-senders"]').attributes('data-state')).toBe('missing')
     expect(page.get('[data-testid="feishu-check-senders"]').text()).toContain('No sender is bound')
-    expect(page.get('[data-testid="feishu-scope"]').text()).toContain("this server's environment, presence only")
+    expect(page.get('[data-testid="feishu-scope"]').text()).toContain('The debate server holds none of the Feishu settings')
     // It is not an error: no error colour or word anywhere on the page.
     expect(page.html()).not.toMatch(/text-error|badge-link-bad|badge-warn/)
     expect(page.text()).not.toContain('Error')
@@ -182,10 +184,12 @@ describe('the Feishu page: not set up, ready, and the owner-only drawer', () => 
     page.unmount()
   })
 
-  it('shows READY when every check is set, with the steps collapsed until asked for', async () => {
+  it('shows READY when a sender is bound, whatever a server says of settings it never holds, with the steps open', async () => {
     const warned = failOnVueWarn()
     const calls = api({
-      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)),
+      // An older API started as documented, with no FEISHU setting in its environment, while the bridge runs
+      // with them elsewhere: that is the deployment the page must call ready.
+      'GET /ad/v1/doctor': () => ok(doctorWire([])),
       [BINDINGS]: () => ok({ items: [bindingWire()] }),
       [MEMBERS]: () => ok(membersWire),
     })
@@ -194,16 +198,14 @@ describe('the Feishu page: not set up, ready, and the owner-only drawer', () => 
 
     expect(page.get('[data-testid="feishu-badge"]').text()).toBe('Ready')
     expect(page.get('[data-testid="feishu-badge"]').attributes('data-state')).toBe('ready')
-    for (const id of ['client', 'chat', 'token', 'senders']) {
-      expect(page.get(`[data-testid="feishu-check-${id}"]`).attributes('data-state'), id).toBe('set')
-    }
+    expect(page.get('[data-testid="feishu-check-senders"]').attributes('data-state')).toBe('set')
     expect(page.get('[data-testid="feishu-binding-ou_ann"]').text()).toContain('Ann')
     expect(page.get('[data-testid="feishu-binding-ou_ann"]').text()).toContain('ou_ann')
+    expect(page.findAll('[data-testid="feishu-step-text"]')).toHaveLength(7) // what is configured is not this page's to know
+    await page.get('[data-testid="feishu-steps-toggle"]').trigger('click')
     expect(page.find('[data-testid="feishu-step-text"]').exists()).toBe(false)
     expect(page.get('[data-testid="feishu-steps-toggle"]').attributes('aria-expanded')).toBe('false')
-    await page.get('[data-testid="feishu-steps-toggle"]').trigger('click')
-    expect(page.findAll('[data-testid="feishu-step-text"]')).toHaveLength(7)
-    // The settings are present and nothing else was read: presence only, never a value.
+    // Nothing but the bindings was read: no setting, never a value.
     expect(calls.filter((path) => path.includes('bridges'))).toEqual([BINDINGS])
     expect(page.text()).toContain('Checked')
     warned()
@@ -221,17 +223,17 @@ describe('the Feishu page: not set up, ready, and the owner-only drawer', () => 
     await flushPromises()
     expect(page.get('h1').text()).toBe('集成：飞书')
     expect(page.get('[data-testid="feishu-badge"]').text()).toBe('未就绪')
-    expect(page.get('[data-testid="feishu-check-chat"]').text()).toContain('群聊 ID 未设置')
+    expect(page.get('[data-testid="feishu-check-senders"]').text()).toContain('尚未绑定发送者')
     expect(page.get('[data-testid="feishu-bind-btn"]').text()).toContain('绑定发送者')
     page.unmount()
   })
 })
 
 describe('the Feishu page: owner against member, and a failed status read', () => {
-  it('gives an owner the drawer and the bindings, and a member the status and the checks only', async () => {
+  it('gives an owner the drawer and the bindings, and a member a badge that claims no readiness', async () => {
     const warned = failOnVueWarn()
     const calls = api({
-      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)),
+      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)), // all "set" as an older server says: nothing a member can read
       [BINDINGS]: () => ok({ items: [bindingWire()] }),
       [MEMBERS]: () => ok(membersWire),
     })
@@ -243,7 +245,10 @@ describe('the Feishu page: owner against member, and a failed status read', () =
     expect(member.find('[data-testid="feishu-bindings"]').exists()).toBe(false)
     expect(member.get('[data-testid="feishu-check-senders"]').attributes('data-state')).toBe('owners')
     expect(member.get('[data-testid="feishu-owners-only"]').text()).toBe('Only workspace owners can see and change the sender bindings.')
-    expect(member.get('[data-testid="feishu-badge"]').text()).toBe('Ready') // the checks a member can read
+    const badge = member.get('[data-testid="feishu-badge"]')
+    expect(badge.text()).toBe('Only owners can check') // neither READY nor NOT READY: nothing was checked
+    expect(badge.attributes('data-state')).toBe('owners')
+    expect(badge.classes()).toContain('text-secondary')
     member.unmount()
     document.body.innerHTML = ''
 
@@ -266,7 +271,7 @@ describe('the Feishu page: owner against member, and a failed status read', () =
     api({
       'GET /ad/v1/doctor': () => {
         if (offline) throw new TypeError('Failed to fetch')
-        return down ? refused(500, 'INTERNAL_ERROR', 'The status could not be read.') : ok(doctorWire(NAMES))
+        return down ? refused(500, 'INTERNAL_ERROR', 'The status could not be read.') : ok(doctorWire())
       },
       [BINDINGS]: () => ok({ items: [bindingWire()] }),
       [MEMBERS]: () => ok(membersWire),
@@ -308,15 +313,15 @@ describe('the Feishu page: a bindings read that fails', () => {
     const warned = failOnVueWarn()
     let fail = true
     api({
-      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)),
+      'GET /ad/v1/doctor': () => ok(doctorWire()),
       [BINDINGS]: () => (fail ? refused(500, 'INTERNAL_ERROR', 'The bindings could not be read.') : ok({ items: [bindingWire()] })),
       [MEMBERS]: () => ok(membersWire),
     })
     const page = mountPage(await signedIn('owner'))
     await flushPromises()
-    expect(page.get('[data-testid="feishu-badge"]').text()).toBe('Not ready') // the settings are all set: still never READY
+    expect(page.get('[data-testid="feishu-badge"]').text()).toBe('Not ready') // still never READY
     expect(page.find('[data-testid="feishu-check-senders"]').exists()).toBe(false) // no sentence about it is true yet
-    expect(page.get('[data-testid="feishu-check-client"]').attributes('data-state')).toBe('set')
+    expect(page.get('[data-testid="feishu-checks"]').text()).toBe('')
     expect(page.get('[role="alert"]').text()).toContain('The bindings could not be read.')
     expect(page.get('[data-testid="feishu-bind-btn"]').text()).toContain('Bind a sender') // binding needs no list
 
@@ -337,7 +342,7 @@ describe('the Feishu page: bind and unbind, with their errors shown', () => {
     let items: object[] = []
     const bodies: object[] = []
     api({
-      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)),
+      'GET /ad/v1/doctor': () => ok(doctorWire()),
       [BINDINGS]: () => ok({ items }),
       [MEMBERS]: () => ok(membersWire),
       'PUT /ad/v1/w/team_1/bridges/feishu/bindings/': (init, url) => {
@@ -402,7 +407,7 @@ describe('the Feishu page: bind and unbind, with their errors shown', () => {
     const warned = failOnVueWarn()
     let items: object[] = [bindingWire()]
     const calls = api({
-      'GET /ad/v1/doctor': () => ok(doctorWire(NAMES)),
+      'GET /ad/v1/doctor': () => ok(doctorWire()),
       [BINDINGS]: () => ok({ items }),
       [MEMBERS]: () => ok(membersWire),
       'DELETE /ad/v1/w/team_1/bridges/feishu/bindings/ou_ann': () => {
@@ -459,7 +464,8 @@ describe('the route and the two links to the page', () => {
     expect(existsSync(join(web, '..', path))).toBe(true) // one copy in git: the repository's guide
     const config = readFileSync(join(web, 'vite.config.ts'), 'utf8') // the build copies it, same path
     expect(config).toContain(path)
-    expect(config).toMatch(/closeBundle\(\)\s*\{[\s\S]*?copyFileSync\(guide, `/)
+    // The exact destination: a copy to another folder would leave the page's link at 404.
+    expect(config).toMatch(/copyFileSync\(guide, `\$\{here\}dist\/\$\{GUIDE\}`\)/)
   })
 
   it('links the page from the workspace settings and from the account menu', async () => {

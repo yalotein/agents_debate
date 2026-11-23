@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Optional structured fields of the human turn form (ruling F53 / NEW-224): new claims with
-// source URLs, replies to other non-final claims, open questions, attached source URLs, and
-// "what would change my mind". Kept separate from HumanTurnForm.vue to keep both files small.
+// source URLs, replies to claims not in a final state (each with the moves the ledger allows this
+// seat for it), open questions, attached source URLs, and "what would change my mind". Kept
+// separate from HumanTurnForm.vue to keep both files small.
 import { useI18n } from 'vue-i18n'
 import type { LedgerClaim } from '../../api/debates'
 import type { SeatInfo } from '../../components/ledgerModel'
@@ -12,12 +13,12 @@ import {
   MAX_QUESTIONS,
   MAX_REPLIES,
   MAX_SOURCES,
-  REPLY_MOVES,
   TITLE_MAX,
   type ExtraReplyDraft,
   type FieldError,
   type NewClaimDraft,
   type NewQuestionDraft,
+  type ReplyMove,
   type SourceDraft,
 } from './buildHumanFooter'
 
@@ -29,6 +30,8 @@ defineProps<{
   otherClaims: LedgerClaim[]
   allClaims: LedgerClaim[]
   otherSeats: SeatInfo[]
+  /** What a reply to the claim may do, by claim label: the ledger drops any other move. */
+  replyMoves: (claim: string) => ReplyMove[]
   wouldChangeMyMind: string
   showChangeMind: boolean
   shownError: (field: string) => FieldError | null
@@ -47,6 +50,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+/** A claim picked under a move it does not allow takes the first move it does. */
+const keepMoveAllowed = (item: ExtraReplyDraft, moves: (claim: string) => ReplyMove[]) => {
+  if (!moves(item.claim).includes(item.move)) item.move = moves(item.claim)[0]
+}
 const addClaim = () => {
   newClaims.value = [...newClaims.value, { text: '', sourceUrls: '' }]
 }
@@ -80,6 +87,9 @@ const removeAt = <T,>(list: T[], i: number) => list.filter((_, idx) => idx !== i
       <component :is="meaning.add" :size="14" aria-hidden="true" />{{ t('human.add_change_mind') }}
     </button>
   </div>
+
+  <!-- Drawn wherever the count comes from (new claims too), so Submit has a visible place to land. -->
+  <p v-if="shownError('sources')" data-field="sources" tabindex="-1" class="small m-0 text-error">{{ errorText(shownError('sources')) }}</p>
 
   <fieldset v-if="!isClosing && newClaims.length" class="group">
     <legend class="label">{{ t('human.section_claims') }}</legend>
@@ -120,6 +130,7 @@ const removeAt = <T,>(list: T[], i: number) => list.filter((_, idx) => idx !== i
             :id="`extra-reply-claim-${i}`" v-model="item.claim" :name="`extra-reply-claim-${i}`"
             :data-field="`extra-reply-claim-${i}`" class="input" :disabled="locked"
             :aria-invalid="shownError(`extra-reply-claim-${i}`) ? 'true' : 'false'"
+            @change="keepMoveAllowed(item, replyMoves)"
             @blur="emit('touch', `extra-reply-claim-${i}`)"
           >
             <option value="">{{ t('human.reply_claim_choose') }}</option>
@@ -132,7 +143,7 @@ const removeAt = <T,>(list: T[], i: number) => list.filter((_, idx) => idx !== i
       <fieldset class="move-group mb-2">
         <legend class="sr-only">{{ t('human.move_for', { label: item.claim || String(i + 1) }) }}</legend>
         <div class="flex flex-wrap gap-3">
-          <div v-for="move in REPLY_MOVES" :key="move" class="radio">
+          <div v-for="move in replyMoves(item.claim)" :key="move" class="radio">
             <input :id="`extra-move-${i}-${move}`" v-model="item.move" type="radio" :name="`extra-move-${i}`" :value="move" :disabled="locked" />
             <label :for="`extra-move-${i}-${move}`" class="small">{{ t(`human.move_${move}`) }}</label>
           </div>
@@ -184,7 +195,6 @@ const removeAt = <T,>(list: T[], i: number) => list.filter((_, idx) => idx !== i
 
   <fieldset v-if="sources.length" class="group">
     <legend class="label">{{ t('human.section_sources') }}</legend>
-    <p v-if="shownError('sources')" class="small m-0 mb-2 text-error">{{ errorText(shownError('sources')) }}</p>
     <div v-for="(item, i) in sources" :key="i" class="item-row">
       <div class="mb-1 flex items-center justify-between gap-2">
         <label :for="`source-url-${i}`" class="label">{{ t('human.source_url', { n: i + 1 }) }}</label>

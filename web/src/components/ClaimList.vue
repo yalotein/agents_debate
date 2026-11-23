@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { meaning } from '../ui/meaning'
 import ClaimBadge from './ClaimBadge.vue'
-import type { ClaimBadgeKey, ClaimState, ViewClaim } from './ledgerModel'
+import type { ClaimState, ViewClaim } from './ledgerModel'
 
 type Filter = 'all' | ClaimState | 'attacked' | 'defended'
 
@@ -74,7 +74,6 @@ const SUB_FILTERS: ('attacked' | 'defended')[] = ['attacked', 'defended']
 const MOVES = new Set(['rebut', 'concede', 'clarify'])
 const moveLabel = (move: string) => (MOVES.has(move) ? t(`claim.move_${move}`) : move)
 const filterLabel = (f: Filter) => (f === 'all' ? t('debates.all') : t(`claim.filter_${f}`))
-const badgeKey = (b: ClaimBadgeKey) => b
 </script>
 
 <template>
@@ -127,6 +126,13 @@ const badgeKey = (b: ClaimBadgeKey) => b
             type="button"
             class="claim-trigger mono"
             :aria-pressed="selected === item.label"
+            :aria-label="t('claim.trigger_name', {
+              action: t(selected === item.label ? 'claim.clear_stream' : 'claim.show_in_stream'),
+              label: item.label,
+              state: t(`claim.state_${item.badge}`),
+              author: item.seatInfo?.name ?? item.seat,
+              replies: t('claim.replies_count', { n: item.replies.length }),
+            })"
             @click="emit('select', item)"
           >
             {{ item.label }}
@@ -144,7 +150,7 @@ const badgeKey = (b: ClaimBadgeKey) => b
           </span>
           <span v-else class="mono font-bold">{{ item.seat }}</span>
           <span class="mono small text-secondary">{{ t('claim.round_short', { n: item.round }) }}</span>
-          <span class="ml-auto"><ClaimBadge :badge="badgeKey(item.badge)" /></span>
+          <span class="ml-auto"><ClaimBadge :badge="item.badge" /></span>
         </div>
 
         <p class="prose m-0" :lang="lang ?? undefined">{{ item.text }}</p>

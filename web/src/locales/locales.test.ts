@@ -2,7 +2,7 @@
 // placeholders, no key that is the start of another, no emoji, the glossary's bans, and every key
 // the code uses exists.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import enAccess from './en.access.json'
 import enCore from './en.json'
@@ -40,11 +40,12 @@ const FAMILIES: Record<string, string[]> = {
   'setup.step_': ['topic', 'roster', 'protocol', 'review'],
   'setup.check_': ['topic', 'seat_count', 'names_empty', 'names_unique', 'agent_missing', 'codex_off'],
   'setup.warn_': ['one_side', 'same_model', 'no_judge'],
-  'setup.seat_title_': ['claude_code', 'codex', 'connected', 'human'],
+  'setup.seat_title_': ['claude_code', 'codex', 'connected', 'human', 'a2a'],
+  'debates.seat_': ['local', 'remote', 'human'],
   'report.level_': ['low', 'medium', 'high'],
   'report.no_synthesis_': ['stopped', 'judge_absent', 'judge_failed', 'judge_footer', 'no_speeches'],
   'report.ended_': ['max_rounds', 'time_limit', 'pause_limit', 'all_seats_muted', 'stopped_by_host', 'reclaim_limit', 'store_rejected'],
-  'report.event_': ['queued', 'started', 'resumed', 'round', 'paused', 'resumed_by_host', 'stop_requested', 'completed', 'memory_recalled', 'memory_published'],
+  'report.event_': ['queued', 'started', 'resumed', 'round', 'paused', 'resumed_by_host', 'stop_requested', 'completed', 'memory_recalled', 'memory_recalled_count', 'memory_recalled_none', 'memory_recalled_failed', 'memory_published'],
   'report.md_': ['verdict', 'judge_text', 'transcript', 'round', 'status', 'positions', 'claims', 'evidence', 'open_questions', 'blind_spots', 'dissent'],
   'report.pos_': ['moved', 'held'],
   'report.spot_': ['unanswered_attack', 'unanswered_question', 'unexamined_claim', 'judge_note', 'room_flag'],
@@ -68,7 +69,7 @@ const FAMILIES: Record<string, string[]> = {
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
   'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],
   'settings.check_': ['identity', 'database', 'schema', 'rls', 'memory'],
-  'feishu.check_': ['client_set', 'client_missing', 'chat_set', 'chat_missing', 'token_set', 'token_missing', 'senders_set', 'senders_missing', 'senders_owners'],
+  'feishu.check_': ['senders_set', 'senders_missing', 'senders_owners'],
   'feishu.step_text_': ['app', 'bot', 'permissions', 'events', 'variables', 'bind', 'run'],
 }
 
@@ -100,6 +101,24 @@ describe('locale catalogues', () => {
   it('keep the glossary', () => {
     for (const text of Object.values(zh)) expect(text).not.toMatch(/工作区|工作空间|召回|人为干预|代理人/)
     for (const text of Object.values(en)) expect(text).not.toMatch(/\btenant\b|\bSpace\b|\bAPI key\b/)
+  })
+
+  it('keep Chinese words in the catalogues, outside a named allow-list (design 40 section 5)', () => {
+    // What each listed file may hold: words quoted in a comment, a language's own name, the ends of a
+    // regular-expression range, and the server's trust words, which reviewMemory.test.ts ties to the
+    // server's own catalogue. Any other file holds none.
+    const allowed: Record<string, string[]> = {
+      'format.ts': ['年', '月', '日', '分钟前'],
+      'components/LangSwitch.vue': ['中'],
+      'pages/room/memoryModel.ts': ['早先已达成一致', '早先已被放弃', '未有定论', '无标注'],
+      'pages/setup/StepTopic.vue': ['一', '鿿'],
+      'pages/report/record.ts': ['一', '鿿'],
+    }
+    for (const file of sources(join(__dirname, '..'))) {
+      const name = relative(join(__dirname, '..'), file)
+      const runs = readFileSync(file, 'utf8').match(/[一-鿿]+/g) ?? []
+      expect([...new Set(runs)].filter((run) => !(allowed[name] ?? []).includes(run)), name).toEqual([])
+    }
   })
 
   it('hold every key the code uses', () => {

@@ -16,7 +16,9 @@ import {
   composeHumanSpeech,
   hasStructuredFields,
   ITEM_TEXT_MAX,
+  MAX_ANSWERS,
   REPLY_MOVES,
+  replyMovesFor,
   validateHumanTurn,
   type ExtraReplyDraft,
   type FieldError,
@@ -108,7 +110,9 @@ const claimDuties = computed(() =>
     }),
 )
 
-const questionDuties = computed(() =>
+// The footer carries at most MAX_ANSWERS answers (protocol/footer.py): only that many questions
+// get a box, and the form says how many wait, so no typed answer is ever dropped unseen.
+const allQuestionDuties = computed(() =>
   duties.value
     .filter((d) => d.label.startsWith('Q'))
     .map((d) => {
@@ -116,6 +120,8 @@ const questionDuties = computed(() =>
       return { ...d, text: found?.text ?? '', claim: found?.claim ?? null }
     }),
 )
+const questionDuties = computed(() => allQuestionDuties.value.slice(0, MAX_ANSWERS))
+const waitingQuestions = computed(() => allQuestionDuties.value.length - questionDuties.value.length)
 
 watch(
   claimDuties,
@@ -140,6 +146,9 @@ const otherClaims = computed(() => {
 })
 const allClaims = computed(() => room.ledger?.claims ?? [])
 const otherSeats = computed(() => [...seatMap.value.values()].filter((s) => s.id !== props.turn.seat.id))
+/** What a reply to this claim may do: the ledger drops any other move of this seat (`replyMovesFor`). */
+const replyMoves = (label: string) =>
+  replyMovesFor(room.ledger?.claims.find((c) => c.label === label), props.turn.seat.id)
 
 const structured = computed<HumanTurnStructured>(() => ({
   dutyClaims: claimDuties.value.map((d) => ({
@@ -301,6 +310,7 @@ function onProseKey(event: KeyboardEvent) {
       <fieldset v-if="claimDuties.length || questionDuties.length" class="group duty-box" data-testid="human-duties">
         <legend class="label">{{ t('human.must_answer_heading', { n: claimDuties.length + questionDuties.length }) }}</legend>
         <p class="small m-0 mb-2 text-secondary">{{ t('human.must_answer_hint') }}</p>
+        <p v-if="waitingQuestions" class="small m-0 mb-2" data-testid="waiting-questions">{{ t('human.waiting_questions', { n: waitingQuestions, max: MAX_ANSWERS }) }}</p>
 
         <div v-for="item in claimDuties" :key="item.label" class="duty-item" :data-testid="`duty-${item.label}`">
           <p class="small m-0 mb-1 flex flex-wrap items-center gap-2">
@@ -378,12 +388,14 @@ function onProseKey(event: KeyboardEvent) {
         :other-claims="otherClaims"
         :all-claims="allClaims"
         :other-seats="otherSeats"
+        :reply-moves="replyMoves"
         :shown-error="shownError"
         :error-text="errorText"
         @touch="touch"
       />
 
-      <div class="flex flex-wrap items-center justify-end gap-2">
+      <!-- Pinned to the editor's lower edge, so Pass and Submit stay in view in a form that scrolls. -->
+      <div class="turn-footer flex flex-wrap items-center justify-end gap-2">
         <span id="human-prose-help" class="small flex-1 text-secondary">
           {{ locked ? t('room.locked') : willAttachFooter ? t('human.structured_will_attach') : t('room.draft_kept') }}
         </span>
@@ -407,4 +419,5 @@ function onProseKey(event: KeyboardEvent) {
 .duty-box { border-color: var(--ds-warning); background: var(--ds-bg-secondary); }
 .duty-item + .duty-item { margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--ds-border); }
 .move-group { border: 0; margin: 0; padding: 0; }
+.turn-footer { position: sticky; bottom: 0; padding-top: 8px; background: var(--ds-bg-surface); }
 </style>

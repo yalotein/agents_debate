@@ -20,8 +20,9 @@ the workspace switcher, members and invites, and access keys. Row 6.2 adds the d
 (`/w/:ws/archive`, ended and imported debates); the guided create flow with the question first
 (`/w/:ws/debates/new`, then `/w/:ws/debates/:id/setup/topic|roster|protocol|review`) with a seat
 builder that picks the agent CLI and model per seat; and the debate's own page
-(`/w/:ws/debates/:id`, `/report`, `/transcript`), built from `debates.get`, `events.list` and
-`result.get` (an imported archive's verdict comes from its `debate.imported` event). Row 6.3 adds
+(`/w/:ws/debates/:id` and its `report`, `claims`, `evidence`, `transcript` and `memory`
+tabs), built from `debates.get`, `events.list` and `result.get` (an imported archive's
+verdict comes from its `debate.imported` event). Row 6.3 adds
 the live room (`/w/:ws/debates/:id/room`, where the debate's own address goes while it is
 starting, live or paused): the room bar (status, a stage stepper, round, elapsed time without
 pauses, connection, who is here, and the host's Pause, Resume and Stop with its confirm), the
@@ -32,16 +33,40 @@ role (`config.interventions` "hosts" leaves participants reading). A human seat'
 the speech in the browser when the runner offers the turn. The room store (`src/stores/room.ts`)
 applies events in seq order from the server-sent stream; the browser resumes it with
 `Last-Event-ID`, the store reopens it with back-off when the browser gives up, and a reload loads
-what is stored and follows on from the last event. The claim ledger panel
-(`src/pages/room/LedgerPanel.vue`) and the `debate-result/1` result screen are join row J.4. Row 6.4
-adds the Agents page (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
+what is stored and follows on from the last event.
+
+Join rows J.4 to J.7 finish the debate's pages. In the room: the claim ledger panel
+(`src/pages/room/LedgerPanel.vue`: the claims by ledger state with their replies and
+evidence, the open questions, the blind spots, and what a seat must answer next), the Memory
+tab (`src/pages/room/MemoryTab.vue`: what the debate will publish to memory and what it
+recalled) and the structured turn form for a human seat
+(`src/pages/room/HumanTurnForm.vue`: the speech, its claims, replies and sources, and the
+answers to the questions put to the seat; the page attaches the `speech-footer/2` block).
+The report (`src/pages/report/`) shows the `debate-result/1` sections in `ReportBody.vue`,
+`PositionsSection.vue`, `ClaimList.vue`, `EvidenceTable.vue` and `FindingsSections.vue` (the
+verdict, the claim map, positions, evidence, concessions, open questions, blind spots and
+dissent), says when a failed debate has no report, and carries the publish dialog
+(`PublishDialog.vue`, `memory.publish`) and the follow-up button, both for the host (the
+debate's creator or a workspace owner). No lineage page, no carried state in a follow-up's
+report, no three-checklist follow-up dialog and no workspace memory page are built: the
+report shows one line for the debate a follow-up continues and each carried item's state in
+the parent.
+
+Row 6.4 adds the Agents page
+(`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
 connected agents with their health from the last poll; any member registers one and sees its
 first seat token once, with the `agents-debate seat` commands that read it from stdin) and an
 agent's page (`/w/:ws/agents/:agentId`: its seat tokens, a new one shown once, revoke, and
 remove; read-only for members who did not register it), and Settings (`/account/settings`:
 language, theme and the room preferences kept in this browser, the password through the reset
 link, sign out; `/w/:ws/settings`: the workspace, your role and the server's own check from
-`system.doctor`). Endpoint (A2A) agents and their checks are join row J.7.
+`system.doctor`). Join row J.7 adds endpoint (A2A) agents to the Agents pages: a workspace
+owner registers one by its Agent Card address (`src/pages/agents/RegisterAgent.vue`,
+`agents.register` with kind `a2a`), and its page checks it with one probe turn or accepts a
+changed card (`src/pages/agents/Agent.vue`, `agents.check`). It also adds the pending-invites
+list on `/w` (`invites.mine`) and the Workbench link
+(`src/components/WorkbenchLink.vue`, built from `AD_MEMORY_PUBLIC_URL`, with the CLI command
+beside it); `/workbench#/workspaces` opens `/w`.
 
 Join row J.8 finishes the room and the identity pages the spec asks for (design 32 section 7.5,
 design 33 sections 7.11 to 7.13, design 34 sections 9.3 and 9.6). In the room: a reader who
@@ -52,26 +77,35 @@ attacked claims. After a drop or a slow `reset` the stream carries one line, "Yo
 disconnected for hh:mm:ss. Events restored: n". The People panel shows a connected agent's last
 poll of `turns.next`, read from `agents.list`. The stream's filter offers "Messages only". Each
 speech has a permalink button that copies `?speech=<seq>`; a link with it highlights that speech
-and opens the room on it rather than at the live end. The Stop dialog changes its text and
+and opens the room on it rather than at the live end (the transcript, when the debate has
+ended). The Stop dialog changes its text and
 waits when the debate is paused or ended under it. A `reset` for auth, or a 401 on a room write,
-opens a sign-in dialog over the room instead of a redirect, then reconnects the stream. The
+opens a sign-in dialog over the room instead of a redirect, then reconnects the stream; a
+403 or 404 from the gate call behind a drop (a lost membership, a deleted debate) takes the
+reader to the permission block, and nothing is retried behind either. The shell draws no
+bottom tab bar in a room. Below 1024px the stream and the ledger are shown one at a time
+(the Stream / Ledger switch) and the composer is drawn with the stream only, so a ledger tab
+has the screen to itself. The
 overflow menu holds the People, Questions and Memory panels, Export so far and Text size
 everywhere, and at 640px and narrower also the room link and the host's Pause or Resume and
 Stop. The review step of a saved draft is a live lobby: who is here and the seats taken update
 over the debate's stream, a seated person who is not here is a warning, and everyone on the
-page moves to the room when the host starts. The invites list shows an invitee's email, the keys
-page a masked key and a key's last use, and the accept page the workspace, the role, the expiry
-and the inviter's name, each only when agents_memory sends that field: today it sends none of
-them, and nothing is drawn in their place.
+page moves to the room when the host starts. The accept page shows the workspace, the role offered
+and the expiry, which `invites.mine` answers today. The inviter's name there, an invitee's email on
+the invites list, and a key's masked value and last use on the keys page are drawn only when
+agents_memory sends that field: it does not yet, and nothing is drawn in their place.
 
 Join row J.9 adds the Feishu integration page (`/w/:ws/integrations/feishu`, design 33 section
-7.15), linked from the workspace settings and the account menu: the readiness badge and four
-checks that say only whether something is present (the bridge client, the group chat id, the
-verification token and the encrypt key, read from `system.doctor`; whether a sender is bound, read
-from `bridges.list`), the set-up steps, the server-variables drawer (names and what each is for;
-never a value) and the sender bindings, bound and unbound through the confirm dialog
-(`src/api/bridges.ts`). Owners act; members read the badge and the checks. An integration that is
-not set up is NOT READY in a neutral badge: it is not an error. The guide the page links is
+7.15), linked from the workspace settings and the account menu: the readiness badge and its
+one check, whether a sender is bound (read from `bridges.list`), the set-up steps, open when
+the page arrives, the server-variables drawer (names and what each is for; never a value)
+and the sender bindings, bound and unbound through the confirm dialog
+(`src/api/bridges.ts`). The debate server holds none of the bridge's settings (design 50
+section 3.3): the page checks none of them and `system.doctor` reports none; the bridge reads
+them where it runs, and whether it is running is not yet something it can tell the server.
+Owners act; a member's badge claims no readiness either way, since the bindings are an
+owner's to read. An integration with no sender bound is NOT READY in a neutral badge: it is
+not an error. The guide the page links is
 `docs/usage/feishu-bridge.md` in the repository: `vite.config.ts` takes that one file into
 `dist/docs/usage/` at build time (one copy in git) and serves it from where it is in `pnpm dev`;
 the API answers a `.md` file as plain text.

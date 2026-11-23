@@ -132,7 +132,7 @@ async function submit() {
 
 <template>
   <Modal v-model:open="open" :title="t('memory.publish_title')" :description="t('memory.publish_description')">
-    <form novalidate @submit.prevent="submit">
+    <form id="publish-memory-form" novalidate @submit.prevent="submit">
       <div v-if="conflictPublisher" class="conflict mb-4" role="alert" data-testid="publish-conflict">
         <component :is="meaning.warning" :size="18" class="shrink-0" aria-hidden="true" />
         <p class="small m-0">{{ t('memory.conflict_publisher', { name: conflictPublisher }) }}</p>
@@ -197,16 +197,24 @@ async function submit() {
         </p>
       </fieldset>
 
-      <p class="small mb-4 text-secondary">{{ t('memory.publish_visibility') }}</p>
-
+      <p class="small m-0 text-secondary">{{ t('memory.publish_visibility') }}</p>
+    </form>
+    <!-- In the dialog's fixed footer, so Cancel and Publish stay in view on a phone (design 34 section 2). -->
+    <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
         <button type="button" class="btn" :disabled="busy" @click="open = false">{{ t('common.cancel') }}</button>
-        <button type="submit" class="btn btn-primary" :disabled="!online || busy" data-testid="publish-submit">
+        <button
+          type="submit"
+          form="publish-memory-form"
+          class="btn btn-primary"
+          :disabled="!online || busy"
+          data-testid="publish-submit"
+        >
           <component :is="meaning.memory" :size="16" aria-hidden="true" />
           {{ busy ? t('memory.publishing') : t('memory.publish_action') }}
         </button>
       </div>
-    </form>
+    </template>
   </Modal>
 </template>
 

@@ -28,6 +28,9 @@ import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
 
 const { t, te } = useI18n()
+/** A runner kind in the reader's words (design 31 section 4.3); the raw code only where the catalogue has none. */
+const runnerKind = (kind: string) =>
+  kind === 'a2a' ? t('debate.kind_a2a') : te(`debate.product_${kind}`) ? t(`debate.product_${kind}`) : kind
 const route = useRoute()
 const router = useRouter()
 const session = useSession()
@@ -167,7 +170,7 @@ watch(() => route.fullPath, load, { immediate: true })
             <p v-if="doctor.runners" class="flex flex-wrap items-center gap-2" data-testid="doctor-runners">
               <component :is="doctor.runners.online > 0 ? meaning.success : meaning.warning" :size="16" aria-hidden="true" />
               <span v-if="doctor.runners.online > 0">
-                {{ t('settings.runners_online', { n: doctor.runners.online, kinds: doctor.runners.kinds.join(', ') }) }}
+                {{ t('settings.runners_online', { n: doctor.runners.online, kinds: doctor.runners.kinds.map(runnerKind).join(t('common.list_separator')) }) }}
               </span>
               <span v-else>{{ t('settings.runners_none') }}</span>
               <time

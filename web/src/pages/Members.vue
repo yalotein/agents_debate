@@ -123,9 +123,10 @@ watch(ws, () => {
         <ul v-if="members" class="rows">
           <li v-for="member in members" :key="member.userId" class="row">
             <div class="min-w-0 flex-1">
-              <p class="truncate">
-                {{ member.email ?? member.userId }}
-                <span v-if="member.userId === me?.userId" class="text-secondary">{{ t('members.you') }}</span>
+              <!-- Only the address truncates: the reader's own marker stays whole (390px). -->
+              <p class="flex min-w-0 items-baseline gap-1">
+                <span class="truncate">{{ member.email ?? member.userId }}</span>
+                <span v-if="member.userId === me?.userId" class="shrink-0 text-secondary" data-testid="members-you">{{ t('members.you') }}</span>
               </p>
               <p v-if="member.status === 'pending'" class="small text-secondary">{{ t('members.pending') }}</p>
             </div>

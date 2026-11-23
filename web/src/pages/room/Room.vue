@@ -43,7 +43,7 @@ const room = useRoom()
 const session = useSession()
 const {
   debate, parentDebate, events, ledger, presence, connection, attempt, restored, full, signedOut,
-  error, pending, asked, joinedHistory, joinedElapsed, ended,
+  error, denied, pending, asked, joinedHistory, joinedElapsed, ended,
 } = storeToRefs(room)
 const { me, workspaces } = storeToRefs(session)
 const ws = computed(() => String(route.params.ws))
@@ -105,15 +105,16 @@ const summary = computed(() =>
 const showCatchUp = computed(() => joinedHistory.value && !catchUpDismissed.value && !ended.value)
 const attackedOnly = ref<'attacked' | null>(null)
 
-// The stop dialog follows the room (design 34 section 9.4): when the status changes under it, by
-// another host's pause or by the end, its text says so and its button waits.
+// The stop dialog follows the room (design 34 section 9.4): when the debate is paused under it, by
+// another host, its text says so and its button waits. Another change under it (a resume, a queued
+// debate that starts) leaves the question as it was: the debate is live and can be stopped.
 const stopping = ref(false)
 const stopStatus = ref<Status | null>(null)
-const stopChanged = computed(() => Boolean(debate.value && debate.value.status !== stopStatus.value))
-const stopDisabled = computed(() => ended.value || locked.value || stopChanged.value || Boolean(asking.value))
+const stopPaused = computed(() => Boolean(debate.value && debate.value.status === 'paused' && debate.value.status !== stopStatus.value))
+const stopDisabled = computed(() => ended.value || locked.value || stopPaused.value || Boolean(asking.value))
 const stopText = computed(() => {
   if (ended.value) return t('room.stop_already_ended')
-  if (stopChanged.value) return t('room.stop_state_changed')
+  if (stopPaused.value) return t('room.stop_state_changed')
   return locked.value ? t('room.stop_disconnected') : t('room.stop_text')
 })
 const openStop = () => {
@@ -129,8 +130,14 @@ const onNarrow = (event: MediaQueryListEvent) => (narrow.value = event.matches)
 narrowQuery?.addEventListener('change', onNarrow)
 
 // A shared link may name one speech, `?speech=<seq>`: it is highlighted, and the room opens on it
-// rather than at the live end.
+// rather than at the live end. The link keeps naming it wherever in the debate it goes.
 const namedSpeech = computed(() => (typeof route.query.speech === 'string' && /^\d+$/.test(route.query.speech) ? route.query.speech : null))
+
+// A reconnect the server refused for good (the debate is gone, the membership was lost): the
+// permission block, as on open (design 34 section 9.6).
+watch(denied, (refused) => {
+  if (refused) void router.replace('/not-found')
+})
 
 function openSideTab(tab: SideTab) {
   sideTab.value = tab
@@ -193,9 +200,18 @@ async function open() {
   const found = debate.value
   if (error.value?.code === 'NOT_FOUND') return router.replace('/not-found')
   if (found?.status === 'draft') return router.replace(`${base.value}/setup/review`)
-  if (found && ended.value) return router.replace(`${base.value}/report`)
+  if (found && ended.value) return router.replace({ path: `${base.value}/${namedSpeech.value ? 'transcript' : 'report'}`, query: route.query })
   await nextTick()
   if (prefs.follow && !namedSpeech.value) scrollTo(document.body.scrollHeight) // open at the live end, following it
+}
+
+/** After the in-room sign-in: back into the room, unless the workspace list the sign-in just
+ * reloaded no longer holds this one (the reader lost it meanwhile: the permission block). */
+function signedIn() {
+  if (workspaces.value && !workspaces.value.some((item) => item.workspaceId === ws.value)) {
+    return router.replace('/not-found')
+  }
+  room.reconnect()
 }
 
 // What is not the reader's scrolling: the room's own scrolls (to the live end, or to the start from
@@ -332,6 +348,17 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <div class="sticky-strip mb-4">
       <TurnStrip :turn="turn" :next="next" :judging="judging" :letters="letters" :now="now" :paused-by="pausedBy" />
+      <!-- Pinned with the strip: the room opens at the live end (9.3.2), and the card is on screen there
+           until the reader scrolls (9.3.3), in a debate longer than one screen too. -->
+      <CatchUpCard
+        v-if="showCatchUp"
+        class="mt-3"
+        :elapsed="joinedElapsed"
+        :summary="summary"
+        @dismiss="catchUpDismissed = true"
+        @read-start="readFromStart"
+        @show-attacked="showAttacked"
+      />
     </div>
     <div class="segmented switch mb-4" role="group" :aria-label="t('room.panels')">
       <button type="button" :aria-pressed="panel === 'stream'" @click="panel = 'stream'">{{ t('room.stream') }}</button>
@@ -339,14 +366,6 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <div class="layout">
       <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
-        <CatchUpCard
-          v-if="showCatchUp"
-          :elapsed="joinedElapsed"
-          :summary="summary"
-          @dismiss="catchUpDismissed = true"
-          @read-start="readFromStart"
-          @show-attacked="showAttacked"
-        />
         <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
         <Transcript
           :entries="entries"
@@ -396,12 +415,14 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
             <People :turn="turn" :letters="letters" :locked="locked" :now="now" />
           </template>
           <template #memory>
-            <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" />
+            <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" :publishable="false" />
           </template>
         </LedgerPanel>
       </aside>
     </div>
-    <div class="dock">
+    <!-- Where one column is shown at a time (below 1024px) the composer goes with the stream: a ledger
+         tab has the screen to itself, not a composer pinned over its list (design 32 line 324). -->
+    <div class="dock" :class="{ hidden_small: panel !== 'stream' }">
       <HumanTurnForm v-if="mine && turn" :turn="turn" :locked="locked" :letters="letters" />
       <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
     </div>
@@ -409,7 +430,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       v-model:open="stopping" :title="t('room.stop_title')" :text="stopText"
       :action="t('room.stop')" :disabled="stopDisabled" :icon="meaning.status_stopped" :run="stop"
     />
-    <RoomSignInDialog v-model:open="signedOut" @authenticated="room.reconnect()" />
+    <RoomSignInDialog v-model:open="signedOut" @authenticated="signedIn" />
   </template>
 </template>
 
@@ -448,7 +469,4 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .sending { padding: 12px 16px; border: 2px dashed var(--ds-border-strong); }
 .jump { position: sticky; bottom: 200px; float: right; }
 .dock { position: sticky; bottom: 0; z-index: 10; margin-top: 16px; padding-bottom: 8px; background: var(--ds-bg); }
-@media (max-width: 768px) {
-  .dock { bottom: 58px; } /* above the bottom bar */
-}
 </style>

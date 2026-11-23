@@ -1,10 +1,13 @@
 // Lobby presence for a saved draft debate (design 32 section 7.4, design 34 section 9.2): opens
 // the debate's stream while the review step is shown, so collaborators see who is here before
 // Start, seats refresh live, and everyone on the page moves to the room when the host starts.
-// Presence frames carry each reader, this one included (design 34 section 9.7).
+// Presence frames carry each reader, this one included (design 34 section 9.7). A stream the
+// browser gives up on is reopened on the room's back-off; one the server refuses is not retried,
+// and the page then says that the list is unavailable instead of "Checking" for good.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { events_stream } from '../../api/debates'
 import { recordName, resolveName } from '../../components/names'
+import { BACKOFF } from '../room/reconnect'
 import { useSession } from '../../stores/session'
 
 export interface LobbyPerson {
@@ -12,6 +15,9 @@ export interface LobbyPerson {
   name: string
   role: string
 }
+
+/** Why the server refused the lobby's stream: the session ended, or the room is full. */
+export type LobbyRefusal = 'auth' | 'limit'
 
 export function useLobbyPresence(options: {
   ws: Ref<string>
@@ -24,7 +30,10 @@ export function useLobbyPresence(options: {
   const session = useSession()
   const raw = ref<{ userId: string; displayName: string; role: string }[]>([])
   const connected = ref(false)
+  const unavailable = ref<LobbyRefusal | null>(null)
   let close: (() => void) | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let attempt = 0
 
   const people = computed<LobbyPerson[]>(() =>
     raw.value.map((user) => ({
@@ -37,14 +46,24 @@ export function useLobbyPresence(options: {
   const hereIds = computed(() => new Set(people.value.map((person) => person.userId)))
 
   function stop(): void {
+    clearTimeout(retry)
     close?.()
     close = null
     connected.value = false
     raw.value = []
   }
 
+  /** Reopen after the next back-off step, with up to 20 percent jitter. */
+  function later(): void {
+    clearTimeout(retry)
+    const seconds = BACKOFF[Math.min(attempt, BACKOFF.length - 1)] * (1 + (Math.random() - 0.5) * 0.4)
+    attempt += 1
+    retry = setTimeout(start, seconds * 1000)
+  }
+
   function start(): void {
     stop()
+    unavailable.value = null
     const targetWs = options.ws.value
     const targetId = options.debateId.value
     if (!targetWs || !targetId) return
@@ -61,16 +80,19 @@ export function useLobbyPresence(options: {
         if (data.type === 'presence') {
           raw.value = data.users
           connected.value = true
+          attempt = 0
           for (const user of data.users) recordName(options.names.value, user.userId, user.displayName)
         } else if (data.type === 'reset' && data.reason !== 'slow') {
-          stop() // signed out, or the room is full: the lobby then shows no one, and says so
+          stop() // signed out, or the room is full: the lobby then shows no one, and says why
+          unavailable.value = data.reason === 'auth' ? 'auth' : 'limit'
         }
       },
       open: () => {
         connected.value = true
       },
-      drop: () => {
+      drop: (closed) => {
         connected.value = false
+        if (closed) later() // the browser will not retry it by itself
       },
     })
   }
@@ -78,5 +100,5 @@ export function useLobbyPresence(options: {
   watch([options.ws, options.debateId], start, { immediate: true })
   onBeforeUnmount(stop)
 
-  return { people, hereIds, connected, stop }
+  return { people, hereIds, connected, unavailable, stop, start }
 }

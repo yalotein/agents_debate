@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // A dialog: flat scrim, square card, 2px border, hard shadow. `locked` dialogs close only through
-// their own buttons (the new-key dialog, design 33 section 7.13).
+// their own buttons (the new-key dialog, design 33 section 7.13). The title and the `footer` slot
+// stay put; only the body between them scrolls (design 34 section 2: never taller than the viewport
+// minus 64, the body scrolls, the header and footer stay).
 import { onBeforeUnmount, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
@@ -47,7 +49,8 @@ onBeforeUnmount(() => sync(false))
       >
         <DialogTitle as="h2" class="mb-2">{{ title }}</DialogTitle>
         <DialogDescription v-if="description" class="mb-4 text-secondary">{{ description }}</DialogDescription>
-        <slot />
+        <div class="dialog-body"><slot /></div>
+        <div v-if="$slots.footer" class="dialog-foot"><slot name="footer" /></div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

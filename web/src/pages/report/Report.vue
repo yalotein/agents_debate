@@ -38,6 +38,7 @@ import {
 } from '../../components/ledgerModel'
 import { absolute } from '../../format'
 import { online } from '../../online'
+import { BACKOFF, lostAccess } from '../room/reconnect'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
 import MemoryTab from '../room/MemoryTab.vue'
@@ -72,7 +73,8 @@ const memberNames = ref(new Map<string, string>())
 let loadTicket = 0
 let stopStream: (() => void) | null = null
 let retryTimer: ReturnType<typeof setTimeout> | undefined
-const RESULT_RETRY_MS = 3000
+let retries = 0
+let scheduleRetry: () => void = () => undefined
 
 function stopWatching() {
   clearTimeout(retryTimer)
@@ -86,6 +88,8 @@ const host = computed(() =>
   Boolean(debate.value && (debate.value.createdBy === me.value?.userId || workspace.value?.role === 'owner')),
 )
 const published = computed(() => result.value?.memory?.published ?? null)
+/** A debate that failed may have no report to wait for (a runner that never came back). */
+const noReport = computed(() => debate.value?.status === 'failed' && !debate.value.imported && !result.value)
 const entries = computed(() => (debate.value ? transcript(debate.value, events.value) : []))
 const found = computed(() => verdict(result.value, events.value))
 const letters = computed(() => {
@@ -110,10 +114,11 @@ const claimFilter = computed(() =>
     : null,
 )
 
-async function more() {
+async function more(mine: number, targetWs: string, targetId: string) {
   let after = events.value.at(-1)?.seq ?? 0
   for (;;) {
-    const page = await events_list(ws.value, id.value, after)
+    const page = await events_list(targetWs, targetId, after)
+    if (mine !== loadTicket) return // another debate was opened while this page was read
     events.value.push(...page.items)
     after = page.items.at(-1)?.seq ?? after
     if (!page.items.length || after >= page.lastSeq) return
@@ -142,12 +147,14 @@ async function fetchResult(mine: number, targetWs: string, targetId: string): Pr
 function watchResult(mine: number, targetWs: string, targetId: string) {
   stopWatching()
   if (mine !== loadTicket || result.value) return
-  const scheduleRetry = () => {
+  scheduleRetry = () => {
     clearTimeout(retryTimer)
+    const seconds = BACKOFF[Math.min(retries, BACKOFF.length - 1)]
+    retries += 1
     retryTimer = setTimeout(() => {
       if (mine !== loadTicket || result.value) return
       void refreshReady(mine, targetWs, targetId)
-    }, RESULT_RETRY_MS)
+    }, seconds * 1000)
   }
   const after = events.value.at(-1)?.seq ?? 0
   stopStream = events_stream(targetWs, targetId, after, {
@@ -161,23 +168,40 @@ function watchResult(mine: number, targetWs: string, targetId: string) {
     },
     frame: () => undefined,
     open: () => {
+      retries = 0 // the server answered: a later drop starts the back-off over
       if (mine === loadTicket && !result.value) void refreshReady(mine, targetWs, targetId)
     },
     drop: () => {
+      stopStream = null // gone: with no result yet, the retry listens again (refreshReady)
       if (mine === loadTicket && !result.value) scheduleRetry()
     },
   })
 }
 
+/** The result again while it is waited for. With no stream left and still no result, the wait
+ * starts again on the back-off; a refusal of the reader ends it at the page's error block. */
 async function refreshReady(mine: number, targetWs: string, targetId: string) {
   try {
     const done = await fetchResult(mine, targetWs, targetId)
-    if (!done || mine !== loadTicket) return
-    const updated = await debates_get(targetWs, targetId).catch(() => null)
-    if (mine === loadTicket && updated) debate.value = updated
-  } catch {
-    // Transient failure while waiting for result.ready; next event or retry picks it up.
+    if (mine !== loadTicket) return
+    if (!done) {
+      // not ready yet: the code below listens again when no stream is left
+    } else {
+      const updated = await debates_get(targetWs, targetId).catch(() => null)
+      if (mine === loadTicket && updated) debate.value = updated
+      return
+    }
+  } catch (caught) {
+    if (mine !== loadTicket) return
+    if (caught instanceof ApiError && (caught.status === 401 || lostAccess(caught))) {
+      stopWatching()
+      error.value = caught
+      return
+    }
+    // Any other failure while waiting for result.ready: the next attempt picks it up.
   }
+  if (mine !== loadTicket || result.value || stopStream) return
+  watchResult(mine, targetWs, targetId)
 }
 
 async function load() {
@@ -194,6 +218,10 @@ async function load() {
     if (mine !== loadTicket) return
     if (foundDebate.status === 'draft') return router.replace(`${base.value}/setup/review`)
     if (!ENDED.includes(foundDebate.status)) return router.replace(`${base.value}/room`)
+    // A link that names a speech opens on the transcript, whatever tab it named.
+    if (typeof route.query.speech === 'string' && tab.value === 'report') {
+      return router.replace({ path: `${base.value}/transcript`, query: route.query })
+    }
     debate.value = foundDebate
     if (foundDebate.fromDebateId) {
       void debates_get(targetWs, foundDebate.fromDebateId)
@@ -202,12 +230,13 @@ async function load() {
         })
         .catch(() => undefined)
     }
-    await more()
+    await more(mine, targetWs, targetId)
     if (mine !== loadTicket) return
     if (ENDED.includes(foundDebate.status) && !foundDebate.imported && !result.value) {
       const done = await fetchResult(mine, targetWs, targetId)
       if (mine !== loadTicket) return
-      if (!done) watchResult(mine, targetWs, targetId)
+      // A debate that failed may have no report: the page then says so, and holds no stream open.
+      if (!done && foundDebate.status !== 'failed') watchResult(mine, targetWs, targetId)
     }
   } catch (caught) {
     if (mine !== loadTicket) return
@@ -303,7 +332,9 @@ onBeforeUnmount(() => {
             </DropdownMenuContent>
           </DropdownMenuPortal>
         </DropdownMenuRoot>
+        <!-- The host's to start (design 30 section 6.4, design 32 section 7.6), as Publish is. -->
         <button
+          v-if="host"
           type="button"
           class="btn btn-primary"
           :disabled="!online"
@@ -369,6 +400,7 @@ onBeforeUnmount(() => {
       :letters="letters"
       :host="host"
       :names="memberNames"
+      :no-report="noReport"
       @open-tab="openTab"
       @select-claim="jumpToClaim"
       @publish="openPublish"

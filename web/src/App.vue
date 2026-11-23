@@ -15,6 +15,8 @@ import { meaning } from './ui/meaning'
 const { t } = useI18n()
 const route = useRoute()
 const bare = computed(() => route.meta.bare === true)
+// A room hides the bottom tab bar (design 30 section 6.3): its sticky composer needs that band.
+const chrome = computed(() => !bare.value && route.meta.room !== true)
 
 function drop(id: number, open: boolean) {
   if (!open) toasts.value = toasts.value.filter((item) => item.id !== id)
@@ -29,11 +31,11 @@ function drop(id: number, open: boolean) {
       <component :is="meaning.warning" :size="20" aria-hidden="true" />
       <span>{{ since ? t('state.offline_since', { time: clock(since) }) : t('state.offline') }}</span>
     </div>
-    <main id="content" tabindex="-1" class="mx-auto w-full max-w-[1200px] px-4 py-8 md:px-8" :class="{ 'pb-24 md:pb-8': !bare }">
+    <main id="content" tabindex="-1" class="mx-auto w-full max-w-[1200px] px-4 py-8 md:px-8" :class="{ 'pb-24 md:pb-8': chrome }">
       <ErrorPage v-if="appError" :error="appError" />
       <RouterView v-else />
     </main>
-    <BottomNav v-if="!bare" />
+    <BottomNav v-if="chrome" />
     <ToastRoot v-for="item in toasts" :key="item.id" class="toast" @update:open="drop(item.id, $event)">
       <ToastDescription>{{ item.text }}</ToastDescription>
     </ToastRoot>

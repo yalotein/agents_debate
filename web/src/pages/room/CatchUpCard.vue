@@ -26,14 +26,26 @@ const { t } = useI18n()
         <component :is="meaning.close" :size="16" aria-hidden="true" />
       </button>
     </div>
+    <!-- One value per language: its separators and parentheses are translated with the counts. -->
     <p class="small m-0 text-secondary" data-testid="catchup-counts">
-      {{ t('room.catchup_rounds', { n: summary.rounds }) }}
-      · {{ t('room.speeches', { n: summary.speeches }) }}
-      · {{ t('room.catchup_claims', { n: summary.claims }) }}
-      <template v-if="summary.claims">
-        ({{ t('claim.filter_open') }} {{ summary.open }} · {{ t('claim.filter_contested') }} {{ summary.contested }} · {{ t('claim.filter_unanswered') }} {{ summary.unanswered }})
-      </template>
-      · {{ t('room.catchup_messages', { n: summary.messages }) }}
+      {{
+        t('room.catchup_counts', {
+          rounds: summary.rounds,
+          speeches: t('room.speeches', { n: summary.speeches }),
+          claims: summary.claims,
+          detail: summary.claims
+            ? t('room.catchup_claim_states', {
+              open: t('claim.filter_open'),
+              openN: summary.open,
+              contested: t('claim.filter_contested'),
+              contestedN: summary.contested,
+              unanswered: t('claim.filter_unanswered'),
+              unansweredN: summary.unanswered,
+            })
+            : '',
+          messages: t('room.catchup_messages', { n: summary.messages }),
+        })
+      }}
     </p>
     <div class="mt-3 flex flex-wrap gap-2">
       <button type="button" class="btn btn-small" data-testid="catchup-read-start" @click="emit('readStart')">

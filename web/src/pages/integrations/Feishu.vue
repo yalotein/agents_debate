@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Integrations: Feishu (design 33 section 7.15). Whether debates can be followed and steered from a Feishu
-// group, and what is missing: the server's own settings by presence only (`system.doctor`, ruling 35 B10),
-// the set-up steps, the server-variables reference and the sender bindings (ruling F65). Owners act;
-// members read the status and the checks. Nothing here edits or shows a secret. An integration that is
-// not set up is NOT READY in a neutral badge with unticked boxes: it is not an error.
+// group, and what is missing: the sender bindings (ruling F65), the set-up steps and the server-variables
+// reference. The debate server holds none of the bridge's settings (design 50 section 3.3), so nothing
+// here checks them: the bridge reads them where it runs. Owners act; members read the status and the
+// check. Nothing here edits or shows a secret. An integration with no sender bound is NOT READY in a
+// neutral badge with an unticked box: it is not an error. A member, who cannot read the bindings, gets a
+// badge that claims no readiness either way.
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +22,7 @@ import { online } from '../../online'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
 import Bindings from './Bindings.vue'
-import { checks, GUIDE, ready, refusal, STEPS } from './feishu'
+import { checks, GUIDE, ready, refusal, STEPS, unChecked } from './feishu'
 import ServerVariables from './ServerVariables.vue'
 
 const { t } = useI18n()
@@ -42,14 +44,16 @@ const stepsOpen = ref(true)
 const variablesOpen = ref(false)
 let loadTicket = 0
 
-const list = computed(() => (report.value ? checks(report.value, bindings.value, owner.value) : []))
+const list = computed(() => (report.value ? checks(bindings.value, owner.value) : []))
 /** A check that has not answered (an owner's bindings) is not drawn: no sentence about it is true yet. */
 const drawn = computed(() => list.value.filter((check) => check.set !== undefined))
 const isReady = computed(() => ready(list.value))
+/** A member's badge: nothing could be checked, so it says so and reads neither READY nor NOT READY. */
+const nothingChecked = computed(() => unChecked(list.value))
 
 /**
- * The server's status, and for an owner the bindings the fourth check needs, read together; each fails on
- * its own. A re-check keeps the last status on screen with its time (design 32 section 7.0).
+ * The server's status, and for an owner the bindings the check needs, read together; each fails on its
+ * own. A re-check keeps the last status on screen with its time (design 32 section 7.0).
  */
 async function load() {
   const mine = ++loadTicket
@@ -70,8 +74,6 @@ async function load() {
     ])
     if (mine !== loadTicket) return
     if (status.ok) {
-      // Nothing configured: every check unticked and the steps expanded.
-      if (!report.value) stepsOpen.value = !status.value.bridges?.settings?.some((setting) => setting.set)
       report.value = status.value
       checkedAt.value = new Date()
       session.setMemoryPublicUrl(status.value.memory?.publicUrl ?? null)
@@ -118,10 +120,10 @@ watch(ws, () => {
       v-if="report"
       class="badge label"
       :class="isReady ? 'badge-link-ok' : 'text-secondary'"
-      :data-state="isReady ? 'ready' : 'not-ready'"
+      :data-state="isReady ? 'ready' : nothingChecked ? 'owners' : 'not-ready'"
       data-testid="feishu-badge"
     >
-      <component :is="isReady ? meaning.success : meaning.unticked" :size="14" aria-hidden="true" />{{ isReady ? t('feishu.ready') : t('feishu.not_ready') }}
+      <component :is="isReady ? meaning.success : nothingChecked ? meaning.noAccess : meaning.unticked" :size="14" aria-hidden="true" />{{ isReady ? t('feishu.ready') : nothingChecked ? t('feishu.not_checked') : t('feishu.not_ready') }}
     </span>
     <button
       type="button"

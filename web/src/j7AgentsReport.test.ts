@@ -153,7 +153,7 @@ describe('A2A agent pages (register, check, card_changed, accept_card, AGENT_IN_
     // Non-owner member sees doctor data + owner-only note with a2a disabled.
     const memberView = mount(AgentsPage, { attachTo: document.body, global: { plugins: [i18n, await makeRouter()] } })
     await flushPromises()
-    expect(memberView.get('[data-testid="runner-claude-code"]').text()).toContain('1 runner(s) online')
+    expect(memberView.get('[data-testid="runner-claude-code"]').text()).toContain('1 online')
     expect(memberView.get('[data-testid="agents-remote-protocol"]').text()).toContain('a2a/1.0 HTTP+JSON')
     await memberView.get('[data-testid="register-agent-btn"]').trigger('click')
     await flushPromises()

@@ -194,10 +194,10 @@ watch(
       :hidden="tab !== 'questions'"
     >
       <div v-if="tab === 'questions'" class="panel-body">
-        <h3 class="label mb-2 flex items-center gap-2">
+        <h2 class="label mb-2 flex items-center gap-2">
           <component :is="meaning.question" :size="14" aria-hidden="true" />
           {{ t('report.open_questions', { n: view.questions.length }) }}
-        </h3>
+        </h2>
         <p v-if="!view.questions.length" class="small mb-4 text-secondary">{{ t('report.questions_empty') }}</p>
         <ul v-else class="rows mb-4">
           <li v-for="q in view.questions" :key="q.label" class="row" :data-testid="`question-${q.label}`">
@@ -217,10 +217,10 @@ watch(
           </li>
         </ul>
 
-        <h3 class="label mb-2 flex items-center gap-2">
+        <h2 class="label mb-2 flex items-center gap-2">
           <component :is="meaning.blindSpot" :size="14" aria-hidden="true" />
           {{ t('report.blind_spots', { n: view.blindSpots.length }) }}
-        </h3>
+        </h2>
         <p v-if="!view.blindSpots.length" class="small text-secondary">{{ t('report.blind_spots_empty') }}</p>
         <ul v-else class="rows">
           <li v-for="(spot, i) in view.blindSpots" :key="i" class="row">
@@ -254,18 +254,7 @@ watch(
       :hidden="tab !== 'memory'"
     >
       <div v-if="tab === 'memory'" class="panel-body" data-testid="memory-tab-shell">
-        <slot name="memory">
-          <div class="memory-shell">
-            <p class="label mb-2 flex items-center gap-2">
-              <component :is="meaning.memory" :size="14" aria-hidden="true" />
-              {{ t('ledger.memory_title') }}
-            </p>
-            <p class="small m-0 text-secondary">
-              {{ recalledCount ? t('ledger.memory_recalled_count', { n: recalledCount }) : t('ledger.memory_empty') }}
-            </p>
-            <p class="small m-0 mt-2 text-secondary">{{ t('ledger.memory_publish_later') }}</p>
-          </div>
-        </slot>
+        <slot name="memory" />
       </div>
     </div>
   </section>
@@ -296,7 +285,6 @@ watch(
   content: ""; position: absolute; inset: auto 0 0; border-block-end: 4px solid var(--ds-accent);
 }
 .panel-body { min-width: 0; }
-.memory-shell { padding: 12px 16px; border: 2px dotted var(--ds-border-strong); background: var(--ds-bg-surface); }
 @media (max-width: 768px) {
   .ob-chip, .panel-tab { min-height: 44px; }
 }

@@ -26,7 +26,7 @@ export type Entry =
     }
   | { kind: 'failed'; seq: number; round: number | null; seat: SeatOut | null; speaker: string; code: string }
   | { kind: 'message'; seq: number; id: string; sender: string; messageKind: string; target: SeatOut | null; text: string }
-  | { kind: 'system'; seq: number; key: string; round: number | null }
+  | { kind: 'system'; seq: number; key: string; round: number | null; count?: number }
 
 export interface Verdict {
   decided: boolean
@@ -128,6 +128,15 @@ export function transcript(debate: Debate, events: DebateEvent[]): Entry[] {
         target,
         text: text(p.text),
       })
+    } else if (event.type === 'memory.recalled') {
+      // What memory did is the event's own status: a recall that matched nothing, or failed, must not
+      // read as one that gave the debaters earlier findings.
+      const p = (event.payload ?? {}) as Record<string, unknown>
+      const status = p.status === 'ok' || p.status === 'failed' ? p.status : 'none'
+      const count = Array.isArray(p.lines) ? p.lines.length : 0
+      const key =
+        status === 'none' ? 'memory_recalled_none' : status === 'failed' ? 'memory_recalled_failed' : count ? 'memory_recalled_count' : 'memory_recalled'
+      out.push({ kind: 'system', seq: event.seq, key, round: event.round, ...(count ? { count } : {}) })
     } else if (SYSTEM[event.type]) {
       out.push({ kind: 'system', seq: event.seq, key: SYSTEM[event.type], round: event.round })
     }
@@ -174,6 +183,23 @@ export function fileName(topic: string, when: string, ext: string): string {
   return `${slug}-${when.slice(0, 10)}.${ext}`
 }
 
+/** Markdown exports write an image as text, never as a loadable image (design 12 section 5): speech,
+ * message and result text are untrusted, and a viewer of the file must fetch nothing from them. The
+ * `!` gets one backslash; an `![` the server already wrote this way is left as it is, since a second
+ * backslash would make the image live again. */
+export const noImages = (value: string) => {
+  let out = ''
+  let last = 0
+  for (let at = value.indexOf('![', last); at >= 0; at = value.indexOf('![', at + 2)) {
+    let run = at
+    while (run > last && value[run - 1] === '\\') run--
+    if ((at - run) % 2) continue // one backslash turns the `!` into a character: not an image
+    out += `${value.slice(last, at)}\\`
+    last = at
+  }
+  return `${out}${value.slice(last)}`.replace(/<img\b/gi, '&lt;img')
+}
+
 /** The Markdown export for imported archives or debates without `debate-result/1` markdown. */
 export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry[], label: (key: string) => string): string {
   const parts = [`# ${debate.topic}`, `${label('status')}: ${label(`status_${debate.status}`)}`]
@@ -187,7 +213,7 @@ export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry
       parts.push(...entry.sources.map((source) => `- [${source.title}](${source.url})`))
     } else if (entry.kind === 'message') parts.push(`> ${entry.sender}: ${entry.text}`)
   }
-  return `${parts.join('\n\n')}\n`
+  return `${noImages(parts.join('\n\n'))}\n`
 }
 
 /** Markdown export reusing `debate-result/1`'s canonical markdown or structured fields. */
@@ -198,7 +224,7 @@ export function resultMarkdown(
   entries: Entry[],
   label: (key: string) => string,
 ): string {
-  if (result?.markdown?.trim()) return result.markdown
+  if (result?.markdown?.trim()) return noImages(result.markdown)
   if (!result) return toMarkdown(debate, found, entries, label)
   const parts = [`# ${result.topic || debate.topic}`, `${label('status')}: ${label(`status_${debate.status}`)}`]
   if (found?.recommendation) parts.push(`## ${label('verdict')}`, found.recommendation)
@@ -241,5 +267,5 @@ export function resultMarkdown(
       result.dissent.map((d) => `- ${d.seat}: ${d.position ?? ''}`).join('\n'),
     )
   }
-  return `${parts.join('\n\n')}\n`
+  return `${noImages(parts.join('\n\n'))}\n`
 }

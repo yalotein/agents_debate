@@ -157,6 +157,12 @@ describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () =>
     humanBox.click()
     await flushPromises()
 
+    // Cancel and Publish sit in the dialog's fixed footer, outside the scrolling body; the
+    // button still submits the form it names (design 34 section 2: header and footer stay).
+    const submit = document.body.querySelector('.dialog-foot [data-testid="publish-submit"]') as HTMLButtonElement | null
+    expect(submit).not.toBeNull()
+    expect(submit!.form).toBe(document.body.querySelector('#publish-memory-form'))
+    expect(submit!.closest('.dialog-body')).toBeNull()
     ;(document.body.querySelector('[data-testid="publish-submit"]') as HTMLButtonElement).click()
     await flushPromises()
 
@@ -164,7 +170,7 @@ describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () =>
       { include: ['agreed', 'contested', 'unanswered', 'conceded', 'open_questions', 'blind_spots', 'evidence', 'human_text'] },
     ])
     expect(wrapper.get('[data-testid="memory-status-badge"]').text()).toContain('Published to memory')
-    expect(wrapper.get('[data-testid="report-memory-section"]').text()).toContain('2 findings (1 open), 0 ruled out, 1 sources')
+    expect(wrapper.get('[data-testid="report-memory-section"]').text()).toContain('findings: 2 (1 open), ruled out: 0, sources: 1')
     wrapper.unmount()
   })
 
@@ -405,9 +411,10 @@ describe('MemoryTab and memoryModel (B22 trust labels, share_with_remote, empty/
       },
       global: { plugins: [i18n, router] },
     })
-    expect(pub.get('[data-testid="memory-empty"]').text()).toContain('Nothing matched earlier debates')
+    expect(pub.get('[data-testid="memory-empty"]').text()).toContain('No earlier debate in memory matched this topic.')
+    expect(pub.get('[data-testid="memory-empty"]').text()).not.toMatch(/Matched by/) // the method is no second line
     expect(pub.get('[data-testid="memory-published-section"]').text()).toContain('Published to memory')
-    expect(pub.get('[data-testid="memory-published-section"]').text()).toContain('3 findings (1 open), 1 ruled out, 2 sources')
+    expect(pub.get('[data-testid="memory-published-section"]').text()).toContain('findings: 3 (1 open), ruled out: 1, sources: 2')
     pub.unmount()
   })
 })

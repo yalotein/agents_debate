@@ -9,12 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import WorkbenchLink from './components/WorkbenchLink.vue'
 import { i18n, setLang } from './i18n'
-import { parseLink } from './pages/mailedLink'
 import Settings from './pages/Settings.vue'
 import { useDraft } from './pages/setup/draft'
 import StepProtocol from './pages/setup/StepProtocol.vue'
 import Workspaces from './pages/Workspaces.vue'
 import { useSession } from './stores/session'
+import { workspacesLanding } from './router'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -66,7 +66,7 @@ describe('F59 (NEW-249): invites.mine on Workspaces and /workbench#/workspaces l
         {
           path: '/workbench',
           component: { template: '<div />' },
-          beforeEnter: (to) => (parseLink(to.hash).purpose === 'workspaces' ? '/w' : true),
+          beforeEnter: workspacesLanding,
         },
         { path: '/w', component: Workspaces },
         { path: '/w/:ws', component: { template: '<div />' } },
@@ -257,7 +257,7 @@ describe('NEW-264 & NEW-260: Settings loading skeleton and system.doctor status'
     await flushPromises()
 
     expect(page.find('[data-testid="settings-loading"]').exists()).toBe(false)
-    expect(page.get('[data-testid="doctor-runners"]').text()).toContain('2 runner(s) online')
+    expect(page.get('[data-testid="doctor-runners"]').text()).toContain('Runners online: 2 (Remote agent, Claude Code CLI)')
     expect(page.get('[data-testid="doctor-memory"]').text()).toContain('7 contract tools verified')
     expect(page.get('[data-testid="doctor-remote-protocol"]').text()).toContain('a2a/1.0 HTTP+JSON')
     expect(page.get('[data-testid="workbench-link"]').attributes('href')).toBe('https://mem.example/workbench#/w/team_1/members')

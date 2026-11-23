@@ -214,7 +214,7 @@ export async function mountRoom(opts: RoomOptions = {}) {
     history: createMemoryHistory(),
     routes: [
       { path: '/w/:ws/debates/:id/room', component: Room },
-      { path: '/w/:ws/debates/:id/report', component: { template: '<div />' } },
+      { path: '/w/:ws/debates/:id/:tab(report|transcript)?', component: { template: '<div />' } },
       { path: '/w/:ws/debates/:id/setup/review', component: { template: '<div />' } },
       { path: '/w/:ws', component: { template: '<div />' } },
       { path: '/signin', component: { template: '<div />' } },
@@ -237,7 +237,8 @@ export async function openOverflowMenu(wrapper: { get: (selector: string) => { t
     await wrapper.get('[data-testid="room-overflow-trigger"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
   }
-  return [...document.body.querySelectorAll('[role="menuitem"]')] as HTMLElement[]
+  // Text sizes are radio items (role menuitemradio, design 34 section 10.1): listed with the rest.
+  return [...document.body.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')] as HTMLElement[]
 }
 
 /** The ids of what the open overflow menu lists, in order. */

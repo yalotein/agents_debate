@@ -26,7 +26,7 @@ import { meaning } from '../../ui/meaning'
 import FindingsSections from './FindingsSections.vue'
 import PositionsSection from './PositionsSection.vue'
 import Transcript from './Transcript.vue'
-import { confidenceLevel, type Entry, type Verdict } from './record'
+import { confidenceLevel, STAGES, type Entry, type Verdict } from './record'
 
 const props = defineProps<{
   ws: string
@@ -38,7 +38,15 @@ const props = defineProps<{
   letters: Map<string, string>
   host?: boolean
   names?: Map<string, string>
+  /** The debate failed and no report was written: said in place of "being written". */
+  noReport?: boolean
 }>()
+/** A stage in the reader's words (design 31 section 4.3); the raw code only where the catalogue has none. */
+const stageLabel = (stage: string) => {
+  if (stage === 'judge') return t('debate.stance_judge')
+  const key = `debate.stage_${STAGES[stage] ?? stage}`
+  return te(key) ? t(key) : stage
+}
 const emit = defineEmits<{
   openTab: [tab: 'claims' | 'evidence' | 'transcript' | 'memory']
   selectClaim: [claim: ViewClaim]
@@ -133,7 +141,7 @@ const methodFooters = computed(() => {
     <div v-else class="warning" role="status" data-testid="no-synthesis-notice">
       <component :is="meaning.warning" :size="20" aria-hidden="true" />
       <div>
-        <p class="m-0 font-bold">{{ verdict ? t('report.no_synthesis') : t('report.not_ready') }}</p>
+        <p class="m-0 font-bold">{{ noReport ? t('report.no_report') : verdict ? t('report.no_synthesis') : t('report.not_ready') }}</p>
         <p v-if="reason" class="small m-0 mt-1">{{ reason }}</p>
       </div>
     </div>
@@ -270,7 +278,7 @@ const methodFooters = computed(() => {
       <dd class="m-0">{{ t('report.counts_text', counts) }}</dd>
       <template v-if="result?.method">
         <dt class="label text-secondary">{{ t('setup.stages') }}</dt>
-        <dd class="m-0">{{ result.method.stages.join(', ') || '-' }}</dd>
+        <dd class="m-0" data-testid="method-stages">{{ result.method.stages.map(stageLabel).join(t('common.list_separator')) || '-' }}</dd>
         <dt class="label text-secondary">{{ t('report.method_footers') }}</dt>
         <dd class="m-0">{{ methodFooters ? t('report.method_footers_text', methodFooters) : '-' }}</dd>
         <dt class="label text-secondary">{{ t('setup.web_research') }}</dt>

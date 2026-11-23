@@ -17,6 +17,7 @@ import type { Obligation } from '../components/ledgerModel'
 import { loadMemberNames, recordName, resolveName } from '../components/names'
 import { openTurn, runSeconds, type Progress } from '../pages/room/live'
 import { letter } from '../pages/setup/plan'
+import { BACKOFF, gate } from '../pages/room/reconnect'
 import { useSession } from './session'
 
 export type Connection = 'connecting' | 'connected' | 'reconnecting' | 'offline'
@@ -41,7 +42,6 @@ export interface RestoredNotice {
   durationS: number
 }
 
-const BACKOFF = [1, 2, 4, 8, 15]
 const SILENT_MS = 30000 // no frame for this long during a live debate: reopen (pings come every 15 s)
 const SNAPSHOT_MS = 15000 // a full room refreshes its snapshot this often
 const CONFIRM_MS = 10000
@@ -81,6 +81,8 @@ export const useRoom = defineStore('room', () => {
   const full = ref(false)
   const signedOut = ref(false)
   const error = ref<ApiError | null>(null)
+  /** Set when a reconnect is refused for good: the page takes the reader to the permission block. */
+  const denied = ref<ApiError | null>(null)
   const pending = ref<Pending[]>([])
   const asked = ref<Asked | null>(null)
   const names = ref(new Map<string, string>())
@@ -129,12 +131,34 @@ export const useRoom = defineStore('room', () => {
   /** On a 401 from any room write, pause the stream and prompt in-room sign-in without redirecting. */
   function handleAuthError(caught: unknown): boolean {
     if (caught instanceof ApiError && (caught.status === 401 || caught.code === 'UNAUTHORIZED')) {
-      markDisconnected()
-      disconnect()
-      signedOut.value = true
+      signedOutNow()
       return true
     }
     return false
+  }
+
+  /** The stream is closed and nothing reopens it before a sign-in: the room stays locked and shows
+   * its lost line, also once the dialog is dismissed (design 34 section 9.6). */
+  function signedOutNow(): void {
+    markDisconnected()
+    disconnect()
+    connection.value = 'reconnecting'
+    attempt.value = 0
+    signedOut.value = true
+  }
+
+  /** The browser gave up on the stream for good: one plain call says whether the server refused
+   * this reader (``reconnect.gate``) or only the stream failed, and the back-off goes on. */
+  async function refused(mine: number): Promise<void> {
+    const here = opened
+    const answer = await gate(ws.value, id.value)
+    if (mine !== generation || here !== opened) return // reconnected, left or reopened meanwhile
+    if (answer === 'retry') return later()
+    if (answer.refused.status === 401 || answer.refused.code === 'UNAUTHORIZED') {
+      handleAuthError(answer.refused)
+      return
+    }
+    denied.value = answer.refused
   }
 
   function seatByLetter(): Map<string, string> {
@@ -233,10 +257,8 @@ export const useRoom = defineStore('room', () => {
         return
       }
       disconnect()
-      if (data.reason === 'auth') {
-        markDisconnected()
-        signedOut.value = true
-      } else snapshot()
+      if (data.reason === 'auth') signedOutNow()
+      else snapshot()
     }
   }
 
@@ -281,7 +303,7 @@ export const useRoom = defineStore('room', () => {
         if (mine !== generation) return
         markDisconnected()
         connection.value = navigator.onLine ? 'reconnecting' : 'offline'
-        if (closed) later()
+        if (closed) void refused(mine)
       },
     })
   }
@@ -339,6 +361,7 @@ export const useRoom = defineStore('room', () => {
     agentSeen.value = new Map()
     full.value = signedOut.value = false
     error.value = null
+    denied.value = null
     attempt.value = 0
     const namesReady = loadNames(mine, workspace, debateId)
     try {
@@ -459,7 +482,7 @@ export const useRoom = defineStore('room', () => {
 
   return {
     ws, id, debate, parentDebate, events, ledger, ledgerError, presence, progress, connection, attempt, lostAt, restored, full, signedOut,
-    error, pending, asked, names, lastSeq, joinedHistory, joinedElapsed, agentSeen, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
+    error, denied, pending, asked, names, lastSeq, joinedHistory, joinedElapsed, agentSeen, ended, openDuties, open, leave, refresh, loadLedger, send, discard, control, nameOf,
     handleAuthError, reconnect,
   }
 })

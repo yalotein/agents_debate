@@ -67,7 +67,9 @@ const VERDICT_PREFIX = '[verdict, judge seat] '
 const DATE_DELIM_RE = /" \(([0-9-]{0,10})\): /
 const STANCES: readonly RecalledStance[] = ['support', 'oppose', 'neutral', 'judge']
 
-const TRUST_MAP: Record<string, TrustKind> = {
+/** The trust words the server writes into a recalled line, by language; tied to the server's own
+ * catalogue (`agents_debate/locales`), never typed again by hand: reviewMemory.test.ts compares them. */
+export const TRUST_MAP: Record<string, TrustKind> = {
   'agreed earlier': 'settled',
   '早先已达成一致': 'settled',
   'conceded earlier': 'ruled_out',

@@ -27,6 +27,7 @@ defineExpose({ load })
       <article v-for="item in live" :key="item.id" class="card flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <StatusBadge :status="item.status" />
+          <span v-if="item.rounds && item.round" class="small text-secondary" data-testid="live-round">{{ t('debates.round_of', { n: item.round, max: item.rounds }) }}</span>
           <span class="small text-secondary" :title="item.createdAt">{{ when(item.createdAt) }}</span>
         </div>
         <h3 class="topic">{{ item.title || item.topic }}</h3>

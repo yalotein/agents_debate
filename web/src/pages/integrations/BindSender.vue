@@ -9,7 +9,8 @@ import { bridges_bind, type Binding } from '../../api/bridges'
 import { ApiError } from '../../api/client'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import Modal from '../../components/Modal.vue'
-import { loadMemberNames } from '../../components/names'
+import { members_list } from '../../api/identity'
+import { recordName, senderName } from '../../components/names'
 import { online } from '../../online'
 import { useSession } from '../../stores/session'
 
@@ -31,22 +32,46 @@ const canSubmit = computed(
   () => !busy.value && online.value && Boolean(externalId.value.trim() && userId.value && bridgeUserId.value),
 )
 
-watch(open, async (value) => {
+/** The accounts a sender can speak as: every member. The list is read here, where a failed read is
+ * shown with a Retry and offers nobody, never replaced by the signed-in owner alone: a sender bound
+ * to an owner speaks as a host. */
+async function loadAccounts(): Promise<void> {
   error.value = null
+  accounts.value = me.value ? [{ userId: me.value.userId, name: senderName(me.value.email, me.value.userId) }] : []
+  const personal = workspaces.value?.find((item) => item.workspaceId === props.ws)?.kind === 'personal'
+  if (!props.ws || personal) return
+  try {
+    const names = new Map<string, string>()
+    let cursor: string | undefined
+    for (let i = 0; i < 20; i++) {
+      const page = await members_list(props.ws, cursor)
+      for (const member of page.members) recordName(names, member.userId, member.email)
+      if (!page.nextCursor || page.nextCursor === cursor) break
+      cursor = page.nextCursor
+    }
+    accounts.value = [...names.entries()].map(([userId, label]) => ({ userId, name: label })).sort((a, b) => a.name.localeCompare(b.name))
+  } catch (caught) {
+    accounts.value = []
+    error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+  }
+}
+
+watch(open, async (value) => {
   if (!value) return
   externalId.value = ''
   userId.value = ''
   bridgeUserId.value = ''
   name.value = ''
-  const personal = workspaces.value?.find((item) => item.workspaceId === props.ws)?.kind === 'personal'
-  const names = await loadMemberNames(props.ws, me.value, personal)
-  accounts.value = [...names.entries()].map(([userId, label]) => ({ userId, name: label })).sort((a, b) => a.name.localeCompare(b.name))
+  await loadAccounts()
 })
 
 async function submit() {
   busy.value = true
   error.value = null
-  const shown = name.value.trim()
+  // A sender always has a name: the typed one, else the member's own (ruling F40: the email part
+  // before the at sign), so
+  // the room never shows, toasts or passes to the debaters a raw account id.
+  const shown = name.value.trim() || (accounts.value.find((account) => account.userId === userId.value)?.name ?? '')
   try {
     const binding = await bridges_bind(props.ws, externalId.value.trim(), {
       userId: userId.value,
@@ -66,7 +91,7 @@ async function submit() {
 <template>
   <Modal v-model:open="open" :title="t('feishu.bind')" :description="t('feishu.bind_purpose')">
     <form class="flex flex-col gap-4" @submit.prevent="canSubmit && submit()">
-      <ErrorBlock v-if="error" :error="error" />
+      <ErrorBlock v-if="error" :error="error" retry @retry="loadAccounts" />
       <label class="flex flex-col gap-2">
         <span class="label text-secondary">{{ t('feishu.bind_open_id') }}</span>
         <input v-model="externalId" class="input" required autocomplete="off" spellcheck="false" data-testid="feishu-bind-open-id" />

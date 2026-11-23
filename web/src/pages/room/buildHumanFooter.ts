@@ -7,6 +7,20 @@ import limits from '../../api/limits.json'
 export type ReplyMove = 'rebut' | 'concede' | 'clarify'
 export const REPLY_MOVES: readonly ReplyMove[] = ['clarify', 'rebut', 'concede']
 
+/**
+ * What a reply to a claim may do, as the ledger applies it (`protocol/ledger.py`, `_reply`): the
+ * claim's owner may concede it, and may rebut or clarify it only while it is contested (that
+ * answers the attacks on it); any other seat may rebut, concede or clarify. A reply the ledger
+ * would drop is not offered.
+ */
+export function replyMovesFor(
+  claim: { seatId: string; status: string } | undefined,
+  me: string,
+): ReplyMove[] {
+  if (!claim || claim.seatId !== me) return [...REPLY_MOVES]
+  return claim.status === 'contested' ? ['clarify', 'rebut'] : ['concede']
+}
+
 export const FOOTER_MAX_BYTES = 16 * 1024
 export const SPEECH_MAX_BYTES = 64 * 1024
 export const ITEM_TEXT_MAX = 600
@@ -59,7 +73,6 @@ export interface SourceDraft {
 }
 
 export interface HumanTurnStructured {
-  position?: string
   dutyClaims: DutyClaimDraft[]
   dutyQuestions: DutyQuestionDraft[]
   extraReplies: ExtraReplyDraft[]
@@ -112,10 +125,8 @@ export function isValidHttpUrl(url: string): boolean {
   return url.length <= URL_MAX && URL_RE.test(url)
 }
 
-/** Derive the required `position` (1..300 chars) from explicit input or the first non-empty prose line. */
-export function derivePosition(prose: string, explicit?: string): string {
-  const custom = cleanText(explicit ?? '')
-  if (custom) return custom.slice(0, POSITION_MAX)
+/** Derive the required `position` (1..300 chars) from the first non-empty prose line. */
+export function derivePosition(prose: string): string {
   const firstLine =
     cleanText(prose)
       .split(/\r?\n/)
@@ -125,7 +136,6 @@ export function derivePosition(prose: string, explicit?: string): string {
 }
 
 export function hasStructuredFields(input: HumanTurnStructured, stage?: string): boolean {
-  if (cleanText(input.position ?? '')) return true
   if (input.dutyClaims.some((d) => cleanText(d.text))) return true
   if (input.dutyQuestions.some((q) => cleanText(q.text))) return true
   if (input.extraReplies.some((r) => cleanText(r.text) && cleanText(r.claim))) return true
@@ -142,7 +152,7 @@ export function buildHumanFooter(
   stage?: string,
 ): SpeechFooterV2 | null {
   if (!hasStructuredFields(input, stage)) return null
-  const position = derivePosition(prose, input.position)
+  const position = derivePosition(prose)
   if (!position) return null
 
   const sourceList: { url: string; title?: string }[] = []

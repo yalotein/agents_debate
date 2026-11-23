@@ -34,9 +34,10 @@ const archive = computed(() => route.meta.archive === true)
 const ws = computed(() => String(route.params.ws))
 const workspace = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value))
 const chips = computed<(Status | '')[]>(() =>
-  archive.value ? [...ENDED] : ['', 'running', 'paused', 'draft', 'completed', 'stopped', 'failed'],
+  archive.value ? ['', ...ENDED] : ['', 'running', 'paused', 'draft', 'completed', 'stopped', 'failed'],
 )
-const status = computed(() => (route.query.status as Status | undefined) ?? (archive.value ? 'completed' : ''))
+// No default filter: the archive opens on every ended debate, so "No ended debates yet" is true whenever it shows.
+const status = computed(() => (route.query.status as Status | undefined) ?? '')
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const mine = computed(() => route.query.mine === '1')
 const filtered = computed(() => Boolean(route.query.status || q.value || mine.value))
@@ -53,6 +54,24 @@ const live = ref<InstanceType<typeof LiveNow>>()
 const host = (item: DebateSummary) => item.createdBy === me.value?.userId || workspace.value?.role === 'owner'
 const deletable = (item: DebateSummary) => host(item) && (item.status === 'draft' || ENDED.includes(item.status))
 const open = (item: DebateSummary) => `/w/${encodeURIComponent(ws.value)}/debates/${item.id}`
+/** Seats by kind in the design's words (design 32 section 7.3, "1 LOCAL 1 REMOTE 1 HUMAN"); the judge,
+ * which `seats_by_kind` counts too, is left out. */
+const seats = (item: DebateSummary) => {
+  // The map's keys are the server's words (`claude_code`), which the client may also have camel-cased.
+  const kinds: Record<string, number> = item.seatsByKind ?? {}
+  const count = (kind: string) => kinds[kind] ?? kinds[kind.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())] ?? 0
+  const groups = [
+    ['local', count('claude_code') + count('codex')],
+    ['remote', count('connected') + count('a2a')],
+    ['human', count('human')],
+  ] as const
+  return groups
+    .filter(([, n]) => n)
+    .map(([kind, n]) => t(`debates.seat_${kind}`, { n }))
+    .join(' ')
+}
+// A draft has planned rounds and none played: no round to show.
+const round = (item: DebateSummary) => (item.rounds && item.round ? t('debates.round_of', { n: item.round, max: item.rounds }) : '-')
 
 let ticket = 0 // only the newest load() fills the list: an older answer can arrive last
 
@@ -185,8 +204,10 @@ onBeforeUnmount(() => {
       <tr>
         <th class="label">{{ t('debates.col_status') }}</th>
         <th class="label">{{ t('debates.col_topic') }}</th>
+        <th class="label">{{ t('debates.col_seats') }}</th>
+        <th class="label">{{ t('debates.col_round') }}</th>
         <th class="label">{{ t('debates.col_language') }}</th>
-        <th class="label">{{ t('debates.col_updated') }}</th>
+        <th class="label">{{ archive ? t('debates.col_ended') : t('debates.col_created') }}</th>
         <th><span class="sr-only">{{ t('debates.col_actions') }}</span></th>
       </tr>
     </thead>
@@ -203,8 +224,13 @@ onBeforeUnmount(() => {
           </span>
           <p v-if="item.title" class="small text-secondary">{{ item.topic }}</p>
         </td>
+        <td class="label" data-testid="seats">{{ seats(item) || '-' }}</td>
+        <td class="label" data-testid="round">{{ round(item) }}</td>
         <td class="label">{{ item.language ? t(`debate.language_${item.language}`) : '-' }}</td>
-        <td class="small" :title="absolute(item.endedAt ?? item.createdAt)">{{ when(item.endedAt ?? item.createdAt) }}</td>
+        <!-- The list carries no updated time: the column names the time it prints. -->
+        <td class="small" :title="absolute((archive && item.endedAt) || item.createdAt)">
+          {{ when((archive && item.endedAt) || item.createdAt) }}
+        </td>
         <td class="text-right">
           <button v-if="deletable(item)" type="button" class="btn btn-small btn-danger" :disabled="!online" @click="removing = item">
             <component :is="meaning.remove" :size="14" aria-hidden="true" />{{ t('debates.delete') }}

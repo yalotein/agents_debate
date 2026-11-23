@@ -20,15 +20,20 @@ import {
   type RecalledLine,
 } from './memoryModel'
 
-const props = defineProps<{
-  ws: string
-  debate: Debate
-  events: DebateEvent[]
-  publication?: Publication | null
-  names?: Map<string, string>
-  host?: boolean
-  ended?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    ws: string
+    debate: Debate
+    events: DebateEvent[]
+    publication?: Publication | null
+    names?: Map<string, string>
+    host?: boolean
+    ended?: boolean
+    /** False where the page has no publish dialog to open (the room): the button is not drawn. */
+    publishable?: boolean
+  }>(),
+  { publishable: true },
+)
 const emit = defineEmits<{ publish: [] }>()
 
 const { t, te } = useI18n()
@@ -76,10 +81,10 @@ function statusClass(item: RecalledLine): string {
   <div class="memory-tab flex flex-col gap-5" data-testid="memory-tab">
     <section aria-labelledby="memory-recalled-heading">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="memory-recalled-heading" class="label flex items-center gap-2">
+        <h2 id="memory-recalled-heading" class="label flex items-center gap-2">
           <component :is="meaning.memory" :size="14" aria-hidden="true" />
           {{ t('memory.recalled_heading') }}
-        </h3>
+        </h2>
         <span class="badge label" data-testid="memory-share-remote">{{ t(shareStatusKey) }}</span>
       </div>
 
@@ -95,11 +100,12 @@ function statusClass(item: RecalledLine): string {
       </div>
 
       <div v-else-if="!recalled || recalled.status === 'none' || !groups.length" class="empty-box" data-testid="memory-empty">
+        <!-- Nothing matched: one sentence that carries how memory looked, never "Matched by topic" under it. -->
         <p class="small m-0 text-secondary">
-          {{ recalled?.status === 'none' ? t('memory.none_matched') : t('memory.none_yet') }}
-        </p>
-        <p v-if="recalled?.method" class="small m-0 mt-1 text-secondary">
-          {{ t(`memory.method_${recalled.method}`) }}
+          <template v-if="recalled?.status !== 'none'">{{ t('memory.none_yet') }}</template>
+          <template v-else-if="recalled.method === 'title'">{{ t('memory.none_matched_title') }}</template>
+          <template v-else-if="recalled.method === 'semantic'">{{ t('memory.none_matched_semantic') }}</template>
+          <template v-else>{{ t('memory.none_matched') }}</template>
         </p>
       </div>
 
@@ -157,7 +163,7 @@ function statusClass(item: RecalledLine): string {
     </section>
 
     <section class="pub-box" aria-labelledby="memory-published-heading" data-testid="memory-published-section">
-      <h3 id="memory-published-heading" class="label mb-2">{{ t('memory.published_heading') }}</h3>
+      <h2 id="memory-published-heading" class="label mb-2">{{ t('memory.published_heading') }}</h2>
       <template v-if="published">
         <div class="mb-2 flex flex-wrap items-center gap-2">
           <span class="badge label badge-agreed">{{ t('memory.published_badge') }}</span>
@@ -171,7 +177,7 @@ function statusClass(item: RecalledLine): string {
       <template v-else-if="ended">
         <p class="small m-0 mb-2 text-secondary">{{ t('memory.not_published') }}</p>
         <button
-          v-if="host"
+          v-if="host && publishable"
           type="button"
           class="btn btn-small"
           :disabled="!online"
@@ -180,11 +186,12 @@ function statusClass(item: RecalledLine): string {
           <component :is="meaning.memory" :size="14" aria-hidden="true" />
           {{ t('memory.publish_action') }}
         </button>
-        <p v-else class="small m-0 text-secondary">{{ t('memory.only_host_publish') }}</p>
+        <p v-else-if="!host" class="small m-0 text-secondary">{{ t('memory.only_host_publish') }}</p>
       </template>
       <p v-else class="small m-0 text-secondary">{{ t('ledger.memory_publish_later') }}</p>
       <p class="small m-0 mt-3">
         <WorkbenchLink
+          standalone
           :hash="published ? `/w/${encodeURIComponent(ws)}/memory/investigations/${encodeURIComponent(published.investigationId)}` : `/w/${encodeURIComponent(ws)}/memory`"
           :cli="published ? `am investigations recall ${published.investigationId}` : 'am investigations list'"
         />
