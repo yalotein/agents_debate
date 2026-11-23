@@ -51,9 +51,11 @@ watchEffect(() => {
         {{ t(item.key) }}
       </RouterLink>
     </nav>
+    <!-- Signed in at phone width the switches are in the account menu, on a bare page too: with
+         them the bar (wordmark, two switches, the account button) is wider than a phone. -->
     <div class="ml-auto flex items-center gap-2">
-      <LangSwitch :class="me && !bare ? 'hidden md:inline-flex' : ''" />
-      <ThemeSwitch :class="me && !bare ? 'hidden md:inline-flex' : ''" />
+      <LangSwitch :class="me ? 'hidden md:inline-flex' : ''" />
+      <ThemeSwitch :class="me ? 'hidden md:inline-flex' : ''" />
       <AccountMenu v-if="me" />
     </div>
   </header>
