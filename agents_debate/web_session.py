@@ -5,7 +5,7 @@ with Max-Age set to the session's end. AD stores nothing, so it needs no signing
 request that is not GET or HEAD must also carry ``X-AD-Client: web``, which a cross-site form
 cannot send.
 
-``PASS_THROUGH`` is the allow list (design 20 section 3.2, ruling B1): the 20 identity
+``PASS_THROUGH`` is the allow list (design 20 section 3.2, ruling B1, F59): the 21 identity
 capabilities, each bound to one AM route. There is no general "forward anything" route. AM's
 answer and AM's errors (code, status, both texts) pass on unchanged.
 """
@@ -57,6 +57,7 @@ PASS_THROUGH: MappingProxyType[str, AmRoute] = MappingProxyType(
         "members.remove": AmRoute("DELETE", "/teams/{ws}/members/{user_id}"),
         "invites.create": AmRoute("POST", "/teams/{ws}/invites"),
         "invites.list": AmRoute("GET", "/teams/{ws}/invites"),
+        "invites.mine": AmRoute("GET", "/invites"),
         "invites.revoke": AmRoute("DELETE", "/teams/{ws}/invites/{invite_id}"),
         "invites.accept": AmRoute("POST", "/invites/{invite_id}/accept"),
         "keys.list": AmRoute("GET", "/keys"),

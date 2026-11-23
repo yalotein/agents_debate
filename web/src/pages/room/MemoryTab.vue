@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Debate, DebateEvent, Publication } from '../../api/debates'
 import { resolveName } from '../../components/names'
+import WorkbenchLink from '../../components/WorkbenchLink.vue'
 import { absolute } from '../../format'
 import { online } from '../../online'
 import { useSession } from '../../stores/session'
@@ -176,6 +177,12 @@ function statusClass(item: RecalledLine): string {
         <p v-else class="small m-0 text-secondary">{{ t('memory.only_host_publish') }}</p>
       </template>
       <p v-else class="small m-0 text-secondary">{{ t('ledger.memory_publish_later') }}</p>
+      <p class="small m-0 mt-3">
+        <WorkbenchLink
+          :hash="published ? `/w/${encodeURIComponent(ws)}/memory/investigations/${encodeURIComponent(published.investigationId)}` : `/w/${encodeURIComponent(ws)}/memory`"
+          :cli="published ? `am investigations recall ${published.investigationId}` : 'am investigations list'"
+        />
+      </p>
     </section>
   </div>
 </template>

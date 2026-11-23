@@ -107,11 +107,13 @@ export const useRoom = defineStore('room', () => {
   }
 
   function loadLedger(mine = opened, silent = false): Promise<void> {
-    if (!ws.value || !id.value) return Promise.resolve()
+    const targetWs = ws.value
+    const targetId = id.value
+    if (!targetWs || !targetId) return Promise.resolve()
     const baseSeq = lastSeq.value
-    return ledger_get(ws.value, id.value)
+    return ledger_get(targetWs, targetId)
       .then((found) => {
-        if (mine !== opened || !Array.isArray(found?.claims)) return
+        if (mine !== opened || ws.value !== targetWs || id.value !== targetId || !Array.isArray(found?.claims)) return
         let merged = found
         const map = seatByLetter()
         for (const ev of events.value) {
@@ -121,7 +123,9 @@ export const useRoom = defineStore('room', () => {
         ledgerError.value = null
       })
       .catch((caught) => {
-        if (mine === opened && !silent && !ledger.value) ledgerError.value = fail(caught)
+        if (mine === opened && ws.value === targetWs && id.value === targetId && !silent && !ledger.value) {
+          ledgerError.value = fail(caught)
+        }
       })
   }
 
@@ -173,10 +177,10 @@ export const useRoom = defineStore('room', () => {
     if (!loading && SUMMARY.test(event.type)) refresh()
     if (!loading && event.type === 'seat.assigned') {
       const uid = event.payload.userId
-      if (typeof uid === 'string' && nameOf(uid) === uid) void loadNames(opened)
+      if (typeof uid === 'string' && nameOf(uid) === uid) void loadNames(opened, ws.value, id.value)
     }
     if (!loading && event.type === 'control.paused' && event.actor.kind === 'user' && event.actor.id && nameOf(event.actor.id) === event.actor.id) {
-      void loadNames(opened)
+      void loadNames(opened, ws.value, id.value)
     }
   }
 
@@ -273,7 +277,7 @@ export const useRoom = defineStore('room', () => {
     full.value = signedOut.value = false
     error.value = null
     attempt.value = 0
-    const namesReady = loadNames(mine)
+    const namesReady = loadNames(mine, workspace, debateId)
     try {
       await catchUp()
       if (mine !== opened) return // left, or another room opened, while loading
@@ -301,12 +305,15 @@ export const useRoom = defineStore('room', () => {
     document.addEventListener('visibilitychange', wake)
   }
 
-  async function loadNames(mine = opened): Promise<void> {
+  async function loadNames(mine = opened, targetWs = ws.value, targetId = id.value): Promise<void> {
+    if (!targetWs) return
     const session = useSession()
-    if (session.me) recordName(names.value, session.me.userId, session.me.email)
-    const personal = session.workspaces?.find((w) => w.workspaceId === ws.value)?.kind === 'personal'
-    const loaded = await loadMemberNames(ws.value, session.me, personal)
-    if (mine !== opened) return
+    if (mine === opened && ws.value === targetWs && id.value === targetId && session.me) {
+      recordName(names.value, session.me.userId, session.me.email)
+    }
+    const personal = session.workspaces?.find((w) => w.workspaceId === targetWs)?.kind === 'personal'
+    const loaded = await loadMemberNames(targetWs, session.me, personal)
+    if (mine !== opened || ws.value !== targetWs || id.value !== targetId) return
     for (const [uid, name] of loaded) recordName(names.value, uid, name)
   }
 

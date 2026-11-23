@@ -76,8 +76,8 @@ function rounds(change: number) {
     <div>
       <dt class="label">{{ t('setup.messages') }}</dt>
       <dd class="flex flex-col">
-        <label class="radio"><input v-model="config.interventions" type="radio" value="hosts" :disabled="!online" @change="save" />{{ t('setup.messages_hosts') }}</label>
         <label class="radio"><input v-model="config.interventions" type="radio" value="all" :disabled="!online" @change="save" />{{ t('setup.messages_all') }}</label>
+        <label class="radio"><input v-model="config.interventions" type="radio" value="hosts" :disabled="!online" @change="save" />{{ t('setup.messages_hosts') }}</label>
         <p class="small text-secondary">{{ t('setup.messages_help') }}</p>
       </dd>
     </div>

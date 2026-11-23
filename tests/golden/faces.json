@@ -160,6 +160,17 @@
    "http": ["GET", "/ad/v1/w/{ws}/invites", "invites_list", {}],
    "cli": ["invites list", {}]
   },
+  "invites.mine": {
+   "permission": "signed_in",
+   "faces": ["cli", "http", "web"],
+   "reasons": {"mcp": "administration"},
+   "arguments": {},
+   "destructive": false,
+   "success": 200,
+   "emits": [],
+   "http": ["GET", "/ad/v1/invites", "invites_mine", {}],
+   "cli": ["invites mine", {}]
+  },
   "invites.revoke": {
    "permission": "owner",
    "faces": ["cli", "http", "web"],

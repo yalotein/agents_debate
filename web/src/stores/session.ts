@@ -3,7 +3,15 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { ApiError } from '../api/client'
-import { auth_login, auth_logout, auth_whoami, workspaces_list, type Me, type Workspace } from '../api/identity'
+import {
+  auth_login,
+  auth_logout,
+  auth_whoami,
+  service_meta,
+  workspaces_list,
+  type Me,
+  type Workspace,
+} from '../api/identity'
 
 const LAST = 'ad.last_workspace'
 
@@ -11,6 +19,8 @@ export const useSession = defineStore('session', () => {
   const me = ref<Me | null>(null)
   const checked = ref(false)
   const workspaces = ref<Workspace[] | null>(null)
+  const memoryPublicUrl = ref<string | null>(null)
+  const metaChecked = ref(false)
 
   async function load(): Promise<Me | null> {
     if (checked.value) return me.value
@@ -52,6 +62,23 @@ export const useSession = defineStore('session', () => {
     return workspaces.value
   }
 
+  async function loadMeta(force = false): Promise<string | null> {
+    if (metaChecked.value && !force) return memoryPublicUrl.value
+    metaChecked.value = true
+    try {
+      const meta = await service_meta()
+      memoryPublicUrl.value = meta.memoryPublicUrl ?? null
+    } catch {
+      // Non-blocking: missing or offline /meta falls back to the am CLI hint (ruling F60).
+    }
+    return memoryPublicUrl.value
+  }
+
+  function setMemoryPublicUrl(url: string | null): void {
+    memoryPublicUrl.value = url
+    metaChecked.value = true
+  }
+
   function remember(ws: string): void {
     localStorage.setItem(LAST, ws)
   }
@@ -60,5 +87,19 @@ export const useSession = defineStore('session', () => {
     return localStorage.getItem(LAST)
   }
 
-  return { me, checked, workspaces, load, signIn, reload, signOut, loadWorkspaces, remember, last }
+  return {
+    me,
+    checked,
+    workspaces,
+    memoryPublicUrl,
+    load,
+    signIn,
+    reload,
+    signOut,
+    loadWorkspaces,
+    loadMeta,
+    setMemoryPublicUrl,
+    remember,
+    last,
+  }
 })

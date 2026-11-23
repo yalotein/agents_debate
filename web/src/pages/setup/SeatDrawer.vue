@@ -32,7 +32,9 @@ const ready = computed(() => !nameError.value && (form.value.kind !== 'connected
 
 onMounted(async () => {
   try {
-    if (form.value.kind === 'connected') agents.value = (await agents_list(draft.ws)).items
+    if (form.value.kind === 'connected') {
+      agents.value = (await agents_list(draft.ws)).items.filter((a) => a.kind === 'connected')
+    }
     if (form.value.kind === 'human') {
       members.value = team.value ? (await members_list(draft.ws)).members : []
       draft.rememberMembers(members.value)

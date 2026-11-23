@@ -1,4 +1,4 @@
-"""Capability types and the 20 identity pass-through capabilities (design 20 section 3.2, B1).
+"""Capability types and the 21 identity pass-through capabilities (design 20 section 3.2, B1, F59).
 
 Split out of :mod:`agents_debate.service.registry` to stay under the 500-line house limit;
 :mod:`agents_debate.service.registry` re-exports every public symbol here.
@@ -125,6 +125,7 @@ IDENTITY: tuple[Cap, ...] = (
     _person("invites.create", idn.Account, Am, "owner", ("POST", W + "/invites"),
             "invites create", ADMIN, success=201),
     _person("invites.list", No, Am, "member", ("GET", W + "/invites"), "invites list", ADMIN),
+    _person("invites.mine", No, Am, "signed_in", ("GET", V + "/invites"), "invites mine", ADMIN),
     _person("invites.revoke", idn.InviteRef, None, "owner",
             ("DELETE", W + "/invites/{invite_id}"), "invites revoke", ADMIN, destructive=True,
             success=204),

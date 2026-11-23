@@ -47,6 +47,13 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (url: URL, init: RequestInit) => new Promise((done) => {
     const path = `${url.pathname}${url.search}`
     asked.push(`${init.method} ${path}`)
+    if (path.includes('/w/ws-slow/members')) {
+      waiting.push({ method: init.method ?? 'GET', path, answer: (body) => done(ok(body)) })
+      return
+    }
+    if (path.includes('/w/ws-fast/members')) {
+      return done(ok({ members: [{ user_id: 'u-shared', email: 'fast@example.test', role: 'member' }], next_cursor: null }))
+    }
     if (path.includes('/members')) return done(ok({ members: [], next_cursor: null }))
     if (path.endsWith('/workspaces')) return done(ok({ workspaces: [{ workspace_id: 'w', role: 'owner', kind: 'team', name: 'W' }] }))
     waiting.push({ method: init.method ?? 'GET', path, answer: (body) => done(ok(body)) })
@@ -88,6 +95,36 @@ describe('the room store', () => {
     expect(room.events.map((e) => [e.seq, e.debateId])).toEqual([[1, 'B']])
     expect(room.debate?.id).toBe('B')
     expect(streams).toEqual([expect.stringContaining('/debates/B/events/stream?after_seq=1')])
+  })
+
+  it('discards stale loadNames() responses after switching rooms (NEW-276)', async () => {
+    const room = useRoom()
+    const first = room.open('ws-slow', 'A')
+    await settle()
+    const second = room.open('ws-fast', 'B')
+    answer('/w/ws-fast/debates/B/events?after_seq=0', { items: [], last_seq: 0 })
+    await settle()
+    answer('/w/ws-fast/debates/B', debate('B'))
+    await second
+    expect(room.nameOf('u-shared')).toBe('fast')
+
+    // Now the stale members_list from ws-slow finally resolves after we switched to ws-fast.
+    answer('/w/ws-slow/members', {
+      members: [
+        { user_id: 'u-shared', email: 'stale@example.test', role: 'member' },
+        { user_id: 'u-only-slow', email: 'ghost@example.test', role: 'member' },
+      ],
+      next_cursor: null,
+    })
+    if (waiting.some((w) => w.path.includes('/debates/A/events'))) {
+      answer('/w/ws-slow/debates/A/events', { items: [], last_seq: 0 })
+    }
+    await first
+    await settle()
+
+    expect(room.ws).toBe('ws-fast')
+    expect(room.nameOf('u-shared')).toBe('fast')
+    expect(room.names.has('u-only-slow')).toBe(false)
   })
 })
 

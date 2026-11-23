@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// One connected agent (design 33 section 7.10): how it connects, whether it answers now, who
-// registered it, and its seat tokens (ruling 35 B: list and revoke have a page action here). Only
-// the member who registered it or an owner sees the tokens, makes a new one or removes the agent;
-// anyone else reads. A new token is shown once, in a dialog that closes only on "I saved it".
+// One registered agent (design 33 section 7.10): connected agent with its seat tokens, or remote
+// A2A 1.0 endpoint agent with pinned card details, Check (`agents.check`), changed-card warning +
+// owner-only Accept changed card (`accept_card: true`), and AGENT_IN_USE blocking-debates display.
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  agents_check,
   agents_get,
   agents_remove,
   seat_tokens_create,
@@ -23,12 +23,13 @@ import ErrorBlock from '../../components/ErrorBlock.vue'
 import Modal from '../../components/Modal.vue'
 import PageHeader from '../../components/PageHeader.vue'
 import Skeleton from '../../components/Skeleton.vue'
+import StatusBadge from '../../components/StatusBadge.vue'
 import { absolute, when } from '../../format'
 import { online } from '../../online'
 import { useSession } from '../../stores/session'
 import { toast } from '../../toast'
 import { meaning } from '../../ui/meaning'
-import { health } from './agent'
+import { blockingDebates, health, healthBadgeClass, isCardChanged } from './agent'
 import SeatTokenShown from './SeatTokenShown.vue'
 
 const { t } = useI18n()
@@ -43,31 +44,62 @@ const agent = ref<Agent | null>(null)
 const owner = ref('')
 const tokens = ref<SeatToken[] | null>(null)
 const error = ref<ApiError | null>(null)
+const checkError = ref<ApiError | null>(null)
+const checking = ref(false)
 const minting = ref(false)
 const minted = ref<string | null>(null)
 const revoking = ref<SeatToken | null>(null)
 const removing = ref(false)
-const manage = computed(() => {
-  const role = workspaces.value?.find((item) => item.workspaceId === ws.value)?.role
-  return Boolean(agent.value && (agent.value.ownerUserId === me.value?.userId || role === 'owner'))
-})
+let loadTicket = 0
+
+const isA2a = computed(() => agent.value?.kind === 'a2a')
+const isOwner = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value)?.role === 'owner')
+const manage = computed(() => Boolean(agent.value && (agent.value.ownerUserId === me.value?.userId || isOwner.value)))
+const cardChanged = computed(() => isCardChanged(agent.value, checkError.value))
 
 async function load() {
+  const mine = ++loadTicket
   error.value = null
   try {
     const known = await session.loadWorkspaces()
+    if (mine !== loadTicket) return
     if (!known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
-    agent.value = await agents_get(ws.value, agentRef.value)
-    const id = agent.value.ownerUserId
+    const found = await agents_get(ws.value, agentRef.value)
+    if (mine !== loadTicket) return
+    agent.value = found
+    const id = found.ownerUserId
     if (id === me.value?.userId) owner.value = t('agents.by_you')
     else {
       const page = await members_list(ws.value).catch(() => ({ members: [] }))
+      if (mine !== loadTicket) return
       owner.value = page.members.find((m) => m.userId === id)?.email ?? id
     }
-    if (manage.value) tokens.value = (await seat_tokens_list(ws.value, agent.value.id)).items
+    if (!isA2a.value && manage.value) {
+      const tokenPage = await seat_tokens_list(ws.value, found.id)
+      if (mine !== loadTicket) return
+      tokens.value = tokenPage.items
+    }
   } catch (caught) {
+    if (mine !== loadTicket) return
     if (caught instanceof ApiError && caught.code === 'NOT_FOUND') return router.replace('/not-found')
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+  }
+}
+
+async function checkAgent(acceptCard = false) {
+  if (!agent.value) return
+  checking.value = true
+  checkError.value = null
+  try {
+    const updated = await agents_check(ws.value, agent.value.id, acceptCard)
+    agent.value = updated
+    toast(acceptCard ? t('agents.card_accepted') : t('agents.checked_ok', { name: updated.name }))
+  } catch (caught) {
+    checkError.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    const fresh = await agents_get(ws.value, agent.value.id).catch(() => null)
+    if (fresh) agent.value = fresh
+  } finally {
+    checking.value = false
   }
 }
 
@@ -103,6 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refresh))
 watch(agentRef, () => {
   agent.value = null
   tokens.value = null
+  checkError.value = null
   load()
 }, { immediate: true })
 </script>
@@ -116,31 +149,87 @@ watch(agentRef, () => {
   <ErrorBlock v-if="error" :error="error" retry @retry="load()" />
   <Skeleton v-if="!agent && !error" @retry="load()" />
   <template v-if="agent">
-    <PageHeader :title="agent.name" :purpose="t('agents.agent_purpose')">
+    <PageHeader :title="agent.name" :purpose="isA2a ? t('agents.endpoint_agent_purpose') : t('agents.agent_purpose')">
+      <button
+        v-if="isA2a"
+        type="button"
+        class="btn btn-primary w-full sm:w-auto"
+        :disabled="!online || checking"
+        data-testid="check-agent-btn"
+        @click="checkAgent(false)"
+      >
+        {{ checking ? t('agents.checking') : t('agents.check_now') }}
+      </button>
       <template v-if="manage">
-        <button type="button" class="btn btn-primary w-full sm:w-auto" :disabled="!online || minting" @click="mint">
+        <button
+          v-if="!isA2a"
+          type="button"
+          class="btn btn-primary w-full sm:w-auto"
+          :disabled="!online || minting"
+          @click="mint"
+        >
           <component :is="meaning.accessKey" :size="16" aria-hidden="true" />{{ t('agents.new_token') }}
         </button>
-        <button type="button" class="btn btn-danger w-full sm:w-auto" :disabled="!online" @click="removing = true">
+        <button type="button" class="btn btn-danger w-full sm:w-auto" :disabled="!online" data-testid="remove-agent-btn" @click="removing = true">
           <component :is="meaning.remove" :size="16" aria-hidden="true" />{{ t('agents.remove') }}
         </button>
       </template>
     </PageHeader>
+
+    <div v-if="cardChanged" class="card-warning mb-6" role="alert" data-testid="card-changed-warning">
+      <component :is="meaning.warning" :size="20" class="shrink-0" aria-hidden="true" />
+      <div class="flex flex-1 flex-col gap-2">
+        <p class="m-0 font-bold">{{ t('agents.card_changed_title') }}</p>
+        <p class="small m-0 text-secondary">{{ t('agents.card_changed_text') }}</p>
+        <div v-if="isOwner" class="mt-1">
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="!online || checking"
+            data-testid="accept-card-btn"
+            @click="checkAgent(true)"
+          >
+            {{ t('agents.accept_changed_card') }}
+          </button>
+        </div>
+        <p v-else class="small m-0 text-secondary">{{ t('agents.card_changed_owner_only') }}</p>
+      </div>
+    </div>
+    <ErrorBlock v-else-if="checkError" :error="checkError" />
+
     <dl class="rows mb-10">
       <div class="row">
         <dt class="label w-full text-secondary sm:w-48">{{ t('agents.connection') }}</dt>
-        <dd>{{ t('agents.connected_mode') }}</dd>
+        <dd>{{ isA2a ? t('agents.endpoint_mode') : t('agents.connected_mode') }}</dd>
       </div>
       <div class="row">
         <dt class="label w-full text-secondary sm:w-48">{{ t('agents.health') }}</dt>
         <dd class="flex flex-wrap items-center gap-2">
-          <span class="badge label">{{ t(`agents.health_${health(agent)}`) }}</span>
+          <span class="badge label" :class="healthBadgeClass(health(agent))" :data-health="health(agent)">
+            {{ t(`agents.health_${health(agent)}`) }}
+          </span>
           <time v-if="agent.lastSeenAt" class="small text-secondary" :datetime="agent.lastSeenAt" :title="absolute(agent.lastSeenAt)">
             {{ t('agents.seen', { when: when(agent.lastSeenAt) }) }}
           </time>
+          <span v-else-if="isA2a" class="small text-secondary">{{ t('agents.unverified_short') }}</span>
           <span v-else class="small text-secondary">{{ t('agents.waiting') }}</span>
+          <span v-if="agent.lastErrorCode" class="mono small text-error">{{ agent.lastErrorCode }}</span>
         </dd>
       </div>
+      <template v-if="isA2a">
+        <div class="row">
+          <dt class="label w-full text-secondary sm:w-48">{{ t('agents.card_url') }}</dt>
+          <dd class="mono break-all" data-testid="agent-card-url">{{ agent.cardUrl }}</dd>
+        </div>
+        <div v-if="agent.interfaceUrl" class="row">
+          <dt class="label w-full text-secondary sm:w-48">{{ t('agents.interface_url') }}</dt>
+          <dd class="mono break-all" data-testid="agent-interface-url">{{ agent.interfaceUrl }}</dd>
+        </div>
+        <div v-if="agent.cardSha256" class="row">
+          <dt class="label w-full text-secondary sm:w-48">{{ t('agents.card_fingerprint') }}</dt>
+          <dd class="mono break-all" data-testid="agent-card-sha">{{ agent.cardSha256 }}</dd>
+        </div>
+      </template>
       <div class="row">
         <dt class="label w-full text-secondary sm:w-48">{{ t('agents.registered') }}</dt>
         <dd>
@@ -150,7 +239,7 @@ watch(agentRef, () => {
       </div>
     </dl>
 
-    <template v-if="manage">
+    <template v-if="!isA2a && manage">
       <h2 class="mb-2">{{ t('agents.tokens_title') }}</h2>
       <p class="mb-4 text-secondary">{{ t('agents.tokens_purpose') }}</p>
       <Skeleton v-if="!tokens && !error" @retry="load()" />
@@ -173,7 +262,7 @@ watch(agentRef, () => {
         </li>
       </ul>
     </template>
-    <p v-else class="flex items-center gap-2 text-secondary">
+    <p v-else-if="!manage" class="flex items-center gap-2 text-secondary">
       <component :is="meaning.noAccess" :size="16" aria-hidden="true" />{{ t('agents.read_only', { name: owner }) }}
     </p>
   </template>
@@ -203,9 +292,30 @@ watch(agentRef, () => {
   <ConfirmDialog
     v-model:open="removing"
     :title="t('agents.remove_title', { name: agent?.name })"
-    :text="t('agents.remove_text')"
+    :text="isA2a ? t('agents.remove_endpoint_text') : t('agents.remove_text')"
     :action="t('agents.remove')"
     :typed="agent?.name"
     :run="remove"
-  />
+  >
+    <template #error="{ error: removeError }">
+      <div v-if="blockingDebates(removeError).length" class="mt-2" data-testid="blocking-debates">
+        <p class="small mb-1 font-bold">{{ t('agents.in_use_list') }}</p>
+        <ul class="flex flex-col gap-1">
+          <li v-for="d in blockingDebates(removeError)" :key="d.id" class="flex flex-wrap items-center gap-2">
+            <RouterLink :to="`/w/${encodeURIComponent(ws)}/debates/${d.id}`" @click="removing = false">
+              {{ d.title }}
+            </RouterLink>
+            <StatusBadge :status="d.status" />
+          </li>
+        </ul>
+      </div>
+    </template>
+  </ConfirmDialog>
 </template>
+
+<style scoped>
+.card-warning {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px;
+  border: 2px solid var(--ds-warning); background: var(--ds-bg-surface);
+}
+</style>

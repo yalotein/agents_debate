@@ -51,10 +51,10 @@ def test_agents_seat_tokens_and_settings():
         expect(row.get_by_text("Registered by " + a.email)).to_be_visible()
         expect(row.get_by_text("Not connected yet")).to_be_visible()
 
-        member.get_by_role("button", name="Register a connected agent").first.click()
+        member.get_by_role("button", name="Register a remote agent").first.click()
         dialog = member.get_by_role("dialog")
         dialog.get_by_label("Name").fill("lin-laptop")
-        dialog.get_by_role("button", name="Register a connected agent").click()
+        dialog.get_by_role("button", name="Register a remote agent").click()
         expect(dialog.get_by_text("This is the only time the token is shown.")).to_be_visible()
         token = dialog.get_by_test_id("seat-token").inner_text()
         assert token.startswith("sk_ad_seat_")

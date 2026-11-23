@@ -86,7 +86,7 @@ def test_create_start_report_and_imported_history(tmp_path):
         stored = until(lambda: api.get(f"/ad/v1/w/{team}/debates/{debate_id}").json(),
                        lambda d: d["config"]["rounds"] == 6 and b.user_id in holders(d))  # fmt: skip
         assert stored["status"] == "draft" and stored["config"]["rounds"] == 6
-        assert stored["config"]["interventions"] == "hosts"  # the flow preselects the host only
+        assert stored["config"]["interventions"] == "all"  # ruling F63: matches service default
         seats = [
             (s["name"], s["stance"], s["kind"], s["model"], s["user_id"]) for s in stored["seats"]
         ]

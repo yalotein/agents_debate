@@ -10,6 +10,7 @@ import ClaimList from '../../components/ClaimList.vue'
 import EvidenceTable from '../../components/EvidenceTable.vue'
 import { resolveName } from '../../components/names'
 import SeatLine from '../../components/SeatLine.vue'
+import WorkbenchLink from '../../components/WorkbenchLink.vue'
 import {
   claimsFromResult,
   openingPositions,
@@ -247,6 +248,12 @@ const methodFooters = computed(() => {
     </template>
     <p v-if="recalledCount" class="small m-0 mt-2 text-secondary">
       {{ t('memory.recalled_summary', { n: recalledCount }) }}
+    </p>
+    <p class="small m-0 mt-2">
+      <WorkbenchLink
+        :hash="published ? `/w/${encodeURIComponent(ws)}/memory/investigations/${encodeURIComponent(published.investigationId)}` : `/w/${encodeURIComponent(ws)}/memory`"
+        :cli="published ? `am investigations recall ${published.investigationId}` : 'am investigations list'"
+      />
     </p>
   </section>
 

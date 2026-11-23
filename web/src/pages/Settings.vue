@@ -17,14 +17,16 @@ import { workspaceName } from '../components/names'
 import PageHeader from '../components/PageHeader.vue'
 import Skeleton from '../components/Skeleton.vue'
 import ThemeSwitch from '../components/ThemeSwitch.vue'
+import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { useCurrentWorkspace } from '../components/workspace'
+import { absolute, when } from '../format'
 import { online } from '../online'
 import { prefs, SIZES } from '../prefs'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = useSession()
@@ -36,6 +38,7 @@ const workspace = computed(() => workspaces.value?.find((item) => item.workspace
 const members = ref<string | null>(null)
 const doctor = ref<DoctorReport | null>(null)
 const error = ref<ApiError | null>(null)
+let loadTicket = 0
 const tabs = computed(() => [
   { to: '/account/settings', text: t('settings.tab_account'), active: !onWorkspace.value },
   ...(ws.value
@@ -44,20 +47,27 @@ const tabs = computed(() => [
 ])
 
 async function load() {
+  const mine = ++loadTicket
   error.value = null
   members.value = null
   doctor.value = null
   try {
     const known = await session.loadWorkspaces()
+    if (mine !== loadTicket) return
     if (!onWorkspace.value) return
     if (!known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
     session.remember(ws.value)
     if (workspace.value?.kind === 'team') {
       const page = await members_list(ws.value)
+      if (mine !== loadTicket) return
       members.value = `${page.members.length}${page.nextCursor ? '+' : ''}`
     }
-    doctor.value = await system_doctor()
+    const report = await system_doctor()
+    if (mine !== loadTicket) return
+    doctor.value = report
+    session.setMemoryPublicUrl(report.memory?.publicUrl ?? null)
   } catch (caught) {
+    if (mine !== loadTicket) return
     error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   }
 }
@@ -144,24 +154,60 @@ watch(() => route.fullPath, load, { immediate: true })
       </div>
       <div class="row">
         <dt class="label w-full text-secondary sm:w-48">{{ t('settings.server') }}</dt>
-        <dd class="flex flex-col gap-1">
+        <dd class="flex flex-col gap-2">
           <Skeleton v-if="!doctor && !error" @retry="load" />
           <template v-if="doctor">
-            <p v-for="check in doctor.checks" :key="check.name" class="flex items-center gap-2">
+            <p v-for="check in doctor.checks" :key="check.name" class="flex flex-wrap items-center gap-2">
               <component :is="check.ok ? meaning.success : meaning.error" :size="16" :class="check.ok ? '' : 'text-error'" aria-hidden="true" />
-              <span>{{ t(`settings.check_${check.name}`) }}</span>
+              <span>{{ te(`settings.check_${check.name}`) ? t(`settings.check_${check.name}`) : check.name }}</span>
               <span class="label" :class="check.ok ? 'text-secondary' : 'text-error'">{{ check.ok ? t('settings.check_ok') : t('error.word') }}</span>
               <span v-if="check.cause" class="mono small">{{ check.cause }}</span>
+            </p>
+            <p v-if="doctor.runners" class="flex flex-wrap items-center gap-2" data-testid="doctor-runners">
+              <component :is="doctor.runners.online > 0 ? meaning.success : meaning.warning" :size="16" aria-hidden="true" />
+              <span v-if="doctor.runners.online > 0">
+                {{ t('settings.runners_online', { n: doctor.runners.online, kinds: doctor.runners.kinds.join(', ') }) }}
+              </span>
+              <span v-else>{{ t('settings.runners_none') }}</span>
+              <time
+                v-if="doctor.runners.lastSeenAt"
+                class="small text-secondary"
+                :datetime="doctor.runners.lastSeenAt"
+                :title="absolute(doctor.runners.lastSeenAt)"
+              >
+                {{ t('agents.seen', { when: when(doctor.runners.lastSeenAt) }) }}
+              </time>
+            </p>
+            <p v-if="doctor.memory" class="flex flex-wrap items-center gap-2" data-testid="doctor-memory">
+              <component :is="doctor.memory.ok ? meaning.success : meaning.error" :size="16" :class="doctor.memory.ok ? '' : 'text-error'" aria-hidden="true" />
+              <span>{{ doctor.memory.ok ? t('settings.memory_ok', { n: doctor.memory.contractTools }) : t('settings.memory_down') }}</span>
+              <span v-if="doctor.memory.cause" class="mono small">{{ doctor.memory.cause }}</span>
+            </p>
+            <p v-if="doctor.remoteProtocol" class="flex flex-wrap items-center gap-2" data-testid="doctor-remote-protocol">
+              <component :is="meaning.remoteAgent" :size="16" aria-hidden="true" />
+              <span>{{ t('settings.remote_protocol', { protocol: doctor.remoteProtocol.protocol, n: doctor.remoteProtocol.runnersOnline }) }}</span>
+              <span class="small text-secondary">
+                {{ doctor.remoteProtocol.credentialSealingConfigured ? t('settings.sealing_ok') : t('settings.sealing_off') }}
+              </span>
             </p>
             <p class="small text-secondary">{{ t('settings.version', { version: doctor.version }) }}</p>
           </template>
         </dd>
       </div>
     </dl>
-    <p class="mt-6 flex items-center gap-2 text-secondary">
-      <component :is="meaning.noAccess" v-if="workspace.role !== 'owner'" :size="16" aria-hidden="true" />
-      {{ workspace.role === 'owner' ? t('members.roles_elsewhere') : t('settings.owners_only') }}
+    <p v-if="workspace.role === 'owner'" class="mt-6 flex flex-wrap items-center gap-2 text-secondary">
+      <span>{{ t('members.roles_elsewhere') }}</span>
+      <WorkbenchLink
+        :hash="workspace.kind === 'team' ? `/w/${encodeURIComponent(ws)}/members` : `/w/${encodeURIComponent(ws)}/memory`"
+        :cli="workspace.kind === 'team' ? `am teams transfer ${ws} <user> && am teams delete ${ws}` : 'am workspaces list'"
+        :url="doctor ? (doctor.memory?.publicUrl ?? null) : undefined"
+      />
+    </p>
+    <p v-else class="mt-6 flex items-center gap-2 text-secondary">
+      <component :is="meaning.noAccess" :size="16" aria-hidden="true" />
+      {{ t('settings.owners_only') }}
     </p>
   </template>
+  <Skeleton v-else-if="!error" :rows="4" data-testid="settings-loading" @retry="load" />
   <p v-if="!online" class="small mt-4 text-secondary">{{ t('state.offline') }}</p>
 </template>

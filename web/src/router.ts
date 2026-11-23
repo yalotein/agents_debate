@@ -3,6 +3,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
+import { parseLink } from './pages/mailedLink'
 import { useSession } from './stores/session'
 
 declare module 'vue-router' {
@@ -19,7 +20,16 @@ declare module 'vue-router' {
 const routes: RouteRecordRaw[] = [
   { path: '/signin', component: () => import('./pages/SignIn.vue'), meta: { public: true, bare: true } },
   { path: '/reset-password', component: () => import('./pages/ResetRequest.vue'), meta: { public: true, bare: true } },
-  { path: '/workbench', component: () => import('./pages/MailedLink.vue'), meta: { public: true, bare: true } },
+  {
+    path: '/workbench',
+    component: () => import('./pages/MailedLink.vue'),
+    meta: { public: true, bare: true },
+    beforeEnter: (to) => {
+      // Ruling F59 (NEW-249): existing-account invite mails land on /workbench#/workspaces -> /w.
+      const hash = to.hash || (typeof window !== 'undefined' ? window.location.hash : '')
+      return parseLink(hash).purpose === 'workspaces' ? '/w' : true
+    },
+  },
   { path: '/invites/:inviteId', component: () => import('./pages/AcceptInvite.vue'), meta: { public: true, bare: true } },
   {
     path: '/',

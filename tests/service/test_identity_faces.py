@@ -1,6 +1,6 @@
 """Identity on AD's own faces, with no services (plan row 4.4; design 20 sections 3.2 and 5).
 
-The 20 pass-throughs are HTTP and CLI capabilities with a recorded reason for every missing
+The 21 pass-throughs are HTTP and CLI capabilities with a recorded reason for every missing
 face; none is an MCP tool. A password is never a flag and is asked on every key mint. Here the
 platform address answers nothing, so a 503 proves a call was let through to agents_memory and
 any other answer proves AD stopped it first.
@@ -38,7 +38,7 @@ def client():
 
 def test_every_identity_row_is_off_mcp_with_its_reason():
     identity = [cap for cap in CAPS if cap.id in PASS_THROUGH]
-    assert len(identity) == 20 and not set(tool_caps()) & {c.mcp for c in identity}
+    assert len(identity) == 21 and not set(tool_caps()) & {c.mcp for c in identity}
     for cap in identity:
         assert cap.mcp is None and cap.http is not None, cap.id
         want = "secret_in_or_out" if cap.id in SECRET else "administration"

@@ -4,7 +4,7 @@ import { ref, watch } from 'vue'
 
 export type Theme = 'light' | 'dark' | 'system'
 const KEY = 'ds.theme'
-const query = window.matchMedia('(prefers-color-scheme: light)')
+const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: light)') : null
 
 function stored(): Theme {
   const value = localStorage.getItem(KEY)
@@ -14,7 +14,8 @@ function stored(): Theme {
 export const theme = ref<Theme>(stored())
 
 function apply(): void {
-  const light = theme.value === 'light' || (theme.value === 'system' && query.matches)
+  const light = theme.value === 'light' || (theme.value === 'system' && Boolean(query?.matches))
+  document.documentElement.dataset.theme = light ? 'light' : 'dark'
   document.documentElement.classList.toggle('dark', !light)
   // The browser bar takes bgSecondary (31 section 5.7), read from the tokens, not repeated here.
   const colour = getComputedStyle(document.documentElement).getPropertyValue('--ds-bg-secondary').trim()
@@ -30,5 +31,5 @@ watch(theme, (value) => {
   else localStorage.setItem(KEY, value)
   apply()
 })
-query.addEventListener('change', apply)
+query?.addEventListener('change', apply)
 apply()

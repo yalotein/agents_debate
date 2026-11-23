@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState.vue'
 import ErrorBlock from '../components/ErrorBlock.vue'
 import PageHeader from '../components/PageHeader.vue'
 import Skeleton from '../components/Skeleton.vue'
+import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { absolute, when } from '../format'
 import { online } from '../online'
 import { useSession } from '../stores/session'
@@ -91,7 +92,10 @@ onMounted(() => {
     </li>
   </ul>
   <button v-if="cursor" type="button" class="btn mt-4" @click="load(true)">{{ t('common.show_more') }}</button>
-  <p class="small mt-4 text-secondary">{{ t('keys.rotate_elsewhere') }}</p>
+  <p class="small mt-4 flex flex-wrap items-center gap-2 text-secondary">
+    <span>{{ t('keys.rotate_elsewhere') }}</span>
+    <WorkbenchLink hash="/keys" cli="am keys rotate <key-id>" />
+  </p>
 
   <ConnectHelp />
 

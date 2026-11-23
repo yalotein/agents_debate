@@ -58,6 +58,7 @@
   "cap.invites.accept.summary": "Accept an invite and join its team.",
   "cap.invites.create.summary": "Invite a person by email or account id (owner only).",
   "cap.invites.list.summary": "List the open invites of a team workspace.",
+  "cap.invites.mine.summary": "List the pending team invites sent to you.",
   "cap.invites.revoke.summary": "Withdraw an open invite (owner only).",
   "cap.keys.create.summary": "Create an access key; asks for your password every time.",
   "cap.keys.list.summary": "List your access keys (never their secret).",

@@ -42,7 +42,7 @@ from ..i18n import accept_language, pick_lang, tr
 from ..identity import Platform
 from ..memory import MEMORY_CONTRACT
 from ..service.context import SEAT_PREFIX, refuse_seat, run
-from ..service.doctor import store_checks
+from ..service.doctor import public_memory_url, store_checks
 from ..service.events import EVENT_TYPES
 from ..service.registry import CAPS, Cap
 from ..web_session import SESSION_CAPS, clear_session_cookie, credential, is_web, session_answer
@@ -346,6 +346,7 @@ def create_app(platform: Platform | None = None, web: pathlib.Path | None = DIST
             "min_cli": MIN_CLI,
             "event_types": events,
             "memory_tools": {tool: list(args) for tool, args in MEMORY_CONTRACT.items()},
+            "memory_public_url": public_memory_url(),
         }
 
     app.mount("/ad/v1/mcp", mcp_app)

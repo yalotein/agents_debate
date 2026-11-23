@@ -40,6 +40,20 @@ export interface Invite {
   createdAt: string
   expiresAt: string
 }
+export interface MyInvite {
+  inviteId: string
+  teamId: string
+  teamName: string | null
+  role: Role
+  invitedBy: string
+  expiresAt: string
+}
+export interface ServiceMeta {
+  service: string
+  version: string
+  minCli: string
+  memoryPublicUrl: string | null
+}
 export interface Key {
   keyId: string
   label: string
@@ -92,10 +106,12 @@ export const members_remove = (ws: string, userId: string) =>
 export const invites_create = (ws: string, body: Camel<Schemas['AccountBody']>) =>
   call<{ inviteId: string; expiresAt: string; mailSent: boolean }>('POST', `${team(ws)}/invites`, { body })
 export const invites_list = (ws: string) => call<{ invites: Invite[] }>('GET', `${team(ws)}/invites`)
+export const invites_mine = () => call<{ invites: MyInvite[] }>('GET', `${V}/invites`)
 export const invites_revoke = (ws: string, inviteId: string) =>
   call<null>('DELETE', `${team(ws)}/invites/${seg(inviteId)}`)
 export const invites_accept = (inviteId: string) =>
   call<{ teamId: string; status: string }>('POST', `${V}/invites/${seg(inviteId)}/accept`)
+export const service_meta = () => call<ServiceMeta>('GET', `${V}/meta`)
 
 export const keys_list = (cursor?: string) =>
   call<{ keys: Key[]; nextCursor: string | null }>('GET', `${V}/keys`, { query: { cursor } })

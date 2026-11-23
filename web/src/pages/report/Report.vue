@@ -5,7 +5,7 @@
 // `events.list` and `result.get` (`debate-result/1`); imported archives carry their verdict in event 1.
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../api/client'
@@ -13,6 +13,7 @@ import {
   debates_get,
   ENDED,
   events_list,
+  events_stream,
   result_get,
   type Debate,
   type DebateEvent,
@@ -69,6 +70,16 @@ const selectedClaim = ref<ViewClaim | null>(null)
 const publishing = ref(false)
 const memberNames = ref(new Map<string, string>())
 let loadTicket = 0
+let stopStream: (() => void) | null = null
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+const RESULT_RETRY_MS = 3000
+
+function stopWatching() {
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  stopStream?.()
+  stopStream = null
+}
 
 const ended = computed(() => Boolean(debate.value && ENDED.includes(debate.value.status)))
 const host = computed(() =>
@@ -115,20 +126,77 @@ async function ensureNames() {
   memberNames.value = await loadMemberNames(ws.value, me.value, personal)
 }
 
+async function fetchResult(mine: number, targetWs: string, targetId: string): Promise<boolean> {
+  const ready = await result_get(targetWs, targetId).catch((caught) => {
+    if (caught instanceof ApiError && caught.code === 'RESULT_NOT_READY') return null
+    throw caught
+  })
+  if (mine !== loadTicket || !ready) return false
+  result.value = ready
+  stopWatching()
+  const pubBy = ready.memory?.published?.by
+  if (pubBy && pubBy !== me.value?.userId) void ensureNames()
+  return true
+}
+
+function watchResult(mine: number, targetWs: string, targetId: string) {
+  stopWatching()
+  if (mine !== loadTicket || result.value) return
+  const scheduleRetry = () => {
+    clearTimeout(retryTimer)
+    retryTimer = setTimeout(() => {
+      if (mine !== loadTicket || result.value) return
+      void refreshReady(mine, targetWs, targetId)
+    }, RESULT_RETRY_MS)
+  }
+  const after = events.value.at(-1)?.seq ?? 0
+  stopStream = events_stream(targetWs, targetId, after, {
+    event: (ev) => {
+      if (mine !== loadTicket) return
+      const last = events.value.at(-1)?.seq ?? 0
+      if (ev.seq > last) events.value.push(ev)
+      if (ev.type === 'result.ready' || ev.type === 'debate.completed') {
+        void refreshReady(mine, targetWs, targetId)
+      }
+    },
+    frame: () => undefined,
+    open: () => {
+      if (mine === loadTicket && !result.value) void refreshReady(mine, targetWs, targetId)
+    },
+    drop: () => {
+      if (mine === loadTicket && !result.value) scheduleRetry()
+    },
+  })
+}
+
+async function refreshReady(mine: number, targetWs: string, targetId: string) {
+  try {
+    const done = await fetchResult(mine, targetWs, targetId)
+    if (!done || mine !== loadTicket) return
+    const updated = await debates_get(targetWs, targetId).catch(() => null)
+    if (mine === loadTicket && updated) debate.value = updated
+  } catch {
+    // Transient failure while waiting for result.ready; next event or retry picks it up.
+  }
+}
+
 async function load() {
+  stopWatching()
   const mine = ++loadTicket
+  const targetWs = ws.value
+  const targetId = id.value
   error.value = null
   try {
     const known = await session.loadWorkspaces()
     if (mine !== loadTicket) return
-    if (!known.some((item) => item.workspaceId === ws.value)) return router.replace('/not-found')
-    const foundDebate = await debates_get(ws.value, id.value)
+    if (!known.some((item) => item.workspaceId === targetWs)) return router.replace('/not-found')
+    const foundDebate = await debates_get(targetWs, targetId)
     if (mine !== loadTicket) return
     if (foundDebate.status === 'draft') return router.replace(`${base.value}/setup/review`)
     if (!ENDED.includes(foundDebate.status)) return router.replace(`${base.value}/room`)
     debate.value = foundDebate
     if (foundDebate.fromDebateId) {
-      void debates_get(ws.value, foundDebate.fromDebateId)
+      void debates_get(targetWs, foundDebate.fromDebateId)
         .then((parent) => {
           if (mine === loadTicket) parentDebate.value = parent
         })
@@ -137,13 +205,9 @@ async function load() {
     await more()
     if (mine !== loadTicket) return
     if (ENDED.includes(foundDebate.status) && !foundDebate.imported && !result.value) {
-      result.value = await result_get(ws.value, id.value).catch((caught) => {
-        if (caught instanceof ApiError && caught.code === 'RESULT_NOT_READY') return null
-        throw caught
-      })
+      const done = await fetchResult(mine, targetWs, targetId)
       if (mine !== loadTicket) return
-      const pubBy = result.value?.memory?.published?.by
-      if (pubBy && pubBy !== me.value?.userId) void ensureNames()
+      if (!done) watchResult(mine, targetWs, targetId)
     }
   } catch (caught) {
     if (mine !== loadTicket) return
@@ -199,6 +263,7 @@ function jumpToClaim(claim: ViewClaim) {
 }
 
 watch(id, () => {
+  stopWatching()
   debate.value = null
   parentDebate.value = null
   events.value = []
@@ -207,6 +272,11 @@ watch(id, () => {
   publishing.value = false
   load()
 }, { immediate: true })
+
+onBeforeUnmount(() => {
+  loadTicket++
+  stopWatching()
+})
 </script>
 
 <template>

@@ -14,6 +14,7 @@ import ErrorBlock from '../components/ErrorBlock.vue'
 import { workspaceName } from '../components/names'
 import PageHeader from '../components/PageHeader.vue'
 import Skeleton from '../components/Skeleton.vue'
+import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { online } from '../online'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
@@ -152,7 +153,13 @@ watch(ws, () => {
         <InvitesPanel :ws="ws" />
       </TabsContent>
     </TabsRoot>
-    <p class="small mt-6 text-secondary">{{ t('members.roles_elsewhere') }}</p>
+    <p class="small mt-6 flex flex-wrap items-center gap-2 text-secondary">
+      <span>{{ t('members.roles_elsewhere') }}</span>
+      <WorkbenchLink
+        :hash="`/w/${encodeURIComponent(ws)}/members`"
+        :cli="`am teams members role ${ws} <user> <role>`"
+      />
+    </p>
   </template>
 
   <AddMember v-model:open="adding" :ws="ws" @added="load" />

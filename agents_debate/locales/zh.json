@@ -58,6 +58,7 @@
   "cap.invites.accept.summary": "接受邀请并加入其团队。",
   "cap.invites.create.summary": "按邮箱或账号 ID 发出邀请（仅所有者）。",
   "cap.invites.list.summary": "列出团队空间尚未处理的邀请。",
+  "cap.invites.mine.summary": "列出发送给你的待处理团队邀请。",
   "cap.invites.revoke.summary": "撤回一个尚未处理的邀请（仅所有者）。",
   "cap.keys.create.summary": "创建访问密钥；每次都需要输入密码。",
   "cap.keys.list.summary": "列出你的访问密钥（不显示密钥本身）。",

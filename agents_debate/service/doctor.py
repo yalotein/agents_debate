@@ -149,13 +149,16 @@ def _secret_key_ok() -> bool:
     return True
 
 
-def _public_memory_url() -> str | None:
+def public_memory_url() -> str | None:
     """Validated ``AD_MEMORY_PUBLIC_URL`` for the Workbench link (ruling F60), or None."""
     raw = os.environ.get("AD_MEMORY_PUBLIC_URL", "").strip().rstrip("/")
     if not raw:
         return None
     parts = urlsplit(raw)
     return raw if parts.scheme in ("http", "https") and parts.netloc else None
+
+
+_public_memory_url = public_memory_url
 
 
 def runners_status(window_s: int = RUNNER_WINDOW_S) -> RunnersStatus:

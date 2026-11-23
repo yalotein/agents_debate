@@ -52,7 +52,9 @@ async function confirm() {
 
 <template>
   <Modal v-model:open="open" :title="title" @opened="focusCancel">
-    <ErrorBlock v-if="error" :error="error" />
+    <ErrorBlock v-if="error" :error="error">
+      <slot name="error" :error="error" />
+    </ErrorBlock>
     <p class="mb-4">{{ text }}</p>
     <label v-if="typed" class="mb-4 flex flex-col gap-2">
       <span class="label text-secondary">{{ t('common.type_to_confirm', { name: typed }) }}</span>

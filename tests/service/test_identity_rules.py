@@ -88,7 +88,7 @@ def test_web_sign_in_sets_the_cookie_and_returns_no_token():
     assert "set-cookie" not in response.headers
 
 
-def test_the_allow_list_is_the_twenty_identity_rows():
+def test_the_allow_list_is_the_identity_rows():
     assert sorted(PASS_THROUGH) == sorted(
         [
             "auth.login",
@@ -106,6 +106,7 @@ def test_the_allow_list_is_the_twenty_identity_rows():
             "members.remove",
             "invites.create",
             "invites.list",
+            "invites.mine",
             "invites.revoke",
             "invites.accept",
             "keys.list",
@@ -113,6 +114,8 @@ def test_the_allow_list_is_the_twenty_identity_rows():
             "keys.revoke",
         ]
     )
+    assert PASS_THROUGH["invites.mine"].method == "GET"
+    assert PASS_THROUGH["invites.mine"].path == "/invites"
     with pytest.raises(KeyError):
         forward(Platform("http://127.0.0.1:9"), "teams.delete", bearer="ams_x")
 

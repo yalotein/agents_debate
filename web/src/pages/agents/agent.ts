@@ -1,15 +1,61 @@
 // What the agents pages derive from the server's rows (design 33 section 7.10).
 import type { Agent } from '../../api/agents'
+import type { ApiError } from '../../api/client'
+import type { Status } from '../../api/debates'
 
 /** A seat polls `turns.next` at least every 25 s (`agents-debate seat`), and each poll stamps it. */
 export const ONLINE_S = 60
 
-export type Health = 'waiting' | 'ready' | 'offline'
+export type Health = 'waiting' | 'ready' | 'offline' | 'unverified' | 'card_changed' | 'failed'
 
-/** Never seen: waiting for the agent to connect; seen within ONLINE_S: ready; else offline. */
-export function health(agent: Pick<Agent, 'lastSeenAt'>, now = Date.now()): Health {
+export interface BlockingDebate {
+  id: string
+  title: string
+  status: Status
+}
+
+/** Derive health & verification state for both connected and remote A2A agents. */
+export function health(
+  agent: Pick<Agent, 'lastSeenAt'> & Partial<Pick<Agent, 'kind' | 'status' | 'lastErrorCode'>>,
+  now = Date.now(),
+): Health {
+  if (agent.kind === 'a2a') {
+    if (agent.status === 'healthy') return 'ready'
+    if (agent.status === 'unverified' && agent.lastErrorCode === 'AGENT_NOT_VERIFIED') return 'card_changed'
+    if (agent.status === 'unverified') return 'unverified'
+    return 'failed'
+  }
   if (!agent.lastSeenAt) return 'waiting'
   return now - new Date(agent.lastSeenAt).getTime() <= ONLINE_S * 1000 ? 'ready' : 'offline'
+}
+
+export function healthBadgeClass(state: Health): string {
+  if (state === 'ready') return 'badge-link-ok'
+  if (state === 'card_changed') return 'badge-warn'
+  if (state === 'failed') return 'badge-link-bad'
+  return ''
+}
+
+export function agentHost(cardUrl: string | null | undefined): string {
+  if (!cardUrl) return ''
+  try {
+    return new URL(cardUrl).host
+  } catch {
+    return cardUrl
+  }
+}
+
+export function isCardChanged(agent: Agent | null | undefined, error?: ApiError | null): boolean {
+  if (error?.code === 'AGENT_NOT_VERIFIED' && error.details?.reason === 'card_changed') return true
+  return Boolean(agent?.kind === 'a2a' && agent.status === 'unverified' && agent.lastErrorCode === 'AGENT_NOT_VERIFIED')
+}
+
+export function blockingDebates(error: ApiError | null | undefined): BlockingDebate[] {
+  if (error?.code !== 'AGENT_IN_USE' || !Array.isArray(error.details?.debates)) return []
+  return error.details.debates.filter(
+    (item): item is BlockingDebate =>
+      Boolean(item && typeof item === 'object' && typeof (item as BlockingDebate).id === 'string'),
+  )
 }
 
 const CONTROL = /[\p{Cc}\p{Cf}]/u // a terminal escape or a bidi override survives quoting

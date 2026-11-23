@@ -1,5 +1,5 @@
-// Runs before first paint (design 31 section 5): <html> ships with class "dark"; a stored or system
-// choice of light removes it, so the page never flashes. A file, not inline: the CSP allows 'self' only.
+// Runs before first paint (design 31 section 5, ruling F61): reads stored theme or prefers-color-scheme
+// and sets documentElement.dataset.theme and class "dark" synchronously. A file, not inline: CSP 'self'.
 ;(function () {
   var choice = null
   try {
@@ -7,6 +7,9 @@
   } catch {
     choice = null
   }
-  var light = choice === 'light' || (choice !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches)
-  if (light) document.documentElement.classList.remove('dark')
+  var prefersLight = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches
+  var light = choice === 'light' || (choice !== 'dark' && prefersLight)
+  var root = document.documentElement
+  root.dataset.theme = light ? 'light' : 'dark'
+  root.classList.toggle('dark', !light)
 })()

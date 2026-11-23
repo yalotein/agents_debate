@@ -2,6 +2,9 @@
 section 4.1, 12 section 5): files as they are, ``index.html`` for the app's own routes, the CSP and
 the two other headers on every answer, and nothing that shadows or leaks past the API."""
 
+from pathlib import Path
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,12 +14,16 @@ from agents_debate.identity import Platform
 from tests.test_error_envelope import closed_port
 
 INDEX = "<!doctype html><title>app</title>"
+WEB_ROOT = Path(__file__).resolve().parents[1] / "web"
 
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
     root = tmp_path_factory.mktemp("dist")
     (root / "index.html").write_text(INDEX, encoding="utf-8")
+    (root / "theme-init.js").write_text(
+        (WEB_ROOT / "public" / "theme-init.js").read_text(encoding="utf-8"), encoding="utf-8"
+    )
     (root / "assets").mkdir()
     (root / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
     (root.parent / "secret.txt").write_text("not served", encoding="utf-8")
@@ -77,3 +84,29 @@ def test_without_a_build_there_is_no_app(tmp_path):
     app = create_app(Platform(f"http://127.0.0.1:{closed_port()}"), web=tmp_path)
     with TestClient(app) as c:
         assert c.get("/").status_code == 404
+
+
+def test_theme_init_is_served_same_origin_with_strict_csp_and_no_inline_script(client):
+    response = client.get("/theme-init.js")
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert "dataset.theme" in response.text
+    assert_headers(response)
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert "unsafe-inline" not in response.headers["content-security-policy"]
+    html = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, flags=re.S | re.I)
+    assert scripts and all(body.strip() == "" and "src=" in attrs for attrs, body in scripts)
+    head = re.search(r"<head>(.*?)</head>", html, flags=re.S | re.I).group(1)
+    assert head.lstrip().startswith('<script src="/theme-init.js"></script>')
+
+
+def test_meta_exposes_validated_memory_public_url(client, monkeypatch):
+    monkeypatch.delenv("AD_MEMORY_PUBLIC_URL", raising=False)
+    assert client.get("/ad/v1/meta").json()["memory_public_url"] is None
+
+    monkeypatch.setenv("AD_MEMORY_PUBLIC_URL", "https://memory.example.test/")
+    assert client.get("/ad/v1/meta").json()["memory_public_url"] == "https://memory.example.test"
+
+    monkeypatch.setenv("AD_MEMORY_PUBLIC_URL", "javascript:alert(1)")
+    assert client.get("/ad/v1/meta").json()["memory_public_url"] is None

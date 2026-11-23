@@ -66,8 +66,8 @@ const FAMILIES: Record<string, string[]> = {
   'memory.method_': ['title', 'semantic'],
   'memory.shared_remote_': ['on', 'enabled', 'off'],
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
-  'agents.health_': ['waiting', 'ready', 'offline'],
-  'settings.check_': ['identity', 'database', 'schema', 'rls'],
+  'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],
+  'settings.check_': ['identity', 'database', 'schema', 'rls', 'memory'],
 }
 
 describe('locale catalogues', () => {
