@@ -193,12 +193,14 @@ Each takes the option smaller in code; F83 also corrects the design.
   meant was not judged; the row is I-062.
 - **The register now:** 462 new findings, 434 fixed, 28 open; 47 of 48 root causes closed (RC-01
   is the owner's).
-- **Corrected after an independent reader read these records** (its findings REC-1 to REC-3):
+- **Corrected after an independent reader read these records** (its findings REC-1 to REC-4):
   NEW-450 first read "open", which deferred a High although goal.md lets only a Medium or a Low
   be deferred; it now reads as fixed in the documents with its cause at I-061, as NEW-408 does
   with I-054, and the open count is 28 where these records state it. I-051's source cell now
   names NEW-438 as well as NEW-355. Design 40 section 9's state column says what the mirrors are
-  today. The history line of this row was corrected in place for the count, not appended to.
+  today. In the tracker's history the correction is one appended line (`records-corrected`,
+  2026-11-24T23:15:50Z); the row's own line is as first committed, so the history reads 29 open
+  and then 28.
 
 ## Blocked on the owner
 
