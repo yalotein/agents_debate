@@ -28,17 +28,6 @@ TAG = "agents-debate:scan-" + re.sub(r"[^a-zA-Z0-9_.-]", "-", ROOT.name) + "-run
 #: The runner's DSN for a container that has no network at all: nothing answers on the loopback's
 #: port 1 either.
 UNREACHABLE = "AD_RUNNER_DSN=postgresql://unused:unused@127.0.0.1:1/unused"
-#: ``agents-debate runner`` as far as its canary, for a container that has no store to reach. The
-#: runner checks the store first and stops there (ruling F57); the check is answered for it, and the
-#: rest is the runner's own ``main``: the real CLI runs through ``claude_read_canary()`` and a kind
-#: is refused, on stderr with exit 1, unless the canary was refused.
-CANARY = """\
-import sys
-from agents_debate import runner
-
-runner.store.preflight = lambda: None
-sys.exit(runner.main([]))
-"""
 
 
 def docker(*args: str, **kw) -> subprocess.CompletedProcess:
@@ -170,6 +159,9 @@ def test_the_runner_image_completes_a_debate_with_the_cli_on_its_path(tmp_path):
     assert home_mode.returncode == 0, home_mode.stderr
     assert home_mode.stdout.strip() == "700", f"unexpected /home/appuser mode: {home_mode.stdout!r}"
 
+    # A container on the default network reaches the gate's Postgres through the host's loopback.
+    env = {**os.environ, "AD_RUNNER_DSN": in_container(os.environ["AD_RUNNER_DSN"])}
+
     # Ruling F57 (row J.2): with agents_memory's store out of reach the runner says so, in one
     # line, and exits 4 before it runs anything.
     store_down = run_once(
@@ -187,22 +179,17 @@ def test_the_runner_image_completes_a_debate_with_the_cli_on_its_path(tmp_path):
     assert len(lines) == 1 and "AD_RUNNER_DSN" in lines[0], store_down.stderr
 
     # W102-09: real /usr/local/bin/claude executes through claude_read_canary() and fails closed
-    # with no baked login inside the hardened container. `agents-debate runner` reaches its canary
-    # only past the store check, which a container without a network can never pass, so the check
-    # is answered for it (CANARY) and the rest is the runner's own main.
+    # with no baked login inside the hardened container. The image's own entrypoint runs the
+    # canary only past its store check (ruling F57), so this container reaches the gate's Postgres
+    # as the debate step's does and brings no /fake CLI: nothing is answered for the runner.
     canary = run_once(
         f"rescue-ad-canary-{uuid.uuid4().hex[:8]}",
-        "--network",
-        "none",
         *hardened,
         "-e",
-        UNREACHABLE,
-        "--entrypoint",
-        "/app/.venv/bin/python",
+        "AD_RUNNER_DSN",
         TAG,
-        "-c",
-        CANARY,
         timeout=60,
+        env=env,
     )
     assert canary.returncode == 1, canary.stdout + canary.stderr
     assert (
@@ -213,7 +200,6 @@ def test_the_runner_image_completes_a_debate_with_the_cli_on_its_path(tmp_path):
     debate = first_in_queue(queue_debate(rounds=1))
     name = f"rescue-ad-runner-{uuid.uuid4().hex[:8]}"
     try:
-        env = {**os.environ, "AD_RUNNER_DSN": in_container(os.environ["AD_RUNNER_DSN"])}
         started = docker(
             "run", "-d", "--name", name, "--read-only", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges:true",
