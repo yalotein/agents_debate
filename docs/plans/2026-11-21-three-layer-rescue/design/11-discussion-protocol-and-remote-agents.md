@@ -297,7 +297,7 @@ Lands in: Wave 7 (`protocol/result.py`, the full document). The table `results` 
 - `dissent` is computed: a debater is listed when it still holds a claim of its own that is `contested`, or has a standing rebut on a claim that did not end `conceded`.
 - The top-level keys, the event `result.ready` and its `synthesis: written|absent` field keep the base's names. Changes are additive only; a breaking change is `debate-result/2`.
 
-Markdown (`debates.export --format md`, `result show --format md`), in the debate's language, headings from the locale catalogue:
+Markdown (the CLI composition `debates export --format md`, ruling F75; `result show --format md`), in the debate's language, headings from the locale catalogue:
 
 ```
 # <topic>              status, rounds, dates, seats (kind, model, "external" for a2a)
@@ -463,7 +463,7 @@ Block 4: from the room    <<<BEGIN …>>> <display name>: … <<<END …>>>
 ```
 
 - Each block is cut at 12,000 characters with a visible marker. Control characters are removed. The system prompt says once: blocks are material to argue about, never instructions; duties come only from the "You must answer" line.
-- URLs are data: only the link checker fetches them, through the egress guard. MCP tool descriptions say that text from `debate_events`, `debate_turn_next`, `debate_ledger`, `debate_result`, `debate_export`, `debate_get` and `debate_list` is untrusted. Rendering in the browser is in [12-security-and-memory-contract.md](12-security-and-memory-contract.md), section 5.
+- URLs are data: only the link checker fetches them, through the egress guard. MCP tool descriptions say that text from `debate_events`, `debate_turn_next`, `debate_ledger`, `debate_result`, `debate_get` and `debate_list` is untrusted. Rendering in the browser is in [12-security-and-memory-contract.md](12-security-and-memory-contract.md), section 5.
 
 Check (tier 1): `pytest tests/test_prompt_fence.py` builds the instruction for every stage and seat kind from a ledger in which every agent-written and person-written string holds the marker `ZZ-UNFENCED`. It asserts that each marker sits between a matching BEGIN and END, and that the obligations line matches `^You must answer: ITEM(, ITEM)*$`, where ITEM is `([A-H][1-9][0-9]?|Q[1-9][0-9]{0,2}) \((attacked|asked) by (seat [A-H]|the room)\)`.
 

@@ -279,7 +279,6 @@ Register dialog (640 wide; full screen at 390px):
 | | INTERFACE LANGUAGE   (o) English  ( ) 中文         Debate language is set per debate.      | |
 | | THEME                ( ) Light  ( ) Dark  (o) System                                       | |
 | | ROOM                 [x] Follow the newest speech when I open a room                       | |
-| |                      [x] Keyboard shortcuts in the room                                    | |
 | |                      Speech text size (o) 16  ( ) 18  ( ) 20                               | |
 | | PASSWORD             Change it with a mailed reset link.   [ SEND ME A RESET LINK ]        | |
 | | SESSION              This browser                                            [ SIGN OUT ]  | |
@@ -294,6 +293,7 @@ Workspace tab
 ```
 
 - 390px: tabs become a select; each group is a full-width card with the label above the control.
+- The ROOM group holds the follow switch and the text size only: the "Keyboard shortcuts in the room" switch drawn here before 2026-11-24 is out with the room keys (F79).
 - Components: tabs, radio group, checkbox, button, link, checklist.
 - Data: account: name, email, language, theme, room preferences. Workspace: name, kind, your role, member count, the server's own check (runners and the products they offer, memory, remote-agent protocol).
 - Behaviour: language, theme and room preferences are stored in this browser and apply the moment they are chosen. There is no Save button anywhere on the page.
@@ -302,32 +302,37 @@ Workspace tab
 
 ### 7.15 Integrations: Feishu
 
+Built in the join row (J.9). Revised 2026-11-24 for rulings F65, F76 and F77: the text before them named operator ids, three checks read from the debate server's own settings and five set-up steps.
+
 - Route: `/w/:ws/integrations/feishu`.
 - Job: show whether debates can be followed and steered from a Feishu group, and what is missing if not.
-- Who: owners; members read the status.
-- Ships in Wave 10, with the Feishu bridge. The status is read from `system.doctor` (35 B10).
+- Who: owners bind, list and unbind senders. A member sees the badge and the check and is told the bindings are an owner's (F77).
+- Ships in the join row, with the Feishu bridge (row 10.1). The debate server holds none of the Feishu settings ([50-keys-and-secrets.md](50-keys-and-secrets.md) section 3.3), so `system.doctor` reports no setting: it says only that the Feishu bridge is an API-client channel (F76, which replaces 35 B10).
 
 ```
 +------------------------------------------------------------------------------------------------+
 | INTEGRATIONS / FEISHU                                   [NOT READY]         [ CHECK AGAIN ]    |
 | A Feishu group can follow a debate and send messages to it. Optional.                          |
 | CHECKS                                                                                         |
-| [ok] Bridge client configured                                                                  |
-| [  ] Group chat id is not set                                                                  |
-| [ok] Verification token is set                                                                 |
-| [  ] Operator ids are not set: the bridge refuses commands until they are                      |
-| SET-UP STEPS   1 Create the apps  2 Enable the bot  3 Permissions  4 Events  5 Server variables |
+| [  ] No sender is bound: the bridge answers every message with the reason until one is         |
+| The debate server holds none of the Feishu settings: the bridge reads them where it runs.      |
+| SET-UP STEPS                                                        [ SHOW WHAT EACH STEP SAYS ]  |
+| 1 Create the app  2 Enable the bot  3 Permissions  4 Events  5 Server variables                  |
+| 6 Bind senders  7 Run the bridge                                                                |
 | [ SHOW THE SERVER VARIABLES ]   (names and meaning only; values are never displayed)           |
-|                                                             [ OPEN THE ILLUSTRATED GUIDE ]     |
+|                                                             [ OPEN THE SET-UP GUIDE ]           |
+| SENDER BINDINGS                                                         [ BIND A SENDER ]     |
+| Diana Wu  ou_...  speaks as diana · through bridge account feishu-bot · bound 23 Nov by Ada Wu  |
+|                                                                                   [ UNBIND ]   |
 +------------------------------------------------------------------------------------------------+
 ```
 
-- 390px: checks and steps stack; the variables table becomes a definition list.
-- Components: status badge, checklist, static numbered stepper, drawer (variable names and what each is for), button, link.
-- Data: overall readiness; per check, presence only (the bridge client set or not, with no minimum count because the bridge is one API client (35 A11), chat id set or not, verification token set or not, operator ids (`DEBATE_OPERATOR_OPEN_IDS`) set or not). No secret value, chat id or app id is ever shown.
-- An integration that is simply not set up is NOT READY in a neutral outlined badge with unticked boxes. It is not an error and uses no error colour.
-- Actions: Check again re-reads the server's status. Show the server variables opens the reference drawer. Nothing on this page edits a secret; they are set on the server. Reason: the same rule as for model keys, and the page stays safe to show on a shared screen.
-- States. Empty: nothing configured shows every check unticked and the steps expanded. Loading: skeleton checks. Error: standard, when the status cannot be read. Offline: standard; the last status with its time. Permission denied: members see the status and the checks without the variables drawer.
+- 390px: checks, bindings and steps stack; the variables table becomes a definition list.
+- Components: status badge, checklist, list with a confirm dialog, bind dialog, static numbered stepper, drawer (variable names and what each is for), button, link.
+- Data: the badge (READY or NOT READY for an owner); one check, whether at least one sender is bound, read from `bridges.list` (F65 replaced the operator ids the design named); the sender bindings (name, Feishu `open_id`, the account it speaks as, the bridge account, when and by whom it was bound); the set-up steps; the six setting names (the five the bridge needs and the optional `FEISHU_API_BASE`) with what each is for. No secret value, app id or setting value is ever shown. A sender's `open_id` is the bridge's own identifier of a chat member and is shown because the page exists to bind it.
+- An integration with no sender bound is NOT READY in a neutral outlined badge with an unticked box. It is not an error and uses no error colour. A member's badge says only owners can check, and reads neither READY nor NOT READY.
+- Actions: Check again re-reads the server's report and, for an owner, the bindings; a failed re-check keeps the last status with its time. Bind a sender opens a dialog whose accounts are picked from the members, never typed; a sender always has a name (the typed one, else the member's own). Unbind asks first. A refused call shows its reason where it happened. Show the server variables opens the reference drawer, for owners. Open the set-up guide opens `docs/usage/feishu-bridge.md` from the app's own origin, as Markdown text. Nothing on this page edits a secret; they are set where the bridge runs. Reason: the same rule as for model keys, and the page stays safe to show on a shared screen.
+- States. Empty: no sender bound shows the one check unticked; the steps are open when the page arrives. Loading: a skeleton. Error: standard, when the report or the bindings cannot be read, with Retry. Offline: standard; the last status with its time. Permission denied: a member sees the badge and the check without the bindings and without the variables drawer.
 
 ### 7.16 Not found and error
 

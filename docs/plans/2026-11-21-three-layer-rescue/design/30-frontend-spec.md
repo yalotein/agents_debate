@@ -124,7 +124,7 @@ The frontend is Wave 6 of [the plan](../2026-11-21-three-layer-rescue.md), rows 
 | 2 Room | Wave 5 (runner, events, turns, seat tokens) | 6.3, 6.4, then 6.5 | Room: stream, now-speaking strip, people, controls, messages, human seat. Report: transcript, evidence, method, export. Agents directory: connected agents and seat tokens. Streamlit is deleted in the commit where the two-browser test passes |
 | 3 Argument | Wave 7 (claim ledger, result document) | 7.5, and the ledger panel of 6.3 | Claims and Questions tabs, catch-up card, verdict, positions, claim map, blind spots, dissent |
 | 4 Memory and remote | Waves 8 and 9 | the web side of 8.2, 8.3 and 9.1 | Memory tab and publish, workspace memory page, endpoint (A2A) agents in the agents directory |
-| 5 Reach | Waves 8 and 10 (section 10.3) | the web side of 8.x for `from_debate_id`; 10.1 for Feishu | Duplicate, follow-up and lineage (Wave 8, 35 B7); Feishu page from `system.doctor` (Wave 10, B10); sessions list and invite decline (Wave 10, B1, B4) |
+| 5 Reach | Waves 8 and 10 (section 10.3) | the web side of 8.x for `from_debate_id`; 10.1 for Feishu | Duplicate, follow-up and lineage (Wave 8, 35 B7); Feishu page from `system.doctor` (Wave 10, B10; since F76 its one check reads `bridges.list`, and `system.doctor` reports no bridge setting); sessions list and invite decline (Wave 10, B1, B4) |
 
 Stack (house rules): Vue 3 with TypeScript, Vite, Pinia (always destructured with `storeToRefs`), vue-router, vue-i18n, pnpm, in `web/`. Tailwind reads the tokens of section 2 as CSS custom properties. Dialog, select, tabs, toast and tooltip behaviour comes from Reka UI (headless, so it does not fight square corners and hard shadows). No styled component kit. API types are generated from `/openapi.json`; `fetch` is allowed only in `web/src/api/`, which is also where snake_case becomes camelCase.
 
@@ -196,7 +196,7 @@ A top app bar and no sidebar.
 - Left: the wordmark (accent, Space Grotesk, uppercase) and the workspace switcher (a select with search).
 - Centre: five destinations. The current one has a 4px accent bar under it and `aria-current="page"`.
 - Right: the LIVE counter (live debates in this workspace; one opens its room, several open a list), the language switch, the theme switch, the account menu (Settings, Access keys, Workspace settings, Integrations, Sign out).
-- Inside a room the app bar is replaced by the room bar (7.5). The only global control left is the back arrow. Reason: in a room, chrome that is not the debate is waste.
+- Inside a room the app bar stays, above the room bar (7.5), and the room shows no bottom tab bar. (Until 2026-11-24 this line said the app bar is replaced by the room bar, with the back arrow as the only global control; ruling F82 keeps the app bar: it holds the language switch, the LIVE counter and the account menu, where every other page has them.)
 - At 390px the app bar is one row: wordmark, LIVE counter, account menu. The five destinations move to a bottom tab bar (Debates, Archive, Memory, Agents, More). Language and theme move into the account menu. The room hides the bottom tab bar and shows its own view switch.
 - A "Skip to content" link is the first focusable element on every page.
 

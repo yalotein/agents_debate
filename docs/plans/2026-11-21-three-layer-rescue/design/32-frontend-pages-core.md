@@ -321,7 +321,7 @@ Layout rules:
 
 - Three fixed bands (room bar, turn strip, composer) and one scrolling band split in two: the stream (flexible, at least 560) and the side panel (480).
 - 768 to 1279: the side panel becomes a drawer opened by its tab buttons, which sit at the right end of the turn strip.
-- 390px: one column. The room bar is two rows (back, topic, overflow menu; then status badge, round, elapsed time, connection icon). The turn strip stays pinned. A segmented control under it switches STREAM, CLAIMS, EVIDENCE, PEOPLE; Questions and Memory are in the overflow menu, and a count on a segment shows unseen activity. The composer is a sticky bottom bar that opens a sheet. Pause and Stop are in the overflow menu, each with its confirmation.
+- 390px: one column, and one part of the room at a time. Below 1024px a two-way switch under the turn strip changes between STREAM and LEDGER, and the ledger panel has its own tabs (Claims, Evidence, Questions, People, Memory). The room bar is two rows (back, topic, overflow menu; then status badge, round, elapsed time, connection icon and the here count). The turn strip stays pinned, with a late joiner's catch-up card under it. The tabs carry their totals; the stream's "Jump to live (n new)" is the room's one unseen count. The composer is the full form, drawn with the stream only, so a ledger tab has the screen to itself; the room shows no bottom tab bar. At 640px and narrower the overflow menu also carries Copy link and the host's Pause or Resume and Stop, each with its confirmation. (Revised 2026-11-24 for rulings F79 to F81: the four-segment control, the unseen count on a segment and the composer that opens a sheet are out.)
 
 Room bar, field by field:
 
@@ -338,7 +338,7 @@ Room bar, field by field:
 | Here | "14 HERE" | A click opens the People tab. |
 | Controls | Pause or Resume, and Stop | The host only. Others see no controls and no gap. |
 | Share | Copies the debate URL | The toast says who can open it. |
-| Overflow | Export so far, Keyboard shortcuts, Text size | |
+| Overflow | The People, Questions and Memory panels, Export so far, Text size; at 640px and narrower also Copy link and the host's Pause or Resume and Stop. "Keyboard shortcuts" was listed here until 2026-11-24 and is out (F79) | |
 
 Turn strip, field by field: seat letter, stance tile and label; display name; kind and product ("LOCAL Claude Code", "REMOTE lab-b reviewer", "HUMAN"); phase; time used of the limit (local agent 180 s, connected or remote agent 300 s, human 900 s; 35 A9), with a bar that fills left to right and, in the last 30 seconds, adds `triangle-alert` and the word "ENDING"; the next two speakers (35 A8).
 

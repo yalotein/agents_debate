@@ -145,7 +145,7 @@ Keyboard
 - [ ] Every action in section 7 ([32-frontend-pages-core.md](32-frontend-pages-core.md), [33-frontend-pages-more.md](33-frontend-pages-more.md)) can be done with the keyboard alone, in an order that follows reading order.
 - [ ] Every focused element shows the 2px ring with its 2px gap, in both themes, including on the primary button, inside tables and inside the stream.
 - [ ] "Skip to content" is the first stop on every page; the room also has "Skip to the stream", "Skip to the claims" and "Skip to the composer".
-- [ ] Room shortcuts are listed in a dialog opened with `?` and can be turned off in settings: `j` and `k` next and previous speech, `l` jump to live, `c` claims, `e` evidence, `p` people, `i` focus the composer. No shortcut fires while a text field has focus.
+- [x] The room has no single-key shortcuts (out 2026-11-24, ruling F79): every action is reached with Tab, Shift+Tab and Enter, and Ctrl/Cmd+Enter sends from the composer and the turn form. The `?` dialog and the `j`/`k`/`l`/`c`/`e`/`p`/`i` keys listed here before are not built and are not planned.
 - [ ] Dialogs and drawers trap focus on purpose, close on Escape and return focus to the opener. There is no other keyboard trap.
 - [ ] Nothing depends on hover: every tooltip is also reachable by focus and, at 390px, by tap; essential information is never only in a tooltip.
 - [ ] A view that updates changes only the part that changed; focus and scroll position are kept.
@@ -230,7 +230,7 @@ Debates, the room, the report. `{d}` stands for `/w/{ws}/debates/{debate_id}`.
 | `debates.start` | Start the debate (7.4) | `debates start ID` | `POST {d}/start` | `debate_start` | CAPS |
 | `debates.pause`, `debates.resume`, `debates.stop` | Pause, Resume with a note, Stop (7.5) | `debates pause ID [-m NOTE]`, `debates resume ID [-m NOTE]`, `debates stop ID [-m NOTE]` | `POST {d}/pause`, `/resume`, `/stop` | `debate_pause`, `debate_resume`, `debate_stop` | CAPS; they replace the global `/api/control/*` routes |
 | `debates.delete` | Delete, Delete the draft (7.3, 7.4) | `debates delete ID [--yes]` | `DELETE {d}` | none: administration | CAPS |
-| `debates.export` | Export Markdown or JSON, Export so far (7.5, 7.6) | `debates export ID [--format json or md] [-o PATH]` | `GET {d}/export?format=` | `debate_export` | CAPS; JSON export exists in the GUI today |
+| export (not a capability) | Export Markdown or JSON, Export so far (7.5, 7.6) | `debates export ID [--format json or md] [-o PATH]` | none | none | a composition of `debates.get`, `events.list`, `result.get` and `ledger.get` (ruling F75; the HTTP route and `debate_export` named here before 2026-11-24 are out); the web app composes the same reads; JSON export exists in the GUI today |
 | `events.list` | The room's stream, late join, the Transcript tab (7.5, 7.6) | `debates watch ID [--from SEQ]`; `debates events ID [--after SEQ] [--limit N] [--wait S]` | `GET {d}/events/stream` (server-sent events); `GET {d}/events?after_seq=&limit=&wait_s=` | `debate_events` (a long poll, because an MCP call returns once) | CAPS |
 | presence (not a capability) | People tab, HERE count (7.5) | printed by `debates watch` | the `presence` frame on the stream | none: a frame of the stream, with no `seq` | [10-target-architecture.md](10-target-architecture.md), section 4 |
 | `interventions.post` | Send a comment, a question or a flag; Ask about this (7.5) | `debates say ID TEXT [--kind comment or question or flag] [--to SEAT]` | `POST {d}/interventions` | `debate_intervene` | CAPS; today only the GUI form and a Feishu mention |
@@ -247,11 +247,11 @@ Debates, the room, the report. `{d}` stands for `/w/{ws}/debates/{debate_id}`.
 | `agents.check` | Check, Check all, Check now; Accept the changed card (7.10, 7.4) | `agents check NAME [--accept-card]` | `POST /w/{ws}/agents/{id}/check` | `debate_agent_check`, without the field `accept_card` (administration) | CAPS (Wave 9) |
 | `agents.remove` | Remove (7.10) | `agents remove NAME [--yes]` | `DELETE /w/{ws}/agents/{id}` | none: administration | CAPS |
 | `system.doctor` | Local products and runners (7.10), the Server block (7.14), seat readiness (7.4) | `doctor` | `GET /doctor` | `debate_doctor` | CAPS |
-| `system.doctor` | Feishu checks, Check again (7.15) | `doctor` | `GET /doctor` | `debate_doctor` | Wave 10: the report gains the Feishu bridge (35 B10). In 20 Feishu is a client of the HTTP API, not a face |
+| `system.doctor` | The Feishu page's badge, Check again (7.15) | `doctor` | `GET /doctor` | `debate_doctor` | The report says only that the Feishu bridge is an API-client channel (F76): the page's one check reads `bridges.list`, an owner's (F65, F77), and no bridge setting is reported. In 20 Feishu is a client of the HTTP API, not a face |
 
-Compositions (a client-side sequence of the rows above, with no logic of its own): the CLI's `run TOPIC` is `debates create --start`, `debates watch`, `memory publish`, `result show`; the CLI's `seat` is a loop of `turns next`, the local CLI and `turns submit`; the browser's "Start the debate" is `debates.start` followed by the stream.
+Compositions (a client-side sequence of the rows above, with no logic of its own): the CLI's `run TOPIC` is `debates create --start`, `debates watch`, `memory publish`, `result show`; the CLI's `seat` is a loop of `turns next`, the local CLI and `turns submit`; the CLI's `debates export` is `debates get`, `events list`, `result get` and `ledger get` (ruling F75); the browser's "Start the debate" is `debates.start` followed by the stream.
 
-Actions with no service operation, by design: theme, language, text size, follow, filters, panel choice, copy a link, print, the shortcuts dialog, drafts kept in the browser. They change only the local view.
+Actions with no service operation, by design: theme, language, text size, follow, filters, panel choice, copy a link, print, drafts kept in the browser. They change only the local view. (A shortcuts dialog was listed here until 2026-11-24; it is out by F79.)
 
 Parity gaps this review found, and the ruling of [35-frontend-open-points.md](35-frontend-open-points.md) on each (applied by plan row 6.0):
 

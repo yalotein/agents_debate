@@ -232,7 +232,8 @@ Acts inside a debate are already in `events` (pause, stop, intervention, publish
 | Action | Recorded when | Wave |
 |---|---|---|
 | `key.minted`, `key.revoked`, `key.password_check_failed` | A key call passes through AD. The key itself is never recorded | 4 |
-| `debate.deleted`, `debate.exported` | The call succeeds | 4 |
+| `debate.deleted` | The call succeeds | 4 |
+| `debate.exported` | Out since 2026-11-24 (ruling F74): an export is a client-side composition of four reads a member may make unaudited, so a row on it alone would record one path and none of the others. Listed here until then | 4 |
 | `tenant.denied` | A gate raises 42501. At most one row per user and workspace a minute | 4 |
 | `seat.assigned` | A host gives a seat to a person or releases it | 5 |
 | `agent.registered`, `agent.removed`, `agent.card_accepted`, `agent.credential_stored` | The call succeeds | 5 connected, 9 A2A |

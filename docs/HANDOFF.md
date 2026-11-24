@@ -3,17 +3,18 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-23, rescue plan Waves 1-9 and rows 10.1-10.4, 10.6-10.7 done; join row in flight)
+## State (as of 2026-11-24, rescue plan Waves 1-9, rows 10.1-10.4, 10.6-10.7 and the join row done; row 10.5 next)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`3ae56bf`); agents_memory work on its branch
-  `rescue/2026-11-21-memory-hardening` (`4e6b8ccd`). Waves 1 to 9 and rows 10.1 and 10.2 are on
-  the review branch; agents_memory's remainder (`e305c85b`, `4e6b8ccd`, closing `NEW-069` and
-  `NEW-070`) is fast-forwarded onto its branch. The join row (`rescue/join`) is running in its own
-  worktree. Nothing is pushed or merged yet.
+  `rescue/2026-11-21-memory-hardening` (`4e6b8ccd`). Waves 1 to 9, rows 10.1 and 10.2 and the
+  join row (`J.1`-`J.9` and its Check, `415081e`..`b15397d`) are on the review branch, with the
+  join-lane review's fixes (`05c2722`..`b75ef7a`) and the two merge fixes after them (`8b342f7`,
+  `c984298`, the branch's tip); agents_memory's remainder (`e305c85b`, `4e6b8ccd`, closing
+  `NEW-069` and `NEW-070`) is fast-forwarded onto its branch. Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus
-  agents_debate rows 10.1 and 10.2 and agents_memory rows 8.5, 9.3, 10.3, 10.4, 10.6, 10.7 (and
+  agents_debate rows 10.1 and 10.2, the join row (`J.1` to `J.9` and its Check) and agents_memory rows 8.5, 9.3, 10.3, 10.4, 10.6, 10.7 (and
   NEW-069/NEW-070). One engine, no model API key anywhere: the judge is a seat on the debate's own
   agent CLI. Debates are rows in schema `agents_debate` inside agents_memory's Postgres behind
   row-level security; identity comes from agents_memory; HTTP, CLI and MCP are generated from one
@@ -29,14 +30,25 @@ Current state of the repository for whoever picks it up next. Replace the
   front door with the caller's own credential; one contract test runs in both repos' gates. Since
   row 10.2 (`7369363`, `3ae56bf`), `Dockerfile` builds both `api` and `runner` (pinned native musl
   Claude Code CLI, both Trivy-clean), `docker-compose.yml` isolates `agents-debate-runner`, and
-  `deploy/agents-debate.service.example` has contract coverage. 45 of 48 root causes are closed
+  `deploy/agents-debate.service.example` has contract coverage. Since the join row (`415081e`..
+  `b15397d`, with its review fixes `05c2722`..`c984298`), the web app has the `debate-result/1`
+  screen, the room's ledger panel and catch-up card, a human seat's turn form, the publish dialog,
+  a follow-up from a result, the Memory tab, the invites and keys pages, the A2A agent pages and
+  the Feishu Integrations page; `debates export` is a CLI composition (ruling F75); and an MCP
+  client formats an export itself. 45 of 48 root causes are closed
   (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
-- **The gate:** no CI. `bash scripts/gate_local.sh --tier 2` on `3ae56bf` against agents_memory
-  `4e6b8ccd` passes every step (tests 899 passed, tier2 136 passed, web, container-audit on both
-  `api` and `runner`, wheel) except `secrets-history`, which waits on I-001. agents_memory's full
-  gate on `4e6b8ccd` prints `result: PASS` (ad-contract 8 passed, coverage 90%, restore 24
-  migrations, js 8 passed, image PASS). Install the hook once:
+- **The gate:** no CI. `bash scripts/gate_local.sh --tier 2` on `c984298` (the merged tree, the
+  join row with its review fixes) against agents_memory `4e6b8ccd` passes every step (tests 972
+  passed, tier2 146 passed, web, container-audit, wheel) except `secrets-history`, which waits on
+  I-001, so its result is FAIL. The coordinator's summary:
+
+  ```
+  commit: c984298670ee89358ddcf6b0aad8438046567790 dirty=no; tier: 2; tests: PASS 972 passed, 146 skipped, 2 warnings in 168.69s; ruff: PASS; black: PASS 271 files; mypy: PASS 92 source files; web: PASS src/api/limits.json matches /openapi.json; secrets-self-test: PASS; secrets-tracked: PASS; secrets-history: FAIL (I-001, plan row 0.1); dependency-audit: PASS; container-audit: PASS; wheel: PASS 0.1.0; tier2: PASS 146 passed, 972 deselected in 904.86s; result: FAIL
+  ```
+
+  agents_memory's full gate on `4e6b8ccd` prints `result: PASS` (ad-contract 8 passed, coverage
+  90%, restore 24 migrations, js 8 passed, image PASS). Install the hook once:
   `git config core.hooksPath scripts/hooks`. `uv sync --all-extras` installs every gate tool.
   agents_debate needs agents_memory `073737f0` or later (deploy it first).
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude
@@ -46,26 +58,34 @@ Current state of the repository for whoever picks it up next. Replace the
   for it.
 - **Blocked on the owner:** I-001 rotation (Wave 0); D1-D6 (defaults in use); optional
   `codex login` (Codex seats stay off until a Codex read canary passes, F35); a second machine
-  for the two-machine seat run; live Feishu group check (row 10.1, [steps](usage/feishu-bridge.md));
+  for the two-machine seat run (I-060, NEW-150); live Feishu group check (row 10.1, [steps](usage/feishu-bridge.md));
   live headless `CLAUDE_CODE_OAUTH_TOKEN` `docker run` and real Linux systemd start for row 10.2
   (commands in [tracker](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml));
   one-time move or drop of rows the removed database path wrote into agents_memory (SQL in
-  [agents_memory integration](agents_memory_integration.md)).
+  [agents_memory integration](agents_memory_integration.md)); the join row's decisions, each a
+  [board row](issues/README.md): I-044 (who may start a follow-up on the service), I-053 (where
+  a late joiner's catch-up card sits), I-054 (raw HTML in the Markdown exports beyond the image
+  tags), I-056 (who holds a human seat in a follow-up). Rulings F79 to F82 are product choices
+  the owner may flip.
 - **agents_memory:** its package is `agents_memory` since row 10.6; this repository's gate and
   tests call `agents_memory.*` (`3049289`). agents_memory is required (owner ruling F57): no
-  standalone mode.
-- **Next:** finish and merge the join row (`J.1`-`J.9` + `J.check`), row 10.5 (Chinese doc mirrors
-  D4 and new UI demo recordings, closing RC-26 and RC-53), the DONE WHEN 4/5 end-to-end live proof,
+  standalone mode. The records of its remainder are on its branch (`c2316e6c`, after
+  `4e6b8ccd`).
+- **Next:** row 10.5 (Chinese doc mirrors D4 and new UI demo recordings, closing RC-26 and
+  RC-53), the plan rows the join row left on the [board](issues/README.md) (I-039 to I-041,
+  I-043, I-046, I-050, I-051, I-057 to I-059), the DONE WHEN 4/5 end-to-end live proof,
   clean-environment full gates, final whole-system review rounds, and PRs.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (341, 24 open,
-  all in the join row). Rulings F1-F73 are in the
-  [design README](plans/2026-11-21-three-layer-rescue/design/README.md).
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (433, 19 open:
+  NEW-150, NEW-278 and 17 found by the join row, each with its board row). Rulings F1-F82 are in
+  the [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F74 to F82 came
+  from the join row.
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-23 | Rescue join row (J.1 to J.9 and its Check): result screen, ledger panel, human turn form, the memory, invite and agent pages, the Feishu Integrations page, merged onto the review branch with its review fixes; rulings F74-F82 | [changelog](changelogs/2026-11-23-rescue-join-row.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-23 | Rescue row 10.2 (runner Docker image, Trivy scan, compose runner, systemd contract) and agents_memory remainder (`NEW-069`, `NEW-070`) | [changelog](changelogs/2026-11-23-rescue-row-10-2-and-am-remainder.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 8: memory through the front door (recall at start, publish, follow-ups, one contract test in both gates) | [changelog](changelogs/2026-11-22-rescue-wave-8.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue row 10.1: Feishu bridge as an API client behind one inbound gate, owner-made sender bindings | [changelog](changelogs/2026-11-22-rescue-row-10-1-feishu-bridge.md) |
