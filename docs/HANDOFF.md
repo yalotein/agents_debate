@@ -10,8 +10,9 @@ Current state of the repository for whoever picks it up next. Replace the
   `rescue/2026-11-21-memory-hardening` (`4e6b8ccd`). Waves 1 to 9, rows 10.1 and 10.2 and the
   join row (`J.1`-`J.9` and its Check, `415081e`..`b15397d`) are on the review branch, with the
   join-lane review's fixes (`05c2722`..`b75ef7a`) and the two merge fixes after them (`8b342f7`,
-  `c984298`, the branch's tip); agents_memory's remainder (`e305c85b`, `4e6b8ccd`, closing
-  `NEW-069` and `NEW-070`) is fast-forwarded onto its branch. Nothing is pushed or merged yet.
+  `c984298`, the last commit that changed code; only records follow it); agents_memory's
+  remainder (`e305c85b`, `4e6b8ccd`, closing `NEW-069` and `NEW-070`) is fast-forwarded onto its
+  branch. Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 9 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), plus
   agents_debate rows 10.1 and 10.2, the join row (`J.1` to `J.9` and its Check) and agents_memory rows 8.5, 9.3, 10.3, 10.4, 10.6, 10.7 (and
