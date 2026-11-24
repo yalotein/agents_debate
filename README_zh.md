@@ -14,7 +14,7 @@
 
 [English](README.md)
 
-**📺 界面演示：** [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4) · [English demo (MP4)](docs/assets/demo-video/demo.en.mp4)。约两分钟走一遍网页应用：登录，创建一场带智能体席位和真人席位的辩论，在回合表单里完成一项必须回应的义务，阅读结果，发布到记忆，再发起后续辩论。智能体的发言是为演示写好的脚本；字幕与界面语言分别对应视频语言。[视频内容与重新录制的方法](docs/assets/demo-video/README.md)（英文）。
+**📺 界面演示：** [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4) · [English demo (MP4)](docs/assets/demo-video/demo.en.mp4)。约两分钟走一遍网页应用：登录，创建一场带智能体席位和真人席位的辩论，在回合表单里完成一项必须回应的义务，阅读结果，发布到记忆，再发起后续辩论。智能体的发言是为演示写好的脚本；字幕与界面语言分别对应视频语言，只有中文视频里的一行例外。[视频内容与重新录制的方法](docs/assets/demo-video/README.md)（英文）。
 
 </div>
 
@@ -36,7 +36,7 @@
 
 - 🗣️ **AI 观点竞技场** —— 任何议题，正反中立三方展开辩论并形成结论；界面显示轮间词汇重合度，不将其当作观点一致度
 - 🔬 **带来源引用的调研辩论** —— 辩手可使用当前可用的检索工具，并会被提示引用来源；URL 检查只报告链接可访问性，与引用格式分开显示，不代表事实正确性（[状态说明](docs/resource_citations_zh.md)）
-- 🧭 **面向决策的配置** —— 补充共享的讨论背景，让辩手和 Judge 能结合你的目标、限制和优先级分析
+- 🧭 **面向决策的配置** —— 补充共享的讨论背景，让辩手和裁判能结合你的目标、限制和优先级分析
 - 🛠️ **逐席位设置** —— 每个席位选择自己的智能体 CLI 和模型；逐席位固定规则通过 Python API（`AgentConfig.system_rules`）设置，默认值来自内置规则
 - 🔎 **记录搜索状态** —— 每次发言都记录搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
@@ -45,8 +45,8 @@
 
 ## ✨ 为什么选择 agents_debate？
 
-agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩论状态机、由 provider
-驱动的智能体、Judge、带运行器的辩论 API、承载实时房间的 Web 应用，以及必需的
+agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩论状态机、由提供方
+驱动的智能体、裁判、带运行器的辩论 API、承载实时房间的 Web 应用，以及必需的
 [agents_memory](https://github.com/yalotein/agents_memory) 集成。下文说明各组件和配置边界；
 实际模型调用与外部服务行为取决于你提供的配置。
 
@@ -55,13 +55,13 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 ### 1. 辩论引擎
 - LangGraph 状态机：阶段由轮数决定——盲开场 → 质询（4 轮及以上）→ 反驳 → 总结
 - 主持人路由：每轮首位发言者顺移一个席位
-- 终止条件：辩论会跑完全部轮次，除非你手动停止（或在主张账本收敛后提前进入总结轮，空账本绝不会触发）；Judge 输出结论，结果另行报告轮间词汇重合度（不代表共识）
+- 终止条件：辩论会跑完全部轮次，除非你手动停止（或在主张账本收敛后提前进入总结轮，空账本绝不会触发）；裁判输出结论，结果另行报告轮间词汇重合度（不代表共识）
 - 辩论语言：`--language en|zh`；不填时跟随辩题（含中文字符即为 `zh`）。系统消息、阶段名称和裁判的标签都跟随辩论语言；`--lang` 设置终端自身的语言
 
 ### 2. 人的控制权（Human-in-the-loop）
 - 发给房间的消息：给所有人的评论或给某个席位的问题，会作为加了围栏的数据随该席位的下一次发言送达；不会打断正在进行的发言
 - 给人的席位：成员可占用真人席位，在浏览器或终端里撰写发言
-- 暂停 / 继续 / 停止：房主的控制；停止会立即结束各轮，Judge 不给出综合结论
+- 暂停 / 继续 / 停止：房主的控制；停止会立即结束各轮，裁判不给出综合结论
 - 各个入口一致：CLI、HTTP 和 MCP 上的 `debates pause|resume|stop` 与 `debates say`
 
 ### 3. 界面
@@ -82,9 +82,9 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 - **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
 - **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
-- **[Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli)** 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
+- **[Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）
 
-除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
 ### 启动步骤（安装与启动顺序）
 
@@ -187,7 +187,7 @@ flowchart TB
         ORCH["DebateOrchestrator<br/>owns config · agents · graph"]
         AG["ProviderAgents (Claude Code / Codex CLI)<br/>research · argue · cite"]
         MOD["Moderator<br/>routing · stages"]
-        TER["Termination（最大轮数或停止）<br/>+ Judge（辩手 CLI）"]
+        TER["Termination（最大轮数或停止）<br/>+ 裁判（辩手 CLI）"]
         MEM["记忆前门<br/>（HTTP，调用者凭据）"]
     end
     DB[("租户存储<br/>辩论 · 事件 · 发言")]
@@ -205,7 +205,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每次辩手发言都通过所选的 Claude Code 或 Codex CLI 执行；可用的检索工具取决于 provider 和具体配置。智能体会被提示搜索支持性来源，
+**辩手 ≠ LLM 调用**：每次辩手发言都通过所选的 Claude Code 或 Codex CLI 执行；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
 提取出的引用除了正则格式检查之外，还会做一次有上限的 URL 响应检查（HEAD，失败时回退到单字节的 range GET，5 秒超时，每次发言最多 4 次探测；超出上限或遇到网络错误的链接记为“未检查”，从不记为失败；`AGENTS_DEBATE_CITATION_CHECK=0` 可关闭）。
 每个来源带有 `verified`（URL 有响应，未核实内容）和 `format_valid`（定位符格式正确）。搜索活动单独报告，与引用状态分开。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
@@ -222,9 +222,9 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 ## 🗺️ 路线图
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
-- [x] Codex CLI provider — 使用本机登录状态并在只读沙箱中运行
+- [x] Codex CLI 提供方 — 使用本机登录状态并在只读沙箱中运行
 - [ ] v0.2 — 更丰富的记忆检索
-- [ ] v1.0 — 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
+- [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 
 ## 🌍 社区与支持
 

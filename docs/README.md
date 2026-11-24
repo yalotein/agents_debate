@@ -14,13 +14,15 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
 | [Feishu bridge](usage/feishu-bridge.md) | `agents-debate bridge feishu`: one debate in one Feishu group, sender bindings, the inbound gate, the owner's live-group steps |
 
-The three user-facing documents also have a Chinese mirror, kept in step with its English source (rule 4 in [`CLAUDE.md`](../CLAUDE.md); `tests/test_doc_mirrors.py` compares the headings of each pair):
+The three user-facing documents also have a Chinese mirror, kept in step with its English source (rule 4 in [`CLAUDE.md`](../CLAUDE.md); `tests/test_doc_mirrors.py` compares the headings, the fenced code and the relative links of each pair):
 
 | Chinese mirror | Mirror of |
 |---|---|
 | [中文 README](../README_zh.md) | [README.md](../README.md) |
 | [安装指南](installation_zh.md) | [Installation](installation.md) |
 | [用户指南](user_guide_zh.md) | [User guide](user_guide.md) |
+
+The one other Chinese document is [引用来源与状态说明](resource_citations_zh.md), listed under Feature guides: an older note of its own, not a mirror.
 
 ## Feature guides
 

@@ -47,7 +47,10 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 4. **Translation** - Every document is written in English first. The three user-facing
    documents (the README, the install guide and the user guide) also keep a Chinese
    mirror in step with their source: `README_zh.md`, `docs/installation_zh.md` and
-   `docs/user_guide_zh.md`. `tests/test_doc_mirrors.py` compares the headings of each pair.
+   `docs/user_guide_zh.md`. `tests/test_doc_mirrors.py` compares the headings, the fenced
+   code and the relative links of each pair. The one other Chinese document is the older
+   `docs/resource_citations_zh.md`, a short note of its own and not a mirror: it is not
+   deleted under this rule, and no pair holds it.
 5. **Parity.** A capability exists once, in `CAPS` (`agents_debate/service/registry.py`); the HTTP routes, the CLI tree and the MCP tools are generated from it. It is done when HTTP, CLI and MCP have it, or the registry records why a face is missing (`secret_in_or_out`, `administration`, `browser_transport`). Never write a route, command or tool by hand beside the registry. Every error code lives in `agents_debate/errors.py` with both texts in `agents_debate/locales/`.
 
 ## Commands

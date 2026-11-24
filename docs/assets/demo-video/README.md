@@ -1,7 +1,8 @@
 # Demo videos
 
 Two recordings of the web app: the same walk in two languages, the English interface with English
-captions and the Chinese interface with Chinese captions. Each is a 1440×900 H.264 MP4 with no
+captions and the Chinese interface with Chinese captions, but for one line of the Chinese
+interface, the reason of a recalled concession (step 7). Each is a 1440×900 H.264 MP4 with no
 sound. Each starts once the sign-in page is rendered and follows the sections of the
 [user guide](../../user_guide.md), from *Create a debate in the web app* to *The room's Memory
 tab*, step by step, to a stopped follow-up. Every step has one caption on the band under the page.
@@ -18,7 +19,7 @@ turns are typed into the turn form as a member would type them.
 | Path | What it is |
 | --- | --- |
 | [demo.en.mp4](demo.en.mp4) | English UI, English captions; 2 min 08 s; 5.8 MB; 1440×900 H.264 MP4, no audio |
-| [demo.zh.mp4](demo.zh.mp4) | 中文 UI、中文字幕；2 分 11 秒；5.0 MB；1440×900 H.264 MP4，无音轨 |
+| [demo.zh.mp4](demo.zh.mp4) | Chinese UI, Chinese captions, with one line of the interface in English; 2 min 11 s; 5.0 MB; 1440×900 H.264 MP4, no audio |
 
 ## What each video shows
 
@@ -44,8 +45,10 @@ The same debate in both: *Should the team split its test suite?* between a local
 6. **Publish to memory.** The publish dialog, with the text people wrote ticked, and the published
    badge.
 7. **Follow up, then stop.** A follow-up started from the result; its room names the debate it
-   continues, and its Memory tab lists what the earlier debate published. The host stops the
-   follow-up: the confirm dialog, then the stopped room.
+   continues, and its Memory tab lists what the earlier debate published. In the Chinese video the
+   reason of the recalled concession there is English: the server writes that reason in English
+   whatever the debate's language, and the room shows a recalled line's reason as it was stored.
+   The host stops the follow-up: the confirm dialog, then the stopped room.
 
 ## What the videos do not show
 
@@ -76,7 +79,7 @@ write. The command needs:
   and Playwright's Chromium (`python -m playwright install chromium`);
 - the web app built (`pnpm -C web build`);
 - `ffmpeg` and `ffprobe` on the `PATH`;
-- what the gate's tier 2 needs (see [Secrets](../usage/secrets.md#gate-tier-2)): Apple Container or
+- what the gate's tier 2 needs (see [Secrets](../../usage/secrets.md#gate-tier-2)): Apple Container or
   Docker, and an agents_memory checkout with its own `.venv` (`AD_GATE_AM_ROOT`, by default the
   sibling folder `../agents_memory`).
 

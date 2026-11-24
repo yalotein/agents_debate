@@ -50,8 +50,9 @@ password?" asks for the email and mails a reset link: "Your reset link is valid 
 signed in after the new password is set."
 
 A new account gets a mail that opens "Set your password" (at least 12 characters); then "Your
-password is set. Sign in with it now." A link that lost its token shows "This link is not
-complete": open it again from the mail, or ask for a new one.
+password is set. Sign in with it now." A link that lost its token keeps its title and shows "This
+link has no token. Open it again from your mail." A link that is not one of the app's links is
+titled "This link is not complete" ("Open the link from your mail again, or ask for a new one.").
 
 The links in these mails point at the debate app itself: the operator sets agents_memory's
 `AM_AUTH_LINK_BASE` to the app's address (see [api.md, Web app](api.md#web-app)).
@@ -110,12 +111,13 @@ which the page links to.
 
 ### Accept an invite
 
-The mail an existing account gets brings you to the accept page ("Join a workspace"). Signed out,
-it offers "Sign in to accept". Signed in, it shows the role you are offered and when the invite
-expires; press "Accept" and you land in the team. The "Workspaces" page lists your pending invites
-too, each with "Accept". If accepting fails (the invite was revoked or has expired, for instance),
-the page shows the error and says to ask a workspace owner for a new invite; when the invite is
-not among the ones sent to you, it also offers "Sign out and switch account".
+The mail an existing account gets opens the "Workspaces" page, where the invite is a row under
+"Pending invites (n)" with "Accept". The accept page ("Join a workspace") opens from the link an
+owner sends by hand. Signed out, it offers "Sign in to accept". Signed in, it shows the role you
+are offered and when the invite expires; press "Accept" and you land in the team. If accepting
+fails (the invite was revoked or has expired, for instance), the page shows the error and says to
+ask a workspace owner for a new invite; when the invite is not among the ones sent to you, it also
+offers "Sign out and switch account".
 
 On the CLI, `agents-debate invites mine` lists the invites sent to you and
 `agents-debate invites accept INVITE` joins.
@@ -166,9 +168,10 @@ edits: you, and every owner of the workspace. Other members read the Review step
   easier to compare."
 - "Short title (optional, shown in lists)", at most 200 characters.
 - "Decision brief (every participant sees this)": what you want decided and what you already know,
-  at most 20,000 characters. "Insert the template" starts four lines (the purpose, the known
-  context or materials, the scope or limits, what you want answered); "Show an example brief" shows
-  a filled one.
+  at most 10,000 characters. The field takes 20,000, but a longer brief keeps the debate from
+  running (see [2. Roster](#2-roster)). "Insert the template" starts four lines (the purpose, the
+  known context or materials, the scope or limits, what you want answered); "Show an example brief"
+  shows a filled one.
 - "Debate language": "Auto" picks Chinese when the question holds Chinese characters and English
   otherwise, or choose "English" or "中文". The debaters and the judge are asked to write in it, and
   the room's system lines and stage names follow it.
@@ -178,8 +181,10 @@ edits: you, and every owner of the workspace. Other members read the Review step
 
 ### 2. Roster
 
-"Debaters (n of 8)": a debate needs 2 to 8 debaters. Add seats with "Local agent", "Connected
-agent" or "Human seat", or start from "Use the default three: support, oppose, neutral". "Edit"
+"Debaters (n of 8)": a debate needs 2 to 6 debaters. The form lets you add up to 8, but the engine
+runs at most 6: a debate started with 7 or 8 debaters, or with a brief over 10,000 characters, is
+not run and ends as failed. Add seats with "Local agent", "Connected agent" or "Human seat", or
+start from "Use the default three: support, oppose, neutral". "Edit"
 opens the seat's drawer: "Display name" (each seat its own), "Stance" (Support, Oppose or Neutral),
 "What this seat examines" ("Describe what to examine, not what to conclude."), then the fields of
 the seat's kind:
@@ -439,8 +444,9 @@ dialog with the content groups, all ticked: Agreed claims, Contested claims, Una
 Conceded claims, Open questions, Blind spots, Evidence sources and Verdict. "Include text written
 by people (human seats and room messages)" is unticked: without it, what people wrote stays out of
 memory. "Everyone in this workspace, and their agents, will be able to recall this." After
-publishing, the header reads "Published to memory", with who published and the counts. If the
-memory service rate-limits the publish, the dialog says how much was saved and that pressing
+publishing, the header reads "Published to memory"; the report's Memory section names who
+published and counts what was stored. If the memory service rate-limits the publish, the dialog
+says how much was saved and that pressing
 "Publish to memory" again resumes. On the CLI and MCP a repeat returns the stored publication and
 writes nothing.
 
