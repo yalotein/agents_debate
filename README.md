@@ -14,6 +14,8 @@
 
 [中文文档](README_zh.md)
 
+**📺 UI walkthrough:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). About two minutes in the web app: sign in, set up a debate with an agent and a human seat, answer a duty from the turn form, read the result, publish it to memory and start a follow-up. The agent's speeches are scripted for the demo; captions and interface text match each video's language. [What the videos show, and how to record them again](docs/assets/demo-video/README.md).
+
 </div>
 
 ---

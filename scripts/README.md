@@ -1,6 +1,6 @@
 # scripts
 
-Repository scripts: the local gate, its pre-push hook and the scanners it runs.
+Repository scripts: the local gate, its pre-push hook, the scanners it runs and the recorder of the demo videos.
 
 | Path | What it is |
 | --- | --- |
@@ -8,5 +8,6 @@ Repository scripts: the local gate, its pre-push hook and the scanners it runs.
 | [gate_local.sh](gate_local.sh) | The local gate. Tier 1 (default, no services): tests, ruff, black, mypy, the three secret-scan modes, dependency and container audit, wheel build. `--tier 2` adds step `tier2` from [gate_tier2.sh](gate_tier2.sh): a throwaway Postgres container and the agents_memory platform on loopback, then the tests marked `tier2`. Prints `SKIPPED: <step or key name>` for a missing tool, runtime or checkout; a skip is not a pass |
 | [gen_secrets.sh](gen_secrets.sh), [secrets.sh](secrets.sh) | Make and load the host's `secrets.env` from [`config/secrets.env.example`](../config/secrets.env.example); see [docs/usage/secrets.md](../docs/usage/secrets.md) |
 | [hooks/pre-push](hooks/pre-push) | Runs the gate before each push. Install: `git config core.hooksPath scripts/hooks` |
+| [record_demo.sh](record_demo.sh), [record_demo.py](record_demo.py) | Records one demo video of the web app ([docs/assets/demo-video](../docs/assets/demo-video/README.md)): `bash scripts/record_demo.sh en <out.mp4>` (or `zh`). The shell script starts the tier-2 throwaway stack as [gate_contract.sh](gate_contract.sh) does (`AD_GATE_AM_ROOT` and `AD_GATE_PG_PORT` as for tier 2; removed on exit); the Python one makes one throwaway account and a team, plays the walk ([record_demo_walk.py](record_demo_walk.py); [record_demo_take.py](record_demo_take.py) holds the page's pointer and the marks that split a take into shots) in one browser with a scripted debater ([record_demo_text.py](record_demo_text.py) holds the words of both languages), and cuts the recording ([record_demo_cut.py](record_demo_cut.py)), the waits for the page left out, into a 1440x900 H.264 MP4 with one caption per step. Needs Playwright's Chromium, a built web app, `ffmpeg` and `ffprobe` |
 | [scan_secrets.py](scan_secrets.py) | Fails on credential-shaped strings in tracked files, candidate paths (`--candidate`), Git history (`--history`, minus the reviewed rows in [`config/secrets-history-allow.txt`](../config/secrets-history-allow.txt)) or release archives (`--artifacts`) |
 | [scan_container.sh](scan_container.sh) | Builds and scans both the `api` (web app built first) and `runner` (pinned Claude Code CLI from npmjs) targets, failing on any HIGH or CRITICAL OS CVE (pinned Trivy in Docker, honours `.trivyignore.yaml`) |
