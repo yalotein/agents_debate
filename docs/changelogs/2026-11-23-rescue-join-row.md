@@ -35,11 +35,14 @@ These records were written on 2026-11-24.
 - **J.7 web remainders (`74fc950`).** Invites sent to me and their landing (NEW-249, F59); the
   Workbench link (NEW-250, F60); the theme script as a file (NEW-251, F61); interventions
   preselected for every member (NEW-243, F63); the settings loading state (NEW-264); the room
-  switch race (NEW-276); the report follows `result.ready` (NEW-279); the A2A agent pages.
+  switch race (NEW-276); the report follows `result.ready` (NEW-279); the A2A parts of the Agents
+  page (register an A2A agent, the pinned card's status, accepting a changed card).
 - **J.8 room and identity remainders (`0530fb3`).** The late joiner's catch-up card, the
   restored-after-disconnect line, the 390 overflow menu, last seen, "Messages only", permalinks,
-  the live stop dialog, the sign-in dialog over the room, the invite and key pages. NEW-278 stays
-  open for three fields agents_memory does not send yet (I-048, I-055).
+  the live stop dialog, the sign-in dialog over the room, and, on the accept-invite page, the
+  workspace, the role and the expiry before Accept. On the invites and keys pages (Wave 6's) it
+  draws the invitee's email, a key's masked value and its last use only when agents_memory sends
+  them. NEW-278 stays open for those three fields (I-048, I-055).
 - **J.9 the Feishu Integrations page (`479f1b3`).** Bind, list and unbind senders, the readiness
   badge and the set-up steps (NEW-282); readiness by ruling F76, the bindings an owner's to read
   by F77.
@@ -76,12 +79,11 @@ These records were written on 2026-11-24.
   ```
 
   Every step passes but `secrets-history`, which waits on I-001.
-- **Checks run while writing these records** (2026-11-24): `pnpm -C web test` 30 files, 166
-  passed; the 22 Python files of the join row's tests with `-m "not tier2"`: 158 passed, 8
-  deselected; then the whole tier-1 suite with `-m "not tier2"`: 972 passed, 146 deselected;
-  `tests/test_public_docs_privacy.py` 5 passed; `scripts/scan_secrets.py` clean; the redaction
-  scan of the records leaves 7 hits, all the example addresses and UUID that were already there.
-  No tier-2 test was run by this step.
+- **Checks run while writing these records** (2026-11-24, run again after the correction):
+  `pnpm -C web test` 30 files, 166 passed; the whole tier-1 suite with `-m "not tier2"`: 972
+  passed, 146 deselected; `tests/test_public_docs_privacy.py` 5 passed; `scripts/scan_secrets.py`
+  clean; the redaction scan of the records leaves 7 hits, all the example addresses and UUID that
+  were already there. No tier-2 test was run by this step.
 
 ## Rulings
 
@@ -119,6 +121,15 @@ is then a plan row.
   tier-2 test, a live seat in a second process), but the run on a second machine was never made
   and needs one (I-060). NEW-338's canary step was redone in `c984298`, through the image's own
   entrypoint.
+- **Corrected after an independent reader read these records** (its findings RECORDS-1 to
+  RECORDS-7): NEW-279's fix is in `74fc950` (J.7), not `7fa957c`; the lobby presence of NEW-278
+  is in `0530fb3`; the peer-drop smoke test of NEW-293 moved to
+  `tests/bridges/test_feishu_route.py` with `63b517e`; NEW-245's word is pinned by
+  `web/src/locales/locales.test.ts` and its icon by `web/src/ledger.test.ts` and
+  `web/src/result.test.ts`; the heading levels of NEW-361 and the topic-edit rule of NEW-137 have
+  no test, and their rows say so; the invites, keys and agents pages are Wave 6's, and this
+  changelog and the handoff now name what the join row added to them; I-048 and I-055 are on the
+  Next lists.
 - **The register now:** 433 new findings, 414 fixed, 19 open; 45 of 48 root causes closed (RC-01
   is the owner's; RC-26 and RC-53 are row 10.5).
 

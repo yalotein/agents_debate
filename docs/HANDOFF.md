@@ -34,8 +34,11 @@ Current state of the repository for whoever picks it up next. Replace the
   `deploy/agents-debate.service.example` has contract coverage. Since the join row (`415081e`..
   `b15397d`, with its review fixes `05c2722`..`c984298`), the web app has the `debate-result/1`
   screen, the room's ledger panel and catch-up card, a human seat's turn form, the publish dialog,
-  a follow-up from a result, the Memory tab, the invites and keys pages, the A2A agent pages and
-  the Feishu Integrations page; `debates export` is a CLI composition (ruling F75); and an MCP
+  a follow-up from a result, the Memory tab, the pending invites on the Workspaces page and the
+  details the accept-invite page shows before Accept, the A2A parts of the Agents page and the
+  Feishu Integrations page. (The invites, keys and agents pages are Wave 6's; the join row added
+  to the first two the email, masked-key and last-used fields, drawn only when agents_memory
+  sends them: I-048, I-055.) `debates export` is a CLI composition (ruling F75); and an MCP
   client formats an export itself. 45 of 48 root causes are closed
   (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)).
@@ -74,7 +77,8 @@ Current state of the repository for whoever picks it up next. Replace the
   `4e6b8ccd`).
 - **Next:** row 10.5 (Chinese doc mirrors D4 and new UI demo recordings, closing RC-26 and
   RC-53), the plan rows the join row left on the [board](issues/README.md) (I-039 to I-041,
-  I-043, I-046, I-050, I-051, I-057 to I-059), the DONE WHEN 4/5 end-to-end live proof,
+  I-043, I-046, I-048, I-050, I-051, I-055, I-057 to I-059; I-048 and I-055 are fields
+  agents_memory must send, and they hold NEW-278 open), the DONE WHEN 4/5 end-to-end live proof,
   clean-environment full gates, final whole-system review rounds, and PRs.
 - **New findings while working:**
   [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (433, 19 open:
@@ -86,7 +90,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
-| 2026-11-23 | Rescue join row (J.1 to J.9 and its Check): result screen, ledger panel, human turn form, the memory, invite and agent pages, the Feishu Integrations page, merged onto the review branch with its review fixes; rulings F74-F82 | [changelog](changelogs/2026-11-23-rescue-join-row.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
+| 2026-11-23 | Rescue join row (J.1 to J.9 and its Check): result screen, ledger panel, human turn form, the Memory tab and publish dialog, pending invites, the A2A parts of the Agents page, the Feishu Integrations page, merged onto the review branch with its review fixes; rulings F74-F82 | [changelog](changelogs/2026-11-23-rescue-join-row.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-23 | Rescue row 10.2 (runner Docker image, Trivy scan, compose runner, systemd contract) and agents_memory remainder (`NEW-069`, `NEW-070`) | [changelog](changelogs/2026-11-23-rescue-row-10-2-and-am-remainder.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue Wave 8: memory through the front door (recall at start, publish, follow-ups, one contract test in both gates) | [changelog](changelogs/2026-11-22-rescue-wave-8.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) |
 | 2026-11-22 | Rescue row 10.1: Feishu bridge as an API client behind one inbound gate, owner-made sender bindings | [changelog](changelogs/2026-11-22-rescue-row-10-1-feishu-bridge.md) |
