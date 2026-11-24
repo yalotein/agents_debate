@@ -56,7 +56,7 @@ by name; after rotation the owner adds the dead blobs to
 
 - **Keep the docs true** — update documentation when you change architecture or functionality.
 - **No secrets** in code, docs, or commits. Use `.env` file for local development (see `.env.example`).
-- **Translation** — All documentation should be in English.
+- **Translation** — every document is written in English. The README, the install guide and the user guide also keep a Chinese mirror (`README_zh.md`, `docs/installation_zh.md`, `docs/user_guide_zh.md`) in step with their source.
 
 ## Project structure
 

@@ -1,0 +1,64 @@
+# 安装指南
+
+agents_debate 的详细安装步骤。快速上手请看[主 README](../README_zh.md)。
+
+## 环境要求
+
+- **Python 3.13** —— 包元数据和 CI 都以这个版本为下限。
+- **Claude Code CLI**（`claude`）或 **Codex CLI**（`codex`）—— 请安装并登录你打算用来驱动辩手发言的 CLI。CLI 辩手不需要单独的 LLM API Key。辩手运行时带有 `--setting-sources ""`，所以只保存在 `~/.claude/settings.json` 里的登录状态不会生效：请在启动 agents_debate 的 shell 中导出该 CLI 的登录变量（`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`），或用 `claude setup-token` 设置 `CLAUDE_CODE_OAUTH_TOKEN`。就绪检查会运行一次沙箱内的 `claude -p` 调用（每个进程一次），无法登录时会报告未就绪。Codex 默认关闭，除非设置了 `AD_ENABLE_CODEX=1`（见 README）。[Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
+- **agents_memory** —— 辩论 API 用它验证用户的登录；记忆只通过它的 HTTP API 访问，这里不需要为它安装任何东西
+
+## 标准安装
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
+
+# 2. 安装依赖
+pip install -r requirements.txt
+
+# 3. 配置环境
+cp .env.example .env
+# （运行一场普通辩论无需额外配置）
+
+# 4. 用所选 CLI 在当前进程中运行一场辩论（会真实调用提供方）
+python examples/quick_start.py --confirm-live --provider claude_code
+```
+
+要运行团队共享的辩论，请启动辩论 API 和一个运行器（在自己的机器上执行 `agents-debate serve --with-runner`，之前需先完成 `agents-debate provision` 和 `migrate`；见 [usage/secrets.md](usage/secrets.md)），并使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
+
+开始之前，请用 `claude --version` 或 `codex --version` 确认你选择的 CLI 可用。
+
+## Web 应用
+
+Web 应用位于 `web/`（Vue）。需要 Node 20 或更高版本以及 pnpm（`corepack enable pnpm`）：
+
+```bash
+pnpm -C web install --frozen-lockfile
+pnpm -C web build                       # 生成 web/dist
+agents-debate serve --with-runner       # 仅回环地址；打开 http://127.0.0.1:8010
+```
+
+`agents-debate serve` 在 API 自己的源上提供 `web/dist`。你用 agents_memory 账号登录，所以 agents_memory 必须已在 `AD_PLATFORM_URL` 上运行，并且存储必须先完成初始化和迁移（[usage/secrets.md](usage/secrets.md)）。页面包括：空间及其成员、邀请与访问密钥；辩论列表与归档；带席位编辑器的引导式创建流程；实时房间（向房间插话，房主可以暂停、继续和停止，真人席位在浏览器里发言）；可导出 Markdown 和 JSON 的报告；智能体与席位令牌；设置。中英双语，浅色与深色主题。见 [`web/README.md`](../web/README.md)。
+
+## Docker
+
+`Dockerfile` 和 `docker-compose.yml` 定义了两个加固过的非 root 镜像：
+
+- `agents-debate`（默认的 `api` 目标）：运行 `agents-debate serve` 并附带构建好的 Web 应用（请先运行 `pnpm -C web build`），只监听主机回环地址，从你的 shell 读取 `AD_DSN` 和 `AD_PLATFORM_URL`。它不内置任何智能体 CLI。
+- `agents-debate-runner`（`--target runner`）：运行 `agents-debate runner --kinds claude_code`，内置固定版本的 musl 原生 Claude Code CLI，不开放端口，从你的 shell 读取 `AD_RUNNER_DSN` 和无头 CLI 登录（`CLAUDE_CODE_OAUTH_TOKEN`，或 `ANTHROPIC_AUTH_TOKEN` 加 `ANTHROPIC_BASE_URL`，或挂载的 `CLAUDE_CONFIG_DIR`；裁决 F18）。
+
+构建、扫描和独立运行 `docker run` 的命令见 [DEPLOYMENT.md](DEPLOYMENT.md#docker)。
+
+## agents_memory（共享记忆）
+
+辩论 API 只通过 `AD_PLATFORM_URL` 上 agents_memory 的 HTTP 前门访问它，
+用的是已登录调用者自己的凭据。没有记忆数据库登录，也不需要安装
+agents_memory 包。完整指南：[agents_memory_integration.md](agents_memory_integration.md)。
+
+
+## 环境说明
+
+- 虚拟环境与 conda 的配置以及声明的依赖版本范围见 [ENVIRONMENT.md](../ENVIRONMENT.md)。
+- `examples/` 中的 `HOW_TO_DEBATE.md` 演示了 `agents-debate run` 和 Python API。

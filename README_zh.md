@@ -10,7 +10,7 @@
 [![Claude Code](https://img.shields.io/badge/Agents-Claude%20Code-7c3aed)](https://claude.ai/code)
 [![Codex CLI](https://img.shields.io/badge/Agents-Codex-7c3aed)](https://developers.openai.com/codex/cli)
 
-[快速开始](#-quick-start) · [功能总览](#-你将获得) · [工作原理](#-how-it-works) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
+[快速开始](#-快速开始) · [功能总览](#-你将获得) · [工作原理](#-工作原理) · [完整文档](docs/README.md) · [报告问题](docs/issues/README.md)
 
 [English](README.md)
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 🤔 What is agents_debate?
+## 🤔 agents_debate 是什么？
 
 **agents_debate** 是一个开箱即用的 **多智能体辩论平台**。
 给它一个辩题，多个 AI 智能体分持立场、可使用当前可用的检索工具、在结构化轮次中互相反驳，
@@ -39,9 +39,9 @@
 - 🔎 **记录搜索状态** —— 每次发言都记录搜索是否关闭、是否观察到调用、调用失败或返回来源链接；有链接不代表来源支持论点
 - 🧑‍🏫 **教学与思辨工具** —— 展示一个观点如何被攻击、被修正、被总结
 - 👥 **共享辩论** —— 在辩论 API 上运行的辩论，空间里的每个人都能旁听、插话或占一个席位
-- 💾 **经由前门访问记忆** —— 只通过 [agents_memory](https://github.com/yalotein/agents_memory) 的 HTTP API、用你自己的登录访问记忆；辩论开始时会召回相关的早先辩论，作为加了围栏和标注的背景；房主用自己的凭据发布已结束的辩论（每个账本条目一条发现，带最终状态、发言人和立场）
+- 💾 **经由前门访问记忆** —— 只通过 [agents_memory](https://github.com/yalotein/agents_memory) 的 HTTP API、用你自己的登录访问记忆；辩论开始时会回溯相关的早先辩论，作为加了围栏和标注的背景；房主用自己的凭据发布已结束的辩论（每个账本条目一条发现，带最终状态、发言人和立场）
 
-## ✨ Why agents_debate?
+## ✨ 为什么选择 agents_debate？
 
 agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩论状态机、由 provider
 驱动的智能体、Judge、带运行器的辩论 API、承载实时房间的 Web 应用，以及必需的
@@ -57,32 +57,32 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - 辩论语言：`--language en|zh`；不填时跟随辩题（含中文字符即为 `zh`）。系统消息、阶段名称和裁判的标签都跟随辩论语言；`--lang` 设置终端自身的语言
 
 ### 2. 人的控制权（Human-in-the-loop）
-- 发给房间的消息：给所有人的评论或给某个席位的问题，会作为数据随该席位的下一次发言送达；不会打断正在进行的发言
-- 给人的席位：成员可占用人类席位，在浏览器或终端里撰写发言
-- 暂停 / 继续 / 停止：主持人的控制；停止会立即结束各轮，Judge 不给出综合结论
+- 发给房间的消息：给所有人的评论或给某个席位的问题，会作为加了围栏的数据随该席位的下一次发言送达；不会打断正在进行的发言
+- 给人的席位：成员可占用真人席位，在浏览器或终端里撰写发言
+- 暂停 / 继续 / 停止：房主的控制；停止会立即结束各轮，Judge 不给出综合结论
 - 各个入口一致：CLI、HTTP 和 MCP 上的 `debates pause|resume|stop` 与 `debates say`
 
 ### 3. 界面
-- 🖥️ **Web 应用**（[`web/`](web/README.md)，由 `agents-debate serve` 提供）：中英双语、浅色与深色、手机宽度；用 agents_memory 账号登录；工作空间与成员、带席位编辑器的引导式创建流程、多人共享的实时房间（刷新后从上次事件继续）、报告页、智能体与席位令牌
-- ⌨️ **CLI、MCP 与 Python API**：面向辩论 API 的 `agents-debate run "辩题"` 和 `agents-debate debates ...`，同样的能力也以 MCP 工具提供；[带确认的示例脚本](examples/quick_start.py)和 Python API 在本进程内运行一场辩论
+- 🖥️ **Web 应用**（[`web/`](web/README.md)，由 `agents-debate serve` 提供）：中英双语、浅色与深色、手机宽度；用 agents_memory 账号登录；空间与成员、带席位编辑器的引导式创建流程、多人共享的实时房间（刷新后从上次事件继续）、报告页、智能体与席位令牌
+- ⌨️ **CLI、MCP 与 Python API**：面向辩论 API 的 `agents-debate run "topic"` 和 `agents-debate debates ...`，同样的能力也以 MCP 工具提供；[带确认的示例脚本](examples/quick_start.py)和 Python API 在本进程内运行一场辩论
 
 ### 4. 记忆与导出
-- [agents_memory](https://github.com/yalotein/agents_memory)：辩论 API 只通过 HTTP（`AD_PLATFORM_URL`）、用调用者自己的凭据访问它；没有记忆数据库登录，也无需安装 agents_memory 包。`agents-debate doctor` 会检查记忆服务是否提供本版本调用的七个工具。开始时的召回通过这一前门、用发起辩论的房主的凭据运行，发布已结束的辩论也是如此（`agents-debate memory publish ID`，或在 `agents-debate run` 结束时发布，除非加 `--no-publish`）；旧的直连数据库路径和逐条发言写入已删除。
-- 辩论 API 上的辩论逐条发言存入工作空间的租户存储；报告页可导出 Markdown 和 JSON。旧版本写出的 JSON 存档（`outputs/debate_*.json`）可用 `agents-debate import-archive` 导入为已结束的辩论。Python API 直接返回结果，不写任何文件
+- [agents_memory](https://github.com/yalotein/agents_memory)：辩论 API 只通过 HTTP（`AD_PLATFORM_URL`）、用调用者自己的凭据访问它；没有记忆数据库登录，也无需安装 agents_memory 包。`agents-debate doctor` 会检查记忆服务是否提供本版本调用的七个工具。开始时的回溯通过这一前门、用发起辩论的房主的凭据运行，发布已结束的辩论也是如此（`agents-debate memory publish ID`，或在 `agents-debate run` 结束时发布，除非加 `--no-publish`）；旧的直连数据库路径和逐条发言写入已删除。
+- 辩论 API 上的辩论逐条发言存入空间的租户存储；报告页可导出 Markdown 和 JSON。旧版本写出的 JSON 存档（`outputs/debate_*.json`）可用 `agents-debate import-archive` 导入为已结束的辩论。Python API 直接返回结果，不写任何文件
 
 ### 5. 部署
-- 从源码检出后可用 pip 安装；wheel 包含引擎、辩论 API 与运行器；Web 应用在源码检出中构建（`pnpm -C web build`），Docker 镜像中已包含
-- 自托管：API、运行器和存储都在你的主机上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；在房主用自己的凭据发布已结束的辩论之前，不会向 agents_memory 写入任何内容。人写的文字（人类席位的论点和提问、旁听席的提问）以及可能引用它们的裁决不会进入共享记忆，除非房主发布时加入 `human_text`；agents_debate 自身不调用任何模型 API。
+- 从源码检出后一条命令即可用 pip 安装；自托管。wheel 包含引擎、辩论 API 与运行器（`pip install agents-debate[server]`）；Web 应用在源码检出中构建（`pnpm -C web build`），Docker 镜像中已包含
+- 自托管：API、运行器和存储都在你的主机上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；在房主用自己的凭据发布已结束的辩论之前，不会向 agents_memory 写入任何内容。人写的文字（真人席位的主张和提问、房间的提问）以及可能引用它们的裁决不会进入共享记忆，除非房主发布时加入 `human_text`；agents_debate 自身不调用任何模型 API。
 
-## 🚀 Quick Start
+## 🚀 快速开始
 
 ### 前置要求
 
-- **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、工作空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
+- **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
 - **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
 - **[Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli)** 已安装并登录（辩手与 Judge 由本机 CLI 驱动，无需任何模型 API Key）
 
-除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会取消其工作区只读沙箱。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。Judge 始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
 
 ### 启动步骤（安装与启动顺序）
 
@@ -124,7 +124,7 @@ agents-debate doctor
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
 
-`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`ledger show`、`result show --format json|md`、`memory publish`、`bridges bind|list|unbind`、`doctor`、`serve`、`runner`、`bridge feishu` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "辩题" --seat 名字:立场:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
+`agents-debate` 是辩论 API 的客户端：`agents-debate auth login|logout|whoami`、`workspaces`、`members`、`invites`、`keys`、`debates create|list|show|update|delete|export|events|watch|start|pause|resume|stop|say`、`agents`、`seats`、`turns`、`ledger show`、`result show --format json|md`、`memory publish`、`bridges bind|list|unbind`、`doctor`、`serve`、`runner`、`bridge feishu` 和 `mcp serve`，见 [docs/api.md](docs/api.md)。`agents-debate run "topic" --seat NAME:STANCE:claude_code ...` 会创建并启动一场辩论、跟随进展、发布到记忆（除非加 `--no-publish`）并打印结果；在自己的机器上，`agents-debate serve --with-runner` 同时托管 API 和运行器（仅限回环地址）。运行会真实调用 CLI 提供方，可能消耗已登录账号的额度。旧的向导、快速和演示模式（`agents-debate legacy`）已删除。不经过 API、在本进程内运行：
 
 ```bash
 python examples/quick_start.py --confirm-live --provider claude_code
@@ -171,7 +171,7 @@ Web 应用（请先执行 `pnpm -C web build`），仅发布在本机回环地�
 
 </details>
 
-## 🧠 How it works
+## 🧠 工作原理
 
 ```mermaid
 flowchart TB
@@ -204,10 +204,11 @@ flowchart TB
 ```
 
 **辩手 ≠ LLM 调用**：每次辩手发言都通过所选的 Claude Code 或 Codex CLI 执行；可用的检索工具取决于 provider 和具体配置。智能体会被提示搜索支持性来源，
-引用 URL 检查只报告链接是否响应，不代表引用内容或事实已核验；仅格式检查的链接不会被访问，格式无效的链接会单独标记。
+提取出的引用除了正则格式检查之外，还会做一次有上限的 URL 响应检查（HEAD，失败时回退到单字节的 range GET，5 秒超时，每次发言最多 4 次探测；超出上限或遇到网络错误的链接记为“未检查”，从不记为失败；`AGENTS_DEBATE_CITATION_CHECK=0` 可关闭）。
+每个来源带有 `verified`（URL 有响应，未核实内容）和 `format_valid`（定位符格式正确）。搜索活动单独报告，与引用状态分开。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
 
-## 🧪 Tests
+## 🧪 测试
 
 ```bash
 pytest tests/test_basic.py tests/test_memory_front_door.py    # hermetic 单测
@@ -216,22 +217,23 @@ ruff check agents_debate/                                      # 静态检查
 bash scripts/gate_local.sh --tier 2                            # 完整门禁（含服务）
 ```
 
-## 🗺️ Roadmap
+## 🗺️ 路线图
 
-- [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆召回
+- [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
 - [x] Codex CLI provider — 使用本机登录状态并在只读沙箱中运行
 - [ ] v0.2 — 更丰富的记忆检索
 - [ ] v1.0 — 自定义 provider/节点插件 API、一条命令 Docker 部署、打包发行
 
-## 🌍 Community & support
+## 🌍 社区与支持
 
 - 📖 完整文档：[`docs/README.md`](docs/README.md)
 - 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
-- 🐛 问题反馈：先搜索 [GitHub Issues](https://github.com/yalotein/agents_debate/issues)；报告中不得包含凭据、私密辩论内容或原始认证输出
+- 📁 仓库地图：Python 包 [`agents_debate/`](agents_debate/README.md) · Web 应用 [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · 智能体设置 [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
+- 🐛 问题反馈：先搜索 [GitHub Issues](https://github.com/yalotein/agents_debate/issues)；安全敏感问题的报告中不得包含凭据、私密辩论内容或原始认证输出
 
 贡献来自 Yalotein 的开发 worker 与协作者。流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
-## ⚖️ License
+## ⚖️ 许可证
 
 [MPL-2.0](LICENSE)
 

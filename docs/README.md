@@ -7,11 +7,20 @@ Documentation for the agents_debate multi-agent debate platform.
 | Document | Content |
 |---|---|
 | [Installation](installation.md) | Requirements, pip/Docker install, the web app, optional integrations |
+| [User guide](user_guide.md) | For the people who use the product: sign in, teams, members, invites and access keys, create and follow a debate in the web app, take a human seat, read the result, publish to memory and start a follow-up, the Feishu page; then the same from the CLI, the HTTP API and MCP |
 | [Architecture](architecture.md) | Components, debate lifecycle, people in the room and memory design |
 | [API Reference](api.md) | Python API, configuration models, CLI, the debate API |
 | [Deployment](DEPLOYMENT.md) | Local source path, the API and runner services, package boundary, Docker image, and remote security contract |
 | [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
 | [Feishu bridge](usage/feishu-bridge.md) | `agents-debate bridge feishu`: one debate in one Feishu group, sender bindings, the inbound gate, the owner's live-group steps |
+
+The three user-facing documents also have a Chinese mirror, kept in step with its English source (rule 4 in [`CLAUDE.md`](../CLAUDE.md); `tests/test_doc_mirrors.py` compares the headings of each pair):
+
+| Chinese mirror | Mirror of |
+|---|---|
+| [中文 README](../README_zh.md) | [README.md](../README.md) |
+| [安装指南](installation_zh.md) | [Installation](installation.md) |
+| [用户指南](user_guide_zh.md) | [User guide](user_guide.md) |
 
 ## Feature guides
 

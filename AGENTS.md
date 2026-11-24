@@ -44,7 +44,10 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
    The local gate (`scripts/gate_local.sh`) runs `python3 scripts/scan_secrets.py --self-test`,
    the tracked-file scan and `--history`; `--history` is expected to fail until I-001 is closed.
    `--candidate` (which also reads ignored files such as `.env`) is for release freezes.
-4. **Translation** - All documentation should be in English.
+4. **Translation** - Every document is written in English first. The three user-facing
+   documents (the README, the install guide and the user guide) also keep a Chinese
+   mirror in step with their source: `README_zh.md`, `docs/installation_zh.md` and
+   `docs/user_guide_zh.md`. `tests/test_doc_mirrors.py` compares the headings of each pair.
 5. **Parity.** A capability exists once, in `CAPS` (`agents_debate/service/registry.py`); the HTTP routes, the CLI tree and the MCP tools are generated from it. It is done when HTTP, CLI and MCP have it, or the registry records why a face is missing (`secret_in_or_out`, `administration`, `browser_transport`). Never write a route, command or tool by hand beside the registry. Every error code lives in `agents_debate/errors.py` with both texts in `agents_debate/locales/`.
 
 ## Commands
