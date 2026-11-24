@@ -18,8 +18,8 @@ turns are typed into the turn form as a member would type them.
 
 | Path | What it is |
 | --- | --- |
-| [demo.en.mp4](demo.en.mp4) | English UI, English captions; 2 min 08 s; 5.8 MB; 1440×900 H.264 MP4, no audio |
-| [demo.zh.mp4](demo.zh.mp4) | Chinese UI, Chinese captions, with one line of the interface in English; 2 min 11 s; 5.0 MB; 1440×900 H.264 MP4, no audio |
+| [demo.en.mp4](demo.en.mp4) | English UI, English captions; 2 min 09 s; 5.6 MB; 1440×900 H.264 MP4, no audio |
+| [demo.zh.mp4](demo.zh.mp4) | Chinese UI, Chinese captions, with one line of the interface in English; 2 min 09 s; 4.9 MB; 1440×900 H.264 MP4, no audio |
 
 ## What each video shows
 
