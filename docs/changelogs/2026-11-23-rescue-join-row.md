@@ -24,7 +24,8 @@ These records were written on 2026-11-24.
   E03 probe sends only allowed keys (NEW-266); the bridge's write after the deadline closes
   quietly (NEW-293).
 - **J.3 names in the room (`cbd758d`).** "Here now" and a human seat's holder show the sender
-  name (NEW-277, F40); the setup lobby shows who is present.
+  name (NEW-277, F40); the setup lobby's seat lines name a human seat's holder the same way (the
+  lobby's own presence list is J.8's, `0530fb3`).
 - **J.4 result screen and ledger panel (`7fa957c`).** The `debate-result/1` screen, the room's
   ledger panel with the claim states including `agreed` (NEW-245, F62).
 - **J.5 a human seat answers its duties (`c0be978`).** The turn form builds the footer from
@@ -39,10 +40,10 @@ These records were written on 2026-11-24.
   page (register an A2A agent, the pinned card's status, accepting a changed card).
 - **J.8 room and identity remainders (`0530fb3`).** The late joiner's catch-up card, the
   restored-after-disconnect line, the 390 overflow menu, last seen, "Messages only", permalinks,
-  the live stop dialog, the sign-in dialog over the room, and, on the accept-invite page, the
-  workspace, the role and the expiry before Accept. On the invites and keys pages (Wave 6's) it
-  draws the invitee's email, a key's masked value and its last use only when agents_memory sends
-  them. NEW-278 stays open for those three fields (I-048, I-055).
+  the live stop dialog, the sign-in dialog over the room, the lobby's presence list, and, on the
+  accept-invite page, the workspace, the role and the expiry before Accept. On the invites and
+  keys pages (Wave 6's) it draws the invitee's email, a key's masked value and its last use only
+  when agents_memory sends them. NEW-278 stays open for those three fields (I-048, I-055).
 - **J.9 the Feishu Integrations page (`479f1b3`).** Bind, list and unbind senders, the readiness
   badge and the set-up steps (NEW-282); readiness by ruling F76, the bindings an owner's to read
   by F77.
@@ -122,10 +123,10 @@ is then a plan row.
   and needs one (I-060). NEW-338's canary step was redone in `c984298`, through the image's own
   entrypoint.
 - **Corrected after an independent reader read these records** (its findings RECORDS-1 to
-  RECORDS-7): NEW-279's fix is in `74fc950` (J.7), not `7fa957c`; the lobby presence of NEW-278
-  is in `0530fb3`; the peer-drop smoke test of NEW-293 moved to
-  `tests/bridges/test_feishu_route.py` with `63b517e`; NEW-245's word is pinned by
-  `web/src/locales/locales.test.ts` and its icon by `web/src/ledger.test.ts` and
+  RECORDS-8): NEW-279's fix is in `74fc950` (J.7), not `7fa957c`; the lobby presence of NEW-278
+  is in `0530fb3`, and the J.3 line above no longer credits `cbd758d` with it; the peer-drop smoke
+  test of NEW-293 moved to `tests/bridges/test_feishu_route.py` with `63b517e`; NEW-245's word is
+  pinned by `web/src/locales/locales.test.ts` and its icon by `web/src/ledger.test.ts` and
   `web/src/result.test.ts`; the heading levels of NEW-361 and the topic-edit rule of NEW-137 have
   no test, and their rows say so; the invites, keys and agents pages are Wave 6's, and this
   changelog and the handoff now name what the join row added to them; I-048 and I-055 are on the
