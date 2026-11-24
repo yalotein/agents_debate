@@ -92,8 +92,8 @@ Current state of the repository for whoever picks it up next. Replace the
   I-067 (the engine's cap, the CLI's help text, two Chinese labels, links to the mirrors, a duty
   the turn form may offer and the hub drops, the English reason of a concession).
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (462, 29 open:
-  NEW-150, NEW-278, 17 found by the join row and 10 by row 10.5, each with its board row).
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (462, 28 open:
+  NEW-150, NEW-278, 17 found by the join row and 9 by row 10.5, each named by its board row).
   Rulings F1-F84 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F83 and F84 came from
   row 10.5, F74 to F82 from the join row.

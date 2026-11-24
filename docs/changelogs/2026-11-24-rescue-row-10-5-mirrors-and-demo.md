@@ -2,7 +2,7 @@
 
 Plan: [2026-11-21 rescue](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md).
 New findings: [43-new-findings.md](../review/2026-11-21-three-layer-review/43-new-findings.md)
-(NEW-434 to NEW-462; the row's 10 open findings are on the [board](../issues/README.md)).
+(NEW-434 to NEW-462; the row's 9 open findings are named on the [board](../issues/README.md)).
 
 Row 10.5 ran in its own worktree (`rescue/w105-docs`) in two asks, the mirrors and the videos,
 and was cherry-picked onto the review branch (`ff86af5` to `f59c6a0`: 4 commits, each with the
@@ -131,8 +131,12 @@ reports, the notes at the end say so.
   - Fixed in `f59c6a0` (two): a Chinese caption that used a state word no screen shows, and a
     caption that promised what its shot does not show (VIDEO-2, VIDEO-3); both videos were
     recorded again.
-  - Made true in the documents, their cause left open: VIDEO-1 (the Chinese video keeps one
-    English line, I-067) and the second half of DOCS-1 (the engine's cap, I-061).
+  - DOCS-1, the High, is a finding about a document, and the document is what changed: it is
+    closed with its fix (`NEW-450`). What it uncovered, the engine's cap and the brief's limit,
+    is a row of its own on the board, I-061.
+  - VIDEO-1 is made true in the documents and stays open as a Medium the row defers (`NEW-460`,
+    I-067): the Chinese video keeps one English line until the hub writes the reason in the
+    debate's language.
 - **The gate on the merged tree**, run by the coordinator at `f59c6a0` (row 10.5 with its review
   fixes):
 
@@ -172,20 +176,29 @@ Each takes the option smaller in code; F83 also corrects the design.
 
 ## New findings
 
-- **NEW-434 to NEW-462 (29):** 16 notes of the two lanes and the review's 13. Nineteen are
-  closed or ruled on the review branch; 10 are open, each with its issue row: I-061 (NEW-450,
-  the engine's cap), I-062 (NEW-436, NEW-437, the CLI's help text), I-063 (NEW-439), I-064
-  (NEW-443), I-065 (NEW-445), I-066 (NEW-446), I-067 (NEW-460 and NEW-447, one defect). NEW-438
-  is the roster's missing remote-agent button, on the board since the join row as I-051
-  (NEW-355).
+- **NEW-434 to NEW-462 (29):** 16 notes of the two lanes and the review's 13. Twenty are
+  closed or ruled on the review branch; 9 are open, each named by its issue row: I-062 (NEW-436,
+  NEW-437, the CLI's help text), I-063 (NEW-439), I-064 (NEW-443), I-065 (NEW-445), I-066
+  (NEW-446), I-067 (NEW-460 and NEW-447, one defect) and I-051 (NEW-438, the roster's missing
+  remote-agent button, the same gap as NEW-355, on the board since the join row).
+- **The review's High is closed; its cause is on the board.** NEW-450 (DOCS-1) was a finding about
+  the guide, and the guide is fixed (`422e18a`). What it uncovered is not closed: the form and the
+  service still take 8 debaters and a brief of 20,000 characters where the engine runs 6 and
+  10,000. That is I-061, a row of its own.
 - **Closed as stated:** NEW-435. `README.md`'s "at most 6 agents" looked stale to the mirrors
   lane beside a service that takes 8. It is what runs (the runner raises for 7 and for 8); the
-  mismatch is NEW-450's.
+  mismatch is I-061's.
 - **Counted while checking, inside NEW-437:** the server's Chinese catalogue names an agent 代理
   on 28 lines where the glossary says 智能体, and the web catalogue never does. Whether each is
   meant was not judged; the row is I-062.
-- **The register now:** 462 new findings, 433 fixed, 29 open; 47 of 48 root causes closed (RC-01
+- **The register now:** 462 new findings, 434 fixed, 28 open; 47 of 48 root causes closed (RC-01
   is the owner's).
+- **Corrected after an independent reader read these records** (its findings REC-1 to REC-3):
+  NEW-450 first read "open", which deferred a High although goal.md lets only a Medium or a Low
+  be deferred; it now reads as fixed in the documents with its cause at I-061, as NEW-408 does
+  with I-054, and the open count is 28 where these records state it. I-051's source cell now
+  names NEW-438 as well as NEW-355. Design 40 section 9's state column says what the mirrors are
+  today. The history line of this row was corrected in place for the count, not appended to.
 
 ## Blocked on the owner
 
