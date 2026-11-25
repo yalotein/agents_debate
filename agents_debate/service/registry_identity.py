@@ -13,6 +13,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
+from ..errors import CODES
 from . import identity as idn
 
 Face = Literal["http", "cli", "mcp", "web"]
@@ -38,8 +39,17 @@ class Cap:
     emits: tuple[str, ...] = ()  # event types this capability may write
     destructive: bool = False  # the CLI asks or needs --yes; the web app shows a confirm step
     success: int = 200
+    #: A code it answers with details of a declared shape: code -> the model of ``details``
+    #: (``ApiError(code, Model(...).model_dump(mode="json"))``). The HTTP face documents each
+    #: as that status code's answer, the parity test keeps the shapes in the golden file. At
+    #: most one per status code: an answer has one documented shape.
+    errors: Mapping[str, type[BaseModel]] = MappingProxyType({})
 
     def __post_init__(self) -> None:
+        if any(code not in CODES for code in self.errors):
+            raise ValueError(f"{self.id}: errors names a code outside the catalogue")
+        if len({CODES[code][0] for code in self.errors}) != len(self.errors):
+            raise ValueError(f"{self.id}: two of its errors share an HTTP status code")
         for face in FACES:
             present, reason = face in self.faces, self.face_reason.get(face)
             if present and reason is not None:

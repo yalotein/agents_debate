@@ -37,6 +37,8 @@ GOLDEN = Path(__file__).parent / "golden" / "faces.json"
 WEB_API = Path(__file__).parent.parent / "web" / "src" / "api"
 #: Wrappers exported under web/src/api that are no capability: name -> its transport route.
 TRANSPORT_WRAPPERS = {"service_meta": ("GET", "/ad/v1/meta")}
+#: The keys of AM's error envelope, which a documented error adds nothing to.
+ENVELOPE = {"code", "message", "message_zh", "request_id", "details"}
 #: A second wrapper of one capability, where a page needs two forms of its body: name -> operationId.
 SAME_OPERATION = {"seats_release": "seats_assign"}
 #: Where a wrapper starts, and its call: ``call<...>('<METHOD>', ...``.
@@ -164,6 +166,12 @@ def table(openapi: tuple[dict, list], tools: dict[str, Any]) -> dict[str, Any]:
             row["mcp"] = [cap.mcp, mcp_arguments(tool), tool.description.endswith(UNTRUSTED)]
         if cap.mcp_omit:
             row["mcp_omit"] = dict(sorted(cap.mcp_omit.items()))
+        if cap.errors:
+            row["errors"] = {
+                code: {"status": CODES[code][0], "exit": CODES[code][1],
+                       "details": model.model_json_schema()}
+                for code, model in sorted(cap.errors.items())
+            }  # fmt: skip
         caps[cap.id] = row
     return {
         "capabilities": caps,
@@ -196,6 +204,22 @@ def test_every_capability_has_every_face_or_a_reason_and_names_are_unique():
         assert len(values) == len(set(values)), attribute
 
 
+def component(doc: dict, schema: dict) -> dict:
+    """The component a ``$ref`` names."""
+    named: dict = doc["components"]["schemas"][schema["$ref"].rsplit("/", 1)[1]]
+    return named
+
+
+def documented_details(doc: dict, answer: dict) -> str:
+    """The name of the details model an operation documents for one status code: the envelope's
+    (AM's five keys, nothing added) ``details``."""
+    schema = answer["content"]["application/json"]["schema"]
+    envelope = component(doc, schema)
+    error = component(doc, envelope["properties"]["error"])
+    assert set(error["properties"]) == ENVELOPE
+    return str(component(doc, error["properties"]["details"])["title"])
+
+
 def test_http_routes_are_the_registry_and_nothing_else(openapi):
     doc, routes = openapi
     served = set()
@@ -208,6 +232,9 @@ def test_http_routes_are_the_registry_and_nothing_else(openapi):
         assert op["operationId"] == cap.id.replace(".", "_"), cap.id
         assert set(http_arguments(doc, cap)) == set(cap.req.model_fields), cap.id
         assert op.get("x-destructive", False) is cap.destructive, cap.id  # the web app asks
+        for code, model in cap.errors.items():  # each declared shape is that status's answer
+            status = str(CODES[code][0])
+            assert documented_details(doc, op["responses"][status]) == model.__name__, cap.id
         served.add((method, path))
     documented = {(m.upper(), p) for p, ops in doc["paths"].items() for m in ops}
     assert documented == served, "an OpenAPI operation outside CAPS"

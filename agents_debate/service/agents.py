@@ -28,6 +28,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 from ..errors import ApiError
+from .card import card_changed
 from .context import Ctx
 from .debates import Strict, Text
 
@@ -268,8 +269,10 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     is fetched again first; one that changed since it was pinned makes the agent
     ``unverified`` (``AGENT_NOT_VERIFIED``) unless a workspace owner accepts it with
     ``accept_card``, which pins it again. No transaction is held while the network answers.
-    A probe that sends the stored credential is the agent's registrant's or a workspace
-    owner's (ruling F45): anyone else has the card compared, then ``OWNER_REQUIRED``."""
+    The refusal's details are ``CardChanged`` (``card.py``): both cards, so a person can compare
+    them before accepting. A probe that sends the stored credential is the agent's registrant's
+    or a workspace owner's (ruling F45): anyone else has the card compared, then
+    ``OWNER_REQUIRED``."""
     import psycopg  # not at import: the CLI's tree loads this module without a driver
 
     from .. import db
@@ -279,7 +282,9 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
         agent_id = find(ctx, req.agent_id, "a2a")[0]
         row = ctx.conn.execute(
-            "SELECT card_url, card_sha256 FROM agents_debate.agents WHERE id = %s", (agent_id,)
+            "SELECT card_url, card_sha256, card, interface_url FROM agents_debate.agents"
+            " WHERE id = %s",
+            (agent_id,),
         ).fetchone()
         try:
             with ctx.conn.transaction():  # the definer refuses (F45): this savepoint ends
@@ -296,7 +301,9 @@ def check(ctx: Ctx, req: CheckRequest) -> Agent:
     changed = card["card_sha256"] != row[1]
     if changed and not req.accept_card:
         _after_check(ctx, agent_id, "unverified", "AGENT_NOT_VERIFIED")
-        raise ApiError("AGENT_NOT_VERIFIED", {"reason": "card_changed"})
+        raise ApiError(
+            "AGENT_NOT_VERIFIED", card_changed(row[2], row[3], card).model_dump(mode="json")
+        )
     if refused:
         raise ApiError("OWNER_REQUIRED")
     try:

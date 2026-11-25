@@ -37,7 +37,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .. import __version__
-from ..errors import ApiError
+from ..errors import CODES, ApiError
 from ..i18n import accept_language, pick_lang, tr
 from ..identity import Platform
 from ..memory import MEMORY_CONTRACT
@@ -171,6 +171,24 @@ def _validation(request: Request, errors: list[dict[str, Any]]) -> JSONResponse:
     return _error_response(request, ApiError("VALIDATION_ERROR", {"fields": fields_of(errors)}))
 
 
+def _errors(cap: Cap) -> dict[int | str, dict[str, Any]]:
+    """The errors whose details the registry types, each documented as the answer of its status
+    code: AM's envelope with those details, so the generated web types carry the facts the
+    service returns (a changed Agent Card's, I-041)."""
+    found: dict[int | str, dict[str, Any]] = {}
+    nullable: Any = (
+        str | None
+    )  # ``create_model`` takes a class; the envelope's request id may be null
+    for code, details in cap.errors.items():
+        error = create_model(
+            f"{details.__name__}Error", code=(str, ...), message=(str, ...),
+            message_zh=(str, ...), request_id=(nullable, ...), details=(details, ...),
+        )  # fmt: skip
+        envelope = create_model(f"{details.__name__}Envelope", error=(error, ...))
+        found[CODES[code][0]] = {"model": envelope, "description": code}
+    return found
+
+
 def _part(cap: Cap, method: str, names: list[str]) -> type[BaseModel] | None:
     """The request fields outside the path, as their own model (keeps each field's limits)."""
     rest = {
@@ -258,7 +276,7 @@ def _route(app: FastAPI, cap: Cap, platform: Platform) -> None:
         summary=tr(f"cap.{cap.id}.summary", "en"),
         status_code=cap.success,
         response_model=cap.res,
-        responses={"default": {"description": "The error envelope"}},
+        responses={**_errors(cap), "default": {"description": "The error envelope"}},
         openapi_extra={"x-destructive": True} if cap.destructive else None,  # the web app asks
     )
 

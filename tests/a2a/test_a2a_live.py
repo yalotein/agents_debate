@@ -7,14 +7,21 @@ official SDK on loopback (``AD_A2A_ALLOW_LOOPBACK=1``). Registration is owner-on
 credential sealed (the API's role cannot select the column; it gets one agent's sealed value of
 its own workspace through the probe's definer only, for the registrant or a workspace owner,
 ruling F45); a new agent counts only after one probe turn; a changed card is refused at start
-until an owner accepts it; a card on a private address is refused; a send that failed once is sent again with the same message id and the turn still
-makes one speech. Gate tier 2 only.
+until an owner accepts it, and the check's refusal carries both cards on every face; a card on
+a private address is refused; a send that failed once is sent again with the same message id and
+the turn still makes one speech. Gate tier 2 only.
 """
 
+import json
+import os
 import signal
+import subprocess
+import sys
 import time
 import uuid
 
+import anyio
+import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -23,8 +30,9 @@ from agents_debate.faces.http import create_app
 from tests.a2a.sdk_server import REPLY, TOKEN, Server
 from tests.integration.test_connected_seats import agent_with_token, answer, auth, code_of, take
 from tests.runner.support import events, fake_cli, one, start_runner, status
-from tests.service.support import join, new_team, person
+from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
+from tests.test_face_behaviour import mcp_session
 from tests.tier2 import requires_tier2
 
 pytestmark = requires_tier2
@@ -125,12 +133,76 @@ def test_a_changed_card_is_refused_until_an_owner_accepts_it(room, remote):
     assert changed.json()["error"]["details"] == {"reason": "card_changed"}
     shown = api.get(f"/ad/v1/w/{team}/agents/{name}", headers=auth(a.token)).json()
     assert shown["status"] == "unverified" and shown["card_sha256"] == pinned
-    assert code_of(check(api, a, team, name)) == "AGENT_NOT_VERIFIED"
-    assert code_of(check(api, b, team, name)) == "AGENT_NOT_VERIFIED"  # a member sees the change
+    own = check(api, a, team, name)
+    assert code_of(own) == "AGENT_NOT_VERIFIED"
+    refused = own.json()["error"]["details"]  # both cards (I-041)
+    assert (refused["pinned"]["description"], refused["changed"]["description"]) == (
+        "A remote debater for tests",
+        "A different agent now",
+    )
+    assert refused["differs"] == ["description"] and refused["reason"] == "card_changed"
+    member = check(api, b, team, name)
+    assert code_of(member) == "AGENT_NOT_VERIFIED"  # a member sees the change
+    assert member.json()["error"]["details"] == refused  # and both cards
     assert code_of(check(api, b, team, name, accept_card=True)) == "OWNER_REQUIRED"
     accepted = check(api, a, team, name, accept_card=True)
     assert accepted.json()["status"] == "healthy" and accepted.json()["card_sha256"] != pinned
     assert api.delete(f"/ad/v1/w/{team}/debates/{debate}", headers=auth(a.token)).status_code == 204
+
+
+def test_a_changed_cards_facts_are_the_same_on_http_the_cli_and_mcp(tmp_path, monkeypatch):
+    """I-041: ``agents.check`` answers a changed card with both cards, in the typed details the
+    registry declares, and every face returns the same ones (the CLI's ``--json`` envelope, exit
+    7; the MCP tool, which cannot accept). None holds the stored credential or its header."""
+    monkeypatch.setenv("AD_A2A_ALLOW_LOOPBACK", "1")
+    a = person()
+    team = new_team(a)
+    with serving() as base, Server() as remote:
+        name = f"remote-{uuid.uuid4().hex[:6]}"
+        made = httpx.post(
+            f"{base}/ad/v1/w/{team}/agents", headers=auth(a.token), trust_env=False,
+            json={"name": name, "kind": "a2a", "card_url": remote.url, "credential": TOKEN},
+        )  # fmt: skip
+        assert made.status_code == 201, made.text
+        remote.state.description = "A different agent now"
+        refused = httpx.post(f"{base}/ad/v1/w/{team}/agents/{name}/check", headers=auth(a.token),
+                             trust_env=False)  # fmt: skip
+        assert refused.status_code == 409, refused.text
+        details = refused.json()["error"]["details"]
+        as_pinned = {
+            "name": "remote-test", "description": "A remote debater for tests", "url": remote.url,
+            "skills": [{"id": "debate", "name": "debate", "description": "Argues one side"}],
+            "capabilities": [],
+        }  # fmt: skip
+        assert details == {
+            "reason": "card_changed", "pinned": as_pinned,
+            "changed": as_pinned | {"description": "A different agent now"},
+            "differs": ["description"],
+        }  # fmt: skip
+
+        done = subprocess.run(
+            [sys.executable, "-m", "agents_debate", "--json", "--workspace", team,
+             "agents", "check", name],  # fmt: skip
+            capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+            env={**os.environ, "HOME": str(tmp_path), "AGENTS_DEBATE_URL": base,
+                 "AGENTS_MEMORY_API_KEY": a.token},  # fmt: skip
+        )
+        assert (done.returncode, json.loads(done.stdout)["error"]["details"]) == (
+            7,
+            details,
+        ), done.stderr
+
+        async def asked(session):
+            result = await session.call_tool(
+                "debate_agent_check", {"agent_id": name, "workspace_id": team}
+            )
+            assert result.isError
+            return result.structuredContent["error"]
+
+        error = anyio.run(mcp_session, base, a, asked)
+        assert (error["code"], error["details"]) == ("AGENT_NOT_VERIFIED", details)
+        text = json.dumps(details)
+        assert TOKEN not in text and "Authorization" not in text
 
 
 def test_a_debate_with_claude_code_connected_and_a2a_seats_completes(room, remote, tmp_path):

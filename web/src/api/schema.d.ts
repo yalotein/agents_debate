@@ -839,6 +839,66 @@ export interface components {
             mode: string;
         };
         /**
+         * CardChanged
+         * @description ``details`` of ``AGENT_NOT_VERIFIED`` when a check finds a card changed since it was
+         *     pinned: the card as it was pinned, the card served now, and the fields that differ.
+         */
+        CardChanged: {
+            /**
+             * Reason
+             * @default card_changed
+             * @constant
+             */
+            reason: "card_changed";
+            pinned: components["schemas"]["CardFacts"];
+            changed: components["schemas"]["CardFacts"];
+            /** Differs */
+            differs: ("name" | "description" | "url" | "skills" | "capabilities")[];
+        };
+        /** CardChangedEnvelope */
+        CardChangedEnvelope: {
+            error: components["schemas"]["CardChangedError"];
+        };
+        /** CardChangedError */
+        CardChangedError: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Message Zh */
+            message_zh: string;
+            /** Request Id */
+            request_id: string | null;
+            details: components["schemas"]["CardChanged"];
+        };
+        /**
+         * CardFacts
+         * @description What a person compares before trusting a card: five fields of an Agent Card, each bounded
+         *     and none a credential. ``url`` is where its turns go, without user information, query or
+         *     fragment; ``capabilities`` names what the card's ``capabilities`` says the agent has.
+         */
+        CardFacts: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Url */
+            url: string;
+            /** Skills */
+            skills: components["schemas"]["CardSkill"][];
+            /** Capabilities */
+            capabilities: string[];
+        };
+        /** CardSkill */
+        CardSkill: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
+        /**
          * Carried
          * @description An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
          */
@@ -3110,6 +3170,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Agent"];
+                };
+            };
+            /** @description AGENT_NOT_VERIFIED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardChangedEnvelope"];
                 };
             };
             /** @description The error envelope */

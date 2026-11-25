@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from . import agents, bridges, control, debates, doctor, events, interventions, ledger
+from . import agents, bridges, card, control, debates, doctor, events, interventions, ledger
 from . import publish, results, turns
 from .registry_identity import (
     ADMIN,
@@ -291,6 +291,7 @@ CAPS: tuple[Cap, ...] = IDENTITY + (
         "debate_agent_check",
         ALL,
         mcp_omit=MappingProxyType({"accept_card": ADMIN}),  # trusting a changed card: a person
+        errors=MappingProxyType({"AGENT_NOT_VERIFIED": card.CardChanged}),
     ),
     Cap(
         "agents.remove",

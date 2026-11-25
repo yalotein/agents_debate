@@ -4,7 +4,7 @@ from types import MappingProxyType
 
 import pytest
 
-from agents_debate.service import debates
+from agents_debate.service import card, debates
 from agents_debate.service.registry import BY_ID, CAPS, FACES, Cap
 from agents_debate.web_session import PASS_THROUGH
 
@@ -41,11 +41,24 @@ def test_a_whole_row_is_accepted():
             "face_reason": MappingProxyType({"http": "administration"}),
         },
         {"mcp_omit": MappingProxyType({"nothing": "administration"})},
+        {"errors": MappingProxyType({"NO_SUCH_CODE": card.CardChanged})},  # outside the catalogue
+        {  # an answer of one status code has one documented shape (design 20 section 4.2)
+            "errors": MappingProxyType(
+                {"AGENT_NOT_VERIFIED": card.CardChanged, "AGENT_IN_USE": card.CardChanged}
+            ),
+        },
     ],
 )
 def test_a_broken_row_fails_at_import(changes):
     with pytest.raises(ValueError):
         cap(**changes)
+
+
+def test_agents_check_declares_the_shape_of_a_changed_cards_refusal():
+    """I-041: the facts a person needs to compare a changed card are a contract, declared on the
+    capability: the model the service dumps into the error is the one the faces document."""
+    assert BY_ID["agents.check"].errors == {"AGENT_NOT_VERIFIED": card.CardChanged}
+    assert not any(cap.errors for cap in CAPS if cap.id != "agents.check")
 
 
 def test_ids_cli_paths_and_tool_names_are_unique_and_the_waves_so_far_are_complete():
