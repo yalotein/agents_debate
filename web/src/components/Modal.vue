@@ -4,12 +4,13 @@
 // stay put; only the body between them scrolls (design 34 section 2: never taller than the viewport
 // minus 64, the body scrolls, the header and footer stay). `description` is the sentence that says
 // what the dialog is for, read by a screen reader as its description; a dialog with none is drawn
-// without one, declared (I-057).
+// without one, declared (I-057). `wide` is a dialog with more to read than a confirmation, such as
+// three checklists: 640 wide on a screen that has it (the follow-up dialog, design 32 section 7.6).
 import { onBeforeUnmount, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ title: string; description?: string; locked?: boolean }>()
+const props = defineProps<{ title: string; description?: string; locked?: boolean; wide?: boolean }>()
 const emit = defineEmits<{ opened: [event: Event] }>()
 
 function block(event: Event) {
@@ -47,6 +48,7 @@ onBeforeUnmount(() => sync(false))
            did for every dialog that has no helper sentence (I-057). -->
       <DialogContent
         class="dialog card"
+        :class="wide ? 'dialog-wide' : ''"
         v-bind="description ? {} : { 'aria-describedby': undefined }"
         @escape-key-down="block"
         @pointer-down-outside="block"

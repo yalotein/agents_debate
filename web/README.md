@@ -49,11 +49,10 @@ The report (`src/pages/report/`) shows the `debate-result/1` sections in `Report
 `PositionsSection.vue`, `ClaimList.vue`, `EvidenceTable.vue` and `FindingsSections.vue` (the
 verdict, the claim map, positions, evidence, concessions, open questions, blind spots and
 dissent), says when a failed debate has no report, and carries the publish dialog
-(`PublishDialog.vue`, `memory.publish`) and the follow-up button, both for the host (the
-debate's creator or a workspace owner). No lineage page, no carried state in a follow-up's
-report, no three-checklist follow-up dialog and no workspace memory page are built: the
-report shows one line for the debate a follow-up continues and each carried item's state in
-the parent.
+(`PublishDialog.vue`, `memory.publish`) and the follow-up dialog (`FollowUpDialog.vue`), both for
+the host (the debate's creator or a workspace owner). No lineage page, no carried state in a
+follow-up's report and no workspace memory page are built: the report shows one line for the
+debate a follow-up continues and each carried item's state in the parent.
 
 Row 6.4 adds the Agents page
 (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
@@ -167,6 +166,26 @@ because the page's load returned at the redirect instead of going on under the n
 transcript did not scroll to the speech, because a report draws its page before its events land
 (the transcript now brings the speech into view once the list shows it). A link to the report of a
 debate that is not over opens the room with what the link names.
+
+Row K.4 builds the follow-up dialog of design 32 section 7.6 (I-040;
+`src/pages/report/FollowUpDialog.vue`). On the report the host has a carry checkbox on each open
+question (`QuestionList.vue` with `carryable`, in `FindingsSections.vue`); "Follow up on the
+selected" opens the dialog on the ticked questions alone, and "Start follow-up debate" on
+everything there is to take up: the open questions, the open and the attacked claims, and the
+unanswered attacks with the rebuts nobody answered, each with its label and text (`followUpItems`
+in `followUp.ts`). The ticked items are written into the new debate's brief, each under its
+heading, after the parent's own brief and a line that says they are quoted as they were said and
+unverified (`followUpBrief`). A quoted text is one line, so nothing a seat wrote can start a line
+of the brief. The brief is a stored document, so it is in the debate's language, whoever reads it
+(`inLang` in `src/i18n.ts`); over its 20,000 characters both ways out wait until items are
+unticked. "Same roster and protocol" creates the draft through `debates.create` with
+`from_debate_id` and the brief, as the create flow fills a follow-up from its parent, and opens its
+review step; "Edit before starting" keeps the brief for the create flow (`carried` in the draft
+store, until a draft is made from it) and opens that flow at `?from=<id>`; Cancel keeps nothing.
+An item that arrives after the dialog opened (a result still being written) takes the dialog's
+defaults. `debates.create` has no `carry` field (design 34 section 10.3), and nothing else
+changed for the service: the follow-up recalls the parent's published result through memory at its
+start, as any follow-up does. `Modal.vue` takes `wide` for a dialog 640 wide.
 
 Rules the checks hold:
 

@@ -3,6 +3,9 @@
 // carried-over items (follow-up), concessions, unanswered attacks, open questions, blind spots, dissent.
 // Empty sections say so in one sentence and are never hidden, except carried-over (follow-ups only).
 // A question the report's link names is outlined (`?question=`, design 30 line 183); the page writes the link.
+// For the host each open question has its checkbox to carry it into a follow-up, and "Follow up on
+// the selected" opens the follow-up dialog on the ticked ones (I-040).
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BlindSpot, Carried, Dissent, OpenQuestion } from '../../api/debates'
 import ClaimBadge from '../../components/ClaimBadge.vue'
@@ -23,9 +26,18 @@ const props = defineProps<{
   selectedQuestion?: string | null
   revealQuestions?: boolean
   lang?: string | null
+  /** The host's: a carry checkbox on each open question, and the way to the follow-up dialog. */
+  host?: boolean
 }>()
-const emit = defineEmits<{ selectQuestion: [label: string] }>()
+const emit = defineEmits<{ selectQuestion: [label: string]; followUp: [labels: string[]] }>()
 const { t, te } = useI18n()
+
+/** The questions ticked to carry into a follow-up: only those still in the list are counted. */
+const ticked = ref<string[]>([])
+const picked = computed(() => ticked.value.filter((label) => props.questions.some((q) => q.label === label)))
+function carry(label: string, on: boolean) {
+  ticked.value = on ? [...ticked.value, label] : ticked.value.filter((other) => other !== label)
+}
 
 const carriedStateLabel = (state: string) =>
   te(`memory.status_${state}`) ? t(`memory.status_${state}`) : state
@@ -104,16 +116,31 @@ const spotSourceLabel = (source: string) => (te(`report.spot_${source}`) ? t(`re
   </section>
 
   <section class="mb-6" aria-labelledby="questions-heading" data-testid="questions-section">
-    <h2 id="questions-heading" class="label mb-2 flex items-center gap-2">
-      <component :is="meaning.question" :size="14" aria-hidden="true" />
-      {{ t('report.open_questions', { n: questions.length }) }}
-    </h2>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="questions-heading" class="label flex items-center gap-2">
+        <component :is="meaning.question" :size="14" aria-hidden="true" />
+        {{ t('report.open_questions', { n: questions.length }) }}
+      </h2>
+      <button
+        v-if="host && questions.length"
+        type="button"
+        class="btn btn-small"
+        :disabled="!picked.length"
+        data-testid="followup-selected"
+        @click="emit('followUp', picked)"
+      >
+        <component :is="meaning.followUp" :size="14" aria-hidden="true" />{{ t('report.followup_selected', { n: picked.length }) }}
+      </button>
+    </div>
     <QuestionList
       :questions="questions"
       :name="seatName"
       :selected="selectedQuestion"
       :reveal="revealQuestions"
       :lang="lang"
+      :carryable="host"
+      :carried="picked"
+      @carry="carry"
       @select="emit('selectQuestion', $event)"
     />
   </section>

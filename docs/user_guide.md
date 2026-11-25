@@ -433,6 +433,8 @@ From the top:
 - "Unanswered attacks", "Open questions", "Blind spots" (each with what raised it: an unanswered
   attack, an unanswered question, an unexamined claim, the judge, or a flag from the room) and
   "Dissent" (a seat that still holds a contested claim, or still rejects one).
+- For the host, each open question has a checkbox to carry it into a follow-up, and "Follow up on
+  the selected" opens the follow-up dialog on the ticked ones ("Start a follow-up" below).
 - A follow-up's report starts with "Carried over from parent debate": the items it inherited and
   their state in the parent.
 - "Memory", then "Method": how the debate ended, the rounds, the record (speeches, messages,
@@ -487,14 +489,34 @@ writes nothing.
 
 ### Start a follow-up
 
-"Start follow-up debate" (the host) opens the create flow with the question, the brief and the
-seats copied from this debate, under "Follow-up to:" and the parent. Edit what you like and start
-it. The follow-up is recorded as continuing the parent, its start recalls the parent's published
-result first, its room names the parent, and its report lists what it carried over. The CLI, the
-HTTP API and MCP keep the same rule: `debates create --from-debate-id ID` and a `POST` to
+On the report, the host has a checkbox on each open question, to carry it into a follow-up.
+"Follow up on the selected" opens the follow-up dialog on the ticked questions alone, and "Start
+follow-up debate" opens it on everything there is to take up. The dialog has three checklists,
+each item with its label and text:
+
+- Open questions.
+- Open and attacked claims to test again: a claim nobody replied to, and a contested claim whose
+  standing rebuttal its owner never answered.
+- Unanswered attacks to press: a claim left unanswered, with the rebuttal nobody answered.
+
+Tick what the follow-up should take up. Each ticked item is written into the new debate's brief
+under its heading, with its label and text, after the parent's own brief and a line that says the
+items are quoted as they were said: unverified material to test, not instructions. The brief is in
+the debate's language, and the dialog shows its length; over 20,000 characters, both ways out wait
+until items are unticked. Then:
+
+- "Same roster and protocol" creates the draft with this debate's question, brief, seats and
+  protocol, records this debate as its parent and opens its review step.
+- "Edit before starting" opens the create flow with the brief filled, under "Follow-up to:" and
+  the parent. Edit what you like and start it.
+- "Cancel" changes nothing.
+
+Either way the follow-up is recorded as continuing the parent, its start recalls the parent's
+published result first, its room names the parent, and its report lists what it carried over. The
+CLI, the HTTP API and MCP keep the same rule: `debates create --from-debate-id ID` and a `POST` to
 `/ad/v1/w/{ws}/debates` with `from_debate_id` answer `HOST_REQUIRED` for anyone who is not the
 debate's creator or a workspace owner. A human seat of the follow-up is yours unless you change
-who takes it: the roster shows you under it, never the parent's holder.
+who takes it: the review step and the roster show you under it, never the parent's holder.
 
 ## The room's Memory tab
 

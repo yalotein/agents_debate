@@ -192,6 +192,7 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: hidden;
   overscroll-behavior: contain;
 }
+.dialog-wide { width: min(640px, calc(100vw - 32px)); }
 .dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .dialog-foot { flex: none; margin-top: 16px; }
 .btn-small { min-height: 32px; padding: 0 8px; font-size: 13px; }

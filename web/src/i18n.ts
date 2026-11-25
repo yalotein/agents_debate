@@ -48,4 +48,11 @@ export function setLang(lang: Lang): void {
   apply(lang)
 }
 
+/** A line of a document the app stores for a debate (the brief a follow-up starts with, I-040): in
+ * the debate's language, whoever reads it (design 40 section 2: a stored document is in the debate
+ * language, a live screen in the reader's). */
+export function inLang(lang: Lang, key: string, params: Record<string, unknown> = {}): string {
+  return i18n.global.t(key, params, { locale: lang })
+}
+
 apply(initialLang())

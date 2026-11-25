@@ -313,8 +313,12 @@ def result(
         hold(page, 0.4)
         hand.click(page.get_by_test_id("start-followup-btn"), 0.45)
         with take.rest():
+            dialog.wait_for()  # the follow-up dialog and its three checklists (I-040)
+        hold(page, 1.6)
+        hand.click(dialog.get_by_test_id("followup-edit"), 0.35)
+        with take.rest():
             page.get_by_test_id("followup-banner").wait_for()
-        hold(page, 1.8)
+        hold(page, 1.2)
     with take.shot("followstart", 4.5):
         for step in ("roster", "protocol", "review"):
             hand.click(page.locator(".bar .btn-primary"), 0.3)

@@ -58,6 +58,8 @@ const emit = defineEmits<{
   selectSource: [id: string]
   selectQuestion: [label: string]
   publish: []
+  /** The host's questions ticked to carry into a follow-up: "Follow up on the selected" (I-040). */
+  followUp: [labels: string[]]
 }>()
 
 const { t, te } = useI18n()
@@ -225,9 +227,11 @@ const methodFooters = computed(() => {
       :dissent="result.dissent ?? []"
       :seat-map="seatMap"
       :lang="debate.language"
+      :host="host"
       :selected-question="selectedQuestion"
       :reveal-questions="!selectedClaim && !selectedSource"
       @select-question="emit('selectQuestion', $event)"
+      @follow-up="emit('followUp', $event)"
     />
   </template>
 

@@ -15,6 +15,11 @@ the debate's own address opens the report on the tab that shows what the link na
 view, a tab the link names is kept, and while the debate is live the same address opens the room
 with what it names. Every state is then captured in English and Chinese, light and dark, at 1440
 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard.
+
+Row K.4 (I-040): the follow-up dialog with its three checklists (design 32 section 7.6), opened
+by the questions the host ticks on the report or by "Start follow-up debate". "Same roster and
+protocol" makes the draft with the parent and a brief holding the ticked items and opens its review
+step; "Edit before starting" opens the create flow with the brief filled.
 """
 
 from __future__ import annotations
@@ -25,14 +30,19 @@ import re
 import signal
 import subprocess
 import time
+import uuid
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
 from agents_debate.faces.webapp import DIST
+from tests import test_publish as fixture
 from tests.runner.scripted import JOIN, JOIN_VERDICT, scripted_cli
-from tests.service.support import join, new_team, person
+from tests.service import support
+from tests.service.support import join, new_team, person, serving
+from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
 from tests.web.test_two_browsers_live import (
@@ -368,3 +378,122 @@ def test_a_report_link_opens_the_report_on_what_it_names(tmp_path, monkeypatch):
         server.wait(timeout=90)
     with pytest.raises(ProcessLookupError):  # SIGTERM to serve also stops its runner
         os.kill(runner, 0)
+
+
+#: Row K.4. The parent of the follow-up: the publish fixture's roster with a second human seat, its
+#: ledger with one unanswered attack, and a brief of its own. ``WORDS``: the app's own catalogue.
+CATALOGUE = Path(__file__).resolve().parents[2] / "web/src/locales/en.json"
+WORDS = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+BRIEF = "Keep the pilot small."
+SEATS = [*fixture.SEATS[:3], {"id": "00000000-0000-0000-0000-000000000005", "name": "Iris", "stance": "neutral", "kind": "human"}, *fixture.SEATS[3:]]  # fmt: skip
+LEDGER = {**fixture.LEDGER, "claims": [*fixture.LEDGER["claims"], fixture.claim("A4", fixture.A, "unanswered", "Downtime fell.", replies=[fixture.reply(fixture.B, 2, "rebut", "One quarter only.")])]}  # fmt: skip
+HEADINGS = {"question": "report.brief_questions", "claim": "report.brief_claims", "attack": "report.brief_attacks"}  # fmt: skip
+TICKED = "els => els.map((e) => e.dataset.testid)"
+
+
+def the_brief(ticked: list[str]) -> str:
+    """The brief the dialog writes for the items whose test ids are ``ticked``, in the words of an
+    English debate: the parent's brief, then each list's ticked items under their heading."""
+    attacked, opened = WORDS["claim.state_attacked"], WORDS["claim.state_open"]
+    attack = WORDS["report.brief_attack"].format(by="Omar", n=2, text="One quarter only.")
+    items = {  # each list, in the dialog's order: (the item's label, the lines the brief gets)
+        "question": [("Q1", "- Q1: What about shifts?"), ("Q2", "- Q2: Who pays?"), ("Q3", "- Q3: Can I opt out?")],
+        "claim": [("A2", f"- A2: Morale rose. ({attacked})"), ("C1", f"- C1: My team hated it. ({attacked})"), ("A3", f"- A3: Costs are flat. ({opened})")],  # fmt: skip
+        "attack": [("A4", f"- A4: Downtime fell.\n  - {attack}")],
+    }  # fmt: skip
+    out = [BRIEF, "", WORDS["report.brief_intro"]]
+    for kind, listed in items.items():
+        kept = [line for label, line in listed if f"followup-{kind}-{label}" in ticked]
+        if kept:
+            out += ["", WORDS[HEADINGS[kind]], *kept]
+    return "\n".join(out)
+
+
+def follow_up_dialog(page, way: str | None = None, untick: tuple[str, ...] = ()) -> list[str]:
+    """The result's follow-up dialog, opened from its header button, the items of ``untick``
+    unticked. Returns what is ticked, by test id; it is left through ``way`` when that is given."""
+    page.get_by_test_id("start-followup-btn").click()
+    opened = page.get_by_role("dialog")
+    expect(opened).to_be_visible()
+    for item in untick:
+        opened.get_by_test_id(item).uncheck()
+    ticked = opened.locator("input[type=checkbox]:checked").evaluate_all(TICKED)
+    if way:
+        opened.get_by_test_id(way).click()
+    return ticked
+
+
+def edit_before_starting(page) -> None:
+    """The create flow as "Edit before starting" leaves it: the brief filled."""
+    follow_up_dialog(page, "followup-edit", ("followup-attack-A4",))
+    expect(page.get_by_test_id("followup-banner")).to_be_visible()
+
+
+def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
+    """Row K.4 (I-040): the dialog, both ways out, the draft's brief, and each human seat's holder."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        parent, _ = support.ended(api, a, team, f"A four-day week? {uuid.uuid4().hex[:6]}", SEATS, LEDGER, fixture.VERDICT)  # fmt: skip
+        with connect("owner") as conn:  # the parent's brief, and its human seats
+            conn.execute("UPDATE agents_debate.debates SET brief = %s WHERE id = %s", (BRIEF, parent))  # fmt: skip
+            conn.execute("UPDATE agents_debate.seats SET user_id = %s WHERE debate_id = %s AND kind = 'human'", (b.user_id, parent))  # fmt: skip
+        one, served = f"/w/{team}/debates/{parent}", f"/ad/v1/w/{team}/debates"
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        host.goto(f"{base}{one}/report")
+        expect(host.locator("[data-testid='questions-section'] input[type=checkbox]")).to_have_count(3)  # fmt: skip
+        # "Follow up on the selected": the dialog on the ticked question, and on nothing else.
+        host.get_by_test_id("carry-Q2").check()
+        host.get_by_test_id("followup-selected").click()
+        opened = host.get_by_role("dialog")
+        expect(opened.locator("input[type=checkbox]:checked")).to_have_count(1)
+        expect(opened.get_by_test_id("followup-question-Q2")).to_be_checked()
+        opened.get_by_test_id("followup-cancel").click()  # Cancel makes nothing
+        expect(opened).to_have_count(0)
+        assert [d["id"] for d in api.get(served).json()["items"]] == [parent]
+        # "Start follow-up debate" opens the dialog on everything; two items are unticked.
+        ticked = follow_up_dialog(host, untick=("followup-question-Q1", "followup-claim-A2"))
+        opened = host.get_by_role("dialog")
+        assert len(ticked) == 5 and "followup-attack-A4" in ticked, ticked
+        for text in ("What about shifts?", "Morale rose.", "One quarter only."):
+            expect(opened).to_contain_text(text)  # of each list: its item, with its text
+        # "Same roster and protocol": the draft, with the parent and the brief; then its review step.
+        opened.get_by_test_id("followup-same").click()
+        expect(host).to_have_url(flow.step_url(base, team, "review"))
+        follow = host.url.split("/debates/")[1].split("/")[0]
+        later = api.get(f"{served}/{follow}").json()
+        assert (later["status"], later["from_debate_id"], later["brief"]) == ("draft", parent, the_brief(ticked)), later["brief"]  # fmt: skip
+        review = host.locator(".review")
+        expect(review.locator("a").first).to_have_attribute("href", f"{one}/report")
+        expect(review).to_contain_text("- Q2: Who pays?")
+        expect(review).not_to_contain_text("- Q1:")
+        # Each human seat is the starter's, never the parent's holder (rulings F42, F87).
+        expect(review.locator(".holder")).to_have_text([a.email.split("@")[0]] * 2)
+        assert [s["user_id"] for s in later["seats"] if s["kind"] == "human"] == [a.user_id] * 2
+        # Started, the follow-up still recalls the parent through memory.
+        published = api.post(f"{served}/{parent}/memory-publication")
+        assert published.status_code == 200, published.text
+        host.get_by_role("button", name="Start the debate", exact=True).click()
+        expect(host).to_have_url(f"{base}{one.replace(parent, follow)}/room")
+        flow.ledger("memory")(host)
+        listed = host.get_by_test_id("memory-recalled-list")
+        expect(listed.locator(f"a[href='{one}/report']")).to_be_visible()
+        # "Edit before starting": the create flow with the brief filled; its Next makes the draft.
+        host.goto(f"{base}{one}/report")
+        ticked = follow_up_dialog(host, "followup-edit", ("followup-question-Q3", "followup-claim-C1"))  # fmt: skip
+        expect(host).to_have_url(f"{base}/w/{team}/debates/new?from={parent}")
+        expect(host.locator("textarea[rows='6']")).to_have_value(the_brief(ticked))
+        host.get_by_role("button", name="Next: Roster").click()
+        expect(host).to_have_url(flow.step_url(base, team, "roster"))
+        second = host.url.split("/debates/")[1].split("/")[0]
+        later = api.get(f"{served}/{second}").json()
+        assert (later["from_debate_id"], later["brief"]) == (parent, the_brief(ticked)), later["brief"]  # fmt: skip
+        look(browser, base, {"gap-followup-report": f"{one}/report", "gap-followup-dialog": (f"{one}/report", follow_up_dialog),
+                             "gap-followup-form": (f"{one}/report", edit_before_starting),
+                             "gap-followup-review": f"/w/{team}/debates/{second}/setup/review"}, a.email)  # fmt: skip
+        browser.close()

@@ -54,9 +54,20 @@ export const useDraft = defineStore('draft', () => {
   const savedAt = ref<Date | null>(null)
   const saveError = ref<ApiError | null>(null)
   const names = ref(new Map<string, string>())
+  /** The brief a follow-up starts from when its host ticked what to carry (I-040): the parent's
+   * brief and the ticked items. Kept for that parent until a draft is created from it. */
+  const carried = ref<{ parentId: string; brief: string } | null>(null)
   const id = computed(() => debate.value?.id ?? null)
   let namesTicket = 0
   let parentTicket = 0
+
+  function carry(parentId: string, brief: string) {
+    carried.value = { parentId, brief }
+  }
+
+  function uncarry(parentId: string) {
+    if (carried.value?.parentId === parentId) carried.value = null
+  }
 
   async function loadNames(workspace: string): Promise<void> {
     const mine = ++namesTicket
@@ -93,7 +104,8 @@ export const useDraft = defineStore('draft', () => {
     void loadNames(workspace)
   }
 
-  /** A follow-up draft (`?from=<id>`, F70 / 35 B7): prefill editable topic, brief, seats and config from parent. */
+  /** A follow-up draft (`?from=<id>`, F70 / 35 B7): prefill editable topic, brief, seats and config from parent.
+   * The brief is the one the follow-up dialog wrote for this parent, when it kept one (I-040). */
   async function beginFromParent(workspace: string, parentId: string, fallbackSeats: DraftSeat[]) {
     const mine = ++parentTicket
     if (ws.value !== workspace) names.value = new Map()
@@ -109,7 +121,7 @@ export const useDraft = defineStore('draft', () => {
     fromDebateId.value = parent.id
     topic.value = parent.topic
     title.value = parent.title
-    brief.value = parent.brief
+    brief.value = carried.value?.parentId === parentId ? carried.value.brief : parent.brief
     language.value = (parent.language as Language | null) ?? 'auto'
     config.value = mergeSettings(parent.config as Partial<Settings>)
     if (parent.seats.length) fillSeats(parent)
@@ -186,6 +198,7 @@ export const useDraft = defineStore('draft', () => {
         ...(fromDebateId.value ? { fromDebateId: fromDebateId.value } : {}),
       })
       fill(made)
+      carried.value = null // the draft holds the brief now
       return made.id
     })
   }
@@ -210,6 +223,6 @@ export const useDraft = defineStore('draft', () => {
 
   return {
     ws, debate, id, fromDebateId, parentDebate, topic, title, brief, language, seats, config, savedAt, saveError, names,
-    begin, beginFromParent, load, create, save, saveSeats, rememberMembers, nameOf,
+    carried, carry, uncarry, begin, beginFromParent, load, create, save, saveSeats, rememberMembers, nameOf,
   }
 })

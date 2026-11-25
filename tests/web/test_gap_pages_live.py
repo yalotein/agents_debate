@@ -226,11 +226,8 @@ def test_a_follow_up_roster_shows_who_will_hold_each_human_seat():
         browser = pw.chromium.launch()
         host = flow.opened(browser, base, a.email)
         host.goto(f"{base}/w/{team}/debates/{parent}/report")
-        host.get_by_test_id("start-followup-btn").click()
-        banner = host.get_by_test_id("followup-banner")
-        expect(banner).to_contain_text(
-            ENGLISH["setup.followup_hint"]
-        )  # it says the seats are the starter's
+        flow.follow_up_form(host)  # through the follow-up dialog (I-040)
+        expect(host.get_by_test_id("followup-banner")).to_contain_text(ENGLISH["setup.followup_hint"])  # fmt: skip
         host.get_by_role("button", name="Next: Roster").click()
         expect(host).to_have_url(flow.step_url(base, team, "roster"))
         follow = host.url.split("/debates/")[1].split("/")[0]

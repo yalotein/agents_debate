@@ -39,6 +39,7 @@ import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
 import MemoryTab from '../room/MemoryTab.vue'
 import { letter } from '../setup/plan'
+import FollowUpDialog from './FollowUpDialog.vue'
 import PublishDialog from './PublishDialog.vue'
 import { fileName, resultMarkdown, transcript, verdict } from './record'
 import ReportBody from './ReportBody.vue'
@@ -63,6 +64,9 @@ const events = ref<DebateEvent[]>([])
 const result = ref<Result | null>(null)
 const error = ref<ApiError | null>(null)
 const publishing = ref(false)
+/** The follow-up dialog, and the questions ticked on the report when it is opened on them. */
+const following = ref(false)
+const picked = ref<string[]>([])
 const memberNames = ref(new Map<string, string>())
 let loadTicket = 0
 let stopStream: (() => void) | null = null
@@ -254,9 +258,12 @@ function onPublished(pub: Publication) {
   if (pub.by && pub.by !== me.value?.userId) void ensureNames()
 }
 
-function startFollowUp() {
+/** The host's follow-up dialog (design 32 section 7.6; I-040): on everything there is to take up,
+ * or on the questions ticked on the report alone ("Follow up on the selected"). */
+function startFollowUp(selected: string[] = []) {
   if (!debate.value) return
-  router.push({ path: `/w/${encodeURIComponent(ws.value)}/debates/new`, query: { from: debate.value.id } })
+  picked.value = selected
+  following.value = true
 }
 
 function save(name: string, type: string, text: string) {
@@ -328,7 +335,7 @@ onBeforeUnmount(() => {
           class="btn btn-primary"
           :disabled="!online"
           data-testid="start-followup-btn"
-          @click="startFollowUp"
+          @click="startFollowUp()"
         >
           <component :is="meaning.followUp" :size="16" aria-hidden="true" />{{ t('report.start_followup') }}
         </button>
@@ -398,6 +405,7 @@ onBeforeUnmount(() => {
       @select-source="selectSource"
       @select-question="selectQuestion"
       @publish="openPublish"
+      @follow-up="startFollowUp($event)"
     />
     <ClaimList
       v-else-if="tab === 'claims' && result"
@@ -445,6 +453,16 @@ onBeforeUnmount(() => {
       :result="result"
       :names="memberNames"
       @published="onPublished"
+    />
+    <FollowUpDialog
+      v-if="host && debate"
+      v-model:open="following"
+      :ws="ws"
+      :debate="debate"
+      :result="result"
+      :claims="allClaims"
+      :seat-map="seatMap"
+      :picked="picked"
     />
   </template>
 </template>

@@ -205,8 +205,9 @@ def test_join_row_in_two_browsers(tmp_path, monkeypatch):
             member.reload()
             expect(member.get_by_test_id("memory-status-badge")).to_have_text("Published to memory")
 
-            # 7. A follows up from the result: its room's Memory tab lists the earlier debate.
-            host.get_by_test_id("start-followup-btn").click()
+            # 7. A follows up from the result: the follow-up dialog's "Edit before starting" opens
+            # the create flow; the follow-up's room's Memory tab lists the earlier debate.
+            flow.follow_up_form(host)
             expect(host.get_by_test_id("followup-banner")).to_contain_text(TOPIC)
             for step in ("Roster", "Protocol", "Review"):
                 host.get_by_role("button", name=f"Next: {step}").click()

@@ -332,6 +332,14 @@ def follow_up_banner(page) -> None:
     expect(page.get_by_test_id("followup-banner")).to_be_visible()
 
 
+def follow_up_form(page) -> None:
+    """A follow-up begun from the result: "Start follow-up debate" opens the follow-up dialog
+    (I-040), whose "Edit before starting" opens the create flow with the brief filled."""
+    page.get_by_test_id("start-followup-btn").click()
+    page.get_by_test_id("followup-edit").click()
+    follow_up_banner(page)
+
+
 def live_states(base: str, room: str) -> dict:
     """The running room as the host comes to it late: the catch-up card, each ledger tab, the stop
     dialog, the sign-in dialog."""
