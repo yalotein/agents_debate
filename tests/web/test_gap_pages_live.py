@@ -1,13 +1,14 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
-What a browser can see of rows K.1.2, K.1.3, K.1.4 and K.1.8 (I-051, I-057, I-058, I-056). The
-roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker lists the
-workspace's endpoint agents; a confirm dialog's sentence is its description; the account menu's
-"Workspace settings" opens the settings page of the workspace in the address, or of the last
-one; the roster step of a follow-up shows, under each human seat, the member who starts it
-(never the parent's holder) under a banner that says so. Each screen is then captured in English
-and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked
-with the keyboard, by the join Check's helpers.
+What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8 and K.1.12 (I-051, I-057, I-058, I-056,
+I-063). The roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker
+lists the workspace's endpoint agents; a confirm dialog's sentence is its description; the account
+menu's "Workspace settings" opens the settings page of the workspace in the address, or of the last
+one; the roster step of a follow-up shows, under each human seat, the member who starts it (never
+the parent's holder) under a banner that says so; in Chinese the room's live feed and the report's
+Transcript tab each have a word of their own, where both said 记录. Each screen is then captured in
+English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and
+walked with the keyboard, by the join Check's helpers.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
-from tests.web.test_two_browsers_live import SHOTS, capture, keyboard_walk
+from tests.web.test_two_browsers_live import SHOTS, capture, debate, keyboard_walk, session
 
 pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
@@ -35,10 +36,10 @@ expect = playwright.expect
 
 REMOTE = "lab-reviewer"  # the endpoint agent the owner registers for the roster test
 HUMAN = "Hana"  # the human seat of the publish fixture's roster
-#: The app's English catalogue: what a screen says in words is read from there, never typed here.
-ENGLISH = json.loads(
-    (Path(__file__).resolve().parents[2] / "web/src/locales/en.json").read_text(encoding="utf-8")
-)
+LOCALES = Path(__file__).resolve().parents[2] / "web/src/locales"
+#: The app's catalogues: what a screen says in words is read from there, never typed here.
+ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
+CHINESE = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
 
 
 def look(browser, base: str, pages: dict, email: str) -> None:
@@ -224,5 +225,59 @@ def test_a_follow_up_roster_shows_who_will_hold_each_human_seat():
                 "gap-followup-roster": f"/w/{team}/debates/{follow}/setup/roster",
             },
             a.email,
+        )
+        browser.close()
+
+
+def test_the_live_feed_and_the_transcript_have_a_word_each():
+    """I-063: the Chinese app labelled two things 记录, the room's live stream and the report's
+    Transcript tab. Each has a word of its own, the catalogue's; the two are never one word. The
+    report, its Transcript tab and the room follow in the eight looks."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a, reader = person(), person()
+    team = new_team(a)
+    join(a, team, reader)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        done, _ = support.ended(
+            api, a, team, f"A four-day week? {uuid.uuid4().hex[:6]}", fixture.SEATS,
+            fixture.LEDGER, fixture.VERDICT,
+        )  # fmt: skip
+        waiting = debate(api, team, reader.user_id)  # started; no runner is up, so its room waits
+        one = f"/w/{team}/debates/{done}"
+        room = f"/w/{team}/debates/{waiting}/room"
+        browser = pw.chromium.launch()
+        said = {}
+        for lang, locale, catalogue in (("zh", "zh-CN", CHINESE), ("en", "en-US", ENGLISH)):
+            context = browser.new_context(
+                locale=locale, storage_state=session(browser, base, reader.email),
+                viewport={"width": 390, "height": 844},
+            )  # fmt: skip
+            page = context.new_page()
+            page.goto(f"{base}{one}/report")
+            tab = page.locator("nav.tabs a[href$='/transcript']")
+            expect(tab).to_have_count(1)
+            transcript = tab.inner_text().strip()
+            page.goto(f"{base}{room}")
+            switch = page.locator(
+                ".segmented.switch button"
+            )  # below 1024px: the feed or the ledger
+            expect(switch).to_have_count(2)
+            stream = switch.nth(0).inner_text().strip()
+            context.close()
+            assert stream == catalogue["room.stream"], lang
+            assert transcript.startswith(catalogue["report.tab_transcript"].split("{")[0]), lang
+            said[lang] = (stream, transcript.split("（")[0].split(" (")[0])
+        assert said["zh"][0] != said["zh"][1], said  # the live feed and the transcript: two words
+        look(
+            browser,
+            base,
+            {
+                "gap-report": f"{one}/report",
+                "gap-report-transcript": f"{one}/transcript",
+                "gap-room": room,
+            },
+            reader.email,
         )
         browser.close()

@@ -420,7 +420,7 @@ From the top:
 ### Claims, Evidence and Transcript
 
 - "Claims": the claim map with filters by state and a search; a claim's "Show in stream" narrows
-  the transcript to its speeches.
+  the stream to its speeches.
 - "Evidence": the table of sources with a filter by link status (Responded, No response, Not
   checked).
 - "Transcript": every speech, message and system line by round, with the seat filter and the

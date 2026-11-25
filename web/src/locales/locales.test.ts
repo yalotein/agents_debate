@@ -106,6 +106,25 @@ describe('locale catalogues', () => {
     for (const text of Object.values(en)) expect(text).not.toMatch(/\btenant\b|\bSpace\b|\bAPI key\b/)
   })
 
+  it('name the live feed and the transcript apart in Chinese (I-063)', () => {
+    // The room's stream and the report's Transcript tab were both 记录. Each now carries the
+    // glossary's word for a speech (发言): the live one, and the record of them. The debate's own
+    // record ("Record", "partial record") keeps 记录 and is the only label that is the bare word.
+    const STREAM = ['room.stream', 'room.speech_sent', 'claim.show_in_stream']
+    const TRANSCRIPT = [
+      'report.tab_transcript',
+      'report.md_transcript',
+      'report.model_written',
+      'report.show_transcript',
+      'report.hide_transcript',
+      'report.open_transcript_tab',
+    ]
+    for (const key of STREAM) expect(zh[key], key).toContain('实时发言')
+    for (const key of TRANSCRIPT) expect(zh[key], key).toContain('发言记录')
+    for (const key of [...STREAM, ...TRANSCRIPT]) expect(zh[key], key).not.toMatch(/(^|[^言])记录/)
+    expect(Object.entries(zh).filter(([, text]) => text === '记录').map(([key]) => key)).toEqual(['report.counts'])
+  })
+
   it('keep Chinese words in the catalogues, outside a named allow-list (design 40 section 5)', () => {
     // What each listed file may hold: words quoted in a comment, a language's own name, the ends of a
     // regular-expression range, and the server's trust words, which reviewMemory.test.ts ties to the
