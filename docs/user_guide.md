@@ -80,7 +80,9 @@ Debates belong to a workspace. Everyone has a personal workspace; a team is a wo
 The account menu's "All workspaces" opens the "Workspaces" page: your workspaces with your role,
 Owner or Member, and "Open" on each card, which remembers that workspace for this browser.
 "Create a team" asks for a name ("A team is a workspace you share. You become its owner.") and
-opens the team's Members page.
+opens the team's Members page. The account menu's "Workspace settings" opens the settings page of
+the workspace you are in, or of the last one this browser opened: your role, how many members it
+has, the server's own checks and the link to the Feishu bridge.
 
 ```bash
 agents-debate workspaces list

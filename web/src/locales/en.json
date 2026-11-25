@@ -791,6 +791,7 @@
   "invite.invited_as": "You are invited as {role}.",
   "page.feishu.title": "Integrations: Feishu",
   "page.feishu.purpose": "A Feishu group can follow a debate and send messages to it. Optional.",
+  "nav.workspace_settings": "Workspace settings",
   "nav.integrations": "Integrations",
   "feishu.ready": "Ready",
   "feishu.not_ready": "Not ready",

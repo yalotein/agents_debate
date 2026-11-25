@@ -4,10 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import AccountMenu from './components/AccountMenu.vue'
 import { i18n, setLang } from './i18n'
 import { useDraft } from './pages/setup/draft'
 import StepRoster from './pages/setup/StepRoster.vue'
 import { useSession } from './stores/session'
+import { MEMBERS, api, doctorWire, membersWire, signedIn } from './testSupport/feishuKit'
 import { failOnVueWarn } from './testSupport/vueWarn'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -32,7 +34,7 @@ const AGENTS = {
 }
 
 /** A signed-in host in one team, with the server's answers to the roster's calls recorded. */
-function signedIn() {
+function signedInHost() {
   const session = useSession()
   session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
   session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role: 'owner' }]
@@ -67,7 +69,7 @@ afterEach(() => {
 describe('the roster\'s remote agent button (I-051)', () => {
   it('adds an a2a seat whose drawer lists the workspace\'s endpoint agents, and only those', async () => {
     const check = failOnVueWarn() // the seat drawer opens here: no warning on the console (I-057)
-    const asks = signedIn()
+    const asks = signedInHost()
     await useDraft().load('team_01', 'draft-1')
     await flushPromises()
     const roster = mount(StepRoster, { attachTo: document.body, global: { plugins: [i18n, router()] } })
@@ -100,5 +102,41 @@ describe('the roster\'s remote agent button (I-051)', () => {
     await flushPromises()
     check()
     roster.unmount()
+  })
+})
+
+describe("the account menu's Workspace settings (I-058)", () => {
+  it('opens the settings page of the workspace in the address, and of the last one from a page outside every workspace', async () => {
+    const check = failOnVueWarn()
+    api({
+      'GET /ad/v1/doctor': () => ok(doctorWire()),
+      [MEMBERS]: () => ok(membersWire),
+      'GET /ad/v1/meta': () => ok({ service: 'agents-debate', version: '1.0', min_cli: '1.0', memory_public_url: null }),
+    })
+    const router = await signedIn('member')
+    const menu = mount(AccountMenu, { attachTo: document.body, global: { plugins: [i18n, router] } })
+    const item = () =>
+      document.body.querySelector('[role="menu"] [data-testid="menu-workspace-settings"]') as HTMLElement | null
+
+    // Inside the workspace (its Feishu page, as any workspace page): its own settings.
+    await router.push('/w/team_1/integrations/feishu')
+    await menu.get('button.avatar').trigger('click')
+    await flushPromises()
+    expect(item(), 'the account menu has no Workspace settings item').not.toBeNull()
+    expect(item()?.textContent).toContain('Workspace settings')
+    item()!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/w/team_1/settings')
+
+    // Outside every workspace (the access keys): the last workspace this browser opened.
+    useSession().remember('team_1')
+    await router.push('/account/keys')
+    await menu.get('button.avatar').trigger('click')
+    await flushPromises()
+    item()!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/w/team_1/settings')
+    check()
+    menu.unmount()
   })
 })

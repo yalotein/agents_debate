@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The account menu: who is signed in, settings, access keys, the current workspace's Integrations page,
-// workspaces and Sign out. At 768px and below it also holds the language and theme switches (design 30
-// section 6.3).
+// The account menu: who is signed in, settings, access keys, the current workspace's settings page
+// and Integrations page, workspaces and Sign out. At 768px and below it also holds the language and
+// theme switches (design 30 section 6.3).
 import { storeToRefs } from 'pinia'
 import {
   DropdownMenuContent,
@@ -28,8 +28,10 @@ const session = useSession()
 const { me } = storeToRefs(session)
 const initials = computed(() => (me.value?.email ?? '?').slice(0, 2).toUpperCase())
 const ws = useCurrentWorkspace()
-/** The Feishu page of the workspace in the address, else of the last one this browser opened. */
-const integrations = computed(() => (ws.value ? `/w/${encodeURIComponent(ws.value)}/integrations/feishu` : null))
+/** A page of the workspace in the address, else of the last one this browser opened. */
+const inWorkspace = (page: string) => (ws.value ? `/w/${encodeURIComponent(ws.value)}/${page}` : null)
+const workspaceSettings = computed(() => inWorkspace('settings'))
+const integrations = computed(() => inWorkspace('integrations/feishu'))
 
 async function signOut() {
   try {
@@ -43,7 +45,7 @@ async function signOut() {
 
 <template>
   <DropdownMenuRoot>
-    <DropdownMenuTrigger class="avatar" :aria-label="t('account.menu')">{{ initials }}</DropdownMenuTrigger>
+    <DropdownMenuTrigger class="avatar" data-testid="account-menu-trigger" :aria-label="t('account.menu')">{{ initials }}</DropdownMenuTrigger>
     <DropdownMenuPortal>
       <DropdownMenuContent class="menu" align="end" :side-offset="4">
         <DropdownMenuLabel class="menu-label small">{{ me?.email }}</DropdownMenuLabel>
@@ -55,6 +57,15 @@ async function signOut() {
         <DropdownMenuItem class="menu-item" @select="router.push('/account/keys')">
           {{ t('nav.keys') }}
           <component :is="meaning.accessKey" :size="16" aria-hidden="true" />
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="workspaceSettings"
+          class="menu-item"
+          data-testid="menu-workspace-settings"
+          @select="router.push(workspaceSettings)"
+        >
+          {{ t('nav.workspace_settings') }}
+          <component :is="meaning.workspaces" :size="16" aria-hidden="true" />
         </DropdownMenuItem>
         <DropdownMenuItem
           v-if="integrations"

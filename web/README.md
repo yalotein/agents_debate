@@ -119,7 +119,9 @@ Wave K closes small gaps of those pages. The roster step has the fourth button o
 section 7.4, "Remote agent" (`setup.add_remote`): it adds an `a2a` seat whose drawer lists the
 workspace's endpoint agents and no connected one, as the drawer has for a copied `a2a` seat since
 the join row (I-051); the endpoint agent itself is registered by a workspace owner on the Agents
-page.
+page. The account menu has "Workspace settings" (design 30 section 6.3), beside Access keys: it
+opens `/w/:ws/settings` of the workspace in the address, or of the last one this browser opened
+(`nav.workspace_settings`; I-058).
 
 Rules the checks hold:
 

@@ -132,3 +132,38 @@ def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
             a.email,
         )
         browser.close()
+
+
+def account_menu(page) -> None:
+    """Any page with the account menu open (its trigger is the avatar at the top right)."""
+    page.get_by_test_id("account-menu-trigger").click()
+    expect(page.get_by_role("menu")).to_be_visible()
+
+
+def test_the_account_menu_opens_the_workspace_settings():
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a = person()
+    team = new_team(a)
+    with serving() as base, playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        home = f"/w/{team}"
+        host.goto(base + home)
+        settings = f"/w/{team}/settings"
+
+        host.get_by_test_id("account-menu-trigger").click()
+        item = host.get_by_role("menu").get_by_test_id("menu-workspace-settings")
+        expect(item).to_have_text("Workspace settings")
+        item.click()
+        expect(host).to_have_url(f"{base}{settings}")
+        expect(host.get_by_text("Your role: Owner")).to_be_visible()
+
+        # From a page outside every workspace: the last one this browser opened.
+        host.goto(f"{base}/account/keys")
+        host.get_by_test_id("account-menu-trigger").click()
+        host.get_by_role("menu").get_by_test_id("menu-workspace-settings").click()
+        expect(host).to_have_url(f"{base}{settings}")
+
+        capture(browser, base, {"gap-account-menu": (home, account_menu)}, a.email)
+        browser.close()
