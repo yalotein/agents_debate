@@ -166,6 +166,11 @@ def test_list_debates_populates_round_rounds_and_seats_by_kind():
         5,
         {"claude_code": 2, "human": 1},
         str(parent_id),
+        {
+            "verdict": None,
+            "claims": {"open": 3},
+            "carried": ["A2"],
+        },  # what its record holds (I-039)
     )
     conn = FakeConn([[row]])
     page = debates.list_debates(make_ctx(conn), debates.ListRequest())
@@ -174,6 +179,7 @@ def test_list_debates_populates_round_rounds_and_seats_by_kind():
     assert item.round == 2
     assert item.rounds == 5
     assert item.seats_by_kind == {"claude_code": 2, "human": 1}
+    assert (item.verdict, item.claims["open"], item.carried) == (None, 3, ["A2"])
     assert item.from_debate_id == parent_id
     assert "jsonb_object_agg" in conn.queries[0][0]
 

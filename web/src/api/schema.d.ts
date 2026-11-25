@@ -1091,54 +1091,9 @@ export interface components {
         /** DebatePage */
         DebatePage: {
             /** Items */
-            items: components["schemas"]["DebateSummary"][];
+            items: components["schemas"]["ListedDebate"][];
             /** Next Cursor */
             next_cursor: string | null;
-        };
-        /** DebateSummary */
-        DebateSummary: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Title */
-            title: string;
-            /** Topic */
-            topic: string;
-            /** Language */
-            language: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "draft" | "queued" | "running" | "paused" | "completed" | "stopped" | "failed";
-            /** Status Reason */
-            status_reason: string | null;
-            /** Created By */
-            created_by: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Ended At */
-            ended_at: string | null;
-            /** Round */
-            round: number;
-            /** Rounds */
-            rounds: number;
-            /** Seats By Kind */
-            seats_by_kind: {
-                [key: string]: number;
-            };
-            /**
-             * Imported
-             * @default false
-             */
-            imported: boolean;
-            /** From Debate Id */
-            from_debate_id?: string | null;
         };
         /** DeclineRequestBody */
         DeclineRequestBody: {
@@ -1306,6 +1261,68 @@ export interface components {
              * @default 1440
              */
             max_pause_minutes: number;
+        };
+        /**
+         * ListedDebate
+         * @description A row of ``debates.list``: the summary with what its record says in short (``listed.py``),
+         *     for the lineage line and the memory page (design 33 sections 7.7 and 7.9).
+         */
+        ListedDebate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string;
+            /** Language */
+            language: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "queued" | "running" | "paused" | "completed" | "stopped" | "failed";
+            /** Status Reason */
+            status_reason: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Round */
+            round: number;
+            /** Rounds */
+            rounds: number;
+            /** Seats By Kind */
+            seats_by_kind: {
+                [key: string]: number;
+            };
+            /**
+             * Imported
+             * @default false
+             */
+            imported: boolean;
+            /** From Debate Id */
+            from_debate_id?: string | null;
+            verdict?: components["schemas"]["Verdict"] | null;
+            /**
+             * Claims
+             * @default {}
+             */
+            claims: {
+                [key: string]: number;
+            };
+            /**
+             * Carried
+             * @default []
+             */
+            carried: string[];
         };
         /** LoginBody */
         LoginBody: {
@@ -1901,6 +1918,17 @@ export interface components {
             /** Seats */
             seats?: components["schemas"]["Seat-Input"][] | null;
             config?: components["schemas"]["Settings"] | null;
+        };
+        /**
+         * Verdict
+         * @description What the judge's synthesis of a debate stated, for a row of the list: its recommendation
+         *     and confidence. A synthesis that decided nothing is no verdict.
+         */
+        Verdict: {
+            /** Recommendation */
+            recommendation: string;
+            /** Confidence */
+            confidence?: number | null;
         };
         /** WorkspaceNameBody */
         WorkspaceNameBody: {

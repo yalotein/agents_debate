@@ -61,10 +61,11 @@ FOCUSED = """() => {
     return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none' };
   // A roving group (Reka tabs) is a stop of its own that hands focus to its current item: once a
   // tab was chosen, that item is marked apart, and reaching it is reaching the group.
-  const kw = el.dataset.kw ?? el.parentElement?.closest('[data-kw]')?.dataset.kw ?? null;
+  const own = el.dataset.kw ?? null;
+  const kw = own ?? el.parentElement?.closest('[data-kw]')?.dataset.kw ?? null;
   const tabs = el.closest('[role="tablist"]');
   const group = tabs && tabs !== el && tabs.dataset.kw !== undefined ? tabs.dataset.kw : null;
-  return { kw, group, ring: ring(el) || (el.parentElement && ring(el.parentElement)) };
+  return { own, kw, group, ring: ring(el) || (el.parentElement && ring(el.parentElement)) };
 }"""
 #: The marked radios of the group the focused radio belongs to. A radio group is one Tab stop too:
 #: the arrow keys move inside it, so the walk steps through them there.
@@ -250,7 +251,12 @@ def keyboard_walk(browser, base: str, pages: dict, email: str | None) -> None:
     """Tab from the top: every visible control is reached once and shows the focus ring.
 
     With a dialog open only its controls count: the page under it is hidden from keyboard and
-    reader alike, as ``MARK`` reads it. ``pages`` takes what ``capture`` takes."""
+    reader alike, as ``MARK`` reads it. ``pages`` takes what ``capture`` takes.
+
+    A stop on what ``MARK`` did not list is passed over: a scroller the browser makes focusable
+    when it holds no control, as the People list of a room in its column layout (row K.6), which
+    lies inside the band, a control itself. The walk has wrapped round when a marked control
+    itself is met again, not when something inside a control already reached takes the focus."""
     storage = session(browser, base, email)
     context = browser.new_context(storage_state=storage, viewport={"width": 1440, "height": 900})
     page = context.new_page()
@@ -277,7 +283,7 @@ def keyboard_walk(browser, base: str, pages: dict, email: str | None) -> None:
             order.append(focused and focused["kw"] and controls[int(focused["kw"])])
             if focused is None or focused["kw"] is None:
                 continue
-            if focused["kw"] in reached:
+            if focused["own"] is not None and focused["own"] in reached:
                 break  # wrapped round
             land(focused)
             group = page.evaluate(GROUP)

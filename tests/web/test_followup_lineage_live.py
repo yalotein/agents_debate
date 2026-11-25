@@ -20,18 +20,22 @@ Row K.4 (I-040): the follow-up dialog with its three checklists (design 32 secti
 by the questions the host ticks on the report or by "Start follow-up debate". "Same roster and
 protocol" makes the draft with the parent and a brief holding the ticked items and opens its review
 step; "Edit before starting" opens the create flow with the brief filled.
+
+Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end by the
+scripted CLI with the human seat answering through the turn routes. The follow-up's result holds
+each carried item with the state its own ledger gave the item of that label, the list says in short
+what each record holds, and the follow-up's Lineage tab shows the line with this debate marked and
+each carried item's state before and after, with a link to where it was settled. The helpers of
+the three rows are in ``tests/web/lineage_support.py``.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import signal
 import subprocess
-import time
 import uuid
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -45,11 +49,26 @@ from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
+from tests.web.lineage_support import (
+    BRIEF,
+    LEDGER,
+    PHONE,
+    PICKED,
+    SEATS,
+    a_line_of_debates,
+    brought,
+    edit_before_starting,
+    follow_up_dialog,
+    look,
+    played,
+    query_of,
+    result_of,
+    runner_of,
+    the_brief,
+)
 from tests.web.test_two_browsers_live import (
     SHOTS,
-    capture,
     debate,
-    keyboard_walk,
     serve_with_runner,
     session,
 )
@@ -57,49 +76,6 @@ from tests.web.test_two_browsers_live import (
 pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
-
-PHONE = {"width": 390, "height": 844}
-PICKED = re.compile(r"\bpicked\b")  # a class among others
-#: Whether an element is on screen where a page's fixed bands leave it: below the room's turn strip
-#: (and the catch-up card under it) and, when it fits in between, above the room's composer or a
-#: phone's bottom tab bar.
-CLEAR = """(sel) => {
-  const el = document.querySelector(sel);
-  if (!el) return null;
-  const box = el.getBoundingClientRect();
-  const shown = (e) => e && e.getClientRects().length > 0 && getComputedStyle(e).position !== 'static';
-  const strip = document.querySelector('.sticky-strip'), bar = document.querySelector('.dock, nav.bottom');
-  const top = shown(strip) ? strip.getBoundingClientRect().bottom : 0;
-  const bottom = shown(bar) ? bar.getBoundingClientRect().top : innerHeight;
-  const fits = box.height <= bottom - top;
-  return { clear: box.height > 0 && box.top >= top - 1 && (fits ? box.bottom <= bottom + 1 : box.top < bottom),
-           at: [box.top, box.bottom].map(Math.round), free: [top, bottom].map(Math.round) };
-}"""
-
-
-def query_of(url: str) -> dict[str, list[str]]:
-    """The query of an address, parsed."""
-    return parse_qs(urlsplit(url).query)
-
-
-def look(browser, base: str, states: dict, email: str) -> None:
-    """The eight looks of every state, then the keyboard walk of each (the join Check's ``look``)."""
-    capture(browser, base, states, email)
-    keyboard_walk(browser, base, states, email)
-
-
-def brought(page, selector: str) -> None:
-    """The element is on screen, where the page's fixed bands leave it. The page is not yet as it will be
-    when the element appears (the composer takes its full height, the catch-up card comes): it keeps
-    what the link names clear as that lands, so this waits for it."""
-    expect(page.locator(selector)).to_be_in_viewport()
-    held = (
-        f"() => {{ const shown = ({CLEAR})({json.dumps(selector)}); return shown && shown.clear }}"
-    )
-    try:
-        page.wait_for_function(held)
-    except playwright.TimeoutError:
-        raise AssertionError(f"{selector} at {page.evaluate(CLEAR, selector)}") from None
 
 
 def test_a_room_link_opens_the_room_as_it_was_sent(tmp_path, monkeypatch):
@@ -233,43 +209,6 @@ def test_a_room_link_opens_the_room_as_it_was_sent(tmp_path, monkeypatch):
         os.kill(runner, 0)
 
 
-#: The ends of the list of states of the report's link: the link, where it opens, what it names and
-#: the class that marks it there.
-ENDED = ("completed", "stopped", "failed")
-
-
-def played(api: httpx.Client, team: str, debate: str, holder) -> None:
-    """The human seat of ``debate``, played by its holder through the turn routes until the debate
-    has ended: each turn offered to the holder gets a speech (``turns.next``, ``turns.submit``)."""
-    mine = {"Authorization": f"Bearer {holder.token}"}
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        found = api.get(f"/ad/v1/w/{team}/debates/{debate}").json()
-        if found["status"] in ENDED:
-            return
-        offered = api.post(
-            f"/ad/v1/w/{team}/turns/next", json={"debate_id": debate, "wait_s": 2}, headers=mine
-        )  # fmt: skip
-        if offered.status_code == 200:
-            turn = offered.json()
-            sent = api.post(
-                f"/ad/v1/w/{team}/turns/{turn['turn_id']}/speech",
-                json={"turn_token": turn["turn_token"], "text": "Measure it first, then decide."},
-                headers=mine,
-            )  # fmt: skip
-            assert sent.status_code == 200, sent.text
-    raise AssertionError(f"the debate did not end: {found['status']}")
-
-
-def result_of(api: httpx.Client, one: str) -> dict:
-    """The stored result of a debate that ended, once the runner has written it."""
-    deadline = time.monotonic() + 60
-    while (got := api.get(f"{one}/result")).status_code != 200:
-        assert time.monotonic() < deadline, got.text
-        time.sleep(0.5)
-    return got.json()
-
-
 def test_a_report_link_opens_the_report_on_what_it_names(tmp_path, monkeypatch):
     """Row K.3 in the report: a selection on the report page, on the Evidence tab and on the Claims
     tab writes its key and keeps the others; the debate's own address opens on the tab that shows
@@ -380,55 +319,6 @@ def test_a_report_link_opens_the_report_on_what_it_names(tmp_path, monkeypatch):
         os.kill(runner, 0)
 
 
-#: Row K.4. The parent of the follow-up: the publish fixture's roster with a second human seat, its
-#: ledger with one unanswered attack, and a brief of its own. ``WORDS``: the app's own catalogue.
-CATALOGUE = Path(__file__).resolve().parents[2] / "web/src/locales/en.json"
-WORDS = json.loads(CATALOGUE.read_text(encoding="utf-8"))
-BRIEF = "Keep the pilot small."
-SEATS = [*fixture.SEATS[:3], {"id": "00000000-0000-0000-0000-000000000005", "name": "Iris", "stance": "neutral", "kind": "human"}, *fixture.SEATS[3:]]  # fmt: skip
-LEDGER = {**fixture.LEDGER, "claims": [*fixture.LEDGER["claims"], fixture.claim("A4", fixture.A, "unanswered", "Downtime fell.", replies=[fixture.reply(fixture.B, 2, "rebut", "One quarter only.")])]}  # fmt: skip
-HEADINGS = {"question": "report.brief_questions", "claim": "report.brief_claims", "attack": "report.brief_attacks"}  # fmt: skip
-TICKED = "els => els.map((e) => e.dataset.testid)"
-
-
-def the_brief(ticked: list[str]) -> str:
-    """The brief the dialog writes for the items whose test ids are ``ticked``, in the words of an
-    English debate: the parent's brief, then each list's ticked items under their heading."""
-    attacked, opened = WORDS["claim.state_attacked"], WORDS["claim.state_open"]
-    attack = WORDS["report.brief_attack"].format(by="Omar", n=2, text="One quarter only.")
-    items = {  # each list, in the dialog's order: (the item's label, the lines the brief gets)
-        "question": [("Q1", "- Q1: What about shifts?"), ("Q2", "- Q2: Who pays?"), ("Q3", "- Q3: Can I opt out?")],
-        "claim": [("A2", f"- A2: Morale rose. ({attacked})"), ("C1", f"- C1: My team hated it. ({attacked})"), ("A3", f"- A3: Costs are flat. ({opened})")],  # fmt: skip
-        "attack": [("A4", f"- A4: Downtime fell.\n  - {attack}")],
-    }  # fmt: skip
-    out = [BRIEF, "", WORDS["report.brief_intro"]]
-    for kind, listed in items.items():
-        kept = [line for label, line in listed if f"followup-{kind}-{label}" in ticked]
-        if kept:
-            out += ["", WORDS[HEADINGS[kind]], *kept]
-    return "\n".join(out)
-
-
-def follow_up_dialog(page, way: str | None = None, untick: tuple[str, ...] = ()) -> list[str]:
-    """The result's follow-up dialog, opened from its header button, the items of ``untick``
-    unticked. Returns what is ticked, by test id; it is left through ``way`` when that is given."""
-    page.get_by_test_id("start-followup-btn").click()
-    opened = page.get_by_role("dialog")
-    expect(opened).to_be_visible()
-    for item in untick:
-        opened.get_by_test_id(item).uncheck()
-    ticked = opened.locator("input[type=checkbox]:checked").evaluate_all(TICKED)
-    if way:
-        opened.get_by_test_id(way).click()
-    return ticked
-
-
-def edit_before_starting(page) -> None:
-    """The create flow as "Edit before starting" leaves it: the brief filled."""
-    follow_up_dialog(page, "followup-edit", ("followup-attack-A4",))
-    expect(page.get_by_test_id("followup-banner")).to_be_visible()
-
-
 def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
     """Row K.4 (I-040): the dialog, both ways out, the draft's brief, and each human seat's holder."""
     assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
@@ -497,3 +387,78 @@ def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
                              "gap-followup-form": (f"{one}/report", edit_before_starting),
                              "gap-followup-review": f"/w/{team}/debates/{second}/setup/review"}, a.email)  # fmt: skip
         browser.close()
+
+
+def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_path, monkeypatch):
+    """Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end.
+    The follow-up's result holds each carried item with the state its own ledger gave the item of
+    that label; the list says in short what each debate's record holds; the Lineage tab shows the
+    line with this debate marked, each carried item's state before and after, and where each was
+    settled; the host's "Start a follow-up debate" is the report's dialog, here and in the empty
+    state."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")  # the script cites example.org
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)  # holds the follow-up's human seat and plays it through the turn routes
+    server, base = serve_with_runner(
+        scripted_cli(tmp_path, JOIN, JOIN_VERDICT), tmp_path / "serve.log"
+    )
+    runner = runner_of(server)
+    try:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        one = f"/w/{team}/debates"
+        line = a_line_of_debates(api, team, a, b)
+        parent, follow, lone = line["parent"], line["follow"], line["lone"]
+        speech = line["speech"]
+        with playwright.sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            host = flow.opened(browser, base, a.email)
+            page = f"{one}/{follow}"
+            host.goto(f"{base}{page}/lineage")
+            expect(host).to_have_url(f"{base}{page}/lineage")
+            first, here, below = (host.get_by_test_id(f"lineage-debate-{n}") for n in (1, 2, 3))
+            expect(first).to_contain_text("A four-day week?")
+            expect(first.get_by_test_id("lineage-record")).to_contain_text("Run a pilot. (Medium)")
+            expect(here.get_by_test_id("lineage-here")).to_have_text("This debate")
+            expect(here.get_by_test_id("lineage-taken")).to_have_text("Carried from its parent: A2, C1, Q1, Q2, Q3")  # fmt: skip
+            expect(below).to_contain_text("Draft")
+            # Before and after: A2 was contested there and is unanswered here; the question Q1 was
+            # answered here; C1 was never taken up, and its link is where the parent left it.
+            expect(host.get_by_test_id("lineage-item-A2")).to_contain_text("In parent: Contested")
+            expect(host.get_by_test_id("lineage-item-A2")).to_contain_text("In this debate: Unanswered")  # fmt: skip
+            expect(host.get_by_test_id("lineage-item-Q1").get_by_test_id("lineage-own-state")).to_have_text("In this debate: Answered")  # fmt: skip
+            left = host.get_by_test_id("lineage-item-C1")
+            expect(left.get_by_test_id("lineage-own-state")).to_have_text(
+                "Not examined in this debate"
+            )
+            expect(left.get_by_test_id("lineage-settled-link")).to_have_attribute(
+                "href", f"{one}/{parent}/report?claim=C1"
+            )
+            # The host's "Start a follow-up debate" is on the tab, once, and opens the report's dialog.
+            expect(host.get_by_test_id("start-followup-btn")).to_have_count(0)
+            host.get_by_test_id("lineage-followup").click()
+            expect(host.get_by_role("dialog")).to_be_visible()
+            host.get_by_test_id("followup-cancel").click()
+            # Where each was settled: the claim's speeches, and the speech that answered the question.
+            host.get_by_test_id("lineage-item-A2").get_by_test_id("lineage-settled-link").click()
+            expect(host).to_have_url(f"{base}{page}/transcript?claim=A2")
+            expect(host.get_by_test_id("claim-stream-filter")).to_contain_text("A2")
+            host.goto(f"{base}{page}/lineage")
+            host.get_by_test_id("lineage-item-Q1").get_by_test_id("lineage-settled-link").click()
+            expect(host).to_have_url(f"{base}{page}/transcript?speech={speech}")
+            expect(host.locator(f"#seq-{speech}.speech-highlighted")).to_be_visible()
+            # A debate with no parent and no follow-up yet: the empty state, with the host's way in.
+            host.goto(f"{base}{one}/{lone}/lineage")
+            expect(host.get_by_test_id("lineage-empty")).to_contain_text("This debate has no parent and no follow-up yet.")  # fmt: skip
+            host.get_by_test_id("lineage-followup").click()
+            expect(host.get_by_role("dialog")).to_be_visible()
+            host.get_by_test_id("followup-cancel").click()
+            look(browser, base, {"gap-lineage-tab": f"{page}/lineage", "gap-lineage-empty": f"{one}/{lone}/lineage"}, a.email)  # fmt: skip
+            browser.close()
+    finally:
+        server.send_signal(signal.SIGTERM)
+        server.wait(timeout=90)
+    with pytest.raises(ProcessLookupError):  # SIGTERM to serve also stops its runner
+        os.kill(runner, 0)

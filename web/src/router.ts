@@ -1,6 +1,5 @@
 // Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered: the lineage page and the workspace memory page wait for the rows named in
-// docs/issues/README.md (no later wave carries them).
+// not offered: the workspace memory page waits for the row named in docs/issues/README.md.
 import { createRouter, createWebHistory, type NavigationGuard, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
@@ -52,7 +51,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/w/:ws/debates/new', component: () => import('./pages/setup/Setup.vue') },
   { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: () => import('./pages/setup/Setup.vue') },
   { path: '/w/:ws/debates/:id/room', component: () => import('./pages/room/Room.vue'), meta: { room: true } },
-  { path: '/w/:ws/debates/:id/:tab(report|claims|evidence|transcript|memory)?', component: () => import('./pages/report/Report.vue') },
+  { path: '/w/:ws/debates/:id/:tab(report|claims|evidence|transcript|memory|lineage)?', component: () => import('./pages/report/Report.vue') },
   { path: '/w/:ws/members', component: () => import('./pages/Members.vue') },
   { path: '/w/:ws/agents', component: () => import('./pages/agents/Agents.vue') },
   { path: '/w/:ws/agents/:agentId', component: () => import('./pages/agents/Agent.vue') },

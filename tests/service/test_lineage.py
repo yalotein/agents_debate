@@ -110,3 +110,59 @@ def test_a_result_stored_before_the_own_state_is_read_from_the_ledger():
     again = results.get(ctx(conn), debates.DebateRef(debate_id=D))
     assert [c.own_state for c in again.carried] == ["agreed"] * 3
     assert len(conn.statements) == 1 and conn.answers == []
+
+
+# -- what a row of debates.list says of its record ---------------------------------------------
+
+
+def row_of(id_: int, record: dict | None = None) -> tuple:
+    """A row of the list's statement: the summary, then what the list says of its record."""
+    summary = (
+        UUID(int=id_),
+        "",
+        "Fast tests?",
+        "en",
+        "completed",
+        "max_rounds",
+        "u",
+        WHEN,
+        WHEN,
+        3,
+        False,
+        3,
+        {"claude_code": 2},
+        PARENT,
+    )
+    return (*summary, record)  # fmt: skip
+
+
+def test_a_listed_debate_says_what_its_record_holds_and_nothing_long():
+    """I-039: beside its summary each row of the list carries what its record says in short, for the
+    lineage line: the verdict of a decided synthesis, its claims by final state (every state, zero
+    where none) and the labels it carried from its parent; a debate with no record carries none.
+    The judge's text and the recalled lines are not read: the list is polled while a debate runs."""
+    judged = row_of(
+        1,
+        {
+            "verdict": {"recommendation": "Ship it.", "confidence": 0.6},
+            "claims": {"contested": 2, "agreed": 1},
+            "carried": ["A2", "Q1"],
+        },
+    )
+    conn = Stored([judged, row_of(2)], [])  # the second: a draft, with no result and no recall
+    one, two = debates.list_debates(ctx(conn), debates.ListRequest()).items
+    assert (one.verdict.recommendation, one.verdict.confidence) == ("Ship it.", 0.6)
+    assert one.claims == {"agreed": 1, "contested": 2, "unanswered": 0, "open": 0, "conceded": 0}
+    assert (one.carried, one.from_debate_id, one.topic) == (
+        ["A2", "Q1"],
+        UUID(PARENT),
+        "Fast tests?",
+    )
+    assert (two.verdict, two.claims, two.carried) == (None, dict.fromkeys(one.claims, 0), [])
+    sql = conn.statements[0]
+    assert " LEFT JOIN LATERAL (" in sql and ") in_short ON true" in sql
+    for table in ("agents_debate.results", "agents_debate.events", "agents_debate.claims"):
+        assert table in sql, table
+    assert "'debate.imported'" in sql and "'memory.recalled'" in sql
+    for long_part in ("-> 'text'", "-> 'lines'", "'markdown'"):
+        assert long_part not in sql, long_part

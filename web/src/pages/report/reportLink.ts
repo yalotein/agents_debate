@@ -9,7 +9,7 @@ import { firstSpeech, speechesForClaim, type ViewClaim } from '../../components/
 import { named, revealIn, reportTab, rowLabel, withNamed, type LinkKey } from '../../sharedLink'
 import type { Entry } from './record'
 
-export type Tab = 'report' | 'claims' | 'evidence' | 'transcript' | 'memory'
+export type Tab = 'report' | 'claims' | 'evidence' | 'transcript' | 'memory' | 'lineage'
 
 /** What each tab of the report shows of what a link names. */
 const SHOWN_ON: Record<Tab, LinkKey[]> = {
@@ -18,6 +18,7 @@ const SHOWN_ON: Record<Tab, LinkKey[]> = {
   evidence: ['source'],
   transcript: ['speech', 'claim'],
   memory: [],
+  lineage: [],
 }
 
 /** The query of the link to `tab`: what that tab shows of what the link names. */

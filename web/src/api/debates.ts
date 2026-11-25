@@ -7,7 +7,9 @@ import type { components } from './schema'
 
 type Schemas = components['schemas']
 export type Debate = Camel<Schemas['Debate']>
-export type DebateSummary = Camel<Schemas['DebateSummary']>
+/** A row of `debates.list`: the summary with what its record says in short (the verdict, the claims by
+ * final state, the labels carried from the parent). */
+export type ListedDebate = Camel<Schemas['ListedDebate']>
 export type Status = Debate['status']
 export type SeatOut = Camel<Schemas['SeatOut']>
 export type Seat = Camel<Schemas['Seat-Input']> // the result document's Seat is 'Seat-Output'
@@ -54,7 +56,7 @@ export interface ListQuery {
 }
 
 export const debates_list = (ws: string, query: ListQuery) =>
-  call<{ items: DebateSummary[]; nextCursor: string | null }>('GET', debates(ws), {
+  call<{ items: ListedDebate[]; nextCursor: string | null }>('GET', debates(ws), {
     query: { ...query, mine: query.mine ? 'true' : undefined },
   })
 export const debates_create = (ws: string, body: CreateBody) => call<Debate>('POST', debates(ws), { body })

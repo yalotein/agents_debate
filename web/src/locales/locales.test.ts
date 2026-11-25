@@ -70,6 +70,7 @@ const FAMILIES: Record<string, string[]> = {
   'memory.method_': ['title', 'semantic'],
   'memory.shared_remote_': ['on', 'enabled', 'off'],
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
+  'lineage.count_': ['agreed', 'contested', 'conceded', 'unanswered', 'open'],
   'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],
   'agents.card_field_': ['name', 'description', 'url', 'skills', 'capabilities'],
   'settings.check_': ['identity', 'database', 'schema', 'rls', 'memory'],

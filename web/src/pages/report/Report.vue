@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One link, one debate (design 30 section 1): `/w/:ws/debates/:id` opens the setup of a draft and the
 // room while it is starting, live or paused (design 32 section 7.5), and the report once it has ended
-// (section 7.6), with tabs Report, Claims, Evidence and Transcript. Built from `debates.get`,
+// (section 7.6), with the tabs Report, Claims, Evidence, Transcript, Memory and Lineage
+// (`LineageTab.vue`, design 33 section 7.7). Built from `debates.get`,
 // `events.list` and `result.get` (`debate-result/1`); imported archives carry their verdict in
 // event 1. A link names a speech, a claim, a source or a question in its query string, and the
 // report opens on the tab that shows it (design 30 line 183; `reportLink.ts`).
@@ -40,6 +41,7 @@ import { meaning } from '../../ui/meaning'
 import MemoryTab from '../room/MemoryTab.vue'
 import { letter } from '../setup/plan'
 import FollowUpDialog from './FollowUpDialog.vue'
+import LineageTab from './LineageTab.vue'
 import PublishDialog from './PublishDialog.vue'
 import { fileName, resultMarkdown, transcript, verdict } from './record'
 import ReportBody from './ReportBody.vue'
@@ -55,7 +57,7 @@ const ws = computed(() => String(route.params.ws))
 const id = computed(() => String(route.params.id))
 const tab = computed<Tab>(() => {
   const raw = String(route.params.tab || 'report')
-  return raw === 'claims' || raw === 'evidence' || raw === 'transcript' || raw === 'memory' ? raw : 'report'
+  return ['claims', 'evidence', 'transcript', 'memory', 'lineage'].includes(raw) ? (raw as Tab) : 'report'
 })
 const workspace = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value))
 const debate = ref<Debate | null>(null)
@@ -328,9 +330,10 @@ onBeforeUnmount(() => {
             </DropdownMenuContent>
           </DropdownMenuPortal>
         </DropdownMenuRoot>
-        <!-- The host's to start (design 30 section 6.4, design 32 section 7.6), as Publish is. -->
+        <!-- The host's to start (design 30 section 6.4, design 32 section 7.6), as Publish is. On the
+             Lineage tab the line's own header holds it, so that one button is on the page. -->
         <button
-          v-if="host"
+          v-if="host && tab !== 'lineage'"
           type="button"
           class="btn btn-primary"
           :disabled="!online"
@@ -384,6 +387,9 @@ onBeforeUnmount(() => {
       <RouterLink v-if="result" :to="{ path: `${base}/memory`, query: tabQuery('memory', route.query) }" class="tab" :aria-current="tab === 'memory' ? 'page' : undefined">
         {{ t('report.tab_memory') }}
       </RouterLink>
+      <RouterLink :to="{ path: `${base}/lineage`, query: tabQuery('lineage', route.query) }" class="tab" :aria-current="tab === 'lineage' ? 'page' : undefined">
+        {{ t('report.tab_lineage') }}
+      </RouterLink>
     </nav>
     <ReportBody
       v-if="tab === 'report'"
@@ -434,6 +440,15 @@ onBeforeUnmount(() => {
       :host="host"
       ended
       @publish="openPublish"
+    />
+    <LineageTab
+      v-else-if="tab === 'lineage'"
+      :ws="ws"
+      :debate="debate"
+      :result="result"
+      :events="events"
+      :host="host"
+      @follow-up="startFollowUp()"
     />
     <Transcript
       v-else

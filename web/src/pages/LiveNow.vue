@@ -3,13 +3,13 @@
 // With none it is one line, not empty cards (DUI-14). The page refreshes it with the list.
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { debates_list, LIVE, type DebateSummary } from '../api/debates'
+import { debates_list, LIVE, type ListedDebate } from '../api/debates'
 import StatusBadge from '../components/StatusBadge.vue'
 import { when } from '../format'
 
 const props = defineProps<{ ws: string }>()
 const { t } = useI18n()
-const live = ref<DebateSummary[] | null>(null)
+const live = ref<ListedDebate[] | null>(null)
 
 async function load() {
   const pages = await Promise.all(LIVE.map((status) => debates_list(props.ws, { status, limit: 6 })))

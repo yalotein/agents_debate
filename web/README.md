@@ -21,8 +21,8 @@ the workspace switcher, members and invites, and access keys. Row 6.2 adds the d
 debates included under their status); the guided create flow with the question first
 (`/w/:ws/debates/new`, then `/w/:ws/debates/:id/setup/topic|roster|protocol|review`) with a seat
 builder that picks the agent CLI and model per seat; and the debate's own page
-(`/w/:ws/debates/:id` and its `report`, `claims`, `evidence`, `transcript` and `memory`
-tabs), built from `debates.get`, `events.list` and `result.get` (an imported archive's
+(`/w/:ws/debates/:id` and its `report`, `claims`, `evidence`, `transcript`, `memory` and
+`lineage` tabs), built from `debates.get`, `events.list` and `result.get` (an imported archive's
 verdict comes from its `debate.imported` event). Row 6.3 adds
 the live room (`/w/:ws/debates/:id/room`, where the debate's own address goes while it is
 starting, live or paused): the room bar (status, a stage stepper, round, elapsed time without
@@ -50,9 +50,8 @@ The report (`src/pages/report/`) shows the `debate-result/1` sections in `Report
 verdict, the claim map, positions, evidence, concessions, open questions, blind spots and
 dissent), says when a failed debate has no report, and carries the publish dialog
 (`PublishDialog.vue`, `memory.publish`) and the follow-up dialog (`FollowUpDialog.vue`), both for
-the host (the debate's creator or a workspace owner). No lineage page, no carried state in a
-follow-up's report and no workspace memory page are built: the report shows one line for the
-debate a follow-up continues and each carried item's state in the parent.
+the host (the debate's creator or a workspace owner). The report's Lineage tab is Row K.5 below;
+no workspace memory page is built.
 
 Row 6.4 adds the Agents page
 (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
@@ -215,6 +214,20 @@ An item that arrives after the dialog opened (a result still being written) take
 defaults. `debates.create` has no `carry` field (design 34 section 10.3), and nothing else
 changed for the service: the follow-up recalls the parent's published result through memory at its
 start, as any follow-up does. `Modal.vue` takes `wide` for a dialog 640 wide.
+
+Row K.5 builds the report's Lineage tab (design 33 section 7.7, I-039;
+`src/pages/report/LineageTab.vue`, `/w/:ws/debates/:id/lineage`; its pure parts in `lineage.ts`).
+The line of debates comes from `debates.list`, read page by page: each row of the list now says
+in short what its record holds (`verdict`, `claims` by final state, `carried`: the labels it
+carried from its parent), so no result document is read per row. The tab shows a debate's
+ancestors from the earliest, the debate itself and the follow-ups that continue it, each with its
+date, topic, status and record; the host's "Start a follow-up debate" is the report's dialog,
+here in the line's header (the page header leaves its own out on this tab) or, with no parent and
+no follow-up, in the empty state. A follow-up's carried items are the result document's `carried[]`
+(`own_state` is how the follow-up's own claim or question of that label ended): each with its text,
+its state in the parent, its state in this debate and a link to where it was settled. Labels are
+the hub's, per debate, so the item of the same label is shown with its own text for the reader to
+compare. At 390px each debate is a card and each carried item stacks its two states.
 
 Rules the checks hold:
 

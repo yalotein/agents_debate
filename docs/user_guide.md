@@ -418,7 +418,7 @@ still writes, and the report's "How it ended" names the limit.
 ## Read the result
 
 When the debate ends, the turn strip offers "Read the report" and the debate's address opens the
-report. Its tabs are Report, Claims, Evidence, Transcript and Memory. The header shows the status,
+report. Its tabs are Report, Claims, Evidence, Transcript, Memory and Lineage. The header shows the status,
 whether the debate is in memory, the seats, "Copy Markdown" and "Export" (Markdown, JSON or
 Print); the host also has "Start follow-up debate". A debate that was stopped or failed shows
 "Partial record" and covers its completed speeches only.
@@ -445,7 +445,7 @@ From the top:
 - For the host, each open question has a checkbox to carry it into a follow-up, and "Follow up on
   the selected" opens the follow-up dialog on the ticked ones ("Start a follow-up" below).
 - A follow-up's report starts with "Carried over from parent debate": the items it inherited and
-  their state in the parent.
+  their state in the parent. The Lineage tab shows what became of each of them here.
 - "Memory", then "Method": how the debate ended, the rounds, the record (speeches, messages,
   failed turns), the stages, the footers (parsed, broken, missing), web research and the roster.
   The transcript expands at the end.
@@ -480,6 +480,28 @@ line with its speaker, its stance and how it ended there, under "Unverified clai
 debates" and "Background only, not verified fact.", and a line saying whether it was sent to
 remote agents. When memory could not be reached, the tab says so: the debate and its report do not
 depend on it. "Published from this debate" is below.
+
+### Lineage
+
+The tab shows how the understanding of a topic moved from one debate to its follow-ups.
+
+- "Line of debates": the debate's ancestors from the earliest, the debate itself (marked "This
+  debate") and the follow-ups that continue it, the oldest first. A row gives the date, the topic
+  (a link to that debate) and its status; a debate that has ended also shows the verdict with its
+  confidence word, its claims by final state and what it carried from its parent. For the host,
+  "Start a follow-up debate" is here.
+- "What was carried into this debate, and what happened to it" (a follow-up only): each item
+  carried from the parent, with its text, its state at the end of the parent and its state at the
+  end of this debate, and a link to where it was settled: the claim's speeches in this debate's
+  transcript, the speech that answered a question, or an open question's row on the report page.
+  "Not examined in this debate" means this debate's claim ledger holds no claim or question of
+  that label; the link then opens the parent's item.
+
+Each debate's labels are given by the hub on its own (a seat's claims are counted from 1, the
+questions from Q1), so "in this debate" is the state of this debate's claim or question of the
+same label, shown with its own text for you to compare. With no parent and no follow-up, the tab
+says "This debate has no parent and no follow-up yet." and offers the host "Start a follow-up
+debate". The line is the workspace's debate list: a debate that was deleted leaves no row.
 
 ## Publish to memory and start a follow-up
 

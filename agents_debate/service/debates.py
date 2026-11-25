@@ -27,6 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from ..core.config import MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
 from ..errors import ApiError
 from ..i18n import resolve_debate_language
+from ..protocol.result import CLAIM_MAP
+from . import listed
 from .context import Ctx
 
 Status = Literal["draft", "queued", "running", "paused", "completed", "stopped", "failed"]
@@ -48,6 +50,9 @@ COLUMNS = (
 SUMMARY = (
     "id, title, topic, language, status, status_reason, created_by, created_at, ended_at, round"
 )
+#: The final states of a claim as the ledger names them (``protocol/result.py``): what a listed
+#: debate's claims are counted by.
+CLAIM_STATES = tuple(dict.fromkeys(CLAIM_MAP.values()))
 #: Seats by kind, the judge's included, for the list page (design 32 section 7.3).
 KINDS = (
     "(SELECT coalesce(jsonb_object_agg(kind, n), '{}'::jsonb) FROM (SELECT kind, count(*) AS n"
@@ -184,6 +189,33 @@ class DebateSummary(BaseModel):
     from_debate_id: UUID | None = None  # the parent of a follow-up (B7)
 
 
+class Verdict(BaseModel):
+    """What the judge's synthesis of a debate stated, for a row of the list: its recommendation
+    and confidence. A synthesis that decided nothing is no verdict."""
+
+    recommendation: str
+    confidence: float | None = None
+
+
+class ListedDebate(DebateSummary):
+    """A row of ``debates.list``: the summary with what its record says in short (``listed.py``),
+    for the lineage line and the memory page (design 33 sections 7.7 and 7.9)."""
+
+    verdict: Verdict | None = None  # null without a decided synthesis
+    claims: dict[str, int] = {}  # by final state, each state named
+    carried: list[str] = []  # the labels it carried from its parent (B8)
+
+    @classmethod
+    def of(cls, summary: dict, record: dict | None) -> ListedDebate:
+        """The summary as the list's statement gives it, with what ``record`` says of the record
+        (nothing, for a debate that has none)."""
+        record = record or {}
+        verdict = record.get("verdict")
+        return cls(**summary, verdict=Verdict(**verdict) if verdict else None,
+                   claims={state: record.get("claims", {}).get(state, 0) for state in CLAIM_STATES},
+                   carried=record.get("carried") or [])  # fmt: skip
+
+
 class Debate(DebateSummary):
     workspace_id: str
     brief: str
@@ -194,7 +226,7 @@ class Debate(DebateSummary):
 
 
 class DebatePage(BaseModel):
-    items: list[DebateSummary]
+    items: list[ListedDebate]
     next_cursor: str | None
 
 
@@ -385,7 +417,8 @@ def _after(cursor: str) -> tuple[datetime, UUID]:
 
 
 def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
-    """Newest first; ``cursor`` is opaque and continues after the last row of a page."""
+    """Newest first; ``cursor`` is opaque and continues after the last row of a page. Each row
+    also says what its record holds in short (``listed.py``)."""
     where: list[str] = ["true"]
     params: list[object] = []
     if req.status:
@@ -401,13 +434,13 @@ def list_debates(ctx: Ctx, req: ListRequest) -> DebatePage:
         where.append("(created_at, id) < (%s, %s)")
         params += _after(req.cursor)
     rows = ctx.conn.execute(
-        f"SELECT {SUMMARY}, {IMPORTED}, {ROUNDS}, {KINDS}, meta->>'from_debate_id'"
-        f" FROM agents_debate.debates d"
+        f"SELECT {SUMMARY}, {IMPORTED}, {ROUNDS}, {KINDS}, meta->>'from_debate_id',"
+        f" in_short.record FROM agents_debate.debates d{listed.JOIN}"
         f" WHERE {' AND '.join(where)} ORDER BY created_at DESC, id DESC LIMIT %s",
         (*params, req.limit + 1),
     ).fetchall()
     names = [*SUMMARY.split(", "), "imported", "rounds", "seats_by_kind", "from_debate_id"]
-    items = [DebateSummary(**dict(zip(names, row))) for row in rows[: req.limit]]
+    items = [ListedDebate.of(dict(zip(names, row)), row[len(names)]) for row in rows[: req.limit]]
     more = len(rows) > req.limit
     return DebatePage(
         items=items, next_cursor=_cursor(items[-1].created_at, items[-1].id) if more else None

@@ -128,8 +128,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   heading and quoted on one line; the follow-up is made with `from_debate_id`, so its start
   still recalls the parent through memory. A follow-up's report shows one line for the debate it
   continues and each carried item's state in the parent, and its result document holds each
-  carried item's own state; the publish dialog is built. Not built yet, and open in
-  `docs/issues/README.md`: the lineage page and the workspace memory page.
+  carried item's own state; the publish dialog is built. The report's Lineage tab shows the line
+  of debates (each row of `debates.list` says its verdict, its claims by final state and the
+  labels it carried) and, for a follow-up, each carried item with its state in the parent and in
+  the follow-up, with a link to where it was settled. Not built yet, and open in
+  `docs/issues/README.md`: the workspace memory page.
 
 ## Errors
 

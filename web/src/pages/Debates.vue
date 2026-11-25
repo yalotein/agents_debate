@@ -10,7 +10,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
-import { debates_delete, debates_list, ENDED, type DebateSummary, type Status } from '../api/debates'
+import { debates_delete, debates_list, ENDED, type ListedDebate, type Status } from '../api/debates'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorBlock from '../components/ErrorBlock.vue'
@@ -49,22 +49,22 @@ const mine = computed(() => route.query.mine === '1')
 // A status the archive always asks for is no filter: only the search, Mine or a later page can leave
 // its list empty by the reader's own choice.
 const filtered = computed(() => Boolean(q.value || mine.value || (!archive.value && route.query.status)))
-const items = ref<DebateSummary[] | null>(null)
+const items = ref<ListedDebate[] | null>(null)
 const next = ref<string | null>(null)
 const seen = ref<string[]>([]) // the cursors of the pages before this one, for Previous
 const cursor = ref<string | undefined>()
 const error = ref<ApiError | null>(null)
 const search = ref(q.value)
 const question = ref('')
-const removing = ref<DebateSummary | null>(null)
+const removing = ref<ListedDebate | null>(null)
 const live = ref<InstanceType<typeof LiveNow>>()
 
-const host = (item: DebateSummary) => item.createdBy === me.value?.userId || workspace.value?.role === 'owner'
-const deletable = (item: DebateSummary) => host(item) && (item.status === 'draft' || ENDED.includes(item.status))
-const open = (item: DebateSummary) => `/w/${encodeURIComponent(ws.value)}/debates/${item.id}`
+const host = (item: ListedDebate) => item.createdBy === me.value?.userId || workspace.value?.role === 'owner'
+const deletable = (item: ListedDebate) => host(item) && (item.status === 'draft' || ENDED.includes(item.status))
+const open = (item: ListedDebate) => `/w/${encodeURIComponent(ws.value)}/debates/${item.id}`
 /** Seats by kind in the design's words (design 32 section 7.3, "1 LOCAL 1 REMOTE 1 HUMAN"); the judge,
  * which `seats_by_kind` counts too, is left out. */
-const seats = (item: DebateSummary) => {
+const seats = (item: ListedDebate) => {
   // The map's keys are the server's words (`claude_code`), which the client may also have camel-cased.
   const kinds: Record<string, number> = item.seatsByKind ?? {}
   const count = (kind: string) => kinds[kind] ?? kinds[kind.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())] ?? 0
@@ -79,7 +79,7 @@ const seats = (item: DebateSummary) => {
     .join(' ')
 }
 // A draft has planned rounds and none played: no round to show.
-const round = (item: DebateSummary) => (item.rounds && item.round ? t('debates.round_of', { n: item.round, max: item.rounds }) : '-')
+const round = (item: ListedDebate) => (item.rounds && item.round ? t('debates.round_of', { n: item.round, max: item.rounds }) : '-')
 
 let ticket = 0 // only the newest load() fills the list: an older answer can arrive last
 
@@ -121,7 +121,7 @@ function start() {
 }
 
 async function remove() {
-  const item = removing.value as DebateSummary
+  const item = removing.value as ListedDebate
   await debates_delete(ws.value, item.id)
   toast(t('debates.deleted', { topic: item.title || item.topic }))
   await load()
