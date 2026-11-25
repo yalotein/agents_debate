@@ -8,15 +8,18 @@ team (B owns it, so B is a host of A's debate too); C is outside it.
 
 1. The handshake passes, and is asked once per 10 minutes.
 2. A publishes an ended debate on a Chinese topic: an agreed claim with a source, a conceded
-   claim, a contested claim with a source, an unanswered question, no judge.
-3. B's recall shows the agreed line under decided, a ``Ruled out:`` line, and the contested claim
-   not as "no provenance recorded yet"; B's Workbench shows the sources.
+   claim, a contested claim with a source, a contested claim with a contradicting source, an
+   unanswered question, no judge.
+3. B's recall shows the agreed line under decided and a ``Ruled out:`` line; each still-open
+   line is its summary alone, with why it is open as the ``gap`` code of its item (I-048 a,
+   I18N-10), asked for as recall at start asks; B's Workbench shows the sources.
 4. A publishes again: the same publication, event ids and row counts; so does B.
 5. While A owns an unfinished publish, B is refused with ``CONFLICT`` and nothing is written.
 6. C is refused with ``WORKSPACE_NOT_AVAILABLE``, by AD and by AM.
 7. No verdict is written.
 8. A second debate on a Chinese topic that shares character pairs with the first recalls it by
-   title (the gate's AM has no search index, so search is degraded), and not itself.
+   title (the gate's AM has no search index, so search is degraded), and not itself; the codes
+   reach its ``memory.recalled`` event, one a line.
 9. The same round trip works in A's personal workspace.
 """
 
@@ -33,6 +36,7 @@ from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
 from agents_debate.service.publish import INCLUDE, record
+from agents_debate.service.recall import BUDGET_CHARS
 from tests.service.support import PASSWORD, ended, join, new_team, person
 from tests.store.support import connect
 from tests.test_publish import A, B, claim, question, reply, src
@@ -44,6 +48,10 @@ SEATS = [
     {"id": B, "name": "Omar", "stance": "oppose", "kind": "claude_code"},
 ]
 TOPIC = "四天工作制试点：病假与产出"
+B2 = "[B2 contested] Omar (oppose): 轮班岗位的病假增加了。"
+Q1 = "[Q1 unanswered question] Omar: 轮班岗位怎么办？"
+#: The English notes agents_memory used to glue onto a still-open line: on none of them now.
+NOTES = ("provenance recorded", "contradicting evidence")
 LEDGER = {
     "claims": [
         claim("A1", A, "agreed", "试点公司的病假减少了。",
@@ -54,12 +62,16 @@ LEDGER = {
         claim("A2", A, "contested", "员工士气提高了。",
               [src("https://example.org/morale", "Morale survey")],
               [reply(B, 2, "rebut", "那只是自我报告。")]),
+        claim("B2", B, "contested", "轮班岗位的病假增加了。",
+              replies=[reply(A, 2, "rebut", "只有一个班组如此。",
+                             [src("https://example.org/rota", "Rota log")])]),
     ],
     "questions": [question("Q1", B, "轮班岗位怎么办？")],
     "blind_spots": [{"source": "unanswered_question", "text": "轮班岗位怎么办？", "basis": ["Q1"]}],
 }  # fmt: skip
 NO_JUDGE = no_synthesis("no judge seat")
-COUNTS = {"findings": 4, "open": 3, "ruled_out": 1, "sources": 2}
+COUNTS = {"findings": 5, "open": 4, "ruled_out": 1, "sources": 3}
+ROWS = (5, 1, 3)  # what another member reads back: findings, ruled-out directions, sources
 
 
 def auth(who) -> dict:
@@ -137,9 +149,10 @@ def test_a_member_recalls_what_a_host_published_and_no_verdict(team, published):
         team.a.user_id,
     )
     assert publication["counts"] == COUNTS
-    assert rows(team.b, team.id, published.debate) == (4, 1, 2)
+    assert rows(team.b, team.id, published.debate) == ROWS
 
-    # As recall at start asks: no model narrative, so no NARRATIVE_FALLBACK either.
+    # The string lists alone, a reader that asks for no items: no model narrative, so no
+    # NARRATIVE_FALLBACK either.
     recalled = MemoryFrontDoor(Platform()).call("recall_investigation", team.b.token, team.id,
                                                 {"investigation_id": published.debate,
                                                  "budget_chars": 4000,
@@ -150,10 +163,20 @@ def test_a_member_recalls_what_a_host_published_and_no_verdict(team, published):
     assert any(line.startswith("Ruled out: [B1] Omar (oppose): 产出必然下降。") for line in decided)
     assert any(line.startswith("[A2 contested] Lin (support): 员工士气提高了。")
                for line in recalled["what_matters_now"])  # fmt: skip
-    assert not [line for line in still_open if "[A2 " in line and "no provenance" in line]
-    assert any(
-        line.startswith("[Q1 unanswered question] Omar: 轮班岗位怎么办？") for line in still_open
-    )
+    assert not [line for line in still_open if "[A2 " in line]  # a supporting source: no gap
+
+    # I-048 a (I18N-10): a still-open line is its summary alone, and why it is open is the gap
+    # code of its item, asked for as recall at start asks. No note is glued onto a line.
+    coded = MemoryFrontDoor(Platform()).call("recall_investigation", team.b.token, team.id,
+                                             {"investigation_id": published.debate,
+                                              "budget_chars": BUDGET_CHARS,
+                                              "narrative": False, "with_items": True})  # fmt: skip
+    gaps = {item["summary"]: item["gap"] for item in coded["items"]["still_open"]}
+    assert gaps == {Q1: "no_provenance",
+                    "[blind spot: unanswered_question] 轮班岗位怎么办？": "no_provenance",
+                    B2: "weak_evidence"}  # fmt: skip
+    assert sorted(coded["still_open"]) == sorted(gaps)  # every line bare, every line with its code
+    assert not [note for note in NOTES if note in json.dumps(coded, ensure_ascii=False)]
     assert "[verdict" not in json.dumps(
         recalled, ensure_ascii=False
     )  # step 7: no judge, no verdict
@@ -162,7 +185,7 @@ def test_a_member_recalls_what_a_host_published_and_no_verdict(team, published):
 def test_publishing_again_writes_nothing(api, team, published):
     debate, before = published.debate, rows(team.b, team.id, published.debate)
     events = replay(team.a, team.id, debate, published.doc)
-    assert all(events) and len(events) == 1 + 4 + 1 + 2  # start, findings, ruled out, sources
+    assert all(events) and len(events) == 1 + 5 + 1 + 3  # start, findings, ruled out, sources
     assert publish(api, team.a, team.id, debate).json() == published.publication
     assert publish(api, team.b, team.id, debate).json() == published.publication  # done: stored
     assert replay(team.a, team.id, debate, published.doc) == events
@@ -234,9 +257,17 @@ def test_a_related_chinese_debate_recalls_it_by_title_and_not_itself(api, team, 
     api.post(f"/ad/v1/w/{team.id}/debates/{debate}/stop", headers=auth(team.b))
     assert (event["status"], event["method"]) == ("ok", "title")
     assert event["investigations"] == [{"id": published.debate, "title": TOPIC}]
-    assert any(
-        "[A1 agreed] Lin (support): 试点公司的病假减少了。" in line for line in event["lines"]
-    )
+    lines, gaps = event["lines"], event["gaps"]
+    assert any("[A1 agreed] Lin (support): 试点公司的病假减少了。" in line for line in lines)
+    # Why a still-open line is open reaches the event as a code, one a line; the line is bare.
+    assert len(gaps) == len(lines)
+    by_code = {line: code for line, code in zip(lines, gaps) if code}
+    assert {line.split("): ", 1)[1]: code for line, code in by_code.items()} == {
+        Q1: "no_provenance",
+        "[blind spot: unanswered_question] 轮班岗位怎么办？": "no_provenance",
+        B2: "weak_evidence",
+    }  # fmt: skip
+    assert not [line for line in lines if any(note in line for note in NOTES)]
 
 
 def test_the_same_round_trip_works_in_a_personal_workspace(api):
@@ -249,5 +280,5 @@ def test_the_same_round_trip_works_in_a_personal_workspace(api):
         "recall_investigation", a.token, a.user_id, {"investigation_id": debate}
     )
     assert "[A1 agreed] Lin (support): 试点公司的病假减少了。" in recalled["decided"]
-    assert rows(a, a.user_id, debate) == (4, 1, 2)
+    assert rows(a, a.user_id, debate) == ROWS
     assert replay(a, a.user_id, debate, doc) == replay(a, a.user_id, debate, doc)

@@ -20,11 +20,14 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   exists, that `record_finding.status` allows `open` and `decided`, and that
   `record_claim_provenance.stance` allows `support` and `contradict`. The answer is cached for
   10 minutes. `agents-debate doctor` repeats it, past the cache, and shows a `memory` line.
-- **Minimum agents_memory.** The commit that adds `recall_investigation`'s `narrative`
-  argument (agents_memory `073737f0`, branch `rescue/am-w8-contract`) or later. Against an
-  older agents_memory the handshake fails closed with `MEMORY_CONTRACT_MISMATCH`
-  (`recall_investigation`, `narrative`, `missing_argument`) for every memory call: publish,
-  recall at start and doctor's `memory` line. Deploy agents_memory first, then agents_debate.
+- **Minimum agents_memory.** The commit that sends a still-open line as its summary alone, with
+  why it is open as the `gap` code of its item (agents_memory `e6729168`) or later.
+  `recall_investigation` must take `with_items`: against an agents_memory without the argument
+  the handshake fails closed with `MEMORY_CONTRACT_MISMATCH` (`recall_investigation`,
+  `with_items`, `missing_argument`) for every memory call: publish, recall at start and doctor's
+  `memory` line. One that takes it but still glues its English note onto a still-open line sends
+  no code that matches that line, so the debaters and the Memory tab get the line as it comes.
+  Deploy agents_memory first, then agents_debate.
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
@@ -38,22 +41,30 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
      应该); newest first, three at most.
   2. Semantic search replaces the title match only when `search_memory` answers
      `degraded: false` with a hit in namespace `investigation` that step 1's rules keep.
-  3. `recall_investigation` (`budget_chars` 4,000, `narrative` false, so AM's model never
-     words the three recalls inside the 5 s) for each; only its `decided` and `still_open`
-     lines are used.
+  3. `recall_investigation` (`budget_chars` 8,000, `narrative` false, so AM's model never
+     words the three recalls inside the 5 s, and `with_items` true) for each; only its `decided`
+     and `still_open` lines are used, each still-open line with the `gap` code of its item.
 
   Each line starts with a trust label in the debate's language, then the earlier debate's
   title and date, then the line as AM gave it, so the label publish writes (seat, stance, final
   state) stays. `agreed earlier` is only an agreed claim or a verdict on the decided axis;
   `conceded earlier` is a ruled-out claim; `not settled` is any other labelled line; a line with
-  no label was written by another tool in the workspace and is `unlabelled`. The lines are
-  untrusted text: the runner puts them inside the fence of the opening instruction only, under
-  the header "Unverified claims from earlier debates". An `a2a` seat gets them only when the
+  no label was written by another tool in the workspace and is `unlabelled`. Why a line is still
+  open is a code, never words on the line: AM sends the line as its summary alone and
+  `items.still_open` beside it, and the event's `gaps` holds `no_provenance` (no source recorded
+  yet) or `weak_evidence` (only uncertain or contradicting sources) for that line, `null` for
+  the others. The coded items pack first and repeat the lines, so the budget is twice the 4,000
+  the lines had. The lines are untrusted text: the runner puts them inside the fence of the
+  opening instruction only, under the header "Unverified claims from earlier debates", and ends
+  a line with a gap with its code's English sentence (`(no provenance recorded yet)` or `(only
+  uncertain/contradicting evidence)`): the prompt frame is English whatever the debate's
+  language. The web app's Memory tab never prints that sentence: it words the code in the
+  reader's language. An `a2a` seat gets the lines only when the
   debate's `config.memory.share_with_remote` is `true` (default `false`); starting such a
   debate with an `a2a` seat writes one `memory.share_with_remote_enabled` audit row. The
   `memory.recalled` event, written before `debate.queued`, stores `status` (`ok`, `none` or
-  `failed` with `reason`), `method` (`title` or `semantic`), `investigations`, the exact
-  `lines` shown and `shared_with_remote`; the result's `memory.recalled` lists the
+  `failed` with `reason`), `method` (`title` or `semantic`), `investigations`, the `lines` as AM
+  gave them, `gaps` and `shared_with_remote`; the result's `memory.recalled` lists the
   investigations and `memory.shared_with_remote` repeats the flag. A failure (AM down, a
   contract mismatch, a refusal) starts the debate without recall. A debate never recalls
   itself.
@@ -115,9 +126,8 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   published is skipped and the other matches stand). The parent's open claims and questions are
   the `memory.recalled` event's `carried` items, and the result document repeats them as
   `carried[]`: exactly the open claims and questions its publication wrote, rebuilt from its
-  stored result and `include`, since AM's `still_open` adds remarks to each line, leaves out an
-  open finding with a supporting source and is cut to the recall budget; none when the parent
-  was not published. Each carried item also holds `own_state`: how the follow-up's own claim or
+  stored result and `include`, since AM's `still_open` leaves out an open finding with a
+  supporting source and is cut to the recall budget; none when the parent was not published. Each carried item also holds `own_state`: how the follow-up's own claim or
   question of that label ended, found by the label the debaters were given (a ledger state, or
   `not_examined` when the follow-up's ledger holds no item of that label). Labels are the hub's,
   per debate, so it is the state of the follow-up's item of the same label. It is computed when
@@ -161,8 +171,8 @@ agents-debate doctor      # the "memory" line is ok when the handshake passes
 Both repos pin this contract with one test on real services,
 [`tests/contract/test_memory_front_door.py`](../tests/contract/test_memory_front_door.py): the
 handshake, a publish read back by another member (also in the Workbench), a repeat that writes
-nothing, a second host and a non-member refused, recall of a related Chinese topic by title, and
-a personal workspace. This repo's `scripts/gate_local.sh --tier 2` runs it; agents_memory's
+nothing, a second host and a non-member refused, each still-open line's `gap` code beside the
+line, recall of a related Chinese topic by title, and a personal workspace. This repo's `scripts/gate_local.sh --tier 2` runs it; agents_memory's
 `scripts/gate_local.sh` runs it too (step `ad-contract`, through `scripts/gate_contract.sh`).
 
 ## What was removed

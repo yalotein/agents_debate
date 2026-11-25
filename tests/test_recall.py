@@ -24,6 +24,7 @@ from agents_debate.service.context import Ctx
 from agents_debate.service.recall import (
     _recall, by_search, by_title, recall, shown, topic_tokens, trust,
 )  # fmt: skip
+from agents_debate.utils.prompt_boundary import GAP_NOTES
 from tests.test_memory_front_door import catalogue
 from tests.test_provider_memory_block import ScriptedProvider
 
@@ -78,31 +79,67 @@ def test_lines_keep_speaker_and_stance_and_carry_a_trust_label():
             "[A3 contested] Lin (support): Written decided by hand.",
             "A note another tool wrote.",
         ],
+        # A still-open line is its summary alone (I-048 a): its note is the gap code in `items`.
         "still_open": [
-            "[A4 agreed] Lin (support): agreed but open. (no provenance recorded yet)",
-            "[Q2 unanswered question] Omar: What about shifts? (no provenance recorded yet)",
-            "[blind spot: unanswered_attack] Nobody answered B4. (no provenance recorded yet)",
+            "[A4 agreed] Lin (support): agreed but open.",
+            "[Q2 unanswered question] Omar: What about shifts?",
+            "[blind spot: unanswered_attack] Nobody answered B4.",
         ],
         "what_matters_now": ["never shown"],
     }
-    lines = shown(row("a", "Four-day  week\npilot"), answer, "en")
+    lines = [line for line, _ in shown(row("a", "Four-day  week\npilot"), answer, "en")]
     assert lines[0] == (
         '[agreed earlier] "Four-day week pilot" (2026-11-20): '
         "[A1 agreed] Lin (support): A four-day week cut sick leave."
     )
+    assert lines[6].endswith("[Q2 unanswered question] Omar: What about shifts?")  # bare: no note
     labels = [line.split("]", 1)[0] for line in lines]
     assert labels == ["[agreed earlier", "[agreed earlier", "[conceded earlier", "[not settled",
                       "[unlabelled", "[not settled", "[not settled", "[not settled"]  # fmt: skip
     assert not any("never shown" in line for line in lines)
     assert trust("[A1 agreed] Lin (support): x", "still_open") == "unsettled"
-    assert shown(row("a", "t"), answer, "zh")[0].startswith("[早先已达成一致]")
+    assert shown(row("a", "t"), answer, "zh")[0][0].startswith("[早先已达成一致]")
+
+
+Q2 = "[Q2 unanswered question] Omar: What about shifts?"
+A4 = "[A4 agreed] Lin (support): agreed but open."
+
+
+def test_a_still_open_line_carries_its_gap_as_a_code_beside_it_never_as_english_on_the_line():
+    """I-048 a (I18N-10): agents_memory sends a still-open line as its summary alone and why it is
+    open as the ``gap`` code of its item. The code is found by the line's text: AM packs items and
+    lines under one budget and may keep an item whose line it dropped, so places do not line up."""
+    agreed = "[A1 agreed] Lin (support): A four-day week cut sick leave."
+    answer = {
+        "decided": [agreed],
+        "still_open": [Q2, A4],
+        # Another order than the lines, an item with no line of its own, and a code AD does not know.
+        "items": {
+            "still_open": [
+                {"summary": A4, "gap": "weak_evidence"},
+                {"summary": "Dropped from the lines", "gap": "no_provenance"},
+                {"summary": Q2, "gap": "no_provenance"},
+                {"summary": "A code of a newer AM", "gap": "source_lost"},
+            ]
+        },
+    }
+    answer["still_open"].append("A code of a newer AM")  # no label either: another tool's line
+    assert shown(row("a", "t"), answer, "en") == [
+        (f'[agreed earlier] "t" (2026-11-20): {agreed}', None),
+        (f'[not settled] "t" (2026-11-20): {Q2}', "no_provenance"),
+        (f'[not settled] "t" (2026-11-20): {A4}', "weak_evidence"),
+        ('[unlabelled] "t" (2026-11-20): A code of a newer AM', None),
+    ]  # fmt: skip
+    bare = {key: value for key, value in answer.items() if key != "items"}
+    assert [code for _, code in shown(row("a", "t"), bare, "en")] == [None] * 4  # an older AM
+    assert set(GAP_NOTES) == {"no_provenance", "weak_evidence"}
 
 
 def test_memory_that_does_not_answer_starts_the_debate_without_recall():
     ctx = Ctx(None, "en", "r", Platform("http://127.0.0.1:9"), "team_x", bearer="sk_am_throwaway")
     assert recall(ctx, OWN, "Does remote work raise output?", "en") == {
         "status": "failed", "reason": "MEMORY_UNAVAILABLE", "method": None,
-        "investigations": [], "lines": [], "carried": [],
+        "investigations": [], "lines": [], "gaps": [], "carried": [],
     }  # fmt: skip
 
 
@@ -134,6 +171,35 @@ def test_recalled_lines_reach_the_opening_inside_the_fence_and_a2a_seats_only_wh
     assert "ZZ-RECALLED" in opening(engine.agents["Rex"])
 
 
+def test_the_prompt_ends_a_gapped_line_with_its_english_sentence_and_only_that_line():
+    """I-048 a: the prompt frame is English, so a debater reads why a line is still open as the
+    English sentence of its code; the event's line itself stays bare (a screen words the code)."""
+    settled = '[agreed earlier] "Remote work" (2026-11-20): [A1 agreed] Lin (support): ZZ-SETTLED'
+    open_ = '[not settled] "Remote work" (2026-11-20): [Q2 unanswered question] Omar: ZZ-OPEN'
+    seats = [{"name": "Cy", "kind": "claude_code"}]
+
+    def said(payload: dict) -> str:
+        engine = SimpleNamespace(agents={"Cy": seat_agent("Cy")})
+        give_recall(engine, seats, payload)
+        return opening(engine.agents["Cy"])
+
+    worded = said({"lines": [settled, open_], "gaps": [None, "weak_evidence"]})
+    assert f"{open_} (only uncertain/contradicting evidence)\n" in worded
+    assert f"{settled}\n" in worded  # a line with no gap ends as it is
+    assert "no provenance" not in worded
+    assert f"{open_} (no provenance recorded yet)\n" in said(
+        {"lines": [open_], "gaps": ["no_provenance"]}
+    )  # fmt: skip
+    # An event stored before the codes existed, a code of another agents_memory, a list of codes
+    # shorter than its lines: the line is given as it is.
+    for payload in (
+        {"lines": [open_]},
+        {"lines": [open_], "gaps": ["another_code"]},
+        {"lines": [settled, open_], "gaps": [None]},
+    ):
+        assert f"{open_}\n" in said(payload), payload
+
+
 def test_a_recall_past_its_deadline_makes_no_further_call():
     """W8-08: a recall the start stopped waiting for must not keep using the host's AM budget."""
     with socket.socket() as listener:
@@ -150,7 +216,10 @@ def test_a_recall_past_its_deadline_makes_no_further_call():
 
 
 def test_recall_asks_memory_for_no_model_narrative():
-    """Three model-worded recalls could outrun the 5 s, so each asks for ``narrative`` false."""
+    """Three model-worded recalls could outrun the 5 s, so each asks for ``narrative`` false. It
+    asks for ``with_items``: a still-open line's note is the ``gap`` code of its item (I-048 a).
+    The coded items pack first and repeat the lines, so the budget is twice what the lines had:
+    twice leaves the lines the 4,000 characters of the design (design 12 section 9.8)."""
     sent: list[tuple[str, dict]] = []
     answers = {
         "list_investigations": {"investigations": [row("inv1", "Remote work output study")]},
@@ -187,7 +256,8 @@ def test_recall_asks_memory_for_no_model_narrative():
     finally:
         server.shutdown()
     assert got["investigations"] == [{"id": "inv1", "title": "Remote work output study"}]
+    assert got["gaps"] == [None]
     assert [body for tool, body in sent if tool == "recall_investigation"] == [
-        {"investigation_id": "inv1", "budget_chars": 4000, "narrative": False,
-         "workspace_id": "team_x"}
+        {"investigation_id": "inv1", "budget_chars": 8000, "narrative": False,
+         "with_items": True, "workspace_id": "team_x"}
     ]  # fmt: skip

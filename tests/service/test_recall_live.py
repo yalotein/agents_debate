@@ -100,6 +100,12 @@ def test_a_related_chinese_debate_recalls_the_earlier_one_with_labels_and_never_
     assert "Ruled out: [B2] Omar (oppose): 产出必然下降。" in by_label["早先已被放弃"]
     assert "ZZ-UNLABELLED" in by_label["无标注"]
     assert "[Q2 unanswered question] Omar: 轮班岗位怎么办？" in by_label["未有定论"]
+    # I-048 a (I18N-10): the still-open line is bare, no English note glued to it, and why it is
+    # open is the gap code beside it in the event, one a line.
+    (bare,) = [line for line in lines if "[Q2 " in line]
+    assert bare.endswith("[Q2 unanswered question] Omar: 轮班岗位怎么办？")
+    assert len(event["gaps"]) == len(lines)
+    assert [code for code in event["gaps"] if code] == ["no_provenance"]
 
     stopped = api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(b))
     assert stopped.json()["status"] == "stopped"  # nothing is left queued for a runner test

@@ -6,7 +6,9 @@ signs in, makes a team, adds an existing account (an invite) and a new one (join
 makes an access key that shows once in a dialog Escape cannot close; the invitee accepts in the
 second browser and then leaves. Chinese is chosen, survives a reload, and the next server error
 is Chinese. The three mailed links agents_memory prints for this origin (B4) land in the app,
-leave the address without the token, and sign in or set the password.
+leave the address without the token, and sign in or set the password. The account menu's
+"Workspace settings" (row K.1.4, I-058) opens the settings page of the workspace in the
+address, or of the last one from a page outside every workspace.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import uuid
 import pytest
 
 from agents_debate.faces.webapp import DIST
-from tests.service.support import PASSWORD, am_root, person, serving
+from tests.service.support import PASSWORD, am_root, new_team, person, serving
 from tests.tier2 import QA_DSN, requires_tier2
 
 pytestmark = requires_tier2
@@ -142,4 +144,44 @@ def test_shell_identity_pages_in_two_browsers():
         expect(joiner.get_by_text("Your password is set")).to_be_visible()
         sign_in(joiner, base, new)
         expect(joiner.get_by_text("Web Team")).to_be_visible()
+        browser.close()
+
+
+def account_menu(page) -> None:
+    """Any page with the account menu open (its trigger is the avatar at the top right)."""
+    page.get_by_test_id("account-menu-trigger").click()
+    expect(page.get_by_role("menu")).to_be_visible()
+
+
+def test_the_account_menu_opens_the_workspace_settings():
+    """Row K.1.4 (I-058): the account menu's "Workspace settings" opens the settings page of the
+    workspace in the address, or of the last one from a page outside every workspace."""
+    from tests.web import join_support as flow  # it imports this file's ``sign_in``
+    from tests.web.test_two_browsers_live import SHOTS, capture
+
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a = person()
+    team = new_team(a)
+    with serving() as base, playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        home = f"/w/{team}"
+        host.goto(base + home)
+        settings = f"/w/{team}/settings"
+
+        host.get_by_test_id("account-menu-trigger").click()
+        item = host.get_by_role("menu").get_by_test_id("menu-workspace-settings")
+        expect(item).to_have_text("Workspace settings")
+        item.click()
+        expect(host).to_have_url(f"{base}{settings}")
+        expect(host.get_by_text("Your role: Owner")).to_be_visible()
+
+        # From a page outside every workspace: the last one this browser opened.
+        host.goto(f"{base}/account/keys")
+        host.get_by_test_id("account-menu-trigger").click()
+        host.get_by_role("menu").get_by_test_id("menu-workspace-settings").click()
+        expect(host).to_have_url(f"{base}{settings}")
+
+        capture(browser, base, {"gap-account-menu": (home, account_menu)}, a.email)
         browser.close()

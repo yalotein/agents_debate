@@ -9,24 +9,32 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
    words are dropped); newest first, three at most.
 2. Semantic search replaces 1 only when ``search_memory`` answers ``degraded: false`` with a hit
    in namespace ``investigation`` that 1's rules keep. Recall never depends on it alone (E18).
-3. ``recall_investigation`` for each, ``budget_chars`` 4,000, ``narrative`` false (AM's model
-   prose for three investigations could outrun the 5 s); ``decided`` and ``still_open`` only.
+3. ``recall_investigation`` for each, ``budget_chars`` 8,000, ``narrative`` false (AM's model
+   prose for three investigations could outrun the 5 s) and ``with_items`` true; ``decided`` and
+   ``still_open`` only.
 
 A follow-up (``from_debate_id``, ruling B7) recalls its parent first, whatever its title, as one
 of the three, named by its own topic and end date; a parent memory does not hold (never
 published) is skipped. The parent's open claims and questions are the event's ``carried``
 items, which the result document repeats (B8): exactly the open findings its publication wrote,
-rebuilt from its stored result and ``include`` (AM's ``still_open`` adds remarks to each line,
-leaves out open findings that have a supporting source, and is cut to the budget).
+rebuilt from its stored result and ``include`` (AM's ``still_open`` leaves out an open finding
+that has a supporting source and is cut to the budget).
 
 Each line gets a trust label, then the earlier debate's title and date, then the line as AM
 gave it, so the speaker, stance and final state that publish wrote stay (design 12 section
 9.3). Only an agreed claim or a verdict on the decided axis is ``settled``; a line with no such
-label was written by another tool in the workspace and is ``unlabelled``. The lines are untrusted
-text: the runner puts them inside the fence of the opening instruction only, and not to an
-``a2a`` seat unless ``memory.share_with_remote`` is on. Any failure starts the debate without
-recall; the ``memory.recalled`` event says why. At the 5 s the work is cancelled or, once
-running, makes no further call.
+label was written by another tool in the workspace and is ``unlabelled``. Why a line is still
+open comes as a code, never as words on the line (I-048 a, I18N-10): AM sends the line as its
+summary alone and ``items.still_open`` beside it, and the event's ``gaps`` holds that code (or
+None) for each line. The opening instruction ends such a line with the code's English sentence
+(``GAP_NOTES``: the prompt frame is English) and a screen words the code in its reader's
+language, so no English note is glued to a line of a Chinese page. The budget is twice the
+4,000 of the lines because the coded items pack first and repeat them.
+
+The lines are untrusted text: the runner puts them inside the fence of the opening instruction
+only, and not to an ``a2a`` seat unless ``memory.share_with_remote`` is on. Any failure starts
+the debate without recall; the ``memory.recalled`` event says why. At the 5 s the work is
+cancelled or, once running, makes no further call.
 """
 
 from __future__ import annotations
@@ -42,13 +50,14 @@ from ..errors import AmError, ApiError
 from ..i18n import tr
 from ..memory import front_door
 from ..protocol.result import Document
+from ..utils.prompt_boundary import GAP_NOTES
 from ..utils.text_tokens import text_tokens
 from .context import Ctx
 
 logger = logging.getLogger(__name__)
 SECONDS = 5.0
 TAKE = 3
-BUDGET_CHARS = 4000
+BUDGET_CHARS = 8000  # the 4,000 of the lines and as much again for the coded items (I-048 a)
 LISTED = 100  # AM lists newest first; older debates fall out of title recall
 STOP_WORDS = frozenset(
     "the and for are was were with that this from into over under have has had been will would"
@@ -122,17 +131,36 @@ def trust(line: str, axis: str) -> str:
     return "settled" if settled and axis == "decided" else "unsettled"
 
 
-def shown(row: dict, answer: Any, lang: str) -> list[str]:
-    """The lines one recalled investigation adds to the opening instruction."""
+def gaps(answer: Any) -> dict[str, str]:
+    """Why each still-open line is open: ``items.still_open`` as summary -> gap code (I-048 a,
+    I18N-10). AM packs the items and the lines under one budget and may keep an item whose line
+    it dropped, so a line is found by its text, never by its place. A code outside ``GAP_NOTES``
+    is none, as is an agents_memory that sends no items."""
+    items = answer.get("items") if isinstance(answer, dict) else None
+    found = items.get("still_open") if isinstance(items, dict) else None
+    return {
+        item["summary"]: item["gap"]
+        for item in (found if isinstance(found, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("summary"), str)
+        and isinstance(item.get("gap"), str) and item["gap"] in GAP_NOTES
+    }  # fmt: skip
+
+
+def shown(row: dict, answer: Any, lang: str) -> list[tuple[str, str | None]]:
+    """The lines one recalled investigation adds to the opening instruction, each with the gap
+    code of its still-open line (``GAP_NOTES``) or None."""
     title = " ".join(str(row.get("title") or "").split())
     date = str(row.get("last_activity") or "")[:10]
+    coded = gaps(answer)
     lines = []
     for axis in ("decided", "still_open"):
         found = answer.get(axis) if isinstance(answer, dict) else None
         for line in found if isinstance(found, list) else []:
             if isinstance(line, str) and line.strip():
                 label = tr(f"prompt.recall.{trust(line, axis)}", lang)
-                lines.append(f'[{label}] "{title}" ({date}): {" ".join(line.split())}')
+                text = " ".join(line.split())
+                lines.append((f'[{label}] "{title}" ({date}): {text}',
+                              coded.get(text) if axis == "still_open" else None))  # fmt: skip
     return lines
 
 
@@ -153,7 +181,7 @@ def carried(parent: Document) -> list[dict[str, str]]:
 
 def failed(code: str) -> dict[str, Any]:
     return {"status": "failed", "reason": code, "method": None, "investigations": [], "lines": [],
-            "carried": []}  # fmt: skip
+            "gaps": [], "carried": []}  # fmt: skip
 
 
 def recall(
@@ -198,11 +226,11 @@ def _recall(
     rest = [
         r for r in picked or by_title(rows, topic, own) if not parent or r["id"] != parent["id"]
     ]
-    recalled, lines = [], []
+    recalled, lines, codes = [], [], []
     for row in first + rest[: TAKE - len(first)]:
         try:
             answer = call("recall_investigation", investigation_id=row["id"],
-                          budget_chars=BUDGET_CHARS, narrative=False)  # fmt: skip
+                          budget_chars=BUDGET_CHARS, narrative=False, with_items=True)  # fmt: skip
         except AmError as exc:
             if exc.code != "NOT_FOUND":
                 raise
@@ -210,6 +238,7 @@ def _recall(
         found = shown(row, answer, lang)
         if found:
             recalled.append({"id": row["id"], "title": row.get("title") or ""})
-            lines += found
+            lines += [line for line, _ in found]
+            codes += [code for _, code in found]
     return {"status": "ok" if lines else "none", "method": method, "investigations": recalled,
-            "lines": lines, "carried": []}  # fmt: skip
+            "lines": lines, "gaps": codes, "carried": []}  # fmt: skip

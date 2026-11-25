@@ -31,7 +31,13 @@ MEMORY_CONTRACT: MappingProxyType[str, tuple[str, ...]] = MappingProxyType(
     {
         "list_investigations": ("workspace_id", "limit"),
         "search_memory": ("query", "top_k", "workspace_id"),
-        "recall_investigation": ("investigation_id", "budget_chars", "narrative", "workspace_id"),
+        "recall_investigation": (
+            "investigation_id",
+            "budget_chars",
+            "narrative",
+            "with_items",
+            "workspace_id",
+        ),
         "start_investigation": ("investigation_id", "title", "workspace_id", "idempotency_key"),
         "record_finding": (
             "investigation_id",

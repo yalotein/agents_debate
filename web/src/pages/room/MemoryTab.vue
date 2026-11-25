@@ -2,7 +2,8 @@
 // Room & Report Memory tab (design 32 section 7.5, design 33 section 7.9; rulings B22, D3, F60).
 // Reads `memory.recalled` and `memory.published` events from the debate's event stream (plus an
 // optional `publication` prop on the Result screen), renders recalled lines under the B22 trust-label
-// header with source links, speaker, stance, final status and claim text, shows share_with_remote,
+// header with source links, speaker, stance, final status and claim text, says why a still-open
+// line is open in the reader's language (the event's gap code, I-048 a), shows share_with_remote,
 // and shows honest empty or unavailable states.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -41,7 +42,9 @@ const session = useSession()
 
 const recalled = computed(() => extractMemoryRecalled(props.events))
 const groups = computed(() =>
-  recalled.value ? groupRecalledLines(recalled.value.lines, recalled.value.investigations) : [],
+  recalled.value
+    ? groupRecalledLines(recalled.value.lines, recalled.value.investigations, recalled.value.gaps)
+    : [],
 )
 const published = computed(() => props.publication ?? extractMemoryPublished(props.events))
 const configShareRemote = computed(() => {
@@ -143,6 +146,8 @@ function statusClass(item: RecalledLine): string {
                     {{ item.label ? t('memory.blind_spot_of', { source: spotSourceLabel(item.label) }) : t('memory.kind_blind_spot') }}
                   </span>
                   <span v-else-if="item.kind === 'verdict'" class="small text-secondary">{{ t('memory.kind_verdict') }}</span>
+                  <!-- Why a still-open line is open: the event's code, worded here (never a note glued to the line). -->
+                  <span v-if="item.gap" class="small text-secondary" data-testid="recalled-gap">{{ t(`memory.gap_${item.gap}`) }}</span>
                 </div>
                 <div v-if="item.speaker || item.stance" class="mb-1 flex flex-wrap items-center gap-2 small">
                   <span

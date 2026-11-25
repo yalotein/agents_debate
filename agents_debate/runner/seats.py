@@ -23,6 +23,7 @@ import psycopg
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.providers.base import AgentResult
+from agents_debate.utils.prompt_boundary import GAP_NOTES
 
 from . import store
 from .store import LeaseLost
@@ -63,13 +64,24 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
 
 def give_recall(engine: Any, seats: list[dict], recalled: dict | None) -> None:
     """The lines start recalled go, fenced, into each debater's opening instruction; an ``a2a``
-    seat gets them only when the event says they were shared (``memory.share_with_remote``)."""
-    lines = (recalled or {}).get("lines") or []
-    shared = (recalled or {}).get("shared_with_remote") is True
+    seat gets them only when the event says they were shared (``memory.share_with_remote``).
+
+    A still-open line ends with the English sentence of its gap code (``gaps`` holds one code a
+    line; I-048 a): the prompt frame is English whatever the debate's language, and the screen
+    words the code itself."""
+    payload = recalled or {}
+    lines, codes = payload.get("lines") or [], payload.get("gaps") or []
+    shown = [
+        f"{line} {GAP_NOTES[code]}"
+        if index < len(codes) and isinstance(code := codes[index], str) and code in GAP_NOTES
+        else line
+        for index, line in enumerate(lines)
+    ]  # fmt: skip
+    shared = payload.get("shared_with_remote") is True
     for seat in seats:
         agent = engine.agents.get(seat["name"])
-        if lines and agent is not None and (seat["kind"] != "a2a" or shared):
-            agent.recalled = "\n".join(lines)
+        if shown and agent is not None and (seat["kind"] != "a2a" or shared):
+            agent.recalled = "\n".join(shown)
 
 
 def judge_kind(seats: list[dict]) -> tuple[str, bool]:

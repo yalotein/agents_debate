@@ -59,6 +59,17 @@ def test_each_break_names_the_tool_and_the_argument():
     assert contract_mismatch({"error": "nope"}) == {"tool": "*", "reason": "no_catalog"}
 
 
+def test_an_agents_memory_without_the_coded_items_fails_the_handshake():
+    """I-048 a: recall at start asks ``with_items``, which carries each still-open line's gap, so
+    an agents_memory without the argument is a contract mismatch, like one without ``narrative``."""
+    older = catalogue()
+    recall = next(t for t in older["tools"] if t["name"] == "recall_investigation")
+    del recall["input_schema"]["properties"]["with_items"]
+    assert contract_mismatch(older) == {
+        "tool": "recall_investigation", "argument": "with_items", "reason": "missing_argument"
+    }  # fmt: skip
+
+
 def test_an_unreachable_platform_is_memory_unavailable_and_arguments_stay_in_the_contract():
     door = MemoryFrontDoor(Platform("http://127.0.0.1:9"))  # discard port: nothing answers
     with pytest.raises(ApiError) as down:

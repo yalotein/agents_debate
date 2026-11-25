@@ -42,7 +42,9 @@ Join rows J.4 to J.7 finish the debate's pages. In the room: the claim ledger pa
 (`src/pages/room/LedgerPanel.vue`: the claims by ledger state with their replies and
 evidence, the open questions, the blind spots, and what a seat must answer next), the Memory
 tab (`src/pages/room/MemoryTab.vue`: what the debate will publish to memory and what it
-recalled) and the structured turn form for a human seat
+recalled; row K.7: a recalled line that is still open says why in the reader's language, read
+from the gap code the `memory.recalled` event holds beside the line in `gaps` and worded by
+`memory.gap_*`, never from words on the line) and the structured turn form for a human seat
 (`src/pages/room/HumanTurnForm.vue`: the speech, its claims, replies and sources, and the
 answers to the questions put to the seat; the page attaches the `speech-footer/2` block).
 The report (`src/pages/report/`) shows the `debate-result/1` sections in `ReportBody.vue`,

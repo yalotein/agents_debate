@@ -2,6 +2,15 @@
 
 from secrets import token_hex
 
+#: Why a recalled line is still open: the code agents_memory sends beside the line (I-048 a,
+#: I18N-10) and the sentence the opening instruction ends that line with. The prompt frame is
+#: English whatever the debate's language; a screen words the code in its reader's language and
+#: never prints the sentence.
+GAP_NOTES = {
+    "no_provenance": "(no provenance recorded yet)",
+    "weak_evidence": "(only uncertain/contradicting evidence)",
+}
+
 
 def _bounded_block(value: str, instruction: str) -> str:
     """Wrap text in a per-call boundary absent from its payload."""

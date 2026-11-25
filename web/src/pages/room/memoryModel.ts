@@ -21,6 +21,10 @@ export type TrustKind = 'settled' | 'ruled_out' | 'unsettled' | 'unlabelled'
 export type RecalledClaimStatus = 'agreed' | 'contested' | 'unanswered' | 'conceded' | 'open'
 export type RecalledStance = 'support' | 'oppose' | 'neutral' | 'judge'
 export type RecalledItemKind = 'claim' | 'ruled_out' | 'question' | 'blind_spot' | 'verdict' | 'unlabelled'
+/** Why a still-open line is still open, as the server codes it beside the line (I-048 a, I18N-10):
+ * no source recorded yet, or only uncertain or contradicting ones. The tab words the code itself. */
+export type RecalledGap = 'no_provenance' | 'weak_evidence'
+const GAPS: readonly RecalledGap[] = ['no_provenance', 'weak_evidence']
 
 export interface RecalledInvestigation {
   id: string
@@ -39,6 +43,7 @@ export interface RecalledLine {
   stance: RecalledStance | null
   status: RecalledClaimStatus | null
   text: string
+  gap: RecalledGap | null
 }
 
 export interface RecalledGroup {
@@ -55,6 +60,8 @@ export interface RecalledEventState {
   method: 'title' | 'semantic' | null
   investigations: RecalledInvestigation[]
   lines: string[]
+  /** One entry a line: the gap code of a still-open line, else null. Absent in an event stored before the codes existed. */
+  gaps: (RecalledGap | null)[]
   sharedWithRemote: boolean
 }
 
@@ -127,8 +134,13 @@ function splitSpeakerStance(rest: string): { speaker: string | null; stance: Rec
   }
 }
 
-/** Parse one `memory.recalled` line (`[label] "title" (date): body`) into structured display fields. */
-export function parseRecalledLine(raw: string, investigations: readonly RecalledInvestigation[]): RecalledLine {
+/** Parse one `memory.recalled` line (`[label] "title" (date): body`) into structured display fields.
+ * `gap` is the code the event holds beside the line, never read from the line's own text. */
+export function parseRecalledLine(
+  raw: string,
+  investigations: readonly RecalledInvestigation[],
+  gap: RecalledGap | null = null,
+): RecalledLine {
   const byTitle = new Map<string, string>()
   for (const inv of investigations) {
     const norm = inv.title.trim().replace(/\s+/g, ' ')
@@ -175,7 +187,7 @@ export function parseRecalledLine(raw: string, investigations: readonly Recalled
 
   const candidateId = sourceTitle ? (byTitle.get(sourceTitle) ?? null) : null
   const sourceDebateId = isDebateUuid(candidateId) ? candidateId : null
-  const base = { raw, trust, sourceTitle, sourceDate, sourceDebateId }
+  const base = { raw, trust, sourceTitle, sourceDate, sourceDebateId, gap }
 
   const claimMatch = CLAIM_PREFIX_RE.exec(body)
   if (claimMatch) {
@@ -247,11 +259,12 @@ export function parseRecalledLine(raw: string, investigations: readonly Recalled
 export function groupRecalledLines(
   lines: readonly string[],
   investigations: readonly RecalledInvestigation[],
+  gaps: readonly (RecalledGap | null)[] = [],
 ): RecalledGroup[] {
   const groups = new Map<string, RecalledGroup>()
-  for (const raw of lines) {
+  for (const [index, raw] of lines.entries()) {
     if (!raw.trim()) continue
-    const parsed = parseRecalledLine(raw, investigations)
+    const parsed = parseRecalledLine(raw, investigations, gaps[index] ?? null)
     const key = parsed.sourceDebateId ?? `${parsed.sourceTitle}::${parsed.sourceDate}`
     let group = groups.get(key)
     if (!group) {
@@ -283,13 +296,24 @@ export function extractMemoryRecalled(events: readonly DebateEvent[]): RecalledE
         .filter((item) => item && typeof item.id === 'string')
         .map((item) => ({ id: String(item.id), title: typeof item.title === 'string' ? item.title : '' }))
     : []
-  const lines = Array.isArray(p.lines) ? p.lines.filter((line): line is string => typeof line === 'string') : []
+  // A line and its code stay together; only a code the tab knows is one (an older event has none,
+  // and a newer server may send one it does not).
+  const lines: string[] = []
+  const gaps: (RecalledGap | null)[] = []
+  const codes = Array.isArray(p.gaps) ? p.gaps : []
+  ;(Array.isArray(p.lines) ? p.lines : []).forEach((line, index) => {
+    if (typeof line !== 'string') return
+    const code = codes[index]
+    lines.push(line)
+    gaps.push(GAPS.includes(code as RecalledGap) ? (code as RecalledGap) : null)
+  })
   return {
     status,
     reason,
     method,
     investigations,
     lines,
+    gaps,
     sharedWithRemote: p.sharedWithRemote === true,
   }
 }

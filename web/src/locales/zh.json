@@ -734,6 +734,8 @@
   "memory.trust_ruled_out": "早先已让步",
   "memory.trust_unsettled": "未有定论",
   "memory.trust_unlabelled": "无标注",
+  "memory.gap_no_provenance": "尚未记录来源",
+  "memory.gap_weak_evidence": "仅有不确定或相反的来源",
   "memory.method_title": "按辩题匹配",
   "memory.method_semantic": "按语义检索匹配",
   "memory.shared_remote_on": "已共享给远程智能体",

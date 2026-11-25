@@ -103,7 +103,8 @@ the list and can "Leave the workspace"; the last owner cannot.
 - "Add a member" takes an email or an account id and a role, Owner or Member. An address with no
   account gets a new account and a mail with a link to set a password. An existing account gets an
   invite, and the dialog shows the link to send.
-- The "Invites" tab lists the invites still open, with the role offered and when each expires.
+- The "Invites" tab lists the invites still open, each by the email it was sent to, with the role
+  offered and when each expires.
   "Invite people" takes several addresses, one per line or separated by commas, and shows one link
   per person. "Resend" mails a new invite and makes the old link useless; "Revoke the invite" stops
   the link at once.
@@ -478,8 +479,9 @@ The tab has two parts. "Recalled into this debate" lists what memory gave the de
 start, grouped by the earlier debate each line came from (a link to that debate's report), each
 line with its speaker, its stance and how it ended there, under "Unverified claims from earlier
 debates" and "Background only, not verified fact.", and a line saying whether it was sent to
-remote agents. When memory could not be reached, the tab says so: the debate and its report do not
-depend on it. "Published from this debate" is below.
+remote agents. A line that is still open says why, in your language: "No source recorded yet" or
+"Only uncertain or contradicting sources". When memory could not be reached, the tab says so: the
+debate and its report do not depend on it. "Published from this debate" is below.
 
 ### Lineage
 

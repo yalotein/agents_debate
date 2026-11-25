@@ -1,21 +1,18 @@
 // Row J.6 (Wave 8 web half): PublishDialog (8 content groups F7 + unchecked-by-default human_text
-// A13/F71 + idempotent F72 + CONFLICT handling) and room MemoryTab with B22 trust labels & states.
+// A13/F71 + idempotent F72 + CONFLICT handling) and the Result page's memory status. The room's
+// MemoryTab and its model are in `memoryTab.test.ts` (the file was split by job in row K.7).
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import type { Debate, DebateEvent } from './api/debates'
 import { i18n, setLang } from './i18n'
 import Report from './pages/report/Report.vue'
-import MemoryTab from './pages/room/MemoryTab.vue'
-import { groupRecalledLines, parseRecalledLine } from './pages/room/memoryModel'
 import { useRoom } from './stores/room'
 import { useSession } from './stores/session'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 const PARENT_ID = '11111111-1111-4111-8111-111111111111'
-const CHILD_ID = '22222222-2222-4222-8222-222222222222'
 
 const DEBATE_WIRE = {
   id: PARENT_ID,
@@ -230,213 +227,5 @@ describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () =>
     expect(wrapper.find('[data-testid="publish-memory-btn"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="report-memory-section"]').text()).toContain('Only the host')
     wrapper.unmount()
-  })
-})
-
-describe('MemoryTab and memoryModel (B22 trust labels, share_with_remote, empty/unavailable)', () => {
-  const mkRouter = async () => {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
-    })
-    await router.push('/w/team_01/debates/d1/room')
-    await router.isReady()
-    return router
-  }
-
-  const baseDebate = {
-    id: CHILD_ID,
-    workspaceId: 'team_01',
-    title: 'Follow-up',
-    topic: 'Topic',
-    brief: '',
-    language: 'en',
-    config: { rounds: 4, memory: { shareWithRemote: false } },
-    status: 'running',
-    statusReason: null,
-    round: 1,
-    rounds: 4,
-    seatsByKind: { claude_code: 2 },
-    createdBy: 'usr_host',
-    createdAt: '2026-11-22T09:00:00Z',
-    startedAt: '2026-11-22T09:01:00Z',
-    endedAt: null,
-    lastSeq: 2,
-    imported: false,
-    fromDebateId: PARENT_ID,
-    seats: [],
-  } as unknown as Debate
-
-  const ev = (seq: number, type: string, payload: Record<string, unknown>): DebateEvent => ({
-    v: 1, debateId: CHILD_ID, seq, type, at: '2026-11-22T09:01:00Z',
-    actor: { kind: 'user', id: 'usr_host' }, round: null, seatId: null, payload,
-  })
-
-  it('parses recalled lines safely including colons in seat names and Chinese trust labels', () => {
-    const invs = [{ id: PARENT_ID, title: 'Four-day week trial' }]
-    const agreed = parseRecalledLine(
-      '[agreed earlier] "Four-day week trial" (2026-11-20): [A1 agreed] Dr: Lin (support): Sick leave fell 40%.',
-      invs,
-    )
-    expect(agreed).toMatchObject({
-      trust: 'settled', sourceDebateId: PARENT_ID, sourceDate: '2026-11-20',
-      label: 'A1', status: 'agreed', speaker: 'Dr: Lin', stance: 'support', text: 'Sick leave fell 40%.',
-    })
-
-    const ruled = parseRecalledLine(
-      '[早先已被放弃] "Four-day week trial" (2026-11-20): Ruled out: [B2] Omar (oppose): Output always drops.',
-      invs,
-    )
-    expect(ruled).toMatchObject({
-      trust: 'ruled_out', label: 'B2', status: 'conceded', speaker: 'Omar', stance: 'oppose', text: 'Output always drops.',
-    })
-    expect(groupRecalledLines([agreed.raw, ruled.raw], invs)).toHaveLength(1)
-  })
-
-  it('shows the reason of a recalled concession as the memory wrote it, in the debate language (I-067)', () => {
-    // The server writes the reason in the debate's language (agents_debate/service/publish.py,
-    // the catalogue's publish.reason.*, spaces around a name included); the memory platform adds
-    // the "Ruled out" words before it. The room maps the trust word and shows the rest as it
-    // comes: nothing here reads it.
-    const invs = [{ id: PARENT_ID, title: '四周工作日试点' }]
-    const zh = parseRecalledLine(
-      '[早先已被放弃] "四周工作日试点" (2026-11-25): Ruled out: [A1] 林可 (support): 拆分后 CI 时间减半。 — 林可 在第 2 轮因 周宁 的反驳让步：只有单元层变快了。',
-      invs,
-    )
-    expect(zh).toMatchObject({
-      trust: 'ruled_out', sourceDebateId: PARENT_ID, label: 'A1', status: 'conceded',
-      speaker: '林可', stance: 'support',
-      text: '拆分后 CI 时间减半。 — 林可 在第 2 轮因 周宁 的反驳让步：只有单元层变快了。',
-    })
-    const en = parseRecalledLine(
-      '[conceded earlier] "Four-day week trial" (2026-11-25): Ruled out: [B1] Omar (oppose): Output always falls. — conceded by Omar in round 3 after Lin: Output held.',
-      invs,
-    )
-    expect(en.text).toBe('Output always falls. — conceded by Omar in round 3 after Lin: Output held.')
-  })
-
-  it('renders recalled claims under B22 trust-label header (en & zh), source link, speaker/stance/status, and share_with_remote', async () => {
-    const router = await mkRouter()
-    const events: DebateEvent[] = [
-      ev(1, 'memory.recalled', {
-        status: 'ok',
-        method: 'title',
-        investigations: [{ id: PARENT_ID, title: 'Four-day week trial' }],
-        lines: [
-          '[agreed earlier] "Four-day week trial" (2026-11-20): [A1 agreed] Lin (support): Sick leave fell 40%.',
-          '[conceded earlier] "Four-day week trial" (2026-11-20): Ruled out: [B2] Omar (oppose): Output always drops.',
-        ],
-        sharedWithRemote: false,
-      }),
-    ]
-    const wrapper = mount(MemoryTab, {
-      props: { ws: 'team_01', debate: baseDebate, events, host: true, ended: false },
-      global: { plugins: [i18n, router] },
-    })
-
-    expect(wrapper.get('[data-testid="memory-trust-header"]').text()).toContain('Unverified claims from earlier debates')
-    expect(wrapper.get('[data-testid="memory-share-remote"]').text()).toContain('Not sent to remote agents')
-    const link = wrapper.get('[data-testid="memory-recalled-list"] a')
-    expect(link.attributes('href')).toContain(`/w/team_01/debates/${PARENT_ID}/report`)
-    expect(link.text()).toContain('Four-day week trial')
-
-    const items = wrapper.findAll('[data-testid="recalled-item"]')
-    expect(items).toHaveLength(2)
-    expect(items[0].text()).toContain('Agreed earlier')
-    expect(items[0].text()).toContain('Lin')
-    expect(items[0].text()).toContain('Support')
-    expect(items[0].text()).toContain('Agreed')
-    expect(items[0].text()).toContain('Sick leave fell 40%.')
-    expect(items[1].text()).toContain('Conceded earlier')
-    expect(items[1].text()).toContain('Omar')
-    expect(items[1].text()).toContain('Oppose')
-    expect(items[1].text()).toContain('Conceded')
-    expect(wrapper.get('[data-testid="memory-published-section"]').text()).toContain('Nothing is published until the debate ends.')
-
-    setLang('zh')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="memory-trust-header"]').text()).toContain('早先辩论中未经核实的主张')
-    expect(wrapper.get('[data-testid="memory-share-remote"]').text()).toContain('未发送给远程智能体')
-    wrapper.unmount()
-  })
-
-  it("names a recalled blind spot by its source in the reader's language, never by its identifier (the join-row Check)", async () => {
-    // The room's Memory tab of a follow-up showed `[blind spot: unexamined_claim]` as the line's label:
-    // `unexamined_claim`, `unanswered_question` and `judge_note` as identifiers, in English and Chinese
-    // alike, where the result screen names the same sources in words.
-    const router = await mkRouter()
-    const events: DebateEvent[] = [
-      ev(1, 'memory.recalled', {
-        status: 'ok',
-        method: 'title',
-        investigations: [{ id: PARENT_ID, title: 'Four-day week trial' }],
-        lines: [
-          '[not settled] "Four-day week trial" (2026-11-20): [blind spot: unexamined_claim] The flaky-test rate was never measured.',
-          '[not settled] "Four-day week trial" (2026-11-20): [blind spot: judge_note] Nobody measured absences.',
-        ],
-        sharedWithRemote: false,
-      }),
-    ]
-    const wrapper = mount(MemoryTab, {
-      props: { ws: 'team_01', debate: baseDebate, events, host: true, ended: false },
-      global: { plugins: [i18n, router] },
-    })
-    const items = wrapper.findAll('[data-testid="recalled-item"]')
-    expect(items).toHaveLength(2)
-    expect(items[0].text()).toContain('Unexamined claim')
-    expect(items[0].text()).toContain('Blind spot')
-    expect(items[0].text()).toContain('The flaky-test rate was never measured.')
-    expect(items[1].text()).toContain('Added by the judge')
-    expect(wrapper.text()).not.toContain('unexamined_claim')
-    expect(wrapper.text()).not.toContain('judge_note')
-
-    setLang('zh')
-    await flushPromises()
-    expect(items[0].text()).toContain('未经质询的主张')
-    expect(items[1].text()).toContain('裁判补充')
-    expect(wrapper.text()).not.toContain('judge_note')
-    wrapper.unmount()
-  })
-
-  it('shows honest empty, unavailable, shared-with-remote ON, and memory.published event states', async () => {
-    const router = await mkRouter()
-    const failed = mount(MemoryTab, {
-      props: {
-        ws: 'team_01',
-        debate: { ...baseDebate, config: { rounds: 4, memory: { shareWithRemote: true } } },
-        events: [ev(1, 'memory.recalled', { status: 'failed', reason: 'MEMORY_UNAVAILABLE', method: null, investigations: [], lines: [], sharedWithRemote: false })],
-        ended: true,
-      },
-      global: { plugins: [i18n, router] },
-    })
-    expect(failed.get('[data-testid="memory-unavailable"]').text()).toContain('Memory was unreachable')
-    expect(failed.get('[data-testid="memory-unavailable"]').text()).toContain('MEMORY_UNAVAILABLE')
-    expect(failed.get('[data-testid="memory-share-remote"]').text()).toContain('Remote agent sharing is enabled')
-    failed.unmount()
-
-    const pub = mount(MemoryTab, {
-      props: {
-        ws: 'team_01',
-        debate: baseDebate,
-        events: [
-          ev(1, 'memory.recalled', { status: 'none', method: 'title', investigations: [], lines: [], sharedWithRemote: false }),
-          ev(2, 'memory.published', {
-            investigationId: CHILD_ID,
-            by: 'usr_host',
-            at: '2026-11-22T11:00:00Z',
-            include: ['agreed', 'evidence'],
-            counts: { findings: 3, open: 1, ruledOut: 1, sources: 2 },
-          }),
-        ],
-        names: new Map([['usr_host', 'host']]),
-        ended: true,
-      },
-      global: { plugins: [i18n, router] },
-    })
-    expect(pub.get('[data-testid="memory-empty"]').text()).toContain('No earlier debate in memory matched this topic.')
-    expect(pub.get('[data-testid="memory-empty"]').text()).not.toMatch(/Matched by/) // the method is no second line
-    expect(pub.get('[data-testid="memory-published-section"]').text()).toContain('Published to memory')
-    expect(pub.get('[data-testid="memory-published-section"]').text()).toContain('findings: 3 (1 open), ruled out: 1, sources: 2')
-    pub.unmount()
   })
 })

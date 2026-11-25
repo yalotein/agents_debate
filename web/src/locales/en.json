@@ -734,6 +734,8 @@
   "memory.trust_ruled_out": "Conceded earlier",
   "memory.trust_unsettled": "Not settled",
   "memory.trust_unlabelled": "Unlabelled",
+  "memory.gap_no_provenance": "No source recorded yet",
+  "memory.gap_weak_evidence": "Only uncertain or contradicting sources",
   "memory.method_title": "Matched by topic",
   "memory.method_semantic": "Matched by semantic search",
   "memory.shared_remote_on": "Shared with remote agents",

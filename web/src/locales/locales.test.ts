@@ -67,6 +67,7 @@ const FAMILIES: Record<string, string[]> = {
   'human.move_': ['clarify', 'rebut', 'concede'],
   'memory.group_': ['agreed', 'contested', 'unanswered', 'conceded', 'open_questions', 'blind_spots', 'evidence', 'verdict', 'human_text'],
   'memory.trust_': ['settled', 'ruled_out', 'unsettled', 'unlabelled'],
+  'memory.gap_': ['no_provenance', 'weak_evidence'],
   'memory.method_': ['title', 'semantic'],
   'memory.shared_remote_': ['on', 'enabled', 'off'],
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
