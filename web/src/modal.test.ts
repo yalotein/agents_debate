@@ -129,6 +129,10 @@ it('a confirm dialog\'s sentence is its description', async () => {
   check()
   expect(shownDialog()?.querySelector('h2')?.textContent?.trim()).toBe('Stop this debate?')
   expect(descriptionOf()).toBe('The speech in progress is cut off.')
+  // The first focus is Cancel's, never the destructive button's (design 31 section 2.4).
+  const buttons = [...(shownDialog()?.querySelectorAll('button') ?? [])]
+  expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Cancel', 'Stop'])
+  expect(document.activeElement).toBe(buttons[0])
   await cleanUp(confirm)
 })
 
