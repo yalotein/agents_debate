@@ -350,6 +350,9 @@ take the turn. Its 900 seconds run from the moment the turn was offered.
   summary; for each question put to you ("Q1 asked by A Ana") write the answer. "Fill the fields
   below to discharge each duty in the claim ledger, or leave them blank to submit plain prose."
   One speech carries at most 5 answers; the form says when questions wait for a later turn.
+- A question another seat asked in the opening is not on your own opening turn's form: the
+  opening shows each seat no other seat's entry, and an answer to such a question is dropped. It
+  is a duty from the next stage on, and "Must answer" lists it there.
 - "Your speech" is the prose, at most 8,000 characters, and the only required field.
 - Optional structure: "Add claim" (never in the closing stage), "Reply to claim" (never in the
   opening stage, and to a claim that is not conceded, agreed or unanswered), "Ask question" (to

@@ -1,7 +1,15 @@
 // Live room claim ledger reduction and projections (design 11 section 4; design 32 section 7.5):
 // applies SSE ledger events incrementally onto `ledger.get`, projects claims/evidence/questions
-// into the shared view shapes, and builds the "Must answer" obligations list.
-import type { DebateEvent, Ledger, LedgerBlindSpot, LedgerReply, SeatOut } from '../api/debates'
+// into the shared view shapes, and builds the "Must answer" obligations list by the hub's own rule,
+// the blind opening included (I-066).
+import type {
+  DebateEvent,
+  Ledger,
+  LedgerBlindSpot,
+  LedgerQuestion,
+  LedgerReply,
+  SeatOut,
+} from '../api/debates'
 import type { Turn } from '../pages/room/live'
 import {
   claimBadge,
@@ -248,8 +256,28 @@ export function viewFromLedger(
   return { claims, evidence: [...sources.values()], questions, blindSpots: ledger.blindSpots }
 }
 
-/** Pending obligations for one seat, matching protocol/ledger.py:obligations (at most 8). */
-export function obligationsForSeat(ledger: Ledger | null, seatId: string, letters: Map<string, string>): Obligation[] {
+/**
+ * The hub's blind-opening rule (agents_debate/protocol/ledger.py: `blind`, and the drop reason
+ * `hidden_in_opening`; stored once in tests/golden/blind-opening.json): in the opening a seat is
+ * shown no entry of another seat's, only its own and the room's. A question another opener put to
+ * the seat is no duty of its opening turn, and the hub drops an answer to it; from the next stage
+ * on it is a duty. The browser lists a turn's duties from its own ledger when the server sends
+ * none, so it keeps the rule too: it lists no duty the hub would drop (I-066).
+ */
+export function hiddenInOpening(question: LedgerQuestion, seatId: string, stage = ''): boolean {
+  return stage === 'opening' && question.seatId !== null && question.seatId !== seatId
+}
+
+/**
+ * Pending obligations for one seat, matching protocol/ledger.py:obligations (at most 8). `stage`
+ * is the stage of the turn they would be duties of: in the opening the hub's blind rule holds.
+ */
+export function obligationsForSeat(
+  ledger: Ledger | null,
+  seatId: string,
+  letters: Map<string, string>,
+  stage = '',
+): Obligation[] {
   if (!ledger) return []
   const items: Obligation[] = []
   for (const c of ledger.claims) {
@@ -260,17 +288,21 @@ export function obligationsForSeat(ledger: Ledger | null, seatId: string, letter
     if (attack) items.push({ label: c.label, by: letters.get(attack.seatId) ?? attack.seatId })
   }
   for (const q of ledger.questions) {
-    if (q.status === 'open' && q.toSeatId === seatId) {
+    if (q.status === 'open' && q.toSeatId === seatId && !hiddenInOpening(q, seatId, stage)) {
       items.push({ label: q.label, by: q.seatId ? (letters.get(q.seatId) ?? q.seatId) : 'room' })
     }
   }
   return items.slice(0, MAX_OBLIGATIONS)
 }
 
+const SPOKEN = new Set(['speech.accepted', 'speech.failed'])
+
 /**
  * Current and next seats' "Must answer" lists: prefers explicit obligations from `turn.offered`
  * for the active turn, fills remaining seats from the live ledger, and falls back to the latest
- * `speech.accepted` obligations when the ledger snapshot has no entries yet.
+ * `speech.accepted` obligations when the ledger snapshot has no entries yet. The list is read with
+ * the stage of each seat's turn: for the seat that holds it, the turn's; for a next seat, the
+ * opening while that round runs and the seat has not spoken in it (nothing is hidden later on).
  */
 export function roomObligations(
   turn: Turn | null,
@@ -292,11 +324,21 @@ export function roomObligations(
     targets.push({ seat: s, current: false })
   }
 
+  const started = [...events].reverse().find((e) => e.type === 'round.started')
+  const opening =
+    (turn?.stage ?? started?.payload.stage) === 'opening' ? (turn?.round ?? started?.round ?? 0) : 0
+  const stageOf = ({ id }: SeatOut, current: boolean): string =>
+    current && turn
+      ? turn.stage
+      : opening && !events.some((e) => SPOKEN.has(e.type) && e.round === opening && e.seatId === id)
+        ? 'opening'
+        : ''
+
   const out: SeatObligations[] = []
   for (const { seat, current } of targets) {
     const l = letters.get(seat.id) ?? ''
     const info = seatMap.get(l) ?? { id: seat.id, letter: l, name: seat.name, stance: seat.stance, kind: seat.kind }
-    let items = current && turn?.obligations?.length ? turn.obligations : obligationsForSeat(ledger, seat.id, letters)
+    let items = current && turn?.obligations?.length ? turn.obligations : obligationsForSeat(ledger, seat.id, letters, stageOf(seat, current))
     if (!items.length && !ledger?.claims.length && !ledger?.questions.length) {
       const latest = [...events]
         .reverse()

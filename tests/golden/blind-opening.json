@@ -1,0 +1,35 @@
+{
+  "seat": "B",
+  "log": [
+    {
+      "type": "claim.added",
+      "label": "A1",
+      "seat": "A",
+      "round": 1,
+      "text": "Splitting the suite halves CI time.",
+      "evidence": []
+    },
+    {
+      "type": "question.added",
+      "label": "Q1",
+      "from": "A",
+      "to": "B",
+      "claim": null,
+      "round": 1,
+      "text": "Which layer would you run first?"
+    }
+  ],
+  "told": {
+    "opening": [],
+    "later": [
+      {
+        "label": "Q1",
+        "by": "A"
+      }
+    ]
+  },
+  "answer": {
+    "opening": "hidden_in_opening",
+    "later": "answered"
+  }
+}

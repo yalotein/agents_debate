@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -17,7 +18,7 @@ from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.engine import DebateOrchestrator
 from agents_debate.engine.moderator import ModeratorNode
-from agents_debate.protocol.ledger import apply_footer, blind, room_entries
+from agents_debate.protocol.ledger import apply_footer, blind, obligations, room_entries
 from agents_debate.protocol.stages import early_stop, misses
 from agents_debate.providers.base import AgentResult
 
@@ -167,6 +168,43 @@ def test_an_opener_sees_its_own_and_the_rooms_entries_only():
     assert [e["type"] for e in seen] == ["question.added", "blind_spot.added"]
     assert seen[0]["from"] == "room"
     assert blind(log, "A")[:2] == log[:2]
+
+
+def test_the_blind_opening_rule_is_stored_once_for_the_hub_and_the_browser():
+    """I-066: in the blind opening the hub offers a seat no question another opener put to it and
+    drops an answer to one; from the next stage on the question is a duty. The browser lists a
+    turn's duties from its own ledger when the server sends none, and used to list that question.
+    The rule is stored in ``tests/golden/blind-opening.json``: this test holds the hub to the file
+    (a change of the rule is a diff a reviewer sees), and ``web/src/blindOpening.test.ts`` holds
+    the browser's list to the same file."""
+    stored = json.loads((Path(__file__).resolve().parents[1] / "golden" / "blind-opening.json")
+                        .read_text(encoding="utf-8"))  # fmt: skip
+    log, seat = stored["log"], stored["seat"]
+    assert obligations(log, seat) == [{"label": "Q1", "by": "A"}]  # what the ledger holds for B
+    told = {"opening": obligations(blind(log, seat), seat), "later": obligations(log, seat)}
+    assert told == stored["told"] and told["opening"] == []
+    answer = {"claims": [], "replies": [], "answers": [{"question": "Q1", "text": "Units first."}]}
+    outcome = {}
+    for stage, round_ in (("opening", 1), ("later", 2)):
+        drops = []
+        new, _ = apply_footer(log, seat, round_, stage, answer, [], ["A", "B"], dropped_items=drops)
+        added = [e["type"] for e in new if e["type"] == "question.answered"]
+        outcome[stage] = drops[0]["reason"] if drops else added[0].split(".")[1]
+    assert outcome == stored["answer"] == {"opening": "hidden_in_opening", "later": "answered"}
+
+
+def test_an_opener_is_told_of_no_question_another_opener_put_to_it_until_the_next_stage():
+    """The hub's half through the engine's own nodes: Ann's opening asks Ben a question. Ben's
+    opening instruction carries no duty line (the question is hidden from it); in round 2 it is
+    on Ben's "You must answer" line."""
+    state, spoken, providers = run(
+        {"Ann": {1: footer(claims=[{"text": "Splitting the suite halves CI time."}],
+                         open_questions=[{"text": "Which layer would you run first?", "to": "B",
+                                          "claim": None}])},
+         "Ben": {}}, rounds=4)  # fmt: skip
+    ben = providers["Ben"].instructions
+    assert "Current stage: opening" in ben[0] and "You must answer" not in ben[0]
+    assert "You must answer: Q1 (asked by seat A)" in ben[1]  # cross-examination sees every opening
 
 
 def test_an_instruction_holds_the_last_two_rounds_and_at_most_120000_characters():

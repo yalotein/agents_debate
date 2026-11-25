@@ -1,19 +1,23 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
-What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8 and K.1.12 (I-051, I-057, I-058, I-056,
-I-063). The roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker
+What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12 and K.1.14 (I-051, I-057,
+I-058, I-056, I-063, I-066). The roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker
 lists the workspace's endpoint agents; a confirm dialog's sentence is its description; the account
 menu's "Workspace settings" opens the settings page of the workspace in the address, or of the last
 one; the roster step of a follow-up shows, under each human seat, the member who starts it (never
 the parent's holder) under a banner that says so; in Chinese the room's live feed and the report's
-Transcript tab each have a word of their own, where both said 记录. Each screen is then captured in
-English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and
-walked with the keyboard, by the join Check's helpers.
+Transcript tab each have a word of their own, where both said 记录; in a blind opening the turn form
+lists no question another opener put to the seat, which the hub would have dropped. Each screen is
+then captured in English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in
+``AD_WEB_SHOTS``) and walked with the keyboard, by the join Check's helpers.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
 import uuid
 from pathlib import Path
 
@@ -23,12 +27,21 @@ import pytest
 from agents_debate.faces.webapp import DIST
 from tests import test_publish as fixture
 from tests.a2a.sdk_server import Server
+from tests.runner.scripted import JOIN, JOIN_VERDICT, TOPIC, scripted_cli
 from tests.service import support
 from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
-from tests.web.test_two_browsers_live import SHOTS, capture, debate, keyboard_walk, session
+from tests.web.test_join_live import ANSWER, CLAIM, ORDER, REBUTTAL, footer_of
+from tests.web.test_two_browsers_live import (
+    SHOTS,
+    capture,
+    debate,
+    keyboard_walk,
+    serve_with_runner,
+    session,
+)
 
 pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
@@ -281,3 +294,77 @@ def test_the_live_feed_and_the_transcript_have_a_word_each():
             reader.email,
         )
         browser.close()
+
+
+def test_a_question_put_in_an_opening_is_no_duty_of_the_other_openers_turn(tmp_path, monkeypatch):
+    """I-066: in the blind opening the hub offers a seat no question another opener put to it and
+    drops an answer to one; the turn form used to list that question from the browser's own ledger.
+    Two browsers: the scripted agent's opening asks the human seat a question. The member's turn
+    form in its own opening lists no duty while the question sits open in the ledger; in round 2
+    it is the duty, the member answers it there, and the hub keeps the answer."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")  # the script cites example.org
+    a, b = person(), person()
+    team = new_team(a)
+    gate = tmp_path / "go"  # the first speech starts when this file exists
+    cli = scripted_cli(tmp_path, JOIN, JOIN_VERDICT, gate=gate, gate_wait=150.0)
+    server, base = serve_with_runner(cli, tmp_path / "serve.log")
+    runner = int(subprocess.run(["pgrep", "-P", str(server.pid)], capture_output=True,
+                                text=True).stdout.split()[0])  # fmt: skip
+    try:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        with playwright.sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            host = flow.opened(browser, base, a.email)
+            invited = flow.invite(host, api, base, team, [b.email])  # the host leaves for Members
+            debate = flow.ask(host, base, team, TOPIC)  # and comes back on a new draft's roster
+            member = flow.accept(browser, base, b, invited[0]["invite_id"], team)
+            flow.roster(host, base, team, debate, b)
+            lin = api.get(f"/ad/v1/w/{team}/debates/{debate}").json()["seats"][1]
+            assert (lin["kind"], lin["user_id"]) == ("human", b.user_id)
+            flow.lobby(member, base, team, debate, host)
+            flow.start(base, team, debate, host, member)
+            room = f"/w/{team}/debates/{debate}/room"
+
+            # The agent's opening puts its question to the human seat: it is open in both ledgers,
+            # and the member's own opening turn is offered with no duty on the form.
+            gate.touch()
+            for page in (host, member):
+                expect(page.locator("article.speech").filter(has_text=ORDER[0])).to_be_visible(
+                    timeout=60000
+                )
+            expect(member.locator(".editor button.btn-primary")).to_be_visible(timeout=60000)
+            for page in (host, member):
+                flow.ledger("questions")(page)
+                expect(page.get_by_test_id("question-Q1")).to_be_visible()
+                expect(page.get_by_test_id("question-Q1")).not_to_contain_text("Answered")
+            expect(member.get_by_test_id("human-duty-count")).to_have_count(0)
+            expect(member.locator("[data-testid^='duty-']")).to_have_count(0)
+            look(browser, base, {"gap-opening-turn": (room, flow.turn_form)}, b.email)
+            flow.signed_in_again(member, base, b, room)  # a look opens nine sessions as this member
+            flow.connected(member)
+            flow.speak(member, ORDER[1], claim=CLAIM)  # the opening, as the join Check speaks it
+
+            # Round 2: the question is the duty; the answer is kept, not dropped as hidden.
+            expect(member.get_by_test_id("human-duty-count")).to_have_text("Must answer (1)")
+            flow.speak(member, ORDER[2], answer={"Q1": ANSWER}, reply=("A1", REBUTTAL))
+            for page in (host, member):
+                flow.ledger("questions")(page)
+                expect(page.get_by_test_id("question-Q1")).to_contain_text(
+                    "Answered", timeout=60000
+                )
+            footer = footer_of(api, team, debate, lin["id"], 2)  # nothing dropped, nothing missed
+            assert footer["answers"] == [{"question": "Q1", "text": ANSWER}]
+            flow.stop_dialog(host)
+            host.get_by_role("dialog").get_by_role("button", name="Stop").click()
+            for page in (host, member):
+                expect(page.get_by_role("link", name="Read the report").first).to_be_visible(
+                    timeout=30000
+                )
+            browser.close()
+    finally:
+        server.send_signal(signal.SIGTERM)
+        server.wait(timeout=90)
+    with pytest.raises(ProcessLookupError):  # SIGTERM to serve also stops its runner
+        os.kill(runner, 0)

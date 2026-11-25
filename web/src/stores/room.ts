@@ -85,7 +85,9 @@ export const useRoom = defineStore('room', () => {
     const current = debate.value && !ended.value ? openTurn(debate.value, events.value) : null
     if (!current || current.seat.stance === 'judge') return []
     if (current.obligations.length) return current.obligations
-    return obligationsForSeat(ledger.value, current.seat.id, seatLetters.value)
+    // The server sent none: the browser's own ledger, under the hub's rule for the turn's stage
+    // (in the blind opening another opener's question is no duty of this turn; I-066).
+    return obligationsForSeat(ledger.value, current.seat.id, seatLetters.value, current.stage)
   })
 
   let close: (() => void) | null = null
