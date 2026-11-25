@@ -137,6 +137,11 @@ Rules the checks hold:
 - `v-html` is refused: untrusted text (speeches, the judge's text, topics) reaches the page only
   through `src/render/SafeText.ts`, which builds Vue nodes from a small Markdown subset
   (paragraphs, lists, emphasis, http and https links in a new tab without opener or referrer).
+- Every dialog is `src/components/Modal.vue` (a test holds it so, I-057). A dialog's helper
+  sentence is its `description`, which a reader gets as the dialog's description
+  (`ConfirmDialog` passes its sentence); a dialog with none declares it with `aria-describedby`,
+  so the dialog library prints no accessibility warning. `src/testSupport/vueWarn.ts` fails a test
+  on that warning as on a "[Vue warn]" line.
 - Numbers a page shows (field lengths, rounds, seats, speech limits) come from
   `src/api/limits.json`, which `pnpm gen:api` writes from the schema and the runner and
   `check:api` compares.

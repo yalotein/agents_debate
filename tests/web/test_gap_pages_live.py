@@ -1,15 +1,19 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
-What a browser can see of rows K.1.2, K.1.4 and K.1.8 (I-051, I-058, I-056). The roster step's
-"Remote agent" button opens the drawer of an ``a2a`` seat whose picker lists the workspace's
-endpoint agents; the account menu's "Workspace settings" opens the settings page of the
-workspace in the address, or of the last one; the roster step of a follow-up shows, under each
-human seat, the member who starts it (never the parent's holder) under a banner that says so.
-Each screen is then captured in English and Chinese, light and dark, at 1440 and 390 wide
-(``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard, by the join Check's helpers.
+What a browser can see of rows K.1.2, K.1.3, K.1.4 and K.1.8 (I-051, I-057, I-058, I-056). The
+roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker lists the
+workspace's endpoint agents; a confirm dialog's sentence is its description; the account menu's
+"Workspace settings" opens the settings page of the workspace in the address, or of the last
+one; the roster step of a follow-up shows, under each human seat, the member who starts it
+(never the parent's holder) under a banner that says so. Each screen is then captured in English
+and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked
+with the keyboard, by the join Check's helpers.
 """
 
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -26,6 +30,10 @@ playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
 REMOTE = "lab-reviewer"  # the endpoint agent the owner registers for the roster test
+#: The app's English catalogue: what a screen says in words is read from there, never typed here.
+ENGLISH = json.loads(
+    (Path(__file__).resolve().parents[2] / "web/src/locales/en.json").read_text(encoding="utf-8")
+)
 
 
 def look(browser, base: str, pages: dict, email: str) -> None:
@@ -41,6 +49,18 @@ def remote_drawer(page) -> None:
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_visible()
     dialog.locator("select").first.select_option(index=1)
+
+
+def confirm_dialog(page) -> None:
+    """The review step with the confirm dialog of "Delete the draft" open: the sentence under its
+    title is what a reader gets as the dialog's description (I-057)."""
+    expect(page.locator(".review")).to_be_visible()
+    page.get_by_test_id("delete-draft").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    described = page.locator(f"[id='{dialog.get_attribute('aria-describedby')}']")
+    expect(described).to_be_visible()
+    expect(dialog.locator("h2 + *")).to_have_text(described.inner_text())  # right under the title
 
 
 def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
@@ -87,10 +107,28 @@ def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
             ("Agent D", "a2a", REMOTE)
         ], saved
 
+        # A confirm dialog's sentence is its description (I-057), read under the title; Escape
+        # leaves the draft as it is.
+        review = f"/w/{team}/debates/{debate}/setup/review"
+        host.goto(base + review)
+        host.get_by_test_id("delete-draft").click()
+        confirm = host.get_by_role("dialog")
+        expect(confirm).to_be_visible()
+        expect(host.locator(f"[id='{confirm.get_attribute('aria-describedby')}']")).to_have_text(
+            ENGLISH["debates.delete_text"]
+        )
+        host.keyboard.press("Escape")
+        expect(confirm).to_have_count(0)
+        assert api.get(f"/ad/v1/w/{team}/debates/{debate}").status_code == 200
+
         look(
             browser,
             base,
-            {"gap-roster": roster, "gap-roster-remote": (roster, remote_drawer)},
+            {
+                "gap-roster": roster,
+                "gap-roster-remote": (roster, remote_drawer),
+                "gap-confirm-dialog": (review, confirm_dialog),
+            },
             a.email,
         )
         browser.close()

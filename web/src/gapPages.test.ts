@@ -8,6 +8,7 @@ import { i18n, setLang } from './i18n'
 import { useDraft } from './pages/setup/draft'
 import StepRoster from './pages/setup/StepRoster.vue'
 import { useSession } from './stores/session'
+import { failOnVueWarn } from './testSupport/vueWarn'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -65,6 +66,7 @@ afterEach(() => {
 
 describe('the roster\'s remote agent button (I-051)', () => {
   it('adds an a2a seat whose drawer lists the workspace\'s endpoint agents, and only those', async () => {
+    const check = failOnVueWarn() // the seat drawer opens here: no warning on the console (I-057)
     const asks = signedIn()
     await useDraft().load('team_01', 'draft-1')
     await flushPromises()
@@ -95,6 +97,8 @@ describe('the roster\'s remote agent button (I-051)', () => {
     const row = roster.findAll('li').find((found) => found.text().includes('Agent C'))
     expect(row?.text()).toContain('Remote') // the row's kind badge
     expect(row?.text()).not.toContain('Connected')
+    await flushPromises()
+    check()
     roster.unmount()
   })
 })

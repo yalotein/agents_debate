@@ -2,7 +2,9 @@
 // A dialog: flat scrim, square card, 2px border, hard shadow. `locked` dialogs close only through
 // their own buttons (the new-key dialog, design 33 section 7.13). The title and the `footer` slot
 // stay put; only the body between them scrolls (design 34 section 2: never taller than the viewport
-// minus 64, the body scrolls, the header and footer stay).
+// minus 64, the body scrolls, the header and footer stay). `description` is the sentence that says
+// what the dialog is for, read by a screen reader as its description; a dialog with none is drawn
+// without one, declared (I-057).
 import { onBeforeUnmount, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
@@ -40,8 +42,12 @@ onBeforeUnmount(() => sync(false))
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
+      <!-- With a description the library links the dialog to it. Without one the dialog says so
+           (`aria-describedby` left out on purpose): otherwise the library warns on the console, as it
+           did for every dialog that has no helper sentence (I-057). -->
       <DialogContent
         class="dialog card"
+        v-bind="description ? {} : { 'aria-describedby': undefined }"
         @escape-key-down="block"
         @pointer-down-outside="block"
         @interact-outside="block"

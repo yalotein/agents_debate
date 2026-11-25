@@ -153,7 +153,7 @@ async function remove() {
   </ul>
   <div class="flex flex-wrap gap-2">
     <CopyButton :text="link" />
-    <button v-if="host" type="button" class="btn btn-danger" :disabled="!online || !debate" @click="deleting = true">
+    <button v-if="host" type="button" class="btn btn-danger" data-testid="delete-draft" :disabled="!online || !debate" @click="deleting = true">
       <component :is="meaning.remove" :size="16" aria-hidden="true" />{{ t('setup.delete_draft') }}
     </button>
     <button

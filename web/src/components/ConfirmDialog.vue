@@ -54,11 +54,11 @@ async function confirm() {
 </script>
 
 <template>
-  <Modal v-model:open="open" :title="title" @opened="focusCancel">
+  <!-- `text` says what the action does: it is the dialog's description, read for it (I-057). -->
+  <Modal v-model:open="open" :title="title" :description="text" @opened="focusCancel">
     <ErrorBlock v-if="error" :error="error">
       <slot name="error" :error="error" />
     </ErrorBlock>
-    <p class="mb-4">{{ text }}</p>
     <label v-if="typed" class="mb-4 flex flex-col gap-2">
       <span class="label text-secondary">{{ t('common.type_to_confirm', { name: typed }) }}</span>
       <input v-model="name" class="input" autocomplete="off" />
