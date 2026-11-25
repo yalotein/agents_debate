@@ -1,0 +1,65 @@
+<script setup lang="ts">
+// The open questions of a ledger (design 32 sections 7.5 and 7.6; ruling 35 B8): one row each with
+// who asked whom and its state. A row's label is a toggle that names it in a shared link
+// (`?question=<label>`): the row a link names is outlined, and brought into view once it is shown.
+import { useI18n } from 'vue-i18n'
+import { revealIn } from '../sharedLink'
+import type { ViewQuestion } from './ledgerModel'
+
+const props = defineProps<{
+  questions: ViewQuestion[]
+  /** A seat, or the room, in the reader's words: "B Bot", "Room". */
+  name: (letter: string) => string
+  /** The question a link names: its row is outlined. */
+  selected?: string | null
+  lang?: string | null
+}>()
+const emit = defineEmits<{ select: [label: string] }>()
+
+const { t, te } = useI18n()
+const statusLabel = (status: string) => (te(`question.status_${status}`) ? t(`question.status_${status}`) : status)
+
+revealIn(() => {
+  const label = props.selected
+  if (!label || !props.questions.some((q) => q.label === label)) return null
+  return `question-${label}`
+})
+</script>
+
+<template>
+  <div>
+    <p v-if="!questions.length" class="small text-secondary">{{ t('report.questions_empty') }}</p>
+    <ul v-else class="rows">
+      <li
+        v-for="q in questions"
+        :id="`question-${q.label}`"
+        :key="q.label"
+        class="row"
+        :class="{ picked: selected === q.label }"
+        :data-testid="`question-${q.label}`"
+      >
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="pick mono"
+              :aria-pressed="selected === q.label"
+              :aria-label="t('question.select', { label: q.label })"
+              @click="emit('select', q.label)"
+            >
+              {{ q.label }}
+            </button>
+            <span class="badge label" :class="q.status === 'unanswered' ? 'badge-warn' : ''">
+              {{ statusLabel(q.status) }}
+            </span>
+            <span class="small text-secondary">
+              {{ t('question.asked_by', { from: name(q.from), to: q.to ? name(q.to) : t('room.everyone') }) }}
+            </span>
+            <span v-if="q.claim" class="badge mono small">{{ q.claim }}</span>
+          </div>
+          <p class="prose m-0 small" :lang="lang ?? undefined">{{ q.text }}</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+</template>

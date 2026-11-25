@@ -281,8 +281,9 @@ and "Discard".
 
 The "Show" filter narrows the stream to one seat or to "Messages only". The button on each speech,
 "Copy a link to this speech", copies a permalink: opened with it, the room highlights that speech
-and opens on it instead of at the live end. A speech whose footer could not be read shows "Claims
-not read": its prose is in the stream, its claims are not in the ledger.
+and opens on it instead of at the live end; after the debate has ended, it opens the transcript on
+that speech. A speech whose footer could not be read shows "Claims not read": its prose is in the
+stream, its claims are not in the ledger.
 
 Under the stream, the composer sends a message to the room: a "Kind" (Comment, Question or Blind
 spot), "To" (Everyone, or one seat; a question needs a seat), at most 2,000 characters, then
@@ -300,14 +301,16 @@ next seat still owe, such as "A1 attacked by B Lin" or "Q1 asked by A Ana".
   agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
   ruling who was right), Conceded, Agreed (every other active debater conceded it; the seats
   agree, that is not a checked fact) and Unanswered (attacked, told to answer, spoke again and did
-  not). "Show in stream" narrows the stream to one claim's speeches; "Ask about this" fills the
-  composer with a question to the claim's seat.
+  not). "Show in stream" narrows the stream to one claim's speeches and names the claim in the
+  room's address; "Ask about this" fills the composer with a question to the claim's seat.
 - "Evidence": one row per source with who cited it, the claims it supports or is against, and
   three states: "Reachable" (did the URL answer), "Grounded" (did the citing agent's own search
   return it) and "Contradicted". "Link status says whether the URL answered. It does not say the
-  source supports the claim."
+  source supports the claim." A row's label selects that source: the row is outlined and the
+  room's address names it.
 - "Questions": the open questions (Open, Answered or Unanswered; from whom to whom) and the blind
-  spots raised so far, each with what raised it.
+  spots raised so far, each with what raised it. A question's label selects it, as its chip under
+  "Must answer" does: the row is outlined and the room's address names it.
 - "People" and "Memory": the two sections below.
 
 ### The people panel
@@ -333,6 +336,15 @@ close button, or with your first scroll.
 far" (the debate and its record so far, as Markdown) and "Text size": 16, 18 or 20 pixels, kept in
 this browser with the room preferences of the Settings page. On a phone (640 pixels and narrower)
 the menu also holds "Copy room link" and the host's "Pause" or "Resume" and "Stop".
+
+A room's address carries what is open in it, so that a link opens the room as the one who sent
+it saw it. `view` names the open panel (`claims`, `evidence`, `questions`, `people` or `memory`):
+each panel you open writes it, and the Stream switch takes it out. `claim` names the selected
+claim, `source` a row of the Evidence table and `question` an open question: selecting one writes
+it and keeps what the address already names, and "Show all", or selecting the same one again,
+takes it out. Opening such a link opens the room on that panel, or brings that item into view,
+instead of at the newest speech. The button that copies the room's link, and "Copy room link" in
+the menu, copy the debate's address with all of this in it.
 
 If your sign-in ends while you are in the room, a "Sign in again" dialog opens over the room:
 signing in reconnects and keeps your place and your draft. A room with 50 live viewers shows a

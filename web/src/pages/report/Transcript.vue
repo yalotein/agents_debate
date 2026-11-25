@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // The transcript (design 32 sections 7.5 and 7.6): every speech, message and system line in order,
 // read-only, with a seat filter and, in the room, "Messages only". A permalink button on each
-// speech copies `?speech=<seq>`; opened with it, that speech is highlighted and scrolled to. An
-// optional claim filter narrows it, and `notice` puts one line of this reader's own after the
-// event it belongs to (the restored line of design 34 section 9.6). Speech and message text is
-// untrusted: it reaches the page only through SafeText.
-import { computed, nextTick, ref, watch } from 'vue'
+// speech copies `?speech=<seq>`; opened with it, that speech is highlighted and brought into view
+// once, the first time the list shows it. An optional claim filter narrows it, and `notice` puts
+// one line of this reader's own after the event it belongs to (the restored line of design 34
+// section 9.6). Speech and message text is untrusted: it reaches the page only through SafeText.
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SeatOut } from '../../api/debates'
 import SeatLine from '../../components/SeatLine.vue'
 import { copyLink } from '../../clipboard'
 import { prefs } from '../../prefs'
 import SafeText from '../../render/SafeText'
+import { revealIn } from '../../sharedLink'
 import { meaning } from '../../ui/meaning'
 import type { Entry } from './record'
 
@@ -24,7 +25,7 @@ const props = defineProps<{
   lang?: string | null
   /** The room's stream offers "Messages only" (7.5); the report's transcript has the seat filter alone (7.6). */
   messagesOnly?: boolean
-  /** The speech a shared link names, `?speech=<seq>` (a route query value): highlighted, and scrolled to once shown. */
+  /** The speech a shared link names, `?speech=<seq>` (a route query value): highlighted, and brought into view once shown. */
   speech?: string | (string | null)[] | null
   /** One line of this reader's own, placed after the stored event `seq`. */
   notice?: { seq: number; text: string } | null
@@ -69,13 +70,13 @@ const divider = (i: number) => {
   return entry.round && (before as { round: number | null } | undefined)?.round !== entry.round ? entry.round : null
 }
 
-async function reveal() {
-  const seq = named.value
-  if (seq === null || !shown.value.some((entry) => entry.kind === 'speech' && entry.seq === seq)) return
-  await nextTick()
-  document.getElementById(`seq-${seq}`)?.scrollIntoView?.({ block: 'center' })
-}
-watch(() => props.speech, reveal, { immediate: true })
+// Brought into view once: the first time the list shows it, which may be after the page opened (a
+// report loads its events under the transcript); a speech that arrives later does not pull back.
+revealIn(() =>
+  named.value !== null && shown.value.some((entry) => entry.kind === 'speech' && entry.seq === named.value)
+    ? `seq-${named.value}`
+    : null,
+)
 </script>
 
 <template>

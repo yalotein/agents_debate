@@ -2,6 +2,8 @@
 // Room Ledger Panel (design 32 section 7.5; rulings 35 A1, A12; F62): live side/drawer panel with
 // Claims, Evidence, Questions, People, and a Memory tab slot ready for J.6. Shows all 5 claim
 // states including `agreed` plus the "Must answer" obligations list for current and next seats.
+// The claim, the source and the question the room's link names are outlined here (design 30 line
+// 183); the room writes the link.
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,6 +11,7 @@ import type { SeatOut } from '../../api/debates'
 import ClaimList from '../../components/ClaimList.vue'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import EvidenceTable from '../../components/EvidenceTable.vue'
+import QuestionList from '../../components/QuestionList.vue'
 import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
 import { seatsByLetterFromDebate, type Obligation, type ViewClaim } from '../../components/ledgerModel'
 import { useRoom } from '../../stores/room'
@@ -23,6 +26,9 @@ const props = defineProps<{
   next: SeatOut[]
   letters: Map<string, string>
   selectedClaim: string | null
+  /** The source and the question the room's link names: their rows are outlined. */
+  selectedSource?: string | null
+  selectedQuestion?: string | null
   canAsk: boolean
   /** The state the Claims tab opens on ("attacked", from the catch-up card's "Show what is under attack"). */
   claimFilter?: 'attacked' | null
@@ -30,6 +36,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:tab': [tab: SideTab]
   selectClaim: [claim: ViewClaim]
+  selectSource: [id: string]
+  selectQuestion: [label: string]
   askClaim: [claim: ViewClaim]
 }>()
 
@@ -65,7 +73,6 @@ const seatName = (letter: string) => {
   return info ? `${letter} ${info.name}` : letter
 }
 const spotSourceLabel = (source: string) => (te(`report.spot_${source}`) ? t(`report.spot_${source}`) : source)
-const questionStatusLabel = (status: string) => (te(`question.status_${status}`) ? t(`question.status_${status}`) : status)
 
 function selectTab(nextTab: SideTab) {
   emit('update:tab', nextTab)
@@ -86,6 +93,7 @@ function onTabKey(event: KeyboardEvent, index: number) {
 function clickObligation(item: Obligation) {
   if (item.label.startsWith('Q')) {
     selectTab('questions')
+    emit('selectQuestion', item.label) // the chip is a way to select the question
     return
   }
   const found = view.value.claims.find((c) => c.label === item.label)
@@ -183,7 +191,13 @@ watch(
       :hidden="tab !== 'evidence'"
     >
       <div v-if="tab === 'evidence'" class="panel-body">
-        <EvidenceTable :sources="view.evidence" :seat-map="seatMap" filterable />
+        <EvidenceTable
+          :sources="view.evidence"
+          :seat-map="seatMap"
+          :selected="selectedSource"
+          filterable
+          @select="emit('selectSource', $event)"
+        />
       </div>
     </div>
 
@@ -198,24 +212,14 @@ watch(
           <component :is="meaning.question" :size="14" aria-hidden="true" />
           {{ t('report.open_questions', { n: view.questions.length }) }}
         </h2>
-        <p v-if="!view.questions.length" class="small mb-4 text-secondary">{{ t('report.questions_empty') }}</p>
-        <ul v-else class="rows mb-4">
-          <li v-for="q in view.questions" :key="q.label" class="row" :data-testid="`question-${q.label}`">
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="mono font-bold">{{ q.label }}</span>
-                <span class="badge label" :class="q.status === 'unanswered' ? 'badge-warn' : ''">
-                  {{ questionStatusLabel(q.status) }}
-                </span>
-                <span class="small text-secondary">
-                  {{ t('question.asked_by', { from: seatName(q.from), to: q.to ? seatName(q.to) : t('room.everyone') }) }}
-                </span>
-                <span v-if="q.claim" class="badge mono small">{{ q.claim }}</span>
-              </div>
-              <p class="prose m-0 small" :lang="debate?.language ?? undefined">{{ q.text }}</p>
-            </div>
-          </li>
-        </ul>
+        <QuestionList
+          class="mb-4"
+          :questions="view.questions"
+          :name="seatName"
+          :selected="selectedQuestion"
+          :lang="debate?.language"
+          @select="emit('selectQuestion', $event)"
+        />
 
         <h2 class="label mb-2 flex items-center gap-2">
           <component :is="meaning.blindSpot" :size="14" aria-hidden="true" />

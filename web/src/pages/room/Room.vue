@@ -3,7 +3,9 @@
 // has the turn and step in by their role. The room bar, the turn strip, the stream with round
 // dividers, a claim filter, "Messages only" and speech permalinks, the catch-up card of a late
 // joiner, the live Ledger panel (Claims, Evidence, Questions, People, Memory), and the composer or
-// the human seat's editor. Controls are confirmed by their event, never optimistic.
+// the human seat's editor. Controls are confirmed by their event, never optimistic. What the room
+// has open and has selected is in its link (design 30 line 183): `?view=` names the open panel,
+// `?claim=`, `?source=` and `?question=` the selected claim, source and question.
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,9 +17,10 @@ import ErrorBlock from '../../components/ErrorBlock.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
-import { speechesForClaim, type ViewClaim } from '../../components/ledgerModel'
+import type { ViewClaim } from '../../components/ledgerModel'
 import { online } from '../../online'
 import { prefs } from '../../prefs'
+import { named, onFreeBand, onOwnScroll, reportTab } from '../../sharedLink'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
@@ -27,11 +30,12 @@ import { letter } from '../setup/plan'
 import CatchUpCard from './CatchUpCard.vue'
 import { catchUp } from './catchUp'
 import Composer, { type ComposerPrefill } from './Composer.vue'
-import LedgerPanel, { type SideTab } from './LedgerPanel.vue'
+import LedgerPanel from './LedgerPanel.vue'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import MemoryTab from './MemoryTab.vue'
 import People from './People.vue'
 import HumanTurnForm from './HumanTurnForm.vue'
+import { useRoomLink } from './roomLink'
 import RoomMenu from './RoomMenu.vue'
 import RoomSignInDialog from './RoomSignInDialog.vue'
 import TurnStrip from './TurnStrip.vue'
@@ -49,12 +53,11 @@ const { me, workspaces } = storeToRefs(session)
 const ws = computed(() => String(route.params.ws))
 const id = computed(() => String(route.params.id))
 const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates/${id.value}`)
-const link = computed(() => `${window.location.origin}${base.value}`)
+// The debate's one link (design 30 section 1), with what the room's link names: it opens the room,
+// or the report once the debate has ended, as this reader sees it.
+const link = computed(() => `${window.location.origin}${base.value}${route.fullPath.slice(route.path.length)}`)
 const now = ref(Date.now())
 const tick = setInterval(() => (now.value = Date.now()), 1000)
-const panel = ref<'stream' | 'ledger'>('stream')
-const sideTab = ref<SideTab>('claims')
-const selectedClaim = ref<ViewClaim | null>(null)
 const prefill = ref<ComposerPrefill | null>(null)
 const unseen = ref(0)
 const catchUpDismissed = ref(false)
@@ -80,11 +83,6 @@ const turn = computed(() => (debate.value && !ended.value ? openTurn(debate.valu
 const next = computed(() => (debate.value ? nextSpeakers(debate.value, events.value, turn.value) : []))
 const obligations = computed(() => roomObligations(turn.value, next.value, ledger.value, events.value, letters.value))
 const currentDuties = computed(() => obligations.value.find((o) => o.current)?.items ?? [])
-const claimFilter = computed(() =>
-  selectedClaim.value
-    ? { label: selectedClaim.value.label, seqs: speechesForClaim(entries.value, selectedClaim.value, seatIdByLetter.value) }
-    : null,
-)
 const judging = computed(() => debate.value?.status === 'running' && !turn.value && next.value[0]?.stance === 'judge' && events.value.some((e) => e.type === 'round.started' && e.round === roundsOf(debate.value!)))
 const rail = computed(() => (debate.value ? stageRail(debate.value, events.value, judging.value) : []))
 const elapsed = computed(() => (debate.value ? runSeconds(debate.value, events.value, now.value) : 0))
@@ -99,6 +97,11 @@ const askedError = computed(() => (asked.value?.error?.code === 'NO_CONFIRMATION
 // A late joiner's catch-up card (design 34 section 9.3); "Show what is under attack" opens the
 // Claims tab on the attacked claims.
 const ledgerView = computed(() => viewFromLedger(ledger.value, debate.value?.seats ?? [], letters.value))
+// The open panel and the selected claim, source and question, as the room's link names them.
+const {
+  panel, sideTab, selectedClaim, selectedSource, selectedQuestion, claimFilter, clearClaim,
+  read: readLink, openSideTab, showStream, selectClaim, selectSource, selectQuestion,
+} = useRoomLink(router, () => route.query, computed(() => ledgerView.value.claims), entries, seatIdByLetter)
 const summary = computed(() =>
   catchUp(debate.value?.round || 0, ledgerView.value.claims, events.value.filter((e) => e.type === 'claim.added').length, entries.value),
 )
@@ -130,7 +133,8 @@ const onNarrow = (event: MediaQueryListEvent) => (narrow.value = event.matches)
 narrowQuery?.addEventListener('change', onNarrow)
 
 // A shared link may name one speech, `?speech=<seq>`: it is highlighted, and the room opens on it
-// rather than at the live end. The link keeps naming it wherever in the debate it goes.
+// rather than at the live end. The link keeps naming it wherever in the debate it goes, and after
+// the debate has ended: the room then opens the transcript on it.
 const namedSpeech = computed(() => (typeof route.query.speech === 'string' && /^\d+$/.test(route.query.speech) ? route.query.speech : null))
 
 // A reconnect the server refused for good (the debate is gone, the membership was lost): the
@@ -139,24 +143,7 @@ watch(denied, (refused) => {
   if (refused) void router.replace('/not-found')
 })
 
-function openSideTab(tab: SideTab) {
-  sideTab.value = tab
-  panel.value = 'ledger'
-}
-
 const openPeople = () => openSideTab('people')
-
-function selectClaim(claim: ViewClaim) {
-  if (selectedClaim.value?.label === claim.label) {
-    selectedClaim.value = null
-    return
-  }
-  selectedClaim.value = claim
-  panel.value = 'stream'
-  const seqs = speechesForClaim(entries.value, claim, seatIdByLetter.value)
-  const first = [...seqs].sort((a, b) => a - b)[0]
-  if (first != null) nextTick(() => document.getElementById(`seq-${first}`)?.scrollIntoView?.({ block: 'nearest' }))
-}
 
 function askClaim(claim: ViewClaim) {
   const target = claim.seatId ?? seatIdByLetter.value.get(claim.seat) ?? ''
@@ -181,7 +168,7 @@ function exportSoFar() {
 
 function readFromStart() {
   catchUpDismissed.value = true
-  scrollTo(0)
+  ownScrollTo(0)
 }
 
 function showAttacked() {
@@ -191,7 +178,7 @@ function showAttacked() {
 }
 
 async function open() {
-  selectedClaim.value = null
+  const opens = readLink() // the panel the link names, before the room is drawn
   catchUpDismissed.value = false
   attackedOnly.value = null
   const known = await session.loadWorkspaces().catch(() => null)
@@ -200,9 +187,12 @@ async function open() {
   const found = debate.value
   if (error.value?.code === 'NOT_FOUND') return router.replace('/not-found')
   if (found?.status === 'draft') return router.replace(`${base.value}/setup/review`)
-  if (found && ended.value) return router.replace({ path: `${base.value}/${namedSpeech.value ? 'transcript' : 'report'}`, query: route.query })
+  // The debate has ended: the report, on the tab that shows what the link names.
+  if (found && ended.value) return router.replace({ path: `${base.value}/${reportTab(route.query) ?? 'report'}`, query: route.query })
   await nextTick()
-  if (prefs.follow && !namedSpeech.value) scrollTo(document.body.scrollHeight) // open at the live end, following it
+  // Open at the live end, following it. A link that names something opens on that instead.
+  const names = namedSpeech.value || opens || named(route.query, 'claim')
+  if (prefs.follow && !names) ownScrollTo(document.body.scrollHeight)
 }
 
 /** After the in-room sign-in: back into the room, unless the workspace list the sign-in just
@@ -214,18 +204,31 @@ function signedIn() {
   room.reconnect()
 }
 
-// What is not the reader's scrolling: the room's own scrolls (to the live end, or to the start from
-// the catch-up card); the scroll the browser reports when the page settles after its first render and
-// gets shorter under a reader who stands at the live end; and the scroll that brings a control the
-// keyboard just focused into view, which would take the card away before the keyboard reached its own
-// buttons. Only a scroll the reader makes dismisses that card (design 34 section 9.3).
+// What is not the reader's scrolling: the room's own scrolls (to the live end, to the start from
+// the catch-up card, or to what a link names); the scroll the browser reports when the page settles
+// after its first render and gets shorter under a reader who stands at the live end; and the scroll
+// that brings a control the keyboard just focused into view, which would take the card away before
+// the keyboard reached its own buttons. Only a scroll the reader makes dismisses that card (design
+// 34 section 9.3).
 const nextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 0)
 let ownScroll = false
-function scrollTo(top: number) {
+function ownScrollTo(scroll: number | (() => void)) {
   ownScroll = true
-  window.scrollTo({ top })
+  if (typeof scroll === 'number') window.scrollTo({ top: scroll })
+  else scroll()
   nextFrame(() => (ownScroll = false)) // the scroll event of this call comes before the next frame
 }
+// Bringing what a link names into view is the room's scroll too: it does not dismiss the catch-up
+// card. What the room leaves free is below the turn strip (and the card under it) and, where the
+// composer is shown, above it.
+const strip = ref<HTMLElement | null>(null)
+const dock = ref<HTMLElement | null>(null)
+const shown = (el: HTMLElement | null) => (el?.getClientRects().length ? el : null)
+onOwnScroll(ownScrollTo)
+onFreeBand(() => [
+  shown(strip.value)?.getBoundingClientRect().bottom ?? 0,
+  shown(dock.value)?.getBoundingClientRect().top ?? window.innerHeight,
+])
 const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120
 const atEnd = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 1
 const FOCUS_SCROLL_MS = 150 // the frame or two in which the browser scrolls a focused control into view
@@ -240,11 +243,11 @@ watch(() => entries.value.length + pending.value.length, async (count, before) =
     return
   }
   await nextTick()
-  scrollTo(document.body.scrollHeight)
+  ownScrollTo(document.body.scrollHeight)
 })
 function jump() {
   unseen.value = 0
-  scrollTo(document.body.scrollHeight)
+  ownScrollTo(document.body.scrollHeight)
 }
 const onScroll = () => {
   if (ownScroll) return
@@ -346,7 +349,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     <div v-if="connection !== 'connected' && room.lostAt" class="notice mb-4" role="status">
       <component :is="meaning.offline" :size="20" aria-hidden="true" />{{ t('room.lost', { time: room.lostAt.toLocaleTimeString() }) }}
     </div>
-    <div class="sticky-strip mb-4">
+    <div ref="strip" class="sticky-strip mb-4">
       <TurnStrip :turn="turn" :next="next" :judging="judging" :letters="letters" :now="now" :paused-by="pausedBy" />
       <!-- Pinned with the strip: the room opens at the live end (9.3.2), and the card is on screen there
            until the reader scrolls (9.3.3), in a debate longer than one screen too. -->
@@ -361,8 +364,8 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       />
     </div>
     <div class="segmented switch mb-4" role="group" :aria-label="t('room.panels')">
-      <button type="button" :aria-pressed="panel === 'stream'" @click="panel = 'stream'">{{ t('room.stream') }}</button>
-      <button type="button" :aria-pressed="panel === 'ledger'" @click="panel = 'ledger'">{{ t('ledger.panel_label') }}</button>
+      <button type="button" :aria-pressed="panel === 'stream'" @click="showStream">{{ t('room.stream') }}</button>
+      <button type="button" :aria-pressed="panel === 'ledger'" @click="openSideTab(sideTab)">{{ t('ledger.panel_label') }}</button>
     </div>
     <div class="layout">
       <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
@@ -377,7 +380,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           messages-only
           :speech="namedSpeech"
           :notice="restored && { seq: restored.seq, text: t('room.restored', { duration: duration(restored.durationS, true), n: restored.count }) }"
-          @clear-claim="selectedClaim = null"
+          @clear-claim="clearClaim"
         />
         <div v-if="turn" class="turn-block mt-4" :class="`rail-${turn.seat.stance}`">
           <span class="label">{{ t('room.speaking', { name: turn.seat.name }) }}</span>
@@ -401,14 +404,19 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       </section>
       <aside class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
         <LedgerPanel
-          v-model:tab="sideTab"
+          :tab="sideTab"
           :turn="turn"
           :next="next"
           :letters="letters"
           :selected-claim="selectedClaim?.label ?? null"
+          :selected-source="selectedSource"
+          :selected-question="selectedQuestion"
           :can-ask="canAsk"
           :claim-filter="attackedOnly"
+          @update:tab="openSideTab"
           @select-claim="selectClaim"
+          @select-source="selectSource"
+          @select-question="selectQuestion"
           @ask-claim="askClaim"
         >
           <template #people>
@@ -422,7 +430,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <!-- Where one column is shown at a time (below 1024px) the composer goes with the stream: a ledger
          tab has the screen to itself, not a composer pinned over its list (design 32 line 324). -->
-    <div class="dock" :class="{ hidden_small: panel !== 'stream' }">
+    <div ref="dock" class="dock" :class="{ hidden_small: panel !== 'stream' }">
       <HumanTurnForm v-if="mine && turn" :turn="turn" :locked="locked" :letters="letters" />
       <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
     </div>

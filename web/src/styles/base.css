@@ -109,6 +109,15 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
 .claim-unanswered { border-style: dashed; border-color: var(--ds-border-strong); }
 .claim-selected { background: var(--ds-accent-muted); border-color: var(--ds-accent); }
 .claim-agreed.claim-selected { border-left: 4px solid var(--ds-accent); }
+/* A row a link can name (a source, a question; design 30 line 183): its label is a toggle, and the
+   row the link names carries the same wash as a selected claim. */
+.pick {
+  min-height: 28px; padding: 0 8px; border: 2px solid var(--ds-border-strong);
+  background: var(--ds-bg-tertiary); color: var(--ds-text-primary); font-weight: 700; cursor: pointer;
+}
+.pick[aria-pressed='true'] { border-color: var(--ds-accent); background: var(--ds-accent); color: var(--ds-on-accent); }
+.picked { background: var(--ds-accent-muted); }
+@media (max-width: 768px) { .pick { min-height: 44px; } }
 
 .badge-warn { background: var(--ds-warning-fill); border-color: var(--ds-warning-fill); color: var(--ds-on-warning-fill); }
 .badge-agreed { border-style: solid; border-color: var(--ds-border-strong); border-left: 4px solid var(--ds-text-primary); color: var(--ds-text-primary); }

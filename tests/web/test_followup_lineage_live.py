@@ -1,0 +1,214 @@
+"""The live Check of the follow-up and lineage gaps of Wave K (gate tier 2), on real services in
+real browsers.
+
+Row K.3 (I-050): the states a shared link carries (design 30 line 183). In a running room a host
+selects a claim, a source and a question and opens panels: each writes its key into the address and
+keeps the others; "Copy room link" copies the debate's address with all of it. Another member opens
+that link and gets the room as the host saw it, and opens a link to each state alone: the claim's
+speeches, the speech a permalink names, the Evidence row, the question and each panel, each brought
+into view and not under the room's sticky turn strip. When the debate has ended, the permalink still
+opens the transcript on its speech. Every state is then captured in English and Chinese, light and
+dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+
+from agents_debate.faces.webapp import DIST
+from tests.runner.scripted import JOIN, JOIN_VERDICT, scripted_cli
+from tests.service.support import join, new_team, person
+from tests.tier2 import requires_tier2
+from tests.web import join_support as flow
+from tests.web.test_two_browsers_live import (
+    SHOTS,
+    capture,
+    debate,
+    keyboard_walk,
+    serve_with_runner,
+    session,
+)
+
+pytestmark = requires_tier2
+playwright = pytest.importorskip("playwright.sync_api")
+expect = playwright.expect
+
+PHONE = {"width": 390, "height": 844}
+PICKED = re.compile(r"\bpicked\b")  # a class among others
+#: Whether an element is on screen where the page's sticky bands leave it: below the turn strip (and
+#: the catch-up card under it) and, when it fits between them, above the composer.
+CLEAR = """(sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  const box = el.getBoundingClientRect();
+  const shown = (e) => e && e.getClientRects().length > 0;
+  const strip = document.querySelector('.sticky-strip'), dock = document.querySelector('.dock');
+  const top = shown(strip) ? strip.getBoundingClientRect().bottom : 0;
+  const bottom = shown(dock) ? dock.getBoundingClientRect().top : innerHeight;
+  const fits = box.height <= bottom - top;
+  return { clear: box.height > 0 && box.top >= top - 1 && (fits ? box.bottom <= bottom + 1 : box.top < bottom),
+           at: [box.top, box.bottom].map(Math.round), free: [top, bottom].map(Math.round) };
+}"""
+
+
+def query_of(url: str) -> dict[str, list[str]]:
+    """The query of an address, parsed."""
+    return parse_qs(urlsplit(url).query)
+
+
+def look(browser, base: str, states: dict, email: str) -> None:
+    """The eight looks of every state, then the keyboard walk of each (the join Check's ``look``)."""
+    capture(browser, base, states, email)
+    keyboard_walk(browser, base, states, email)
+
+
+def brought(page, selector: str) -> None:
+    """The element is on screen, clear of the page's sticky bands. The page is not yet as it will be
+    when the element appears (the composer takes its full height, the catch-up card comes): it keeps
+    what the link names clear as that lands, so this waits for it."""
+    expect(page.locator(selector)).to_be_in_viewport()
+    held = (
+        f"() => {{ const shown = ({CLEAR})({json.dumps(selector)}); return shown && shown.clear }}"
+    )
+    try:
+        page.wait_for_function(held)
+    except playwright.TimeoutError:
+        raise AssertionError(f"{selector} at {page.evaluate(CLEAR, selector)}") from None
+
+
+def test_a_room_link_opens_the_room_as_it_was_sent(tmp_path, monkeypatch):
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")  # the script cites example.org
+    a, reader, holder = person(), person(), person()
+    team = new_team(a)
+    join(a, team, reader)
+    join(a, team, holder)  # holds the human seat and never plays it: the room stays live
+    gate = tmp_path / "go"  # the first speech starts when this file exists
+    cli = scripted_cli(tmp_path, JOIN, JOIN_VERDICT, gate=gate, gate_wait=150.0)
+    server, base = serve_with_runner(cli, tmp_path / "serve.log")
+    runner = int(subprocess.run(["pgrep", "-P", str(server.pid)], capture_output=True,
+                                text=True).stdout.split()[0])  # fmt: skip
+    try:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        live = debate(api, team, holder.user_id)
+        room = f"/w/{team}/debates/{live}/room"
+        with playwright.sync_playwright() as pw:
+            browser = pw.chromium.launch()
+
+            # The host selects a claim, a source and a question and opens panels: each writes its key.
+            host = flow.opened(browser, base, a.email)
+            host.goto(f"{base}{room}")
+            flow.connected(host)
+            gate.touch()
+            expect(host.get_by_test_id("claim-A2")).to_be_visible(timeout=60000)
+            host.locator("[data-testid='claim-A1'] .claim-trigger").click()
+            expect(host).to_have_url(re.compile(r"claim=A1"))
+            expect(host.get_by_test_id("claim-stream-filter")).to_contain_text("A1")
+            host.locator("#ledger-tab-evidence").click()
+            host.locator("[data-testid='source-S2'] .pick").click()
+            expect(host.locator("[data-testid='source-S2'] .pick")).to_have_attribute("aria-pressed", "true")  # fmt: skip
+            host.locator("#ledger-tab-questions").click()
+            host.locator("[data-testid='question-Q1'] .pick").click()
+            expect(host.locator("[data-testid='question-Q1'] .pick")).to_have_attribute("aria-pressed", "true")  # fmt: skip
+            host.get_by_test_id("room-here").click()  # "n here" opens People
+            expect(host.locator("#ledger-panel-people")).to_be_visible()
+            host.locator("#ledger-tab-memory").click()
+            expect(host.locator("#ledger-panel-memory")).to_be_visible()
+            sent = {"claim": ["A1"], "view": ["memory"], "source": ["S2"], "question": ["Q1"]}
+            assert query_of(host.url) == sent, host.url  # each key written, the others kept
+            host.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            copy = host.locator(".bar-controls button").first
+            copy.click()
+            expect(copy).to_have_text("Copied")
+            copied = host.evaluate("navigator.clipboard.readText()")
+
+            stored = api.get(f"/ad/v1/w/{team}/debates/{live}/events", params={"after_seq": 0}).json()  # fmt: skip
+            seq = next(e["seq"] for e in stored["items"] if e["type"] == "speech.accepted")
+            look(
+                browser,
+                base,
+                {
+                    "gap-room-claim": f"{room}?claim=A1",
+                    "gap-room-speech": f"{room}?speech={seq}",
+                    "gap-room-view-evidence": f"{room}?view=evidence&source=S2",
+                    "gap-room-view-questions": f"{room}?view=questions&question=Q1",
+                    "gap-room-view-people": f"{room}?view=people",
+                    "gap-room-view-memory": f"{room}?view=memory",
+                },
+                reader.email,
+            )
+
+            # "Copy room link" copies the debate's one link with the room's state in it.
+            parts = urlsplit(copied)
+            assert (parts.path, parse_qs(parts.query)) == (
+                f"/w/{team}/debates/{live}",
+                sent,
+            ), copied
+
+            # The host's address, in another member's browser: the room as the host saw it.
+            got = browser.new_context(viewport=flow.SCREEN, storage_state=session(browser, base, reader.email)).new_page()  # fmt: skip
+            got.goto(host.url)
+            flow.connected(got)
+            expect(got.locator("#ledger-panel-memory")).to_be_visible()
+            for tab, row in (("evidence", "source-S2"), ("questions", "question-Q1")):
+                got.locator(f"#ledger-tab-{tab}").click()
+                expect(got.get_by_test_id(row)).to_have_class(PICKED)
+            got.locator("#ledger-tab-claims").click()
+            expect(got.locator("[data-testid='claim-A1'] .claim-trigger[aria-pressed='true']")).to_be_visible()  # fmt: skip
+            got.context.close()
+
+            # A link to each state alone, on a phone where one column is shown at a time: the panel
+            # that shows it is open, what it names is picked and brought into view clear of the
+            # sticky bands, and a reload opens the same room.
+            page = browser.new_context(viewport=PHONE, storage_state=session(browser, base, reader.email)).new_page()  # fmt: skip
+            stream, chip = ".stream-col", "[data-testid='claim-stream-filter']"
+            states = {
+                "claim=A1": (stream, f"#seq-{seq}"),  # the speech that made the claim
+                f"speech={seq}": (stream, f"#seq-{seq}"),
+                "source=2": ("#ledger-panel-evidence", "[data-testid='source-S2']"),  # the design's number
+                "question=Q1": ("#ledger-panel-questions", "[data-testid='question-Q1']"),
+                "view=people": ("#ledger-panel-people", None),
+                "view=memory": ("#ledger-panel-memory", None),
+            }  # fmt: skip
+            for query, (shown, item) in states.items():
+                for again in range(2):  # opened, then opened again by a reload
+                    if again:
+                        page.reload()
+                    else:
+                        page.goto(f"{base}{room}?{query}")
+                    flow.connected(page)
+                    expect(page.locator(shown)).to_be_visible()
+                    if item:
+                        brought(page, item)
+                if query == "claim=A1":
+                    # The stream says what it shows.
+                    expect(page.locator(chip)).to_contain_text("A1")
+                if item and item.startswith("[data-testid"):
+                    expect(page.locator(item)).to_have_class(PICKED)
+            page.context.close()
+
+            # The debate ends: a permalink still opens the transcript on its speech.
+            flow.stop_dialog(host)
+            host.get_by_role("dialog").get_by_role("button", name="Stop").click()
+            expect(host.get_by_role("link", name="Read the report").first).to_be_visible(timeout=60000)  # fmt: skip
+            later = browser.new_context(viewport=flow.SCREEN, storage_state=session(browser, base, reader.email)).new_page()  # fmt: skip
+            later.goto(f"{base}{room}?speech={seq}")
+            expect(later).to_have_url(
+                f"{base}/w/{team}/debates/{live}/transcript?speech={seq}", timeout=60000
+            )
+            expect(later.locator(f"#seq-{seq}.speech-highlighted")).to_be_visible()
+            browser.close()
+    finally:
+        server.send_signal(signal.SIGTERM)
+        server.wait(timeout=90)
+    with pytest.raises(ProcessLookupError):  # SIGTERM to serve also stops its runner
+        os.kill(runner, 0)

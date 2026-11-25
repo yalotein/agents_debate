@@ -262,3 +262,30 @@ export function scrollToDispatchesScroll() {
 
 /** Let a frame pass, as the browser does between a scroll and what follows it. */
 export const nextFrame = () => new Promise<void>((done) => setTimeout(done, 40))
+
+/** A page's ResizeObserver in a unit test: nothing fires by itself, for a unit test has no layout;
+ * `FakeResizeObserver.resized` fires the observers that watch any of the elements, as the browser
+ * does in the frame in which their size changed. */
+export class FakeResizeObserver {
+  static all = new Set<FakeResizeObserver>()
+  readonly watched = new Set<Element>()
+  constructor(private readonly changed: () => void) {
+    FakeResizeObserver.all.add(this)
+  }
+  observe(el: Element) {
+    this.watched.add(el)
+  }
+  unobserve(el: Element) {
+    this.watched.delete(el)
+  }
+  disconnect() {
+    this.watched.clear()
+    FakeResizeObserver.all.delete(this)
+  }
+  static resized(...elements: Element[]) {
+    for (const observer of [...FakeResizeObserver.all]) {
+      if (elements.some((el) => observer.watched.has(el))) observer.changed()
+    }
+  }
+}
+export const stubResizeObserver = () => vi.stubGlobal('ResizeObserver', FakeResizeObserver)

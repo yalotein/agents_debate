@@ -129,6 +129,30 @@ opens `/w/:ws/settings` of the workspace in the address, or of the last one this
 member who starts it, as the service gives a new human seat to its creator, and says so in its
 banner: the parent's holder is never shown as if they would hold it (I-056).
 
+Row K.3 puts the states a shared link carries in the query string (design 30 line 183; I-050;
+`src/sharedLink.ts` and `src/pages/room/roomLink.ts`). In the room, `?view=` names the open panel,
+a tab of the ledger (Claims, Evidence, Questions, People or Memory), and is written by each panel
+change and taken out by the Stream switch; `?claim=`, `?source=` and `?question=` name the
+selected claim, a row of the evidence table and an open question, by their label or by the number
+the design writes (`?source=3` is `S3`). A selection (a claim's label or "Show in stream", a
+source's or a question's label in `EvidenceTable.vue` and `QuestionList.vue`, a chip under "Must
+answer") writes its key and keeps every other; "Show all", or the same one again, takes it out.
+The address is what the room has selected: the ledger decides which claim, source or question it
+names, so one the room receives later is selected as it arrives. A link with one of them, or with a
+speech (`?speech=<seq>`, which the transcript brings into view the same way), opens the room on that
+panel, or brings that item into view, instead of at the live end. `revealIn` in `src/sharedLink.ts`
+does that once the page holds the item, by a scroll of the room's own (the catch-up card stays:
+design 34 section 9.3). It reads the element's box first (the browser scrolls to an element as its
+last layout had it, and a speech kept off screen by `content-visibility` has a placeholder size
+until it is laid out), goes to the middle of the viewport, then into the band the turn strip and
+the composer leave free, which is not the middle of a phone's window. The room is not yet as it
+will be when the item appears (the composer takes its full height a frame or two after the seats
+land, and the catch-up card comes with the stored history), so the item is kept clear of the bands
+whenever the page or the item changes size, until the reader scrolls, taps or types. A link that
+names both a claim and a speech of it ends on the speech. A link that names a speech opens the
+transcript once the debate has ended. The room's Copy link copies the debate's address with all of
+this in it.
+
 Rules the checks hold:
 
 - The server is called only from `src/api/` (`client.ts` sends `X-AD-Client: web` and `X-AD-Lang`,

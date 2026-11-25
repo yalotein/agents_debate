@@ -224,3 +224,7 @@ export function speechesForClaim(entries: Entry[], claim: ViewClaim, seatIdByLet
   }
   return seqs
 }
+
+/** The first of a claim's speeches in the stream: the speech that made it. */
+export const firstSpeech = (seqs: Set<number>): number | null =>
+  seqs.size ? [...seqs].reduce((first, seq) => Math.min(first, seq)) : null

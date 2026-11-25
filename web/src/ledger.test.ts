@@ -238,9 +238,11 @@ describe('Room Ledger panel live SSE updates, 5 claim states, Must answer, and c
     expect(wrapper.get('[data-testid="claim-A3"]').text()).toContain('Caching cuts cold starts.')
     expect(wrapper.get('[data-testid="claim-A2"]').text()).toContain('Agreed')
 
-    // Clicking claim A1 filters transcript to related speeches only
+    // Clicking claim A1 filters transcript to related speeches only. The selection is written into
+    // the room's link (`?claim=A1`) and read back from it (roomLink.test.ts), so it lands a tick later.
     expect(wrapper.text()).toContain('Unrelated third speech about C1.')
     await wrapper.get('[data-testid="claim-A1"] .claim-trigger').trigger('click')
+    await flushPromises()
     expect(wrapper.get('[data-testid="claim-stream-filter"]').text()).toContain('A1')
     expect(wrapper.text()).toContain('First speech establishing A1 and A2.')
     expect(wrapper.text()).toContain('Second speech rebutting A1.')
@@ -248,6 +250,7 @@ describe('Room Ledger panel live SSE updates, 5 claim states, Must answer, and c
 
     // Clearing restores all speeches
     await wrapper.get('[data-testid="claim-stream-filter"] button').trigger('click')
+    await flushPromises()
     expect(wrapper.text()).toContain('Unrelated third speech about C1.')
 
     // Switch to Evidence, Questions, and Memory tabs

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // Shared Evidence Table used by both the Result screen and the Room Ledger panel (design 31
 // section 2.5; design 32 sections 7.5 and 7.6; ruling 35 A12). Every URL is validated against
-// http/https before linking; "not checked" is never displayed as false.
+// http/https before linking; "not checked" is never displayed as false. A row's label is a toggle
+// that names the row in a shared link (`?source=<label>`): the row a link names is outlined, and
+// brought into view once the table shows it.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { revealIn } from '../sharedLink'
 import { meaning } from '../ui/meaning'
 import { safeHref, type SeatInfo, type ViewSource } from './ledgerModel'
 
@@ -11,7 +14,10 @@ const props = defineProps<{
   sources: ViewSource[]
   seatMap: Map<string, SeatInfo>
   filterable?: boolean
+  /** The source a link names: its row is outlined. */
+  selected?: string | null
 }>()
+const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 const statusFilter = ref<'all' | 'ok' | 'bad' | 'unchecked'>('all')
 const seatFilter = ref('')
@@ -31,6 +37,13 @@ const shown = computed(() =>
     return true
   }),
 )
+
+// The row a link names is brought into view the first time the table shows it.
+revealIn(() => {
+  const id = props.selected
+  if (!id || !shown.value.some((s) => s.id === id)) return null
+  return `source-${id}`
+})
 
 const reachableKey = (v: boolean | null) => (v === true ? 'ok' : v === false ? 'bad' : 'unchecked')
 const groundedKey = (v: boolean | null) => (v === true ? 'grounded' : v === false ? 'ungrounded' : 'unchecked')
@@ -84,8 +97,24 @@ const seatLabel = (letter: string) => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="src in shown" :key="src.id" :data-testid="`source-${src.id}`">
-            <th scope="row" class="mono">{{ src.id }}</th>
+          <tr
+            v-for="src in shown"
+            :id="`source-${src.id}`"
+            :key="src.id"
+            :class="{ picked: selected === src.id }"
+            :data-testid="`source-${src.id}`"
+          >
+            <th scope="row" class="mono">
+              <button
+                type="button"
+                class="pick"
+                :aria-pressed="selected === src.id"
+                :aria-label="t('evidence.select_source', { label: src.id })"
+                @click="emit('select', src.id)"
+              >
+                {{ src.id }}
+              </button>
+            </th>
             <td :data-label="t('evidence.col_source')">
               <a
                 v-if="safeHref(src.url)"
