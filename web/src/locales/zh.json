@@ -272,6 +272,7 @@
   "setup.remove_seat": "移除 {name}",
   "setup.add_local": "本地智能体",
   "setup.add_connected": "接入智能体",
+  "setup.add_remote": "远程智能体",
   "setup.add_human": "真人席位",
   "setup.default_three": "使用默认三席：支持、反对、中立",
   "setup.judge": "裁判",

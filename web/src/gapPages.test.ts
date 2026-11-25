@@ -1,0 +1,100 @@
+// Wave K, the join row's small deferred gaps (I-051, I-058, I-056): pages jsdom can drive. The live
+// Check of the same screens on real services is tests/web/test_gap_pages_live.py.
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n, setLang } from './i18n'
+import { useDraft } from './pages/setup/draft'
+import StepRoster from './pages/setup/StepRoster.vue'
+import { useSession } from './stores/session'
+
+const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+const DRAFT = {
+  id: 'draft-1', workspace_id: 'team_01', title: '', topic: 'Adopt X?', brief: '', language: 'en',
+  config: { rounds: 4, early_stop: true, web_search: true, interventions: 'all', limits: { max_duration_minutes: 120, max_pause_minutes: 1440 } },
+  status: 'draft', status_reason: null, round: 0, rounds: 4, seats_by_kind: { claude_code: 2 },
+  created_by: 'u-host', created_at: '2026-11-22T10:00:00Z', started_at: null, ended_at: null, last_seq: 0, imported: false,
+  seats: [
+    { id: 's1', position: 0, status: 'active', name: 'Ana', stance: 'support', kind: 'claude_code', role: '' },
+    { id: 's2', position: 1, status: 'active', name: 'Bo', stance: 'oppose', kind: 'claude_code', role: '' },
+  ],
+}  // fmt: skip
+
+const AGENTS = {
+  items: [
+    { id: 'a1', name: 'RemoteOne', kind: 'a2a', status: 'unverified', owner_user_id: 'u-host' },
+    { id: 'a2', name: 'PlugTwo', kind: 'connected', status: 'ready', owner_user_id: 'u-host' },
+  ],
+  next_cursor: null,
+}
+
+/** A signed-in host in one team, with the server's answers to the roster's calls recorded. */
+function signedIn() {
+  const session = useSession()
+  session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
+  session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role: 'owner' }]
+  const asks: { path: string; body: unknown }[] = []
+  vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+    const path = `${url.pathname}${url.search}`
+    asks.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url.pathname.startsWith('/ad/v1/w/team_01/members')) return Promise.resolve(ok({ members: [], next_cursor: null }))
+    if (url.pathname === '/ad/v1/w/team_01/agents') return Promise.resolve(ok(AGENTS))
+    if (url.pathname === '/ad/v1/w/team_01/debates/draft-1') return Promise.resolve(ok(DRAFT))
+    return Promise.reject(new Error(`unexpected fetch ${path}`))
+  })
+  return asks
+}
+
+const router = () =>
+  createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] })
+
+const bodyDialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  setLang('en')
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  setLang('en')
+})
+
+describe('the roster\'s remote agent button (I-051)', () => {
+  it('adds an a2a seat whose drawer lists the workspace\'s endpoint agents, and only those', async () => {
+    const asks = signedIn()
+    await useDraft().load('team_01', 'draft-1')
+    await flushPromises()
+    const roster = mount(StepRoster, { attachTo: document.body, global: { plugins: [i18n, router()] } })
+
+    const button = roster.findAll('button').find((found) => found.text() === 'Remote agent')
+    expect(button, 'the roster has no button for a remote agent').toBeTruthy()
+    await button!.trigger('click')
+    await flushPromises()
+    const dialog = bodyDialog()
+    expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Remote agent seat')
+    expect(dialog.textContent).not.toContain('Who takes this seat') // never a human holder
+    const options = [...dialog.querySelectorAll('option')].map((option) => option.textContent?.trim())
+    expect(options).toEqual(['Choose an agent', 'RemoteOne (unverified)']) // the endpoint agent, not the connected one
+
+    // The dialog is drawn at the end of the page's body (a portal), so its controls are driven there.
+    const select = dialog.querySelector('select')!
+    select.value = 'RemoteOne'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+    await flushPromises()
+    expect(bodyDialog()).toBeNull()
+    const sent = asks.find((ask) => ask.path === '/ad/v1/w/team_01/debates/draft-1' && ask.body)
+    expect((sent?.body as { seats: { kind: string; agent: string }[] }).seats.map((s) => [s.kind, s.agent])).toEqual([
+      ['claude_code', null], ['claude_code', null], ['a2a', 'RemoteOne'], // the seat is saved as a2a with its endpoint agent
+    ])
+    const row = roster.findAll('li').find((found) => found.text().includes('Agent C'))
+    expect(row?.text()).toContain('Remote') // the row's kind badge
+    expect(row?.text()).not.toContain('Connected')
+    roster.unmount()
+  })
+})

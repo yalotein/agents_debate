@@ -183,8 +183,8 @@ edits: you, and every owner of the workspace. Other members read the Review step
 
 "Debaters (n of 8)": a debate needs 2 to 6 debaters. The form lets you add up to 8, but the engine
 runs at most 6: a debate started with 7 or 8 debaters, or with a brief over 10,000 characters, is
-not run and ends as failed. Add seats with "Local agent", "Connected agent" or "Human seat", or
-start from "Use the default three: support, oppose, neutral". "Edit"
+not run and ends as failed. Add seats with "Local agent", "Remote agent", "Connected agent" or
+"Human seat", or start from "Use the default three: support, oppose, neutral". "Edit"
 opens the seat's drawer: "Display name" (each seat its own), "Stance" (Support, Oppose or Neutral),
 "What this seat examines" ("Describe what to examine, not what to conclude."), then the fields of
 the seat's kind:
@@ -201,8 +201,9 @@ the seat's kind:
   agent is registered by a workspace owner from its Agent Card URL and must have passed its check
   before the debate starts.
 - The web app offers no Codex seat: "Codex CLI" is listed as "Not enabled on this server".
-- A remote agent seat cannot be added from the roster's buttons. Add it from the CLI or the HTTP
-  API (`--seat NAME:STANCE:a2a:AGENT`); the roster then shows it and the drawer edits it.
+- "Remote agent" adds a seat for an endpoint agent registered in the workspace (a workspace owner
+  registers one on the Agents page): its drawer lists those agents and no connected one. The CLI
+  and the HTTP API add the same seat (`--seat NAME:STANCE:a2a:AGENT`), and the drawer edits it.
 - A human seat needs a member of the workspace: "To seat someone without an account, add them on
   the Members page first." You are its holder by default when you add it.
 

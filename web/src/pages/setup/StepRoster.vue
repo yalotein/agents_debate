@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Step 2, the roster: the seat builder (design 32 section 7.4; NEW-086, ruling F24: the agent CLI is
-// chosen per seat). Seats are added by kind and edited in a drawer; the judge is a local CLI seat or
-// none. Rules are checked live: 2 to 8 debaters and unique names block; one side only, one model only
+// chosen per seat). Seats are added by kind, a remote (endpoint) agent among them (design 32 section
+// 7.4; I-051), and edited in a drawer; the judge is a local CLI seat or none. Rules are checked live: 2 to 8 debaters and unique names block; one side only, one model only
 // and no judge warn. Every change saves the whole roster.
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
@@ -89,6 +89,9 @@ function three() {
     <div class="flex flex-wrap gap-2">
       <button type="button" class="btn" :disabled="!online || people.length >= limits.debatersMax" @click="add('claude_code')">
         <component :is="meaning.add" :size="16" aria-hidden="true" />{{ t('setup.add_local') }}
+      </button>
+      <button type="button" class="btn" data-testid="add-seat-a2a" :disabled="!online || people.length >= limits.debatersMax" @click="add('a2a')">
+        <component :is="meaning.add" :size="16" aria-hidden="true" />{{ t('setup.add_remote') }}
       </button>
       <button type="button" class="btn" :disabled="!online || people.length >= limits.debatersMax" @click="add('connected')">
         <component :is="meaning.add" :size="16" aria-hidden="true" />{{ t('setup.add_connected') }}

@@ -272,6 +272,7 @@
   "setup.remove_seat": "Remove {name}",
   "setup.add_local": "Local agent",
   "setup.add_connected": "Connected agent",
+  "setup.add_remote": "Remote agent",
   "setup.add_human": "Human seat",
   "setup.default_three": "Use the default three: support, oppose, neutral",
   "setup.judge": "Judge",

@@ -115,6 +115,12 @@ not an error. The guide the page links is
 `dist/docs/usage/` at build time (one copy in git) and serves it from where it is in `pnpm dev`;
 the API answers a `.md` file as plain text.
 
+Wave K closes small gaps of those pages. The roster step has the fourth button of design 32
+section 7.4, "Remote agent" (`setup.add_remote`): it adds an `a2a` seat whose drawer lists the
+workspace's endpoint agents and no connected one, as the drawer has for a copied `a2a` seat since
+the join row (I-051); the endpoint agent itself is registered by a workspace owner on the Agents
+page.
+
 Rules the checks hold:
 
 - The server is called only from `src/api/` (`client.ts` sends `X-AD-Client: web` and `X-AD-Lang`,
