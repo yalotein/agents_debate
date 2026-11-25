@@ -6,9 +6,16 @@
 // column too, from 800px. Below that the page scrolls, with the turn strip and the composer sticky,
 // as before. Room.vue and the panels in it key the layout on the `in-column` class this gives, read
 // from this query, so the page and what scrolls in it never disagree.
+// The band's floor (K:WEB-2): a human seat's editor with a duty grows to three fifths of the column
+// and left the band a sliver on a desktop, less still under the catch-up card. The band now keeps
+// `BAND_FLOOR` while the composer's place can keep `DOCK_FLOOR` under it (the editor scrolls inside
+// itself below what its content needs); when the two do not both fit, the band gives way first.
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 export const COLUMN = '(min-width: 1024px) and (min-height: 640px), (min-width: 768px) and (min-height: 800px)'
+
+export const BAND_FLOOR = 180
+export const DOCK_FLOOR = 160
 
 /** Whether the page is in the column layout; kept as the page is resized. */
 export function useColumnLayout(): Ref<boolean> {
@@ -43,4 +50,41 @@ export function useColumnHeight(column: Ref<HTMLElement | null>, inColumn: Ref<b
   watch(online, () => void nextTick(fit)) // the offline banner comes and goes above the room
   window.addEventListener('resize', fit)
   onBeforeUnmount(() => window.removeEventListener('resize', fit))
+}
+
+/** Gives the band its floor in the column layout, as `--band-floor` on the room (Room.vue reads it):
+ * the most the band may keep short of what leaves the composer's place `DOCK_FLOOR`, out of what the
+ * two share, from the band's top to the composer's foot. Measured, not counted: the bands above
+ * (the room bar, the turn strip and a late joiner's catch-up card) are each as they are. Written
+ * again when the window changes or a band above changes size, since the card comes and goes. With
+ * no composer's place shown (a ledger tab where one column is shown at a time) the band keeps all. */
+export function useBandFloor(room: Ref<HTMLElement | null>, inColumn: Ref<boolean>): void {
+  let watched: ResizeObserver | undefined
+  const fit = () => {
+    const el = room.value
+    if (!el) return
+    const band = el.querySelector<HTMLElement>('.band')
+    const dock = el.querySelector<HTMLElement>('.dock')
+    if (!inColumn.value || !band || !dock || !dock.getClientRects().length) return el.style.removeProperty('--band-floor')
+    const under = parseFloat(getComputedStyle(dock).marginBottom) || 0
+    const shared = dock.getBoundingClientRect().bottom + under - band.getBoundingClientRect().top
+    el.style.setProperty('--band-floor', `${Math.max(0, Math.min(BAND_FLOOR, shared - DOCK_FLOOR))}px`)
+  }
+  const settle = () => {
+    watched?.disconnect()
+    fit()
+    // A band above that changes size moves the band's top: the card comes, or the room bar wraps.
+    if (typeof ResizeObserver === 'function' && room.value) {
+      watched = new ResizeObserver(fit)
+      for (const child of room.value.children) {
+        if (!(child instanceof HTMLElement && (child.classList.contains('band') || child.classList.contains('dock')))) watched.observe(child)
+      }
+    }
+  }
+  watch([room, inColumn], settle, { flush: 'post' }) // once the room is in the page, laid out
+  window.addEventListener('resize', fit)
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', fit)
+    watched?.disconnect()
+  })
 }

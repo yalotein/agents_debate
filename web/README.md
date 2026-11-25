@@ -150,8 +150,9 @@ Row K.6 gives the room a column layout of its own (design 32, its layout rules; 
 `src/pages/room/columnLayout.ts` and `follow.ts`). From 1024px wide and 640px high, or from 768px
 wide and 800px high, the room is a column as high as the viewport under the app bar: the room bar,
 the turn strip (with the catch-up card) and the composer stay where they are, and the band between
-them is the one that scrolls, the stream beside the ledger. Below that the page scrolls, with the
-strip and the composer sticky, as before. `columnLayout.ts` reads one media query into the
+them is the one that scrolls: the stream beside the ledger from 1024px, one at a time under the
+Stream or Ledger switch below that. Below that the page scrolls, with the strip and the composer
+sticky, as before. `columnLayout.ts` reads one media query into the
 `in-column` class that the room and its panels key on, and measures the column's height from the
 page (the page's padding under it is won back by a margin, so the composer ends at the viewport's
 edge). In it the ledger column stays at the band's top and is never taller than the band, so its
@@ -159,7 +160,13 @@ tabs stay and only what is under them scrolls (`LedgerPanel.vue`: the tab row fi
 last under the open tab's list); the composer is two rows (`Composer.vue`), and the catch-up card
 puts its counts and its buttons on one line where they fit. The composer's place takes at most three
 fifths of the room: under a human seat's editor, which scrolls inside itself there with Pass and
-Submit at its lower edge, the band keeps the rest. The follow rule and the room's own
+Submit at its lower edge, the band keeps the rest, and never less than a floor of its own
+(`BAND_FLOOR`, 180px; K:WEB-2): `useBandFloor` measures what the band and the composer's place
+share, from the band's top to the composer's foot, and writes `--band-floor` on the room, the most
+the band may keep short of what leaves the composer's place `DOCK_FLOOR` (160px). So an editor with
+a duty, which grows to the three fifths, or a catch-up card above the band, no longer leaves the
+band a sliver; where both floors do not fit, the band gives way first. It is written again when the
+window changes or a band above changes size. The follow rule and the room's own
 scrolls act on the band there and on the window below (`follow.ts`): a scroll of the band, of the
 ledger's list or of the page is the reader's, and no other is. The catch-up card goes once the
 reader's scroll has come to rest (a band that changed size while a scroll was still moving would cut
@@ -179,7 +186,11 @@ change and taken out by the Stream switch; `?claim=`, `?source=` and `?question=
 selected claim, a row of the evidence table and an open question, by their label or by the number
 the design writes (`?source=3` is `S3`). A selection (a claim's label or "Show in stream", a
 source's or a question's label in `EvidenceTable.vue` and `QuestionList.vue`, a chip under "Must
-answer") writes its key and keeps every other; "Show all", or the same one again, takes it out.
+answer") writes its key and keeps every other; "Show all speeches", or the same one again, takes
+it out. Where one column is shown at a time (below 1024px) the stream taking the panel, by the
+Stream switch or by "Show in stream", takes a named `source` or `question` out with `view`
+(`ONE_COLUMN` in `roomLink.ts`): the stream shows no row, and a link that kept one opened the
+ledger's table of it for its reader; side by side the ledger and its row stay in view (K:WEB-12).
 The address is what the room has selected: the ledger decides which claim, source or question it
 names, so one the room receives later is selected as it arrives. A link with one of them, or with a
 speech (`?speech=<seq>`, which the transcript brings into view the same way), opens the room on that

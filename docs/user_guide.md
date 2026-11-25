@@ -275,11 +275,17 @@ synthesis.
 
 Where the window is large enough (at least 1024 pixels wide and 640 high, or at least 768 wide and
 800 high), the room keeps its own shape: the room bar, the turn strip and the composer stay where
-they are, and only the band between them scrolls, the stream beside the ledger. The ledger's tabs
-stay at the top of its column while what is under them scrolls, so "Pause", "Stop", the tabs and
-"Send" stay on screen while the debate runs. The band is a stop for the Tab key: once it has the
-focus, the arrow and page keys scroll it. On a smaller window the whole page scrolls, with the turn
-strip and the composer pinned.
+they are, and only the band between them scrolls. From 1024 pixels wide the band shows the stream
+beside the ledger; from 768 to 1023 it shows one at a time under the Stream or Ledger switch, and
+a ledger tab has the screen to itself, without the composer. The ledger's tabs stay at the top of
+its column while what is under them scrolls, so "Pause", "Stop", the tabs and "Send" stay on
+screen while the debate runs. The band keeps at least 180 pixels of what it shares with the
+composer while the composer can keep 160 under it: a human seat's editor that carries a duty gives
+way first, scrolling inside itself with "Pass" and "Submit" at its lower edge. A late joiner's
+catch-up card is shown above the band and takes its height from what the two share, so at the
+smallest window of this layout, with the card shown, the band is still short until the card goes.
+The band is a stop for the Tab key: once it has the focus, the arrow and page keys scroll it. On a
+smaller window the whole page scrolls, with the turn strip and the composer pinned.
 
 ### The stream
 
@@ -354,10 +360,13 @@ A room's address carries what is open in it, so that a link opens the room as th
 it saw it. `view` names the open panel (`claims`, `evidence`, `questions`, `people` or `memory`):
 each panel you open writes it, and the Stream switch takes it out. `claim` names the selected
 claim, `source` a row of the Evidence table and `question` an open question: selecting one writes
-it and keeps what the address already names, and "Show all", or selecting the same one again,
-takes it out. Opening such a link opens the room on that panel, or brings that item into view,
-instead of at the newest speech. The button that copies the room's link, and "Copy room link" in
-the menu, copy the debate's address with all of this in it.
+it and keeps what the address already names, and "Show all speeches", or selecting the same one
+again, takes it out. Below 1024 pixels wide, where the stream and the ledger are shown one at a
+time, the Stream switch also takes a named source or question out: the stream shows neither, and a
+link that kept one would open the ledger's table instead of the stream you saw. Opening such a
+link opens the room on that panel, or brings that item into view, instead of at the newest speech.
+The button that copies the room's link, and "Copy room link" in the menu, copy the debate's
+address with all of this in it.
 
 If your sign-in ends while you are in the room, a "Sign in again" dialog opens over the room:
 signing in reconnects and keeps your place and your draft. A room with 50 live viewers shows a

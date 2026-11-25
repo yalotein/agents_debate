@@ -6,8 +6,9 @@ selects a claim, a source and a question and opens panels: each writes its key i
 keeps the others; "Copy room link" copies the debate's address with all of it. Another member opens
 that link and gets the room as the host saw it, and opens a link to each state alone: the claim's
 speeches, the speech a permalink names, the Evidence row, the question and each panel, each brought
-into view and not under the room's sticky turn strip. When the debate has ended, the permalink still
-opens the transcript on its speech.
+into view and not under the room's sticky turn strip; from a picked row the Stream takes the row's
+key out, so the link copied there opens the stream (K:WEB-12). When the debate has ended, the
+permalink still opens the transcript on its speech.
 
 In the report of a debate the scripted CLI played to its end, a source and a question selected on
 the report page and a claim selected on the Claims tab each write their key and keep the others;
@@ -70,6 +71,7 @@ from tests.web.lineage_support import (
     result_of,
     runner_of,
     the_brief,
+    the_stream_takes_the_row_out,
 )
 from tests.web.test_two_browsers_live import (
     SHOTS,
@@ -193,6 +195,8 @@ def test_a_room_link_opens_the_room_as_it_was_sent(tmp_path, monkeypatch):
                     expect(page.locator(chip)).to_contain_text("A1")
                 if item and item.startswith("[data-testid"):
                     expect(page.locator(item)).to_have_class(PICKED)
+                if query in ("source=2", "question=Q1"):
+                    the_stream_takes_the_row_out(page, base, room)  # K:WEB-12
             page.context.close()
 
             # The debate ends: a permalink still opens the transcript on its speech.

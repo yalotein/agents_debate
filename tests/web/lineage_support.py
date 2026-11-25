@@ -22,6 +22,7 @@ from agents_debate.service.publish import INCLUDE
 from tests import test_publish as fixture
 from tests.runner.scripted import JOIN, SPOKEN, TOPIC, say
 from tests.service import support
+from tests.web import join_support as flow
 from tests.web.test_two_browsers_live import capture, keyboard_walk
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -75,17 +76,20 @@ def brought(page, selector: str) -> None:
 ENDED = ("completed", "stopped", "failed")
 
 
-def played(api: httpx.Client, team: str, debate: str, holder, footer: dict | None = None) -> None:
+def played(api: httpx.Client, team: str, debate: str, holder, footer: dict | None = None, turns: int | None = None) -> bool:  # fmt: skip
     """The human seat of ``debate``, played by its holder through the turn routes until the debate
-    has ended: each turn offered to the holder gets a speech (``turns.next``, ``turns.submit``),
-    the prose alone, or the prose with ``footer`` as its ``speech-footer/2`` block."""
+    has ended, or until ``turns`` turns are taken: each turn offered to the holder gets a speech
+    (``turns.next``, ``turns.submit``), the prose alone, or the prose with ``footer`` as its
+    ``speech-footer/2`` block. Returns whether the debate has ended."""
     mine = {"Authorization": f"Bearer {holder.token}"}
     text = SPOKEN if footer is None else f"{SPOKEN}\n\n```json\n{json.dumps(footer)}\n```"
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         found = api.get(f"/ad/v1/w/{team}/debates/{debate}").json()
         if found["status"] in ENDED:
-            return
+            return True
+        if turns is not None and turns <= 0:
+            return False
         offered = api.post(
             f"/ad/v1/w/{team}/turns/next", json={"debate_id": debate, "wait_s": 2}, headers=mine
         )  # fmt: skip
@@ -97,7 +101,38 @@ def played(api: httpx.Client, team: str, debate: str, holder, footer: dict | Non
                 headers=mine,
             )  # fmt: skip
             assert sent.status_code == 200, sent.text
+            turns = None if turns is None else turns - 1
     raise AssertionError(f"the debate did not end: {found['status']}")
+
+
+def offered_to(api: httpx.Client, team: str, debate: str, seat: str, round_: int) -> None:
+    """Waits until the runner has offered ``seat`` its turn of ``round_``."""
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        items = api.get(f"/ad/v1/w/{team}/debates/{debate}/events", params={"after_seq": 0, "limit": 200}).json()["items"]  # fmt: skip
+        if any(e["type"] == "turn.offered" and e.get("seat_id") == seat and e.get("round") == round_ for e in items):  # fmt: skip
+            return
+        time.sleep(1)
+    raise AssertionError(f"seat {seat} was not offered round {round_}")
+
+
+def the_stream_takes_the_row_out(page, base: str, room: str) -> None:
+    """K:WEB-12: on a phone, from a ledger tab with a row picked, the Stream switch takes the row's
+    key out of the address with the panel's: the stream shows no row, and a link that kept one
+    opened the ledger's table of it for its reader. "Copy link" there copies a link that opens the
+    stream, as the reader saw it."""
+    page.locator(".segmented.switch button").nth(0).click()
+    expect(page.locator(".stream-col")).to_be_visible()
+    assert query_of(page.url) == {}, page.url
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.get_by_test_id("room-overflow-trigger").click()  # at 390px Copy link is in the menu
+    page.get_by_test_id("menu-copy-link").click()
+    expect(page.get_by_text(WORDS["room.link_copied"])).to_be_visible()
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert (urlsplit(copied).path, query_of(copied)) == (urlsplit(page.url).path, {}), copied
+    page.goto(copied)
+    flow.connected(page)
+    expect(page.locator(".stream-col")).to_be_visible()  # the room as the reader saw it
 
 
 def result_of(api: httpx.Client, one: str) -> dict:

@@ -75,7 +75,7 @@ The same debate in both: *Should the team split its test suite?* between a local
 - The report's Memory tab and the workspace memory page. The video publishes from the Memory
   section of the Report tab and shows the room's Memory tab.
 - Connected agents, access keys, the Feishu page, the CLI, the HTTP API and MCP, the dark theme,
-  screens narrower than this one, where the room scrolls as one page.
+  screens below 1024 by 640 and 768 by 800, where the room scrolls as one page.
 - Web research and the link check. The Web research switch stays on in the protocol, but the
   scripted agent never searches: the speeches cite three loopback addresses that nothing contacts,
   and the recorder turns the citation check off, so every source is listed as not checked.

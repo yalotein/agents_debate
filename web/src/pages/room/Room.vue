@@ -36,7 +36,7 @@ import CatchUpCard from './CatchUpCard.vue'
 import { catchUp } from './catchUp'
 import Composer, { type ComposerPrefill } from './Composer.vue'
 import LedgerPanel from './LedgerPanel.vue'
-import { useColumnHeight, useColumnLayout } from './columnLayout'
+import { useBandFloor, useColumnHeight, useColumnLayout } from './columnLayout'
 import { useFollowing } from './follow'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import MemoryTab from './MemoryTab.vue'
@@ -75,6 +75,7 @@ const strip = ref<HTMLElement | null>(null)
 const dock = ref<HTMLElement | null>(null)
 const inColumn = useColumnLayout()
 useColumnHeight(column, inColumn, online)
+useBandFloor(column, inColumn)
 
 const host = computed(() => {
   const role = workspaces.value?.find((item) => item.workspaceId === ws.value)?.role
@@ -462,8 +463,9 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .dock { position: sticky; bottom: 0; z-index: 10; margin-top: 16px; padding-bottom: 8px; background: var(--ds-bg); }
 /* The column layout (the `in-column` class, columnLayout.ts; issue I-046): where the window leaves
    the bands enough height, the room is a column as high as the viewport under the app bar. Every band keeps its height but the
-   band, which takes what is left, little at a short window, and is the one that scrolls, so the
-   composer never leaves the screen. Its padding (won back by as much
+   band, which takes what is left and is the one that scrolls, so the composer never leaves the
+   screen; it keeps a floor (`--band-floor`, K:WEB-2) unless the composer's place would be left
+   less than its own. Its padding (won back by as much
    margin, so the columns stay under the bands above them) and what it leaves when it scrolls to a
    control (scroll-padding) keep a focus ring clear of its edges. The ledger column stays at the
    band's top and is never taller than the band (the band is its size container, so its list
@@ -473,7 +475,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .room.in-column > * { flex: none; }
 .room.in-column .sticky-strip { position: static; }
 .room.in-column .band {
-  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1 1 0; min-height: var(--band-floor, 0px); overflow-y: auto; overscroll-behavior: contain;
   container-type: size; margin-inline: -6px; padding: 4px 6px; scroll-padding: 4px;
 }
 /* The Stream or Ledger switch (below 1024px) keeps its own width, as on a page. */

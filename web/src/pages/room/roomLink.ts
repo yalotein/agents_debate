@@ -2,13 +2,19 @@
 // the room has selected: the address says which claim, source and question, and the ledger decides
 // which one that is, so an item the room receives after it opened is selected as it arrives. The
 // open panel alone is the room's own state: `view` is read when the room opens (`read`) and written
-// by each change of panel. Every write keeps the keys it does not change.
-import { computed, ref, type ComputedRef } from 'vue'
+// by each change of panel. Every write keeps the keys it does not change, but one: where one column
+// is shown at a time, the stream taking the panel takes the keys that name a ledger row out too,
+// since the stream shows no row and a link that kept one opens the ledger again (K:WEB-12).
+import { computed, onScopeDispose, ref, type ComputedRef } from 'vue'
 import type { LocationQuery, Router } from 'vue-router'
 import { firstSpeech, speechesForClaim, type ViewClaim } from '../../components/ledgerModel'
 import { named, revealIn, roomView, rowLabel, withNamed, type LinkKey, type RoomView } from '../../sharedLink'
 import type { Entry } from '../report/record'
 import type { SideTab } from './LedgerPanel.vue'
+
+/** Where one column of the room is shown at a time and the Stream and the Ledger switch stands in
+ * it (Room.vue): below 1024px. */
+export const ONE_COLUMN = '(max-width: 1023px)'
 
 export function useRoomLink(
   router: Router,
@@ -19,6 +25,11 @@ export function useRoomLink(
 ) {
   const panel = ref<'stream' | 'ledger'>('stream')
   const sideTab = ref<SideTab>('claims')
+  const oneColumnQuery = typeof window.matchMedia === 'function' ? window.matchMedia(ONE_COLUMN) : null
+  const oneColumn = ref(oneColumnQuery?.matches ?? false)
+  const onOneColumn = (event: MediaQueryListEvent) => (oneColumn.value = event.matches)
+  oneColumnQuery?.addEventListener('change', onOneColumn)
+  onScopeDispose(() => oneColumnQuery?.removeEventListener('change', onOneColumn))
 
   const selectedClaim = computed(() => claims.value.find((c) => c.label === named(query(), 'claim')) ?? null)
   const selectedSource = computed(() => rowLabel('S', named(query(), 'source')))
@@ -61,16 +72,23 @@ export function useRoomLink(
     void setLink({ view: tab })
   }
 
+  /** The stream takes the panel. Where one column is shown at a time, a source or a question named
+   * in the link goes with `view`: the stream shows neither, and a reader of a link that kept one
+   * would be opened on the ledger's table of it, not on the stream the sender saw. Side by side,
+   * from 1024px, the ledger and its row stay in view beside the stream, and the keys are kept. */
+  const toStream = (change: Partial<Record<LinkKey, string | null>> = {}) =>
+    setLink({ view: null, ...(oneColumn.value ? { source: null, question: null } : {}), ...change })
+
   const showStream = () => {
     panel.value = 'stream'
-    void setLink({ view: null })
+    void toStream()
   }
 
   /** "Show in stream": the claim's speeches take the stream; the same claim again shows every speech. */
   function selectClaim(claim: ViewClaim) {
     if (selectedClaim.value?.label === claim.label) return void setLink({ claim: null })
     panel.value = 'stream'
-    void setLink({ claim: claim.label, view: null })
+    void toStream({ claim: claim.label })
   }
 
   /** A source or a question is named in the link by its label; the same one again is no longer named. */
@@ -80,7 +98,7 @@ export function useRoomLink(
   return {
     panel, sideTab, selectedClaim, selectedSource, selectedQuestion, claimFilter,
     read, openSideTab, showStream, selectClaim, selectSource, selectQuestion,
-    /** "Show all" in the stream: the claim is no longer named in the link. */
+    /** "Show all speeches" in the stream: the claim is no longer named in the link. */
     clearClaim: () => void setLink({ claim: null }),
   }
 }

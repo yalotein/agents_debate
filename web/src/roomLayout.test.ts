@@ -14,7 +14,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLang } from './i18n'
 import { online } from './online'
-import { COLUMN } from './pages/room/columnLayout'
+import { BAND_FLOOR, COLUMN, DOCK_FLOOR } from './pages/room/columnLayout'
 import { REST_MS } from './pages/room/follow'
 import {
   drawScroller, FakeResizeObserver, FakeSource, mountRoom, nextFrame, resetRoom, rest, linkedLedger, sampleEvents, speech,
@@ -165,6 +165,54 @@ describe('the column layout', () => {
     await flushPromises()
     expect(column.style.height).toBe('')
     expect(column.style.marginBottom).toBe('')
+  })
+
+  it('gives the band a floor that yields only to keep the composer\'s place its own: measured from what the two share, and written again when a band above changes size', async () => {
+    // K:WEB-2: a human seat's editor with a duty grows to three fifths of the column. The band keeps
+    // `BAND_FLOOR` while the composer's place keeps `DOCK_FLOOR`; when both do not fit in what they
+    // share, the band gives way first. (What the page really does with it is the live Check.)
+    expect(room()).toMatch(/\.room\.in-column \.band \{[^}]*min-height: var\(--band-floor, 0px\)/)
+    stubResizeObserver()
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ paddingBottom: '32px', marginBottom: '0px' }) as CSSStyleDeclaration)
+    let window_ = 900, above = 276 // the room bar and the turn strip, down to the band's top
+    const place = (top: number, bottom: number) => ({ top, bottom, height: bottom - top, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('band')) return place(above, 0)
+      if (this.classList.contains('dock')) return place(0, window_ - 118) // the column's foot
+      return this.classList.contains('room') ? place(118, 118) : place(0, 0)
+    })
+    const shown = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(
+      function (this: HTMLElement) { return (this.isConnected ? [{}] : []) as unknown as DOMRectList }, // laid out, as a browser shows it
+    )
+    const { wrapper, resize } = await mountRoom()
+    const column = element(wrapper, '.room')
+    const floor = () => column.style.getPropertyValue('--band-floor')
+    expect(floor()).toBe(`${BAND_FLOOR}px`) // 782 - 276 shared: room for the band's floor and more
+
+    above = 392 // the catch-up card comes over the band: 390 shared
+    FakeResizeObserver.resized(element(wrapper, '.sticky-strip'))
+    expect(floor()).toBe(`${BAND_FLOOR}px`) // 180 for the band, 210 for the composer's place
+
+    window_ = 650 // a short window: 532 - 392 = 140 shared, less than the composer's place alone
+    above = 392
+    window.dispatchEvent(new Event('resize'))
+    expect(floor()).toBe('0px')
+    above = 276 // the card goes: 256 shared
+    FakeResizeObserver.resized(element(wrapper, '.sticky-strip'))
+    expect(floor()).toBe(`${256 - DOCK_FLOOR}px`) // the band takes what leaves the composer 160
+
+    above = 176 // 356 shared: its whole floor as soon as both fit
+    FakeResizeObserver.resized(element(wrapper, '.room > .bar'))
+    expect(floor()).toBe(`${BAND_FLOOR}px`)
+
+    shown.mockReturnValue([] as unknown as DOMRectList) // a ledger tab where one column is shown: no composer
+    above = 392
+    FakeResizeObserver.resized(element(wrapper, '.sticky-strip'))
+    expect(floor()).toBe('') // no composer's place: the band keeps all
+    resize(true) // below the column layout
+    await flushPromises()
+    expect(floor()).toBe('')
   })
 })
 
