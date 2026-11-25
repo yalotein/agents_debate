@@ -464,7 +464,8 @@ it. The follow-up is recorded as continuing the parent, its start recalls the pa
 result first, its room names the parent, and its report lists what it carried over. The CLI, the
 HTTP API and MCP keep the same rule: `debates create --from-debate-id ID` and a `POST` to
 `/ad/v1/w/{ws}/debates` with `from_debate_id` answer `HOST_REQUIRED` for anyone who is not the
-debate's creator or a workspace owner.
+debate's creator or a workspace owner. A human seat of the follow-up is yours unless you change
+who takes it: the roster shows you under it, never the parent's holder.
 
 ## The room's Memory tab
 

@@ -13,14 +13,18 @@ with the keyboard, by the join Check's helpers.
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 
 import httpx
 import pytest
 
 from agents_debate.faces.webapp import DIST
+from tests import test_publish as fixture
 from tests.a2a.sdk_server import Server
-from tests.service.support import new_team, person, serving
+from tests.service import support
+from tests.service.support import join, new_team, person, serving
+from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
 from tests.web.test_two_browsers_live import SHOTS, capture, keyboard_walk
@@ -30,6 +34,7 @@ playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
 REMOTE = "lab-reviewer"  # the endpoint agent the owner registers for the roster test
+HUMAN = "Hana"  # the human seat of the publish fixture's roster
 #: The app's English catalogue: what a screen says in words is read from there, never typed here.
 ENGLISH = json.loads(
     (Path(__file__).resolve().parents[2] / "web/src/locales/en.json").read_text(encoding="utf-8")
@@ -166,4 +171,58 @@ def test_the_account_menu_opens_the_workspace_settings():
         expect(host).to_have_url(f"{base}{settings}")
 
         capture(browser, base, {"gap-account-menu": (home, account_menu)}, a.email)
+        browser.close()
+
+
+def test_a_follow_up_roster_shows_who_will_hold_each_human_seat():
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        topic = f"A four-day week? {uuid.uuid4().hex[:6]}"
+        parent, _ = support.ended(
+            api, a, team, topic, fixture.SEATS, fixture.LEDGER, fixture.VERDICT
+        )
+        with connect("owner") as conn:  # in the parent, the member holds the human seat
+            conn.execute(
+                "UPDATE agents_debate.seats SET user_id = %s WHERE debate_id = %s AND kind ="
+                " 'human'",
+                (b.user_id, parent),
+            )
+        starter, holder = a.email.split("@")[0], b.email.split("@")[0]
+
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        host.goto(f"{base}/w/{team}/debates/{parent}/report")
+        host.get_by_test_id("start-followup-btn").click()
+        banner = host.get_by_test_id("followup-banner")
+        expect(banner).to_contain_text(
+            ENGLISH["setup.followup_hint"]
+        )  # it says the seats are the starter's
+        host.get_by_role("button", name="Next: Roster").click()
+        expect(host).to_have_url(flow.step_url(base, team, "roster"))
+        follow = host.url.split("/debates/")[1].split("/")[0]
+        row = host.locator("li.row").filter(has_text=HUMAN)
+        expect(row).to_contain_text(starter)  # who will hold the seat: the member who starts it
+        expect(row).not_to_contain_text(holder)  # never the parent's holder
+        stored = api.get(f"/ad/v1/w/{team}/debates/{follow}").json()["seats"]
+        assert [(s["name"], s["user_id"]) for s in stored if s["kind"] == "human"] == [
+            (HUMAN, a.user_id)
+        ], stored
+
+        look(
+            browser,
+            base,
+            {
+                "gap-followup-topic": (
+                    f"/w/{team}/debates/new?from={parent}",
+                    flow.follow_up_banner,
+                ),
+                "gap-followup-roster": f"/w/{team}/debates/{follow}/setup/roster",
+            },
+            a.email,
+        )
         browser.close()

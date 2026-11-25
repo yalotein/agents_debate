@@ -114,6 +114,11 @@ export const useDraft = defineStore('draft', () => {
     config.value = mergeSettings(parent.config as Partial<Settings>)
     if (parent.seats.length) fillSeats(parent)
     else seats.value = fallbackSeats
+    // A follow-up's human seats are the starter's: the service gives a new human seat to whoever
+    // creates the debate, so the roster never shows the parent's holder as if they would hold it
+    // (I-056).
+    const me = useSession().me?.userId ?? null
+    seats.value = seats.value.map((seat) => (seat.kind === 'human' ? { ...seat, holder: me } : seat))
   }
 
   function fillSeats(found: Debate) {

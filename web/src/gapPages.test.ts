@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import AccountMenu from './components/AccountMenu.vue'
 import { i18n, setLang } from './i18n'
 import { useDraft } from './pages/setup/draft'
+import Setup from './pages/setup/Setup.vue'
 import StepRoster from './pages/setup/StepRoster.vue'
 import { useSession } from './stores/session'
 import { MEMBERS, api, doctorWire, membersWire, signedIn } from './testSupport/feishuKit'
@@ -138,5 +139,84 @@ describe("the account menu's Workspace settings (I-058)", () => {
     expect(router.currentRoute.value.path).toBe('/w/team_1/settings')
     check()
     menu.unmount()
+  })
+})
+
+describe("a follow-up's human seats (I-056)", () => {
+  const PARENT = 'parent-1'
+  const parent = (holder: string) => ({
+    id: PARENT, workspace_id: 'team_01', title: 'Four-day week trial', topic: 'Should we run a four-day work week trial?',
+    brief: 'Compare sick leave and output.', language: 'en',
+    config: { rounds: 4, early_stop: true, web_search: true, interventions: 'all', limits: { max_duration_minutes: 120, max_pause_minutes: 1440 } },
+    status: 'completed', status_reason: 'max_rounds', round: 4, rounds: 4, seats_by_kind: { claude_code: 1, human: 1 },
+    created_by: 'u-host', created_at: '2026-11-20T09:00:00Z', started_at: '2026-11-20T09:01:00Z', ended_at: '2026-11-20T09:40:00Z',
+    last_seq: 2, imported: false, from_debate_id: null,
+    seats: [
+      { id: 's-a', position: 0, status: 'active', name: 'Lin', stance: 'support', kind: 'claude_code', role: '' },
+      { id: 's-b', position: 1, status: 'active', name: 'Omar', stance: 'oppose', kind: 'human', role: '', user_id: holder },
+    ],
+  })  // fmt: skip
+
+  /** The host signed in, the server answering the members list, the parent and the created follow-up. */
+  function theServer(holder: string) {
+    const session = useSession()
+    session.me = { userId: 'u-host', email: 'host@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role: 'owner' }]
+    vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+      const path = `${url.pathname}${url.search}`
+      if (url.pathname.startsWith('/ad/v1/w/team_01/members'))
+        return Promise.resolve(
+          ok({
+            members: [
+              { user_id: 'u-host', email: 'host@example.test', status: 'active', role: 'owner', added_at: '' },
+              { user_id: holder, email: 'lin.chen@example.test', status: 'active', role: 'member', added_at: '' },
+            ],
+            next_cursor: null,
+          }),
+        )
+      if (url.pathname === `/ad/v1/w/team_01/debates/${PARENT}`) return Promise.resolve(ok(parent(holder)))
+      // As the service does: a new human seat is held by whoever creates the debate.
+      const child = { ...parent('u-host'), id: 'child-1', status: 'draft', from_debate_id: PARENT }
+      if (url.pathname === '/ad/v1/w/team_01/debates/child-1') return Promise.resolve(ok(child))
+      if (url.pathname === '/ad/v1/w/team_01/debates' && init?.method === 'POST')
+        return Promise.resolve(ok(child, 201))
+      return Promise.reject(new Error(`unexpected fetch ${path}`))
+    })
+  }
+
+  it('are the starter\'s from the first step, never the parent\'s holder, and the banner says so', async () => {
+    const check = failOnVueWarn()
+    theServer('u-guest') // in the parent, another member holds the human seat
+    const draft = useDraft()
+    await draft.beginFromParent('team_01', PARENT, [])
+    await flushPromises()
+    const held = Object.fromEntries(draft.seats.filter((seat) => seat.kind === 'human').map((seat) => [seat.name, draft.nameOf(seat.holder)]))
+    expect(held, 'the roster would show the parent\'s holder').toEqual({ Omar: 'host' })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/debates/new', component: Setup },
+        { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: Setup },
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(`/w/team_01/debates/new?from=${PARENT}`)
+    await router.isReady()
+    const app = mount({ template: '<RouterView />' }, { attachTo: document.body, global: { plugins: [i18n, router] } })
+    await flushPromises()
+    const banner = app.get('[data-testid="followup-banner"]').text()
+    expect(banner).toContain('Human seats are yours unless you change who takes them.')
+    expect(banner).not.toContain('copied from the parent debate and can be edited. When') // the old sentence, which said nothing of the seats' holders
+
+    // On to the roster: the step shows the starter under the human seat, by name.
+    await app.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/w/team_01/debates/child-1/setup/roster')
+    const row = app.findAll('li.row').find((found) => found.text().includes('Omar'))
+    expect(row?.text()).toContain('host')
+    expect(row?.text()).not.toContain('lin.chen')
+    check()
+    app.unmount()
   })
 })

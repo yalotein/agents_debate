@@ -121,7 +121,9 @@ workspace's endpoint agents and no connected one, as the drawer has for a copied
 the join row (I-051); the endpoint agent itself is registered by a workspace owner on the Agents
 page. The account menu has "Workspace settings" (design 30 section 6.3), beside Access keys: it
 opens `/w/:ws/settings` of the workspace in the address, or of the last one this browser opened
-(`nav.workspace_settings`; I-058).
+(`nav.workspace_settings`; I-058). The roster step of a follow-up holds a human seat by the
+member who starts it, as the service gives a new human seat to its creator, and says so in its
+banner: the parent's holder is never shown as if they would hold it (I-056).
 
 Rules the checks hold:
 

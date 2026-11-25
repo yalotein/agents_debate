@@ -686,7 +686,7 @@
   "report.event_memory_recalled_failed": "Memory was unreachable; nothing was recalled",
   "report.event_memory_published": "Published debate findings to memory",
   "setup.followup_banner": "Follow-up to:",
-  "setup.followup_hint": "Topic, brief and seats were copied from the parent debate and can be edited. When this debate starts, the parent's published findings are recalled first.",
+  "setup.followup_hint": "Topic, brief and seats were copied from the parent debate and can be edited. Human seats are yours unless you change who takes them. When this debate starts, the parent's published findings are recalled first.",
   "setup.followup_parent": "Parent debate",
   "setup.memory": "Memory",
   "setup.memory_share_remote": "Also share recalled memory with remote agents",

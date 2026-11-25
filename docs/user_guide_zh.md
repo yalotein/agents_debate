@@ -245,7 +245,7 @@ Markdown 导出、“复制 Markdown”和 `agents-debate result show --format m
 
 ### 发起后续辩论
 
-“发起后续辩论”（房主）打开创建流程，辩题、说明和席位都从这场辩论复制而来，顶上有“承接自：”和上一场辩论。随意修改后开始即可。后续辩论会被记录为承接上一场，它开始时优先回溯上一场已发布的结果，它的房间会标出上一场，报告会列出承接的内容。CLI、HTTP API 和 MCP 遵循同一规则：不是辩论创建者也不是空间所有者的人调用 `debates create --from-debate-id ID`，或带 `from_debate_id` 请求 `POST /ad/v1/w/{ws}/debates`，会得到 `HOST_REQUIRED`。
+“发起后续辩论”（房主）打开创建流程，辩题、说明和席位都从这场辩论复制而来，顶上有“承接自：”和上一场辩论。随意修改后开始即可。后续辩论会被记录为承接上一场，它开始时优先回溯上一场已发布的结果，它的房间会标出上一场，报告会列出承接的内容。CLI、HTTP API 和 MCP 遵循同一规则：不是辩论创建者也不是空间所有者的人调用 `debates create --from-debate-id ID`，或带 `from_debate_id` 请求 `POST /ad/v1/w/{ws}/debates`，会得到 `HOST_REQUIRED`。后续辩论的真人席位默认由你持有，除非你更改就座的人：席位列表里显示的是你，而不是上一场的占用者。
 
 ## 房间的“记忆”标签页
 

@@ -686,7 +686,7 @@
   "report.event_memory_recalled_failed": "记忆服务不可用，未回溯任何内容",
   "report.event_memory_published": "已将辩论发现发布到记忆",
   "setup.followup_banner": "承接自：",
-  "setup.followup_hint": "已从上一场辩论复制辩题、说明与席位，可直接修改。本场辩论开始时将优先回溯上一场已发布的发现。",
+  "setup.followup_hint": "已从上一场辩论复制辩题、说明与席位，可直接修改。真人席位默认由你持有，除非你更改就座的人。本场辩论开始时将优先回溯上一场已发布的发现。",
   "setup.followup_parent": "上一场辩论",
   "setup.memory": "记忆",
   "setup.memory_share_remote": "同时向远程智能体共享回溯记忆",
