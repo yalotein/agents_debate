@@ -31,13 +31,20 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
-- **The invite fields agents_memory sends** (I-048 b). The identity capabilities pass AM's answers
-  on as they came (`agents_debate/service/identity.py`), so these reach every face unchanged:
-  `invites.list` (`GET /am/v1/teams/{team_id}/invites`) sends each invite's `email`, the invitee's
-  address, and `invites.mine` (`GET /am/v1/invites`) sends `invited_by_email`, the inviter's, beside
-  `invited_by`. Both are read from the account row and are null when it has no address. Only an
-  owner reads a team's list, as before. The web app names a pending invite by the email and says on
-  the accept page who sent it; when the field is null or absent it draws what it drew before.
+- **The identity fields agents_memory sends** (I-048 b, I-055). The identity capabilities pass
+  AM's answers on as they came (`agents_debate/service/identity.py`), so these reach every face
+  unchanged. `invites.list` (`GET /am/v1/teams/{team_id}/invites`) sends each invite's `email`, the
+  invitee's address, and `invites.mine` (`GET /am/v1/invites`) sends `invited_by_email`, the
+  inviter's, beside `invited_by`: both are read from the account row and are null when it has no
+  address, and only an owner reads a team's list, as before. `keys.list` (`GET /am/v1/keys`) sends
+  each key's `key_prefix` (its first characters: `sk_am_` and four of the secret, 10 at most),
+  `key_last4` and `last_used_at` (ISO-8601): written when a key is minted or rotated, and stamped
+  where a key is verified, at most once every five minutes for one key, so the request path sends
+  no write for a key it has just tried. The three are null for a key minted before agents_memory
+  kept them, and the last is until the key is used; neither part can rebuild a key. The web app
+  names a pending invite by the email, says on the accept page who sent it, and lists each key by
+  its masked value and when it was last used; when a field is null or absent it draws what it drew
+  before (the account id, the role alone, no masked key, "never used").
 
 - **Recall at start** (`agents_debate/service/recall.py`). `debates start` asks AM, with the
   starting host's own credential and within 5 s in total, what earlier debates of the

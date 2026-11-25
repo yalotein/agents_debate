@@ -1,8 +1,10 @@
 // Row J.8 (NEW-278), the identity remainders (design 33 sections 7.11 to 7.13), and row K.7 for the
-// invite fields agents_memory sends (I-048 b). agents_memory owns the data. Its shapes:
+// fields agents_memory sends (I-048 b, I-055). agents_memory owns the data. Its shapes, each of the
+// new fields nullable:
 //   team_invites.list_team_invites: invite_id, user_id, email, role, invited_by, status, created_at, expires_at
 //   team_invites.list_invites_for_user: invite_id, team_id, team_name, role, invited_by, invited_by_email, expires_at
-//   keymint.list_keys: key_id, label, host, status, created_at, revoked_at, revoked_reason, expires_at, pinned_workspace_id
+//   keymint.list_keys: key_id, label, host, status, created_at, revoked_at, revoked_reason, expires_at,
+//                      pinned_workspace_id, key_prefix, key_last4, last_used_at
 // Each test feeds the shape with the field the design asks for, then without it (null, or an older
 // answer that lacks the key), and checks that the page draws the field and falls back to what it
 // drew before the field came.
@@ -27,10 +29,12 @@ const amInvite = (extra: Record<string, unknown> = {}) => ({
   created_at: '2026-11-20T09:00:00+00:00', expires_at: '2026-12-04T09:00:00+00:00', ...extra,
 })
 
-/** `GET /am/v1/keys` as agents_memory answers it (metadata only; only a hash is stored). */
+/** `GET /am/v1/keys` as agents_memory answers it: a key's shape and last use beside its metadata
+ * (only a hash is stored). The three are null for a key minted before they were kept, and until it is used. */
 const amKey = (extra: Record<string, unknown> = {}) => ({
   key_id: 'k-1', label: 'laptop cli', host: null, status: 'active', created_at: '2026-11-20T09:00:00+00:00',
-  revoked_at: null, revoked_reason: null, expires_at: null, pinned_workspace_id: 'team_1', ...extra,
+  revoked_at: null, revoked_reason: null, expires_at: null, pinned_workspace_id: 'team_1',
+  key_prefix: null, key_last4: null, last_used_at: null, ...extra,
 })
 
 /** `fetch` answered by `answer`: a body (200), a `Response`, or a promise of one; anything else is refused. */
@@ -149,19 +153,24 @@ describe('access keys (design 33 section 7.13)', () => {
     await flushPromises()
     return page
   }
+  const lastUsed = (page: Awaited<ReturnType<typeof mountKeys>>) =>
+    page.findAll('[data-testid="key-last-used"]').map((node) => node.text())
 
-  it('draws no masked key and no "last used" while agents_memory sends neither', async () => {
-    const check = failOnVueWarn()
-    const page = await mountKeys([amKey()])
-    check()
-    expect(page.text()).toContain('laptop cli')
-    expect(page.find('[data-testid="key-masked"]').exists()).toBe(false)
-    expect(page.find('[data-testid="key-last-used"]').exists()).toBe(false)
-    expect(page.text()).not.toContain('last used')
-    page.unmount()
+  it("draws no masked key for a key without a shape, and says a key never used was never used", async () => {
+    // I-055: `key_prefix`, `key_last4` and `last_used_at` are null for a key minted before
+    // agents_memory kept them, and an older one sends no such keys.
+    for (const key of [amKey(), { ...amKey(), key_prefix: undefined, key_last4: undefined, last_used_at: undefined }]) {
+      const check = failOnVueWarn()
+      const page = await mountKeys([key])
+      check()
+      expect(page.text()).toContain('laptop cli')
+      expect(page.find('[data-testid="key-masked"]').exists()).toBe(false)
+      expect(lastUsed(page)).toEqual(['never used'])
+      page.unmount()
+    }
   })
 
-  it('shows exactly the masked key and the last use it sends, key by key, inventing nothing', async () => {
+  it('shows exactly the masked key and the last use agents_memory sends, key by key, inventing nothing', async () => {
     const page = await mountKeys([
       amKey({ key_id: 'a', key_prefix: 'sk_am_ab12', key_last4: '9f2c', last_used_at: '2026-11-23T07:00:00Z' }),
       amKey({ key_id: 'b', key_last4: '0b22' }),
@@ -169,9 +178,14 @@ describe('access keys (design 33 section 7.13)', () => {
       amKey({ key_id: 'd' }),
     ])
     expect(page.findAll('[data-testid="key-masked"]').map((node) => node.text())).toEqual(['sk_am_ab12...9f2c', '...0b22', 'sk_am_cd34...'])
-    expect(page.findAll('[data-testid="key-last-used"]')).toHaveLength(1)
-    expect(page.get('[data-testid="key-last-used"]').text()).toContain('last used')
-    expect(page.get('[data-testid="key-last-used"]').attributes('datetime')).toBe('2026-11-23T07:00:00Z')
+    const used = lastUsed(page)
+    expect(used).toHaveLength(4) // one a key: when it was last used, or that it never was
+    expect(used[0]).toContain('last used')
+    expect(used.slice(1)).toEqual(['never used', 'never used', 'never used'])
+    expect(page.findAll('[data-testid="key-last-used"]')[0].attributes('datetime')).toBe('2026-11-23T07:00:00Z')
+    setLang('zh')
+    await flushPromises()
+    expect(lastUsed(page)[1]).toBe('从未使用')
     page.unmount()
   })
 })

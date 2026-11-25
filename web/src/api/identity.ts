@@ -67,6 +67,7 @@ export interface ServiceMeta {
 export interface Key {
   keyId: string
   label: string
+  /** The key's shape and when it was last used: null for a key minted before agents_memory kept them, and until it is used. */
   keyPrefix?: string | null
   keyLast4?: string | null
   status: string

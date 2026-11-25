@@ -1,7 +1,7 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
 What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12, K.1.14, K.1.15 and K.7
-(I-051, I-057, I-058, I-056, I-063, I-066, I-067, I-048). The roster step's "Remote agent"
+(I-051, I-057, I-058, I-056, I-063, I-066, I-067, I-048, I-055). The roster step's "Remote agent"
 button opens the drawer of an ``a2a`` seat whose picker lists the workspace's endpoint agents; a
 confirm dialog's sentence is its description; the account menu's "Workspace settings" opens the
 settings page of the workspace in the address, or of the last one; the roster step of a follow-up
@@ -11,10 +11,11 @@ their own, where both said 记录; in a blind opening the turn form lists no que
 put to the seat, which the hub would have dropped; the Memory tab of a follow-up shows the reason
 of a recalled concession in the published debate's language, as memory gives the line back, and
 says why a still-open line is open in the reader's language, from the code the event holds beside
-the line; the Invites tab names a pending invite by the email agents_memory sends, and the accept
-page names the inviter by theirs. Each screen is then captured in English and Chinese, light and
-dark, at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard, by
-the join Check's helpers. The accept-card dialog of the agents row (I-041) is ``test_agent_card_live.py``.
+the line; the Invites tab names a pending invite by the email agents_memory sends, the accept
+page names the inviter by theirs, and the keys page lists a new key by its first characters and
+its last four, never used. Each screen is then captured in English and Chinese, light and dark,
+at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard, by the join
+Check's helpers. The accept-card dialog of the agents row (I-041) is ``test_agent_card_live.py``.
 """
 
 from __future__ import annotations
@@ -30,11 +31,13 @@ import httpx
 import pytest
 
 from agents_debate.faces.webapp import DIST
+from agents_debate.identity import Platform
+from agents_debate.web_session import forward
 from tests import test_publish as fixture
 from tests.a2a.sdk_server import Server
 from tests.runner.scripted import JOIN, JOIN_VERDICT, TOPIC, scripted_cli
 from tests.service import support
-from tests.service.support import join, new_team, person, serving
+from tests.service.support import PASSWORD, join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
@@ -56,9 +59,12 @@ expect = playwright.expect
 REMOTE = "lab-reviewer"  # the endpoint agent the owner registers for the roster test
 HUMAN = "Hana"  # the human seat of the publish fixture's roster
 LOCALES = Path(__file__).resolve().parents[2] / "web/src/locales"
-#: The app's catalogues: what a screen says in words is read from there, never typed here.
+#: The app's catalogues, each language's two files as one: what a screen says in words is read
+#: from there, never typed here.
 ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
 CHINESE = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
+for _lang, _words in (("en", ENGLISH), ("zh", CHINESE)):  # the keys page's words: the second file
+    _words.update(json.loads((LOCALES / f"{_lang}.access.json").read_text(encoding="utf-8")))
 SERVER = Path(__file__).resolve().parents[2] / "agents_debate/locales"  # the server's catalogues
 SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]  # the API's form
 B1 = "Output always falls."  # the claim the publish fixture's Omar concedes (tests/test_publish.py)
@@ -453,4 +459,30 @@ def test_the_invites_tab_and_the_accept_page_name_who_agents_memory_sends():
         guest.context.close()
         look(browser, base, {"gap-invites": (f"/w/{team}/members", flow.invites_tab)}, a.email)
         look(browser, base, {"gap-accept-invite": invite}, b.email)
+        browser.close()
+
+
+def test_the_keys_page_lists_a_new_key_by_its_shape_and_as_never_used():
+    """I-055: agents_memory sends a key's shape (its first characters and its last four) and when
+    it was last used. A key made as its owner is listed by that shape and as never used; the key
+    itself is never listed. The screen follows in the eight looks."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a = person()
+    with serving() as base, playwright.sync_playwright() as pw:
+        _, made = forward(  # as the page's dialog does
+            Platform(), "keys.create", bearer=a.token,
+            body={"label": "laptop cli", "password": PASSWORD},
+        )  # fmt: skip
+        head, tail = made["api_key"][:10], made["api_key"][-4:]  # the new key's own shape
+        listed = httpx.get(f"{base}/ad/v1/keys", headers={"Authorization": f"Bearer {a.token}"})
+        # The key itself is shown once by the call that made it; its shape comes with the list.
+        assert [(k["key_id"], k["key_prefix"], k["key_last4"], k["last_used_at"])
+                for k in listed.json()["keys"]] == [(made["key_id"], head, tail, None)]  # fmt: skip
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        host.goto(f"{base}/account/keys")
+        expect(host.get_by_test_id("key-masked")).to_have_text(f"{head}...{tail}")
+        expect(host.get_by_test_id("key-last-used")).to_have_text(ENGLISH["keys.never_used"])  # fmt: skip
+        look(browser, base, {"gap-keys": "/account/keys"}, a.email)
         browser.close()

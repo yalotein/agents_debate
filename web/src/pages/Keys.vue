@@ -46,8 +46,8 @@ function pinnedName(key: Key): string {
   return workspaces.value?.find((ws) => ws.workspaceId === key.pinnedWorkspaceId)?.name ?? key.pinnedWorkspaceId
 }
 
-/** The masked key (design 33 section 7.13): exactly what agents_memory sends, and nothing until it
- * sends it. `GET /am/v1/keys` returns no key shape today (only `key_hash` is stored), so no key shows one. */
+/** The masked key (design 33 section 7.13): the first characters agents_memory kept, three dots and
+ * the last four (`sk_am_ab12...9f2c`). A key minted before it kept a shape sends neither: no masked key. */
 function maskedKey(key: Key): string | null {
   return key.keyPrefix || key.keyLast4 ? `${key.keyPrefix ?? ''}...${key.keyLast4 ?? ''}` : null
 }
@@ -90,9 +90,10 @@ onMounted(() => {
         <p class="small text-secondary">
           {{ pinnedName(key) }} ·
           <time v-if="key.createdAt" :datetime="key.createdAt" :title="absolute(key.createdAt)">{{ t('keys.created', { when: when(key.createdAt) }) }}</time>
-          <template v-if="key.lastUsedAt">
-            · <time :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
-          </template>
+          ·
+          <!-- When the key was last used, or that it never was (design 33 section 7.13, LAST USED). -->
+          <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
+          <span v-else data-testid="key-last-used">{{ t('keys.never_used') }}</span>
           ·
           {{ key.expiresAt ? t('keys.expires', { when: absolute(key.expiresAt, false) }) : t('keys.no_expiry') }}
         </p>

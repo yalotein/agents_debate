@@ -106,8 +106,10 @@ Row K.7 (I-048 b): agents_memory sends an invitee's `email` with a team's invite
 and the inviter's `invited_by_email` with the caller's own (`invites.mine`). The Invites tab names
 each pending invite by that email and the accept page says who sent it, by the part before the `@`
 (ruling F40); when the field is null or absent, each draws what it drew before (the account id,
-the role alone). A key's masked value and last use on the keys page are still drawn only when
-agents_memory sends that field: it does not yet, and nothing is drawn in their place.
+the role alone). Row K.7 (I-055): `keys.list` (`GET /am/v1/keys`) sends a key's `key_prefix`,
+`key_last4` and `last_used_at`; the keys page draws the masked key from the first two
+(`sk_am_ab12...9f2c`, nothing for a key minted before its shape was kept) and when it was last
+used, or "never used" while that is null.
 
 Join row J.9 adds the Feishu integration page (`/w/:ws/integrations/feishu`, design 33 section
 7.15), linked from the workspace settings and the account menu: the readiness badge and its
