@@ -88,6 +88,12 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   named, not quoted), sources only they cited, and, in a debate with a human seat, the verdict and the
   judge's own blind spots, which may quote them.
 
+  The reason of a concession is written in the debate's language when the debate is published (the
+  server catalogue's `publish.reason.*`). In English: `conceded by Omar in round 3 after Lin:
+  <rebuttal>`. In Chinese: `Omar 在第 3 轮因 Lin 的反驳让步：<rebuttal>`. Without a cause the line
+  ends after the round (`conceded by Omar in round 3`, `Omar 在第 3 轮让步`). The room shows a
+  recalled line's reason as it was stored.
+
   Each call carries a fixed idempotency key (`ad:<debate id>:claim:A1`, ...), and the result is
   written once when the debate ends, so a retry sends the same content and AM stores nothing
   twice. The first host to publish owns it; another host gets `CONFLICT` naming the publisher

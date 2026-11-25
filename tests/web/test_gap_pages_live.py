@@ -1,14 +1,16 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
-What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12 and K.1.14 (I-051, I-057,
-I-058, I-056, I-063, I-066). The roster step's "Remote agent" button opens the drawer of an ``a2a`` seat whose picker
-lists the workspace's endpoint agents; a confirm dialog's sentence is its description; the account
-menu's "Workspace settings" opens the settings page of the workspace in the address, or of the last
-one; the roster step of a follow-up shows, under each human seat, the member who starts it (never
-the parent's holder) under a banner that says so; in Chinese the room's live feed and the report's
-Transcript tab each have a word of their own, where both said 记录; in a blind opening the turn form
-lists no question another opener put to the seat, which the hub would have dropped. Each screen is
-then captured in English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in
+What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12, K.1.14 and K.1.15 (I-051,
+I-057, I-058, I-056, I-063, I-066, I-067). The roster step's "Remote agent" button opens the
+drawer of an ``a2a`` seat whose picker lists the workspace's endpoint agents; a confirm dialog's
+sentence is its description; the account menu's "Workspace settings" opens the settings page of the
+workspace in the address, or of the last one; the roster step of a follow-up shows, under each
+human seat, the member who starts it (never the parent's holder) under a banner that says so; in
+Chinese the room's live feed and the report's Transcript tab each have a word of their own, where
+both said 记录; in a blind opening the turn form lists no question another opener put to the seat,
+which the hub would have dropped; the Memory tab of a follow-up shows the reason of a recalled
+concession in the published debate's language, as memory gives the line back. Each screen is then
+captured in English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in
 ``AD_WEB_SHOTS``) and walked with the keyboard, by the join Check's helpers.
 """
 
@@ -53,6 +55,18 @@ LOCALES = Path(__file__).resolve().parents[2] / "web/src/locales"
 #: The app's catalogues: what a screen says in words is read from there, never typed here.
 ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
 CHINESE = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
+SERVER = Path(__file__).resolve().parents[2] / "agents_debate/locales"  # the server's catalogues
+SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]  # the API's form
+B1 = "Output always falls."  # the claim the publish fixture's Omar concedes (tests/test_publish.py)
+
+
+def concession_reason(lang: str) -> str:
+    """The server's own line for that concession (B1: Omar conceded in round 3 after Lin's
+    rebuttal, "Output held."), in the catalogue of ``lang``."""
+    pattern = json.loads((SERVER / f"{lang}.json").read_text(encoding="utf-8"))
+    return pattern["publish.reason.conceded_after_text"].format(
+        seat="Omar", round=3, by="Lin", text="Output held."
+    )
 
 
 def look(browser, base: str, pages: dict, email: str) -> None:
@@ -368,3 +382,54 @@ def test_a_question_put_in_an_opening_is_no_duty_of_the_other_openers_turn(tmp_p
         server.wait(timeout=90)
     with pytest.raises(ProcessLookupError):  # SIGTERM to serve also stops its runner
         os.kill(runner, 0)
+
+
+def test_the_memory_tab_shows_a_recalled_concessions_reason_in_the_debates_language():
+    """I-067: the server wrote the reason of a concession in English whatever the debate's
+    language, so the line a Chinese debate's follow-up recalled came back in English. A Chinese
+    debate and an English one are published with the same concession; the Memory tab of each one's
+    follow-up shows the line as memory gives it back: the reason in the published debate's
+    language, the server catalogue's own line, and in no other. The two tabs follow in the eight
+    looks."""
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a, reader = person(), person()
+    team = new_team(a)
+    join(a, team, reader)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        follows = {}
+        for lang, question in (("zh", "每周四天工作制？"), ("en", "A four-day week?")):
+            parent, _ = support.ended(
+                api, a, team, f"{question} {uuid.uuid4().hex[:6]}", fixture.SEATS,
+                fixture.LEDGER, fixture.VERDICT, language=lang,
+            )  # fmt: skip
+            published = api.post(f"/ad/v1/w/{team}/debates/{parent}/memory-publication")
+            assert published.status_code == 200, published.text
+            made = api.post(f"/ad/v1/w/{team}/debates", json={
+                "topic": f"{question} Once more {uuid.uuid4().hex[:6]}",
+                "seats": SEATS[:2], "from_debate_id": parent, "start": True})  # fmt: skip
+            assert made.status_code == 201, made.text
+            follows[lang] = made.json()["id"]
+
+        browser = pw.chromium.launch()
+        host = flow.opened(browser, base, a.email)
+        for lang, follow in follows.items():
+            host.goto(f"{base}/w/{team}/debates/{follow}/room")
+            flow.ledger("memory")(host)
+            listed = host.get_by_test_id("memory-recalled-list").inner_text()
+            (line,) = [x for x in listed.split("\n") if B1 in x]
+            assert line.endswith(concession_reason(lang)), (lang, line)
+            other = concession_reason("en" if lang == "zh" else "zh")
+            assert other not in listed, lang  # the reason is in one language only
+        tab = flow.ledger("memory")
+        look(
+            browser,
+            base,
+            {
+                "gap-memory-tab": (f"/w/{team}/debates/{follows['en']}/room", tab),
+                "gap-memory-tab-zh-debate": (f"/w/{team}/debates/{follows['zh']}/room", tab),
+            },
+            reader.email,
+        )
+        browser.close()

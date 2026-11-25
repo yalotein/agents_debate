@@ -14,7 +14,7 @@
 
 [English](README.md)
 
-**📺 界面演示：** [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4) · [English demo (MP4)](docs/assets/demo-video/demo.en.mp4)。约两分钟走一遍网页应用：登录，创建一场带智能体席位和真人席位的辩论，在回合表单里完成一项必须回应的义务，阅读结果，发布到记忆，再发起后续辩论。智能体的发言是为演示写好的脚本；字幕与界面语言分别对应视频语言，只有中文视频里的一行例外。[视频内容与重新录制的方法](docs/assets/demo-video/README.md)（英文）。
+**📺 界面演示：** [观看中文演示（MP4）](docs/assets/demo-video/demo.zh.mp4) · [English demo (MP4)](docs/assets/demo-video/demo.en.mp4)。约两分钟走一遍网页应用：登录，创建一场带智能体席位和真人席位的辩论，在回合表单里完成一项必须回应的义务，阅读结果，发布到记忆，再发起后续辩论。智能体的发言是为演示写好的脚本；字幕与界面语言分别对应视频语言，只有中文视频里的一行例外。两段视频录制于本轮改动之前的构建，重新录制前保持现状；应用现在用辩论的语言书写那一行。[视频内容与重新录制的方法](docs/assets/demo-video/README.md)（英文）。
 
 </div>
 

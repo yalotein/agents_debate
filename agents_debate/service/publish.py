@@ -12,10 +12,12 @@ per item of the stored result document ``debate-result/1``, in the claim states 
 - the verdict only when the judge's synthesis is ``decided`` (never a template).
 
 Each finding's ``summary`` carries the label recall reads back (``[A1 agreed] Lin (support):
-...``). Text a person wrote (a ``human`` seat's claims and questions, the room's questions and
-flags, and anything quoting them) is left out unless ``include`` has ``human_text``; the verdict
-and the judge's own blind spots count as quoting when the debate had a human seat.
-``human_text`` only adds to the groups named: alone it is ``VALIDATION_ERROR``.
+...``). The reason of a concession (``record_ruled_out``) is in the debate's language, from the
+catalogue's ``publish.reason.*`` (I-067). Text a person wrote (a ``human`` seat's claims and
+questions, the room's questions and flags, and anything quoting them) is left out unless
+``include`` has ``human_text``; the verdict and the judge's own blind spots count as quoting when
+the debate had a human seat. ``human_text`` only adds to the groups named: alone it is
+``VALIDATION_ERROR``.
 
 Idempotent: each call has a fixed key ``ad:<id>:...``, and the document is written once when the
 debate ends, so a retry sends the same content. The first host to publish owns it (a
@@ -40,6 +42,7 @@ from uuid import UUID
 from pydantic import Field
 
 from ..errors import AmError, ApiError
+from ..i18n import tr
 from ..protocol.result import Document, Publication, PublishedCounts
 from .context import Ctx
 from .debates import DebateRef, _append_event
@@ -70,6 +73,7 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
     seats = {s.letter: s for s in doc.seats if s.letter}
     human = {letter for letter, s in seats.items() if s.kind == "human"}
     people = "human_text" in include
+    lang = doc.language or "en"  # the debate's language: what is written for it is written in it
 
     def withheld(who: str | None) -> bool:  # a person's words, left out unless ticked
         return not people and (who in human or who == "room")
@@ -80,7 +84,7 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
     def owner(who: str) -> str:
         return f"{name(who)} ({seats[who].stance})" if who in seats else who
 
-    base = {"schema": "debate/1", "debate_id": d, "language": doc.language or "en"}
+    base = {"schema": "debate/1", "debate_id": d, "language": lang}
     calls: list[tuple[str, dict[str, Any]]] = [
         ("start_investigation", {"title": doc.topic, "idempotency_key": f"ad:{d}:start"})
     ]
@@ -111,10 +115,19 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
             continue
         if "conceded" not in include:
             continue
-        reason = f"conceded by {name(c.seat)} in round {c.conceded_round or '-'}"
-        if c.cause is not None:
-            reason += f" after {name(c.cause.by)}"
-            reason += "." if withheld(c.cause.by) else f": {_line(c.cause.text)}"
+        # The reason is in the debate's language, as the stored document is (design 40 section 2).
+        who, when = name(c.seat), c.conceded_round or "-"
+        if c.cause is None:
+            reason = tr("publish.reason.conceded", lang, seat=who, round=when)
+        else:
+            cause = {"seat": who, "round": when, "by": name(c.cause.by)}
+            reason = (
+                tr("publish.reason.conceded_after", lang, **cause)
+                if withheld(c.cause.by)
+                else tr(
+                    "publish.reason.conceded_after_text", lang, **cause, text=_line(c.cause.text)
+                )
+            )
         calls.append(("record_ruled_out", {
             "direction": f"[{c.label}] {owner(c.seat)}: {_line(c.text)}", "reason": reason,
             "idempotency_key": f"ad:{d}:conceded:{c.label}"}))  # fmt: skip

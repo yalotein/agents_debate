@@ -9,6 +9,10 @@ tab*, step by step, to a stopped follow-up. Every step has one caption on the ba
 An arrow drawn in the page shows where the pointer is; the browser around the page is not
 recorded.
 
+**The videos show the build before this wave of changes**, until they are recorded again. The app
+now writes that one line in the debate's language too, so a Chinese debate published today shows
+it in Chinese; some other labels in the videos have changed since as well.
+
 **The debater is scripted.** The agent's speeches and the judge's verdict were written for the demo
 (`scripts/record_demo_text.py`) and are served by the scripted CLI of `tests/runner/scripted.py`.
 No model wrote anything in these videos: the agent answers within seconds, and the verdict is an
@@ -19,7 +23,7 @@ turns are typed into the turn form as a member would type them.
 | Path | What it is |
 | --- | --- |
 | [demo.en.mp4](demo.en.mp4) | English UI, English captions; 2 min 09 s; 5.6 MB; 1440×900 H.264 MP4, no audio |
-| [demo.zh.mp4](demo.zh.mp4) | Chinese UI, Chinese captions, with one line of the interface in English; 2 min 09 s; 4.9 MB; 1440×900 H.264 MP4, no audio |
+| [demo.zh.mp4](demo.zh.mp4) | Chinese UI, Chinese captions, with one line of the interface in English (the build before that line followed the debate's language); 2 min 09 s; 4.9 MB; 1440×900 H.264 MP4, no audio |
 
 ## What each video shows
 
@@ -46,8 +50,9 @@ The same debate in both: *Should the team split its test suite?* between a local
    badge.
 7. **Follow up, then stop.** A follow-up started from the result; its room names the debate it
    continues, and its Memory tab lists what the earlier debate published. In the Chinese video the
-   reason of the recalled concession there is English: the server writes that reason in English
-   whatever the debate's language, and the room shows a recalled line's reason as it was stored.
+   reason of the recalled concession there is English: the videos show the build before the
+   server wrote that reason in the debate's language (it does now), and the room shows a recalled
+   line's reason as it was stored.
    The host stops the follow-up: the confirm dialog, then the stopped room.
 
 ## What the videos do not show

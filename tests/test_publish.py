@@ -74,10 +74,21 @@ LEDGER = {
 }  # fmt: skip
 
 
-def document(seats=SEATS, synthesis=VERDICT):
-    debate = {"id": D, "topic": "A four-day week?", "language": "en", "status": "completed",
+def document(seats=SEATS, synthesis=VERDICT, language="en", ledger=LEDGER):
+    debate = {"id": D, "topic": "A four-day week?", "language": language, "status": "completed",
               "status_reason": "max_rounds", "rounds": 3, "config": {}}  # fmt: skip
-    return build(debate, seats, ["opening"], [], LEDGER, synthesis, (1, 9))
+    return build(debate, seats, ["opening"], [], ledger, synthesis, (1, 9))
+
+
+#: The reason of a concession as memory.publish writes it, in the debate's language (I-067): with
+#: the rebuttal that caused it quoted; with that rebuttal left out (a person wrote it); with no
+#: cause at all. The memory contract's format (design 12 section 9.6).
+REASONS = {
+    "en": ("conceded by Omar in round 3 after Lin: Output held.",
+           "conceded by Omar in round 3 after Lin.", "conceded by Omar in round 3"),
+    "zh": ("Omar 在第 3 轮因 Lin 的反驳让步：Output held.", "Omar 在第 3 轮因 Lin 的反驳让步。",
+           "Omar 在第 3 轮让步"),
+}  # fmt: skip
 
 
 def by_key(calls):
@@ -107,7 +118,7 @@ def test_each_item_is_one_call_in_its_final_state_with_the_label_recall_reads():
     assert (
         tool == "record_ruled_out" and b1["direction"] == "[B1] Omar (oppose): Output always falls."
     )
-    assert b1["reason"] == "conceded by Omar in round 3 after Lin: Output held."
+    assert b1["reason"] == REASONS["en"][0]
     q1 = keyed["question:Q1"][1]
     assert (q1["status"], q1["summary"]) == (
         "open",
@@ -143,9 +154,26 @@ def test_a_persons_text_and_a_verdict_that_may_quote_it_need_the_tick():
 def test_a_rebuttal_by_a_person_is_named_but_not_quoted_in_a_concession():
     seats = [{**s, "kind": "human"} if s["id"] == A else s for s in SEATS]
     keyed = by_key(record(document(seats), INCLUDE))
-    assert keyed["conceded:B1"][1]["reason"] == "conceded by Omar in round 3 after Lin."
+    assert keyed["conceded:B1"][1]["reason"] == REASONS["en"][1]
     assert not any(k.startswith("claim:A") for k in keyed)
     assert "blind_spot:3" not in keyed  # it repeats the person's unexamined claim A3
+
+
+@pytest.mark.parametrize("language", ["en", "zh"])
+def test_the_reason_of_a_concession_is_written_in_the_debates_language(language):
+    """I-067: a stored document is in the debate language (design 40 section 2), and so is the
+    reason written to memory for a concession: what was English for every debate is now Chinese
+    for a Chinese one. The room shows a recalled line's reason as it comes."""
+    quoted, withheld, uncaused = REASONS[language]
+    by_person = [{**s, "kind": "human"} if s["id"] == A else s for s in SEATS]
+    uncaused_ledger = {**LEDGER, "claims": [
+        {**c, "replies": [r for r in c["replies"] if r["move"] == "concede"]}
+        if c["label"] == "B1" else c for c in LEDGER["claims"]
+    ]}  # fmt: skip
+    reason = lambda doc: by_key(record(doc, INCLUDE))["conceded:B1"][1]["reason"]  # noqa: E731
+    assert reason(document(language=language)) == quoted
+    assert reason(document(by_person, language=language)) == withheld
+    assert reason(document(language=language, ledger=uncaused_ledger)) == uncaused
 
 
 def test_only_a_decided_synthesis_is_a_verdict_and_include_filters():

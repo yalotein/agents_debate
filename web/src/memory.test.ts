@@ -293,6 +293,28 @@ describe('MemoryTab and memoryModel (B22 trust labels, share_with_remote, empty/
     expect(groupRecalledLines([agreed.raw, ruled.raw], invs)).toHaveLength(1)
   })
 
+  it('shows the reason of a recalled concession as the memory wrote it, in the debate language (I-067)', () => {
+    // The server writes the reason in the debate's language (agents_debate/service/publish.py,
+    // the catalogue's publish.reason.*, spaces around a name included); the memory platform adds
+    // the "Ruled out" words before it. The room maps the trust word and shows the rest as it
+    // comes: nothing here reads it.
+    const invs = [{ id: PARENT_ID, title: '四周工作日试点' }]
+    const zh = parseRecalledLine(
+      '[早先已被放弃] "四周工作日试点" (2026-11-25): Ruled out: [A1] 林可 (support): 拆分后 CI 时间减半。 — 林可 在第 2 轮因 周宁 的反驳让步：只有单元层变快了。',
+      invs,
+    )
+    expect(zh).toMatchObject({
+      trust: 'ruled_out', sourceDebateId: PARENT_ID, label: 'A1', status: 'conceded',
+      speaker: '林可', stance: 'support',
+      text: '拆分后 CI 时间减半。 — 林可 在第 2 轮因 周宁 的反驳让步：只有单元层变快了。',
+    })
+    const en = parseRecalledLine(
+      '[conceded earlier] "Four-day week trial" (2026-11-25): Ruled out: [B1] Omar (oppose): Output always falls. — conceded by Omar in round 3 after Lin: Output held.',
+      invs,
+    )
+    expect(en.text).toBe('Output always falls. — conceded by Omar in round 3 after Lin: Output held.')
+  })
+
   it('renders recalled claims under B22 trust-label header (en & zh), source link, speaker/stance/status, and share_with_remote', async () => {
     const router = await mkRouter()
     const events: DebateEvent[] = [
