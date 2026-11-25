@@ -100,8 +100,13 @@ over the debate's stream, a seated person who is not here is a warning, and ever
 page moves to the room when the host starts. A lobby stream the server refuses, on a `reset` or
 at its HTTP gate, is not reopened: the lobby says its list is unavailable, and a 401 at the gate
 is shown in the page's error block too. The accept page shows the workspace, the role offered
-and the expiry, which `invites.mine` answers today. The inviter's name there, an invitee's email on
-the invites list, and a key's masked value and last use on the keys page are drawn only when
+and the expiry; the invites list and the keys page draw a field only when agents_memory sends it.
+
+Row K.7 (I-048 b): agents_memory sends an invitee's `email` with a team's invites (`invites.list`)
+and the inviter's `invited_by_email` with the caller's own (`invites.mine`). The Invites tab names
+each pending invite by that email and the accept page says who sent it, by the part before the `@`
+(ruling F40); when the field is null or absent, each draws what it drew before (the account id,
+the role alone). A key's masked value and last use on the keys page are still drawn only when
 agents_memory sends that field: it does not yet, and nothing is drawn in their place.
 
 Join row J.9 adds the Feishu integration page (`/w/:ws/integrations/feishu`, design 33 section

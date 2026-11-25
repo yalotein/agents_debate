@@ -1,10 +1,11 @@
-// Row J.8 (NEW-278), the identity remainders (design 33 sections 7.11 to 7.13). agents_memory owns
-// the data: each test first feeds the shape its routes answer today, then the same with the field
-// the design asks for, and checks that a field draws nothing until the server sends it.
-// Today's shapes, read from agents_memory (am-review 4e6b8ccd):
-//   team_invites.list_team_invites: invite_id, user_id, role, invited_by, status, created_at, expires_at
-//   team_invites.list_invites_for_user: invite_id, team_id, team_name, role, invited_by, expires_at
+// Row J.8 (NEW-278), the identity remainders (design 33 sections 7.11 to 7.13), and row K.7 for the
+// invite fields agents_memory sends (I-048 b). agents_memory owns the data. Its shapes:
+//   team_invites.list_team_invites: invite_id, user_id, email, role, invited_by, status, created_at, expires_at
+//   team_invites.list_invites_for_user: invite_id, team_id, team_name, role, invited_by, invited_by_email, expires_at
 //   keymint.list_keys: key_id, label, host, status, created_at, revoked_at, revoked_reason, expires_at, pinned_workspace_id
+// Each test feeds the shape with the field the design asks for, then without it (null, or an older
+// answer that lacks the key), and checks that the page draws the field and falls back to what it
+// drew before the field came.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,13 +21,13 @@ const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 }
 const INVITEE = '3f1c9a2e-8b7d-4c6a-9e2f-1d0a5b4c7e81' // an account id, as agents_memory issues them
 const INVITER = 'b2a4c6e8-0f1e-4d3c-8a7b-9e5f1d3c0b2a'
 
-/** `GET /am/v1/teams/{team_id}/invites` as agents_memory answers it today. */
+/** `GET /am/v1/teams/{team_id}/invites` as agents_memory answers it for an account that has an address. */
 const amInvite = (extra: Record<string, unknown> = {}) => ({
-  invite_id: 'inv-1', user_id: INVITEE, role: 'member', invited_by: INVITER, status: 'pending',
+  invite_id: 'inv-1', user_id: INVITEE, email: 'ana@example.test', role: 'member', invited_by: INVITER, status: 'pending',
   created_at: '2026-11-20T09:00:00+00:00', expires_at: '2026-12-04T09:00:00+00:00', ...extra,
 })
 
-/** `GET /am/v1/keys` as agents_memory answers it today (metadata only; only a hash is stored). */
+/** `GET /am/v1/keys` as agents_memory answers it (metadata only; only a hash is stored). */
 const amKey = (extra: Record<string, unknown> = {}) => ({
   key_id: 'k-1', label: 'laptop cli', host: null, status: 'active', created_at: '2026-11-20T09:00:00+00:00',
   revoked_at: null, revoked_reason: null, expires_at: null, pinned_workspace_id: 'team_1', ...extra,
@@ -73,20 +74,30 @@ afterEach(() => {
 })
 
 describe('the invites list (design 33 section 7.11)', () => {
-  it('shows an invitee\'s email in place of the account id only when agents_memory sends one', async () => {
+  it('names a pending invite by the email agents_memory sends, and by the account id when it sends none', async () => {
+    // I-048 b: `email` is the invitee's address. It is null for an account that has none, and an
+    // older agents_memory sends no such key: the account id shows then, as it did before.
     const check = failOnVueWarn()
+    const UNSHIPPED = '0c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f'
     fetchStub([], (method, path) =>
       method === 'GET' && path === '/ad/v1/w/team_1/invites'
-        ? { invites: [amInvite(), amInvite({ invite_id: 'inv-2', email: 'bo@example.test' })] }
+        ? {
+            invites: [
+              amInvite(),
+              amInvite({ invite_id: 'inv-2', user_id: UNSHIPPED, email: null }),
+              amInvite({ invite_id: 'inv-3', user_id: UNSHIPPED, email: undefined }),
+            ],
+          }
         : undefined,
     )
     const panel = mount(InvitesPanel, { props: { ws: 'team_1' }, global: { plugins: [i18n] } })
     await flushPromises()
     check()
     const rows = panel.findAll('[data-testid="invite-recipient"]')
-    expect(rows.map((row) => row.text())).toEqual([INVITEE, 'bo@example.test'])
-    expect(rows[0].classes()).toContain('mono') // an id reads as code, a name as text
-    expect(rows[1].classes()).not.toContain('mono')
+    expect(rows.map((row) => row.text())).toEqual(['ana@example.test', UNSHIPPED, UNSHIPPED])
+    expect(rows[0].classes()).not.toContain('mono') // a name as text
+    expect(rows[1].classes()).toContain('mono') // an id reads as code
+    expect(rows[2].classes()).toContain('mono')
     expect(panel.text()).not.toContain('sent by') // the inviter is an account id: not put on screen
     panel.unmount()
   })
@@ -95,7 +106,8 @@ describe('the invites list (design 33 section 7.11)', () => {
     const calls: string[] = []
     const bodies: Record<string, unknown>[] = []
     fetchStub(calls, (method, path, body) => {
-      if (method === 'GET' && path === '/ad/v1/w/team_1/invites') return { invites: [amInvite(), amInvite({ invite_id: 'inv-2', email: 'bo@example.test' })] }
+      if (method === 'GET' && path === '/ad/v1/w/team_1/invites')
+        return { invites: [amInvite({ email: null }), amInvite({ invite_id: 'inv-2', email: 'bo@example.test' })] }
       if (method === 'POST' && path === '/ad/v1/w/team_1/invites') {
         bodies.push(body)
         return { invite_id: 'inv-new', expires_at: '2026-12-10T09:00:00+00:00', mail_sent: false }
@@ -165,9 +177,10 @@ describe('access keys (design 33 section 7.13)', () => {
 })
 
 describe('accepting an invite (design 33 section 7.12)', () => {
-  /** `GET /am/v1/invites` as agents_memory answers it today: the inviter is an account id. */
+  /** `GET /am/v1/invites` as agents_memory answers it: beside the inviter's account id, their address. */
   const mine = (extra: Record<string, unknown> = {}) => ({
-    invite_id: 'inv-42', team_id: 'team_lab', team_name: 'Yalotein Lab', role: 'member', invited_by: INVITER, expires_at: '2026-12-01T09:00:00+00:00', ...extra,
+    invite_id: 'inv-42', team_id: 'team_lab', team_name: 'Yalotein Lab', role: 'member', invited_by: INVITER,
+    invited_by_email: 'diana@example.test', expires_at: '2026-12-01T09:00:00+00:00', ...extra,
   })
   /** A signed-in reader on the accept page; `answer` hands the test the reply to `invites.mine`. */
   const open = async (calls: string[]) => {
@@ -196,31 +209,35 @@ describe('accepting an invite (design 33 section 7.12)', () => {
     page.unmount()
   })
 
-  it('signed in, shows the workspace, the role and the expiry, and never the inviter\'s account id', async () => {
-    signedIn()
-    const check = failOnVueWarn()
-    const calls: string[] = []
-    const { page, answer } = await open(calls)
-    expect(page.find('[data-testid="invite-loading"]').exists()).toBe(true)
-    expect(calls).toEqual(['GET /ad/v1/invites'])
-    answer({ invites: [mine()] })
-    await flushPromises()
-    await flushPromises() // the reply's body is read on a later tick
-    check()
-    expect(page.find('[data-testid="invite-loading"]').exists()).toBe(false)
-    expect(page.text()).toContain('Join Yalotein Lab')
-    const details = page.get('[data-testid="invite-details"]').text()
-    expect(details).toContain('You are invited as Member.')
-    expect(details).toContain('Expires 1 Dec 2026')
-    expect(page.text()).not.toContain(INVITER)
-    page.unmount()
+  it("signed in, shows the workspace, the role and the expiry, and never the inviter's account id", async () => {
+    // I-048 b: the inviter is named by `invited_by_email`. It is null for an account with no address,
+    // and an older agents_memory sends no such key: the role is named alone then, as it was before.
+    for (const without of [mine({ invited_by_email: null }), mine({ invited_by_email: undefined })]) {
+      signedIn()
+      const check = failOnVueWarn()
+      const calls: string[] = []
+      const { page, answer } = await open(calls)
+      expect(page.find('[data-testid="invite-loading"]').exists()).toBe(true)
+      expect(calls).toEqual(['GET /ad/v1/invites'])
+      answer({ invites: [without] })
+      await flushPromises()
+      await flushPromises() // the reply's body is read on a later tick
+      check()
+      expect(page.find('[data-testid="invite-loading"]').exists()).toBe(false)
+      expect(page.text()).toContain('Join Yalotein Lab')
+      const details = page.get('[data-testid="invite-details"]').text()
+      expect(details).toContain('You are invited as Member.')
+      expect(details).toContain('Expires 1 Dec 2026')
+      expect(page.text()).not.toContain(INVITER)
+      page.unmount()
+    }
   })
 
-  it('names the inviter when agents_memory sends an email for them, in both languages, then accepts', async () => {
+  it('signed in, names the inviter by the email agents_memory sends, in both languages, then accepts', async () => {
     signedIn()
     const calls: string[] = []
     const { page, router: instance, answer } = await open(calls)
-    answer({ invites: [mine({ invited_by_email: 'diana@example.test' })] })
+    answer({ invites: [mine()] })
     await flushPromises()
     await flushPromises()
     expect(page.get('[data-testid="invite-details"]').text()).toContain('Invited by diana as Member.')

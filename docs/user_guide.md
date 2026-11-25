@@ -118,11 +118,11 @@ which the page links to.
 
 The mail an existing account gets opens the "Workspaces" page, where the invite is a row under
 "Pending invites (n)" with "Accept". The accept page ("Join a workspace") opens from the link an
-owner sends by hand. Signed out, it offers "Sign in to accept". Signed in, it shows the role you
-are offered and when the invite expires; press "Accept" and you land in the team. If accepting
-fails (the invite was revoked or has expired, for instance), the page shows the error and says to
-ask a workspace owner for a new invite; when the invite is not among the ones sent to you, it also
-offers "Sign out and switch account".
+owner sends by hand. Signed out, it offers "Sign in to accept". Signed in, it says who invited
+you, the role you are offered and when the invite expires; press "Accept" and you land in the
+team. If accepting fails (the invite was revoked or has expired, for instance), the page shows
+the error and says to ask a workspace owner for a new invite; when the invite is not among the
+ones sent to you, it also offers "Sign out and switch account".
 
 On the CLI, `agents-debate invites mine` lists the invites sent to you and
 `agents-debate invites accept INVITE` joins.

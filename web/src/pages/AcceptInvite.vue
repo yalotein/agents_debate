@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Accept an invite (design 33 section 7.12). Signed in, the page finds this invite in `invites.mine`
 // and shows the workspace, the role offered and the expiry before Accept; signed out, the card stays
-// private and offers "Sign in to accept". The inviter is named only when agents_memory sends a name
-// for them: its `invited_by` is an account id, which is never put on screen (ruling F40).
+// private and offers "Sign in to accept". The inviter is named by the email `invites.mine` sends
+// beside their account id (`invited_by_email`, I-048 b), by the part before the @ (ruling F40);
+// when it sends none, the role is named alone. The account id itself is never put on screen.
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -34,7 +35,7 @@ const title = computed(() =>
 )
 const roleWord = computed(() => (details.value ? t(`workspace.role_${details.value.role}`) : ''))
 
-/** The inviter's line (7.12: "Invited by Diana Wu as MEMBER"); without a name, the role alone. */
+/** The inviter's line (7.12: "Invited by Diana Wu as MEMBER"); without their email, the role alone. */
 const invitedLine = computed(() => {
   const found = details.value
   if (!found) return ''

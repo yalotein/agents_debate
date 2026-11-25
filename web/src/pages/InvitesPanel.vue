@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The invites tab (design 33 section 7.11), owners only: invite people (one address per line or
 // comma-separated, a result per address), copy an invite's link, resend (revoke, then invite again:
-// a new link and expiry) and revoke. Each invitee is named by email when agents_memory sends one;
-// `GET /am/v1/teams/{team_id}/invites` returns only the account id today, and that is what shows.
+// a new link and expiry) and revoke. Each invite is named by the invitee's email, which
+// `GET /am/v1/teams/{team_id}/invites` sends (I-048 b); when it sends none, the account id shows.
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'

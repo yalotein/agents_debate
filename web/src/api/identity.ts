@@ -1,9 +1,10 @@
 // The identity capabilities (design 20 section 3.2, ruling B1): pass-throughs to agents_memory.
 // One function per capability, named after its operationId. Request shapes come from the generated
 // schema; agents_memory's answers pass through AD as they came, so their shapes are written here.
-// The optional fields (`email`, `keyPrefix`, `keyLast4`, `lastUsedAt`, `invitedByEmail`) are ones
-// the pages show when agents_memory sends them; `GET /am/v1/teams/{id}/invites`, `GET /am/v1/invites`
-// and `GET /am/v1/keys` send none of them today, and a page draws nothing in their place.
+// The optional fields are ones a page shows when agents_memory sends them: an invitee's `email`
+// on a team's invites, the inviter's `invitedByEmail` on the caller's own (I-048 b), a key's
+// `keyPrefix`, `keyLast4` and `lastUsedAt` (I-055). Each is null when its row has none, and a page
+// falls back to what it drew before the field came: the account id, the role alone, no masked key.
 import { call, seg, type Camel } from './client'
 import type { components } from './schema'
 
@@ -37,6 +38,7 @@ export interface Member {
 export interface Invite {
   inviteId: string
   userId: string
+  /** The invitee's address, shown in place of the account id; null when their account has none. */
   email?: string | null
   role: Role
   invitedBy: string
@@ -44,7 +46,7 @@ export interface Invite {
   createdAt: string
   expiresAt: string
 }
-/** `invites.mine`: the caller's pending invites. `invitedByEmail` is shown only when agents_memory sends it. */
+/** `invites.mine`: the caller's pending invites. */
 export interface MyInvite {
   inviteId: string
   teamId: string
@@ -52,6 +54,7 @@ export interface MyInvite {
   role: Role
   /** The inviter's account id: never shown (ruling F40 names a person by the email part, else not at all). */
   invitedBy: string
+  /** The inviter's address, by which the accept page names them; null when their account has none. */
   invitedByEmail?: string | null
   expiresAt: string
 }

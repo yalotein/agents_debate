@@ -31,6 +31,14 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
 - **The workspace.** A team workspace (`team_<hex>`) is sent as `workspace_id`; a personal
   workspace sends none, so AM acts in the caller's own.
 
+- **The invite fields agents_memory sends** (I-048 b). The identity capabilities pass AM's answers
+  on as they came (`agents_debate/service/identity.py`), so these reach every face unchanged:
+  `invites.list` (`GET /am/v1/teams/{team_id}/invites`) sends each invite's `email`, the invitee's
+  address, and `invites.mine` (`GET /am/v1/invites`) sends `invited_by_email`, the inviter's, beside
+  `invited_by`. Both are read from the account row and are null when it has no address. Only an
+  owner reads a team's list, as before. The web app names a pending invite by the email and says on
+  the accept page who sent it; when the field is null or absent it draws what it drew before.
+
 - **Recall at start** (`agents_debate/service/recall.py`). `debates start` asks AM, with the
   starting host's own credential and within 5 s in total, what earlier debates of the
   workspace settled or left open:
