@@ -3,13 +3,10 @@
 from secrets import token_hex
 
 #: Why a recalled line is still open: the code agents_memory sends beside the line (I-048 a,
-#: I18N-10) and the sentence the opening instruction ends that line with. The prompt frame is
-#: English whatever the debate's language; a screen words the code in its reader's language and
-#: never prints the sentence.
-GAP_NOTES = {
-    "no_provenance": "(no provenance recorded yet)",
-    "weak_evidence": "(only uncertain/contradicting evidence)",
-}
+#: I18N-10). The opening instruction ends that line with the code's sentence from
+#: ``prompt.recall.gap_<code>`` in the debate's language (design 40, I18N-10), as it words the
+#: block's header and labels; a screen words the same code in its reader's language.
+GAP_CODES = frozenset({"no_provenance", "weak_evidence"})
 
 
 def _bounded_block(value: str, instruction: str) -> str:

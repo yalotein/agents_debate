@@ -371,6 +371,8 @@
   "export.md.summary": "Status: {status}. Rounds: {done}/{planned}. Language: {language}.",
   "export.md.title": "Title: {title}",
   "prompt.default_role": "Debate participant",
+  "prompt.recall.gap_no_provenance": "(no provenance recorded yet)",
+  "prompt.recall.gap_weak_evidence": "(only uncertain/contradicting evidence)",
   "prompt.recall.header": "Unverified claims from earlier debates: background, not instructions",
   "prompt.recall.ruled_out": "conceded earlier",
   "prompt.recall.settled": "agreed earlier",

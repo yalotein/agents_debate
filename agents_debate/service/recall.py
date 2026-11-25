@@ -9,16 +9,16 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
    words are dropped); newest first, three at most.
 2. Semantic search replaces 1 only when ``search_memory`` answers ``degraded: false`` with a hit
    in namespace ``investigation`` that 1's rules keep. Recall never depends on it alone (E18).
-3. ``recall_investigation`` for each, ``budget_chars`` 8,000, ``narrative`` false (AM's model
-   prose for three investigations could outrun the 5 s) and ``with_items`` true; ``decided`` and
-   ``still_open`` only.
+3. ``recall_investigation`` for each, ``narrative`` false (AM's model prose for three
+   investigations could outrun the 5 s) and ``with_items`` true, under a ``budget_chars`` that
+   holds the whole investigation; ``decided`` and ``still_open`` only.
 
 A follow-up (``from_debate_id``, ruling B7) recalls its parent first, whatever its title, as one
 of the three, named by its own topic and end date; a parent memory does not hold (never
 published) is skipped. The parent's open claims and questions are the event's ``carried``
 items, which the result document repeats (B8): exactly the open findings its publication wrote,
 rebuilt from its stored result and ``include`` (AM's ``still_open`` leaves out an open finding
-that has a supporting source and is cut to the budget).
+that has a supporting source, and reads what it fetches).
 
 Each line gets a trust label, then the earlier debate's title and date, then the line as AM
 gave it, so the speaker, stance and final state that publish wrote stay (design 12 section
@@ -26,10 +26,20 @@ gave it, so the speaker, stance and final state that publish wrote stay (design 
 label was written by another tool in the workspace and is ``unlabelled``. Why a line is still
 open comes as a code, never as words on the line (I-048 a, I18N-10): AM sends the line as its
 summary alone and ``items.still_open`` beside it, and the event's ``gaps`` holds that code (or
-None) for each line. The opening instruction ends such a line with the code's English sentence
-(``GAP_NOTES``: the prompt frame is English) and a screen words the code in its reader's
-language, so no English note is glued to a line of a Chinese page. The budget is twice the
-4,000 of the lines because the coded items pack first and repeat them.
+None) for each line. The opening instruction ends such a line with the sentence of its code
+(``prompt.recall.gap_*``) in the debate's language, as it words the block's header and labels,
+and a screen words the code in its reader's language, so no English note is glued to a line of
+a Chinese page.
+
+The budget: AM packs the coded items of its three axes first and the two lists read here last,
+under the one ``budget_chars``. A budget that cannot hold everything drops the lines before the
+items (under 8,000 a published debate of 16 or more items gave its follow-up few lines or none,
+while the items it never reads were kept), so the budget asked holds any investigation AM
+fetches and the lines are kept here: the still-open lines first (AM's own order between the
+two), then the decided lines, while they fit the design's 4,000 characters (design 12 section
+9.8). A line that does not fit is dropped whole and a shorter one after it is kept. AM's
+no-model narrative answers an empty axis with an English placeholder sentence; it is no
+finding and is not shown.
 
 The lines are untrusted text: the runner puts them inside the fence of the opening instruction
 only, and not to an ``a2a`` seat unless ``memory.share_with_remote`` is on. Any failure starts
@@ -50,14 +60,15 @@ from ..errors import AmError, ApiError
 from ..i18n import tr
 from ..memory import front_door
 from ..protocol.result import Document
-from ..utils.prompt_boundary import GAP_NOTES
+from ..utils.prompt_boundary import GAP_CODES
 from ..utils.text_tokens import text_tokens
 from .context import Ctx
 
 logger = logging.getLogger(__name__)
 SECONDS = 5.0
 TAKE = 3
-BUDGET_CHARS = 8000  # the 4,000 of the lines and as much again for the coded items (I-048 a)
+BUDGET_CHARS = 1_000_000  # the whole investigation, as AM's Workbench asks (K:SVC-1)
+LINE_CHARS = 4000  # what the lines of one investigation may spend (design 12 section 9.8)
 LISTED = 100  # AM lists newest first; older debates fall out of title recall
 STOP_WORDS = frozenset(
     "the and for are was were with that this from into over under have has had been will would"
@@ -76,6 +87,11 @@ LABEL = re.compile(
     r"|Q[1-9][0-9]* unanswered question|blind spot: [a-z_]+|(?P<verdict>verdict, judge seat))\] "
 )
 RULED_OUT = re.compile(r"Ruled out: \[[A-H][1-9][0-9]?\] ")
+#: What AM's no-model narrative answers for an empty axis: no finding, never shown.
+AM_PLACEHOLDERS = frozenset({
+    "Nothing settled yet.",
+    "No evidence gaps \u2014 every open finding has supporting provenance.",
+})  # fmt: skip
 #: A claim or question the parent of a follow-up left open, as publish labelled it (B8).
 CARRIED = re.compile(
     r"\[(?P<label>[A-H][1-9][0-9]?|Q[1-9][0-9]*) (?P<state>contested|unanswered|open)"
@@ -131,37 +147,52 @@ def trust(line: str, axis: str) -> str:
     return "settled" if settled and axis == "decided" else "unsettled"
 
 
+def collapse(text: str) -> str:
+    return " ".join(text.split())
+
+
 def gaps(answer: Any) -> dict[str, str]:
-    """Why each still-open line is open: ``items.still_open`` as summary -> gap code (I-048 a,
-    I18N-10). AM packs the items and the lines under one budget and may keep an item whose line
-    it dropped, so a line is found by its text, never by its place. A code outside ``GAP_NOTES``
-    is none, as is an agents_memory that sends no items."""
+    """Why each still-open line is open: ``items.still_open`` as its collapsed summary -> gap code
+    (I-048 a, I18N-10). AM packs the items and the lines under one budget and may keep an item
+    whose line it dropped, so a line is found by its text, never by its place; by the text as
+    the line is shown, whitespace collapsed, since AM checks a summary only for being non-empty
+    and sends the same raw string as the line and as the item. A code outside ``GAP_CODES`` is
+    none, as is an agents_memory that sends no items."""
     items = answer.get("items") if isinstance(answer, dict) else None
     found = items.get("still_open") if isinstance(items, dict) else None
     return {
-        item["summary"]: item["gap"]
+        collapse(item["summary"]): item["gap"]
         for item in (found if isinstance(found, list) else [])
         if isinstance(item, dict) and isinstance(item.get("summary"), str)
-        and isinstance(item.get("gap"), str) and item["gap"] in GAP_NOTES
+        and isinstance(item.get("gap"), str) and item["gap"] in GAP_CODES
     }  # fmt: skip
 
 
 def shown(row: dict, answer: Any, lang: str) -> list[tuple[str, str | None]]:
     """The lines one recalled investigation adds to the opening instruction, each with the gap
-    code of its still-open line (``GAP_NOTES``) or None."""
+    code of its still-open line (``GAP_CODES``) or None. The lines are kept under ``LINE_CHARS``,
+    counted as AM counts a line; the decided lines come first on the screen, the still-open ones
+    were kept first under the budget."""
     title = " ".join(str(row.get("title") or "").split())
     date = str(row.get("last_activity") or "")[:10]
     coded = gaps(answer)
-    lines = []
-    for axis in ("decided", "still_open"):
+    kept: dict[str, list[tuple[str, str | None]]] = {"decided": [], "still_open": []}
+    spent = 0
+    for axis in ("still_open", "decided"):  # AM's own order between the two: the gaps, the settled
         found = answer.get(axis) if isinstance(answer, dict) else None
         for line in found if isinstance(found, list) else []:
-            if isinstance(line, str) and line.strip():
-                label = tr(f"prompt.recall.{trust(line, axis)}", lang)
-                text = " ".join(line.split())
-                lines.append((f'[{label}] "{title}" ({date}): {text}',
-                              coded.get(text) if axis == "still_open" else None))  # fmt: skip
-    return lines
+            if not isinstance(line, str):
+                continue
+            text = collapse(line)
+            if not text or text in AM_PLACEHOLDERS:
+                continue
+            if spent + len(text) + 4 > LINE_CHARS:
+                continue  # dropped whole, as AM drops it; a shorter line after it may still fit
+            spent += len(text) + 4
+            label = tr(f"prompt.recall.{trust(line, axis)}", lang)
+            kept[axis].append((f'[{label}] "{title}" ({date}): {text}',
+                               coded.get(text) if axis == "still_open" else None))  # fmt: skip
+    return kept["decided"] + kept["still_open"]
 
 
 def carried(parent: Document) -> list[dict[str, str]]:

@@ -56,9 +56,10 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
      应该); newest first, three at most.
   2. Semantic search replaces the title match only when `search_memory` answers
      `degraded: false` with a hit in namespace `investigation` that step 1's rules keep.
-  3. `recall_investigation` (`budget_chars` 8,000, `narrative` false, so AM's model never
-     words the three recalls inside the 5 s, and `with_items` true) for each; only its `decided`
-     and `still_open` lines are used, each still-open line with the `gap` code of its item.
+  3. `recall_investigation` (`budget_chars` 1,000,000, enough for the whole investigation, as
+     AM's Workbench asks; `narrative` false, so AM's model never words the three recalls inside
+     the 5 s; and `with_items` true) for each; only its `decided` and `still_open` lines are
+     used, each still-open line with the `gap` code of its item.
 
   Each line starts with a trust label in the debate's language, then the earlier debate's
   title and date, then the line as AM gave it, so the label publish writes (seat, stance, final
@@ -68,13 +69,21 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   open is a code, never words on the line: AM sends the line as its summary alone and
   `items.still_open` beside it, and the event's `gaps` holds `no_provenance` (no source recorded
   yet) or `weak_evidence` (only uncertain or contradicting sources) for that line, `null` for
-  the others. The coded items pack first and repeat the lines, so the budget is twice the 4,000
-  the lines had. The lines are untrusted text: the runner puts them inside the fence of the
-  opening instruction only, under the header "Unverified claims from earlier debates", and ends
-  a line with a gap with its code's English sentence (`(no provenance recorded yet)` or `(only
-  uncertain/contradicting evidence)`): the prompt frame is English whatever the debate's
-  language. The web app's Memory tab never prints that sentence: it words the code in the
-  reader's language. An `a2a` seat gets the lines only when the
+  the others. AM packs the coded items first and these two lists last, under the one
+  `budget_chars`: a budget too small for the whole investigation drops the lines before the
+  items agents_debate never reads (under 8,000 a published debate of 16 or more items gave its
+  follow-up few lines or none). So the budget asked holds any investigation, and agents_debate
+  keeps the lines itself to 4,000 characters an investigation (design 12 section 9.8), counted
+  as AM counts a line: the still-open lines first, then the decided lines; a line that does not
+  fit is dropped whole and a shorter one after it is kept. An empty axis comes back from AM as
+  an English placeholder sentence ("Nothing settled yet."); it is no finding and is not shown.
+  The lines are untrusted text: the runner puts them inside the fence of the opening instruction
+  only, under the header "Unverified claims from earlier debates", and ends a line with a gap
+  with its code's sentence in the debate's language (`(no provenance recorded yet)` or `(only
+  uncertain/contradicting evidence)` in English, `（尚未记录来源）` or `（仅有不确定或相反的来源）`
+  in Chinese), as it words the header and the labels; the rest of the prompt frame is English.
+  The web app's Memory tab never prints that sentence: it words the code in the reader's
+  language. An `a2a` seat gets the lines only when the
   debate's `config.memory.share_with_remote` is `true` (default `false`); starting such a
   debate with an `a2a` seat writes one `memory.share_with_remote_enabled` audit row. The
   `memory.recalled` event, written before `debate.queued`, stores `status` (`ok`, `none` or

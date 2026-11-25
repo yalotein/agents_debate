@@ -22,8 +22,9 @@ from typing import TYPE_CHECKING, Any
 import psycopg
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
+from agents_debate.i18n import tr
 from agents_debate.providers.base import AgentResult
-from agents_debate.utils.prompt_boundary import GAP_NOTES
+from agents_debate.utils.prompt_boundary import GAP_CODES
 
 from . import store
 from .store import LeaseLost
@@ -62,18 +63,18 @@ def debate_config(row: dict, seats: list[dict]) -> DebateConfig:
     )  # fmt: skip
 
 
-def give_recall(engine: Any, seats: list[dict], recalled: dict | None) -> None:
+def give_recall(engine: Any, seats: list[dict], recalled: dict | None, lang: str = "en") -> None:
     """The lines start recalled go, fenced, into each debater's opening instruction; an ``a2a``
     seat gets them only when the event says they were shared (``memory.share_with_remote``).
 
-    A still-open line ends with the English sentence of its gap code (``gaps`` holds one code a
-    line; I-048 a): the prompt frame is English whatever the debate's language, and the screen
-    words the code itself."""
+    A still-open line ends with the sentence of its gap code (``gaps`` holds one code a line;
+    I-048 a) in the debate's ``lang``: ``prompt.recall.gap_*``, as the block's header and labels
+    are worded (design 40, I18N-10). The screen words the code itself."""
     payload = recalled or {}
     lines, codes = payload.get("lines") or [], payload.get("gaps") or []
     shown = [
-        f"{line} {GAP_NOTES[code]}"
-        if index < len(codes) and isinstance(code := codes[index], str) and code in GAP_NOTES
+        f"{line} {tr(f'prompt.recall.gap_{code}', lang)}"
+        if index < len(codes) and isinstance(code := codes[index], str) and code in GAP_CODES
         else line
         for index, line in enumerate(lines)
     ]  # fmt: skip

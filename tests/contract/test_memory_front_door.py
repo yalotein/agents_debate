@@ -21,6 +21,9 @@ team (B owns it, so B is a host of A's debate too); C is outside it.
    title (the gate's AM has no search index, so search is degraded), and not itself; the codes
    reach its ``memory.recalled`` event, one a line.
 9. The same round trip works in A's personal workspace.
+10. The fields the web app's pages read (row K.7) come through AD's HTTP face as AM sends them:
+    a team's invites name each invitee by email, a person's own invites name the inviter, and a
+    listed key carries its shape and when it was last used, never the key or its hash.
 """
 
 import json
@@ -36,7 +39,7 @@ from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
 from agents_debate.service.publish import INCLUDE, record
-from agents_debate.service.recall import BUDGET_CHARS
+from agents_debate.service.recall import BUDGET_CHARS, LINE_CHARS, shown
 from tests.service.support import PASSWORD, ended, join, new_team, person
 from tests.store.support import connect
 from tests.test_publish import A, B, claim, question, reply, src
@@ -177,6 +180,11 @@ def test_a_member_recalls_what_a_host_published_and_no_verdict(team, published):
                     B2: "weak_evidence"}  # fmt: skip
     assert sorted(coded["still_open"]) == sorted(gaps)  # every line bare, every line with its code
     assert not [note for note in NOTES if note in json.dumps(coded, ensure_ascii=False)]
+    # K:SVC-1: the budget recall at start asks holds every item of this publication, so each
+    # line is still there beside its code; nothing is left for AM's placeholders.
+    assert coded["budget"]["dropped"] == {
+        "what_matters_now": 0, "why": 0, "still_open": 0, "decided": 0, "items": 0
+    }  # fmt: skip
     assert "[verdict" not in json.dumps(
         recalled, ensure_ascii=False
     )  # step 7: no judge, no verdict
@@ -282,3 +290,54 @@ def test_the_same_round_trip_works_in_a_personal_workspace(api):
     assert "[A1 agreed] Lin (support): 试点公司的病假减少了。" in recalled["decided"]
     assert rows(a, a.user_id, debate) == ROWS
     assert replay(a, a.user_id, debate, doc) == replay(a, a.user_id, debate, doc)
+
+
+def test_the_fields_the_pages_read_come_through_agents_debates_http_face(api, team):
+    """Step 10 (K:CONTRACT-5): the gap codes are held above; these are the five other fields the
+    wave added, each read by a page. AM renames or drops one, its own tests change with it and
+    its gate stays green unless this step goes through AD's face as the pages do."""
+    guest = person()
+    made = api.post(
+        f"/ad/v1/w/{team.id}/invites",
+        headers=auth(team.b),
+        json={"user": guest.email, "role": "member"},
+    )
+    assert made.status_code == 201, made.text
+    pending = api.get(f"/ad/v1/w/{team.id}/invites", headers=auth(team.a)).json()["invites"]
+    assert {invite["email"] for invite in pending} == {guest.email}  # the Invites tab
+    mine = api.get("/ad/v1/invites", headers=auth(guest)).json()["invites"]
+    assert [(invite["invited_by_email"], invite["role"]) for invite in mine] == [
+        (team.b.email, "member")
+    ]  # the accept page
+    key = api.post("/ad/v1/keys", headers=auth(team.a), json={"label": "cli", "password": PASSWORD})
+    assert key.status_code == 201, key.text
+    minted = key.json()  # the one answer that shows the key
+    (listed,) = api.get("/ad/v1/keys", headers=auth(team.a)).json()["keys"]  # the keys page
+    assert (listed["key_id"], listed["last_used_at"]) == (minted["key_id"], None)
+    assert (listed["key_prefix"], listed["key_last4"]) == (
+        minted["api_key"][:10],
+        minted["api_key"][-4:],
+    )
+    assert len(listed["key_prefix"]) <= 10 and len(listed["key_last4"]) <= 4
+    assert not {"key_hash", "api_key"} & set(listed)
+    assert minted["api_key"] not in json.dumps(listed)
+
+
+def test_a_large_publication_keeps_its_lines_because_nothing_is_dropped(team, published):
+    """K:SVC-1 on AM's own packer: asked as recall at start asks, the answer still holds every
+    line of the publication beside every item, so ``shown`` reads each line with its code. The
+    live round trip of a publication over the old budget is
+    ``tests/service/test_publish_live.py``."""
+    coded = MemoryFrontDoor(Platform()).call("recall_investigation", team.b.token, team.id,
+                                             {"investigation_id": published.debate,
+                                              "budget_chars": BUDGET_CHARS,
+                                              "narrative": False, "with_items": True})  # fmt: skip
+    found = shown({"title": TOPIC, "last_activity": "2026-11-20"}, coded, "zh")
+    assert [(line.split("): ", 1)[1], code) for line, code in found] == [
+        ("[A1 agreed] Lin (support): 试点公司的病假减少了。", None),
+        ("Ruled out: [B1] Omar (oppose): 产出必然下降。 — conceded by Omar in round 3", None),
+        (Q1, "no_provenance"),
+        ("[blind spot: unanswered_question] 轮班岗位怎么办？", "no_provenance"),
+        (B2, "weak_evidence"),
+    ]  # fmt: skip
+    assert sum(len(line.split("): ", 1)[1]) + 4 for line, _ in found) <= LINE_CHARS

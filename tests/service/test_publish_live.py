@@ -14,7 +14,9 @@ A follow-up of the published debate recalls it first, whatever its topic, and ca
 claims and questions into its result; a follow-up of a debate never published still recalls the
 others. A record longer than AM's per-credential limit (50 a minute, the default the gate runs)
 is published across the wait, each attempt resuming where the last stopped, and a retry may not
-change ``include``.
+change ``include``. A follow-up of a published debate whose record is larger than a small budget
+still recalls its lines: agents_memory packs the coded items first and the lines last under the
+one budget, so recall at start asks for the whole investigation and keeps the lines itself.
 """
 
 import json
@@ -33,6 +35,7 @@ from agents_debate.faces.compose import _publish
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
+from agents_debate.service.recall import LINE_CHARS
 from tests import test_publish as fixture
 from tests.service import support
 from tests.service.support import join, new_team, person, serving
@@ -41,6 +44,11 @@ from tests.tier2 import requires_tier2
 
 pytestmark = requires_tier2
 SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]
+THREE = [
+    {"id": fixture.A, "name": "Lin", "stance": "support", "kind": "claude_code"},
+    {"id": fixture.B, "name": "Omar", "stance": "oppose", "kind": "claude_code"},
+    {"id": fixture.J, "name": "Kai", "stance": "neutral", "kind": "claude_code"},
+]
 
 
 def auth(who) -> dict:
@@ -230,3 +238,47 @@ def test_a_record_longer_than_the_rate_limit_is_published_across_the_wait(api, c
         "list_investigations", owner.token, team, {"limit": 9}
     )
     assert [i["finding_count"] for i in listed["investigations"] if i["id"] == debate] == [60]
+
+
+def test_a_follow_up_recalls_a_parent_whose_record_outgrows_a_small_budget(api):
+    """K:SVC-1: agents_memory packs the coded items first and the two lists agents_debate reads
+    last, under the one ``budget_chars``. A parent whose items come to more than the 8,000 the
+    wave asked gave its follow-up no line at all (``status`` ``none``, "nothing matched" on a
+    published parent) while the answer still held every item agents_debate never reads. Recall at
+    start now asks for the whole investigation and keeps the lines itself: each still-open line
+    with its code, then as many decided lines as the design's 4,000 characters hold."""
+    owner, host = person(), person()
+    team = new_team(owner)
+    join(owner, team, host)
+    text = ("The pilot held for every team that kept its hours: sick leave and output both"
+            " stayed flat. " * 2).strip()  # fmt: skip
+    ledger = {"claims": [
+        *(fixture.claim(f"A{n}", fixture.A, "agreed", text) for n in range(1, 13)),
+        *(fixture.claim(f"B{n}", fixture.B, "contested", text) for n in range(1, 13)),
+        *(fixture.claim(f"C{n}", fixture.J, "conceded", text) for n in range(1, 13)),
+    ], "questions": [], "blind_spots": []}  # fmt: skip
+    topic = f"Twelve points thrice {uuid.uuid4().hex[:6]}"
+    debate = support.ended(api, host, team, topic, THREE, ledger, no_synthesis("JUDGE_ABSENT"))[0]
+    done = api.post(f"/ad/v1/w/{team}/debates/{debate}/memory-publication", headers=auth(host))
+    assert (done.status_code, done.json()["counts"]["findings"]) == (200, 24), done.text
+    follow = api.post(f"/ad/v1/w/{team}/debates", headers=auth(host), json={
+        "topic": "Something else entirely", "seats": SEATS[:2], "from_debate_id": debate,
+        "start": True}).json()  # fmt: skip
+    (event,) = owner_rows("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+                          " AND type = 'memory.recalled'", follow["id"])[0]  # fmt: skip
+    api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(host))
+    assert (event["status"], event["investigations"]) == ("ok", [{"id": debate, "title": topic}])
+    lines, gaps = event["lines"], event["gaps"]
+    assert len(gaps) == len(lines)
+    open_ = [line.split("): ", 1)[1] for line, code in zip(lines, gaps) if code]
+    assert [line.partition("]")[0] + "]" for line in open_] == [
+        f"[B{n} contested]" for n in range(1, 13)
+    ]  # fmt: skip
+    assert [code for code in gaps if code] == ["no_provenance"] * 12
+    agreed = [line for line in lines if "[A" in line]
+    assert [line.partition("]")[0] + "]" for line in agreed] == [
+        f"[A{n} agreed]" for n in range(1, 7)
+    ]  # fmt: skip
+    assert not [line for line in lines if "Ruled out:" in line]  # the first that did not fit
+    spent = sum(len(line.split("): ", 1)[1]) + 4 for line in lines)
+    assert spent <= LINE_CHARS < spent + 246

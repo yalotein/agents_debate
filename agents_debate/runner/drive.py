@@ -192,7 +192,7 @@ class Driver:
             engine.setup(seating.debate_config(row, seats))
             self.web_search = bool((row["config"] or {}).get("web_search", True))
             seating.bind_remotes(self, engine, seats)
-            seating.give_recall(engine, seats, row["recalled"])
+            seating.give_recall(engine, seats, row["recalled"], row["language"])
             providers = [getattr(a, "provider", None) for a in engine.agents.values()]
             for provider in [*providers, engine.judge_provider]:
                 process = getattr(provider, "_process", None)

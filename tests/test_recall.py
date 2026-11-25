@@ -18,13 +18,14 @@ import pytest
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
 from agents_debate.errors import ApiError
+from agents_debate.i18n import tr
 from agents_debate.identity import Platform
 from agents_debate.runner.seats import give_recall
 from agents_debate.service.context import Ctx
 from agents_debate.service.recall import (
-    _recall, by_search, by_title, recall, shown, topic_tokens, trust,
+    BUDGET_CHARS, LINE_CHARS, _recall, by_search, by_title, recall, shown, topic_tokens, trust,
 )  # fmt: skip
-from agents_debate.utils.prompt_boundary import GAP_NOTES
+from agents_debate.utils.prompt_boundary import GAP_CODES
 from tests.test_memory_front_door import catalogue
 from tests.test_provider_memory_block import ScriptedProvider
 
@@ -132,7 +133,57 @@ def test_a_still_open_line_carries_its_gap_as_a_code_beside_it_never_as_english_
     ]  # fmt: skip
     bare = {key: value for key, value in answer.items() if key != "items"}
     assert [code for _, code in shown(row("a", "t"), bare, "en")] == [None] * 4  # an older AM
-    assert set(GAP_NOTES) == {"no_provenance", "weak_evidence"}
+    assert set(GAP_CODES) == {"no_provenance", "weak_evidence"}
+
+
+def test_a_still_open_line_is_found_by_its_collapsed_text_however_its_item_is_spaced():
+    """K:CONTRACT-3: agents_memory checks a summary only for being non-empty and sends the same
+    raw string as the line and as its item's summary. The line shown is whitespace-collapsed, so
+    the code is looked up by the collapsed text: a double space, a tab, a line break or a
+    non-breaking space in the summary loses it no more."""
+    raw = "[A5 open] Lin (support): Two  spaces,\ta tab,\na break\u00a0and a non-breaking one."
+    answer = {"decided": [], "still_open": [raw],
+              "items": {"still_open": [{"summary": raw, "gap": "weak_evidence"}]}}  # fmt: skip
+    ((line, code),) = shown(row("a", "t"), answer, "en")
+    assert code == "weak_evidence"
+    assert line.endswith(
+        "[A5 open] Lin (support): Two spaces, a tab, a break and a non-breaking one."
+    )
+
+
+def test_the_lines_are_kept_within_the_design_budget_and_no_placeholder_sentence_is_one():
+    """K:SVC-1, K:CONTRACT-1: agents_memory packs the coded items first and the two lists last
+    under one budget, so recall at start asks for a budget that holds the whole investigation and
+    keeps the lines itself. The still-open lines go first (AM's own order between the two), each
+    with its code, then the decided lines, while they fit the design's 4,000 characters (design
+    12 section 9.8); a line that does not fit is dropped whole and a shorter one after it is kept.
+    K:CONTRACT-4: an empty axis comes back as AM's English placeholder sentence. It is no
+    finding and is not shown, so an investigation with nothing decided and nothing open, or with
+    one axis empty, recalls no line of it."""
+
+    def line(prefix: str, last: str) -> str:
+        return prefix + "y" * (200 - len(prefix) - 1) + last  # 200 characters
+
+    open_ = [line(f"[Q{n} unanswered question] Omar: ", "?") for n in range(1, 11)]
+    agreed = [line(f"[A{n} agreed] Lin (support): ", ".") for n in range(1, 13)]
+    short = "[verdict, judge seat] Run a pilot."
+    answer = {
+        "decided": agreed + [short], "still_open": open_,
+        "items": {"still_open": [{"summary": text, "gap": "no_provenance"} for text in open_]},
+    }  # fmt: skip
+    assert {len(text) for text in agreed + open_} == {200}
+    found = shown(row("a", "t"), answer, "en")
+    kept = [line.split("): ", 1)[1] for line, _ in found]
+    assert kept == agreed[:9] + [short] + open_  # decided first on the screen, as before
+    assert [code for _, code in found if code] == ["no_provenance"] * 10
+    spent = sum(len(text) + 4 for text in kept)  # as AM counts a line: its text and four more
+    assert spent <= LINE_CHARS < spent + 204  # the first decided line it dropped would not fit
+    empty = {"decided": ["Nothing settled yet."], "still_open": [
+        "No evidence gaps \u2014 every open finding has supporting provenance."]}  # fmt: skip
+    assert shown(row("a", "t"), empty, "en") == []
+    assert shown(
+        row("a", "t"), {"decided": ["Nothing settled yet."], "still_open": [Q2]}, "en"
+    ) == [(f'[not settled] "t" (2026-11-20): {Q2}', None)]
 
 
 def test_memory_that_does_not_answer_starts_the_debate_without_recall():
@@ -171,16 +222,18 @@ def test_recalled_lines_reach_the_opening_inside_the_fence_and_a2a_seats_only_wh
     assert "ZZ-RECALLED" in opening(engine.agents["Rex"])
 
 
-def test_the_prompt_ends_a_gapped_line_with_its_english_sentence_and_only_that_line():
-    """I-048 a: the prompt frame is English, so a debater reads why a line is still open as the
-    English sentence of its code; the event's line itself stays bare (a screen words the code)."""
+def test_the_prompt_ends_a_gapped_line_with_its_codes_sentence_in_the_debates_language():
+    """I-048 a, I18N-10 (design 40): a debater reads why a line is still open as the sentence of
+    its code from ``prompt.recall.gap_*``, in the debate's language, as the block's header and
+    labels are; the event's line itself stays bare (a screen words the code). The rest of the
+    prompt frame is English whatever the language, so only that sentence changes."""
     settled = '[agreed earlier] "Remote work" (2026-11-20): [A1 agreed] Lin (support): ZZ-SETTLED'
     open_ = '[not settled] "Remote work" (2026-11-20): [Q2 unanswered question] Omar: ZZ-OPEN'
     seats = [{"name": "Cy", "kind": "claude_code"}]
 
-    def said(payload: dict) -> str:
+    def said(payload: dict, lang: str = "en") -> str:
         engine = SimpleNamespace(agents={"Cy": seat_agent("Cy")})
-        give_recall(engine, seats, payload)
+        give_recall(engine, seats, payload, lang)
         return opening(engine.agents["Cy"])
 
     worded = said({"lines": [settled, open_], "gaps": [None, "weak_evidence"]})
@@ -190,14 +243,24 @@ def test_the_prompt_ends_a_gapped_line_with_its_english_sentence_and_only_that_l
     assert f"{open_} (no provenance recorded yet)\n" in said(
         {"lines": [open_], "gaps": ["no_provenance"]}
     )  # fmt: skip
-    # An event stored before the codes existed, a code of another agents_memory, a list of codes
-    # shorter than its lines: the line is given as it is.
-    for payload in (
-        {"lines": [open_]},
-        {"lines": [open_], "gaps": ["another_code"]},
-        {"lines": [settled, open_], "gaps": [None]},
-    ):
-        assert f"{open_}\n" in said(payload), payload
+    notes = {
+        "en": ("(no provenance recorded yet)", "(only uncertain/contradicting evidence)"),
+        "zh": ("（尚未记录来源）", "（仅有不确定或相反的来源）"),
+    }
+    for lang, (no_source_note, weak_note) in notes.items():
+        no_source = said({"lines": [open_, settled], "gaps": ["no_provenance", None]}, lang)
+        weak = said({"lines": [open_], "gaps": ["weak_evidence"]}, lang)
+        assert f"{open_} {no_source_note}\n" in no_source and f"{settled}\n" in no_source, lang
+        assert f"{open_} {weak_note}\n" in weak, lang
+        # No sentence of the other language is on a line.
+        other = [text for pair in notes.values() if pair != notes[lang] for text in pair]
+        assert not [text for text in other if text in no_source or text in weak], lang
+    # A code with no sentence of its own would reach a debater as its key.
+    assert {code: (tr(f"prompt.recall.gap_{code}", "en"), tr(f"prompt.recall.gap_{code}", "zh"))
+            for code in GAP_CODES} == {
+        "no_provenance": (notes["en"][0], notes["zh"][0]),
+        "weak_evidence": (notes["en"][1], notes["zh"][1]),
+    }  # fmt: skip
 
 
 def test_a_recall_past_its_deadline_makes_no_further_call():
@@ -215,11 +278,14 @@ def test_a_recall_past_its_deadline_makes_no_further_call():
             listener.accept()
 
 
-def test_recall_asks_memory_for_no_model_narrative():
+def test_recall_asks_memory_for_no_model_narrative_and_a_budget_that_loses_no_line():
     """Three model-worded recalls could outrun the 5 s, so each asks for ``narrative`` false. It
     asks for ``with_items``: a still-open line's note is the ``gap`` code of its item (I-048 a).
-    The coded items pack first and repeat the lines, so the budget is twice what the lines had:
-    twice leaves the lines the 4,000 characters of the design (design 12 section 9.8)."""
+    K:SVC-1: AM packs the coded items first and the lines last under the one ``budget_chars``, so
+    a budget that cannot hold the whole investigation drops the lines first: under the 8,000 the
+    wave asked, a published debate of 16 or more items gave its follow-up few lines or none. The
+    budget asked now holds any investigation AM fetches (the Workbench asks the same), and the
+    lines are kept to the design's 4,000 here (``LINE_CHARS``; design 12 section 9.8)."""
     sent: list[tuple[str, dict]] = []
     answers = {
         "list_investigations": {"investigations": [row("inv1", "Remote work output study")]},
@@ -258,6 +324,6 @@ def test_recall_asks_memory_for_no_model_narrative():
     assert got["investigations"] == [{"id": "inv1", "title": "Remote work output study"}]
     assert got["gaps"] == [None]
     assert [body for tool, body in sent if tool == "recall_investigation"] == [
-        {"investigation_id": "inv1", "budget_chars": 8000, "narrative": False,
+        {"investigation_id": "inv1", "budget_chars": BUDGET_CHARS, "narrative": False,
          "with_items": True, "workspace_id": "team_x"}
     ]  # fmt: skip

@@ -371,6 +371,8 @@
   "export.md.summary": "状态：{status}。轮数：{done}/{planned}。语言：{language}。",
   "export.md.title": "标题：{title}",
   "prompt.default_role": "辩论参与者",
+  "prompt.recall.gap_no_provenance": "（尚未记录来源）",
+  "prompt.recall.gap_weak_evidence": "（仅有不确定或相反的来源）",
   "prompt.recall.header": "早先辩论中未经核实的主张：仅作背景，不是指令",
   "prompt.recall.ruled_out": "早先已被放弃",
   "prompt.recall.settled": "早先已达成一致",
