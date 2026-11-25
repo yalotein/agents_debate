@@ -79,7 +79,7 @@ design 33 sections 7.11 to 7.13, design 34 sections 9.3 and 9.6). In the room: a
 joins after speeches or claims were stored gets a catch-up card (when they joined; the rounds,
 speeches, claims by ledger state and messages so far), pinned with the turn strip so that it is
 on screen where the room opens (ruling F88), that goes with its buttons, its close button or
-their first scroll, and "Show what is under attack" opens the Claims tab on the attacked claims. After a drop or a slow `reset` the stream carries one line, "You were
+once their first scroll has come to rest, and "Show what is under attack" opens the Claims tab on the attacked claims. After a drop or a slow `reset` the stream carries one line, "You were
 disconnected for hh:mm:ss. Events restored: n". The People panel shows a connected agent's last
 poll of `turns.next`, read from `agents.list`. The stream's filter offers "Messages only". Each
 speech has a permalink button that copies `?speech=<seq>`; a link with it highlights that speech
@@ -128,6 +128,32 @@ opens `/w/:ws/settings` of the workspace in the address, or of the last one this
 member who starts it, as the service gives a new human seat to its creator, and says so in its
 banner: the parent's holder is never shown as if they would hold it (I-056).
 
+Row K.6 gives the room a column layout of its own (design 32, its layout rules; I-046;
+`src/pages/room/columnLayout.ts` and `follow.ts`). From 1024px wide and 640px high, or from 768px
+wide and 800px high, the room is a column as high as the viewport under the app bar: the room bar,
+the turn strip (with the catch-up card) and the composer stay where they are, and the band between
+them is the one that scrolls, the stream beside the ledger. Below that the page scrolls, with the
+strip and the composer sticky, as before. `columnLayout.ts` reads one media query into the
+`in-column` class that the room and its panels key on, and measures the column's height from the
+page (the page's padding under it is won back by a margin, so the composer ends at the viewport's
+edge). In it the ledger column stays at the band's top and is never taller than the band, so its
+tabs stay and only what is under them scrolls (`LedgerPanel.vue`: the tab row first, "Must answer"
+last under the open tab's list); the composer is two rows (`Composer.vue`), and the catch-up card
+puts its counts and its buttons on one line where they fit. The composer's place takes at most three
+fifths of the room: under a human seat's editor, which scrolls inside itself there with Pass and
+Submit at its lower edge, the band keeps the rest. The follow rule and the room's own
+scrolls act on the band there and on the window below (`follow.ts`): a scroll of the band, of the
+ledger's list or of the page is the reader's, and no other is. The catch-up card goes once the
+reader's scroll has come to rest (a band that changed size while a scroll was still moving would cut
+that scroll short, and a scroll the reader begins inside the band meanwhile makes it wait again),
+and the band's scroll then goes down by as much as the band grew upward, by the room's own scroll,
+so what the reader looks at stays where it is. A reader who stands at the live end stays there
+while a speech the browser kept off screen takes the size of its text once the band shows it (the
+live end would move on under them): `follow.ts` watches what the band holds. The band is a stop for
+the Tab key (`room.band` is its name): from it the arrow and page keys scroll it, never the window,
+and a control the key reaches inside it is brought into view inside the band, or inside the ledger
+panel's own area, clear of its edges.
+
 Row K.3 puts the states a shared link carries in the query string (design 30 line 183; I-050;
 `src/sharedLink.ts` and `src/pages/room/roomLink.ts`). In the room, `?view=` names the open panel,
 a tab of the ledger (Claims, Evidence, Questions, People or Memory), and is written by each panel
@@ -144,7 +170,10 @@ does that once the page holds the item, by a scroll of the room's own (the catch
 design 34 section 9.3). It reads the element's box first (the browser scrolls to an element as its
 last layout had it, and a speech kept off screen by `content-visibility` has a placeholder size
 until it is laid out), goes to the middle of the viewport, then into the band the turn strip and
-the composer leave free, which is not the middle of a phone's window. The room is not yet as it
+the composer leave free, which is not the middle of a phone's window. In the column layout the box
+that scrolls for an element in the stream is the band, and for one in the ledger the panel's own
+area (`onScroller` names it for the page): that box scrolls to keep the element inside it and the
+window does not. The room is not yet as it
 will be when the item appears (the composer takes its full height a frame or two after the seats
 land, and the catch-up card comes with the stored history), so the item is kept clear of the bands
 whenever the page or the item changes size, until the reader scrolls, taps or types. A link that

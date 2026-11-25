@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n, setLang } from '../i18n'
 import Room from '../pages/room/Room.vue'
+import { REST_MS } from '../pages/room/follow'
 import { prefs } from '../prefs'
 import { useRoom } from '../stores/room'
 import { useSession } from '../stores/session'
@@ -94,6 +95,30 @@ export function speech(seq: number, round: number, seatId: string, name: string,
   }
 }
 
+/** A ledger with two claims (A1 contested, with a reply that cites S2; B1 conceded), two sources (S1 cited for A1, S2 against it) and two questions: what a shared link can name. */
+export function linkedLedger(): Row {
+  return {
+    debate_id: 'd1',
+    claims: [
+      {
+        label: 'A1', seat_id: 's1', round: 1, text: 'Ships fast', status: 'contested',
+        evidence: [{ url: 'https://a.example/one', title: 'One', reachable: true, grounded: null }],
+        replies: [{
+          seat_id: 's2', round: 2, move: 'rebut', text: 'Needs tests',
+          evidence: [{ url: 'https://b.example/two', title: 'Two', reachable: false, grounded: null }],
+          answered_round: null, withdrawn_round: null,
+        }],
+      },
+      { label: 'B1', seat_id: 's2', round: 2, text: 'Conceded point', status: 'conceded', evidence: [], replies: [] },
+    ],
+    questions: [
+      { label: 'Q1', seat_id: 's2', to_seat_id: 's1', claim: 'A1', text: 'What is the cost?', status: 'open', round: 2 },
+      { label: 'Q2', seat_id: null, to_seat_id: null, claim: null, text: 'Who pays?', status: 'open', round: 2 },
+    ],
+    blind_spots: [],
+  }
+}
+
 export function sampleEvents(): Row[] {
   return [
     { seq: 1, type: 'round.started', round: 1, seat_id: null, at: '2026-11-23T08:01:05Z', actor: { kind: 'runner', id: null }, v: 1, debate_id: 'd1', payload: { stage: 'opening' } },
@@ -130,15 +155,24 @@ export const sampleAgents = (): Row => ({
   next_cursor: null,
 })
 
-/** `window.matchMedia` as a browser at 390 wide (`narrow`) or a desktop answers it; the return resizes. */
+/** `window.matchMedia` as a browser at 390 wide (`narrow`) or a desktop answers it; the return resizes. Each query is answered as that browser would answer it: one that asks for a maximum width is true on the phone, any other (the room's column layout asks for a minimum) on the desktop. */
 export function stubMatchMedia(narrow: boolean): (next: boolean) => void {
-  const listeners = new Set<(event: { matches: boolean }) => void>()
+  type Listener = (event: { matches: boolean }) => void
+  const listeners = new Map<string, Set<Listener>>()
+  const of = (query: string) => {
+    const mine = listeners.get(query) ?? new Set<Listener>()
+    listeners.set(query, mine)
+    return mine
+  }
+  const matches = (query: string, phone: boolean) => (query.includes('max-width') ? phone : !phone)
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('max-width') ? narrow : !narrow,
-    addEventListener: (_type: string, fn: (event: { matches: boolean }) => void) => listeners.add(fn),
-    removeEventListener: (_type: string, fn: (event: { matches: boolean }) => void) => listeners.delete(fn),
+    matches: matches(query, narrow),
+    addEventListener: (_type: string, fn: Listener) => void of(query).add(fn),
+    removeEventListener: (_type: string, fn: Listener) => void of(query).delete(fn),
   }))
-  return (next) => listeners.forEach((fn) => fn({ matches: next }))
+  return (next) => {
+    for (const [query, mine] of listeners) for (const fn of mine) fn({ matches: matches(query, next) })
+  }
 }
 
 export interface RoomOptions {
@@ -157,6 +191,7 @@ export interface RoomOptions {
 
 /** What every room test runs after itself. */
 export function resetRoom() {
+  vi.restoreAllMocks() // what a test spied (a scroller it drew, a box it placed) is the page's own again
   useRoom().leave()
   document.body.innerHTML = ''
   window.history.replaceState(null, '', '/')
@@ -260,8 +295,75 @@ export function scrollToDispatchesScroll() {
   vi.stubGlobal('scrollTo', vi.fn(() => window.dispatchEvent(new Event('scroll'))))
 }
 
+/** The room's two layouts (columnLayout.ts): the column layout, where the band scrolls, and the page layout below it, where the window scrolls. */
+export type Layout = 'desk' | 'phone'
+
+/** The room's scroller as a browser reports it in a unit test, which has no layout: the band in the column layout (`desk`), the window below that (`phone`). `size` is how long the room's content is and how much of it is in view. A scroll is clamped as a browser clamps it, and its scroll event comes at once, before the next frame, as a browser dispatches it. Drawn before the room is mounted, so that its opening scroll is seen. */
+export function drawScroller(layout: Layout, size: { extent: number; view: number }) {
+  const state = { top: 0, asked: null as number | null }
+  const panel = new WeakMap<Element, number>() // where the ledger panel's own scroll area stands
+  const view = () => (layout === 'desk' ? size.view : window.innerHeight)
+  const clamp = (top: number) => Math.max(0, Math.min(top, size.extent - view()))
+  const box = () => document.querySelector('.band') ?? window
+  const told = () => box().dispatchEvent(new Event('scroll'))
+  const isBand = (el: object) => el instanceof HTMLElement && el.classList.contains('band')
+  // The ledger panel's own scroll area (LedgerPanel.vue) scrolls by itself in the column layout.
+  const scrolls = (el: object) => el instanceof HTMLElement && (isBand(el) || el.classList.contains('panel-scroll'))
+  if (layout === 'desk') {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isBand(this) ? size.extent : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isBand(this) ? size.view : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return isBand(this) ? state.top : ((scrolls(this) && (panel.get(this) ?? 0)) || 0)
+    })
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation(function (this: HTMLElement, top: number) {
+      if (!scrolls(this)) return
+      state.asked = top // what the room asked for, before a browser clamped it
+      if (isBand(this)) state.top = clamp(top)
+      else panel.set(this, Math.max(0, top))
+      this.dispatchEvent(new Event('scroll'))
+    })
+  } else {
+    vi.spyOn(document.body, 'scrollHeight', 'get').mockImplementation(() => size.extent)
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => state.top)
+    vi.stubGlobal('scrollTo', vi.fn((options: ScrollToOptions) => {
+      state.asked = options.top ?? 0
+      state.top = clamp(state.asked)
+      told()
+    }))
+  }
+  return {
+    /** Where the room's content is scrolled to now. */
+    get top() {
+      return state.top
+    },
+    /** The last place the room asked to scroll to (the band, or the ledger panel's own area), before a browser clamped it; null while it asked for none. */
+    get asked() {
+      return state.asked
+    },
+    /** The browser scrolls the content to `top` for a control the keyboard just focused; it reports that a frame later. */
+    move(top: number) {
+      state.asked = null
+      state.top = clamp(top)
+    },
+    /** The reader scrolls the room's content to `top`. */
+    reader(top: number) {
+      state.top = clamp(top)
+      told()
+    },
+    /** The browser reports a scroll while the room stands where it is (the page settling after its first render). */
+    settles: told,
+  }
+}
+
 /** Let a frame pass, as the browser does between a scroll and what follows it. */
 export const nextFrame = () => new Promise<void>((done) => setTimeout(done, 40))
+
+/** The reader's scroll has come to rest: what waited for that (the catch-up card's going) has happened. */
+export const rest = () => new Promise<void>((done) => setTimeout(done, REST_MS + 40))
 
 /** A page's ResizeObserver in a unit test: nothing fires by itself, for a unit test has no layout;
  * `FakeResizeObserver.resized` fires the observers that watch any of the elements, as the browser

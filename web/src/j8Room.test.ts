@@ -1,6 +1,8 @@
 // Row J.8 (NEW-278), the room's stream: the late-joiner catch-up card, the restored-after-disconnect
 // line, "Messages only", speech permalinks, and a connected agent's last seen (design 32 section 7.5,
-// design 34 sections 9.3 and 9.6). Every room mount also fails on any "[Vue warn]" it prints.
+// design 34 sections 9.3 and 9.6). The room's content scrolls in the band in the column layout and
+// in the window below that (columnLayout.ts): each scroll is stated for both. Every room mount also fails
+// on any "[Vue warn]" it prints.
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SeatOut } from './api/debates'
@@ -11,11 +13,19 @@ import { catchUp } from './pages/room/catchUp'
 import { useRoom } from './stores/room'
 import { failOnVueWarn } from './testSupport/vueWarn'
 import {
-  FakeSource, mountRoom, nextFrame, resetRoom, sampleDebate, sampleEvents, scrollToDispatchesScroll, speech,
+  drawScroller, FakeSource, mountRoom, nextFrame, resetRoom, rest, sampleDebate, sampleEvents, scrollToDispatchesScroll,
+  speech, type Layout,
 } from './testSupport/roomKit'
 import { toasts } from './toast'
 
 const squash = (text: string) => text.replace(/\s+/g, ' ')
+/** The room's two layouts, each with its own scroller: a page 1400 long, 400 of it in view. */
+const LAYOUTS: Layout[] = ['desk', 'phone']
+/** A room drawn in `layout`, with its scroller beside it. */
+const drawn = (layout: Layout) => ({
+  scroll: drawScroller(layout, { extent: 1400, view: 400 }),
+  room: mountRoom({ narrow: layout === 'phone' }),
+})
 const ana = { id: 's1', name: 'Ana', stance: 'support', kind: 'claude_code', role: '' } as SeatOut
 const bot = { id: 's2', name: 'Bot', stance: 'oppose', kind: 'connected', role: '' } as SeatOut
 const speechEntry = (seq: number, seat: SeatOut, speaker: string, round: number): Entry => ({
@@ -56,7 +66,6 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
 
   it('is not shown for a debate nobody has spoken in, and goes with "Read from the start" or its close button', async () => {
     const check = failOnVueWarn()
-    vi.stubGlobal('scrollTo', vi.fn())
     const fresh = await mountRoom({
       events: [],
       ledger: { debate_id: 'd1', claims: [], questions: [], blind_spots: [] },
@@ -66,11 +75,17 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
     expect(fresh.wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
     fresh.wrapper.unmount()
 
-    const { wrapper } = await mountRoom()
-    await wrapper.get('[data-testid="catchup-read-start"]').trigger('click')
-    expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
-    expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 0 })
-    wrapper.unmount()
+    // "Read from the start" scrolls the room's content to its first speech: the band in the column
+    // layout, the window below that.
+    for (const layout of LAYOUTS) {
+      const { scroll, room } = drawn(layout)
+      const { wrapper } = await room
+      await wrapper.get('[data-testid="catchup-read-start"]').trigger('click')
+      expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
+      expect(scroll.top).toBe(0)
+      if (layout === 'phone') expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 0 })
+      wrapper.unmount()
+    }
 
     const again = await mountRoom()
     await again.wrapper.get('[data-testid="catchup-dismiss"]').trigger('click')
@@ -78,75 +93,62 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
     again.wrapper.unmount()
   })
 
-  it('is dismissed by the reader scrolling, not by the room following the live end or by the page settling', async () => {
-    scrollToDispatchesScroll()
-    const check = failOnVueWarn()
-    const { wrapper } = await mountRoom()
-    FakeSource.latest?.open()
-    await flushPromises()
-    check()
-    expect(window.scrollTo).toHaveBeenCalled() // the room opened at the live end: its own scroll
-    expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(true)
-
-    // A new speech while the reader is at the live end: the room scrolls again, still not the reader.
-    FakeSource.latest?.emit('speech.accepted', speech(5, 2, 's1', 'Ana', 'Third speech.', '2026-11-23T08:03:20Z'))
-    await nextFrame()
-    await flushPromises()
-    expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(true)
-
-    // The page settles after its first render (a panel loads and it gets shorter): the browser keeps
-    // the reader at the live end and reports a scroll all the same, after the room's own frame.
-    const height = vi.spyOn(document.body, 'scrollHeight', 'get')
-    const where = vi.spyOn(window, 'scrollY', 'get')
-    try {
-      height.mockReturnValue(1400)
-      where.mockReturnValue(window.innerHeight) // 768 in jsdom: the last line of a 1400 page
-      await nextFrame()
-      window.dispatchEvent(new Event('scroll'))
+  for (const layout of LAYOUTS) {
+    it(`is dismissed once the reader's scroll has come to rest (${layout}), not by the room following the live end or by the page settling`, async () => {
+      const { scroll, room } = drawn(layout)
+      const check = failOnVueWarn()
+      const { wrapper } = await room
+      FakeSource.latest?.open()
       await flushPromises()
-      expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(true)
+      check()
+      expect(scroll.top).toBe(layout === 'desk' ? 1000 : 1400 - window.innerHeight) // at the live end: its own scroll
+      const card = () => wrapper.find('[data-testid="catchup-card"]').exists()
+      expect(card()).toBe(true)
 
-      where.mockReturnValue(600) // the reader scrolls up, away from the live end
-      window.dispatchEvent(new Event('scroll'))
-      await flushPromises()
-      expect(wrapper.find('[data-testid="catchup-card"]').exists()).toBe(false)
-    } finally {
-      height.mockRestore()
-      where.mockRestore()
-    }
-  })
-
-  it('stays while the keyboard brings controls into view, so its own buttons can be reached', async () => {
-    scrollToDispatchesScroll()
-    const check = failOnVueWarn()
-    const { wrapper } = await mountRoom()
-    FakeSource.latest?.open()
-    await flushPromises()
-    check()
-    const card = () => wrapper.find('[data-testid="catchup-card"]').exists()
-
-    // The keyboard goes to the top of the page: the browser scrolls the focused control into view.
-    const height = vi.spyOn(document.body, 'scrollHeight', 'get')
-    const where = vi.spyOn(window, 'scrollY', 'get')
-    try {
-      height.mockReturnValue(1400)
-      where.mockReturnValue(0) // the top of the page, where the first control stands
-      ;(wrapper.get('a').element as HTMLElement).dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      // A new speech while the reader is at the live end: the room scrolls again, still not the reader.
+      FakeSource.latest?.emit('speech.accepted', speech(5, 2, 's1', 'Ana', 'Third speech.', '2026-11-23T08:03:20Z'))
       await nextFrame()
-      window.dispatchEvent(new Event('scroll')) // reported a frame later
+      await flushPromises()
+      expect(card()).toBe(true)
+
+      // The page settles after its first render (a panel loads and it gets shorter): the browser keeps
+      // the reader at the live end and reports a scroll all the same, after the room's own frame.
+      scroll.settles()
+      await flushPromises()
+      expect(card()).toBe(true)
+
+      scroll.reader(600) // the reader scrolls up, away from the live end
+      await flushPromises()
+      expect(card()).toBe(true) // while the scroll is still moving: a band that changed size under it would cut it short
+      await rest()
+      expect(card()).toBe(false) // once it has come to rest
+      wrapper.unmount()
+    })
+
+    it(`stays while the keyboard brings controls into view (${layout}), so its own buttons can be reached`, async () => {
+      const { scroll, room } = drawn(layout)
+      const check = failOnVueWarn()
+      const { wrapper } = await room
+      FakeSource.latest?.open()
+      await flushPromises()
+      check()
+      const card = () => wrapper.find('[data-testid="catchup-card"]').exists()
+
+      // The keyboard goes to the first speech: the browser scrolls the focused control into view.
+      scroll.move(0)
+      ;(wrapper.get('[data-testid="permalink-2"]').element as HTMLElement).dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await nextFrame()
+      scroll.settles() // reported a frame later
       await flushPromises()
       expect(card()).toBe(true)
 
       await new Promise((done) => setTimeout(done, 150)) // no focus change now: the reader scrolls
-      where.mockReturnValue(300)
-      window.dispatchEvent(new Event('scroll'))
-      await flushPromises()
+      scroll.reader(300)
+      await rest()
       expect(card()).toBe(false)
-    } finally {
-      height.mockRestore()
-      where.mockRestore()
-    }
-  })
+      wrapper.unmount()
+    })
+  }
 
   it('counts claims by the ledger states, and by their events when the ledger is missing', () => {
     const entries: Entry[] = [speechEntry(2, ana, 'Ana', 1), { kind: 'message', seq: 3, id: 'm1', sender: 'host', messageKind: 'comment', target: null, text: 'Note.' }]
@@ -276,9 +278,11 @@ describe('"Messages only" and speech permalinks in the transcript (design 32 sec
   it('opens the room on that speech instead of at the live end', async () => {
     scrollToDispatchesScroll()
     const check = failOnVueWarn()
+    const scroll = drawScroller('desk', { extent: 1400, view: 400 })
     const { wrapper } = await mountRoom({ query: { speech: '2' } })
     check()
     expect(window.scrollTo).not.toHaveBeenCalled()
+    expect(scroll.top).toBe(0) // the band is not scrolled to the live end either
     expect(wrapper.get('#seq-2').classes()).toContain('speech-highlighted')
     expect(document.getElementById('seq-2')?.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   })

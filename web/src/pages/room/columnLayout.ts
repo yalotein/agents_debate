@@ -1,0 +1,46 @@
+// The room's column layout (design 32, its layout rules; issue I-046). Where the window leaves the
+// room's bands enough height, the room is a column as high as the viewport under the app bar: the
+// room bar, the turn strip and the composer stay where they are, and the band between them is the
+// one that scrolls. From 1024px, where the stream and the ledger stand side by side, that is from
+// 640px high; from 768px, where the switch between them and a room bar of two rows stand in the
+// column too, from 800px. Below that the page scrolls, with the turn strip and the composer sticky,
+// as before. Room.vue and the panels in it key the layout on the `in-column` class this gives, read
+// from this query, so the page and what scrolls in it never disagree.
+import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+
+export const COLUMN = '(min-width: 1024px) and (min-height: 640px), (min-width: 768px) and (min-height: 800px)'
+
+/** Whether the page is in the column layout; kept as the page is resized. */
+export function useColumnLayout(): Ref<boolean> {
+  const query = typeof window.matchMedia === 'function' ? window.matchMedia(COLUMN) : null
+  const inColumn = ref(query?.matches ?? false)
+  const changed = (event: MediaQueryListEvent) => (inColumn.value = event.matches)
+  query?.addEventListener('change', changed)
+  onBeforeUnmount(() => query?.removeEventListener('change', changed))
+  return inColumn
+}
+
+/** Gives the room's column its height in the column layout: from where the page puts it to the
+ * bottom of the viewport, with the page's own padding under it won back (a margin of as much), so
+ * the composer ends at the viewport's edge and the window does not scroll. Measured from the page,
+ * so the app bar, the page's own padding, the breadcrumb and the offline banner are each as they
+ * are. Below the column layout the column has no height and no margin of its own. */
+export function useColumnHeight(column: Ref<HTMLElement | null>, inColumn: Ref<boolean>, online: Ref<boolean>): void {
+  const fit = () => {
+    const el = column.value
+    if (!el) return
+    if (!inColumn.value) {
+      el.style.removeProperty('height')
+      el.style.removeProperty('margin-bottom')
+      return
+    }
+    const under = parseFloat(getComputedStyle(el.parentElement!).paddingBottom) || 0
+    const top = el.getBoundingClientRect().top + window.scrollY
+    el.style.height = `${Math.max(0, document.documentElement.clientHeight - top)}px`
+    el.style.marginBottom = under ? `-${under}px` : ''
+  }
+  watch([column, inColumn], fit, { flush: 'post' }) // once the column is in the page
+  watch(online, () => void nextTick(fit)) // the offline banner comes and goes above the room
+  window.addEventListener('resize', fit)
+  onBeforeUnmount(() => window.removeEventListener('resize', fit))
+}

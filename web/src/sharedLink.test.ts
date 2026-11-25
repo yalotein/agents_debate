@@ -4,7 +4,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { named, onFreeBand, reportTab, revealIn, roomView, withNamed } from './sharedLink'
+import { named, onFreeBand, onScroller, reportTab, revealIn, roomView, withNamed } from './sharedLink'
 import { FakeResizeObserver, nextFrame, stubResizeObserver } from './testSupport/roomKit'
 
 const place = (top: number, bottom: number): DOMRect =>
@@ -72,6 +72,7 @@ beforeEach(stubResizeObserver)
 afterEach(() => {
   document.body.innerHTML = ''
   onFreeBand(() => [0, window.innerHeight])
+  onScroller(() => null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -249,6 +250,63 @@ describe('revealIn brings what a link names into view', () => {
     FakeResizeObserver.resized(document.body)
     expect(page.scrollTo).not.toHaveBeenCalled()
     document.body.innerHTML = ''
+  })
+
+  it("inside a box of the page that scrolls by itself (the room's band in the column layout): the box scrolls and not the window, and what changes under the element is the box", async () => {
+    const page = drawPage(() => [0, 844])
+    // A band 400 high, from 200 to 600 on the page. An element the browser brings into view is centred
+    // in it as the band is then, and stands higher by as much as the band has been scrolled since.
+    const band = document.createElement('div')
+    document.body.appendChild(band)
+    let frame = place(200, 600)
+    let top = 0 // the band's scroll
+    const scrolled: number[] = [] // what the page asked of the band, in order
+    Object.defineProperty(band, 'scrollTop', {
+      get: () => top,
+      set: (at: number) => {
+        scrolled.push(at)
+        top = at
+      },
+      configurable: true,
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this === band) return frame
+      if (!this.classList.contains('item')) return place(0, 0)
+      const height = page.spots.get(this.id)?.height ?? 278
+      const at = 200 + (400 - height) / 2 - top
+      return place(at, at + height)
+    })
+    onScroller(() => band)
+    page.spots.set('seq-8', { at: 782, height: 100 })
+    const speech = await show('seq-8')
+    const box = () => document.getElementById('seq-8')!.getBoundingClientRect()
+    expect(scrolled).toEqual([]) // centred in the band, clear of both its edges: nothing moves
+    expect(page.scrollTo).not.toHaveBeenCalled() // and the window never does
+    await nextFrame()
+    // The band gets shorter (the composer under it takes its full height): what ends under its
+    // bottom edge, and fits, goes above it, by the band's own scroll.
+    frame = place(200, 380)
+    expect(clear(box(), [200, 380])).toBe(false)
+    FakeResizeObserver.resized(band)
+    expect(scrolled).toEqual([70]) // 450, its bottom edge, up to the band's
+    expect(clear(box(), [200, 380])).toBe(true)
+    band.dispatchEvent(new Event('scroll')) // the event of that refit is not the reader's either
+    await nextFrame()
+    frame = place(200, 300)
+    FakeResizeObserver.resized(band)
+    expect(scrolled).toEqual([70, 150]) // the band changed under it again: kept, as long as it fits
+    expect(clear(box(), [200, 300])).toBe(true)
+    expect(page.scrollTo).not.toHaveBeenCalled()
+    await nextFrame()
+    await nextFrame()
+    top = 0 // the reader scrolls the band back up: the element ends under its bottom edge again
+    band.dispatchEvent(new Event('scroll'))
+    frame = place(200, 380)
+    FakeResizeObserver.resized(band)
+    expect(scrolled).toEqual([70, 150]) // from there the band is theirs
+    expect(clear(box(), [200, 380])).toBe(false)
+    speech.unmount()
+    band.remove()
   })
 
   it('once each time the page comes to hold it', async () => {

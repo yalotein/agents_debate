@@ -57,14 +57,21 @@ export function reportTab(query: LocationQuery | undefined): 'transcript' | 'evi
 }
 
 /** What a page does around a scroll of its own; the room keeps its catch-up card through one (design 34 section 9.3). */
-let ownScroll: (scroll: () => void) => void = (scroll) => scroll()
+let aroundOwnScroll: (scroll: () => void) => void = (scroll) => scroll()
 export const onOwnScroll = (handler: (scroll: () => void) => void): void => {
-  ownScroll = handler
+  aroundOwnScroll = handler
 }
+/** Runs `scroll` as a scroll of the page's own, wherever it is made: what the page does around one is done around it. */
+export const ownScroll = (scroll: () => void): void => aroundOwnScroll(scroll)
 /** The band of the viewport a page leaves free of its sticky bands (its top and bottom edge); the room sets its own. */
 let freeBand: () => [number, number] = () => [0, window.innerHeight]
 export const onFreeBand = (band: () => [number, number]): void => {
   freeBand = band
+}
+/** The box of a page that scrolls in place of its window for the element given: the box's own area is then what is free (the room's band in its column layout, and the ledger panel in it). Null, the page itself scrolls. */
+let scrollerOf: (el: HTMLElement) => HTMLElement | null = () => null
+export const onScroller = (find: (el: HTMLElement) => HTMLElement | null): void => {
+  scrollerOf = find
 }
 
 const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0)
@@ -72,20 +79,28 @@ const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFram
 /** Whether the scroll events before the next frame are those of a scroll made here. */
 let owed = false
 
-/** Scrolls the page to `top`: the scroll event it causes comes before the next frame, and is not the reader's. */
-function scrollTo(top: number): void {
+/** Scrolls to `top` the page, or the box of it that scrolls (`scroller`): the scroll event it causes comes before the next frame, and is not the reader's. */
+function scrollTo(top: number, scroller: HTMLElement | null): void {
   owed = true
-  window.scrollTo({ top })
+  if (scroller) scroller.scrollTop = top
+  else window.scrollTo({ top })
   frame(() => (owed = false))
 }
 
-/** Moves the page so the element is where the page leaves it free: what lies under the band's top edge goes below it, and what fits in the band is kept above its bottom edge. */
+/** Moves the page so the element is where the page leaves it free: what lies under the band's top edge goes below it, and what fits in the band is kept above its bottom edge. In a box of the page that scrolls by itself, the box's own area is the band. */
 function fit(el: HTMLElement): void {
   if (!el.getClientRects().length) return // gone from the page meanwhile (another tab was opened)
-  const [top, bottom] = freeBand()
   const box = el.getBoundingClientRect()
-  if (box.top < top) scrollTo(window.scrollY + box.top - top)
-  else if (box.height <= bottom - top && box.bottom > bottom) scrollTo(window.scrollY + box.bottom - bottom)
+  const scroller = scrollerOf(el)
+  if (scroller) {
+    const area = scroller.getBoundingClientRect()
+    if (box.top < area.top) scrollTo(scroller.scrollTop + box.top - area.top, scroller)
+    else if (box.height <= area.height && box.bottom > area.bottom) scrollTo(scroller.scrollTop + box.bottom - area.bottom, scroller)
+    return
+  }
+  const [top, bottom] = freeBand()
+  if (box.top < top) scrollTo(window.scrollY + box.top - top, null)
+  else if (box.height <= bottom - top && box.bottom > bottom) scrollTo(window.scrollY + box.bottom - bottom, null)
 }
 
 /** Scrolls to the element once it is in the page: to the middle of the viewport (a page's sticky bars cover its edges), then into what the page leaves free of its own sticky bands, where it is kept. */
@@ -112,9 +127,12 @@ let keeping: (() => void) | null = null
 /** Keeps the element where the page leaves it free while the page changes under it. A page is not yet as it will be in the moments after it comes to hold what a link names: in the room the composer takes its full height a frame or two after the debate's seats land, and the catch-up card comes with the stored history, so what the page leaves free shrinks under the speech just fitted into it. The element is fitted again whenever the page or the element changes size, until the reader scrolls, taps or types: from there the page is theirs. Returns what ends it. */
 function keep(el: HTMLElement): () => void {
   keeping?.()
+  // What scrolls under the element: a box of the page, else the page itself. Its reader is told by its own scroll events, and what changes size under the element is its box, not the page.
+  const scroller = scrollerOf(el)
+  const page: EventTarget = scroller ?? window
   const end = () => {
     observer?.disconnect()
-    window.removeEventListener('scroll', onScroll)
+    page.removeEventListener('scroll', onScroll)
     for (const name of TOLD) window.removeEventListener(name, end)
     if (keeping === end) keeping = null
   }
@@ -122,9 +140,9 @@ function keep(el: HTMLElement): () => void {
     if (!owed) end()
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => ownScroll(() => fit(el))) : undefined
-  observer?.observe(document.body)
+  observer?.observe(scroller ?? document.body)
   observer?.observe(el)
-  window.addEventListener('scroll', onScroll, { passive: true })
+  page.addEventListener('scroll', onScroll, { passive: true })
   for (const name of TOLD) window.addEventListener(name, end)
   keeping = end
   return end

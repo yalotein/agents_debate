@@ -82,7 +82,7 @@ If the service later sends speech text in pieces, the turn block fills in as the
 
 1. The client loads the debate summary (`debates.get`: status, round, seats, the current turn, the last `seq`), then opens the stream from the start. The server sends the stored events first and switches to live with no gap.
 2. The room opens scrolled to the live turn, following it. Finished speeches are shown finished; nothing is replayed as if it were being written.
-3. Above the stream a catch-up card appears once: "You joined at 00:41:07. So far: 2 rounds, 9 speeches, 14 claims (2 open, 5 contested, 1 unanswered), 2 messages." with the buttons "Read from the start" and "Show what is under attack". It is dismissed by either button, by its `x`, or by scrolling.
+3. Above the stream a catch-up card appears once: "You joined at 00:41:07. So far: 2 rounds, 9 speeches, 14 claims (2 open, 5 contested, 1 unanswered), 2 messages." with the buttons "Read from the start" and "Show what is under attack". It is dismissed by either button, by its `x`, or by scrolling (once that scroll has come to rest, so that a band which changed size under a scroll still moving would not cut it short, and without moving what the reader looks at: design 32, its layout rules).
 4. The live turn shows the right phase and a timer already at the right value, because timers come from server timestamps and the offset between server and client clocks measured at connect.
 5. Everyone else sees the newcomer in People within two seconds, and the HERE count changes. There is no toast for joins and leaves: with many viewers, they are noise.
 6. An ended debate opens the same way without the live part: the Transcript tab is the replay.

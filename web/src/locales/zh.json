@@ -476,6 +476,7 @@
   "room.panels": "房间面板",
   "room.stream": "实时发言",
   "room.waiting_first": "等待第一次发言。由 {name} 先发言。",
+  "room.band": "实时发言与账本",
   "room.speaking": "{name} 正在发言。发言保存后会显示在这里。",
   "room.sending": "正在发送",
   "room.not_sent": "未发送",

@@ -16,6 +16,7 @@ import CatchUpCard from './pages/room/CatchUpCard.vue'
 import {
   dialogButtons,
   dialogText,
+  drawScroller,
   FakeSource,
   mountRoom,
   NOW,
@@ -168,16 +169,25 @@ describe('the in-room sign-in dialog', () => {
 })
 
 describe('the room as a late joiner and a reader opens it', () => {
-  it('the catch-up card is pinned with the turn strip, where the room opens at the live end', async () => {
-    const { wrapper } = await mountRoom()
-    FakeSource.latest?.open()
-    await flush()
-    expect(window.scrollTo).toHaveBeenCalled() // opened at the live end (design 34 section 9.3.2)
-    expect(wrapper.find('.sticky-strip [data-testid="catchup-card"]').exists()).toBe(true)
-    expect(readFileSync(join(__dirname, 'pages/room/Room.vue'), 'utf8')).toMatch(
-      /\.sticky-strip \{ position: sticky/,
-    )
-  })
+  for (const layout of ['desk', 'phone'] as const) {
+    it(`the catch-up card is pinned with the turn strip, where the room (${layout}) opens at the live end`, async () => {
+      const scroll = drawScroller(layout, { extent: 1400, view: 400 })
+      const { wrapper } = await mountRoom({ narrow: layout === 'phone' })
+      FakeSource.latest?.open()
+      await flush()
+      // Opened at the live end (design 34 section 9.3.2): in the column layout the band is scrolled
+      // and the window is not; below that the window is scrolled and the band is no scroller.
+      expect(scroll.top).toBe(layout === 'desk' ? 1000 : 1400 - window.innerHeight)
+      expect(vi.mocked(window.scrollTo).mock.calls.length > 0).toBe(layout === 'phone')
+      expect(wrapper.find('.sticky-strip [data-testid="catchup-card"]').exists()).toBe(true)
+      // Below the column layout the strip is sticky over the page; in it the strip is a band of the
+      // column, and the band under it is what scrolls.
+      const style = readFileSync(join(__dirname, 'pages/room/Room.vue'), 'utf8')
+      expect(style).toMatch(/\.sticky-strip \{ position: sticky/)
+      expect(style).toMatch(/\.room\.in-column \.band \{[^}]*overflow-y: auto/)
+      expect(wrapper.get('.room').classes().includes('in-column')).toBe(layout === 'desk')
+    })
+  }
 
   it('the card carries its counts with the catalogue\'s own punctuation', () => {
     const summary = { rounds: 2, speeches: 5, claims: 3, open: 1, contested: 2, unanswered: 1, messages: 1 }

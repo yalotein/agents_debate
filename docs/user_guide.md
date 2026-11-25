@@ -269,6 +269,14 @@ of the speech limit ("Ending" in the last 30 seconds) and the next speakers. Whi
 paused it says who paused and who speaks next; after the last round, that the judge is writing the
 synthesis.
 
+Where the window is large enough (at least 1024 pixels wide and 640 high, or at least 768 wide and
+800 high), the room keeps its own shape: the room bar, the turn strip and the composer stay where
+they are, and only the band between them scrolls, the stream beside the ledger. The ledger's tabs
+stay at the top of its column while what is under them scrolls, so "Pause", "Stop", the tabs and
+"Send" stay on screen while the debate runs. The band is a stop for the Tab key: once it has the
+focus, the arrow and page keys scroll it. On a smaller window the whole page scrolls, with the turn
+strip and the composer pinned.
+
 ### The stream
 
 The stream lists every speech with its seat and stage, the messages sent to the room and the
@@ -294,8 +302,8 @@ only the host can send messages."
 ### The ledger panel
 
 Beside the stream (under 1024 pixels wide, a switch shows the Stream or the Ledger), the ledger
-follows the debate live. "Must answer" sits above the tabs: what the seat with the turn and the
-next seat still owe, such as "A1 attacked by B Lin" or "Q1 asked by A Ana".
+follows the debate live. "Must answer" comes last, under what the open tab shows: what the seat
+with the turn and the next seat still owe, such as "A1 attacked by B Lin" or "Q1 asked by A Ana".
 
 - "Claims": every claim by state, with its replies. Open (nobody has replied; it is not
   agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
@@ -328,7 +336,8 @@ above the stream, says "You joined at" that time and counts the rounds, speeches
 and messages so far. It stays on screen wherever the room opened, at the live end of a debate
 longer than one screen too. "Read from the start" scrolls to the first speech; "Show what is under
 attack" opens the Claims tab on the attacked claims. The card goes with either button, with its
-close button, or with your first scroll.
+close button, or with your first scroll once it has come to rest; what you are reading stays where
+it is.
 
 ### Links, menus and text size
 

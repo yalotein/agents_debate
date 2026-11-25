@@ -176,7 +176,10 @@ def session(browser, base: str, email: str | None):
 #: scrolls: the room dismisses its catch-up card on a reader's scroll (design 34 section 9.3), and
 #: the picture must show the page as it opened. The app's Content-Security-Policy admits no inline
 #: style and the capture does not loosen it: the rules go into a stylesheet the app itself serves.
-#: The checks before it read the page as a reader gets it.
+#: The checks before it read the page as a reader gets it. Where the room is a column as high as the
+#: viewport (row K.6: from 1024px wide and 640px high, or from 768px wide and 800px high) its
+#: full-page capture is that viewport: the band keeps its own scroll, and what it holds beyond the
+#: picture is in no file. What a reader reaches in it is the live Check ``test_room_layout_live.py``.
 PAINTED = """async () => {
   const rules = [
     '.stream > li { content-visibility: visible !important }',

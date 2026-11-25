@@ -6,6 +6,11 @@
 // the human seat's editor. Controls are confirmed by their event, never optimistic. What the room
 // has open and has selected is in its link (design 30 line 183): `?view=` names the open panel,
 // `?claim=`, `?source=` and `?question=` the selected claim, source and question.
+//
+// Two layouts (columnLayout.ts, which says where each holds). In the column layout the room is a
+// column as high as the viewport under the app bar: the bar, the turn strip and the composer stay
+// where they are, and the band between them is the one that scrolls (issue I-046). Below that the
+// page scrolls, with the strip and the composer sticky. The room opens at the live end and follows it in whichever scrolls (follow.ts).
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +25,7 @@ import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
 import type { ViewClaim } from '../../components/ledgerModel'
 import { online } from '../../online'
 import { prefs } from '../../prefs'
-import { named, onFreeBand, onOwnScroll, reportTab } from '../../sharedLink'
+import { named, reportTab } from '../../sharedLink'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
@@ -31,6 +36,8 @@ import CatchUpCard from './CatchUpCard.vue'
 import { catchUp } from './catchUp'
 import Composer, { type ComposerPrefill } from './Composer.vue'
 import LedgerPanel from './LedgerPanel.vue'
+import { useColumnHeight, useColumnLayout } from './columnLayout'
+import { useFollowing } from './follow'
 import { duration, messageStates, nextSpeakers, openTurn, roundsOf, runSeconds, stageRail } from './live'
 import MemoryTab from './MemoryTab.vue'
 import People from './People.vue'
@@ -59,8 +66,15 @@ const link = computed(() => `${window.location.origin}${base.value}${route.fullP
 const now = ref(Date.now())
 const tick = setInterval(() => (now.value = Date.now()), 1000)
 const prefill = ref<ComposerPrefill | null>(null)
-const unseen = ref(0)
 const catchUpDismissed = ref(false)
+// The room's column and its bands; the band between the turn strip and the composer is the one that
+// scrolls in the column layout.
+const column = ref<HTMLElement | null>(null)
+const band = ref<HTMLElement | null>(null)
+const strip = ref<HTMLElement | null>(null)
+const dock = ref<HTMLElement | null>(null)
+const inColumn = useColumnLayout()
+useColumnHeight(column, inColumn, online)
 
 const host = computed(() => {
   const role = workspaces.value?.find((item) => item.workspaceId === ws.value)?.role
@@ -168,7 +182,7 @@ function exportSoFar() {
 
 function readFromStart() {
   catchUpDismissed.value = true
-  ownScrollTo(0)
+  toStart()
 }
 
 function showAttacked() {
@@ -192,7 +206,7 @@ async function open() {
   await nextTick()
   // Open at the live end, following it. A link that names something opens on that instead.
   const names = namedSpeech.value || opens || named(route.query, 'claim')
-  if (prefs.follow && !names) ownScrollTo(document.body.scrollHeight)
+  if (prefs.follow && !names) toEnd()
 }
 
 /** After the in-room sign-in: back into the room, unless the workspace list the sign-in just
@@ -204,58 +218,14 @@ function signedIn() {
   room.reconnect()
 }
 
-// What is not the reader's scrolling: the room's own scrolls (to the live end, to the start from
-// the catch-up card, or to what a link names); the scroll the browser reports when the page settles
-// after its first render and gets shorter under a reader who stands at the live end; and the scroll
-// that brings a control the keyboard just focused into view, which would take the card away before
-// the keyboard reached its own buttons. Only a scroll the reader makes dismisses that card (design
-// 34 section 9.3).
-const nextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 0)
-let ownScroll = false
-function ownScrollTo(scroll: number | (() => void)) {
-  ownScroll = true
-  if (typeof scroll === 'number') window.scrollTo({ top: scroll })
-  else scroll()
-  nextFrame(() => (ownScroll = false)) // the scroll event of this call comes before the next frame
-}
-// Bringing what a link names into view is the room's scroll too: it does not dismiss the catch-up
-// card. What the room leaves free is below the turn strip (and the card under it) and, where the
-// composer is shown, above it.
-const strip = ref<HTMLElement | null>(null)
-const dock = ref<HTMLElement | null>(null)
-const shown = (el: HTMLElement | null) => (el?.getClientRects().length ? el : null)
-onOwnScroll(ownScrollTo)
-onFreeBand(() => [
-  shown(strip.value)?.getBoundingClientRect().bottom ?? 0,
-  shown(dock.value)?.getBoundingClientRect().top ?? window.innerHeight,
-])
-const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120
-const atEnd = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 1
-const FOCUS_SCROLL_MS = 150 // the frame or two in which the browser scrolls a focused control into view
-let focusedAt = -Infinity
-const onFocusIn = () => {
-  focusedAt = performance.now()
-}
-watch(() => entries.value.length + pending.value.length, async (count, before) => {
-  if (!before) return
-  if (!atBottom()) {
-    unseen.value += Math.max(0, count - before) // the follow rule: nothing moves a reader who scrolled up
-    return
-  }
-  await nextTick()
-  ownScrollTo(document.body.scrollHeight)
+// The room's own scrolls, the follow rule and what dismisses the catch-up card are in follow.ts;
+// here is what the room gives it: the bands, what grows when a block arrives, and what ends the card.
+const { unseen, jump, toStart, toEnd } = useFollowing(band, inColumn, {
+  strip,
+  dock,
+  grows: () => entries.value.length + pending.value.length,
+  leave: () => (catchUpDismissed.value = true),
 })
-function jump() {
-  unseen.value = 0
-  ownScrollTo(document.body.scrollHeight)
-}
-const onScroll = () => {
-  if (ownScroll) return
-  if (!atEnd() && performance.now() - focusedAt >= FOCUS_SCROLL_MS) catchUpDismissed.value = true
-  if (atBottom()) unseen.value = 0
-}
-window.addEventListener('scroll', onScroll, { passive: true })
-window.addEventListener('focusin', onFocusIn)
 
 watch(id, open, { immediate: true })
 watch(signedOut, (value) => {
@@ -264,8 +234,6 @@ watch(signedOut, (value) => {
 onBeforeUnmount(() => {
   clearInterval(tick)
   narrowQuery?.removeEventListener('change', onNarrow)
-  window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('focusin', onFocusIn)
   room.leave()
 })
 
@@ -282,7 +250,10 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
   </nav>
   <ErrorBlock v-if="error" :error="error" retry @retry="open" />
   <Skeleton v-if="!debate && !error" :rows="6" @retry="open" />
-  <template v-else-if="debate">
+  <!-- In the column layout the room is a column as high as the viewport under the app bar
+       (columnLayout.ts): the bar, the turn strip and the composer stay where they are, and the band
+       between them scrolls. -->
+  <div v-else-if="debate" ref="column" class="room" :class="{ 'in-column': inColumn }">
     <header class="bar" :class="{ narrow }">
       <div class="top-row">
         <h1 class="topic" :title="debate.topic">{{ debate.title || debate.topic }}</h1>
@@ -328,7 +299,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
         </ol>
         <span class="label">{{ t('room.round', { n: debate.round || 0, max: roundsOf(debate) }) }}</span>
         <span class="mono" :title="t('room.elapsed')">{{ duration(elapsed, true) }}</span>
-        <span class="label inline-flex items-center gap-1" data-testid="connection">
+        <span class="label inline-flex items-center gap-1" data-testid="connection" :data-connection="connection">
           <component :is="connection === 'offline' ? meaning.offline : meaning.status_running" :size="14" aria-hidden="true" />
           {{ connection === 'reconnecting' ? t('room.conn_reconnecting', { n: attempt }) : t(`room.conn_${connection}`) }}
         </span>
@@ -367,79 +338,91 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       <button type="button" :aria-pressed="panel === 'stream'" @click="showStream">{{ t('room.stream') }}</button>
       <button type="button" :aria-pressed="panel === 'ledger'" @click="openSideTab(sideTab)">{{ t('ledger.panel_label') }}</button>
     </div>
-    <div class="layout">
-      <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
-        <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
-        <Transcript
-          :entries="entries"
-          :letters="letters"
-          :seats="debate.seats"
-          :states="states"
-          :claim-filter="claimFilter"
-          :lang="debate.language"
-          messages-only
-          :speech="namedSpeech"
-          :notice="restored && { seq: restored.seq, text: t('room.restored', { duration: duration(restored.durationS, true), n: restored.count }) }"
-          @clear-claim="clearClaim"
-        />
-        <div v-if="turn" class="turn-block mt-4" :class="`rail-${turn.seat.stance}`">
-          <span class="label">{{ t('room.speaking', { name: turn.seat.name }) }}</span>
-          <p v-if="currentDuties.length" class="small m-0 mt-1">
-            <span class="label mr-1">{{ t('ledger.must_answer') }}:</span>
-            <span class="mono">{{ currentDuties.map((d) => `${d.label} (${d.by})`).join(', ') }}</span>
-          </p>
-        </div>
-        <ol class="mt-4 flex flex-col gap-3">
-          <li v-for="item in pending" :key="item.key" class="sending">
-            <p class="label mb-1">{{ item.error ? t('room.not_sent') : t('room.sending') }}</p>
-            <p class="prose">{{ item.body.text }}</p>
-            <div v-if="item.error" class="mt-2 flex gap-2">
-              <ErrorBlock :error="item.error" />
-              <button type="button" class="btn btn-small" :disabled="locked" @click="room.send(item)">{{ t('common.retry') }}</button>
-              <button type="button" class="btn btn-small" @click="room.discard(item.key)">{{ t('room.discard') }}</button>
-            </div>
-          </li>
-        </ol>
-        <button v-if="unseen" type="button" class="btn jump" @click="jump">{{ t('room.jump', { n: unseen }) }}</button>
-      </section>
-      <aside class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
-        <LedgerPanel
-          :tab="sideTab"
-          :turn="turn"
-          :next="next"
-          :letters="letters"
-          :selected-claim="selectedClaim?.label ?? null"
-          :selected-source="selectedSource"
-          :selected-question="selectedQuestion"
-          :can-ask="canAsk"
-          :claim-filter="attackedOnly"
-          @update:tab="openSideTab"
-          @select-claim="selectClaim"
-          @select-source="selectSource"
-          @select-question="selectQuestion"
-          @ask-claim="askClaim"
-        >
-          <template #people>
-            <People :turn="turn" :letters="letters" :locked="locked" :now="now" />
-          </template>
-          <template #memory>
-            <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" :publishable="false" />
-          </template>
-        </LedgerPanel>
-      </aside>
+    <!-- The one band that scrolls, split into the stream and the ledger. In the column layout it is
+         also where the page takes the Tab key: from it the arrow and page keys scroll the room's
+         content, as they scrolled the page below the column layout. -->
+    <div
+      ref="band"
+      class="band"
+      :tabindex="inColumn ? 0 : undefined"
+      :role="inColumn ? 'region' : undefined"
+      :aria-label="inColumn ? t('room.band') : undefined"
+    >
+      <div class="layout">
+        <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
+          <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
+          <Transcript
+            :entries="entries"
+            :letters="letters"
+            :seats="debate.seats"
+            :states="states"
+            :claim-filter="claimFilter"
+            :lang="debate.language"
+            messages-only
+            :speech="namedSpeech"
+            :notice="restored && { seq: restored.seq, text: t('room.restored', { duration: duration(restored.durationS, true), n: restored.count }) }"
+            @clear-claim="clearClaim"
+          />
+          <div v-if="turn" class="turn-block mt-4" :class="`rail-${turn.seat.stance}`">
+            <span class="label">{{ t('room.speaking', { name: turn.seat.name }) }}</span>
+            <p v-if="currentDuties.length" class="small m-0 mt-1">
+              <span class="label mr-1">{{ t('ledger.must_answer') }}:</span>
+              <span class="mono">{{ currentDuties.map((d) => `${d.label} (${d.by})`).join(', ') }}</span>
+            </p>
+          </div>
+          <ol class="mt-4 flex flex-col gap-3">
+            <li v-for="item in pending" :key="item.key" class="sending">
+              <p class="label mb-1">{{ item.error ? t('room.not_sent') : t('room.sending') }}</p>
+              <p class="prose">{{ item.body.text }}</p>
+              <div v-if="item.error" class="mt-2 flex gap-2">
+                <ErrorBlock :error="item.error" />
+                <button type="button" class="btn btn-small" :disabled="locked" @click="room.send(item)">{{ t('common.retry') }}</button>
+                <button type="button" class="btn btn-small" @click="room.discard(item.key)">{{ t('room.discard') }}</button>
+              </div>
+            </li>
+          </ol>
+          <button v-if="unseen" type="button" class="btn jump" @click="jump">{{ t('room.jump', { n: unseen }) }}</button>
+        </section>
+        <aside class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
+          <LedgerPanel
+            :in-column="inColumn"
+            :tab="sideTab"
+            :turn="turn"
+            :next="next"
+            :letters="letters"
+            :selected-claim="selectedClaim?.label ?? null"
+            :selected-source="selectedSource"
+            :selected-question="selectedQuestion"
+            :can-ask="canAsk"
+            :claim-filter="attackedOnly"
+            @update:tab="openSideTab"
+            @select-claim="selectClaim"
+            @select-source="selectSource"
+            @select-question="selectQuestion"
+            @ask-claim="askClaim"
+          >
+            <template #people>
+              <People :turn="turn" :letters="letters" :locked="locked" :now="now" />
+            </template>
+            <template #memory>
+              <MemoryTab :ws="ws" :debate="debate" :events="events" :names="room.names" :host="host" :ended="ended" :publishable="false" />
+            </template>
+          </LedgerPanel>
+        </aside>
+      </div>
     </div>
     <!-- Where one column is shown at a time (below 1024px) the composer goes with the stream: a ledger
          tab has the screen to itself, not a composer pinned over its list (design 32 line 324). -->
     <div ref="dock" class="dock" :class="{ hidden_small: panel !== 'stream' }">
       <HumanTurnForm v-if="mine && turn" :turn="turn" :locked="locked" :letters="letters" />
-      <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" />
+      <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" :in-column="inColumn" />
     </div>
     <ConfirmDialog
       v-model:open="stopping" :title="t('room.stop_title')" :text="stopText"
       :action="t('room.stop')" :disabled="stopDisabled" :icon="meaning.status_stopped" :run="stop"
     />
     <RoomSignInDialog v-model:open="signedOut" @authenticated="signedIn" />
-  </template>
+  </div>
 </template>
 
 <style scoped>
@@ -477,4 +460,38 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .sending { padding: 12px 16px; border: 2px dashed var(--ds-border-strong); }
 .jump { position: sticky; bottom: 200px; float: right; }
 .dock { position: sticky; bottom: 0; z-index: 10; margin-top: 16px; padding-bottom: 8px; background: var(--ds-bg); }
+/* The column layout (the `in-column` class, columnLayout.ts; issue I-046): where the window leaves
+   the bands enough height, the room is a column as high as the viewport under the app bar. Every band keeps its height but the
+   band, which takes what is left, little at a short window, and is the one that scrolls, so the
+   composer never leaves the screen. Its padding (won back by as much
+   margin, so the columns stay under the bands above them) and what it leaves when it scrolls to a
+   control (scroll-padding) keep a focus ring clear of its edges. The ledger column stays at the
+   band's top and is never taller than the band (the band is its size container, so its list
+   scrolls under its tabs: LedgerPanel.vue), so the tabs are on screen at the live end. The
+   composer keeps its height and the human seat's editor gives way, scrolling inside itself. */
+.room.in-column { display: flex; flex-direction: column; }
+.room.in-column > * { flex: none; }
+.room.in-column .sticky-strip { position: static; }
+.room.in-column .band {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  container-type: size; margin-inline: -6px; padding: 4px 6px; scroll-padding: 4px;
+}
+/* The Stream or Ledger switch (below 1024px) keeps its own width, as on a page. */
+.room.in-column .switch { align-self: start; }
+.room.in-column .layout { align-items: start; }
+.room.in-column .ledger-col {
+  position: sticky; top: 4px; display: flex; flex-direction: column; min-width: 0; max-height: 100cqh;
+}
+.room.in-column .jump { bottom: 8px; }
+/* At most three fifths of the room: with more the band would be left nothing under a human seat's
+   editor, which scrolls inside itself there, Pass and Submit staying at its lower edge. */
+.room.in-column .dock {
+  position: static; flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column;
+  margin-top: 12px; padding-bottom: 0;
+}
+/* Where one column is shown at a time (below 1024px), the other and the composer stay hidden in
+   this layout too: after the rules above, and of the same weight, this one wins. */
+@media (max-width: 1023px) {
+  .room.in-column .hidden_small { display: none; }
+}
 </style>

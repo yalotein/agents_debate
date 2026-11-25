@@ -476,6 +476,7 @@
   "room.panels": "Room panels",
   "room.stream": "Stream",
   "room.waiting_first": "Waiting for the first speech. {name} speaks first.",
+  "room.band": "Stream and ledger",
   "room.speaking": "{name} has the turn. The speech appears here when it is stored.",
   "room.sending": "Sending",
   "room.not_sent": "Not sent",

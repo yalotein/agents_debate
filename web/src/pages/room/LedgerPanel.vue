@@ -4,6 +4,11 @@
 // states including `agreed` plus the "Must answer" obligations list for current and next seats.
 // The claim, the source and the question the room's link names are outlined here (design 30 line
 // 183); the room writes the link.
+//
+// The tabs stand first, what the open tab shows follows under them, and "Must answer" (the duties
+// of the current and the next seats) comes last under every list. In the room's column layout
+// (`inColumn`: Room.vue and columnLayout.ts) the panel is no taller than the room's band,
+// the tabs stay where they are and only what is under them scrolls (issue I-046).
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +19,7 @@ import EvidenceTable from '../../components/EvidenceTable.vue'
 import QuestionList from '../../components/QuestionList.vue'
 import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
 import { seatsByLetterFromDebate, type Obligation, type ViewClaim } from '../../components/ledgerModel'
+import { ownScroll } from '../../sharedLink'
 import { useRoom } from '../../stores/room'
 import { meaning } from '../../ui/meaning'
 import type { Turn } from './live'
@@ -32,6 +38,8 @@ const props = defineProps<{
   canAsk: boolean
   /** The state the Claims tab opens on ("attacked", from the catch-up card's "Show what is under attack"). */
   claimFilter?: 'attacked' | null
+  /** The room's column layout: the panel is no taller than the band and what is under the tabs scrolls. */
+  inColumn?: boolean
 }>()
 const emit = defineEmits<{
   'update:tab': [tab: SideTab]
@@ -47,6 +55,7 @@ const { debate, events, ledger, ledgerError, presence } = storeToRefs(room)
 
 const TABS: SideTab[] = ['claims', 'evidence', 'questions', 'people', 'memory']
 const tabButtons = ref<HTMLButtonElement[]>([])
+const body = ref<HTMLElement | null>(null)
 
 const seatMap = computed(() => seatsByLetterFromDebate(debate.value?.seats ?? [], props.letters))
 const view = computed(() => viewFromLedger(ledger.value, debate.value?.seats ?? [], props.letters))
@@ -101,48 +110,23 @@ function clickObligation(item: Obligation) {
   if (found) emit('selectClaim', found)
 }
 
+// A tab chosen comes into view. In the column layout the open tab starts from its top: every tab's
+// list is one scroll area under the tabs, and the scroll back to its top is the room's own, so it
+// does not read as the reader's.
 watch(
   () => props.tab,
-  (active) => {
+  async (active) => {
     const idx = TABS.indexOf(active)
     if (idx >= 0) tabButtons.value[idx]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    if (!props.inColumn) return
+    await nextTick()
+    if (body.value?.scrollTop) ownScroll(() => (body.value!.scrollTop = 0))
   },
 )
 </script>
 
 <template>
-  <section class="ledger-panel" :aria-label="t('ledger.panel_label')">
-    <div v-if="obligations.length" class="obligations mb-4" data-testid="must-answer">
-      <h2 class="label mb-2">{{ t('ledger.must_answer') }}</h2>
-      <ul class="ob-list">
-        <li v-for="entry in obligations" :key="entry.seat.id ?? entry.seat.letter" class="ob-row">
-          <div class="mb-1 flex flex-wrap items-center gap-2">
-            <span class="mono font-bold">{{ entry.seat.letter }}</span>
-            <span class="font-bold small">{{ entry.seat.name }}</span>
-            <span class="badge label">{{ entry.current ? t('ledger.seat_current') : t('ledger.seat_next') }}</span>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <button
-              v-for="item in entry.items"
-              :key="`${item.label}-${item.by}`"
-              type="button"
-              class="ob-chip small"
-              @click="clickObligation(item)"
-            >
-              <span class="mono font-bold">{{ item.label }}</span>
-              <span>
-                {{
-                  item.label.startsWith('Q')
-                    ? t('ledger.duty_asked', { by: seatName(item.by) })
-                    : t('ledger.duty_attacked', { by: seatName(item.by) })
-                }}
-              </span>
-            </button>
-          </div>
-        </li>
-      </ul>
-    </div>
-
+  <section class="ledger-panel" :class="{ 'in-column': inColumn }" :aria-label="t('ledger.panel_label')">
     <div class="panel-tabs" role="tablist" :aria-label="t('ledger.tabs_label')">
       <button
         v-for="(name, i) in TABS"
@@ -164,101 +148,136 @@ watch(
 
     <ErrorBlock v-if="ledgerError" class="mb-3" :error="ledgerError" retry @retry="room.loadLedger()" />
 
-    <div
-      id="ledger-panel-claims"
-      role="tabpanel"
-      aria-labelledby="ledger-tab-claims"
-      :hidden="tab !== 'claims'"
-    >
-      <div v-if="tab === 'claims'" class="panel-body">
-        <ClaimList
-          :claims="view.claims"
-          :selected="selectedClaim"
-          :initial-filter="claimFilter ?? undefined"
-          :can-ask="canAsk"
-          :lang="debate?.language"
-          show-stream-link
-          @select="(c) => emit('selectClaim', c)"
-          @ask="(c) => emit('askClaim', c)"
-        />
+    <!-- What the open tab shows, then "Must answer" for the current and the next seats under every
+         list: below the tabs, in one scroll area of the column layout. -->
+    <div ref="body" class="panel-scroll">
+      <div
+        id="ledger-panel-claims"
+        role="tabpanel"
+        aria-labelledby="ledger-tab-claims"
+        :hidden="tab !== 'claims'"
+      >
+        <div v-if="tab === 'claims'" class="panel-body">
+          <ClaimList
+            :claims="view.claims"
+            :selected="selectedClaim"
+            :initial-filter="claimFilter ?? undefined"
+            :can-ask="canAsk"
+            :lang="debate?.language"
+            show-stream-link
+            @select="(c) => emit('selectClaim', c)"
+            @ask="(c) => emit('askClaim', c)"
+          />
+        </div>
       </div>
-    </div>
 
-    <div
-      id="ledger-panel-evidence"
-      role="tabpanel"
-      aria-labelledby="ledger-tab-evidence"
-      :hidden="tab !== 'evidence'"
-    >
-      <div v-if="tab === 'evidence'" class="panel-body">
-        <EvidenceTable
-          :sources="view.evidence"
-          :seat-map="seatMap"
-          :selected="selectedSource"
-          filterable
-          @select="emit('selectSource', $event)"
-        />
+      <div
+        id="ledger-panel-evidence"
+        role="tabpanel"
+        aria-labelledby="ledger-tab-evidence"
+        :hidden="tab !== 'evidence'"
+      >
+        <div v-if="tab === 'evidence'" class="panel-body">
+          <EvidenceTable
+            :sources="view.evidence"
+            :seat-map="seatMap"
+            :selected="selectedSource"
+            filterable
+            @select="emit('selectSource', $event)"
+          />
+        </div>
       </div>
-    </div>
 
-    <div
-      id="ledger-panel-questions"
-      role="tabpanel"
-      aria-labelledby="ledger-tab-questions"
-      :hidden="tab !== 'questions'"
-    >
-      <div v-if="tab === 'questions'" class="panel-body">
-        <h2 class="label mb-2 flex items-center gap-2">
-          <component :is="meaning.question" :size="14" aria-hidden="true" />
-          {{ t('report.open_questions', { n: view.questions.length }) }}
-        </h2>
-        <QuestionList
-          class="mb-4"
-          :questions="view.questions"
-          :name="seatName"
-          :selected="selectedQuestion"
-          :lang="debate?.language"
-          @select="emit('selectQuestion', $event)"
-        />
+      <div
+        id="ledger-panel-questions"
+        role="tabpanel"
+        aria-labelledby="ledger-tab-questions"
+        :hidden="tab !== 'questions'"
+      >
+        <div v-if="tab === 'questions'" class="panel-body">
+          <h2 class="label mb-2 flex items-center gap-2">
+            <component :is="meaning.question" :size="14" aria-hidden="true" />
+            {{ t('report.open_questions', { n: view.questions.length }) }}
+          </h2>
+          <QuestionList
+            class="mb-4"
+            :questions="view.questions"
+            :name="seatName"
+            :selected="selectedQuestion"
+            :lang="debate?.language"
+            @select="emit('selectQuestion', $event)"
+          />
 
-        <h2 class="label mb-2 flex items-center gap-2">
-          <component :is="meaning.blindSpot" :size="14" aria-hidden="true" />
-          {{ t('report.blind_spots', { n: view.blindSpots.length }) }}
-        </h2>
-        <p v-if="!view.blindSpots.length" class="small text-secondary">{{ t('report.blind_spots_empty') }}</p>
-        <ul v-else class="rows">
-          <li v-for="(spot, i) in view.blindSpots" :key="i" class="row">
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="badge label">{{ spotSourceLabel(spot.source) }}</span>
-                <span v-for="b in spot.basis" :key="b" class="badge mono small">{{ b }}</span>
+          <h2 class="label mb-2 flex items-center gap-2">
+            <component :is="meaning.blindSpot" :size="14" aria-hidden="true" />
+            {{ t('report.blind_spots', { n: view.blindSpots.length }) }}
+          </h2>
+          <p v-if="!view.blindSpots.length" class="small text-secondary">{{ t('report.blind_spots_empty') }}</p>
+          <ul v-else class="rows">
+            <li v-for="(spot, i) in view.blindSpots" :key="i" class="row">
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="badge label">{{ spotSourceLabel(spot.source) }}</span>
+                  <span v-for="b in spot.basis" :key="b" class="badge mono small">{{ b }}</span>
+                </div>
+                <p class="prose m-0 small" :lang="debate?.language ?? undefined">{{ spot.text }}</p>
               </div>
-              <p class="prose m-0 small" :lang="debate?.language ?? undefined">{{ spot.text }}</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div
+        id="ledger-panel-people"
+        role="tabpanel"
+        aria-labelledby="ledger-tab-people"
+        :hidden="tab !== 'people'"
+      >
+        <div v-if="tab === 'people'" class="panel-body">
+          <slot name="people" />
+        </div>
+      </div>
+
+      <div
+        id="ledger-panel-memory"
+        role="tabpanel"
+        aria-labelledby="ledger-tab-memory"
+        :hidden="tab !== 'memory'"
+      >
+        <div v-if="tab === 'memory'" class="panel-body" data-testid="memory-tab-shell">
+          <slot name="memory" />
+        </div>
+      </div>
+
+      <div v-if="obligations.length" class="obligations mt-4" data-testid="must-answer">
+        <h2 class="label mb-2">{{ t('ledger.must_answer') }}</h2>
+        <ul class="ob-list">
+          <li v-for="entry in obligations" :key="entry.seat.id ?? entry.seat.letter" class="ob-row">
+            <div class="mb-1 flex flex-wrap items-center gap-2">
+              <span class="mono font-bold">{{ entry.seat.letter }}</span>
+              <span class="font-bold small">{{ entry.seat.name }}</span>
+              <span class="badge label">{{ entry.current ? t('ledger.seat_current') : t('ledger.seat_next') }}</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-for="item in entry.items"
+                :key="`${item.label}-${item.by}`"
+                type="button"
+                class="ob-chip small"
+                @click="clickObligation(item)"
+              >
+                <span class="mono font-bold">{{ item.label }}</span>
+                <span>
+                  {{
+                    item.label.startsWith('Q')
+                      ? t('ledger.duty_asked', { by: seatName(item.by) })
+                      : t('ledger.duty_attacked', { by: seatName(item.by) })
+                  }}
+                </span>
+              </button>
             </div>
           </li>
         </ul>
-      </div>
-    </div>
-
-    <div
-      id="ledger-panel-people"
-      role="tabpanel"
-      aria-labelledby="ledger-tab-people"
-      :hidden="tab !== 'people'"
-    >
-      <div v-if="tab === 'people'" class="panel-body">
-        <slot name="people" />
-      </div>
-    </div>
-
-    <div
-      id="ledger-panel-memory"
-      role="tabpanel"
-      aria-labelledby="ledger-tab-memory"
-      :hidden="tab !== 'memory'"
-    >
-      <div v-if="tab === 'memory'" class="panel-body" data-testid="memory-tab-shell">
-        <slot name="memory" />
       </div>
     </div>
   </section>
@@ -289,6 +308,16 @@ watch(
   content: ""; position: absolute; inset: auto 0 0; border-block-end: 4px solid var(--ds-accent);
 }
 .panel-body { min-width: 0; }
+/* The column layout (the `in-column` class): as tall as the band Room.vue gives it and no taller; the
+   tabs keep their place and what is under them scrolls, with a focus ring clear of its edges
+   (the area's padding: a control flush with its first line has room for its ring, and what it
+   scrolls to stops short of its edges). A scroll of the list does not carry on into the band. */
+.in-column { display: flex; flex-direction: column; min-height: 0; }
+.in-column .panel-tabs { flex: none; }
+.in-column .panel-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin-inline: -4px; padding: 4px; scroll-padding: 4px;
+}
 @media (max-width: 768px) {
   .ob-chip, .panel-tab { min-height: 44px; }
 }
