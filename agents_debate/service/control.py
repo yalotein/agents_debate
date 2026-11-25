@@ -87,7 +87,7 @@ def refuse_unrunnable(debate: Debate) -> None:
         fields: list[dict] = []
         for error in exc.errors():
             where = error["loc"][0] if error["loc"] else None
-            if where in _TEXTS:  # a text over the engine's limit for it
+            if isinstance(where, str) and where in _TEXTS:  # a text over the engine's limit for it
                 fields.append({"field": _TEXTS[where], "reason": "too_long",
                                "limit": error["ctx"]["max_length"]})  # fmt: skip
             elif debaters > MAX_AGENTS:  # the engine's first rule on a roster is its size

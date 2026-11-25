@@ -25,6 +25,7 @@ import os
 import signal
 import subprocess
 import sys
+from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
 from typing import Any, NoReturn
@@ -162,7 +163,7 @@ def build_parser(lang: str = "en") -> Parser:
     return root
 
 
-def _help(cap: Cap, name: str, t: Any) -> str:
+def _help(cap: Cap, name: str, t: Callable[[str], str]) -> str:
     """A command's own text for one of its fields (``cli.own.<capability>.<field>``, for a field
     that means something else under another command: I-062), else the text every command with
     that field shares (``cli.flag.<field>``)."""
@@ -170,7 +171,7 @@ def _help(cap: Cap, name: str, t: Any) -> str:
     return t(own) if own in catalogue("en") else t(f"cli.flag.{name}")
 
 
-def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
+def _leaf_arguments(leaf: Parser, cap: Cap, t: Callable[[str], str]) -> None:
     fields = cap.req.model_fields
     for name, info in fields.items():
         if name == "password":  # read by request_fields, never a flag
