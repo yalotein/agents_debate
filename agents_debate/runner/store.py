@@ -45,13 +45,24 @@ def connect() -> psycopg.Connection:
 
 
 def preflight() -> str | None:
-    """Check that agents_memory's Postgres database and schema agents_debate are reachable."""
+    """Why the runner cannot work, by the cause's name, or None (ruling F57).
+
+    The database is asked for what the runner needs, the privilege of this runner's role to use
+    schema ``agents_debate``, never for the schema's name: the name stays visible to a role that
+    may not use the schema, which then passed this check and failed later with a raw error
+    (I-059). ``has_schema_privilege`` answers nothing for a schema that is not there.
+    """
     try:
         with connect() as conn:
-            row = conn.execute("SELECT to_regnamespace('agents_debate') IS NOT NULL").fetchone()
+            usable = conn.execute(
+                "SELECT has_schema_privilege(current_user, to_regnamespace('agents_debate'),"
+                " 'USAGE')"
+            ).fetchone()
     except psycopg.Error:
         return "store_unreachable"
-    return None if row and row[0] else "schema_missing"
+    if not usable or usable[0] is None:
+        return "schema_missing"
+    return None if usable[0] else "schema_denied"
 
 
 def seen(runner_id: str, kinds: list[str], version: str, host: str) -> None:

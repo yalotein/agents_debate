@@ -4,7 +4,8 @@ Verifies that:
 1. ``agents-debate serve`` (and ``serve --with-runner``) fails with one clear, localized,
    actionable error line (no traceback) and non-zero exit when agents_memory or AD_DSN is down.
 2. ``agents-debate runner`` fails with one clear, localized, actionable error line (no traceback)
-   and non-zero exit when AD_RUNNER_DSN is unset, unreachable, or missing schema agents_debate.
+   and non-zero exit when AD_RUNNER_DSN is unset, unreachable, missing schema agents_debate, or
+   names a role that may not use it (I-059: the check asks for the privilege, not the name).
 3. ``agents-debate doctor`` fails with clear, localized, actionable output (no traceback) and
    exit 4 when the API or agents_memory at AD_PLATFORM_URL is unreachable.
 4. ``README.md`` and ``README_zh.md`` list agents_memory as a required prerequisite with the
@@ -20,6 +21,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -159,6 +161,48 @@ def test_runner_fails_cleanly_when_schema_missing(monkeypatch, capsys):
     err = capsys.readouterr().err
     assert len(err.strip().splitlines()) == 1
     assert "provision" in err and "migrate" in err and "Traceback" not in err
+
+
+def test_the_store_check_asks_for_the_privilege_to_use_the_schema(monkeypatch):
+    """I-059: the runner's store check reads what its role may do with schema agents_debate, never the
+    schema's name, which stays visible to a role that may not use the schema."""
+    asked: list[str] = []
+
+    class Store:
+        def __init__(self, answer: tuple) -> None:
+            self.answer = answer
+
+        def __enter__(self) -> "Store":
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+        def execute(self, sql: str, *_params: object):
+            asked.append(sql)
+            return SimpleNamespace(fetchone=lambda: self.answer)
+
+    monkeypatch.setenv("AD_RUNNER_DSN", "postgresql://ad_runner:throwaway@127.0.0.1:5432/am")
+    answers = (((True,), None), ((False,), "schema_denied"), ((None,), "schema_missing"))
+    for answer, problem in answers:
+        monkeypatch.setattr(runner_store, "connect", lambda answer=answer: Store(answer))
+        assert runner_store.preflight() == problem
+    assert len(asked) == len(answers) and all("has_schema_privilege" in sql for sql in asked), asked
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_runner_names_a_role_that_cannot_use_the_schema_in_one_line(monkeypatch, capsys, lang):
+    from agents_debate import runner
+
+    monkeypatch.setenv("AD_RUNNER_DSN", "postgresql://ad_runner:throwaway@127.0.0.1:5432/am")
+    monkeypatch.setenv("AGENTS_DEBATE_LANG", lang)
+    monkeypatch.setattr(runner_store, "preflight", lambda: "schema_denied")
+    code = runner.main([])
+    assert code == 4
+    err = capsys.readouterr().err
+    lines = [line for line in err.splitlines() if line.strip()]
+    assert len(lines) == 1 and "Traceback" not in err, err
+    assert "AD_RUNNER_DSN" in lines[0] and "agents_debate" in lines[0], lines[0]
 
 
 # -- doctor ------------------------------------------------------------------------------------

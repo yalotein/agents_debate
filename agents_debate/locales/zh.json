@@ -248,6 +248,7 @@
   "cli.runner.no_dsn": "runner：错误：未设置 AD_RUNNER_DSN（请先 source scripts/secrets.sh）",
   "cli.runner.no_secret_key": "runner：错误：a2a 需要 AD_SECRET_KEY，即打开已保存代理凭据的密钥（请 source scripts/secrets.sh）",
   "cli.runner.not_logged_in": "claude CLI 在辩手的运行方式下未登录。辩手以 --setting-sources \"\" 运行，只保存在 Claude 设置中的登录不会被读取。请用 `claude login` 登录，或在启动 agents_debate 的进程环境中设置 CLAUDE_CODE_OAUTH_TOKEN（由 `claude setup-token` 生成）或 ANTHROPIC_AUTH_TOKEN（规则 F18 列出能传给 CLI 的变量）",
+  "cli.runner.schema_denied": "runner：错误：AD_RUNNER_DSN 的角色无权使用 schema agents_debate（AD_RUNNER_DSN 应使用 runner 自己的角色 ad_runner；可由数据库所有者执行 GRANT USAGE ON SCHEMA agents_debate TO ad_runner 恢复授权）",
   "cli.runner.schema_missing": "runner：错误：agents_memory 数据库中尚未初始化 schema agents_debate（请先运行 agents-debate provision 与 migrate）",
   "cli.runner.store_unreachable": "runner：错误：无法连接 AD_RUNNER_DSN 上的辩论存储（请先启动 agents_memory 的 Postgres 数据库）",
   "cli.seat.declined": "本机 CLI 未给出发言；已放弃该轮次",

@@ -35,6 +35,11 @@ source scripts/secrets.sh     # bash, zsh or sh (`. scripts/secrets.sh`)
   is still a placeholder. On error it returns non-zero and leaves your shell open.
 - A value that is empty or contains `CHANGEME`, `your-`, `<`, `example` or
   `placeholder` counts as not set.
+- `agents-debate runner` checks its store before it starts and refuses in one
+  line that names the cause when the database cannot be reached, schema
+  `agents_debate` is missing from it, or the role in `AD_RUNNER_DSN` may not use
+  that schema: `AD_RUNNER_DSN` must be the runner's own role, `ad_runner`, which
+  the first migration grants its use.
 
 ## What never goes in this file
 
