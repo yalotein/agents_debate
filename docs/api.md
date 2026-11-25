@@ -156,7 +156,7 @@ CLI provider-backed turns require a logged-in Claude Code or Codex CLI; Codex is
 
 | Method and path | Capability | Success |
 | --- | --- | --- |
-| `POST /ad/v1/w/{ws}/debates` | `debates.create` (header `Idempotency-Key`: the same key returns the same debate; `from_debate_id` makes it a follow-up of an ended debate of the workspace, `DEBATE_STATE_CONFLICT` for one not ended: the debate shows it as `from_debate_id`, and its start recalls the parent's published result first, whatever the topic) | 201 + `Location` |
+| `POST /ad/v1/w/{ws}/debates` | `debates.create` (header `Idempotency-Key`: the same key returns the same debate; `from_debate_id` makes it a follow-up of an ended debate of the workspace and is a host's, the parent's creator or a workspace owner: any other member gets 403 `HOST_REQUIRED` on every face, as for `memory.publish` (ruling F86); `DEBATE_STATE_CONFLICT` for one not ended; the debate shows it as `from_debate_id`, and its start recalls the parent's published result first, whatever the topic) | 201 + `Location` |
 | `GET /ad/v1/w/{ws}/debates?status=&mine=&q=&limit=&cursor=` | `debates.list` (newest first; `q`: the topic contains it, any case; `limit` 1 to 200, `next_cursor`; each item carries `round` (rounds done), `rounds` (planned) and `seats_by_kind` (`{"claude_code": 2, "human": 1}`, the judge included); `imported` marks a debate made by `import-archive`, and in `debates.get` an imported seat's `imported_provider` names the provider its archive gave) | 200 |
 | `GET /ad/v1/w/{ws}/debates/{debate_id}` | `debates.get` | 200 |
 | `PATCH /ad/v1/w/{ws}/debates/{debate_id}` | `debates.update` (a draft, the host only; human seats keep their holder while their name stays) | 200 |

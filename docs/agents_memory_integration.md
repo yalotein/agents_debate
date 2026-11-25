@@ -101,7 +101,9 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   included, counts); later calls return it and write nothing.
 
 - **Follow-ups** (rulings B7, B8). `debates create --from-debate-id ID` (`from_debate_id`)
-  records an ended debate of the workspace as the new debate's parent. Its start recalls the
+  records an ended debate of the workspace as the new debate's parent. Only a host of that debate,
+  its creator or a workspace owner, may start one (ruling F86): any other member is refused with
+  `HOST_REQUIRED` on every face, as for `memory.publish`. Its start recalls the
   parent first, whatever its title, as one of the three investigations, so a follow-up sees what
   its parent published (named by the parent's own topic and end date; a parent that was never
   published is skipped and the other matches stand). The parent's open claims and questions are

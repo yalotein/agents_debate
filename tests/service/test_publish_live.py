@@ -9,11 +9,12 @@ ruled-out line, the contested claim with its sources, no word the person wrote a
 may quote her). Publishing again over the CLI and over MCP writes nothing twice and returns the
 same publication; the result document shows it. A second host is refused while the first owns an
 unfinished publish; a member who is not a host and a non-member are refused; a draft has nothing
-to publish, and no follow-up can start from it. A follow-up of the published debate recalls it
-first, whatever its topic, and carries its open claims and questions into its result; a
-follow-up of a debate never published still recalls the others. A record longer than AM's
-per-credential limit (50 a minute, the default the gate runs) is published across the wait,
-each attempt resuming where the last stopped, and a retry may not change ``include``.
+to publish, and no follow-up can start from it. Only a host may start a follow-up (ruling F86).
+A follow-up of the published debate recalls it first, whatever its topic, and carries its open
+claims and questions into its result; a follow-up of a debate never published still recalls the
+others. A record longer than AM's per-credential limit (50 a minute, the default the gate runs)
+is published across the wait, each attempt resuming where the last stopped, and a retry may not
+change ``include``.
 """
 
 import json
@@ -123,9 +124,17 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
     result = api.get(f"/ad/v1/w/{team}/debates/{debate}/result", headers=auth(member)).json()
     assert result["memory"]["published"] == publication
 
-    # A follow-up (B7, B8): it records its parent, recalls it first whatever its topic, and
-    # carries the parent's open claims and questions into its result.
-    follow = api.post(f"/ad/v1/w/{team}/debates", headers=auth(member), json={
+    # A follow-up (B7, B8) is the host's (ruling F86): a member who is not a host is refused
+    # and nothing is made for her. Started by the host, it records its parent, recalls it first
+    # whatever its topic, and carries the parent's open claims and questions into its result.
+    refused = api.post(f"/ad/v1/w/{team}/debates", headers=auth(member), json={
+        "topic": "Something else entirely", "seats": SEATS[:2], "from_debate_id": debate,
+        "start": True})  # fmt: skip
+    assert (refused.status_code, refused.json()["error"]["code"]) == (
+        403,
+        "HOST_REQUIRED",
+    ), refused.text
+    follow = api.post(f"/ad/v1/w/{team}/debates", headers=auth(host), json={
         "topic": "Something else entirely", "seats": SEATS[:2], "from_debate_id": debate,
         "start": True}).json()  # fmt: skip
     assert follow["from_debate_id"] == debate and follow["status"] == "queued", follow
@@ -135,8 +144,8 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
     assert [(c["label"], c["state"], c["text"]) for c in event["carried"]] == [
         ("A2", "contested", "Lin (support): Morale rose."),
         ("Q1", "unanswered", "Omar: What about shifts?")]  # fmt: skip
-    api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(member))
-    ended_follow = api.get(f"/ad/v1/w/{team}/debates/{follow['id']}/result", headers=auth(member))
+    api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(host))
+    ended_follow = api.get(f"/ad/v1/w/{team}/debates/{follow['id']}/result", headers=auth(host))
     assert ended_follow.json()["carried"] == event["carried"]
 
     # A follow-up of a debate that was never published: memory does not know the parent, and

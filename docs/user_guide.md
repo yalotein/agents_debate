@@ -461,7 +461,10 @@ writes nothing.
 "Start follow-up debate" (the host) opens the create flow with the question, the brief and the
 seats copied from this debate, under "Follow-up to:" and the parent. Edit what you like and start
 it. The follow-up is recorded as continuing the parent, its start recalls the parent's published
-result first, its room names the parent, and its report lists what it carried over.
+result first, its room names the parent, and its report lists what it carried over. The CLI, the
+HTTP API and MCP keep the same rule: `debates create --from-debate-id ID` and a `POST` to
+`/ad/v1/w/{ws}/debates` with `from_debate_id` answer `HOST_REQUIRED` for anyone who is not the
+debate's creator or a workspace owner.
 
 ## The room's Memory tab
 

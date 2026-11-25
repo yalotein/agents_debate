@@ -122,7 +122,8 @@ class CreateRequest(DebateFields):
     start: bool = False
     idempotency_key: str | None = Field(None, min_length=1, max_length=128)
     # A follow-up of an ended debate of the workspace (ruling B7): recorded as its parent, whose
-    # published result start recalls first. The client copies or carries what it wants.
+    # published result start recalls first. The client copies or carries what it wants. Only a host
+    # of that debate may start one (ruling F86): its creator or a workspace owner.
     from_debate_id: UUID | None = None
 
 
@@ -322,7 +323,8 @@ def create(ctx: Ctx, req: CreateRequest) -> Debate:
     _refuse_kinds(req.seats)
     meta: dict[str, str] = {}
     if req.from_debate_id is not None:  # the parent: of this workspace (row security), ended
-        _, status = _locked(ctx, req.from_debate_id)
+        created_by, status = _locked(ctx, req.from_debate_id)
+        ctx.require_host(created_by)  # a follow-up is the host's (ruling F86), as publishing is
         if status in ("draft", *LIVE):
             raise ApiError("DEBATE_STATE_CONFLICT", {"status": status})
         meta["from_debate_id"] = str(req.from_debate_id)
