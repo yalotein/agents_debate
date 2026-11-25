@@ -2,6 +2,8 @@
 
 agents_debate 的详细安装步骤。快速上手请看[主 README](../README_zh.md)。
 
+[English](installation.md)
+
 ## 环境要求
 
 - **Python 3.13** —— 包元数据和 CI 都以这个版本为下限。

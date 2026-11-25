@@ -2,6 +2,8 @@
 
 本指南写给 agents_debate 的使用者：如何登录、组建团队、发起一场辩论、跟进实时房间、亲自入座发言、阅读结果并把它存入记忆。先讲 Web 应用，再讲命令行、HTTP API 和 MCP。安装产品请看[安装指南](installation_zh.md)；每条命令和每个路由的每个字段都在 [API 参考](api.md) 里。
 
+[English](user_guide.md)
+
 开始之前先了解三件事：
 
 - Web 应用由 `agents-debate serve` 提供，地址默认是 `http://127.0.0.1:8010`，除非运维人员另选了地址。在自己的机器上，`agents-debate serve --with-runner` 还会启动一个运行器来运行席位（见安装指南）。

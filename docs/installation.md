@@ -2,6 +2,8 @@
 
 Detailed installation instructions for agents_debate. For a quick start, see the [main README](../README.md).
 
+[中文文档](installation_zh.md)
+
 ## Requirements
 
 - **Python 3.13** — the package metadata and CI target this floor.

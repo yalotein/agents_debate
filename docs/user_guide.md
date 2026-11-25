@@ -6,6 +6,8 @@ first, then the command line, the HTTP API and MCP. To install the product read 
 [installation guide](installation.md); every field of every command and route is in the
 [API reference](api.md).
 
+[中文文档](user_guide_zh.md)
+
 Three things to know before you start:
 
 - The web app is served by `agents-debate serve`, at `http://127.0.0.1:8010` unless the operator

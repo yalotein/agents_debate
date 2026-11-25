@@ -3,7 +3,8 @@
 Each pair has the same headings, outside code fences, at the same levels in the same order; the
 same code in its fenced blocks, line for line (a comment and the label of a diagram may be
 translated); and every relative link in the mirror resolves. A missing mirror, or a heading or a
-code block on one side only, fails here.
+code block on one side only, fails here. Each document of a pair names the other on a line of its
+own before its first section (I-064).
 """
 
 import re
@@ -145,6 +146,23 @@ def test_mirror_keeps_the_code_blocks_of_its_source(source: str, mirror: str):
 def test_every_relative_link_of_a_mirror_resolves(source: str, mirror: str):
     missing = _unresolved(_read(mirror), (ROOT / mirror).parent)
     assert not missing, f"{mirror} links to what is not there: " + ", ".join(missing)
+
+
+@pytest.mark.parametrize("source, mirror", PAIRS)
+def test_each_document_names_its_counterpart_on_a_line_of_its_own_at_the_top(
+    source: str, mirror: str
+):
+    """I-064: a reader of either language finds the other's document before the first section, on a
+    line that is only that link, as the two READMEs do (the guides named no `_zh` file)."""
+    for name, other in ((source, mirror), (mirror, source)):
+        top = _read(name).split("\n## ")[0]  # everything before the first section
+        alone = [
+            line.strip() for line in top.splitlines()
+            if re.fullmatch(r"\[[^\]]+\]\([^)]+\)", line.strip())
+        ]  # fmt: skip
+        assert alone and [(ROOT / name).parent / LINK.findall(line)[0] for line in alone] == [
+            ROOT / other
+        ], (name, alone)
 
 
 def test_a_block_s_code_is_compared_and_only_what_is_translated_is_left_out():
