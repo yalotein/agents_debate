@@ -566,7 +566,8 @@ debate" says "Nothing is published until the debate ends." Publishing is done fr
 
 ## The workspace memory page
 
-"Memory" in the app bar (at 390px, in the bottom bar) opens the workspace's memory page: one
+"Memory" in the app bar (in the bottom tab bar on a window narrower than 1024px) opens the
+workspace's memory page: one
 row per debate of the workspace, with what it was told from the past and what it added.
 "Recalled" is how many earlier debates memory gave its debaters when it started ("Nothing"
 for none, and `-` for a debate that never started or came from an imported archive).

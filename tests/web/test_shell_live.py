@@ -8,7 +8,10 @@ second browser and then leaves. Chinese is chosen, survives a reload, and the ne
 is Chinese. The three mailed links agents_memory prints for this origin (B4) land in the app,
 leave the address without the token, and sign in or set the password. The account menu's
 "Workspace settings" (row K.1.4, I-058) opens the settings page of the workspace in the
-address, or of the last one from a page outside every workspace.
+address, or of the last one from a page outside every workspace. The app bar at 768, 820 and
+1024 wide, in English and in Chinese: below 1024 the destinations are in the bottom bar and
+the top bar fits; from 1024 the five are in the top bar, clear of the account button; and a
+small button is a 44px target at 768px and below (K:WEB-1, K:WEB-14).
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ import uuid
 import pytest
 
 from agents_debate.faces.webapp import DIST
+from agents_debate.identity import Platform
+from agents_debate.web_session import forward
 from tests.service.support import PASSWORD, am_root, new_team, person, serving
 from tests.tier2 import QA_DSN, requires_tier2
 
@@ -184,4 +189,67 @@ def test_the_account_menu_opens_the_workspace_settings():
         expect(host).to_have_url(f"{base}{settings}")
 
         capture(browser, base, {"gap-account-menu": (home, account_menu)}, a.email)
+        browser.close()
+
+
+#: The height the page's own stylesheet gives a small button, measured on a probe of its own.
+SMALL_BUTTON = """() => { const b = document.createElement('button'); b.className = 'btn btn-small';
+  b.textContent = 'probe'; document.getElementById('content').append(b);
+  const h = b.getBoundingClientRect().height; b.remove(); return h }"""
+
+
+def test_the_app_bar_fits_at_tablet_widths_and_the_bottom_bar_stays_until_it_does():
+    """K:WEB-1: with five destinations the English top bar needs 877px, and an iPad in portrait is
+    768 to 834 wide: there the account button sat off-screen, the workspace switcher was an empty
+    box and the page scrolled sideways. Below 1024px the destinations are in the bottom bar and
+    the top bar fits, in English and in Chinese; from 1024px the five are in the top bar, clear of
+    the account button, and the bottom bar is gone. K:WEB-14: a small button is a 44px target at
+    768px and below. Each width is captured (``gap-app-bar``)."""
+    from tests.web.test_two_browsers_live import SHOTS, WIDE
+
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    a = person()
+    _, made = forward(
+        Platform(), "workspaces.create", bearer=a.token, body={"name": "Yalotein Lab"}
+    )
+    team = made["team_id"]
+    with serving() as base, playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for lang, locale, switch, page_lang in (
+            ("en", "en-US", "Switch workspace", "en"),
+            ("zh", "zh-CN", "切换空间", "zh-Hans"),
+        ):
+            for width in (768, 820, 1024):
+                context = browser.new_context(
+                    locale=locale, viewport={"width": width, "height": 1024}
+                )
+                page = context.new_page()
+                sign_in(page, base, a.email)
+                page.goto(f"{base}/w/{team}")
+                expect(page.locator("html")).to_have_attribute("lang", page_lang)
+                account = page.get_by_test_id("account-menu-trigger")
+                expect(account).to_be_in_viewport(ratio=1.0)
+                assert page.evaluate(WIDE) == [], (lang, width)  # nothing sticks out past the edge
+                switcher = page.get_by_role("button", name=switch)
+                expect(switcher).to_have_text("Yalotein Lab")  # its name: not an empty box
+                expect(switcher.locator("span").first).to_be_visible()
+                top, bottom = page.locator("header.bar nav"), page.locator("nav.bottom")
+                if width < 1024:  # the destinations are in the bottom bar
+                    expect(top).to_be_hidden()
+                    expect(bottom).to_be_visible()
+                else:  # in the top bar, each clear of the account button
+                    expect(top).to_be_visible()
+                    expect(bottom).to_be_hidden()
+                    links = top.get_by_role("link")
+                    expect(links).to_have_count(5)
+                    edge = account.bounding_box()["x"]
+                    boxes = links.evaluate_all(
+                        "els => els.map((e) => e.getBoundingClientRect().toJSON())"
+                    )
+                    assert [box["x"] + box["width"] <= edge for box in boxes] == [True] * 5, boxes
+                small = page.evaluate(SMALL_BUTTON)
+                assert small == (44 if width <= 768 else 32), (lang, width, small)
+                page.screenshot(path=SHOTS / f"gap-app-bar.{lang}.{width}x1024.png")
+                context.close()
         browser.close()

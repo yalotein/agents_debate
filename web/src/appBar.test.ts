@@ -3,6 +3,10 @@
 // switches and the account button in one row, and the page scrolled sideways. Signed in, the
 // switches sit in the account menu below 768px on every page; signed out, a bare page keeps them.
 // Below 640px a bare page shows the wordmark once, in its card: the bar's gave way.
+// The destinations stay in the bottom bar until the top bar has room for them (K:WEB-1), and the
+// rules jsdom does not lay out are read from the source.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -12,6 +16,8 @@ import AppBar from './components/AppBar.vue'
 import { i18n } from './i18n'
 import { useSession } from './stores/session'
 import { failOnVueWarn } from './testSupport/vueWarn'
+
+const source = (file: string) => readFileSync(join(__dirname, file), 'utf8')
 
 async function withRouter() {
   const router = createRouter({
@@ -70,4 +76,29 @@ it('gives the switches of a bare page to the account menu once signed in, and ke
   warned()
   menu.unmount()
   document.body.innerHTML = ''
+})
+
+it('keeps the destinations in the bottom bar until the top bar has room for them, with the band the page leaves it', async () => {
+  // With five destinations the English top bar needs 877px, and an iPad in portrait is 768 to 834
+  // wide: there the account button sat off-screen and the workspace switcher was an empty box. The
+  // nav of the top bar, the bottom bar that hides from 1024px and the page's band for it move together.
+  const session = useSession()
+  session.me = { userId: 'u-lin', email: 'lin@example.test', authMethod: 'session', keyKind: null }
+  const check = failOnVueWarn()
+  const bar = mount(AppBar, { props: { bare: false }, global: await withRouter() })
+  await flushPromises()
+  expect(bar.get('header.bar nav').classes()).toEqual(['hidden', 'lg:flex'])
+  bar.unmount()
+  check()
+  expect(source('components/BottomNav.vue')).toMatch(/@media \(min-width: 1024px\) \{\s*\.bottom \{\s*display: none;/)
+  expect(source('App.vue')).toMatch(/'pb-24 lg:pb-8': chrome/)
+})
+
+it('makes a small button a 44px target at 768px and below, after the rule that keeps it 32px', () => {
+  // K:WEB-14: `.btn-small`'s 32px came after `.btn`'s 44px rule of the same specificity, so it
+  // won at every width and the catch-up card's buttons, and "Follow up on the selected", were 32px
+  // on a phone.
+  expect(source('styles/base.css')).toMatch(
+    /\.btn-small \{ min-height: 32px;[^\n]*\}\n\/\*[^*]*\*\/\n@media \(max-width: 768px\) \{ \.btn-small \{ min-height: 44px; \} \}/,
+  )
 })

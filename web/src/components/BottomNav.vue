@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// At 768px and below the destinations sit in a bottom tab bar (design 30 section 6.3).
+// Below 1024px the destinations sit in a bottom tab bar (design 30 section 6.3): the top bar has
+// room for its five only from 1024px (AppBar.vue), so the two move together (K:WEB-1).
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -55,7 +56,7 @@ const items = computed(() => {
   background: var(--ds-bg-secondary);
   border-top: 2px solid var(--ds-border);
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .bottom {
     display: none;
   }

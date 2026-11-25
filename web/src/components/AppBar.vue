@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // The top app bar (design 30 section 6.3): wordmark and workspace switcher, the destinations that
 // exist in this build, then language, theme and the account menu. Signed-out pages keep only the
-// two switches. At 768px and below the destinations move to the bottom bar and the switches into
-// the account menu.
+// two switches. Below 1024px the destinations sit in the bottom bar: with five of them this bar is
+// wider than a 768px window in English (877px), which pushed the account button off-screen and
+// squeezed the workspace switcher to an empty box (K:WEB-1). Below 768px the switches go into the
+// account menu too.
 import { storeToRefs } from 'pinia'
 import { computed, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -42,7 +44,7 @@ watchEffect(() => {
          or out; signed out on any other page the bar keeps only the two switches, which fill it. -->
     <RouterLink :to="me ? '/' : '/signin'" class="wordmark" :class="{ 'hidden sm:inline': bare || !me }">AGENTS DEBATE</RouterLink>
     <WorkspaceSwitcher v-if="me && !bare" />
-    <nav v-if="me && !bare" class="hidden md:flex" :aria-label="t('nav.label')">
+    <nav v-if="me && !bare" class="hidden lg:flex" :aria-label="t('nav.label')">
       <RouterLink
         v-for="item in destinations"
         :key="item.key"

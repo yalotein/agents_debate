@@ -303,7 +303,9 @@ def test_the_fields_the_pages_read_come_through_agents_debates_http_face(api, te
         json={"user": guest.email, "role": "member"},
     )
     assert made.status_code == 201, made.text
-    pending = api.get(f"/ad/v1/w/{team.id}/invites", headers=auth(team.a)).json()["invites"]
+    listed = api.get(f"/ad/v1/w/{team.id}/invites", headers=auth(team.b))  # its owner reads it
+    assert listed.status_code == 200, listed.text
+    pending = listed.json()["invites"]
     assert {invite["email"] for invite in pending} == {guest.email}  # the Invites tab
     mine = api.get("/ad/v1/invites", headers=auth(guest)).json()["invites"]
     assert [(invite["invited_by_email"], invite["role"]) for invite in mine] == [
@@ -333,11 +335,16 @@ def test_a_large_publication_keeps_its_lines_because_nothing_is_dropped(team, pu
                                               "budget_chars": BUDGET_CHARS,
                                               "narrative": False, "with_items": True})  # fmt: skip
     found = shown({"title": TOPIC, "last_activity": "2026-11-20"}, coded, "zh")
-    assert [(line.split("): ", 1)[1], code) for line, code in found] == [
+    said = [(line.split("): ", 1)[1], code) for line, code in found]
+    assert said[:2] == [  # the decided lines come first
         ("[A1 agreed] Lin (support): 试点公司的病假减少了。", None),
-        ("Ruled out: [B1] Omar (oppose): 产出必然下降。 — conceded by Omar in round 3", None),
-        (Q1, "no_provenance"),
-        ("[blind spot: unanswered_question] 轮班岗位怎么办？", "no_provenance"),
-        (B2, "weak_evidence"),
+        ("Ruled out: [B1] Omar (oppose): 产出必然下降。 — Omar 在第 3 轮因 Lin 的反驳让步：试点公司产出持平。", None),
     ]  # fmt: skip
+    # Then the still-open lines, each with its code; their order among themselves is AM's.
+    assert dict(said[2:]) == {
+        Q1: "no_provenance",
+        "[blind spot: unanswered_question] 轮班岗位怎么办？": "no_provenance",
+        B2: "weak_evidence",
+    }  # fmt: skip
+    assert len(said) == 5
     assert sum(len(line.split("): ", 1)[1]) + 4 for line, _ in found) <= LINE_CHARS

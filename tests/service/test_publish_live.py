@@ -270,15 +270,16 @@ def test_a_follow_up_recalls_a_parent_whose_record_outgrows_a_small_budget(api):
     assert (event["status"], event["investigations"]) == ("ok", [{"id": debate, "title": topic}])
     lines, gaps = event["lines"], event["gaps"]
     assert len(gaps) == len(lines)
-    open_ = [line.split("): ", 1)[1] for line, code in zip(lines, gaps) if code]
-    assert [line.partition("]")[0] + "]" for line in open_] == [
+    said = [line.split("): ", 1)[1] for line in lines]  # each as AM gave it, the trust label off
+    open_ = [item for item, code in zip(said, gaps) if code]
+    assert [item.partition("]")[0] + "]" for item in open_] == [
         f"[B{n} contested]" for n in range(1, 13)
     ]  # fmt: skip
     assert [code for code in gaps if code] == ["no_provenance"] * 12
-    agreed = [line for line in lines if "[A" in line]
-    assert [line.partition("]")[0] + "]" for line in agreed] == [
+    agreed = [item for item in said if item.startswith("[A")]
+    assert [item.partition("]")[0] + "]" for item in agreed] == [
         f"[A{n} agreed]" for n in range(1, 7)
     ]  # fmt: skip
-    assert not [line for line in lines if "Ruled out:" in line]  # the first that did not fit
-    spent = sum(len(line.split("): ", 1)[1]) + 4 for line in lines)
+    assert not [item for item in said if "Ruled out:" in item]  # the first that did not fit
+    spent = sum(len(item) + 4 for item in said)
     assert spent <= LINE_CHARS < spent + 246

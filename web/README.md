@@ -38,6 +38,14 @@ the gate call behind a stream given up are in `src/pages/room/reconnect.ts`, sha
 lobby; the stream's states and timings are in `src/pages/room/stream.ts`), and a reload loads
 what is stored and follows on from the last event.
 
+The shell's destinations (Debates, Archive, Memory, Agents, Members) sit in the app bar from
+1024px wide and in the bottom tab bar below it, and the page keeps a band for that bar there: the
+English app bar has no room for five below that (877px), and at 768px and 820px wide its account
+button sat off-screen and its workspace switcher was an empty box (K:WEB-1). The two switches
+move into the account menu below 768px, as before. A `.btn-small` is a 44px target at 768px and
+below like every button: its 32px rule comes after `.btn`'s 44px rule of the same specificity,
+so it carries its own (K:WEB-14).
+
 Join rows J.4 to J.7 finish the debate's pages. In the room: the claim ledger panel
 (`src/pages/room/LedgerPanel.vue`: the claims by ledger state with their replies and
 evidence, the open questions, the blind spots, and what a seat must answer next), the Memory
