@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Step 2, the roster: the seat builder (design 32 section 7.4; NEW-086, ruling F24: the agent CLI is
-// chosen per seat). Seats are added by kind, a remote (endpoint) agent among them (design 32 section
-// 7.4; I-051), and edited in a drawer; the judge is a local CLI seat or none. Rules are checked live: 2 to 8 debaters and unique names block; one side only, one model only
-// and no judge warn. Every change saves the whole roster.
+// chosen per seat). Seats are added by kind, a remote (endpoint) agent among them (I-051), and edited
+// in a drawer; the judge is a local CLI seat or none. Rules are checked live: 2 to 8 debaters and
+// unique names block; one side only, one model only and no judge warn. Every change saves the roster.
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
