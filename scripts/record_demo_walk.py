@@ -1,5 +1,6 @@
 """The walk the demo camera follows: sign in, set up a debate, follow it live and answer from the
-turn form, read the result, publish it, start a follow-up and stop it.
+turn form, read the result, publish it, start a follow-up from the report's dialog, stop it and
+read the line of debates it joins.
 
 ``record_demo.py`` drives it on the stack. Each ``take.shot`` is one caption on screen. Inside a
 shot every wait for the page sits in a ``take.rest()``: ``record_demo_cut.cuts`` leaves those out
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect
 
-from scripts.record_demo_take import Hand, Take, hold, scroll_to, typing
+from scripts.record_demo_take import Hand, Take, hold, scroll_to, scroll_within, typing
 from tests.service.support import PASSWORD
 
 DELAYS = {"en": 14, "zh": 42}  # ms a character, as the person types
@@ -262,7 +263,8 @@ def live(page, hand: Hand, take: Take, words, t: dict, lang: str, gate: Path) ->
 def result(
     page, hand: Hand, take: Take, words, t: dict, base: str, team: str, debate: str, gate: Path
 ) -> None:
-    """The result screen and its publishing, then a follow-up from the result, and its end."""
+    """The result screen and its publishing, then a follow-up from the report's dialog: its room,
+    its end, and the Lineage tab of its report."""
     one, dialog = f"{base}/w/{team}/debates/{debate}", page.get_by_role("dialog")
     with take.shot("verdict", 4.0):
         hand.click(page.get_by_role("link", name=t["room.read_report"]).first, 0.45)
@@ -310,21 +312,28 @@ def result(
         hand.click(page.locator(f"a.tab[href$='/debates/{debate}/report']"), 0.45)
         with take.rest():
             expect(page).to_have_url(f"{one}/report")
-        hold(page, 0.4)
         hand.click(page.get_by_test_id("start-followup-btn"), 0.45)
         with take.rest():
             dialog.wait_for()  # the follow-up dialog and its three checklists (I-040)
-        hold(page, 1.6)
-        hand.click(dialog.get_by_test_id("followup-edit"), 0.35)
+            dialog.get_by_test_id("followup-attacks").wait_for()  # the last of the three is drawn
+        hand.to(dialog.get_by_test_id("followup-questions"), 0.5)  # the hand goes down the lists
+        hand.to(dialog.get_by_test_id("followup-claims"), 0.5)
+        hand.to(dialog.get_by_test_id("followup-attacks"), 0.5)
+    with take.shot("followbrief", 4.0):
+        hand.click(dialog.get_by_test_id("followup-edit"), 0.45)
+        brief = page.get_by_label(t["setup.brief"])
         with take.rest():
             page.get_by_test_id("followup-banner").wait_for()
-        hold(page, 1.2)
+            brief.wait_for()
+        hand.to(brief, 0.4)
+        scroll_within(page, brief)  # what was ticked is written at the end of the brief
     with take.shot("followstart", 4.5):
         for step in ("roster", "protocol", "review"):
             hand.click(page.locator(".bar .btn-primary"), 0.3)
             with take.rest():
                 expect(page).to_have_url(re.compile(rf"/setup/{step}$"))
             hold(page, 0.25)
+        follow = page.url.split("/debates/")[1].split("/")[0]
         gate.unlink()  # the follow-up's first speech waits too, until the host stops the debate
         hand.click(page.get_by_role("button", name=t["setup.start"], exact=True), 0.45)
         with take.rest():
@@ -355,3 +364,19 @@ def result(
             # waited for here, so that the shot shows the stopped room, not a live one.
             page.locator(".composer").get_by_text(t["room.ended_line"]).wait_for(timeout=60000)
         hold(page, 2.4)
+    own = f"{base}/w/{team}/debates/{follow}"
+    with take.shot("lineage", 5.0):
+        hand.click(page.locator(".composer").get_by_role("link", name=t["room.read_report"]), 0.45)
+        with take.rest():
+            expect(page).to_have_url(f"{own}/report")
+            page.locator("nav.tabs").wait_for()
+        hold(page, 0.5)
+        hand.click(page.locator(f"a.tab[href$='/debates/{follow}/lineage']"), 0.45)
+        with take.rest():
+            expect(page).to_have_url(f"{own}/lineage")
+            # What became of each item carried into the debate is read from its result, which a
+            # stopped debate has written only after its end: waited for here.
+            page.get_by_test_id("lineage-own-state").first.wait_for(timeout=60000)
+        hold(page, 1.1)
+        scroll_to(page, "#lineage-heading")  # the line, and under it every item carried, in view
+        hold(page, 1.3)

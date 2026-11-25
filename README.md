@@ -14,7 +14,7 @@
 
 [中文文档](README_zh.md)
 
-**📺 UI walkthrough:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). About two minutes in the web app: sign in, set up a debate with an agent and a human seat, answer a duty from the turn form, read the result, publish it to memory and start a follow-up. The agent's speeches are scripted for the demo; captions and interface text match each video's language, but for one line of the Chinese video. The videos show the build before this wave of changes, until they are recorded again; the app writes that line in the debate's language now. [What the videos show, and how to record them again](docs/assets/demo-video/README.md).
+**📺 UI walkthrough:** [English demo (MP4)](docs/assets/demo-video/demo.en.mp4) · [中文演示 (MP4)](docs/assets/demo-video/demo.zh.mp4). A little over two minutes in the web app: sign in, set up a debate with an agent and a human seat, answer a duty from the turn form, read the result, publish it to memory, start a follow-up and read its line of debates. The agent's speeches are scripted for the demo; captions and interface text match each video's language, but for one English word in a stored line of the Chinese video. [What the videos show, and how to record them again](docs/assets/demo-video/README.md).
 
 </div>
 

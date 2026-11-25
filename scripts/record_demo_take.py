@@ -1,10 +1,11 @@
 """The take of a demo recording: the pointer, what drives the page for the camera, and the marks
 that split the walk into shots.
 
-``record_demo_walk.py`` moves the page with ``Hand``, ``typing``, ``hold`` and ``scroll_to`` and
-marks a shot at each step with ``Take``: a stretch of the recording with one caption. A
-``Take.rest`` in a shot is a wait for the page, which ``record_demo_cut`` leaves out of the video.
-Nothing here opens a browser: the tests drive ``Take`` with a page that only waits.
+``record_demo_walk.py`` moves the page with ``Hand``, ``typing``, ``hold``, ``scroll_to`` and
+``scroll_within``, and marks a shot at each step with ``Take``: a stretch of the recording with
+one caption. A ``Take.rest`` in a shot is a wait for the page, which ``record_demo_cut`` leaves
+out of the video. Nothing here opens a browser: the tests drive ``Take`` with a page that only
+waits.
 """
 
 from __future__ import annotations
@@ -45,6 +46,9 @@ SCROLL = """selector => {
     const top = document.querySelector(selector).getBoundingClientRect().top + scrollY - 96;
     scrollTo({ top, behavior: 'smooth' });
 }"""
+
+#: Scrolls inside an element with a scroll of its own (a field, a panel), smoothly, to its end.
+TO_END = "el => el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })"
 
 #: An arrow, drawn in the page, where the pointer is: the page's own pointer is not recorded. It
 #: is put in every document the context opens (``context.add_init_script``) and moved by ``Hand``.
@@ -184,4 +188,11 @@ def typing(page, hand: Hand, locator, text: str, delay: int) -> None:
 def scroll_to(page, selector: str) -> None:
     """Scrolls the way a reader does, until ``selector`` sits under the page header."""
     page.evaluate(SCROLL, selector)
+    page.wait_for_timeout(1100)
+
+
+def scroll_within(page, locator) -> None:
+    """Scrolls inside ``locator``, an element with a scroll of its own (a field, a panel), the way
+    a reader does, to its end."""
+    locator.evaluate(TO_END)
     page.wait_for_timeout(1100)

@@ -4,7 +4,8 @@
 
 One browser plays the walk of ``record_demo_walk.py`` in the interface language ``en`` or ``zh``:
 sign in, open the team, set up a debate with a local agent and a human seat, follow it live and
-answer from the turn form, read the result, publish it to memory, start a follow-up and stop it.
+answer from the turn form, read the result, publish it to memory, start a follow-up from the
+report's dialog, stop it and read the Lineage tab of its report.
 The agent's speeches are the scripted debater's (``tests/runner/scripted.py``) with the words of
 ``record_demo_text.py``: no model writes anything. The person's turns are typed into the form.
 ``Take`` marks a shot at each step and ``record_demo_cut`` cuts them into the video. Only the
