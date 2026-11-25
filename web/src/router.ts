@@ -1,5 +1,5 @@
-// Route map of design 30 section 6.2, the part this build has. A route whose page is not built yet is
-// not offered: the workspace memory page waits for the row named in docs/issues/README.md.
+// Route map of design 30 section 6.2, the part this build has. The report's tabs (`lineage` among
+// them) and the workspace memory page (`/w/:ws/memory`) came with row K.5 (I-039).
 import { createRouter, createWebHistory, type NavigationGuard, type RouteRecordRaw } from 'vue-router'
 import { fail } from './appError'
 import { safeNext } from './nextPath'
@@ -48,6 +48,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/w', component: () => import('./pages/Workspaces.vue') },
   { path: '/w/:ws', component: () => import('./pages/Debates.vue') },
   { path: '/w/:ws/archive', component: () => import('./pages/Debates.vue'), meta: { archive: true } },
+  { path: '/w/:ws/memory', component: () => import('./pages/Memory.vue') },
   { path: '/w/:ws/debates/new', component: () => import('./pages/setup/Setup.vue') },
   { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: () => import('./pages/setup/Setup.vue') },
   { path: '/w/:ws/debates/:id/room', component: () => import('./pages/room/Room.vue'), meta: { room: true } },

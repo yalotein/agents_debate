@@ -50,8 +50,8 @@ The report (`src/pages/report/`) shows the `debate-result/1` sections in `Report
 verdict, the claim map, positions, evidence, concessions, open questions, blind spots and
 dissent), says when a failed debate has no report, and carries the publish dialog
 (`PublishDialog.vue`, `memory.publish`) and the follow-up dialog (`FollowUpDialog.vue`), both for
-the host (the debate's creator or a workspace owner). The report's Lineage tab is Row K.5 below;
-no workspace memory page is built.
+the host (the debate's creator or a workspace owner). The report's Lineage tab and the
+workspace memory page are Row K.5 below.
 
 Row 6.4 adds the Agents page
 (`/w/:ws/agents`: the agent CLIs the server runs, and the workspace's
@@ -228,6 +228,16 @@ no follow-up, in the empty state. A follow-up's carried items are the result doc
 its state in the parent, its state in this debate and a link to where it was settled. Labels are
 the hub's, per debate, so the item of the same label is shown with its own text for the reader to
 compare. At 390px each debate is a card and each carried item stacks its two states.
+
+Row K.5 also builds the workspace memory page (`src/pages/Memory.vue`, `/w/:ws/memory`, the
+Memory destination after Archive in the app bar and in the bottom bar; design 33 section 7.9):
+one row per debate of `debates.list`, a page at a time by cursor, with what it was told from
+the past (`recalled`: how many earlier investigations were recalled into it when it started;
+null for a debate that never started) and what it added (`published`: who published it, when,
+and the counts; null until then), or "Not in memory yet", and a link to the debate's Memory
+tab (the room's Memory panel while it runs). The page shows and links: it publishes nothing
+and edits nothing, and it links to the Memory Workbench. Not built from the design: the
+page's filter chips by publication (they need a filter of the list) and its topic search.
 
 Rules the checks hold:
 

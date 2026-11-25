@@ -131,8 +131,12 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   carried item's own state; the publish dialog is built. The report's Lineage tab shows the line
   of debates (each row of `debates.list` says its verdict, its claims by final state and the
   labels it carried) and, for a follow-up, each carried item with its state in the parent and in
-  the follow-up, with a link to where it was settled. Not built yet, and open in
-  `docs/issues/README.md`: the workspace memory page.
+  the follow-up, with a link to where it was settled. The workspace memory page
+  (`/w/:ws/memory`) lists every debate of the workspace from `debates.list`: each row says
+  how many earlier investigations were recalled into the debate (`recalled`) and what was
+  published from it (`published`), or that it is not in memory yet, with a link to its
+  Memory tab. The page's filter chips by publication and its topic search (design 33
+  section 7.9) are not built.
 
 ## Errors
 

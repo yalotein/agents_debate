@@ -556,6 +556,19 @@ will: what memory gave the debaters at the start, with the label of each line, a
 sent to remote agents ("Not sent to remote agents" unless sharing is on). "Published from this
 debate" says "Nothing is published until the debate ends." Publishing is done from the report.
 
+## The workspace memory page
+
+"Memory" in the app bar (at 390px, in the bottom bar) opens the workspace's memory page: one
+row per debate of the workspace, with what it was told from the past and what it added.
+"Recalled" is how many earlier debates memory gave its debaters when it started ("Nothing"
+for none, and `-` for a debate that never started or came from an imported archive).
+"Published" is what was stored from it: the counts of findings, ruled-out directions and
+sources, and by whom and when; "Not in memory yet" for an ended debate nobody has published;
+and "Nothing is published until the debate ends." for one that has not ended. "Open memory
+tab" goes to that debate's Memory tab (the room's while it runs), where a host publishes it.
+The page itself publishes nothing and edits nothing: "Open agents_memory Workbench" (when the
+server is connected to one) or the `am` command shown beside it opens the memory itself.
+
 ## Feishu: the Integrations page
 
 With the Feishu bridge, a Feishu group can follow one debate and send messages to it. The

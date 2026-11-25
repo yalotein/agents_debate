@@ -188,13 +188,16 @@ def a_line_of_debates(api: httpx.Client, team: str, host, holder) -> dict:
     ends and is published with what the person wrote (five items are left open); debate 2 continues
     it and ends, played by the scripted CLI with ``holder`` answering through the turn routes; a
     draft follows debate 2, and a lone debate ends apart. Asserts that each carried item's own state
-    is what debate 2's ledger computed for the item of that label, and that the list says in short
-    what each record holds. Returns the four ids and the seq of the speech that answered Q1."""
+    is what debate 2's ledger computed for the item of that label, that the list says in short what
+    each record holds and what memory gave each debate and what each added. Returns the four ids,
+    the seq of the speech that answered Q1, and how many earlier debates debate 2 recalled."""
     served = f"/ad/v1/w/{team}/debates"
     # Debate 1 ends and is published, with what the person wrote: five items are left open.
     parent, _ = support.ended(api, host, team, "A four-day week?", fixture.SEATS, fixture.LEDGER, fixture.VERDICT)  # fmt: skip
     groups = {"include": [*INCLUDE, "human_text"]}
-    assert api.post(f"{served}/{parent}/memory-publication", json=groups).status_code == 200
+    publication = api.post(f"{served}/{parent}/memory-publication", json=groups)
+    assert publication.status_code == 200, publication.text
+    published = publication.json()
     # Debate 2 continues it and ends: its script makes A1 and A2 and asks Q1; the person rebuts
     # A2 and answers Q1.
     follow = api.post(served, json={"topic": TOPIC, "seats": ROSTER, "config": {"rounds": 3, "web_search": False}, "from_debate_id": parent}).json()  # fmt: skip
@@ -202,7 +205,8 @@ def a_line_of_debates(api: httpx.Client, team: str, host, holder) -> dict:
     assert api.put(f"{served}/{follow['id']}/seats/{lin}/assignee", json={"user_id": holder.user_id}).status_code == 200  # fmt: skip
     assert api.post(f"{served}/{follow['id']}/start").status_code == 200
     played(api, team, follow["id"], holder, FOOTER)
-    carried = result_of(api, f"{served}/{follow['id']}")["carried"]
+    document = result_of(api, f"{served}/{follow['id']}")
+    carried, recalled = document["carried"], len(document["memory"]["recalled"])
     # The carried state is what this debate's ledger computed for the item of that label.
     book = api.get(f"{served}/{follow['id']}/ledger").json()
     held = {row["label"]: row["status"] for row in [*book["claims"], *book["questions"]]}
@@ -232,6 +236,13 @@ def a_line_of_debates(api: httpx.Client, team: str, host, holder) -> dict:
     )
     assert (rows[draft["id"]]["from_debate_id"], rows[draft["id"]]["verdict"], rows[draft["id"]]["carried"]) == (  # fmt: skip
         follow["id"], None, [])
+    # What memory gave each debate and what each added: debate 2 recalled as many earlier debates
+    # as its result says and published nothing; debate 1 was published by the host, with the counts
+    # the publication answered; the fixture and the draft never started, so nothing was recalled.
+    assert (rows[follow["id"]]["recalled"], rows[follow["id"]]["published"]) == (recalled, None)
+    assert (rows[parent]["recalled"], rows[parent]["published"]["by"], rows[parent]["published"]["counts"]) == (  # fmt: skip
+        None, host.user_id, published["counts"])
+    assert (rows[draft["id"]]["recalled"], rows[draft["id"]]["published"]) == (None, None)
     stored = api.get(f"{served}/{follow['id']}/events", params={"after_seq": 0}).json()["items"]  # fmt: skip
     marked = next(e["seq"] for e in stored if e["type"] == "question.answered")
     speech = max(e["seq"] for e in stored if e["type"] == "speech.accepted" and e["seq"] < marked)
@@ -241,4 +252,5 @@ def a_line_of_debates(api: httpx.Client, team: str, host, holder) -> dict:
         "lone": lone,
         "draft": draft["id"],
         "speech": speech,
+        "recalled": recalled,
     }

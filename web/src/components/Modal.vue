@@ -1,3 +1,11 @@
+<script lang="ts">
+// How many dialogs are open, for the page's `inert` (below). It belongs to the module: a `<script
+// setup>` binding is each dialog's own, and a dialog that mounted closed then took `inert` away
+// from the page under one that was open (the publish dialog mounting once a report's result
+// arrived, under the follow-up dialog the host had just opened).
+let openDialogs = 0
+</script>
+
 <script setup lang="ts">
 // A dialog: flat scrim, square card, 2px border, hard shadow. `locked` dialogs close only through
 // their own buttons (the new-key dialog, design 33 section 7.13). The title and the `footer` slot
@@ -20,8 +28,7 @@ function block(event: Event) {
 // The page under a dialog is inert, on top of the `aria-hidden` the dialog sets on it. That alone
 // leaves out whatever holds an `aria-live` region, a copy button's label among them: such a control
 // stayed reachable to a reader and to the Tab key beside the dialog.
-let openDialogs = 0
-let counted = false // whether this dialog is in that count (one mounted open counts at once)
+let counted = false // whether this dialog is in the page's count (one mounted open counts at once)
 const settlePage = () => {
   const page = document.getElementById('app')
   if (!page) return

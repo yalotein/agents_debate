@@ -67,6 +67,40 @@ it('makes the page under a dialog inert, its copy button included, and gives it 
   root.remove()
 })
 
+it('keeps the page inert while any dialog is open: another mounting closed, or closing, changes nothing', async () => {
+  const check = failOnVueWarn()
+  const root = document.createElement('div')
+  root.id = 'app'
+  document.body.append(root)
+  const open = (title: string) => mount(Modal, { props: { open: false, title }, attachTo: root, global: { plugins: [i18n] } })
+  const settle = async () => {
+    await nextTick()
+    await flushPromises()
+  }
+  const first = open('First')
+  await settle()
+  await first.setProps({ open: true })
+  await settle()
+  expect(root.hasAttribute('inert')).toBe(true)
+  // A second dialog mounts after it, closed, as the publish dialog does once the result arrives:
+  // before the count was the page's and not each dialog's own, that took the page's `inert` away.
+  const second = open('Second')
+  await settle()
+  expect(root.hasAttribute('inert')).toBe(true)
+  // Two open: one closing leaves the page inert under the other, and the last one gives it back.
+  await second.setProps({ open: true })
+  await settle()
+  await first.setProps({ open: false })
+  await settle()
+  expect(root.hasAttribute('inert')).toBe(true)
+  await second.setProps({ open: false })
+  await settle()
+  expect(root.hasAttribute('inert')).toBe(false)
+  check()
+  await cleanUp(first, second)
+  root.remove()
+})
+
 /** The dialog drawn at the end of the page's body (the library's portal). */
 const shownDialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement | null
 

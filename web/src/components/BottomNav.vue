@@ -19,6 +19,7 @@ const items = computed(() => {
       ? [
           { to: home, key: 'nav.debates', icon: meaning.debates },
           { to: `${home}/archive`, key: 'nav.archive', icon: meaning.archive },
+          { to: `${home}/memory`, key: 'nav.memory', icon: meaning.memory },
           { to: `${home}/agents`, key: 'nav.agents', icon: meaning.connectedAgent },
           { to: `${home}/members`, key: 'nav.members', icon: meaning.members },
         ]
@@ -61,6 +62,9 @@ const items = computed(() => {
 }
 .tab {
   flex: 1;
+  /* The page tabs' 12px on each side (base.css, `.tab`) would leave a 390px bar with six tabs
+     41px for a label: the Chinese "Access keys" broke in the middle of the word. */
+  padding: 0 4px;
   display: flex;
   flex-direction: column;
   align-items: center;

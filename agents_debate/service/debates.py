@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from ..core.config import MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
 from ..errors import ApiError
 from ..i18n import resolve_debate_language
-from ..protocol.result import CLAIM_MAP
+from ..protocol.result import CLAIM_MAP, Publication
 from . import listed
 from .context import Ctx
 
@@ -204,16 +204,21 @@ class ListedDebate(DebateSummary):
     verdict: Verdict | None = None  # null without a decided synthesis
     claims: dict[str, int] = {}  # by final state, each state named
     carried: list[str] = []  # the labels it carried from its parent (B8)
+    recalled: int | None = (
+        None  # earlier investigations recalled at its start; null if it never started
+    )
+    published: Publication | None = None  # what memory.publish wrote for it
 
     @classmethod
     def of(cls, summary: dict, record: dict | None) -> ListedDebate:
         """The summary as the list's statement gives it, with what ``record`` says of the record
         (nothing, for a debate that has none)."""
         record = record or {}
-        verdict = record.get("verdict")
+        verdict, published = record.get("verdict"), record.get("published")
         return cls(**summary, verdict=Verdict(**verdict) if verdict else None,
                    claims={state: record.get("claims", {}).get(state, 0) for state in CLAIM_STATES},
-                   carried=record.get("carried") or [])  # fmt: skip
+                   carried=record.get("carried") or [], recalled=record.get("recalled"),
+                   published=Publication.model_validate(published) if published else None)  # fmt: skip
 
 
 class Debate(DebateSummary):

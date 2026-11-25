@@ -1323,6 +1323,9 @@ export interface components {
              * @default []
              */
             carried: string[];
+            /** Recalled */
+            recalled?: number | null;
+            published?: components["schemas"]["Publication"] | null;
         };
         /** LoginBody */
         LoginBody: {

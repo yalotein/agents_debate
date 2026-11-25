@@ -896,5 +896,13 @@
   "lineage.own_text": "This debate's {label}: {text}",
   "lineage.show": "Show in this debate",
   "lineage.empty_title": "This debate has no parent and no follow-up yet.",
-  "lineage.empty_text": "A follow-up starts from this debate's report and takes up what it left open."
+  "lineage.empty_text": "A follow-up starts from this debate's report and takes up what it left open.",
+  "nav.memory": "Memory",
+  "page.memory.title": "Memory",
+  "page.memory.purpose": "What each debate here was told from past debates, and what it added to memory.",
+  "page.memory.empty_text": "A finished debate can be published to memory, and later debates recall it.",
+  "memory.col_debate": "Debate",
+  "memory.col_recalled": "Recalled",
+  "memory.col_published": "Published",
+  "memory.recalled_none": "Nothing"
 }

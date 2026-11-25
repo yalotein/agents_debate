@@ -9,7 +9,7 @@ from uuid import UUID
 
 from agents_debate.engine.judge import no_synthesis
 from agents_debate.identity import Platform
-from agents_debate.protocol.result import build
+from agents_debate.protocol.result import Publication, build
 from agents_debate.service import debates, results
 from agents_debate.service.context import Ctx
 
@@ -166,3 +166,31 @@ def test_a_listed_debate_says_what_its_record_holds_and_nothing_long():
     assert "'debate.imported'" in sql and "'memory.recalled'" in sql
     for long_part in ("-> 'text'", "-> 'lines'", "'markdown'"):
         assert long_part not in sql, long_part
+
+
+def test_a_listed_debate_says_what_memory_gave_it_and_what_it_added():
+    """I-039: for the workspace memory page each row of the list says how many earlier
+    investigations were recalled into the debate when it started (null for one that never did: a
+    draft, an imported archive) and what ``memory.publish`` wrote for it, or null. The recalled
+    lines themselves are not read."""
+    published = {
+        "investigation_id": D,
+        "by": "u-host",
+        "at": "2026-11-26T02:00:00Z",
+        "include": ["agreed"],
+        "counts": {"findings": 3, "open": 1, "ruled_out": 1, "sources": 2},
+    }
+    rows = [
+        row_of(1, {"recalled": 2, "published": published}),
+        row_of(2, {"recalled": 0}),
+        row_of(3),
+    ]
+    conn = Stored(rows)
+    one, two, none = debates.list_debates(ctx(conn), debates.ListRequest()).items
+    assert (one.recalled, one.published) == (2, Publication.model_validate(published))
+    assert (two.recalled, two.published) == (0, None)
+    assert (none.recalled, none.published) == (None, None)  # no record at all
+    sql = conn.statements[0]
+    for part in ("'recalled'", "'published'", "investigations", "meta -> 'memory' -> 'published'"):
+        assert part in sql, part
+    assert "-> 'lines'" not in sql

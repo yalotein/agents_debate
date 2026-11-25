@@ -896,5 +896,13 @@
   "lineage.own_text": "本场辩论的 {label}：{text}",
   "lineage.show": "在本场辩论中查看",
   "lineage.empty_title": "这场辩论还没有上一场，也还没有后续辩论。",
-  "lineage.empty_text": "后续辩论从这场辩论的报告发起，接着处理它留下的未决内容。"
+  "lineage.empty_text": "后续辩论从这场辩论的报告发起，接着处理它留下的未决内容。",
+  "nav.memory": "记忆",
+  "page.memory.title": "记忆",
+  "page.memory.purpose": "本空间每场辩论从过去的记忆中得到了什么，又为记忆增添了什么。",
+  "page.memory.empty_text": "已结束的辩论可以发布到记忆，之后的辩论会回溯它。",
+  "memory.col_debate": "辩论",
+  "memory.col_recalled": "回溯",
+  "memory.col_published": "发布",
+  "memory.recalled_none": "无"
 }

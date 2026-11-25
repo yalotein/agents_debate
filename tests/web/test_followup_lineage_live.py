@@ -24,8 +24,9 @@ step; "Edit before starting" opens the create flow with the brief filled.
 Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end by the
 scripted CLI with the human seat answering through the turn routes. The follow-up's result holds
 each carried item with the state its own ledger gave the item of that label, the list says in short
-what each record holds, and the follow-up's Lineage tab shows the line with this debate marked and
-each carried item's state before and after, with a link to where it was settled. The helpers of
+what each record holds and what memory gave each debate and what each added; the follow-up's
+Lineage tab shows the line with this debate marked and each carried item's state before and after,
+with a link to where it was settled; the workspace memory page lists both debates. The helpers of
 the three rows are in ``tests/web/lineage_support.py``.
 """
 
@@ -392,10 +393,11 @@ def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
 def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_path, monkeypatch):
     """Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end.
     The follow-up's result holds each carried item with the state its own ledger gave the item of
-    that label; the list says in short what each debate's record holds; the Lineage tab shows the
-    line with this debate marked, each carried item's state before and after, and where each was
-    settled; the host's "Start a follow-up debate" is the report's dialog, here and in the empty
-    state."""
+    that label; the list says in short what each debate's record holds, what memory gave it and
+    what it added; the Lineage tab shows the line with this debate marked, each carried item's
+    state before and after, and where each was settled; the host's "Start a follow-up debate" is
+    the report's dialog, here and in the empty state; the workspace memory page lists both debates
+    with a link to each one's Memory tab."""
     assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
     SHOTS.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AGENTS_DEBATE_CITATION_CHECK", "0")  # the script cites example.org
@@ -455,7 +457,31 @@ def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_
             host.get_by_test_id("lineage-followup").click()
             expect(host.get_by_role("dialog")).to_be_visible()
             host.get_by_test_id("followup-cancel").click()
+            # The workspace memory page lists both: debate 1 published by the host, with the link to
+            # its Memory tab; debate 2 told what it was told and not in memory yet.
+            memory = f"{base}/w/{team}/memory"
+            host.goto(memory)
+            expect(host).to_have_url(memory)
+            first = host.get_by_test_id(f"memory-row-{parent}")
+            expect(first.get_by_test_id("memory-published")).to_contain_text(
+                f"Published by {a.email.split('@')[0]} on"
+            )
+            expect(first.get_by_test_id("memory-recalled")).to_have_text("-")
+            expect(first.get_by_test_id("memory-open")).to_have_attribute(
+                "href", f"{one}/{parent}/memory"
+            )
+            second = host.get_by_test_id(f"memory-row-{follow}")
+            expect(second.get_by_test_id("memory-recalled")).to_have_text(str(line["recalled"]))
+            expect(second.get_by_test_id("memory-published")).to_have_text("Not in memory yet")
+            expect(second.get_by_test_id("memory-open")).to_have_attribute("href", f"{page}/memory")
+            # "Memory" is a destination of the app bar, and the one the reader is on.
+            destination = host.get_by_role("navigation", name="Main").get_by_role(
+                "link", name="Memory", exact=True
+            )
+            expect(destination).to_have_attribute("href", f"/w/{team}/memory")
+            expect(destination).to_have_attribute("aria-current", "page")
             look(browser, base, {"gap-lineage-tab": f"{page}/lineage", "gap-lineage-empty": f"{one}/{lone}/lineage"}, a.email)  # fmt: skip
+            look(browser, base, {"gap-memory-page": f"/w/{team}/memory"}, b.email)
             browser.close()
     finally:
         server.send_signal(signal.SIGTERM)
