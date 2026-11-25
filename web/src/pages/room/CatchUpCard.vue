@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// The late joiner's catch-up card (design 34 section 9.3): above the stream, once, when speeches
-// or claims were already stored. "Read from the start" and "Show what is under attack" dismiss it,
-// as do its close button and the reader's first scroll (the room listens for that one).
+// The late joiner's catch-up card (design 34 section 9.3): pinned with the turn strip, above the
+// stream, once, when speeches or claims were already stored, so it is on screen where the room
+// opens, at the live end of a debate longer than one screen too (ruling F88). "Read from the
+// start" and "Show what is under attack" dismiss it, as do its close button and the reader's
+// first scroll (the room listens for that one).
 import { useI18n } from 'vue-i18n'
 import { meaning } from '../../ui/meaning'
 import type { CatchUp } from './catchUp'

@@ -74,9 +74,9 @@ beside it); `/workbench#/workspaces` opens `/w`.
 Join row J.8 finishes the room and the identity pages the spec asks for (design 32 section 7.5,
 design 33 sections 7.11 to 7.13, design 34 sections 9.3 and 9.6). In the room: a reader who
 joins after speeches or claims were stored gets a catch-up card (when they joined; the rounds,
-speeches, claims by ledger state and messages so far) that goes with its buttons, its close
-button or their first scroll, and "Show what is under attack" opens the Claims tab on the
-attacked claims. After a drop or a slow `reset` the stream carries one line, "You were
+speeches, claims by ledger state and messages so far), pinned with the turn strip so that it is
+on screen where the room opens (ruling F88), that goes with its buttons, its close button or
+their first scroll, and "Show what is under attack" opens the Claims tab on the attacked claims. After a drop or a slow `reset` the stream carries one line, "You were
 disconnected for hh:mm:ss. Events restored: n". The People panel shows a connected agent's last
 poll of `turns.next`, read from `agents.list`. The stream's filter offers "Messages only". Each
 speech has a permalink button that copies `?speech=<seq>`; a link with it highlights that speech

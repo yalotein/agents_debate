@@ -315,11 +315,12 @@ it last asked for a turn. "Here now (n)" lists everyone watching, the host marke
 
 ### The catch-up card
 
-Open a room after speeches or claims were already stored and a card above the stream says "You
-joined at" that time and counts the rounds, speeches, claims by state and messages so far. "Read
-from the start" scrolls to the first speech; "Show what is under attack" opens the Claims tab on
-the attacked claims. The card goes with either button, with its close button, or with your first
-scroll.
+Open a room after speeches or claims were already stored and a card pinned with the turn strip,
+above the stream, says "You joined at" that time and counts the rounds, speeches, claims by state
+and messages so far. It stays on screen wherever the room opened, at the live end of a debate
+longer than one screen too. "Read from the start" scrolls to the first speech; "Show what is under
+attack" opens the Claims tab on the attacked claims. The card goes with either button, with its
+close button, or with your first scroll.
 
 ### Links, menus and text size
 
