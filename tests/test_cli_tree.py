@@ -14,6 +14,7 @@ import sys
 import pytest
 
 from agents_debate.faces.cli import _fail, _show, build_parser, request_fields
+from agents_debate.i18n import LANGS, catalogue, tr
 from agents_debate.service.registry import BY_ID
 from tests.test_error_envelope import closed_port
 
@@ -154,3 +155,59 @@ def test_language_auto_is_sent_as_null_so_the_topic_settles_it_again():
         "debate_id": "d1",
         "language": None,
     }
+
+
+def help_of(lang: str, *words: str) -> str:
+    """The help a reader sees for one command, without its line breaks."""
+    parser = build_parser(lang)
+    for word in words:
+        parser = parser._subparsers._group_actions[0].choices[word]
+    return "".join(parser.format_help().split())
+
+
+#: The fields that mean something else under another command, and the text that is their own.
+OWN_TEXTS = {
+    ("workspaces", "create"): ("cli.own.workspaces.create.name",),
+    ("agents", "register"): ("cli.own.agents.register.name", "cli.own.agents.register.kind"),
+    ("bridges", "bind"): ("cli.own.bridges.bind.name", "cli.own.bridges.bind.user_id"),
+    ("debates", "say"): ("cli.own.interventions.post.kind",),
+    ("members", "remove"): ("cli.own.members.remove.user_id",),
+    ("seats", "assign"): ("cli.own.seats.assign.user_id",),
+}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_flag_shows_the_text_of_its_own_command(lang):
+    """I-062 (NEW-436): one field name carried one text into every command that has it. A field
+    that means something else under another command now has a text of its own, and no command
+    shows the text of another."""
+    shown = {words: help_of(lang, *words) for words in OWN_TEXTS}
+    for words, keys in OWN_TEXTS.items():
+        for key in keys:
+            assert "".join(tr(key, lang).split()) in shown[words], (lang, words, key)
+        for others in OWN_TEXTS.values():
+            for key in others:
+                if key not in keys:
+                    assert "".join(tr(key, lang).split()) not in shown[words], (lang, words, key)
+
+
+def test_the_seat_flag_lists_every_seat_kind_the_cli_takes():
+    """I-062 (NEW-436): ``a2a`` is a seat kind (``_seat`` takes it) and was left out of the help."""
+    for lang in LANGS:
+        for kind in ("claude_code", "codex", "connected", "a2a", "human"):
+            assert kind in help_of(lang, "debates", "create") and kind in help_of(
+                lang, "debates", "update"
+            )
+
+
+def test_a_command_own_flag_text_names_a_capability_and_one_of_its_request_fields():
+    """``cli.own.<capability>.<field>`` is looked up by the capability's id and the field's name:
+    a key that names neither would never be shown. The family sits beside ``cli.flag.<field>``,
+    which a key holding a group's name would have started (``cli.flag.seats``)."""
+    own = [key for key in catalogue("en") if key.startswith("cli.own.")]
+    assert own
+    for key in own:
+        _, _, group, leaf, field = key.split(".")
+        cap = BY_ID.get(f"{group}.{leaf}")
+        assert cap is not None and cap.cli, key
+        assert field in cap.req.model_fields, key

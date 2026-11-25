@@ -32,7 +32,7 @@ from urllib.error import URLError
 
 from .. import __version__
 from ..errors import ApiError, error_body
-from ..i18n import reader_lang, tr
+from ..i18n import catalogue, reader_lang, tr
 from ..service.registry import CAPS, Cap
 from .cli_client import (
     DEFAULT_URL,
@@ -162,12 +162,20 @@ def build_parser(lang: str = "en") -> Parser:
     return root
 
 
+def _help(cap: Cap, name: str, t: Any) -> str:
+    """A command's own text for one of its fields (``cli.own.<capability>.<field>``, for a field
+    that means something else under another command: I-062), else the text every command with
+    that field shares (``cli.flag.<field>``)."""
+    own = f"cli.own.{cap.id}.{name}"
+    return t(own) if own in catalogue("en") else t(f"cli.flag.{name}")
+
+
 def _leaf_arguments(leaf: Parser, cap: Cap, t: Any) -> None:
     fields = cap.req.model_fields
     for name, info in fields.items():
         if name == "password":  # read by request_fields, never a flag
             continue
-        flag, help_ = "--" + name.replace("_", "-"), t(f"cli.flag.{name}")
+        flag, help_ = "--" + name.replace("_", "-"), _help(cap, name, t)
         if name in POSITIONAL and info.is_required():
             leaf.add_argument(name, metavar=POSITIONAL[name], help=help_)
         elif name == "seats":

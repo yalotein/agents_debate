@@ -204,3 +204,73 @@ def test_chinese_style_and_glossary():
         # Ruling A2 / design 40 section 8: the host is 房主; 主持人 is the engine's moderator.
         if re.search(r"\bhost\b", text, re.I):
             assert "主持人" not in catalogue("zh")[key], key
+
+
+#: Words of the glossary (design 40 section 8) a Chinese value is held to (I-062). Each row: how
+#: the English text names the thing, the glossary's word for it, and what may never stand in for
+#: that word while the English names it. ``NAMED`` are the rows whose English word names the one
+#: thing in every text of this catalogue: the Chinese text then carries the glossary's word.
+GLOSSARY = {
+    "agent": (r"\bagents?\b", "智能体", (r"代理",)),
+    "recall": (r"\brecall(?:s|ed|ing)?\b", "回溯", ("取回", "召回")),
+    "parent": (r"\bparents?\b", "上一场辩论", ("上级辩论",)),
+    "turn": (r"\bturns?\b", "回合", ("轮次",)),
+    "claim": (r"\bclaims?\b", "主张", ("论点",)),
+    "runner": (r"\brunner\b", "运行器", (r"(?<![\w-])runner(?![\w:：-])",)),  # prose, never a name
+}
+NAMED = {"agent", "recall", "parent"}
+#: The product's own names: they hold the word "agent" without naming one.
+PRODUCT = re.compile(r"agents[-_]debat\w*|agents[-_]memory", re.I)
+
+
+def glossary_errors(en: dict, zh: dict) -> list[str]:
+    """Where a Chinese value puts a stand-in for a glossary word its English names, or, for a
+    ``NAMED`` term, names the thing without the glossary's word."""
+    found = []
+    for key, text in zh.items():
+        english = PRODUCT.sub(" ", en[key])
+        for term, (names, word, stand_ins) in GLOSSARY.items():
+            if not re.search(names, english, re.I):
+                continue
+            found += [
+                f"{key}: {found_word[0]} stands in for {word}"
+                for found_word in (re.search(s, text) for s in stand_ins)
+                if found_word
+            ]
+            if term in NAMED and word not in text:
+                found.append(f"{key}: {term} is {word}, which this text does not say")
+    return found
+
+
+def test_chinese_values_keep_the_glossary_words():
+    assert glossary_errors(catalogue("en"), catalogue("zh")) == []
+
+
+def test_the_glossary_rule_catches_a_stand_in_and_a_missing_word():
+    """The rule itself: each stand-in fails and a missing word fails when the English names the
+    thing; a product name, another sense of the English word and a name holding the word do not."""
+    en, zh = dict(catalogue("en")), dict(catalogue("zh"))
+    for english, chinese, caught in (
+        ("The registered agent", "已注册的代理", "代理 stands in for 智能体"),
+        (
+            "The runner's registered agent",
+            "已注册的智能体 CLI（本 runner）",
+            "runner stands in for 运行器",
+        ),
+        ("The registered agent", "已注册的 X", "agent is 智能体"),
+        ("its parent and recalls", "其上级辩论，并回溯", "上级辩论 stands in for 上一场辩论"),
+        ("its parent and recalls", "其上一场辩论，并取回", "取回 stands in for 回溯"),
+        ("the next turn of the claim ledger", "主张账本的下一个轮次", "轮次 stands in for 回合"),
+        ("the claim ledger", "论点账本", "论点 stands in for 主张"),
+    ):
+        en["probe"], zh["probe"] = english, chinese
+        found = glossary_errors(en, zh)
+        assert any(message.startswith(f"probe: {caught}") for message in found), (english, chinese)
+    for english, chinese in (
+        ("Run agents-debate with AD_RUNNER_DSN", "用 AD_RUNNER_DSN 运行 agents-debate"),
+        ("runner: error: --with-runner", "runner：错误：--with-runner"),
+        ("The debate topic", "辩题"),  # the glossary's own word for topic holds no 辩论
+        ("requires two complete rounds", "需要两个完整轮次"),  # a round is not a turn
+    ):
+        en["probe"], zh["probe"] = english, chinese
+        assert glossary_errors(en, zh) == [], (english, chinese)
