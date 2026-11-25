@@ -1,5 +1,5 @@
 // What the agents pages derive from the server's rows (design 33 section 7.10).
-import type { Agent } from '../../api/agents'
+import type { Agent, CardChanged, CardFacts, CardSkill } from '../../api/agents'
 import type { ApiError } from '../../api/client'
 import type { Status } from '../../api/debates'
 
@@ -45,9 +45,53 @@ export function agentHost(cardUrl: string | null | undefined): string {
   }
 }
 
+/** Whether the page shows the changed-card warning. A check that was answered says which it is:
+ * its own card-changed refusal, or another failure (then the page shows that one). With no
+ * check answered, the agent's stored state does. */
 export function isCardChanged(agent: Agent | null | undefined, error?: ApiError | null): boolean {
-  if (error?.code === 'AGENT_NOT_VERIFIED' && error.details?.reason === 'card_changed') return true
+  if (error) return error.code === 'AGENT_NOT_VERIFIED' && error.details?.reason === 'card_changed'
   return Boolean(agent?.kind === 'a2a' && agent.status === 'unverified' && agent.lastErrorCode === 'AGENT_NOT_VERIFIED')
+}
+
+/** The five fields of a card the dialog lists, in the order the server names them. */
+export const CARD_FIELDS: CardChanged['differs'] = ['name', 'description', 'url', 'skills', 'capabilities']
+export type CardField = CardChanged['differs'][number]
+
+const text = (value: unknown): value is string => typeof value === 'string'
+const skill = (value: unknown): value is CardSkill =>
+  Boolean(value) &&
+  typeof value === 'object' &&
+  ['id', 'name', 'description'].every((key) => text((value as Record<string, unknown>)[key]))
+
+function cardFacts(value: unknown): CardFacts | null {
+  if (!value || typeof value !== 'object') return null
+  const { name, description, url, skills, capabilities } = value as Record<string, unknown>
+  if (!text(name) || !text(description) || !text(url)) return null
+  if (!Array.isArray(skills) || !skills.every(skill)) return null
+  if (!Array.isArray(capabilities) || !capabilities.every(text)) return null
+  return { name, description, url, skills, capabilities }
+}
+
+/** Both cards as `agents.check` refused them (`CardChanged`, which the server documents for
+ * that call), or null: another refusal, or one whose details are not of that shape. */
+export function changedCard(error: ApiError | null | undefined): CardChanged | null {
+  if (error?.code !== 'AGENT_NOT_VERIFIED' || error.details?.reason !== 'card_changed') return null
+  const pinned = cardFacts(error.details.pinned)
+  const changed = cardFacts(error.details.changed)
+  const differs = error.details.differs
+  if (!pinned || !changed || !Array.isArray(differs) || !differs.every(text)) return null
+  return { reason: 'card_changed', pinned, changed, differs: differs as CardField[] }
+}
+
+/** A card's field as the dialog shows it: each skill on its own line. Empty when there is none. */
+export function cardText(facts: CardFacts, field: CardField): string {
+  if (field === 'skills') {
+    return facts.skills
+      .map((one) => [one.name && one.name !== one.id ? `${one.id} (${one.name})` : one.id, one.description].filter(Boolean).join(': '))
+      .join('\n')
+  }
+  if (field === 'capabilities') return facts.capabilities.join(', ')
+  return facts[field]
 }
 
 export function blockingDebates(error: ApiError | null | undefined): BlockingDebate[] {

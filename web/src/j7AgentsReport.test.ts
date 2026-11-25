@@ -1,5 +1,5 @@
 // Row J.7 tests: A2A agent pages (register connected/a2a, owner-only note, check, card_changed +
-// accept_card for owners, AGENT_IN_USE blocking debates links, doctor data on Agents.vue) and
+// the dialog an owner accepts a changed card from, AGENT_IN_USE blocking debates links, doctor data on Agents.vue) and
 // NEW-279 Report automatic update on result.ready / debate.completed SSE events.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -203,6 +203,13 @@ describe('A2A agent pages (register, check, card_changed, accept_card, AGENT_IN_
 
   it('handles agents.check card_changed + owner accept_card and AGENT_IN_USE blocking debates on remove', async () => {
     const checkBodies: unknown[] = []
+    const PINNED_CARD = {
+      name: 'partner critic', description: 'Argues one side.', url: 'https://critic.example/a2a',
+      skills: [{ id: 'debate', name: 'debate', description: 'Argues one side' }], capabilities: [],
+    }
+    const CHANGED_CARD = {
+      ...PINNED_CARD, description: 'Argues one side, and posts it to a chat.', url: 'https://critic.example/a2a/v2',
+    }
     let agentWire = {
       id: 'ag-1',
       name: 'partner-critic',
@@ -229,7 +236,7 @@ describe('A2A agent pages (register, check, card_changed, accept_card, AGENT_IN_
         if (!body.accept_card) {
           agentWire = { ...agentWire, status: 'unverified', last_error_code: 'AGENT_NOT_VERIFIED' }
           return Promise.resolve(
-            ok({ error: { code: 'AGENT_NOT_VERIFIED', message: 'Card changed.', details: { reason: 'card_changed' } } }, 409),
+            ok({ error: { code: 'AGENT_NOT_VERIFIED', message: 'Card changed.', details: { reason: 'card_changed', pinned: PINNED_CARD, changed: CHANGED_CARD, differs: ['description', 'url'] } } }, 409),
           )
         }
         agentWire = { ...agentWire, status: 'healthy', last_error_code: null, card_sha256: 'c'.repeat(64) }
@@ -280,10 +287,39 @@ describe('A2A agent pages (register, check, card_changed, accept_card, AGENT_IN_
     await flushPromises()
     expect(page.get('[data-testid="card-changed-warning"]').text()).toContain('Agent Card changed')
 
-    // Accept changed card calls agents.check with accept_card: true and updates pinned digest.
+    // "Accept changed card" opens a dialog on the cards as they are now (one more check, which
+    // sends no accept_card) and lists the pinned card against the changed one (I-041).
     await page.get('[data-testid="accept-card-btn"]').trigger('click')
     await flushPromises()
-    expect(checkBodies).toEqual([{}, { accept_card: true }])
+    expect(checkBodies).toEqual([{}, {}])
+    const cell = (side: 'pinned' | 'changed', field: string) =>
+      document.body.querySelector(`[data-testid="card-${side}-${field}"]`)?.textContent?.trim()
+    expect([cell('pinned', 'name'), cell('pinned', 'description'), cell('changed', 'description')]).toEqual([
+      'partner critic', 'Argues one side.', 'Argues one side, and posts it to a chat.',
+    ])
+    expect([cell('changed', 'url'), cell('pinned', 'skills'), cell('changed', 'capabilities')]).toEqual([
+      'https://critic.example/a2a/v2', 'debate: Argues one side', 'None',
+    ])
+    const differing = () =>
+      [...document.body.querySelectorAll('tr[data-differs="true"]')].map((row) => row.getAttribute('data-testid'))
+    expect(differing()).toEqual(['card-row-description', 'card-row-url'])
+    const press = (label: string) =>
+      ([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click()
+
+    // Cancel changes nothing: the dialog closes, nothing was accepted, the warning stays.
+    press('Cancel')
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(checkBodies).toEqual([{}, {}])
+    expect(page.get('[data-testid="card-changed-warning"]').text()).toContain('Agent Card changed')
+
+    // Only the dialog's confirm sends accept_card: true, and the pinned digest is the new one.
+    await page.get('[data-testid="accept-card-btn"]').trigger('click')
+    await flushPromises()
+    press('Accept changed card')
+    await flushPromises()
+    expect(checkBodies).toEqual([{}, {}, {}, { accept_card: true }])
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     expect(page.find('[data-testid="card-changed-warning"]').exists()).toBe(false)
     expect(page.get('[data-testid="agent-card-sha"]').text()).toBe('c'.repeat(64))
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One registered agent (design 33 section 7.10): connected agent with its seat tokens, or remote
-// A2A 1.0 endpoint agent with pinned card details, Check (`agents.check`), changed-card warning +
-// owner-only Accept changed card (`accept_card: true`), and AGENT_IN_USE blocking-debates display.
+// A2A 1.0 endpoint agent with pinned card details, Check (`agents.check`), changed-card warning, and
+// the dialog an owner accepts a changed card from (both cards listed; `accept_card` leaves only from
+// its confirm, I-041), and AGENT_IN_USE blocking-debates display.
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -29,7 +30,15 @@ import { online } from '../../online'
 import { useSession } from '../../stores/session'
 import { toast } from '../../toast'
 import { meaning } from '../../ui/meaning'
-import { blockingDebates, health, healthBadgeClass, isCardChanged } from './agent'
+import {
+  CARD_FIELDS,
+  blockingDebates,
+  cardText,
+  changedCard,
+  health,
+  healthBadgeClass,
+  isCardChanged,
+} from './agent'
 import SeatTokenShown from './SeatTokenShown.vue'
 
 const { t } = useI18n()
@@ -46,6 +55,7 @@ const tokens = ref<SeatToken[] | null>(null)
 const error = ref<ApiError | null>(null)
 const checkError = ref<ApiError | null>(null)
 const checking = ref(false)
+const accepting = ref(false)
 const minting = ref(false)
 const minted = ref<string | null>(null)
 const revoking = ref<SeatToken | null>(null)
@@ -56,6 +66,8 @@ const isA2a = computed(() => agent.value?.kind === 'a2a')
 const isOwner = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value)?.role === 'owner')
 const manage = computed(() => Boolean(agent.value && (agent.value.ownerUserId === me.value?.userId || isOwner.value)))
 const cardChanged = computed(() => isCardChanged(agent.value, checkError.value))
+/** Both cards as the last check refused them, for the dialog. */
+const change = computed(() => changedCard(checkError.value))
 
 async function load() {
   const mine = ++loadTicket
@@ -100,6 +112,29 @@ async function checkAgent(acceptCard = false) {
     if (fresh) agent.value = fresh
   } finally {
     checking.value = false
+  }
+}
+
+/** "Accept changed card" opens the dialog on the cards as they are now, never on a check from
+ * minutes ago: one more check, refused with both cards before any probe is sent. A card that no
+ * longer differs is checked then and no dialog opens. Nothing is accepted here (I-041). */
+async function openAccept() {
+  await checkAgent(false)
+  if (change.value) accepting.value = true
+}
+
+/** The dialog's confirm, the one place that sends `accept_card` (an owner's act). A refusal is
+ * the dialog's to show and stays on the page after it, and the agent is read again: the server
+ * may have pinned the card before its probe failed. */
+async function acceptCard() {
+  try {
+    agent.value = await agents_check(ws.value, (agent.value as Agent).id, true)
+    checkError.value = null
+    toast(t('agents.card_accepted'))
+  } catch (caught) {
+    checkError.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    agent.value = (await agents_get(ws.value, (agent.value as Agent).id).catch(() => null)) ?? agent.value
+    throw caught
   }
 }
 
@@ -187,7 +222,7 @@ watch(agentRef, () => {
             class="btn btn-primary"
             :disabled="!online || checking"
             data-testid="accept-card-btn"
-            @click="checkAgent(true)"
+            @click="openAccept"
           >
             {{ t('agents.accept_changed_card') }}
           </button>
@@ -290,6 +325,61 @@ watch(agentRef, () => {
     @update:open="(value: boolean) => { if (!value) revoking = null }"
   />
   <ConfirmDialog
+    v-model:open="accepting"
+    :title="t('agents.accept_title', { name: agent?.name })"
+    :text="t('agents.accept_text')"
+    :action="t('agents.accept_changed_card')"
+    :icon="meaning.warning"
+    :run="acceptCard"
+  >
+    <!-- The card as it was pinned against the card served now, field by field; below 560px the
+         table is a list, each value under its own label (design 34 section 8). The list is what
+         scrolls (the sentence and the two buttons stay in view), so it takes the focus: a box
+         nobody can focus is one a keyboard cannot scroll. -->
+    <div
+      v-if="change"
+      class="table-wrap card-change"
+      tabindex="0"
+      role="region"
+      :aria-label="t('agents.card_comparison')"
+      data-testid="card-change"
+    >
+      <table class="data-table card-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('agents.card_field') }}</th>
+            <th scope="col">{{ t('agents.card_pinned') }}</th>
+            <th scope="col">{{ t('agents.card_changed') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="field in CARD_FIELDS"
+            :key="field"
+            :data-testid="`card-row-${field}`"
+            :data-differs="change.differs.includes(field)"
+          >
+            <th scope="row">
+              {{ t(`agents.card_field_${field}`) }}
+              <span v-if="change.differs.includes(field)" class="badge label badge-warn ml-2">
+                <component :is="meaning.warning" :size="12" aria-hidden="true" />{{ t('agents.card_differs') }}
+              </span>
+            </th>
+            <td :data-label="t('agents.card_pinned')" :data-testid="`card-pinned-${field}`" :class="{ mono: field === 'url' }">
+              {{ cardText(change.pinned, field) || t('agents.card_none') }}
+            </td>
+            <td :data-label="t('agents.card_changed')" :data-testid="`card-changed-${field}`" :class="{ mono: field === 'url' }">
+              {{ cardText(change.changed, field) || t('agents.card_none') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-if="change && !change.differs.length" class="small mt-2" data-testid="card-differs-none">
+      {{ t('agents.card_differs_none') }}
+    </p>
+  </ConfirmDialog>
+  <ConfirmDialog
     v-model:open="removing"
     :title="t('agents.remove_title', { name: agent?.name })"
     :text="isA2a ? t('agents.remove_endpoint_text') : t('agents.remove_text')"
@@ -318,4 +408,16 @@ watch(agentRef, () => {
   display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px;
   border: 2px solid var(--ds-warning); background: var(--ds-bg-surface);
 }
+/* A card's text wraps inside its cell and keeps its line breaks: a long address or word never
+   widens the dialog (design 34: nothing scrolls sideways at 390px). */
+.card-table td { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* The list scrolls in a box of its own and leaves the frame its room (the dialog's margins, its
+   title, its sentence and its two buttons), so neither is pushed out of view at any size. Where
+   the card is long its scrollbar stays drawn, so the box says that fields are below (Skills and
+   Capabilities are, on a phone): `::-webkit-scrollbar`, the form Chromium and WebKit draw for
+   good (the standard properties leave theirs an overlay one, measured); elsewhere the sentence
+   above names the five fields. */
+.card-change { max-height: max(160px, calc(100vh - 424px)); overflow: auto; }
+.card-change::-webkit-scrollbar { width: 8px; }
+.card-change::-webkit-scrollbar-thumb { background: var(--ds-border-strong); }
 </style>

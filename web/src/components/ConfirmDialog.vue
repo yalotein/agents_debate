@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Every destructive action asks first and names the object; revoking a key also needs its name typed.
-// Cancel has the first focus, never the destructive button (design 31 section 2.4).
+// Cancel has the first focus, never the destructive button (design 31 section 2.4). The default
+// slot is what the dialog is about, under its sentence: the cards an owner compares (I-041).
 import { computed, nextTick, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
@@ -56,6 +57,8 @@ async function confirm() {
 <template>
   <!-- `text` says what the action does: it is the dialog's description, read for it (I-057). -->
   <Modal v-model:open="open" :title="title" :description="text" @opened="focusCancel">
+    <!-- What the dialog is about (the two cards an owner compares, I-041): under its sentence. -->
+    <slot />
     <ErrorBlock v-if="error" :error="error">
       <slot name="error" :error="error" />
     </ErrorBlock>

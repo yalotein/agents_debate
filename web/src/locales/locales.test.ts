@@ -71,6 +71,7 @@ const FAMILIES: Record<string, string[]> = {
   'memory.shared_remote_': ['on', 'enabled', 'off'],
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
   'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],
+  'agents.card_field_': ['name', 'description', 'url', 'skills', 'capabilities'],
   'settings.check_': ['identity', 'database', 'schema', 'rls', 'memory'],
   'feishu.check_': ['senders_set', 'senders_missing', 'senders_owners'],
   'feishu.step_text_': ['app', 'bot', 'permissions', 'events', 'variables', 'bind', 'run'],

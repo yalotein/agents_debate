@@ -11,6 +11,10 @@ export type AgentRegisterBody = Camel<Schemas['AgentRequestBody']>
 export type SeatToken = Camel<Schemas['SeatToken']>
 export type NewSeatToken = Camel<Schemas['NewSeatToken']>
 export type DoctorReport = Camel<Schemas['DoctorReport']>
+/** What `agents_check` answers (409 `AGENT_NOT_VERIFIED`) for a card changed since it was pinned. */
+export type CardSkill = Camel<Schemas['CardSkill']>
+export type CardFacts = Camel<Schemas['CardFacts']>
+export type CardChanged = Camel<Schemas['CardChanged']>
 
 const one = (ws: string, agent: string) => `/ad/v1/w/${seg(ws)}/agents/${seg(agent)}`
 

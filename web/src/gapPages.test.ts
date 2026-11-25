@@ -1,11 +1,13 @@
-// Wave K, the join row's small deferred gaps (I-051, I-058, I-056): pages jsdom can drive. The live
-// Check of the same screens on real services is tests/web/test_gap_pages_live.py.
+// Wave K, the join row's small deferred gaps (I-051, I-058, I-056) and the accept-card dialog of
+// the agents row (I-041): pages jsdom can drive. The live Check of the same screens on real
+// services is tests/web/test_gap_pages_live.py.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AccountMenu from './components/AccountMenu.vue'
 import { i18n, setLang } from './i18n'
+import AgentPage from './pages/agents/Agent.vue'
 import { useDraft } from './pages/setup/draft'
 import Setup from './pages/setup/Setup.vue'
 import StepRoster from './pages/setup/StepRoster.vue'
@@ -218,5 +220,137 @@ describe("a follow-up's human seats (I-056)", () => {
     expect(row?.text()).not.toContain('lin.chen')
     check()
     app.unmount()
+  })
+})
+
+describe("the agent page's accept-card dialog (I-041)", () => {
+  const PINNED = {
+    name: 'RemoteOne', description: 'Argues one side.', url: 'https://remote.example',
+    skills: [{ id: 'debate', name: 'debate', description: 'Argues one side' }], capabilities: [],
+  }
+  /** The refusal of a check that found `served` where `PINNED` was pinned. */
+  const changed = (served: object, differs: string[]) =>
+    ok({ error: { code: 'AGENT_NOT_VERIFIED', message: 'Card changed.', details: { reason: 'card_changed', pinned: PINNED, changed: served, differs } } }, 409)
+  const failed = (code: string, message: string, status: number) =>
+    ok({ error: { code, message, details: { reason: 'refused' } } }, status)
+
+  /** The host on the page of an endpoint agent; each check is answered by `answer`, and a
+   * refusal marks the agent card-changed as the service does. */
+  async function onTheAgentPage(answer: (body: Record<string, unknown>) => Response, role: 'owner' | 'member' = 'owner') {
+    const session = useSession()
+    session.me = { userId: 'u-host', email: 'host@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role }]
+    let agent = {
+      id: 'a1', name: 'RemoteOne', kind: 'a2a', owner_user_id: 'u-owner', status: 'healthy',
+      last_seen_at: null, created_at: '2026-11-22T10:00:00Z', last_error_code: null as string | null,
+      card_url: 'https://remote.example/.well-known/agent-card.json', interface_url: PINNED.url,
+      card_sha256: 'b'.repeat(64),
+    }
+    const checks: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+      const path = `${init?.method ?? 'GET'} ${url.pathname}`
+      if (path === 'GET /ad/v1/w/team_01/members') return Promise.resolve(ok({ members: [], next_cursor: null }))
+      if (path === 'GET /ad/v1/w/team_01/agents/a1') return Promise.resolve(ok(agent))
+      if (path === 'POST /ad/v1/w/team_01/agents/a1/check') {
+        const body = JSON.parse(String(init?.body ?? '{}'))
+        checks.push(body)
+        const reply = answer(body)
+        if (reply.status === 409) agent = { ...agent, status: 'unverified', last_error_code: 'AGENT_NOT_VERIFIED' }
+        return Promise.resolve(reply)
+      }
+      return Promise.reject(new Error(`unexpected fetch ${path}`))
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/w/:ws/agents/:agentId', component: AgentPage },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ] })
+    await router.push('/w/team_01/agents/a1')
+    await router.isReady()
+    const page = mount(AgentPage, { attachTo: document.body, global: { plugins: [i18n, router] } })
+    await flushPromises()
+    return { page, checks }
+  }
+
+  const inDialog = (testId: string) => document.body.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim()
+  const differing = () => [...document.body.querySelectorAll('tr[data-differs="true"]')].map((row) => row.getAttribute('data-testid'))
+  const press = (label: string) =>
+    ([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click()
+  const check = async (page: Awaited<ReturnType<typeof onTheAgentPage>>['page']) => {
+    await page.get('[data-testid="check-agent-btn"]').trigger('click')
+    await flushPromises()
+    await page.get('[data-testid="accept-card-btn"]').trigger('click')
+    await flushPromises()
+  }
+
+  it('lists the cards as they are when the owner clicks, never those of an older check, and accepts nothing by itself', async () => {
+    let served: object = { ...PINNED, description: 'A first change.' }
+    let differs = ['description']
+    const { page, checks } = await onTheAgentPage(() => changed(served, differs))
+    await page.get('[data-testid="check-agent-btn"]').trigger('click')
+    await flushPromises()
+    served = { ...PINNED, description: 'A second change.', url: 'https://remote.example/v2' } // again
+    differs = ['description', 'url']
+    await page.get('[data-testid="accept-card-btn"]').trigger('click') // one more check, never an accept
+    await flushPromises()
+    expect(checks).toEqual([{}, {}])
+    expect([inDialog('card-pinned-description'), inDialog('card-changed-description'), inDialog('card-changed-url')]).toEqual([
+      'Argues one side.', 'A second change.', 'https://remote.example/v2',
+    ])
+    expect(differing()).toEqual(['card-row-description', 'card-row-url'])
+    const box = document.body.querySelector('[data-testid="card-change"]')  // what scrolls is focusable
+    expect([box?.getAttribute('tabindex'), box?.getAttribute('role'), box?.getAttribute('aria-label')]).toEqual([
+      '0', 'region', 'The pinned card and the changed card, field by field',
+    ])
+    page.unmount()
+  })
+
+  it('says so when the card changed outside the five fields it lists', async () => {
+    const { page } = await onTheAgentPage(() => changed(PINNED, []))
+    await check(page)
+    expect(differing()).toEqual([])
+    expect(inDialog('card-differs-none')).toBe('None of these fields differ. Another part of the card changed, which this list does not show.')
+    page.unmount()
+  })
+
+  it('keeps a refused confirm in the dialog with its reason, and the page keeps that reason after Cancel', async () => {
+    const { page, checks } = await onTheAgentPage((body) =>
+      body.accept_card ? failed('AGENT_UNREACHABLE', 'The agent could not be reached.', 502) : changed({ ...PINNED, description: 'Another agent now.' }, ['description']))
+    await check(page)
+    press('Accept changed card')
+    await flushPromises()
+    expect(checks).toEqual([{}, {}, { accept_card: true }])
+    expect(document.body.querySelector('[role="dialog"] .error-block')?.textContent).toContain('The agent could not be reached.')
+    press('Cancel')
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(page.get('.error-block').text()).toContain('The agent could not be reached.')
+    expect(page.find('[data-testid="card-changed-warning"]').exists()).toBe(false)
+    expect(checks).toHaveLength(3) // Cancel sent nothing
+    page.unmount()
+  })
+
+  it('shows a check that failed another way as that failure, not as the warning the agent was marked with', async () => {
+    let made = 0
+    const { page } = await onTheAgentPage(() => (++made === 1 ? changed({ ...PINNED, description: 'x' }, ['description']) : failed('AGENT_UNREACHABLE', 'The agent could not be reached.', 502)))
+    await page.get('[data-testid="check-agent-btn"]').trigger('click')
+    await flushPromises()
+    expect(page.find('[data-testid="card-changed-warning"]').exists()).toBe(true)
+    await page.get('[data-testid="check-agent-btn"]').trigger('click')
+    await flushPromises()
+    expect(page.find('[data-testid="card-changed-warning"]').exists()).toBe(false)
+    expect(page.find('[data-testid="accept-card-btn"]').exists()).toBe(false)
+    expect(page.get('.error-block').text()).toContain('The agent could not be reached.')
+    page.unmount()
+  })
+
+  it('gives a member no way to accept: the warning says an owner must', async () => {
+    const { page, checks } = await onTheAgentPage(() => changed({ ...PINNED, description: 'x' }, ['description']), 'member')
+    await page.get('[data-testid="check-agent-btn"]').trigger('click')
+    await flushPromises()
+    expect(page.get('[data-testid="card-changed-warning"]').text()).toContain('Only a workspace owner can accept a changed Agent Card.')
+    expect(page.find('[data-testid="accept-card-btn"]').exists()).toBe(false)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(checks).toEqual([{}])
+    page.unmount()
   })
 })

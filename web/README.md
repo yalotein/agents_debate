@@ -65,9 +65,13 @@ language, theme and the room preferences kept in this browser, the password thro
 link, sign out; `/w/:ws/settings`: the workspace, your role and the server's own check from
 `system.doctor`). Join row J.7 adds endpoint (A2A) agents to the Agents pages: a workspace
 owner registers one by its Agent Card address (`src/pages/agents/RegisterAgent.vue`,
-`agents.register` with kind `a2a`), and its page checks it with one probe turn or accepts a
-changed card (`src/pages/agents/Agent.vue`, `agents.check`). It also adds the pending-invites
-list on `/w` (`invites.mine`) and the Workbench link
+`agents.register` with kind `a2a`), and its page checks it with one probe turn
+(`src/pages/agents/Agent.vue`, `agents.check`). When a check finds the card changed since it was
+pinned, "Accept changed card" (workspace owners) opens a confirm dialog that lists the pinned card
+against the changed one, field by field, read from the typed details of the refusal
+(`CardChanged` in `src/api/schema.d.ts`); only the dialog's own confirm sends `accept_card`
+(row K.2, I-041), and `ConfirmDialog` takes a default slot for what a dialog is about. Join row
+J.7 also adds the pending-invites list on `/w` (`invites.mine`) and the Workbench link
 (`src/components/WorkbenchLink.vue`, built from `AD_MEMORY_PUBLIC_URL`, with the CLI command
 beside it); `/workbench#/workspaces` opens `/w`.
 

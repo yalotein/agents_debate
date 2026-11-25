@@ -202,6 +202,11 @@ fields of the seat's kind:
   that its owner registers and runs with a seat token, on the machine that has the CLI; a remote
   agent is registered by a workspace owner from its Agent Card URL and must have passed its check
   before the debate starts.
+- A remote agent's card is pinned when it is registered. If the agent later serves a changed card,
+  its check is refused and it cannot take seats until a workspace owner accepts the change. On the
+  agent's page, "Accept changed card" opens a dialog that lists the pinned card against the changed
+  one, field by field (name, description, address, skills, capabilities); only the button inside
+  that dialog accepts the card, and "Cancel" leaves the agent as it was.
 - The web app offers no Codex seat: "Codex CLI" is listed as "Not enabled on this server".
 - "Remote agent" adds a seat for an endpoint agent registered in the workspace (a workspace owner
   registers one on the Agents page): its drawer lists those agents and no connected one. The CLI
