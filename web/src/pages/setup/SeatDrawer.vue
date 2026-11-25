@@ -12,6 +12,7 @@ import { members_list, type Member } from '../../api/identity'
 import Modal from '../../components/Modal.vue'
 import { useSession } from '../../stores/session'
 import { useDraft } from './draft'
+import { health } from '../agents/agent'
 import { limits, MODELS, STANCES, type DraftSeat } from './plan'
 
 const props = defineProps<{ seat: DraftSeat; taken: string[] }>()
@@ -53,7 +54,7 @@ function close(value: boolean) {
 </script>
 
 <template>
-  <Modal :open="open" :title="t(`setup.seat_title_${seat.kind}`)" @update:open="close">
+  <Modal :open="open" :title="t(`setup.seat_title_${seat.kind}`)" :description="t(`setup.seat_description_${seat.kind}`)" @update:open="close">
     <form class="flex flex-col gap-4" @submit.prevent="ready && emit('save', { ...form, name })">
       <label class="flex flex-col gap-2">
         <span class="label">{{ t('setup.seat_name') }}</span>
@@ -93,7 +94,8 @@ function close(value: boolean) {
         <span class="label">{{ t('setup.agent') }}</span>
         <select v-model="form.agent" class="input" :disabled="!agents?.length">
           <option :value="null" disabled>{{ t('setup.agent_choose') }}</option>
-          <option v-for="agent in agents ?? []" :key="agent.id" :value="agent.name">{{ agent.name }} ({{ agent.status }})</option>
+          <!-- The agent's state in the catalogue's word, as the Agents page words it (K:WEB-6): never the server's own code. -->
+          <option v-for="agent in agents ?? []" :key="agent.id" :value="agent.name">{{ agent.name }} ({{ t(`agents.health_${health(agent)}`) }})</option>
         </select>
         <span v-if="agents && !agents.length" class="small text-secondary">{{ t('setup.no_agents') }}</span>
       </label>

@@ -76,6 +76,13 @@ describe('the roster\'s remote agent button (I-051)', () => {
     await useDraft().load('team_01', 'draft-1')
     await flushPromises()
     const roster = mount(StepRoster, { attachTo: document.body, global: { plugins: [i18n, router()] } })
+    // Below 768px each seat line has its row to itself and the two buttons sit under it (K:WEB-3):
+    // beside two buttons named after the seat the line was squeezed into some 45px and the name
+    // broke in the middle of the word. (A real browser lays it out; here are the classes.)
+    const line = roster.get('li.row .seat')
+    expect(line.classes()).toEqual(expect.arrayContaining(['w-full', 'md:w-auto', 'md:min-w-0', 'md:flex-1']))
+    expect(line.element.parentElement!.lastElementChild!.className).toContain('w-full')
+    expect(line.element.parentElement!.lastElementChild!.className).toMatch(/\bw-full\b.*\bjustify-end\b.*\bmd:w-auto\b/)
 
     const button = roster.findAll('button').find((found) => found.text() === 'Remote agent')
     expect(button, 'the roster has no button for a remote agent').toBeTruthy()
@@ -85,7 +92,8 @@ describe('the roster\'s remote agent button (I-051)', () => {
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Remote agent seat')
     expect(dialog.textContent).not.toContain('Who takes this seat') // never a human holder
     const options = [...dialog.querySelectorAll('option')].map((option) => option.textContent?.trim())
-    expect(options).toEqual(['Choose an agent', 'RemoteOne (unverified)']) // the endpoint agent, not the connected one
+    // The endpoint agent, not the connected one, with its state in the catalogue's word (K:WEB-6).
+    expect(options).toEqual(['Choose an agent', 'RemoteOne (Not verified)'])
 
     // The dialog is drawn at the end of the page's body (a portal), so its controls are driven there.
     const select = dialog.querySelector('select')!

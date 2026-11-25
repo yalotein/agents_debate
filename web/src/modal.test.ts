@@ -186,6 +186,49 @@ it('the test guard fails while one dialog warns', async () => {
   await cleanUp(bare)
 })
 
+/** Every `<Modal …>` tag of a file, each from `<Modal` to the `>` that closes it (a `>` inside an
+ * attribute's quotes or braces is not that one). */
+function modalTags(source: string): string[] {
+  const tags: string[] = []
+  for (const found of source.matchAll(/<Modal\b/g)) {
+    let depth = 0
+    let quote = ''
+    let end = found.index!
+    for (; end < source.length; end += 1) {
+      const char = source[end]
+      if (quote) {
+        if (char === quote && source[end - 1] !== '\\') quote = ''
+      } else if (char === '"' || char === "'" || char === '`') quote = char
+      else if (char === '{' || char === '(') depth += 1
+      else if (char === '}' || char === ')') depth -= 1
+      else if (char === '>' && depth === 0) break
+    }
+    tags.push(source.slice(found.index, end + 1))
+  }
+  return tags
+}
+
+it('every dialog says what it is for: no Modal of the app is drawn without a description', () => {
+  // K:WEB-13: a dialog with no description is declared as one (above), so the library's warning no
+  // longer marks it. The seat editor and the example brief had none; a reader got the title alone.
+  const bare: string[] = []
+  const walk = (folder: string): void => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name)
+      if (name.endsWith('.vue')) {
+        if (/<Modal\b/.test(readFileSync(path, 'utf8')) && !/components\/Modal\.vue$/.test(path)) {
+          for (const tag of modalTags(readFileSync(path, 'utf8'))) if (!/:?description=/.test(tag)) bare.push(`${name}: ${tag.replace(/\s+/g, ' ').slice(0, 60)}`)
+        }
+      } else if (!name.includes('.')) walk(path)
+    }
+  }
+  walk(__dirname)
+  expect(bare).toEqual([])
+  // The reading itself: a `>` inside a binding does not end the tag, and the attribute is found.
+  expect(modalTags('<Modal :title="t(\'a\')" :description="d" @update:open="(v: boolean) => { if (v) x = 1 }">')).toHaveLength(1)
+  expect(modalTags('<Modal :title="t(\'a\')" @update:open="(v: boolean) => { if (v) x = 1 }">')[0]).not.toMatch(/description=/)
+})
+
 it('every dialog of the app is this modal, so each one follows the rules above', () => {
   const files = (folder: string): string[] =>
     readdirSync(folder).flatMap((name) => {

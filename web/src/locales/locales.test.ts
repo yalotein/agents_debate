@@ -41,6 +41,7 @@ const FAMILIES: Record<string, string[]> = {
   'setup.check_': ['topic', 'seat_count', 'names_empty', 'names_unique', 'agent_missing', 'codex_off'],
   'setup.warn_': ['one_side', 'same_model', 'no_judge'],
   'setup.seat_title_': ['claude_code', 'codex', 'connected', 'human', 'a2a'],
+  'setup.seat_description_': ['claude_code', 'codex', 'connected', 'human', 'a2a'],
   'debates.seat_': ['local', 'remote', 'human'],
   'debates.archive_no_match_': ['completed', 'stopped', 'failed'],
   'debates.archive_empty_': ['completed', 'stopped', 'failed'],

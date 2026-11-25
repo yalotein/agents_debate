@@ -101,7 +101,7 @@ def confirm_dialog(page) -> None:
     page.get_by_test_id("delete-draft").click()
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_visible()
-    described = page.locator(f"[id='{dialog.get_attribute('aria-describedby')}']")
+    described = flow.dialog_description(page)
     expect(described).to_be_visible()
     expect(dialog.locator("h2 + *")).to_have_text(described.inner_text())  # right under the title
 
@@ -131,9 +131,15 @@ def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
         host.get_by_role("button", name="Remote agent", exact=True).click()
         drawer = host.get_by_role("dialog")
         expect(drawer.get_by_role("heading", level=2)).to_have_text("Remote agent seat")
+        # The dialog's sentence names the seat (K:WEB-13), and the agent's state is the
+        # catalogue's word, not the server's code (K:WEB-6).
+        described = flow.dialog_description(host)
+        expect(described).to_have_text(ENGLISH["setup.seat_description_a2a"])
+        expect(drawer.locator("h2 + *")).to_have_text(described.inner_text())  # under the title
         picker = drawer.get_by_label("Registered agent")
-        expect(picker.locator("option")).to_have_text(["Choose an agent", f"{REMOTE} (unverified)"])
-        picker.select_option(label=f"{REMOTE} (unverified)")
+        state = ENGLISH["agents.health_unverified"]
+        expect(picker.locator("option")).to_have_text(["Choose an agent", f"{REMOTE} ({state})"])
+        picker.select_option(label=f"{REMOTE} ({state})")
         # The roster shows the seat at once and saves it after: wait for that save's answer.
         with host.expect_response(
             lambda answer: answer.request.method == "PATCH" and f"/debates/{debate}" in answer.url
@@ -149,6 +155,8 @@ def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
         assert [(s["name"], s["kind"], s["agent"]) for s in saved if s["kind"] == "a2a"] == [
             ("Agent D", "a2a", REMOTE)
         ], saved
+        # At 390px each name is whole on its line and the buttons sit under the seat line (K:WEB-3).
+        flow.roster_rows_on_a_phone(host)
 
         # A confirm dialog's sentence is its description (I-057), read under the title; Escape
         # leaves the draft as it is.
@@ -157,9 +165,7 @@ def test_the_roster_seats_a_remote_agent(tmp_path, monkeypatch):
         host.get_by_test_id("delete-draft").click()
         confirm = host.get_by_role("dialog")
         expect(confirm).to_be_visible()
-        expect(host.locator(f"[id='{confirm.get_attribute('aria-describedby')}']")).to_have_text(
-            ENGLISH["debates.delete_text"]
-        )
+        expect(flow.dialog_description(host)).to_have_text(ENGLISH["debates.delete_text"])
         host.keyboard.press("Escape")
         expect(confirm).to_have_count(0)
         assert api.get(f"/ad/v1/w/{team}/debates/{debate}").status_code == 200

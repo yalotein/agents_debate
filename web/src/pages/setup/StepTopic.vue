@@ -73,7 +73,7 @@ function useExample() {
     </label>
     <p class="small text-secondary"><span class="label mr-2">{{ t('setup.privacy') }}</span>{{ t('setup.privacy_text') }}</p>
   </div>
-  <Modal v-model:open="example" :title="t('setup.example_title')">
+  <Modal v-model:open="example" :title="t('setup.example_title')" :description="t('setup.example_description')">
     <p class="mb-4 whitespace-pre-line">{{ t('setup.example_brief') }}</p>
     <div class="flex justify-end gap-2">
       <button type="button" class="btn" @click="example = false">{{ t('common.cancel') }}</button>

@@ -75,8 +75,11 @@ function three() {
     <p v-if="!people.length" class="text-secondary">{{ t('setup.no_seats') }}</p>
     <ul v-else class="rows">
       <li v-for="(seat, i) in people" :key="`${i}-${seat.name}`" class="row">
-        <SeatLine :seat="seat" :letter="letter(i)" :holder="seat.kind === 'human' ? draft.nameOf(seat.holder) : null" class="min-w-0 flex-1" />
-        <span class="flex gap-2">
+        <!-- Below 768px the seat line has the row to itself and the two buttons sit under it: beside
+             two buttons named after the seat, it was squeezed into some 45px and the name broke in
+             the middle of the word (K:WEB-3). -->
+        <SeatLine :seat="seat" :letter="letter(i)" :holder="seat.kind === 'human' ? draft.nameOf(seat.holder) : null" class="w-full md:min-w-0 md:w-auto md:flex-1" />
+        <span class="flex w-full justify-end gap-2 md:w-auto">
           <button type="button" class="btn btn-small" :disabled="!online" @click="editing = { seat: { ...seat }, index: i }">
             <component :is="meaning.edit" :size="14" aria-hidden="true" />{{ t('setup.edit_seat', { name: seat.name }) }}
           </button>

@@ -202,7 +202,9 @@ fields of the seat's kind:
 | `a2a` | Remote agent | A remote A2A server that the runner calls over HTTPS | "Registered agent" |
 | `human` | Human seat | A member of the workspace | "Who takes this seat" |
 
-- A registered agent is one of the workspace's "Agents" page. A connected agent is an agent CLI
+- A registered agent is one of the workspace's "Agents" page; the drawer's "Registered agent"
+  list names each one with its state in that page's word ("Ready", "Not connected yet", "Offline",
+  "Card changed" or "Failed"). A connected agent is an agent CLI
   that its owner registers and runs with a seat token, on the machine that has the CLI; a remote
   agent is registered by a workspace owner from its Agent Card URL and must have passed its check
   before the debate starts.

@@ -140,7 +140,11 @@ Wave K closes small gaps of those pages. The roster step has the fourth button o
 section 7.4, "Remote agent" (`setup.add_remote`): it adds an `a2a` seat whose drawer lists the
 workspace's endpoint agents and no connected one, as the drawer has for a copied `a2a` seat since
 the join row (I-051); the endpoint agent itself is registered by a workspace owner on the Agents
-page. The account menu has "Workspace settings" (design 30 section 6.3), beside Access keys: it
+page. Each option of that drawer's "Registered agent" names the agent with its state in the Agents
+page's word (`health` in `src/pages/agents/agent.ts`), never the server's own code (K:WEB-6), and
+below 768px a roster row gives its seat line the row to itself with the two buttons under it, so a
+seat's name does not break in the middle of the word (K:WEB-3). The account menu has "Workspace
+settings" (design 30 section 6.3), beside Access keys: it
 opens `/w/:ws/settings` of the workspace in the address, or of the last one this browser opened
 (`nav.workspace_settings`; I-058). The roster step of a follow-up holds a human seat by the
 member who starts it, as the service gives a new human seat to its creator, and says so in its
@@ -292,8 +296,10 @@ Rules the checks hold:
 - Every dialog is `src/components/Modal.vue` (a test holds it so, I-057). A dialog's helper
   sentence is its `description`, which a reader gets as the dialog's description
   (`ConfirmDialog` passes its sentence); a dialog with none declares it with `aria-describedby`,
-  so the dialog library prints no accessibility warning. `src/testSupport/vueWarn.ts` fails a test
-  on that warning as on a "[Vue warn]" line.
+  so the dialog library prints no accessibility warning. Every dialog of the app passes one: the
+  seat editor says which kind of seat it edits and the example brief what it shows (K:WEB-13), and
+  `src/modal.test.ts` reads each `<Modal` of the app for the attribute.
+  `src/testSupport/vueWarn.ts` fails a test on that warning as on a "[Vue warn]" line.
 - Numbers a page shows (field lengths, rounds, seats, speech limits) come from
   `src/api/limits.json`, which `pnpm gen:api` writes from the schema and the runner and
   `check:api` compares.

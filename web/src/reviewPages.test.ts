@@ -155,7 +155,7 @@ describe('the seat drawer', () => {
         return Promise.resolve(
           ok({
             items: [
-              { id: 'a1', name: 'RemoteOne', kind: 'a2a', status: 'ready', owner_user_id: 'u-host' },
+              { id: 'a1', name: 'RemoteOne', kind: 'a2a', status: 'healthy', owner_user_id: 'u-host' },
               { id: 'a2', name: 'PlugTwo', kind: 'connected', status: 'ready', owner_user_id: 'u-host' },
             ],
             next_cursor: null,
@@ -173,7 +173,7 @@ describe('the seat drawer', () => {
     expect(dialog.querySelector('h2')?.textContent?.trim()).toBe('Remote agent seat') // not the raw key
     expect(dialog.textContent).not.toContain('Holder') // a remote agent has no human holder
     const options = [...dialog.querySelectorAll('option')].map((option) => option.textContent?.trim())
-    expect(options).toEqual(['Choose an agent', 'RemoteOne (ready)'])
+    expect(options).toEqual(['Choose an agent', 'RemoteOne (Ready)']) // the catalogue's word, as the Agents page has it
     drawer.unmount()
   })
 })

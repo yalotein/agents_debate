@@ -27,7 +27,14 @@ playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
 SCREEN = {"width": 1440, "height": 900}
+PHONE = {"width": 390, "height": 844}
 SEAT = "Lin"  # the human seat's name in the roster the host builds
+
+
+def dialog_description(page):
+    """The sentence a reader gets as the open dialog's description (I-057)."""
+    dialog = page.get_by_role("dialog")
+    return page.locator(f"[id='{dialog.get_attribute('aria-describedby')}']")
 
 
 def step_url(base: str, team: str, step: str, debate: str = "[^/]+") -> re.Pattern:
@@ -104,6 +111,27 @@ def ask(page, base: str, team: str, topic: str) -> str:
     page.get_by_role("button", name="Next: Roster").click()
     expect(page).to_have_url(step_url(base, team, "roster"))
     return page.url.split("/debates/")[1].split("/")[0]
+
+
+def roster_rows_on_a_phone(page) -> None:
+    """The roster step at 390px (K:WEB-3): each seat's name is whole on one line of its own, with
+    the seat line taking the row, and the two buttons sit under the line, not beside it. The
+    window is put back to the screen size after."""
+    page.set_viewport_size(PHONE)
+    rows = page.locator("li.row")
+    expect(rows.first).to_be_visible()
+    for i in range(rows.count()):
+        row = rows.nth(i)
+        name, line, buttons = row.locator(".name"), row.locator(".seat"), row.locator("button")
+        box = name.evaluate(
+            "el => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) })"
+        )
+        assert box["h"] <= box["lh"] + 1, (name.inner_text(), box)  # one line: not broken mid-word
+        assert (
+            buttons.first.evaluate("el => el.getBoundingClientRect().top")
+            >= line.evaluate("el => el.getBoundingClientRect().bottom") - 1
+        ), name.inner_text()
+    page.set_viewport_size(SCREEN)
 
 
 def roster(page, base: str, team: str, debate: str, holder: Person, rounds: int = 3) -> None:
