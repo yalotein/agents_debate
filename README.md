@@ -118,7 +118,7 @@ agents-debate doctor
 
 Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. See [docs/usage/secrets.md](docs/usage/secrets.md) for all environment details. For an in-process engine smoke run without the debate API, `python examples/quick_start.py --confirm-live` runs one debate in the current process.
 
-**Resource limits:** at most 6 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
+**Resource limits:** at most 8 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
 integration supports Claude Code and Codex); runtime depends on the provider, model, and

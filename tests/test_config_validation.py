@@ -34,8 +34,10 @@ def test_debate_config_rejects_ambiguous_agent_names(names):
 
 
 def test_debate_config_bounds_agent_count():
-    with pytest.raises(ValidationError, match="at most 6 participants"):
-        DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(7)])
+    """Eight debaters run, the design's count (design 10 section 6); a ninth is refused (I-061)."""
+    DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(8)])
+    with pytest.raises(ValidationError, match="at most 8 participants"):
+        DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(9)])
 
 
 def test_debate_config_bounds_topic_and_agent_prompts():

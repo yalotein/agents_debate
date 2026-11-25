@@ -13,8 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from agents_debate.i18n import resolve_debate_language, tr
 
-MAX_AGENTS = 6
+#: The limits the engine, the debate service and the web form share (I-061), named once here: the
+#: service's request bounds are read from them, and the web form's from the service's schema.
+#: Debater seats: 2 to 8 (design 10 section 6, design 11 section 5); the judge is not counted.
+MAX_AGENTS = 8
 MAX_TOPIC_CHARS = 2_000
+MAX_BRIEF_CHARS = 20_000  # the decision brief (design 10 section 4)
 MAX_ROLE_CHARS = 3_000
 
 
@@ -125,7 +129,7 @@ class DebateConfig(BaseModel):
     topic: str = Field(max_length=MAX_TOPIC_CHARS, description="Debate topic")
     description: Optional[str] = Field(
         default=None,
-        max_length=10_000,
+        max_length=MAX_BRIEF_CHARS,
         description="Human decision brief: decision goal, context, constraints, priorities, and requested output",
     )
 

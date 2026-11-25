@@ -24,6 +24,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from ..core.config import MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
 from ..errors import ApiError
 from ..i18n import resolve_debate_language
 from .context import Ctx
@@ -90,12 +91,13 @@ class Settings(Strict):
 
 
 def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
-    """2 to 8 debaters, at most one judge, unique names, a model only on a local CLI seat."""
+    """2 to ``MAX_AGENTS`` debaters, at most one judge, unique names, a model only on a local CLI
+    seat. The engine's constants bound what the engine runs (I-061)."""
     if seats is None:
         return None
     debaters = [seat for seat in seats if seat.stance != "judge"]
-    if not 2 <= len(debaters) <= 8 or len(seats) - len(debaters) > 1:
-        raise ValueError("2 to 8 debater seats and at most one judge seat")
+    if not 2 <= len(debaters) <= MAX_AGENTS or len(seats) - len(debaters) > 1:
+        raise ValueError(f"2 to {MAX_AGENTS} debater seats and at most one judge seat")
     if len({seat.name for seat in seats}) != len(seats):
         raise ValueError("seat names must be unique")
     if any(seat.model and seat.kind not in LOCAL_KINDS for seat in seats):
@@ -108,11 +110,14 @@ def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
 
 
 class DebateFields(Strict):
-    topic: Text = Field(min_length=1, max_length=2000)
+    """The bounds of ``topic``, ``brief`` and ``seats`` are the engine's (I-061); the web form
+    reads them from this schema (``web/scripts/check-api.mjs``)."""
+
+    topic: Text = Field(min_length=1, max_length=MAX_TOPIC_CHARS)
     title: Text = Field("", max_length=200)
-    brief: Text = Field("", max_length=20000)
+    brief: Text = Field("", max_length=MAX_BRIEF_CHARS)
     language: Literal["en", "zh"] | None = None  # left out: settled from the topic (ruling F5)
-    seats: list[Seat] = Field(min_length=2, max_length=9)
+    seats: list[Seat] = Field(min_length=2, max_length=MAX_AGENTS + 1)  # the judge's place is last
     config: Settings = Field(default_factory=lambda: Settings.model_validate({}))
 
     _seats = field_validator("seats")(_check_seats)
@@ -134,11 +139,11 @@ class DebateRef(Strict):
 class UpdateRequest(DebateRef):
     """Only the fields sent change. ``seats`` and ``config`` are replaced whole."""
 
-    topic: Text | None = Field(None, min_length=1, max_length=2000)
+    topic: Text | None = Field(None, min_length=1, max_length=MAX_TOPIC_CHARS)
     title: Text | None = Field(None, max_length=200)
-    brief: Text | None = Field(None, max_length=20000)
+    brief: Text | None = Field(None, max_length=MAX_BRIEF_CHARS)
     language: Literal["en", "zh"] | None = None
-    seats: list[Seat] | None = Field(None, min_length=2, max_length=9)
+    seats: list[Seat] | None = Field(None, min_length=2, max_length=MAX_AGENTS + 1)
     config: Settings | None = None
 
     _seats = field_validator("seats")(_check_seats)

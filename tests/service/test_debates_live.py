@@ -121,6 +121,36 @@ def test_create_is_idempotent_and_refuses_what_cannot_run(api):
     assert create(api, a, topic="我们是否应该迁移到 Rust？").json()["language"] == "zh"
 
 
+def test_start_refuses_a_roster_the_engine_would_refuse_and_leaves_the_draft(api):
+    """I-061: eight debaters, the design's count, are started; a ninth, written to the store
+    directly (the service takes no such request), is refused by name with nothing queued and no
+    event. The store's own CHECK keeps a brief within its limit, so that refusal is pinned in
+    tests/test_shared_limits.py."""
+    a = person()
+    eight = [{"name": f"Seat {n}", "stance": "neutral", "kind": "human"} for n in range(8)]
+    runs = create(api, a, seats=eight, start=True).json()
+    assert runs["status"] == "queued" and len(runs["seats"]) == 8
+    api.post(f"/ad/v1/w/me/debates/{runs['id']}/stop", headers=auth(a))  # nothing left queued
+
+    ninth = create(api, a, seats=eight).json()
+    with connect("owner") as conn:
+        conn.execute(
+            "INSERT INTO agents_debate.seats (tenant, debate_id, position, name, stance, kind,"
+            " user_id) SELECT tenant, id, 8, 'Ninth', 'neutral', 'human', %s"
+            " FROM agents_debate.debates WHERE id = %s",
+            (a.user_id, ninth["id"]),
+        )
+    path = f"/ad/v1/w/me/debates/{ninth['id']}"
+    assert len(api.get(path, headers=auth(a)).json()["seats"]) == 9
+    refused = api.post(f"{path}/start", headers=auth(a))
+    assert (refused.status_code, code_of(refused)) == (400, "VALIDATION_ERROR")
+    assert refused.json()["error"]["details"] == {
+        "fields": [{"field": "seats", "reason": "too_many", "limit": 8}]
+    }
+    after = api.get(path, headers=auth(a)).json()
+    assert after["status"] == "draft" and after["last_seq"] == ninth["last_seq"]
+
+
 def test_only_a_draft_changes_and_delete_leaves_one_audit_row(api):
     a = person()
     debate = create(api, a).json()

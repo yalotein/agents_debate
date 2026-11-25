@@ -30,7 +30,7 @@ def test_termination_max_rounds_rejects_values_outside_boundaries(value):
         (AgentConfig, "system_prompt", 12_000),
         (AgentConfig, "model", 200),
         (DebateConfig, "topic", 2_000),
-        (DebateConfig, "description", 10_000),
+        (DebateConfig, "description", 20_000),
     ],
 )
 def test_string_field_length_boundaries_are_inclusive(factory, field, maximum):

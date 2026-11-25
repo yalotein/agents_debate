@@ -170,9 +170,8 @@ edits: you, and every owner of the workspace. Other members read the Review step
   easier to compare."
 - "Short title (optional, shown in lists)", at most 200 characters.
 - "Decision brief (every participant sees this)": what you want decided and what you already know,
-  at most 10,000 characters. The field takes 20,000, but a longer brief keeps the debate from
-  running (see [2. Roster](#2-roster)). "Insert the template" starts four lines (the purpose, the
-  known context or materials, the scope or limits, what you want answered); "Show an example brief"
+  at most 20,000 characters. "Insert the template" starts four lines (the purpose, the known
+  context or materials, the scope or limits, what you want answered); "Show an example brief"
   shows a filled one.
 - "Debate language": "Auto" picks Chinese when the question holds Chinese characters and English
   otherwise, or choose "English" or "中文". The debaters and the judge are asked to write in it, and
@@ -183,13 +182,12 @@ edits: you, and every owner of the workspace. Other members read the Review step
 
 ### 2. Roster
 
-"Debaters (n of 8)": a debate needs 2 to 6 debaters. The form lets you add up to 8, but the engine
-runs at most 6: a debate started with 7 or 8 debaters, or with a brief over 10,000 characters, is
-not run and ends as failed. Add seats with "Local agent", "Remote agent", "Connected agent" or
-"Human seat", or start from "Use the default three: support, oppose, neutral". "Edit"
-opens the seat's drawer: "Display name" (each seat its own), "Stance" (Support, Oppose or Neutral),
-"What this seat examines" ("Describe what to examine, not what to conclude."), then the fields of
-the seat's kind:
+"Debaters (n of 8)": a debate needs 2 to 8 debaters, and the engine runs as many: the form, the
+server and the engine read the same limits. Add seats with "Local agent", "Remote agent",
+"Connected agent" or "Human seat", or start from "Use the default three: support, oppose, neutral".
+"Edit" opens the seat's drawer: "Display name" (each seat its own), "Stance" (Support, Oppose or
+Neutral), "What this seat examines" ("Describe what to examine, not what to conclude."), then the
+fields of the seat's kind:
 
 | Seat kind | In the app | Who speaks | The drawer asks |
 | --- | --- | --- | --- |

@@ -24,12 +24,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .core.config import MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
 from .i18n import resolve_debate_language, tr
 from .service.debates import LOCAL_KINDS, Seat
 from .utils.archive import archive_status, parse_archive
 
 MAX_BYTES = 20 * 1024 * 1024  # far above any real archive; a larger file is refused unread
-MAX_SEATS = 9  # what debates.create allows
+MAX_SEATS = MAX_AGENTS + 1  # what debates.create allows: the debaters and the judge's place
 MAX_RESOURCES = 50  # citations kept per speech
 STATUS = {"completed": "completed", "aborted": "stopped", "error": "failed"}
 STANCES = ("support", "oppose", "neutral")
@@ -97,7 +98,7 @@ def load(raw: bytes) -> Archive:
     status = STATUS.get(archive_status(meta))
     topic = _text(meta.get("topic")).strip()
     brief = _text(meta.get("description")).strip()
-    if status is None or not 1 <= len(topic) <= 2000 or len(brief) > 20000:
+    if status is None or not 1 <= len(topic) <= MAX_TOPIC_CHARS or len(brief) > MAX_BRIEF_CHARS:
         raise ValueError("unsupported")
     agents = config.get("agents") if isinstance(config, dict) else None
     agents = [a for a in (agents or data.get("agents") or []) if isinstance(a, dict)]

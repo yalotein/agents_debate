@@ -80,11 +80,13 @@ def run_debate(
     max_rounds: int,
     *,
     agent_cls=VariedAgent,
+    brief: str = "",
 ):
     """Drive the real graph with fakes; return (result, agent names)."""
     names = [f"A{i}" for i in range(agent_count)]
     config = DebateConfig(
         topic="test topic",
+        description=brief or None,
         agents=[AgentConfig(name=n, role="participant") for n in names],
         termination=TerminationConfig(max_rounds=max_rounds),
     )
@@ -129,6 +131,15 @@ class TestRoundAccounting:
 
         per_agent = Counter(m["agent_name"] for m in spoken)
         assert set(per_agent.values()) == {max_rounds}
+
+    def test_eight_seats_and_a_full_length_brief_run(self):
+        """I-061: the engine runs what the design names, 8 debater seats (design 10 section 6) and
+        a 20,000-character decision brief, and every seat still speaks in every round."""
+        result, names = run_debate(8, 3, brief="x" * 20_000)
+        assert result["success"], result.get("error")
+        spoken = speeches(result, names)
+        assert len(spoken) == 8 * 3
+        assert set(Counter(m["agent_name"] for m in spoken).values()) == {3}
 
     def test_the_first_speaker_moves_one_seat_each_round(self):
         result, names = run_debate(4, 3)

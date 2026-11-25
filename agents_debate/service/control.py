@@ -12,14 +12,17 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
+from ..core.config import MAX_AGENTS
 from ..errors import ApiError
 from .context import Ctx
 from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unheld, read
 from .results import compose
 
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
+#: The engine's names for two of the request's texts.
+_TEXTS = {"description": "brief", "topic": "topic"}
 
 
 class ControlRequest(DebateRef):
@@ -63,16 +66,50 @@ def _set(ctx: Ctx, debate_id: UUID, status: str, sets: str) -> None:
     )
 
 
+def refuse_unrunnable(debate: Debate) -> None:
+    """Refuse a draft the runner's engine could not run, before it is queued (I-061). The engine's
+    config is built here from what is stored, with the runner's own builder, so start refuses
+    exactly what the runner would drop. The answer is ``VALIDATION_ERROR`` whose ``details.fields``
+    name the request's field and the limit it broke; a roster within the limits was refused for
+    its names, which the engine compares without case. A seat's stored rules are bounded by the
+    store itself, so none is read here."""
+    from ..runner.seats import debate_config  # the runner needs the store's driver: not at the top
+
+    debaters = sum(seat.stance != "judge" for seat in debate.seats)
+    try:
+        debate_config(
+            {"topic": debate.topic, "brief": debate.brief, "language": debate.language,
+             "config": debate.config or {}},
+            [{"name": s.name, "stance": s.stance, "role": s.role, "kind": s.kind,
+              "model": s.model, "rules": ""} for s in debate.seats],
+        )  # fmt: skip
+    except ValidationError as exc:
+        fields: list[dict] = []
+        for error in exc.errors():
+            where = error["loc"][0] if error["loc"] else None
+            if where in _TEXTS:  # a text over the engine's limit for it
+                fields.append({"field": _TEXTS[where], "reason": "too_long",
+                               "limit": error["ctx"]["max_length"]})  # fmt: skip
+            elif debaters > MAX_AGENTS:  # the engine's first rule on a roster is its size
+                fields.append({"field": "seats", "reason": "too_many", "limit": MAX_AGENTS})
+            else:
+                fields.append({"field": "seats", "reason": "invalid"})
+        raise ApiError("VALIDATION_ERROR", {"fields": fields}) from None
+
+
 def start(ctx: Ctx, req: DebateRef) -> Debate:
     """A draft joins the queue; a runner that offers every local kind of its seats, and
-    ``a2a`` when it has one, claims it. Recall runs first, with the host's bearer (B22): its
-    5 s and the card check's 5 s are two idle gaps of the row lock's transaction, not one."""
+    ``a2a`` when it has one, claims it. A draft the engine could not run, or that holds a seat
+    nobody has taken, is refused before recall runs and before anything is written. Recall runs
+    first, with the host's bearer (B22): its 5 s and the card check's 5 s are two idle gaps of
+    the row lock's transaction, not one."""
     from .recall import recall
 
     _lock(ctx, req.debate_id, ("draft",))
     debate = read(ctx, req.debate_id)
     seats = debate.seats
     _refuse_unheld(seats)
+    refuse_unrunnable(debate)
     parent_id = debate.from_debate_id
     parent = _parent(ctx, parent_id) if parent_id else None
     recalled = recall(ctx, str(req.debate_id), debate.topic, debate.language or "en", parent)
