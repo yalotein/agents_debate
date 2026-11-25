@@ -160,6 +160,34 @@ def test_a_zh_debate_gets_zh_headings():
     assert "## 裁决" in text and "### 未回应的反驳" in text and "## 盲点" in text
 
 
+PARENT = "11111111-1111-4111-8111-111111111111"
+#: What a follow-up was given at its start, as ``memory.recalled`` holds it.
+CARRIED = [
+    {"from_debate_id": PARENT, "label": "A2", "state": "contested", "text": "Cy: They move."},
+    {"from_debate_id": PARENT, "label": "B1", "state": "open", "text": "Bo: Speed costs."},
+    {"from_debate_id": PARENT, "label": "Q1", "state": "unanswered", "text": "Cy: Which suite?"},
+    {"from_debate_id": PARENT, "label": "Q2", "state": "unanswered", "text": "room: Cost?"},
+    {"from_debate_id": PARENT, "label": "A9", "state": "contested", "text": "Ada: Never taken up."},
+]  # fmt: skip
+
+
+def test_a_carried_item_holds_how_its_own_label_ended_in_the_follow_up():
+    """I-039: each item a follow-up carried also holds its state at the end of the follow-up, found
+    by the label the debaters were given: the state the ledger names for its claim or question of
+    that label, or ``not_examined`` when this debate's ledger holds none (A9)."""
+    assert document().carried == []  # a debate that is no follow-up carries nothing
+    doc = document(recalled={"carried": CARRIED})
+    assert [(c.label, c.state, c.own_state) for c in doc.carried] == [
+        ("A2", "contested", "conceded"), ("B1", "open", "agreed"),
+        ("Q1", "unanswered", "unanswered"), ("Q2", "unanswered", "answered"),
+        ("A9", "contested", "not_examined"),
+    ]  # fmt: skip
+    stored = json.loads(doc.model_dump_json())
+    assert [item["own_state"] for item in stored["carried"]] == [
+        "conceded", "agreed", "unanswered", "answered", "not_examined"]  # fmt: skip
+    assert Document.model_validate(stored) == doc
+
+
 def test_the_document_schema_equals_the_golden_file():
     current = Document.model_json_schema(by_alias=True)
     if os.environ.get("AD_WRITE_GOLDEN") == "1":

@@ -173,13 +173,30 @@ class Memory(_Doc):
     published: Optional[Publication]  # null until a host publishes
 
 
+#: The own state of a carried item whose label this debate's ledger never touched.
+NOT_EXAMINED = "not_examined"
+
+
 class Carried(_Doc):
-    """An item a follow-up carried from its parent: open there, as its publication wrote it (B8)."""
+    """An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
+
+    ``own_state`` is how the follow-up's own claim or question of that label ended, the label the
+    debaters were given (I-039). Labels are the hub's, per debate (``protocol/ledger.py``), so it
+    is the state of the follow-up's item of the same label, or ``not_examined`` when it has none.
+    """
 
     from_debate_id: UUID
     label: str  # the parent's claim or question label
     state: str  # its final state in the parent: contested, unanswered or open
     text: str
+    own_state: str = NOT_EXAMINED
+
+
+def own_state(ledger: dict, label: str) -> str:
+    """How ``ledger``'s claim, or question (a ``Q`` label), of ``label`` ended; ``not_examined``
+    when the ledger holds none."""
+    rows = ledger["questions"] if label[:1] == "Q" else ledger["claims"]
+    return next((row["status"] for row in rows if row["label"] == label), NOT_EXAMINED)
 
 
 class EventRange(_Doc):
@@ -353,7 +370,8 @@ def build(
                       shared_with_remote=recalled.get("shared_with_remote") is True,
                       published=None),
         events=EventRange(first_seq=events[0], last_seq=events[1]),
-        carried=[Carried(**item) for item in recalled.get("carried") or []],
+        carried=[Carried(**{**item, "own_state": own_state(ledger, item["label"])})
+                 for item in recalled.get("carried") or []],  # fmt: skip
     )  # fmt: skip
 
 

@@ -901,6 +901,10 @@ export interface components {
         /**
          * Carried
          * @description An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
+         *
+         *     ``own_state`` is how the follow-up's own claim or question of that label ended, the label the
+         *     debaters were given (I-039). Labels are the hub's, per debate (``protocol/ledger.py``), so it
+         *     is the state of the follow-up's item of the same label, or ``not_examined`` when it has none.
          */
         Carried: {
             /**
@@ -914,6 +918,11 @@ export interface components {
             state: string;
             /** Text */
             text: string;
+            /**
+             * Own State
+             * @default not_examined
+             */
+            own_state: string;
         };
         /** Cause */
         Cause: {

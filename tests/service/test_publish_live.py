@@ -145,8 +145,17 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
         ("A2", "contested", "Lin (support): Morale rose."),
         ("Q1", "unanswered", "Omar: What about shifts?")]  # fmt: skip
     api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(host))
-    ended_follow = api.get(f"/ad/v1/w/{team}/debates/{follow['id']}/result", headers=auth(host))
-    assert ended_follow.json()["carried"] == event["carried"]
+    # Each item also holds how its own label ended in the follow-up (I-039): nobody spoke there,
+    # so this debate's ledger never touched either.
+    carried = [{**c, "own_state": "not_examined"} for c in event["carried"]]
+    url = f"/ad/v1/w/{team}/debates/{follow['id']}/result"
+    assert api.get(url, headers=auth(host)).json()["carried"] == carried
+    # A result stored before that state has it read from the ledger on each read.
+    owner_rows("UPDATE agents_debate.results SET document = jsonb_set(document, '{carried}',"
+               " (SELECT coalesce(jsonb_agg(c - 'own_state'), '[]'::jsonb) FROM"
+               " jsonb_array_elements(document->'carried') c)) WHERE debate_id = %s"
+               " RETURNING debate_id", follow["id"])  # fmt: skip
+    assert api.get(url, headers=auth(host)).json()["carried"] == carried
 
     # A follow-up of a debate that was never published: memory does not know the parent, and
     # the published debate its topic matches is still recalled, under its own title.

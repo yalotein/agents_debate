@@ -117,14 +117,19 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   `carried[]`: exactly the open claims and questions its publication wrote, rebuilt from its
   stored result and `include`, since AM's `still_open` adds remarks to each line, leaves out an
   open finding with a supporting source and is cut to the recall budget; none when the parent
-  was not published. What to carry into the new brief is the client's choice. In the web app the
+  was not published. Each carried item also holds `own_state`: how the follow-up's own claim or
+  question of that label ended, found by the label the debaters were given (a ledger state, or
+  `not_examined` when the follow-up's ledger holds no item of that label). Labels are the hub's,
+  per debate, so it is the state of the follow-up's item of the same label. It is computed when
+  the result is built; a result stored without it has it read from the ledger on each read. What
+  to carry into the new brief is the client's choice. In the web app the
   host's follow-up dialog lists the parent's open questions, open and attacked claims and
   unanswered attacks, and writes the ticked ones into the new debate's brief, each under its
   heading and quoted on one line; the follow-up is made with `from_debate_id`, so its start
   still recalls the parent through memory. A follow-up's report shows one line for the debate it
-  continues and each carried item's state in the parent; the publish dialog is built. Not built
-  yet, and open in `docs/issues/README.md`: the lineage page, a carried item's own state in the
-  follow-up and the workspace memory page.
+  continues and each carried item's state in the parent, and its result document holds each
+  carried item's own state; the publish dialog is built. Not built yet, and open in
+  `docs/issues/README.md`: the lineage page and the workspace memory page.
 
 ## Errors
 

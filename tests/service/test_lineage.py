@@ -1,0 +1,112 @@
+"""The lineage and memory rows without services (I-039): the own state a stored result's carried
+items are read with, and what a row of ``debates.list`` says of its record and of its memory. The
+same on real services is the live Check ``tests/web/test_followup_lineage_live.py``."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from uuid import UUID
+
+from agents_debate.engine.judge import no_synthesis
+from agents_debate.identity import Platform
+from agents_debate.protocol.result import build
+from agents_debate.service import debates, results
+from agents_debate.service.context import Ctx
+
+A, B = (f"00000000-0000-0000-0000-00000000000{n}" for n in (1, 2))
+D = UUID("00000000-0000-0000-0000-0000000000dd")
+PARENT = "11111111-1111-4111-8111-111111111111"
+WHEN = datetime(2026, 11, 26, tzinfo=UTC)
+SEATS = [
+    {"id": A, "name": "Ada", "stance": "support", "kind": "claude_code"},
+    {"id": B, "name": "Bo", "stance": "oppose", "kind": "claude_code"},
+]
+#: A ledger as ``ledger.get`` gives it: A2 conceded, and a question that was answered.
+BOOK = {
+    "claims": [{"label": "A2", "seat_id": A, "round": 1, "text": "Flakes vanish.", "evidence": [],
+                "status": "conceded", "replies": []}],
+    "questions": [{"label": "Q2", "seat_id": None, "to_seat_id": None, "claim": None, "round": 2,
+                   "text": "Cost?", "status": "answered"}],
+    "blind_spots": [],
+}  # fmt: skip
+#: The same rows as the ``claims`` and ``questions`` tables hold them.
+CLAIM_ROW = ("c2", "A2", A, 1, "Flakes vanish.", [], "conceded")
+QUESTION_ROW = ("Q2", None, None, None, 2, "Cost?", "answered")
+#: What a follow-up was given at its start, as ``memory.recalled`` holds it.
+CARRIED = [
+    {"from_debate_id": PARENT, "label": "A2", "state": "contested", "text": "Ada: Flakes vanish."},
+    {"from_debate_id": PARENT, "label": "Q2", "state": "unanswered", "text": "room: Cost?"},
+    {"from_debate_id": PARENT, "label": "A9", "state": "contested", "text": "Ada: Never taken up."},
+]  # fmt: skip
+
+
+class Rows(list):
+    """A statement's rows as psycopg gives them: iterable, with ``fetchone`` and ``fetchall``."""
+
+    def fetchone(self):
+        return self[0] if self else None
+
+    def fetchall(self):
+        return self
+
+
+class Stored:
+    """A connection that answers each statement with its next rows, in order."""
+
+    def __init__(self, *answers: list) -> None:
+        self.answers = list(answers)
+        self.statements: list[str] = []
+
+    def execute(self, sql: str, params: tuple = ()) -> Rows:
+        self.statements.append(sql)
+        return Rows(self.answers.pop(0) if self.answers else [])
+
+
+def ctx(conn) -> Ctx:
+    return Ctx(None, "en", "req_test", Platform("http://127.0.0.1:9"), "team_x", conn=conn)
+
+
+def stored(carried: list[dict]) -> dict:
+    """A complete document as ``compose`` stores one, with ``carried`` as given."""
+    doc = build(
+        {
+            "id": D,
+            "topic": "Fast tests?",
+            "language": "en",
+            "status": "stopped",
+            "status_reason": "stopped_by_host",
+            "rounds": 0,
+            "config": {},
+        },
+        SEATS,
+        [],
+        [],
+        BOOK,
+        no_synthesis("STOPPED"),
+        (1, 9),
+    )
+    return {**doc.model_dump(mode="json"), "carried": carried}
+
+
+def test_a_result_stored_before_the_own_state_is_read_from_the_ledger():
+    """A result is written once and never written back: one stored before a carried item's own
+    state has it read from the ledger whenever it is read (A9 was never taken up), and nothing is
+    written. One that already holds the state is returned as it is stored, and the ledger, with
+    the debate's replies, is not read."""
+    old = [{key: value for key, value in item.items() if key != "own_state"} for item in CARRIED]
+    conn = Stored([(stored(old), "# Fast tests?", WHEN, None)], [], [CLAIM_ROW], [QUESTION_ROW])
+    got = results.get(ctx(conn), debates.DebateRef(debate_id=D))
+    assert [(c.label, c.state, c.own_state) for c in got.carried] == [
+        ("A2", "contested", "conceded"), ("Q2", "unanswered", "answered"),
+        ("A9", "contested", "not_examined"),
+    ]  # fmt: skip
+    assert [sql.split(" FROM ")[1].split(" ")[0] for sql in conn.statements] == [
+        "agents_debate.results", "agents_debate.replies", "agents_debate.claims",
+        "agents_debate.questions", "agents_debate.blind_spots",
+    ]  # fmt: skip
+
+    new = [{**item, "own_state": "agreed"} for item in CARRIED]
+    conn = Stored([(stored(new), "# Fast tests?", WHEN, None)])
+    again = results.get(ctx(conn), debates.DebateRef(debate_id=D))
+    assert [c.own_state for c in again.carried] == ["agreed"] * 3
+    assert len(conn.statements) == 1 and conn.answers == []
