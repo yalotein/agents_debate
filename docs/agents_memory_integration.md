@@ -44,7 +44,9 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   kept them, and the last is until the key is used; neither part can rebuild a key. The web app
   names a pending invite by the email, says on the accept page who sent it, and lists each key by
   its masked value and when it was last used; when a field is null or absent it draws what it drew
-  before (the account id, the role alone, no masked key, "never used").
+  before (the account id, the role alone, no masked key, nothing of a last use). "never used" is
+  said only of a key that has a shape and no date: a key minted before agents_memory kept shapes
+  may have served for months before the upgrade, and an older agents_memory sends no date at all.
 
 - **Recall at start** (`agents_debate/service/recall.py`). `debates start` asks AM, with the
   starting host's own credential and within 5 s in total, what earlier debates of the

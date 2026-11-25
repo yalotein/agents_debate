@@ -109,7 +109,9 @@ each pending invite by that email and the accept page says who sent it, by the p
 the role alone). Row K.7 (I-055): `keys.list` (`GET /am/v1/keys`) sends a key's `key_prefix`,
 `key_last4` and `last_used_at`; the keys page draws the masked key from the first two
 (`sk_am_ab12...9f2c`, nothing for a key minted before its shape was kept) and when it was last
-used, or "never used" while that is null.
+used, or "never used" while that is null on a key that has a shape: agents_memory dates a use
+only where a key is verified, so a key minted before it kept shapes has no date until it is used
+again and the page says nothing of its last use, as before the field came (K:WEB-5).
 
 Join row J.9 adds the Feishu integration page (`/w/:ws/integrations/feishu`, design 33 section
 7.15), linked from the workspace settings and the account menu: the readiness badge and its

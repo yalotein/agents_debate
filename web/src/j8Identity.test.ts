@@ -156,15 +156,27 @@ describe('access keys (design 33 section 7.13)', () => {
   const lastUsed = (page: Awaited<ReturnType<typeof mountKeys>>) =>
     page.findAll('[data-testid="key-last-used"]').map((node) => node.text())
 
-  it("draws no masked key for a key without a shape, and says a key never used was never used", async () => {
+  it('draws no masked key for a key without a shape, and says nothing of when it was last used', async () => {
     // I-055: `key_prefix`, `key_last4` and `last_used_at` are null for a key minted before
-    // agents_memory kept them, and an older one sends no such keys.
+    // agents_memory kept them, and an older one sends no such keys. A null date on a key without
+    // a shape means none recorded (the key may have served for months before the upgrade), so it
+    // is never read as "never used"; the page draws what it drew before the fields existed.
     for (const key of [amKey(), { ...amKey(), key_prefix: undefined, key_last4: undefined, last_used_at: undefined }]) {
       const check = failOnVueWarn()
       const page = await mountKeys([key])
       check()
       expect(page.text()).toContain('laptop cli')
       expect(page.find('[data-testid="key-masked"]').exists()).toBe(false)
+      expect(lastUsed(page)).toEqual([])
+      expect(page.text()).not.toContain('never used')
+      page.unmount()
+    }
+  })
+
+  it('says a key agents_memory minted with a shape was never used while it has no date of use', async () => {
+    // Only a key made since agents_memory kept shapes gets its date of first use from a mint.
+    for (const extra of [{ key_last4: '0b22' }, { key_prefix: 'sk_am_cd34' }, { key_prefix: 'sk_am_ab12', key_last4: '9f2c' }]) {
+      const page = await mountKeys([amKey(extra)])
       expect(lastUsed(page)).toEqual(['never used'])
       page.unmount()
     }
@@ -179,9 +191,9 @@ describe('access keys (design 33 section 7.13)', () => {
     ])
     expect(page.findAll('[data-testid="key-masked"]').map((node) => node.text())).toEqual(['sk_am_ab12...9f2c', '...0b22', 'sk_am_cd34...'])
     const used = lastUsed(page)
-    expect(used).toHaveLength(4) // one a key: when it was last used, or that it never was
+    expect(used).toHaveLength(3) // a key with a shape: when it was last used, or that it never was
     expect(used[0]).toContain('last used')
-    expect(used.slice(1)).toEqual(['never used', 'never used', 'never used'])
+    expect(used.slice(1)).toEqual(['never used', 'never used']) // the fourth key has no shape: nothing
     expect(page.findAll('[data-testid="key-last-used"]')[0].attributes('datetime')).toBe('2026-11-23T07:00:00Z')
     setLang('zh')
     await flushPromises()

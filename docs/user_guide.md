@@ -132,7 +132,9 @@ On the CLI, `agents-debate invites mine` lists the invites sent to you and
 An access key lets the CLI, an MCP client or a script act as you. People sign in with email. The
 account menu's "Access keys" page lists your keys, each by a masked value (its first characters
 and its last four; never the key itself), with where each works, when it was created, when it was
-last used ("never used" until then) and its state: Active, Expired or Revoked. A session opened
+last used ("never used" until then) and its state: Active, Expired or Revoked. A key made before
+agents_memory kept masked values shows none, and its last use counts from the upgrade: the page
+then says nothing of a last use it does not know. A session opened
 with an access key cannot create one: sign in as a person first.
 
 "Create a key" asks for a name, whether it works in every workspace you belong to or only in one

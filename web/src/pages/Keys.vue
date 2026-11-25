@@ -91,9 +91,13 @@ onMounted(() => {
           {{ pinnedName(key) }} ·
           <time v-if="key.createdAt" :datetime="key.createdAt" :title="absolute(key.createdAt)">{{ t('keys.created', { when: when(key.createdAt) }) }}</time>
           ·
-          <!-- When the key was last used, or that it never was (design 33 section 7.13, LAST USED). -->
+          <!-- When the key was last used, or that it never was (design 33 section 7.13, LAST USED).
+               agents_memory dates a use only where a key is verified and keeps a key's shape only from the
+               migration that added it: a key minted before has neither until it is used again, so a null date
+               on a key without a shape is "none recorded", not "never used", and an older agents_memory
+               sends no date at all. Then nothing is said, as before. -->
           <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
-          <span v-else data-testid="key-last-used">{{ t('keys.never_used') }}</span>
+          <span v-else-if="key.lastUsedAt === null && maskedKey(key)" data-testid="key-last-used">{{ t('keys.never_used') }}</span>
           ·
           {{ key.expiresAt ? t('keys.expires', { when: absolute(key.expiresAt, false) }) : t('keys.no_expiry') }}
         </p>
