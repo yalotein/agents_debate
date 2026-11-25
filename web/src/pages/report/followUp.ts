@@ -2,7 +2,10 @@
 // lists the host ticks in the follow-up dialog, and the brief the ticked items are written into.
 // `debates.create` has no `carry` field (design 34 section 10.3): the ticked items go into the
 // brief, each under its heading, and the follow-up recalls the parent's published result through
-// memory at its start, as any follow-up does (F70).
+// memory at its start, as any follow-up does (F70). A line carries no label of the parent: the hub
+// counts labels per debate, so in the follow-up `A2` is its own seat A's second claim, and a
+// debater that answered `Q1` or rebutted `A2` by the parent's label would hit another statement,
+// or nothing.
 import type { Result } from '../../api/debates'
 import type { ViewClaim } from '../../components/ledgerModel'
 
@@ -80,14 +83,15 @@ const HEADINGS: Record<CarriedKind, (t: Translate) => string> = {
 function itemLine(item: CarriedItem, by: (letter: string) => string, t: Translate): string[] {
   const state = item.state ? ` (${t(`claim.state_${item.state}`)})` : ''
   return [
-    `- ${item.label}: ${item.text}${state}`,
+    `- ${item.text}${state}`,
     ...(item.attacks ?? []).map((a) => `  - ${t('report.brief_attack', { by: by(a.by), n: a.round, text: a.text })}`),
   ]
 }
 
-/** The brief of a follow-up: the parent's brief, then each ticked item under its heading, with
- * its label and text. A heading is a plain line, as the brief's own template writes them. With
- * nothing ticked the brief is the parent's alone. `by` names a seat. */
+/** The brief of a follow-up: the parent's brief, then each ticked item under its heading, as the
+ * text it was there (no label: the parent's labels are not this debate's). A heading is a plain
+ * line, as the brief's own template writes them. With nothing ticked the brief is the parent's
+ * alone. `by` names a seat. */
 export function followUpBrief(
   parentBrief: string, picked: readonly CarriedItem[], by: (letter: string) => string, t: Translate,
 ): string {

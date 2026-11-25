@@ -18,6 +18,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .carried import NOT_EXAMINED, own_state
+
 LETTERS = "ABCDEFGH"
 #: The claim map: list name -> the ledger state its claims ended in (design 11 section 4.1).
 CLAIM_MAP = {"agreed": "agreed", "contested": "contested", "unanswered_attacks": "unanswered",
@@ -173,16 +175,14 @@ class Memory(_Doc):
     published: Optional[Publication]  # null until a host publishes
 
 
-#: The own state of a carried item whose label this debate's ledger never touched.
-NOT_EXAMINED = "not_examined"
-
-
 class Carried(_Doc):
     """An item a follow-up carried from its parent: open there, as its publication wrote it (B8).
 
-    ``own_state`` is how the follow-up's own claim or question of that label ended, the label the
-    debaters were given (I-039). Labels are the hub's, per debate (``protocol/ledger.py``), so it
-    is the state of the follow-up's item of the same label, or ``not_examined`` when it has none.
+    ``own_state`` is how the follow-up's own claim or question of the same words ended, and
+    ``own_label`` its label there (I-039). Labels are the hub's, per debate (``protocol/ledger.py``),
+    so the follow-up's item of the carried label is another statement unless its words are the
+    same: an item is found by its words (``carried.own_state``). ``not_examined`` and no label
+    when this debate took up none.
     """
 
     from_debate_id: UUID
@@ -190,13 +190,9 @@ class Carried(_Doc):
     state: str  # its final state in the parent: contested, unanswered or open
     text: str
     own_state: str = NOT_EXAMINED
-
-
-def own_state(ledger: dict, label: str) -> str:
-    """How ``ledger``'s claim, or question (a ``Q`` label), of ``label`` ended; ``not_examined``
-    when the ledger holds none."""
-    rows = ledger["questions"] if label[:1] == "Q" else ledger["claims"]
-    return next((row["status"] for row in rows if row["label"] == label), NOT_EXAMINED)
+    own_label: Optional[str] = (
+        None  # this debate's label of the claim or question of the same words
+    )
 
 
 class EventRange(_Doc):
@@ -370,8 +366,9 @@ def build(
                       shared_with_remote=recalled.get("shared_with_remote") is True,
                       published=None),
         events=EventRange(first_seq=events[0], last_seq=events[1]),
-        carried=[Carried(**{**item, "own_state": own_state(ledger, item["label"])})
-                 for item in recalled.get("carried") or []],  # fmt: skip
+        carried=[Carried(**{**item, "own_state": state, "own_label": label})
+                 for item in recalled.get("carried") or []
+                 for state, label in (own_state(ledger, item),)],  # fmt: skip
     )  # fmt: skip
 
 

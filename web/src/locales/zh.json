@@ -891,6 +891,8 @@
   "lineage.count_open": "{n} 项未经质询",
   "lineage.carried_from_parent": "承接自上一场：{labels}",
   "lineage.carried_none": "没有从上一场承接内容",
+  "lineage.parent_gone_title": "本场辩论的上一场已被删除。",
+  "lineage.parent_gone_text": "被删除的辩论在脉络里不留记录。本场辩论从它承接的内容见下方，以本场辩论自己的结果为准。",
   "lineage.settled_heading": "承接进本场辩论的内容，以及它们在本场的结局",
   "lineage.nothing_carried_here": "本场辩论没有承接内容：上一场辩论尚未发布到记忆，或者它在记忆里没有未决的主张或问题。",
   "lineage.own_state": "本场终态：{state}",

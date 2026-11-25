@@ -91,24 +91,36 @@ def stored(carried: list[dict]) -> dict:
 def test_a_result_stored_before_the_own_state_is_read_from_the_ledger():
     """A result is written once and never written back: one stored before a carried item's own
     state has it read from the ledger whenever it is read (A9 was never taken up), and nothing is
-    written. One that already holds the state is returned as it is stored, and the ledger, with
-    the debate's replies, is not read."""
+    written. One stored while the state was found by the label alone (it has ``own_state`` and no
+    ``own_label``: the state of whatever item of that label this debate had, K:SVC-2) has both read
+    again by the item's words. One that holds both is returned as it is stored, and the ledger,
+    with the debate's replies, is not read."""
+    read = ["agents_debate.results", "agents_debate.replies", "agents_debate.claims",
+            "agents_debate.questions", "agents_debate.blind_spots"]  # fmt: skip
     old = [{key: value for key, value in item.items() if key != "own_state"} for item in CARRIED]
     conn = Stored([(stored(old), "# Fast tests?", WHEN, None)], [], [CLAIM_ROW], [QUESTION_ROW])
     got = results.get(ctx(conn), debates.DebateRef(debate_id=D))
-    assert [(c.label, c.state, c.own_state) for c in got.carried] == [
-        ("A2", "contested", "conceded"), ("Q2", "unanswered", "answered"),
-        ("A9", "contested", "not_examined"),
+    assert [(c.label, c.state, c.own_state, c.own_label) for c in got.carried] == [
+        ("A2", "contested", "conceded", "A2"), ("Q2", "unanswered", "answered", "Q2"),
+        ("A9", "contested", "not_examined", None),
     ]  # fmt: skip
-    assert [sql.split(" FROM ")[1].split(" ")[0] for sql in conn.statements] == [
-        "agents_debate.results", "agents_debate.replies", "agents_debate.claims",
-        "agents_debate.questions", "agents_debate.blind_spots",
-    ]  # fmt: skip
+    assert [sql.split(" FROM ")[1].split(" ")[0] for sql in conn.statements] == read
 
-    new = [{**item, "own_state": "agreed"} for item in CARRIED]
-    conn = Stored([(stored(new), "# Fast tests?", WHEN, None)])
+    by_label = [
+        {**item, "own_state": "agreed"} for item in CARRIED
+    ]  # no `own_label`: an older read
+    conn = Stored(
+        [(stored(by_label), "# Fast tests?", WHEN, None)], [], [CLAIM_ROW], [QUESTION_ROW]
+    )
     again = results.get(ctx(conn), debates.DebateRef(debate_id=D))
-    assert [c.own_state for c in again.carried] == ["agreed"] * 3
+    assert [(c.own_state, c.own_label) for c in again.carried] == [
+        ("conceded", "A2"), ("answered", "Q2"), ("not_examined", None)]  # fmt: skip
+    assert [sql.split(" FROM ")[1].split(" ")[0] for sql in conn.statements] == read
+
+    new = [{**item, "own_state": "agreed", "own_label": "Z9"} for item in CARRIED]
+    conn = Stored([(stored(new), "# Fast tests?", WHEN, None)])
+    stored_both = results.get(ctx(conn), debates.DebateRef(debate_id=D))
+    assert [(c.own_state, c.own_label) for c in stored_both.carried] == [("agreed", "Z9")] * 3
     assert len(conn.statements) == 1 and conn.answers == []
 
 

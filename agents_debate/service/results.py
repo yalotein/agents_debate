@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from ..errors import ApiError
-from ..protocol.result import Document, build, markdown, own_state
+from ..protocol.carried import own_state
+from ..protocol.result import Document, build, markdown
 from . import ledger
 from .context import Ctx
 from .debates import DebateRef
@@ -118,12 +119,14 @@ def get(ctx: Ctx, req: DebateRef) -> Result:
             document.get("synthesis") or no_synthesis("JUDGE_ABSENT"), rounds[0] or 0,
         )  # fmt: skip
         document = built.model_dump(mode="json")
-    elif any("own_state" not in item for item in document.get("carried") or []):
-        # A result stored before a carried item's own state (I-039): written once, never written
-        # back, so the state is read from the stored ledger on each read.
+    elif any("own_label" not in item for item in document.get("carried") or []):
+        # A result stored before a carried item's own state, or while it was found by the label
+        # alone (I-039): written once, never written back, so the state and this debate's label
+        # of the item are read from the stored ledger, by the item's words, on each read.
         book = ledger.read(ctx.conn, req.debate_id).model_dump()
-        document["carried"] = [{**item, "own_state": own_state(book, item["label"])}
-                               for item in document["carried"]]  # fmt: skip
+        document["carried"] = [{**item, "own_state": state, "own_label": label}
+                               for item in document["carried"]
+                               for state, label in (own_state(book, item),)]  # fmt: skip
     # Written once at the end; what a host published later (memory.publish) is read from here.
     document["memory"] = {**document["memory"], "published": published}
     return Result.model_validate({**document, "markdown": text, "created_at": created_at})

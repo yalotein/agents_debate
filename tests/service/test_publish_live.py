@@ -155,7 +155,7 @@ def test_a_host_publishes_once_with_her_own_credential_and_a_member_recalls_it(a
     api.post(f"/ad/v1/w/{team}/debates/{follow['id']}/stop", headers=auth(host))
     # Each item also holds how its own label ended in the follow-up (I-039): nobody spoke there,
     # so this debate's ledger never touched either.
-    carried = [{**c, "own_state": "not_examined"} for c in event["carried"]]
+    carried = [{**c, "own_state": "not_examined", "own_label": None} for c in event["carried"]]
     url = f"/ad/v1/w/{team}/debates/{follow['id']}/result"
     assert api.get(url, headers=auth(host)).json()["carried"] == carried
     # A result stored before that state has it read from the ledger on each read.

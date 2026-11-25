@@ -15,7 +15,7 @@ from agents_debate.engine.judge import parse_judge_output
 from agents_debate.protocol.footer import PARSED, parse_speech
 from agents_debate.protocol.ledger import apply_footer, blind, close, obligations, view
 from agents_debate.protocol.stages import misses
-from tests.runner.scripted import JOIN, JOIN_VERDICT, say, scripted_cli
+from tests.runner.scripted import JOIN, JOIN_VERDICT, SPOKEN, say, scripted_cli
 
 OPENING = "This is a blind opening: you see no other seat's speech."
 REBUTTAL = 'Directly address arguments already made. "You must answer" line.'
@@ -175,3 +175,57 @@ def test_the_join_script_gives_a_concession_an_open_question_and_blind_spots():
         "Q1": "answered", "Q2": "unanswered"}  # fmt: skip
     assert [s["source"] for s in shown["blind_spots"]] == [
         "unexamined_claim", "unanswered_question"]  # fmt: skip
+
+
+def test_the_follow_up_script_takes_two_carried_items_up_again_by_their_words():
+    """The follow-up of the lineage Check (``FOLLOW``; the person's ``FOOTER`` on every turn),
+    replayed through the hub as the runner plays it: the parent's "Morale rose." is claimed again,
+    as this debate's A3, and left open; the parent's "What about shifts?" is asked again, as this
+    debate's Q2, and the person answers it; this debate's own A2 and Q1 say something else. So each
+    carried item's own state is read from the claim or question of the same words, under whichever
+    label, never from the item of the carried label (K:WEB-4, K:SVC-2)."""
+    from agents_debate.protocol.carried import own_state
+    from tests import test_publish as fixture
+    from tests.web.lineage_support import FOOTER, FOLLOW
+
+    log: list = []
+
+    def accept(seat: str, round_: int, stage: str, text: str) -> None:
+        speech = parse_speech(text)
+        assert speech.parse == PARSED, speech.code
+        shown = blind(log, seat) if stage == "opening" else log
+        new, _ = apply_footer(
+            log, seat, round_, stage, speech.footer, obligations(shown, seat), {"A", "B"}
+        )
+        log.extend(new)
+
+    said = f"{SPOKEN}\n\n```json\n{json.dumps(FOOTER)}\n```"
+    for round_, stage in enumerate(("opening", "rebuttal", "closing"), 1):
+        accept("A", round_, stage, FOLLOW[f"A:{stage}"])
+        accept("B", round_, stage, said)
+    log.extend(close(log))
+    final = view(log)
+    assert {label: c["status"] for label, c in final["claims"].items()} == {
+        "A1": "conceded", "A2": "unanswered", "A3": "open"}  # fmt: skip
+    assert {label: q["status"] for label, q in final["questions"].items()} == {
+        "Q1": "answered", "Q2": "answered"}  # fmt: skip
+    book = {
+        kind: rows if isinstance(rows, list) else list(rows.values())
+        for kind, rows in final.items()
+    }  # fmt: skip: as the ledger is stored
+    # The words the script took up again are the parent's, and the parent is the publish fixture.
+    ledger = fixture.LEDGER
+    claim = next(c for c in ledger["claims"] if c["label"] == "A2")
+    assert claim["text"] == "Morale rose."
+    assert ledger["questions"][0]["text"] == "What about shifts?"
+    carried = [  # as memory.recalled holds what the parent's publication wrote
+        {"label": "A2", "state": "contested", "text": "Lin (support): Morale rose."},
+        {"label": "C1", "state": "contested", "text": "Hana (neutral): My team hated it."},
+        {"label": "Q1", "state": "unanswered", "text": "Omar: What about shifts?"},
+        {"label": "Q2", "state": "unanswered", "text": "room: Who pays?"},
+        {"label": "Q3", "state": "unanswered", "text": "Hana: Can I opt out?"},
+    ]  # fmt: skip
+    assert [own_state(book, item) for item in carried] == [
+        ("open", "A3"), ("not_examined", None), ("answered", "Q2"),
+        ("not_examined", None), ("not_examined", None),
+    ]  # fmt: skip

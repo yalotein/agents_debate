@@ -1,8 +1,9 @@
 // The report's Lineage tab (design 33 section 7.7; I-039), in jsdom: its route and its tab, the
 // line of debates read from `debates.list` with this one marked and each row saying what its record
-// holds, what was carried into a follow-up and what became of each item with the link to where it
-// was settled, the host's way to the follow-up dialog on the tab and in the empty state (a member
-// has none), pages, a list that fails, and Chinese. The tab's pure parts are in lineage.test.ts;
+// holds, what was carried into a follow-up (once it has started) and what became of each item with
+// the link to where it was settled, the host's way to the follow-up dialog on the tab whatever the
+// list is doing (a member has none), a parent that was deleted, pages, a list that fails, and
+// Chinese. The tab's pure parts are in lineage.test.ts;
 // the same screens on real services are tests/web/test_followup_lineage_live.py.
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -24,11 +25,13 @@ const LIST = '/ad/v1/w/team_1/debates'
 const LINE = '/w/team_1/debates/child-1/lineage'
 const isList = (path: string) => path === LIST || path.startsWith(`${LIST}?`)
 
-/** A row of the list as the server sends it: an ended debate with nothing to its record. */
+/** A row of the list as the server sends it: an ended debate with nothing to its record, that
+ * started (it recalled one earlier debate: a row that never started has `recalled: null`). */
 const listed = (over: Row): Row => ({
   title: '', language: 'en', status: 'completed', status_reason: 'max_rounds', created_by: 'u-host',
   created_at: '2026-11-20T09:00:00Z', ended_at: '2026-11-20T10:00:00Z', round: 3, rounds: 3,
-  seats_by_kind: {}, imported: false, from_debate_id: null, verdict: null, claims: {}, carried: [], ...over,
+  seats_by_kind: {}, imported: false, from_debate_id: null, verdict: null, claims: {}, carried: [], recalled: 1,
+  ...over,
 })  // fmt: skip
 
 /** A line of four debates: the grandparent, the parent, the follow-up whose tab it is, a draft below it. */
@@ -48,7 +51,7 @@ const CHILD_ROW = listed({
 })  // fmt: skip
 const BELOW_ROW = listed({
   id: BELOW, topic: 'Follow-up on Q5', status: 'draft', status_reason: null, round: 0, ended_at: null,
-  created_at: '2026-11-23T09:00:00Z', from_debate_id: CHILD,
+  created_at: '2026-11-23T09:00:00Z', from_debate_id: CHILD, recalled: null, // never started: recalled nothing
 })  // fmt: skip
 /** The list as the server gives it: newest first. */
 const PAGES = [[BELOW_ROW, CHILD_ROW, PARENT_ROW, GRAND_ROW]]
@@ -61,19 +64,20 @@ const event = (seq: number, type: string, payload: Row): Row => ({
   round: 1, seat_id: 's-a', payload,
 })  // fmt: skip
 const EVENTS = [
-  event(5, 'question.added', { label: 'Q1', text: 'Which layer would you run first?' }),
-  event(8, 'speech.accepted', { seat_id: 's-b', actor: { kind: 'seat', id: 's-b' }, payload: { text: 'Units first.' } }),
-  event(9, 'question.answered', { label: 'Q1', text: 'Units first.' }),
+  event(5, 'question.added', { label: 'Q2', text: 'What about shifts?' }),
+  event(8, 'speech.accepted', { seat_id: 's-b', actor: { kind: 'seat', id: 's-b' }, payload: { text: 'The rota log.' } }),
+  event(9, 'question.answered', { label: 'Q2', text: 'The rota log.' }),
 ]
-/** What the follow-up carried, as its result holds it: each item with its state in the parent and its own. */
+/** What the follow-up carried, as its result holds it: each item with its state in the parent, its
+ * own state in this debate and the label this debate gave the claim or question of the same words. */
 const CARRIED = [
-  { from_debate_id: PARENT, label: 'A2', state: 'contested', text: 'Lin (support): Morale rose.', own_state: 'open' },
-  { from_debate_id: PARENT, label: 'Q1', state: 'unanswered', text: 'Omar: What about shifts?', own_state: 'answered' },
-  { from_debate_id: PARENT, label: 'C1', state: 'contested', text: 'Hana (neutral): My team hated it.', own_state: 'not_examined' },
+  { from_debate_id: PARENT, label: 'A2', state: 'contested', text: 'Lin (support): Morale rose.', own_state: 'open', own_label: 'B1' },
+  { from_debate_id: PARENT, label: 'Q1', state: 'unanswered', text: 'Omar: What about shifts?', own_state: 'answered', own_label: 'Q2' },
+  { from_debate_id: PARENT, label: 'C1', state: 'contested', text: 'Hana (neutral): My team hated it.', own_state: 'not_examined', own_label: null },
 ]  // fmt: skip
 const CHILD_RESULT = (): Row => result({
   debate_id: CHILD, carried: CARRIED,
-  contested: [{ label: 'A2', seat: 'A', round: 1, text: 'Costs are flat.', evidence: [], replies: [] }],
+  contested: [{ label: 'B1', seat: 'B', round: 1, text: 'Morale rose.', evidence: [], replies: [] }],
 })  // fmt: skip
 
 interface Served {
@@ -230,10 +234,11 @@ describe('the Lineage tab', () => {
       order: '3', date: '20 Nov 2026', status: 'Finished', topic: 'How should shift coverage work?', here: 'This debate',
       record: 'Cover the gap first. (Medium) · 4 claims: 2 agreed, 1 contested, 1 open', taken: 'Carried from its parent: A2, Q1, C1',
     })
-    // A draft below has no record yet, and carried nothing.
+    // A draft below has no record yet; it has not started, so it has recalled nothing and its row
+    // says nothing of what it carried (K:WEB-9): its brief may already hold the ticked items.
     expect(said(app, 4)).toEqual({
       order: '4', date: '23 Nov 2026', status: 'Draft', topic: 'Follow-up on Q5', here: null, record: null,
-      taken: 'Carried nothing from its parent',
+      taken: null,
     })
     expect(app.get('[data-testid="lineage-debate-3"]').classes()).toContain('here')
     expect(app.findAll('[data-testid="lineage-here"]')).toHaveLength(1)
@@ -244,17 +249,18 @@ describe('the Lineage tab', () => {
     theServer()
     const { app, check } = await openLineage()
     expect(app.get('[data-testid="lineage-settled"] h2').text()).toBe('What was carried into this debate, and what happened to it')
-    // A claim contested in the parent is open here, with this debate's own text under that label;
-    // the link is this debate's transcript on the claim.
+    // A claim contested in the parent is open here: this debate took the statement up as its own
+    // B1 (K:WEB-4), and the text and the link are B1's, never this debate's A2's.
     expect(became(app, 'A2')).toEqual({
       label: 'A2', before: 'In parent: Contested', text: 'Lin (support): Morale rose.', own: 'In this debate: Open',
-      ownText: "This debate's A2: Costs are flat.", link: `/w/team_1/debates/${CHILD}/transcript?claim=A2`,
+      ownText: "This debate's B1: Morale rose.", link: `/w/team_1/debates/${CHILD}/transcript?claim=B1`,
       word: 'Show in this debate',
     })
-    // A question left unanswered there and answered here: the link is the speech that answered it.
+    // A question left unanswered there and asked and answered here as Q2: the link is the speech
+    // that answered it.
     expect(became(app, 'Q1')).toEqual({
       label: 'Q1', before: 'In parent: Unanswered', text: 'Omar: What about shifts?', own: 'In this debate: Answered',
-      ownText: "This debate's Q1: Which layer would you run first?",
+      ownText: "This debate's Q2: What about shifts?",
       link: `/w/team_1/debates/${CHILD}/transcript?speech=8`,
       word: 'Show in this debate',
     })
@@ -264,6 +270,39 @@ describe('the Lineage tab', () => {
       label: 'C1', before: 'In parent: Contested', text: 'Hana (neutral): My team hated it.', own: 'Not examined in this debate',
       ownText: null, link: `/w/team_1/debates/${PARENT}/report?claim=C1`, word: 'Open parent report',
     })
+    check()
+  })
+
+  it('gives the host the follow-up dialog while the list fails, and after the retry (K:WEB-11)', async () => {
+    theServer({ fails: 1 })
+    const { app, check } = await openLineage()
+    expect(app.get('[role="alert"]').text()).toContain('Something went wrong on our side.')
+    expect(app.find('[data-testid="lineage-debates"]').exists()).toBe(false)
+    expect(app.findAll('[data-testid="lineage-followup"]')).toHaveLength(1) // once, in the line's heading
+    await app.get('[data-testid="lineage-followup"]').trigger('click')
+    await flush()
+    expect(document.body.querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Start follow-up debate')
+    ;(document.body.querySelector('[data-testid="followup-cancel"]') as HTMLElement).click()
+    await flush()
+    await app.get('[role="alert"] button').trigger('click')
+    await flush()
+    await flush()
+    expect(app.findAll('[data-testid="lineage-followup"]')).toHaveLength(1)
+    check()
+  })
+
+  it('says a follow-up whose parent was deleted has one that is gone, not that it has no parent (K:TRUTH-11)', async () => {
+    theServer({
+      debates: [CHILD_DEBATE],
+      pages: [[listed({ ...CHILD_ROW, from_debate_id: 'deleted-1', recalled: 1 })]],
+    })
+    const { app, check } = await openLineage()
+    expect(app.find('[data-testid="lineage-debates"]').exists()).toBe(false)
+    const empty = app.get('[data-testid="lineage-empty"]').text()
+    expect(empty).toContain("This debate's parent was deleted.")
+    expect(empty).toContain('A deleted debate leaves no record in the line.')
+    expect(empty).not.toContain('no parent and no follow-up')
+    expect(app.findAll('[data-testid^="lineage-item-"]')).toHaveLength(3) // what it carried is still listed
     check()
   })
 
@@ -338,7 +377,7 @@ describe('the Lineage tab', () => {
       before: '上一场终态：有争议', own: '本场未涉及', ownText: null, word: '打开上一场报告',
     })
     expect(became(app, 'Q1')).toMatchObject({ before: '上一场终态：未回答', own: '本场终态：已回答', word: '在本场辩论中查看' })
-    expect(became(app, 'A2')).toMatchObject({ before: '上一场终态：有争议', own: '本场终态：未经质询', ownText: '本场辩论的 A2：Costs are flat.' })
+    expect(became(app, 'A2')).toMatchObject({ before: '上一场终态：有争议', own: '本场终态：未经质询', ownText: '本场辩论的 B1：Morale rose.' })
     expect(app.find('[data-testid="lineage-empty"]').exists()).toBe(false)
     expect(app.get('[data-testid="lineage-settled"] h2').text()).toBe('承接进本场辩论的内容，以及它们在本场的结局')
     check()

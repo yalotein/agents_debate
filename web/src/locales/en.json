@@ -891,6 +891,8 @@
   "lineage.count_open": "{n} open",
   "lineage.carried_from_parent": "Carried from its parent: {labels}",
   "lineage.carried_none": "Carried nothing from its parent",
+  "lineage.parent_gone_title": "This debate's parent was deleted.",
+  "lineage.parent_gone_text": "A deleted debate leaves no record in the line. What this debate took up from it is listed below, as its own result holds it.",
   "lineage.settled_heading": "What was carried into this debate, and what happened to it",
   "lineage.nothing_carried_here": "Nothing was carried into this debate: its parent is not in memory, or holds no open claim or question there.",
   "lineage.own_state": "In this debate: {state}",

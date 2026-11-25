@@ -95,6 +95,8 @@ def scripted_cli(
 
 
 TOPIC = "Should the team split its test suite?"
+#: What the human seat of a scripted debate says on every turn: its footer follows as a block.
+SPOKEN = "Measure it first, then decide."
 
 #: Seat A (a local agent, support) and the judge. The human seat B answers from the browser.
 JOIN: dict[str, str] = {

@@ -27,7 +27,7 @@
    "type": "object"
   },
   "Carried": {
-   "description": "An item a follow-up carried from its parent: open there, as its publication wrote it (B8).\n\n``own_state`` is how the follow-up's own claim or question of that label ended, the label the\ndebaters were given (I-039). Labels are the hub's, per debate (``protocol/ledger.py``), so it\nis the state of the follow-up's item of the same label, or ``not_examined`` when it has none.",
+   "description": "An item a follow-up carried from its parent: open there, as its publication wrote it (B8).\n\n``own_state`` is how the follow-up's own claim or question of the same words ended, and\n``own_label`` its label there (I-039). Labels are the hub's, per debate (``protocol/ledger.py``),\nso the follow-up's item of the carried label is another statement unless its words are the\nsame: an item is found by its words (``carried.own_state``). ``not_examined`` and no label\nwhen this debate took up none.",
    "properties": {
     "from_debate_id": {
      "format": "uuid",
@@ -37,6 +37,18 @@
     "label": {
      "title": "Label",
      "type": "string"
+    },
+    "own_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Own Label"
     },
     "own_state": {
      "default": "not_examined",

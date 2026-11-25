@@ -1,5 +1,7 @@
 // The Lineage tab's own logic (I-039): the line of a debate from the rows of `debates.list`, and
-// where each carried item was settled. The tab on the report is in lineageTab.test.ts.
+// where each carried item was settled: in this debate's claim or question of the same words, which
+// the service found and named (`ownLabel`; K:WEB-4, K:SVC-2), never in this debate's item of the
+// carried label. The tab on the report is in lineageTab.test.ts.
 import { describe, expect, it } from 'vitest'
 import type { Carried, DebateEvent, ListedDebate, Result } from './api/debates'
 import { CLAIM_STATES, counted, lineOf, settled } from './pages/report/lineage'
@@ -36,10 +38,11 @@ const item = (over: Partial<Carried> = {}): Carried => ({
   state: 'contested',
   text: 'Lin (support): Morale rose.',
   ownState: 'open',
+  ownLabel: 'B1', // this debate's claim of the same words, under its own label
   ...over,
 })
 
-const claim = { label: 'A2', seat: 'A', round: 1, text: 'Costs are flat.', evidence: [], replies: [] }
+const claim = { label: 'B1', seat: 'B', round: 1, text: 'Morale rose.', evidence: [], replies: [] }
 const result = (over: Partial<Result> = {}) =>
   ({
     debateId: 'child-1',
@@ -55,10 +58,11 @@ const result = (over: Partial<Result> = {}) =>
 const event = (type: string, payload: Record<string, unknown>, seq: number): DebateEvent =>
   ({ type, payload, seq }) as unknown as DebateEvent
 
-const ASKED = event('question.added', { label: 'Q1', text: 'Which layer would you run first?' }, 5)
-const SPEECH = event('speech.accepted', { seat_id: 's-b', payload: { text: 'Units first.' } }, 8)
-const ANSWERED = event('question.answered', { label: 'Q1', text: 'Units first.' }, 9)
-const question = (over: Partial<Carried> = {}) => item({ label: 'Q1', state: 'unanswered', text: 'Omar: What about shifts?', ...over })
+const ASKED = event('question.added', { label: 'Q2', text: 'What about shifts?' }, 5)
+const SPEECH = event('speech.accepted', { seat_id: 's-b', payload: { text: 'The rota log.' } }, 8)
+const ANSWERED = event('question.answered', { label: 'Q2', text: 'The rota log.' }, 9)
+const question = (over: Partial<Carried> = {}) =>
+  item({ label: 'Q1', state: 'unanswered', text: 'Omar: What about shifts?', ownLabel: 'Q2', ...over })
 
 describe('the line of a debate', () => {
   const a = listed('a')
@@ -98,49 +102,56 @@ describe('what a line row says of its claims', () => {
 })
 
 describe('where a carried item was settled', () => {
-  it("is this debate's item of that label, with its own text: a claim's speeches", () => {
+  it("is this debate's claim of the same words, under its own label, with its text: the claim's speeches", () => {
+    // The carried A2 was taken up here as B1: the link and the text are B1's, never this debate's A2's.
     expect(settled(item(), result(), [], WS)).toEqual({
       item: item(),
-      ownText: 'Costs are flat.',
+      ownText: 'Morale rose.',
+      ownLabel: 'B1',
       inParent: false,
-      link: { path: `${CHILD}/transcript`, query: { claim: 'A2' } },
+      link: { path: `${CHILD}/transcript`, query: { claim: 'B1' } },
     })
     // a claim the result does not hold under that label: no text, and still where this debate shows it
-    expect(settled(item({ label: 'B4' }), result(), [], WS).ownText).toBeNull()
+    expect(settled(item({ ownLabel: 'B4' }), result(), [], WS).ownText).toBeNull()
+    // a result of a server that named no label: this debate's item of the carried label, as before
+    expect(settled(item({ ownLabel: undefined }), result(), [], WS).ownLabel).toBe('A2')
   })
 
   it('is the speech that answered a question: the one stored before the ledger marked it answered', () => {
     const done = question({ ownState: 'answered' })
     expect(settled(done, result(), [ASKED, SPEECH, ANSWERED], WS)).toEqual({
       item: done,
-      ownText: 'Which layer would you run first?',
+      ownText: 'What about shifts?',
+      ownLabel: 'Q2',
       inParent: false,
       link: { path: `${CHILD}/transcript`, query: { speech: '8' } },
     })
     // no speech before the entry (a record that should not exist): the question's row is still where it is shown
-    expect(settled(done, result(), [ASKED, ANSWERED], WS).link).toEqual({ path: `${CHILD}/report`, query: { question: 'Q1' } })
+    expect(settled(done, result(), [ASKED, ANSWERED], WS).link).toEqual({ path: `${CHILD}/report`, query: { question: 'Q2' } })
   })
 
   it("is the question's row on the report page while it is left open or unanswered", () => {
     for (const ownState of ['open', 'unanswered']) {
       expect(settled(question({ ownState }), result(), [ASKED], WS)).toEqual({
         item: question({ ownState }),
-        ownText: 'Which layer would you run first?',
+        ownText: 'What about shifts?',
+        ownLabel: 'Q2',
         inParent: false,
-        link: { path: `${CHILD}/report`, query: { question: 'Q1' } },
+        link: { path: `${CHILD}/report`, query: { question: 'Q2' } },
       })
     }
   })
 
-  it("is on the parent's report page when this debate never touched the label", () => {
-    const left = item({ label: 'A9', ownState: 'not_examined' })
+  it("is on the parent's report page when this debate never took the statement up", () => {
+    const left = item({ label: 'A9', ownState: 'not_examined', ownLabel: null })
     expect(settled(left, result(), [], WS)).toEqual({
       item: left,
       ownText: null,
+      ownLabel: null,
       inParent: true,
       link: { path: `${PARENT}/report`, query: { claim: 'A9' } },
     })
-    const unasked = question({ label: 'Q3', ownState: 'not_examined' })
+    const unasked = question({ label: 'Q3', ownState: 'not_examined', ownLabel: null })
     expect(settled(unasked, result(), [], WS).link).toEqual({ path: `${PARENT}/report`, query: { question: 'Q3' } })
   })
 })

@@ -23,11 +23,13 @@ step; "Edit before starting" opens the create flow with the brief filled.
 
 Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end by the
 scripted CLI with the human seat answering through the turn routes. The follow-up's result holds
-each carried item with the state its own ledger gave the item of that label, the list says in short
-what each record holds and what memory gave each debate and what each added; the follow-up's
-Lineage tab shows the line with this debate marked and each carried item's state before and after,
-with a link to where it was settled; the workspace memory page lists both debates. The helpers of
-the three rows are in ``tests/web/lineage_support.py``.
+each carried item with the state its own ledger gave the claim or question of the same words, under
+whichever label (never the item of the carried label alone), the list says in short what each
+record holds and what memory gave each debate and what each added; the follow-up's Lineage tab
+shows the line with this debate marked and each carried item's state before and after, with a link
+to where it was settled; the workspace memory page lists both debates. The helpers of the three
+rows are in ``tests/web/lineage_support.py``; the script itself is replayed without services in
+``tests/runner/test_scripted_cli.py``.
 """
 
 from __future__ import annotations
@@ -52,12 +54,14 @@ from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
 from tests.web.lineage_support import (
     BRIEF,
+    FOLLOW,
     LEDGER,
     PHONE,
     PICKED,
     SEATS,
     a_line_of_debates,
     brought,
+    what_became_of_the_carried,
     edit_before_starting,
     follow_up_dialog,
     look,
@@ -392,9 +396,9 @@ def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
 
 def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_path, monkeypatch):
     """Row K.5 (I-039): a published debate and the follow-up that continues it, played to its end.
-    The follow-up's result holds each carried item with the state its own ledger gave the item of
-    that label; the list says in short what each debate's record holds, what memory gave it and
-    what it added; the Lineage tab shows the line with this debate marked, each carried item's
+    The follow-up's result holds each carried item with the state its own ledger gave the claim or
+    question of the same words; the list says in short what each debate's record holds, what memory
+    gave it and what it added; the Lineage tab shows the line with this debate marked, each carried item's
     state before and after, and where each was settled; the host's "Start a follow-up debate" is
     the report's dialog, here and in the empty state; the workspace memory page lists both debates
     with a link to each one's Memory tab."""
@@ -405,7 +409,7 @@ def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_
     team = new_team(a)
     join(a, team, b)  # holds the follow-up's human seat and plays it through the turn routes
     server, base = serve_with_runner(
-        scripted_cli(tmp_path, JOIN, JOIN_VERDICT), tmp_path / "serve.log"
+        scripted_cli(tmp_path, FOLLOW, JOIN_VERDICT), tmp_path / "serve.log"
     )
     runner = runner_of(server)
     try:
@@ -426,31 +430,15 @@ def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_
             expect(here.get_by_test_id("lineage-here")).to_have_text("This debate")
             expect(here.get_by_test_id("lineage-taken")).to_have_text("Carried from its parent: A2, C1, Q1, Q2, Q3")  # fmt: skip
             expect(below).to_contain_text("Draft")
-            # Before and after: A2 was contested there and is unanswered here; the question Q1 was
-            # answered here; C1 was never taken up, and its link is where the parent left it.
-            expect(host.get_by_test_id("lineage-item-A2")).to_contain_text("In parent: Contested")
-            expect(host.get_by_test_id("lineage-item-A2")).to_contain_text("In this debate: Unanswered")  # fmt: skip
-            expect(host.get_by_test_id("lineage-item-Q1").get_by_test_id("lineage-own-state")).to_have_text("In this debate: Answered")  # fmt: skip
-            left = host.get_by_test_id("lineage-item-C1")
-            expect(left.get_by_test_id("lineage-own-state")).to_have_text(
-                "Not examined in this debate"
+            # Before and after, and where each was settled (K:WEB-4); then the host's "Start a
+            # follow-up debate" is on the tab, once, and opens the report's dialog.
+            what_became_of_the_carried(
+                host, f"{base}{one}/{parent}/report", f"{base}{page}", speech
             )
-            expect(left.get_by_test_id("lineage-settled-link")).to_have_attribute(
-                "href", f"{one}/{parent}/report?claim=C1"
-            )
-            # The host's "Start a follow-up debate" is on the tab, once, and opens the report's dialog.
             expect(host.get_by_test_id("start-followup-btn")).to_have_count(0)
             host.get_by_test_id("lineage-followup").click()
             expect(host.get_by_role("dialog")).to_be_visible()
             host.get_by_test_id("followup-cancel").click()
-            # Where each was settled: the claim's speeches, and the speech that answered the question.
-            host.get_by_test_id("lineage-item-A2").get_by_test_id("lineage-settled-link").click()
-            expect(host).to_have_url(f"{base}{page}/transcript?claim=A2")
-            expect(host.get_by_test_id("claim-stream-filter")).to_contain_text("A2")
-            host.goto(f"{base}{page}/lineage")
-            host.get_by_test_id("lineage-item-Q1").get_by_test_id("lineage-settled-link").click()
-            expect(host).to_have_url(f"{base}{page}/transcript?speech={speech}")
-            expect(host.locator(f"#seq-{speech}.speech-highlighted")).to_be_visible()
             # A debate with no parent and no follow-up yet: the empty state, with the host's way in.
             host.goto(f"{base}{one}/{lone}/lineage")
             expect(host.get_by_test_id("lineage-empty")).to_contain_text("This debate has no parent and no follow-up yet.")  # fmt: skip

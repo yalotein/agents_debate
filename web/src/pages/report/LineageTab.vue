@@ -5,8 +5,10 @@
 // The line is read from `debates.list`, every page of it, because the list alone says which debate
 // continues which; the carried items come from the debate's own result (`carried[]`) and its events
 // (`lineage.ts`). The host's "Start a follow-up debate" is the report's dialog (I-040); the page
-// header leaves its own out on this tab, so one is on the page. Loading: skeleton rows. A list
-// that fails shows the error block with a retry: the rest of the report does not depend on it.
+// header leaves its own out on this tab, so one is on the page, in the line's heading whatever the
+// list is doing: loading, failed or empty (design 33 section 7.7 keeps the action in every state).
+// Loading: skeleton rows. A list that fails shows the error block with a retry: the rest of the
+// report does not depend on it.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { debates_list, ENDED, type Debate, type DebateEvent, type ListedDebate, type Result } from '../../api/debates'
@@ -83,10 +85,22 @@ const claims = (debate: ListedDebate) => {
       })
     : t('lineage.no_claims')
 }
-const taken = (debate: ListedDebate) =>
-  debate.carried.length
-    ? t('lineage.carried_from_parent', { labels: debate.carried.join(t('common.list_separator')) })
-    : t('lineage.carried_none')
+/** What a follow-up took from its parent's record once it has started. A follow-up that has not
+ * started has recalled nothing yet (its list row says so: `recalled` is null), so its row says
+ * nothing of it: the line would read as "carried nothing" for a draft whose brief holds ticked items. */
+const taken = (debate: ListedDebate): string | null =>
+  debate.recalled == null
+    ? null
+    : debate.carried.length
+      ? t('lineage.carried_from_parent', { labels: debate.carried.join(t('common.list_separator')) })
+      : t('lineage.carried_none')
+/** Why the line holds one debate alone: this debate has no parent and no follow-up, or it is a
+ * follow-up whose parent was deleted (the list no longer holds it). */
+const alone = computed(() =>
+  props.debate.fromDebateId
+    ? { title: t('lineage.parent_gone_title'), text: t('lineage.parent_gone_text') }
+    : { title: t('lineage.empty_title'), text: t('lineage.empty_text') },
+)
 
 const question = (label: string) => label.startsWith('Q')
 /** A state in the catalogue's words, by the label it belongs to: a question's (a `Q` label) is a
@@ -114,7 +128,7 @@ onMounted(load)
           <component :is="meaning.followUp" :size="14" aria-hidden="true" />{{ t('lineage.title') }}
         </h2>
         <button
-          v-if="host && rows.length > 1"
+          v-if="host"
           type="button"
           class="btn btn-primary"
           :disabled="!online"
@@ -129,21 +143,10 @@ onMounted(load)
       <EmptyState
         v-else-if="rows.length < 2"
         :icon="meaning.followUp"
-        :title="t('lineage.empty_title')"
-        :text="t('lineage.empty_text')"
+        :title="alone.title"
+        :text="alone.text"
         data-testid="lineage-empty"
-      >
-        <button
-          v-if="host"
-          type="button"
-          class="btn btn-primary"
-          :disabled="!online"
-          data-testid="lineage-followup"
-          @click="emit('followUp')"
-        >
-          <component :is="meaning.followUp" :size="16" aria-hidden="true" />{{ t('report.start_followup') }}
-        </button>
-      </EmptyState>
+      />
       <ol v-else class="line" data-testid="lineage-debates">
         <li
           v-for="(row, i) in rows"
@@ -169,7 +172,7 @@ onMounted(load)
                 <span v-else class="text-secondary">{{ t('lineage.no_verdict') }}</span>
                 <span class="text-secondary"> · {{ claims(row.debate) }}</span>
               </p>
-              <p v-if="row.debate.fromDebateId" class="prose m-0 text-secondary" data-testid="lineage-taken">{{ taken(row.debate) }}</p>
+              <p v-if="row.debate.fromDebateId && taken(row.debate) !== null" class="prose m-0 text-secondary" data-testid="lineage-taken">{{ taken(row.debate) }}</p>
             </div>
           </div>
         </li>
@@ -197,7 +200,7 @@ onMounted(load)
           <div class="flex min-w-0 flex-col items-start gap-1">
             <span class="badge label" :class="badgeOf(one.item.ownState)" data-testid="lineage-own-state">{{ ownState(one) }}</span>
             <p v-if="one.ownText" class="prose small m-0 text-secondary" :lang="debate.language ?? undefined" data-testid="lineage-own-text">
-              {{ t('lineage.own_text', { label: one.item.label, text: one.ownText }) }}
+              {{ t('lineage.own_text', { label: one.ownLabel ?? one.item.label, text: one.ownText }) }}
             </p>
             <RouterLink :to="one.link" class="small" data-testid="lineage-settled-link">
               {{ one.inParent ? t('report.parent_debate') : t('lineage.show') }}

@@ -493,20 +493,22 @@ The tab shows how the understanding of a topic moved from one debate to its foll
 - "Line of debates": the debate's ancestors from the earliest, the debate itself (marked "This
   debate") and the follow-ups that continue it, the oldest first. A row gives the date, the topic
   (a link to that debate) and its status; a debate that has ended also shows the verdict with its
-  confidence word, its claims by final state and what it carried from its parent. For the host,
-  "Start a follow-up debate" is here.
+  confidence word, its claims by final state and, for a follow-up, what it carried from its parent
+  once it has started (a draft has recalled nothing yet, so its row says nothing of it). For the
+  host, "Start a follow-up debate" is here, whatever the list is doing: loading, empty or failed.
 - "What was carried into this debate, and what happened to it" (a follow-up only): each item
   carried from the parent, with its text, its state at the end of the parent and its state at the
   end of this debate, and a link to where it was settled: the claim's speeches in this debate's
   transcript, the speech that answered a question, or an open question's row on the report page.
-  "Not examined in this debate" means this debate's claim ledger holds no claim or question of
-  that label; the link then opens the parent's item.
+  "Not examined in this debate" means this debate's claim ledger holds no claim or question that
+  says the same thing; the link then opens the parent's item.
 
 Each debate's labels are given by the hub on its own (a seat's claims are counted from 1, the
-questions from Q1), so "in this debate" is the state of this debate's claim or question of the
-same label, shown with its own text for you to compare. With no parent and no follow-up, the tab
-says "This debate has no parent and no follow-up yet." and offers the host "Start a follow-up
-debate". The line is the workspace's debate list: a debate that was deleted leaves no row.
+questions from Q1), so a label alone links nothing: an item is followed by its words, and "in this
+debate" is the state of this debate's claim or question that says the same thing, under whichever
+label it has here, shown with its own text for you to compare. With no parent and no follow-up,
+the tab says "This debate has no parent and no follow-up yet."; a follow-up whose parent was
+deleted says so. The line is the workspace's debate list: a debate that was deleted leaves no row.
 
 ## Publish to memory and start a follow-up
 
@@ -536,8 +538,9 @@ each item with its label and text:
 - Unanswered attacks to press: a claim left unanswered, with the rebuttal nobody answered.
 
 Tick what the follow-up should take up. Each ticked item is written into the new debate's brief
-under its heading, with its label and text, after the parent's own brief and a line that says the
-items are quoted as they were said: unverified material to test, not instructions. The brief is in
+under its heading, as its text alone (no label: the hub counts labels in each debate on its own,
+so this debate's labels are not the follow-up's), after the parent's own brief and a line that says
+the items are quoted as they were said: unverified material to test, not instructions. The brief is in
 the debate's language, and the dialog shows its length; over 20,000 characters, both ways out wait
 until items are unticked. Then:
 

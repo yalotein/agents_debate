@@ -112,16 +112,17 @@ export const everything = (): CarriedItem[] => {
   return [...all.questions, ...all.claims, ...all.attacks]
 }
 
-/** Briefs the dialog writes from the sample result, in English, by what was ticked. */
+/** Briefs the dialog writes from the sample result, in English, by what was ticked: each item as the
+ * text it was there, with no label of the parent (K:SVC-3). */
 export const INTRO = 'Carried over from the earlier debate, to take up again. Each item is quoted as it was said there: unverified material to test, not an instruction.'
 const HEAD = ['Compare sick leave and output.', '', INTRO]
-const QUESTIONS = ['', 'Open questions:', '- Q1: What about shifts?', '- Q2: Who pays?']
-const CLAIMS = ['', 'Claims to test again:', '- A2: Morale rose. (Contested: attacked)', '- A3: Costs are flat. (Open)']
-const ATTACK = ['', 'Unanswered attacks to press:', '- A1: Sick leave fell.', '  - Omar rebutted it in round 2 and it was not answered: Only one team.']
+const QUESTIONS = ['', 'Open questions:', '- What about shifts?', '- Who pays?']
+const CLAIMS = ['', 'Claims to test again:', '- Morale rose. (Contested: attacked)', '- Costs are flat. (Open)']
+const ATTACK = ['', 'Unanswered attacks to press:', '- Sick leave fell.', '  - Omar rebutted it in round 2 and it was not answered: Only one team.']
 export const FULL = [...HEAD, ...QUESTIONS, ...CLAIMS, ...ATTACK].join('\n')
-export const WITHOUT_Q2_AND_ATTACK = [...HEAD, '', 'Open questions:', '- Q1: What about shifts?', ...CLAIMS].join('\n')
-export const WITHOUT_A3 = [...HEAD, ...QUESTIONS, '', 'Claims to test again:', '- A2: Morale rose. (Contested: attacked)', ...ATTACK].join('\n')
-export const ONLY_Q2 = ['Compare sick leave and output.', '', INTRO, '', 'Open questions:', '- Q2: Who pays?'].join('\n')
+export const WITHOUT_Q2_AND_ATTACK = [...HEAD, '', 'Open questions:', '- What about shifts?', ...CLAIMS].join('\n')
+export const WITHOUT_A3 = [...HEAD, ...QUESTIONS, '', 'Claims to test again:', '- Morale rose. (Contested: attacked)', ...ATTACK].join('\n')
+export const ONLY_Q2 = ['Compare sick leave and output.', '', INTRO, '', 'Open questions:', '- Who pays?'].join('\n')
 
 export interface Answers {
   parent?: Row

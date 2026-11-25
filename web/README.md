@@ -213,8 +213,9 @@ selected" opens the dialog on the ticked questions alone, and "Start follow-up d
 everything there is to take up: the open questions, the open and the attacked claims, and the
 unanswered attacks with the rebuts nobody answered, each with its label and text (`followUpItems`
 in `followUp.ts`). The ticked items are written into the new debate's brief, each under its
-heading, after the parent's own brief and a line that says they are quoted as they were said and
-unverified (`followUpBrief`). A quoted text is one line, so nothing a seat wrote can start a line
+heading as its text alone, with no label of the parent (the hub counts labels per debate, so a
+debater using one would hit another statement or nothing), after the parent's own brief and a line
+that says they are quoted as they were said and unverified (`followUpBrief`). A quoted text is one line, so nothing a seat wrote can start a line
 of the brief. The brief is a stored document, so it is in the debate's language, whoever reads it
 (`inLang` in `src/i18n.ts`); over its 20,000 characters both ways out wait until items are
 unticked. "Same roster and protocol" creates the draft through `debates.create` with
@@ -232,13 +233,16 @@ The line of debates comes from `debates.list`, read page by page: each row of th
 in short what its record holds (`verdict`, `claims` by final state, `carried`: the labels it
 carried from its parent), so no result document is read per row. The tab shows a debate's
 ancestors from the earliest, the debate itself and the follow-ups that continue it, each with its
-date, topic, status and record; the host's "Start a follow-up debate" is the report's dialog,
-here in the line's header (the page header leaves its own out on this tab) or, with no parent and
-no follow-up, in the empty state. A follow-up's carried items are the result document's `carried[]`
-(`own_state` is how the follow-up's own claim or question of that label ended): each with its text,
-its state in the parent, its state in this debate and a link to where it was settled. Labels are
-the hub's, per debate, so the item of the same label is shown with its own text for the reader to
-compare. At 390px each debate is a card and each carried item stacks its two states.
+date, topic, status and record, and, for a follow-up that has started, what it carried from its
+parent (a draft's row says nothing of it: its list row's `recalled` is null); the host's "Start a
+follow-up debate" is the report's dialog, in the line's heading whatever the list is doing (the
+page header leaves its own out on this tab). With one debate alone the empty state says it has no
+parent and no follow-up, or that its parent was deleted. A follow-up's carried items are the result
+document's `carried[]` (`own_state` is how the follow-up's own claim or question of the same words
+ended and `own_label` the label this debate gave it: the service matches by words, never by label,
+since labels are the hub's, per debate): each with its text, its state in the parent, its state in
+this debate and a link to where it was settled. At 390px each debate is a card and each carried
+item stacks its two states.
 
 Row K.5 also builds the workspace memory page (`src/pages/Memory.vue`, `/w/:ws/memory`, the
 Memory destination after Archive in the app bar and in the bottom bar; design 33 section 7.9):

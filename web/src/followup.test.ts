@@ -276,7 +276,9 @@ describe('what a follow-up can take up, and the brief it is written into (I-040)
     expect(JSON.stringify(all)).not.toContain('Output held.') // B1: defended, so nothing to test again
   })
 
-  it('writes each ticked item under its heading, with its label and text, after the parent brief', () => {
+  it('writes each ticked item under its heading, as its text alone, after the parent brief', () => {
+    // K:SVC-3: no label of the parent is on a line. The hub counts labels per debate, so the
+    // follow-up's A2 and Q1 are its own, and a debater that used the parent's would hit them.
     expect(followUpBrief('Compare sick leave and output. ', everything(), by, say)).toBe(
       [
         'Compare sick leave and output.',
@@ -284,15 +286,15 @@ describe('what a follow-up can take up, and the brief it is written into (I-040)
         'report.brief_intro',
         '',
         'report.brief_questions',
-        '- Q1: What about shifts?',
-        '- Q2: Who pays?',
+        '- What about shifts?',
+        '- Who pays?',
         '',
         'report.brief_claims',
-        '- A2: Morale rose. (claim.state_attacked)',
-        '- A3: Costs are flat. (claim.state_open)',
+        '- Morale rose. (claim.state_attacked)',
+        '- Costs are flat. (claim.state_open)',
         '',
         'report.brief_attacks',
-        '- A1: Sick leave fell.',
+        '- Sick leave fell.',
         '  - report.brief_attack{"by":"Omar","n":2,"text":"Only one team."}',
       ].join('\n'),
     )
@@ -303,7 +305,7 @@ describe('what a follow-up can take up, and the brief it is written into (I-040)
     const [q1] = lists().questions
     const a3 = lists().claims.find((c) => c.label === 'A3')!
     expect(followUpBrief('Compare.', [q1, a3], by, say)).toBe(
-      ['Compare.', '', 'report.brief_intro', '', 'report.brief_questions', '- Q1: What about shifts?', '', 'report.brief_claims', '- A3: Costs are flat. (claim.state_open)'].join('\n'),
+      ['Compare.', '', 'report.brief_intro', '', 'report.brief_questions', '- What about shifts?', '', 'report.brief_claims', '- Costs are flat. (claim.state_open)'].join('\n'),
     )
   })
 
@@ -315,14 +317,14 @@ describe('what a follow-up can take up, and the brief it is written into (I-040)
     expect(followUpBrief('', [q1], by, say).split('\n').filter((l) => l !== '')).toEqual([
       'report.brief_intro',
       'report.brief_questions',
-      `- Q1: ${q1.text}`,
+      `- ${q1.text}`,
     ])
   })
 
   it('is in the debate language, whoever reads it', () => {
     const brief = followUpBrief('对比病假与产出。', everything(), by, (key, params) => inLang('zh', key, params))
-    expect(brief).toContain('\n待解问题：\n- Q1: What about shifts?')
-    expect(brief).toContain('\n需再检验的主张：\n- A2: Morale rose. (有争议：受到反驳)')
+    expect(brief).toContain('\n待解问题：\n- What about shifts?')
+    expect(brief).toContain('\n需再检验的主张：\n- Morale rose. (有争议：受到反驳)')
     expect(brief).toContain('  - Omar 在第 2 轮反驳了它，未获答辩：Only one team.')
     expect(i18n.global.locale.value).toBe('en') // the reader's language is not touched
   })

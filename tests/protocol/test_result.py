@@ -171,20 +171,32 @@ CARRIED = [
 ]  # fmt: skip
 
 
-def test_a_carried_item_holds_how_its_own_label_ended_in_the_follow_up():
-    """I-039: each item a follow-up carried also holds its state at the end of the follow-up, found
-    by the label the debaters were given: the state the ledger names for its claim or question of
-    that label, or ``not_examined`` when this debate's ledger holds none (A9)."""
+def test_a_carried_item_holds_how_the_statement_fared_in_the_follow_up():
+    """I-039, K:WEB-4, K:SVC-2: each item a follow-up carried also holds how the follow-up's own
+    claim or question of the same words ended, with its label there. Labels are the hub's, per
+    debate, so this debate's item of the carried label is another statement unless its words are
+    the same: its A2 says "Flakes vanish." where the carried A2 says "They move.", so that one was
+    never taken up, like A9, whose label this debate has no item under. A statement is found by its
+    words with the speaker publish wrote taken off, whitespace and case aside, under whichever
+    label this debate gave it."""
     assert document().carried == []  # a debate that is no follow-up carries nothing
-    doc = document(recalled={"carried": CARRIED})
-    assert [(c.label, c.state, c.own_state) for c in doc.carried] == [
-        ("A2", "contested", "conceded"), ("B1", "open", "agreed"),
-        ("Q1", "unanswered", "unanswered"), ("Q2", "unanswered", "answered"),
-        ("A9", "contested", "not_examined"),
+    doc = document(recalled={"carried": [*CARRIED,
+        {"from_debate_id": PARENT, "label": "A7", "state": "open", "text": "Cy (a2a):  measure\nFIRST. "},
+        {"from_debate_id": PARENT, "label": "Q7", "state": "unanswered", "text": "Bo:  which   SUITE?"},
+    ]})  # fmt: skip
+    assert [(c.label, c.state, c.own_state, c.own_label) for c in doc.carried] == [
+        ("A2", "contested", "not_examined", None),  # this debate's A2 is "Flakes vanish."
+        ("B1", "open", "agreed", "B1"),  # "Speed costs." under the same label
+        ("Q1", "unanswered", "unanswered", "Q1"),
+        ("Q2", "unanswered", "answered", "Q2"),
+        ("A9", "contested", "not_examined", None),
+        ("A7", "open", "open", "C1"),  # "Measure first.", this debate's C1
+        ("Q7", "unanswered", "unanswered", "Q1"),  # "Which suite?", this debate's Q1
     ]  # fmt: skip
     stored = json.loads(doc.model_dump_json())
-    assert [item["own_state"] for item in stored["carried"]] == [
-        "conceded", "agreed", "unanswered", "answered", "not_examined"]  # fmt: skip
+    assert [(item["own_state"], item["own_label"]) for item in stored["carried"]] == [
+        ("not_examined", None), ("agreed", "B1"), ("unanswered", "Q1"), ("answered", "Q2"),
+        ("not_examined", None), ("open", "C1"), ("unanswered", "Q1")]  # fmt: skip
     assert Document.model_validate(stored) == doc
 
 
