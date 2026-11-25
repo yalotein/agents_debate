@@ -300,9 +300,9 @@ describe('the Markdown export', () => {
     expect(text).toContain('\\![')
     expect(text).toContain('&lt;img')
     expect(text).toContain('&lt;image')
-    expect(noImages('plain ![a](u) <IMG src=x> [link](https://e.org/![)')).toBe('plain \\![a](u) &lt;img src=x> [link](https://e.org/\\![)')
+    expect(noImages('plain ![a](u) <IMG src=x> [link](https://e.org/![)')).toBe('plain \\![a](u) &lt;IMG src=x> [link](https://e.org/\\![)') // a tag as typed, its `<` as text
     // An HTML reader takes `<image>` for `<img>` (the HTML standard turns the one tag into the other),
-    // and `<img` is no prefix of `<image>`: the server's own `no_images` writes both names out.
+    // and it is no prefix of `<image>`: the server's own `no_images` writes both names out.
     expect(noImages('<image src=x>')).toBe('&lt;image src=x>')
     const fromServer = resultMarkdown(
       debate('d1') as never,
@@ -314,6 +314,43 @@ describe('the Markdown export', () => {
     expect(fromServer).not.toMatch(loadable)
     expect(fromServer).toContain('&lt;img')
     expect(fromServer).toContain('&lt;image')
+  })
+
+  /** Elements a Markdown viewer that draws inline HTML would fetch from an agent's address (I-054). */
+  const fetching = [
+    '<video poster="https://example.invalid/a.png">',
+    '<video src="https://example.invalid/v.mp4">',
+    '<svg><use href="https://example.invalid/s.svg#x" /></svg>',
+    '<input type="image" src="https://example.invalid/i.png">',
+    '<iframe src="https://example.invalid/f.html"></iframe>',
+    '<object data="https://example.invalid/o.swf">',
+    '<link href="https://example.invalid/l.css">',
+    '<meta http-equiv="refresh" content="0;url=https://example.invalid/">',
+    '<div style="background: url(https://example.invalid/u.png)">',
+  ]
+  /** Markup that fetches nothing: written as text the same way, so it shows as typed in the file. */
+  const harmless = ['<br>', '<b>bold</b>', '<em>italic</em>', '<!-- a note -->', '<!DOCTYPE html>']
+  /** A tag's start as an HTML reader sees one: never left live in an export. */
+  const tagShaped = /<[a-z/!]/i
+
+  it('writes every tag-shaped `<` as text, fetching or not: there is no list of image tags (I-054)', () => {
+    for (const tag of [...fetching, ...harmless, '<script>alert(1)</script>']) {
+      const written = noImages(`a ${tag} b`)
+      expect(written, tag).toBe(`a ${tag.replace(/</g, '&lt;')} b`) // as typed, each `<` as text
+      expect(written, tag).not.toMatch(tagShaped)
+      expect(noImages(written), tag).toBe(written) // written once
+    }
+    expect(noImages('</b> </DIV> </script>')).toBe('&lt;/b> &lt;/DIV> &lt;/script>')
+    const plain = 'a < b, x <- y, 3<4, < 5, <?pi ?>'
+    expect(noImages(plain)).toBe(plain) // not tag-shaped
+    const events = [
+      speechOf('d1', 1, `We agree. ${fetching[1]} and <b>fast</b>`),
+      { ...storedEvent(2, 'intervention.posted', { intervention_id: 'i1', sender: 'host', kind: 'comment', text: hostile, target_seat_id: null }), debate_id: 'd1' },
+    ]
+    const text = toMarkdown(debate('d1') as never, null, transcript(debate('d1') as never, events as never), label)
+    expect(text).toContain('&lt;video src="https://example.invalid/v.mp4">')
+    expect(text).toContain(' &lt;b>fast&lt;/b>')
+    expect(text).not.toMatch(tagShaped)
   })
 })
 

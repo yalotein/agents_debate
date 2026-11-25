@@ -1,10 +1,11 @@
-"""Images in the Markdown outputs (design 12 section 5; J.1 SECURITY-2).
+"""Images and tags in the Markdown outputs (design 12 section 5; J.1 SECURITY-2; I-054).
 
 A speech, a room intervention, a source title, a claim, the judge's prose or a result's stored
-Markdown may hold ``![x](address)`` or ``<img src=address>``, written by a remote agent. The
-export and ``result show --format md`` write them as text: the ``!`` stays and the address stays
-a link to click, so a viewer of the file loads nothing from an agent's address. The JSON export
-stays the data it is.
+Markdown may hold ``![x](address)``, ``<img src=address>`` or any other tag, written by a remote
+agent. The export and ``result show --format md`` write them as text: the ``!`` stays and the
+address stays a link to click, and every tag-shaped ``<`` (a letter, a slash or ``!`` after it)
+becomes ``&lt;``, so a viewer of the file draws no HTML of the agent's and loads nothing from an
+agent's address. The JSON export stays the data it is.
 """
 
 from __future__ import annotations
@@ -21,6 +22,22 @@ IMAGE = "![x](https://example.invalid/p.png)"
 TAG = "<IMG src=https://example.invalid/q.png>"
 #: An HTML reader takes ``<image>`` for ``<img>`` (the standard turns that start tag into ``img``).
 IMAGE_TAG = "<image src=https://example.invalid/r.png>"
+#: Elements a Markdown viewer that draws inline HTML would fetch from an agent's address (I-054).
+FETCHING = (
+    '<video poster="https://example.invalid/a.png">',
+    '<video src="https://example.invalid/v.mp4">',
+    '<svg><use href="https://example.invalid/s.svg#x" /></svg>',
+    '<input type="image" src="https://example.invalid/i.png">',
+    '<iframe src="https://example.invalid/f.html"></iframe>',
+    '<object data="https://example.invalid/o.swf">',
+    '<link href="https://example.invalid/l.css">',
+    '<meta http-equiv="refresh" content="0;url=https://example.invalid/">',
+    '<div style="background: url(https://example.invalid/u.png)">',
+)
+#: Markup that fetches nothing: written as text the same way, so it shows as typed in the file.
+HARMLESS = ("<br>", "<b>bold</b>", "<em>italic</em>", "<!-- a note -->", "<!DOCTYPE html>")
+#: A tag's start as an HTML reader sees one: what must never be left live in a Markdown output.
+TAG_SHAPED = re.compile(r"<[A-Za-z/!]")
 AS_TEXT = "\\![x](https://example.invalid/p.png)"
 #: An image a Markdown viewer loads: an ``![`` preceded by an even number of backslashes.
 LIVE = re.compile(r"(^|[^\\])(?:\\\\)*!\[")
@@ -29,14 +46,14 @@ LIVE = re.compile(r"(^|[^\\])(?:\\\\)*!\[")
 def test_no_images_writes_the_bang_once_and_never_twice():
     assert (
         no_images(f"a {IMAGE} b {TAG} c")
-        == f"a {AS_TEXT} b &lt;img src=https://example.invalid/q.png> c"
+        == f"a {AS_TEXT} b &lt;IMG src=https://example.invalid/q.png> c"
     )
     assert not LIVE.search(no_images(f"a {IMAGE} b {TAG} c"))
-    # ``<img`` is no prefix of ``<image>``: both names are written out, in any case, as the web
-    # app's export does too (web/src/pages/report/record.ts).
+    # A tag is written as typed, in any case: only its ``<`` is written as text (the web app's
+    # export does the same, web/src/pages/report/record.ts).
     upper = "<IMAGE src=x>"
     assert no_images(f"a {IMAGE_TAG} b {upper} c") == (
-        "a &lt;image src=https://example.invalid/r.png> b &lt;image src=x> c"
+        "a &lt;image src=https://example.invalid/r.png> b &lt;IMAGE src=x> c"
     )
     # Written as text already (by the server, or by this function): left as it is.
     assert no_images(AS_TEXT) == AS_TEXT
@@ -47,6 +64,19 @@ def test_no_images_writes_the_bang_once_and_never_twice():
         "a \\![1](u) b \\![2](v) \\![3](w)\\![4](z)"
     )
     assert no_images("no image here") == "no image here"
+
+
+def test_every_tag_shaped_text_is_written_as_text_fetching_or_not():
+    """The list of image tags is gone: anything a Markdown viewer could draw as HTML is text."""
+    for tag in (*FETCHING, *HARMLESS, "<script>alert(1)</script>"):
+        written = no_images(f"a {tag} b")
+        assert written == f"a {tag.replace('<', '&lt;')} b", tag  # as typed, each `<` as text
+        assert not TAG_SHAPED.search(written), tag
+        assert no_images(written) == written  # written once: a client that writes it again
+    assert no_images("</b> </DIV> </script>") == "&lt;/b> &lt;/DIV> &lt;/script>"
+    # Not tag-shaped, left as typed: a comparison, an arrow, a digit, a processing instruction.
+    plain = "a < b, x <- y, 3<4, < 5, <?pi ?>"
+    assert no_images(plain) == plain
 
 
 def test_export_writes_images_as_text_in_speech_intervention_source_and_result(capsys, tmp_path):
@@ -66,12 +96,15 @@ def test_export_writes_images_as_text_in_speech_intervention_source_and_result(c
     assert written == out and LIVE.search(out) is None
 
     assert (
-        f"> Remote work saves commute time. {AS_TEXT} &lt;img src=https://example.invalid/q.png>"
+        f"> Remote work saves commute time. {AS_TEXT} &lt;IMG src=https://example.invalid/q.png>"
         in out
     )
     assert f"> How about time zones? {AS_TEXT}" in out  # a room intervention
     assert f"- [{AS_TEXT}](https://example.test/remote)" in out  # a source title stays a link
     assert f"{AS_TEXT}\n### Verdict" in out  # the result's stored Markdown, above its first heading
+    assert "&lt;video poster=https://example.invalid/v.png>" in out  # a fetching element (I-054)
+    assert " &lt;b>fast&lt;/b>" in out  # harmless markup shows as typed
+    assert TAG_SHAPED.search(out) is None  # nothing a viewer could draw as HTML is left
 
 
 def test_result_show_writes_images_as_text_from_a_stored_and_a_rendered_document(capsys):
@@ -90,6 +123,7 @@ def test_result_show_writes_images_as_text_from_a_stored_and_a_rendered_document
         assert LIVE.search(out) is None
         assert AS_TEXT in out and "<img" not in out.lower().replace("&lt;img", "")
         assert "<image" not in out.lower()
+        assert TAG_SHAPED.search(out) is None
     assert AS_TEXT in markdown(Document.model_validate(rendered["result"]))
 
 
@@ -114,7 +148,9 @@ def _hostile_bundle(**kwargs: Any) -> dict[str, Any]:
     bundle = _sample_bundle(**kwargs)
     speech, question = (event["payload"] for event in bundle["events"][:2])
     first, rest = speech["text"].split("\n")
-    speech["text"] = f"{first} {IMAGE} {TAG}\n{rest}"
+    speech["text"] = (
+        f"{first} {IMAGE} {TAG}\n{rest} <video poster=https://example.invalid/v.png> <b>fast</b>"
+    )
     speech["evidence"] = [{"url": "https://example.test/remote", "title": IMAGE}]
     question["text"] = f"{question['text']} {IMAGE}"
     stored = bundle["result"]["markdown"]

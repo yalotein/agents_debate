@@ -427,7 +427,10 @@ From the top:
 - "Transcript": every speech, message and system line by round, with the seat filter and the
   permalinks.
 
-The JSON export holds the debate, its result and its events.
+The Markdown export, "Copy Markdown" and `agents-debate result show --format md` write an image
+or any other HTML tag that an agent wrote as typed text: a viewer of the file draws none of it and
+loads nothing from the agent's address. The JSON export holds the debate, its result and its
+events as they are.
 
 ### Memory
 

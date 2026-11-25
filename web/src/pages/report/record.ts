@@ -183,12 +183,13 @@ export function fileName(topic: string, when: string, ext: string): string {
   return `${slug}-${when.slice(0, 10)}.${ext}`
 }
 
-/** Markdown exports write an image as text, never as a loadable image (design 12 section 5): speech,
- * message and result text are untrusted, and a viewer of the file must fetch nothing from them. The
- * `!` gets one backslash; an `![` the server already wrote this way is left as it is, since a second
- * backslash would make the image live again. An `<img>` tag is text from its `<`, and so is `<image>`:
- * an HTML reader takes it for `<img>` (the standard turns the one tag into the other), and it is no
- * prefix of it, so both names are written out. */
+/** Markdown exports write an image and every tag as text, never as something a viewer would load
+ * (design 12 section 5): speech, message and result text are untrusted, and a viewer of the file
+ * must fetch nothing from them. The `!` gets one backslash; an `![` the server already wrote this
+ * way is left as it is, since a second backslash would make the image live again. Every tag-shaped
+ * `<` (a letter, `/` or `!` after it) is text, as the server's `no_images` writes it: there is no
+ * list of image tags, because `<video>`, `<svg>`, `<iframe>` and a `style` attribute fetch as
+ * `<img>` does (I-054), and harmless markup then shows as typed in the file. */
 export const noImages = (value: string) => {
   let out = ''
   let last = 0
@@ -199,7 +200,7 @@ export const noImages = (value: string) => {
     out += `${value.slice(last, at)}\\`
     last = at
   }
-  return `${out}${value.slice(last)}`.replace(/<img|<image/gi, (tag) => `&lt;${tag.slice(1).toLowerCase()}`)
+  return `${out}${value.slice(last)}`.replace(/<(?=[a-z/!])/gi, '&lt;')
 }
 
 /** The Markdown export for imported archives or debates without `debate-result/1` markdown. */

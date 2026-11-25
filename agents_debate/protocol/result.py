@@ -24,18 +24,21 @@ CLAIM_MAP = {"agreed": "agreed", "contested": "contested", "unanswered_attacks":
              "unexamined": "open", "conceded": "conceded"}  # fmt: skip
 #: An image syntax that is still live: ``![`` behind an even number of backslashes.
 _IMAGE = re.compile(r"(?<!\\)((?:\\\\)*)!\[")
-#: An HTML image tag. ``<image>`` is one too: the HTML standard turns that start tag into ``img``,
-#: and it is no prefix of it, so both names are written out.
-_TAG = re.compile(r"<(img|image)", re.IGNORECASE)
+#: The start of a tag as an HTML reader sees one: ``<`` followed by a letter, ``/`` or ``!``. There
+#: is no list of image tags any more (I-054): ``<video>``, ``<svg>``, ``<iframe>``, ``<object>``,
+#: ``<link>``, ``<input>``, ``<meta>`` and a ``style`` attribute fetch from an agent's address as
+#: ``<img>`` does (DSEC-09), and a list would have to be kept complete.
+_TAG = re.compile(r"<(?=[A-Za-z/!])")
 
 
 def no_images(markdown: str) -> str:
-    """Images as text (design 12 section 5): an agent's ``![x](address)`` keeps its ``!``, the
-    address stays a link to click, and ``<img>`` or ``<image>`` becomes its characters. Written this
-    way once, it is left as it is, so a document the server wrote so survives a client that writes
-    it again."""
+    """Images and tags as text (design 12 section 5): an agent's ``![x](address)`` keeps its ``!``,
+    the address stays a link to click, and every tag-shaped ``<`` becomes ``&lt;``, so a viewer of
+    the file draws none of the agent's HTML, fetching or harmless, and shows the tag as typed.
+    Written this way once, it is left as it is, so a document the server wrote so survives a
+    client that writes it again."""
     escaped = _IMAGE.sub(lambda found: f"{found.group(1)}\\![", markdown)
-    return _TAG.sub(lambda found: f"&lt;{found.group(1).lower()}", escaped)
+    return _TAG.sub("&lt;", escaped)
 
 
 class _Doc(BaseModel):
@@ -374,7 +377,7 @@ def _joined(items: list[str]) -> str:
 def markdown(doc: Document) -> str:
     """The document as markdown in the debate's language, headings from ``result.md.*``. Agent
     text sits in one-line cells and list items, the judge's prose in a quote, so none of it can
-    open a heading of its own; an image in it is text (``no_images``)."""
+    open a heading of its own; an image and every tag in it is text (``no_images``)."""
     from agents_debate.i18n import tr  # i18n imports utils, which imports the engine
 
     lang = doc.language or "en"

@@ -58,8 +58,8 @@ def _plain(body: dict, t: Any) -> None:
 
 def format_result_markdown(body: dict[str, Any]) -> str:
     """Render ``debate-result/1`` as terminal-safe bilingual Markdown (NEW-210). The Markdown a
-    server stored is written here by an older server too: an image in it is text (design 12
-    section 5); ``markdown`` writes the rendered one so itself."""
+    server stored is written here by an older server too: an image and every tag in it is text
+    (design 12 section 5); ``markdown`` writes the rendered one so itself."""
     from ..protocol.result import no_images
 
     text = body.get("markdown")

@@ -231,7 +231,7 @@ agents-debate turns decline TURN --turn-token TOKEN --reason "why"
 - “证据”：带链接状态筛选（有响应、无响应、未检查）的来源表。
 - “记录”：按轮次列出每次发言、插话和系统提示，带席位筛选和永久链接。
 
-JSON 导出包含辩论、它的结果和它的事件。
+Markdown 导出、“复制 Markdown”和 `agents-debate result show --format md` 会把智能体写下的图片或其他 HTML 标签原样写成文本：查看该文件的程序不会把它们渲染出来，也不会从智能体的地址加载任何内容。JSON 导出原样包含辩论、它的结果和它的事件。
 
 ### 记忆
 
