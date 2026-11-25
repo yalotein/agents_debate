@@ -2,7 +2,9 @@
 // One link, one debate (design 30 section 1): `/w/:ws/debates/:id` opens the setup of a draft and the
 // room while it is starting, live or paused (design 32 section 7.5), and the report once it has ended
 // (section 7.6), with tabs Report, Claims, Evidence and Transcript. Built from `debates.get`,
-// `events.list` and `result.get` (`debate-result/1`); imported archives carry their verdict in event 1.
+// `events.list` and `result.get` (`debate-result/1`); imported archives carry their verdict in
+// event 1. A link names a speech, a claim, a source or a question in its query string, and the
+// report opens on the tab that shows it (design 30 line 183; `reportLink.ts`).
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -29,13 +31,7 @@ import PageHeader from '../../components/PageHeader.vue'
 import SeatLine from '../../components/SeatLine.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
-import {
-  claimsFromResult,
-  seatsByLetterFromDebate,
-  seatsByLetterFromResult,
-  speechesForClaim,
-  type ViewClaim,
-} from '../../components/ledgerModel'
+import { claimsFromResult, seatsByLetterFromDebate, seatsByLetterFromResult } from '../../components/ledgerModel'
 import { absolute } from '../../format'
 import { online } from '../../online'
 import { BACKOFF, lostAccess } from '../room/reconnect'
@@ -46,9 +42,8 @@ import { letter } from '../setup/plan'
 import PublishDialog from './PublishDialog.vue'
 import { fileName, resultMarkdown, transcript, verdict } from './record'
 import ReportBody from './ReportBody.vue'
+import { opensOn, type Tab, tabQuery, useReportLink } from './reportLink'
 import Transcript from './Transcript.vue'
-
-type Tab = 'report' | 'claims' | 'evidence' | 'transcript' | 'memory'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -67,7 +62,6 @@ const parentDebate = ref<Debate | null>(null)
 const events = ref<DebateEvent[]>([])
 const result = ref<Result | null>(null)
 const error = ref<ApiError | null>(null)
-const selectedClaim = ref<ViewClaim | null>(null)
 const publishing = ref(false)
 const memberNames = ref(new Map<string, string>())
 let loadTicket = 0
@@ -108,11 +102,9 @@ const mdLabel = (key: string) => (key.startsWith('status_') ? t(`debate.${key}`)
 const markdownText = computed(() =>
   debate.value ? resultMarkdown(debate.value, result.value, found.value, entries.value, mdLabel) : '',
 )
-const claimFilter = computed(() =>
-  selectedClaim.value
-    ? { label: selectedClaim.value.label, seqs: speechesForClaim(entries.value, selectedClaim.value, seatIdByLetter.value) }
-    : null,
-)
+// The claim, the source and the question the link names, and the writes that change them.
+const { selectedClaim, selectedSource, selectedQuestion, claimFilter, name, selectSource, selectQuestion, jumpToClaim } =
+  useReportLink(router, () => route.query, tab, () => `${base.value}/transcript`, allClaims, entries, seatIdByLetter)
 
 async function more(mine: number, targetWs: string, targetId: string) {
   let after = events.value.at(-1)?.seq ?? 0
@@ -217,11 +209,13 @@ async function load() {
     const foundDebate = await debates_get(targetWs, targetId)
     if (mine !== loadTicket) return
     if (foundDebate.status === 'draft') return router.replace(`${base.value}/setup/review`)
-    if (!ENDED.includes(foundDebate.status)) return router.replace(`${base.value}/room`)
-    // A link that names a speech opens on the transcript, whatever tab it named.
-    if (typeof route.query.speech === 'string' && tab.value === 'report') {
-      return router.replace({ path: `${base.value}/transcript`, query: route.query })
-    }
+    // Not over yet: the room, with what the link names.
+    if (!ENDED.includes(foundDebate.status)) return router.replace({ path: `${base.value}/room`, query: route.query })
+    // A link that left the tab out opens on the tab that shows what it names (a speech or a claim in
+    // the transcript, a source in the evidence table), and the load goes on under the new address.
+    const opens = opensOn(route.query, route.params.tab)
+    if (opens) await router.replace({ path: `${base.value}/${opens}`, query: route.query })
+    if (mine !== loadTicket) return
     debate.value = foundDebate
     if (foundDebate.fromDebateId) {
       void debates_get(targetWs, foundDebate.fromDebateId)
@@ -282,13 +276,9 @@ function exportAs(kind: 'md' | 'json') {
   else save(name, 'text/markdown', markdownText.value)
 }
 
+/** Another tab of the report: its link carries what that tab shows of what the link names. */
 function openTab(next: 'claims' | 'evidence' | 'transcript' | 'memory') {
-  router.push(`${base.value}/${next}`)
-}
-
-function jumpToClaim(claim: ViewClaim) {
-  selectedClaim.value = claim
-  router.push(`${base.value}/transcript`)
+  router.push({ path: `${base.value}/${next}`, query: tabQuery(next, route.query) })
 }
 
 watch(id, () => {
@@ -297,7 +287,6 @@ watch(id, () => {
   parentDebate.value = null
   events.value = []
   result.value = null
-  selectedClaim.value = null
   publishing.value = false
   load()
 }, { immediate: true })
@@ -375,17 +364,17 @@ onBeforeUnmount(() => {
       <component :is="meaning.warning" :size="20" aria-hidden="true" />{{ debate.round ? t('report.partial', { n: debate.round }) : t('report.partial_start') }}
     </div>
     <nav class="tabs" :aria-label="t('report.tabs')">
-      <RouterLink :to="`${base}/report`" class="tab" :aria-current="tab === 'report' ? 'page' : undefined">{{ t('report.tab_report') }}</RouterLink>
-      <RouterLink v-if="result" :to="`${base}/claims`" class="tab" :aria-current="tab === 'claims' ? 'page' : undefined">
+      <RouterLink :to="{ path: `${base}/report`, query: tabQuery('report', route.query) }" class="tab" :aria-current="tab === 'report' ? 'page' : undefined">{{ t('report.tab_report') }}</RouterLink>
+      <RouterLink v-if="result" :to="{ path: `${base}/claims`, query: tabQuery('claims', route.query) }" class="tab" :aria-current="tab === 'claims' ? 'page' : undefined">
         {{ t('report.tab_claims', { n: allClaims.length }) }}
       </RouterLink>
-      <RouterLink v-if="result" :to="`${base}/evidence`" class="tab" :aria-current="tab === 'evidence' ? 'page' : undefined">
+      <RouterLink v-if="result" :to="{ path: `${base}/evidence`, query: tabQuery('evidence', route.query) }" class="tab" :aria-current="tab === 'evidence' ? 'page' : undefined">
         {{ t('report.tab_evidence', { n: result.evidence?.length ?? 0 }) }}
       </RouterLink>
-      <RouterLink :to="`${base}/transcript`" class="tab" :aria-current="tab === 'transcript' ? 'page' : undefined">
+      <RouterLink :to="{ path: `${base}/transcript`, query: tabQuery('transcript', route.query) }" class="tab" :aria-current="tab === 'transcript' ? 'page' : undefined">
         {{ t('report.tab_transcript', { n: entries.filter((e) => e.kind === 'speech').length }) }}
       </RouterLink>
-      <RouterLink v-if="result" :to="`${base}/memory`" class="tab" :aria-current="tab === 'memory' ? 'page' : undefined">
+      <RouterLink v-if="result" :to="{ path: `${base}/memory`, query: tabQuery('memory', route.query) }" class="tab" :aria-current="tab === 'memory' ? 'page' : undefined">
         {{ t('report.tab_memory') }}
       </RouterLink>
     </nav>
@@ -401,8 +390,13 @@ onBeforeUnmount(() => {
       :host="host"
       :names="memberNames"
       :no-report="noReport"
+      :selected-claim="selectedClaim?.label ?? null"
+      :selected-source="selectedSource"
+      :selected-question="selectedQuestion"
       @open-tab="openTab"
       @select-claim="jumpToClaim"
+      @select-source="selectSource"
+      @select-question="selectQuestion"
       @publish="openPublish"
     />
     <ClaimList
@@ -418,7 +412,9 @@ onBeforeUnmount(() => {
       v-else-if="tab === 'evidence' && result"
       :sources="result.evidence ?? []"
       :seat-map="seatMap"
+      :selected="selectedSource"
       filterable
+      @select="selectSource"
     />
     <MemoryTab
       v-else-if="tab === 'memory' && result"
@@ -439,7 +435,7 @@ onBeforeUnmount(() => {
       :claim-filter="claimFilter"
       :lang="debate.language"
       :speech="route.query.speech"
-      @clear-claim="selectedClaim = null"
+      @clear-claim="name('claim', null)"
     />
     <PublishDialog
       v-if="result"

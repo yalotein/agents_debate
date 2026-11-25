@@ -115,6 +115,7 @@ const filterLabel = (f: Filter) => (f === 'all' ? t('debates.all') : t(`claim.fi
     <ol v-else class="claim-list">
       <li
         v-for="item in shown"
+        :id="`claim-${item.label}`"
         :key="item.label"
         class="claim-card"
         :class="[`claim-${item.state}`, { 'claim-selected': selected === item.label }]"

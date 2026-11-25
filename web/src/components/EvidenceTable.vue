@@ -4,19 +4,21 @@
 // http/https before linking; "not checked" is never displayed as false. A row's label is a toggle
 // that names the row in a shared link (`?source=<label>`): the row a link names is outlined, and
 // brought into view once the table shows it.
-import { computed, ref } from 'vue'
+import { computed, ref, withDefaults } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { revealIn } from '../sharedLink'
 import { meaning } from '../ui/meaning'
 import { safeHref, type SeatInfo, type ViewSource } from './ledgerModel'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   sources: ViewSource[]
   seatMap: Map<string, SeatInfo>
   filterable?: boolean
   /** The source a link names: its row is outlined. */
   selected?: string | null
-}>()
+  /** Whether to bring that row into view: false on a page that brings an item above it into view instead. */
+  reveal?: boolean
+}>(), { reveal: true, selected: null })
 const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 const statusFilter = ref<'all' | 'ok' | 'bad' | 'unchecked'>('all')
@@ -41,7 +43,7 @@ const shown = computed(() =>
 // The row a link names is brought into view the first time the table shows it.
 revealIn(() => {
   const id = props.selected
-  if (!id || !shown.value.some((s) => s.id === id)) return null
+  if (!props.reveal || !id || !shown.value.some((s) => s.id === id)) return null
   return `source-${id}`
 })
 

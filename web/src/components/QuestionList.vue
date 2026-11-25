@@ -2,18 +2,21 @@
 // The open questions of a ledger (design 32 sections 7.5 and 7.6; ruling 35 B8): one row each with
 // who asked whom and its state. A row's label is a toggle that names it in a shared link
 // (`?question=<label>`): the row a link names is outlined, and brought into view once it is shown.
+import { withDefaults } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { revealIn } from '../sharedLink'
 import type { ViewQuestion } from './ledgerModel'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   questions: ViewQuestion[]
   /** A seat, or the room, in the reader's words: "B Bot", "Room". */
   name: (letter: string) => string
   /** The question a link names: its row is outlined. */
   selected?: string | null
+  /** Whether to bring that row into view: false on a page that brings an item above it into view instead. */
+  reveal?: boolean
   lang?: string | null
-}>()
+}>(), { reveal: true, selected: null, lang: null })
 const emit = defineEmits<{ select: [label: string] }>()
 
 const { t, te } = useI18n()
@@ -21,7 +24,7 @@ const statusLabel = (status: string) => (te(`question.status_${status}`) ? t(`qu
 
 revealIn(() => {
   const label = props.selected
-  if (!label || !props.questions.some((q) => q.label === label)) return null
+  if (!props.reveal || !label || !props.questions.some((q) => q.label === label)) return null
   return `question-${label}`
 })
 </script>

@@ -153,6 +153,21 @@ names both a claim and a speech of it ends on the speech. A link that names a sp
 transcript once the debate has ended. The room's Copy link copies the debate's address with all of
 this in it.
 
+In the report (`src/pages/report/reportLink.ts`) the same keys are what the address says. A
+claim's label on the Claims tab, a source's in either evidence table and a question's on the
+report page are toggles that write their key and keep the others; "Show in stream" opens the
+transcript narrowed to the claim. A link that names no tab opens on the tab that shows what it
+names (`opensOn`: the transcript for a speech or a claim, the evidence table for a source). A tab
+the link names is kept, except that a speech is read only in the transcript, so a permalink copied
+on the report page, whose own transcript is expanded, still opens the transcript. The link from one
+tab to another carries what that tab shows (`tabQuery`). Of several items one page shows, the first
+on the page is brought into view (the `reveal` prop of `EvidenceTable.vue` and `QuestionList.vue`).
+Two defects of the speech link went with it: `/w/:ws/debates/:id?speech=N` stayed on its skeleton,
+because the page's load returned at the redirect instead of going on under the new address; and the
+transcript did not scroll to the speech, because a report draws its page before its events land
+(the transcript now brings the speech into view once the list shows it). A link to the report of a
+debate that is not over opens the room with what the link names.
+
 Rules the checks hold:
 
 - The server is called only from `src/api/` (`client.ts` sends `X-AD-Client: web` and `X-AD-Lang`,

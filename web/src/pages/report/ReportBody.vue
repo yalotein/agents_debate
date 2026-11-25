@@ -2,7 +2,8 @@
 // The Report tab for debate-result/1 (design 32 section 7.6; rulings 35 A1, A12, B8; F62):
 // Verdict & confidence (or honest no-synthesis notice with reason code), count strip, carried-over
 // items, positions, claim map, evidence table, concessions, unanswered attacks, open questions,
-// blind spots, dissent, method, and a collapsible full transcript disclosure.
+// blind spots, dissent, method, and a collapsible full transcript disclosure. The source and the
+// question the report's link names are outlined here (design 30 line 183); the page writes the link.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ENDED, type Debate, type Result } from '../../api/debates'
@@ -40,6 +41,10 @@ const props = defineProps<{
   names?: Map<string, string>
   /** The debate failed and no report was written: said in place of "being written". */
   noReport?: boolean
+  /** The claim, the source and the question the report's link names: outlined where the page shows them. */
+  selectedClaim?: string | null
+  selectedSource?: string | null
+  selectedQuestion?: string | null
 }>()
 /** A stage in the reader's words (design 31 section 4.3); the raw code only where the catalogue has none. */
 const stageLabel = (stage: string) => {
@@ -50,6 +55,8 @@ const stageLabel = (stage: string) => {
 const emit = defineEmits<{
   openTab: [tab: 'claims' | 'evidence' | 'transcript' | 'memory']
   selectClaim: [claim: ViewClaim]
+  selectSource: [id: string]
+  selectQuestion: [label: string]
   publish: []
 }>()
 
@@ -184,6 +191,7 @@ const methodFooters = computed(() => {
       </div>
       <ClaimList
         :claims="allClaims"
+        :selected="selectedClaim"
         :lang="debate.language"
         show-stream-link
         @select="(c) => emit('selectClaim', c)"
@@ -197,7 +205,14 @@ const methodFooters = computed(() => {
           {{ t('report.open_evidence_tab') }}
         </button>
       </div>
-      <EvidenceTable :sources="result.evidence ?? []" :seat-map="seatMap" />
+      <!-- Of several items a link names on this page, the first on it is brought into view. -->
+      <EvidenceTable
+        :sources="result.evidence ?? []"
+        :seat-map="seatMap"
+        :selected="selectedSource"
+        :reveal="!selectedClaim"
+        @select="emit('selectSource', $event)"
+      />
     </section>
 
     <FindingsSections
@@ -210,6 +225,9 @@ const methodFooters = computed(() => {
       :dissent="result.dissent ?? []"
       :seat-map="seatMap"
       :lang="debate.language"
+      :selected-question="selectedQuestion"
+      :reveal-questions="!selectedClaim && !selectedSource"
+      @select-question="emit('selectQuestion', $event)"
     />
   </template>
 

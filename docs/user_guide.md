@@ -441,12 +441,20 @@ From the top:
 
 ### Claims, Evidence and Transcript
 
-- "Claims": the claim map with filters by state and a search; a claim's "Show in stream" narrows
-  the stream to its speeches.
+- "Claims": the claim map with filters by state and a search; a claim's label or "Show in stream"
+  opens the transcript narrowed to its speeches.
 - "Evidence": the table of sources with a filter by link status (Responded, No response, Not
-  checked).
+  checked). A row's label selects that source: the row is outlined and the address names it.
 - "Transcript": every speech, message and system line by round, with the seat filter and the
   permalinks.
+
+The report's address carries what is selected in it, as a room's does: `claim` names a claim,
+`speech` a speech, `source` a source of the evidence table and `question` an open question (a
+question's label on the report page selects it), and each selection keeps what the address already
+names. A link that names no tab opens the report on the tab that shows what it names, with that
+item in view: a claim or a speech in the transcript, a source in the evidence table, a question on
+the report page. A link that names a tab keeps it and shows the item selected there. As you move
+between tabs, each keeps what it shows of what the address names.
 
 The Markdown export, "Copy Markdown" and `agents-debate result show --format md` write an image
 or any other HTML tag that an agent wrote as typed text: a viewer of the file draws none of it and

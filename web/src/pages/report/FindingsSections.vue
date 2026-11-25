@@ -2,10 +2,12 @@
 // Structured findings of debate-result/1 (design 32 section 7.6; ruling 35 B8):
 // carried-over items (follow-up), concessions, unanswered attacks, open questions, blind spots, dissent.
 // Empty sections say so in one sentence and are never hidden, except carried-over (follow-ups only).
+// A question the report's link names is outlined (`?question=`, design 30 line 183); the page writes the link.
 import { useI18n } from 'vue-i18n'
 import type { BlindSpot, Carried, Dissent, OpenQuestion } from '../../api/debates'
 import ClaimBadge from '../../components/ClaimBadge.vue'
 import type { SeatInfo, ViewClaim } from '../../components/ledgerModel'
+import QuestionList from '../../components/QuestionList.vue'
 import { meaning } from '../../ui/meaning'
 
 const props = defineProps<{
@@ -17,8 +19,12 @@ const props = defineProps<{
   blindSpots: BlindSpot[]
   dissent: Dissent[]
   seatMap: Map<string, SeatInfo>
+  /** The question the report's link names: its row is outlined. */
+  selectedQuestion?: string | null
+  revealQuestions?: boolean
   lang?: string | null
 }>()
+const emit = defineEmits<{ selectQuestion: [label: string] }>()
 const { t, te } = useI18n()
 
 const carriedStateLabel = (state: string) =>
@@ -31,7 +37,6 @@ const seatName = (letter: string) => {
   return info ? `${letter} ${info.name}` : letter
 }
 const spotSourceLabel = (source: string) => (te(`report.spot_${source}`) ? t(`report.spot_${source}`) : source)
-const questionStatusLabel = (status: string) => (te(`question.status_${status}`) ? t(`question.status_${status}`) : status)
 </script>
 
 <template>
@@ -103,24 +108,14 @@ const questionStatusLabel = (status: string) => (te(`question.status_${status}`)
       <component :is="meaning.question" :size="14" aria-hidden="true" />
       {{ t('report.open_questions', { n: questions.length }) }}
     </h2>
-    <p v-if="!questions.length" class="small text-secondary">{{ t('report.questions_empty') }}</p>
-    <ul v-else class="rows">
-      <li v-for="q in questions" :key="q.label" class="row">
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="mono font-bold">{{ q.label }}</span>
-            <span class="badge label" :class="q.status === 'unanswered' ? 'badge-warn' : ''">
-              {{ questionStatusLabel(q.status) }}
-            </span>
-            <span class="small text-secondary">
-              {{ t('question.asked_by', { from: seatName(q.from), to: q.to ? seatName(q.to) : t('room.everyone') }) }}
-            </span>
-            <span v-if="q.claim" class="badge mono small">{{ q.claim }}</span>
-          </div>
-          <p class="prose m-0" :lang="lang ?? undefined">{{ q.text }}</p>
-        </div>
-      </li>
-    </ul>
+    <QuestionList
+      :questions="questions"
+      :name="seatName"
+      :selected="selectedQuestion"
+      :reveal="revealQuestions"
+      :lang="lang"
+      @select="emit('selectQuestion', $event)"
+    />
   </section>
 
   <section class="mb-6" aria-labelledby="spots-heading" data-testid="blind-spots-section">
