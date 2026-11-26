@@ -9,11 +9,18 @@ import tarfile
 import zipfile
 from pathlib import PurePosixPath
 
+#: Every file of the text catalogue: a language's is three files by area, merged at run time
+#: (agents_debate/i18n.py), and an archive without one of them would ship a face without its
+#: texts (R1 fixes:ADFIX-6).
+CATALOGUE_FILES = tuple(
+    f"agents_debate/locales/{lang}{part}.json"
+    for lang in ("en", "zh")
+    for part in ("", ".cli", ".record")
+)
 REQUIRED_MEMBERS = {
     "agents_debate/utils/prompt_boundary.py",
     "agents_debate/engine/run.py",
-    "agents_debate/locales/en.json",
-    "agents_debate/locales/zh.json",
+    *CATALOGUE_FILES,
     "agents_debate/migrations/0001_tenant.sql",
 }
 FORBIDDEN_COMPONENTS = {"tests", ".env", ".venv", "outputs"}
