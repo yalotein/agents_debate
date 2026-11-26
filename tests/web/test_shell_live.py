@@ -205,7 +205,7 @@ def test_the_app_bar_fits_at_tablet_widths_and_the_bottom_bar_stays_until_it_doe
     the top bar fits, in English and in Chinese; from 1024px the five are in the top bar, clear of
     the account button, and the bottom bar is gone. K:WEB-14: a small button is a 44px target at
     768px and below. Each width is captured (``gap-app-bar``)."""
-    from tests.web.test_two_browsers_live import SHOTS, WIDE
+    from tests.web.test_two_browsers_live import SHOTS, WIDE, session
 
     assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
     SHOTS.mkdir(parents=True, exist_ok=True)
@@ -216,16 +216,18 @@ def test_the_app_bar_fits_at_tablet_widths_and_the_bottom_bar_stays_until_it_doe
     team = made["team_id"]
     with serving() as base, playwright.sync_playwright() as pw:
         browser = pw.chromium.launch()
+        signed_in = session(browser, base, a.email)  # the sign-in page's words are English only
         for lang, locale, switch, page_lang in (
             ("en", "en-US", "Switch workspace", "en"),
             ("zh", "zh-CN", "切换空间", "zh-Hans"),
         ):
             for width in (768, 820, 1024):
                 context = browser.new_context(
-                    locale=locale, viewport={"width": width, "height": 1024}
+                    locale=locale,
+                    viewport={"width": width, "height": 1024},
+                    storage_state=signed_in,
                 )
                 page = context.new_page()
-                sign_in(page, base, a.email)
                 page.goto(f"{base}/w/{team}")
                 expect(page.locator("html")).to_have_attribute("lang", page_lang)
                 account = page.get_by_test_id("account-menu-trigger")

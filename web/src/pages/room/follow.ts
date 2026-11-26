@@ -5,11 +5,12 @@
 // (n new)". The room's own scrolls are not the reader's: to the live end, to the start from the
 // catch-up card, to what a link names, the scroll the browser reports when the page settles after
 // its first render, and the one it makes for a control the keyboard just focused, which would take
-// the card away before the keyboard reached its own buttons. Only a scroll the reader makes
-// dismisses that card: in the band, in the ledger panel in it, or in the page. It goes once that
-// scroll has come to rest, and what the reader looks at stays where it is when it goes: the card is
-// a band over the room's content, and a band that changed size while a scroll was still moving
-// would cut that scroll short.
+// the card away before the keyboard reached its own buttons; nor is the one the browser makes when
+// the window changes, which keeps what the reader looks at where it is. Only a scroll the reader
+// makes dismisses that card: in the band, in the ledger panel in it, or in the page. It goes once
+// that scroll has come to rest, and what the reader looks at stays where it is when it goes: the
+// card is a band over the room's content, and a band that changed size while a scroll was still
+// moving would cut that scroll short.
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { onFreeBand, onOwnScroll, onScroller } from '../../sharedLink'
 
@@ -37,6 +38,7 @@ const inside = (el: HTMLElement): Scroller => ({
 
 const NEAR = 120 // what still counts as the end: the page may settle shorter under a reader who stands there
 const FOCUS_SCROLL_MS = 150 // the frame or two in which the browser scrolls a focused control into view
+const RESIZE_SCROLL_MS = 150 // the frames in which the browser keeps what the reader looks at where it is after the window changed
 /** A scroll of the reader's that has stopped reporting for this long has come to rest. */
 export const REST_MS = 160
 /** How a reader's scroll of the band begins; one that has begun has not reported yet. */
@@ -82,6 +84,12 @@ export function useFollowing(
   const onFocusIn = () => {
     focusedAt = performance.now()
   }
+  let resizedAt = -Infinity
+  const onResize = () => {
+    resizedAt = performance.now()
+  }
+  /** Whether a scroll reported now can be the reader's: not just after a focus or a window change. */
+  const readers = () => performance.now() - focusedAt >= FOCUS_SCROLL_MS && performance.now() - resizedAt >= RESIZE_SCROLL_MS
   let settling: ReturnType<typeof setTimeout> | undefined
   /** The card goes once the reader's scroll has come to rest (each further scroll waits again), and
    * what they look at stays where it is: the band grows upward by as much as the card was high, so
@@ -109,7 +117,7 @@ export function useFollowing(
   const onScroll = () => {
     if (own) return
     // Not the reader's while the page settles at the live end: the browser keeps them there and reports a scroll all the same.
-    if (!atEnd() && performance.now() - focusedAt >= FOCUS_SCROLL_MS) leaveAtRest()
+    if (!atEnd() && readers()) leaveAtRest()
     sticking = atEnd()
     if (atBottom()) unseen.value = 0
   }
@@ -119,7 +127,7 @@ export function useFollowing(
     if (event.target === band.value) onScroll()
     else if (event.target instanceof HTMLElement && event.target.matches(PANEL_SCROLL)) {
       if (own) return
-      if (performance.now() - focusedAt >= FOCUS_SCROLL_MS) leaveAtRest()
+      if (readers()) leaveAtRest()
     }
   }
 
@@ -149,6 +157,7 @@ export function useFollowing(
   window.addEventListener('scroll', onScroll, { passive: true })
   document.addEventListener('scroll', onInner, { capture: true, passive: true })
   window.addEventListener('focusin', onFocusIn)
+  window.addEventListener('resize', onResize)
   for (const name of INPUTS) document.addEventListener(name, onInput, { capture: true, passive: true })
   // What the band holds: its size is what moves the live end.
   const settled = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (sticking) toEnd() }) : undefined
@@ -169,6 +178,7 @@ export function useFollowing(
     window.removeEventListener('scroll', onScroll)
     document.removeEventListener('scroll', onInner, { capture: true })
     window.removeEventListener('focusin', onFocusIn)
+    window.removeEventListener('resize', onResize)
   })
 
   return { unseen, jump, toStart, toEnd }

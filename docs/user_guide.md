@@ -281,11 +281,12 @@ they are, and only the band between them scrolls. From 1024 pixels wide the band
 beside the ledger; from 768 to 1023 it shows one at a time under the Stream or Ledger switch, and
 a ledger tab has the screen to itself, without the composer. The ledger's tabs stay at the top of
 its column while what is under them scrolls, so "Pause", "Stop", the tabs and "Send" stay on
-screen while the debate runs. The band keeps at least 180 pixels of what it shares with the
-composer while the composer can keep 160 under it: a human seat's editor that carries a duty gives
+screen while the debate runs. The band keeps 180 pixels of what it shares with the composer while
+the composer can keep 160 of its own under it: a human seat's editor that carries a duty gives
 way first, scrolling inside itself with "Pass" and "Submit" at its lower edge. A late joiner's
-catch-up card is shown above the band and takes its height from what the two share, so at the
-smallest window of this layout, with the card shown, the band is still short until the card goes.
+catch-up card is shown above the band and takes its height from what the two share: over such an
+editor it leaves the band short at the smallest windows of this layout (about 60 pixels at 768 by
+800 and at 1024 by 640) until the card goes.
 The band is a stop for the Tab key: once it has the focus, the arrow and page keys scroll it. On a
 smaller window the whole page scrolls, with the turn strip and the composer pinned.
 
@@ -349,7 +350,8 @@ and messages so far. It stays on screen wherever the room opened, at the live en
 longer than one screen too. "Read from the start" scrolls to the first speech; "Show what is under
 attack" opens the Claims tab on the attacked claims. The card goes with either button, with its
 close button, or with your first scroll once it has come to rest; what you are reading stays where
-it is.
+it is. A change of the window does not take it: the scroll the browser makes to keep what you are
+reading in place is not yours.
 
 ### Links, menus and text size
 

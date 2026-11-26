@@ -148,6 +148,32 @@ describe('the late-joiner catch-up card (design 34 section 9.3)', () => {
       expect(card()).toBe(false)
       wrapper.unmount()
     })
+
+    it(`stays while the window changes (${layout}): the browser's scroll, which keeps what the reader looks at where it is, is not the reader's`, async () => {
+      // A window made narrower moves the bands above the band and the band gives way under an
+      // editor: the browser keeps the reader's place and reports a scroll all the same, once the
+      // reader no longer stands at the live end.
+      const { scroll, room } = drawn(layout)
+      const check = failOnVueWarn()
+      const { wrapper } = await room
+      FakeSource.latest?.open()
+      await nextFrame() // the room's own scroll to the live end has had its frame
+      await flushPromises()
+      check()
+      const card = () => wrapper.find('[data-testid="catchup-card"]').exists()
+      expect(card()).toBe(true)
+      scroll.move(600) // the band shrank under the reader: no longer at the live end
+      window.dispatchEvent(new Event('resize'))
+      scroll.settles() // the browser keeps the reader's place, and reports it
+      await rest()
+      expect(card()).toBe(true)
+
+      await new Promise((done) => setTimeout(done, 150)) // the window is still now: the reader scrolls
+      scroll.reader(300)
+      await rest()
+      expect(card()).toBe(false)
+      wrapper.unmount()
+    })
   }
 
   it('counts claims by the ledger states, and by their events when the ledger is missing', () => {

@@ -174,12 +174,16 @@ describe('the column layout', () => {
     expect(room()).toMatch(/\.room\.in-column \.band \{[^}]*min-height: var\(--band-floor, 0px\)/)
     stubResizeObserver()
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ paddingBottom: '32px', marginBottom: '0px' }) as CSSStyleDeclaration)
+    // The composer's place stands 12px under the band, at its own margin above it (`margin-top`,
+    // Room.vue): what the two share runs from the band's top to the composer's foot, and the margin
+    // between them is neither's, so the 160 the composer keeps are its own box.
+    const between = 12
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ paddingBottom: '32px', marginTop: `${between}px` }) as CSSStyleDeclaration)
     let window_ = 900, above = 276 // the room bar and the turn strip, down to the band's top
     const place = (top: number, bottom: number) => ({ top, bottom, height: bottom - top, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('band')) return place(above, 0)
-      if (this.classList.contains('dock')) return place(0, window_ - 118) // the column's foot
+      if (this.classList.contains('dock')) return place(0, window_ - 118) // its foot at the column's foot
       return this.classList.contains('room') ? place(118, 118) : place(0, 0)
     })
     const shown = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(
@@ -188,21 +192,21 @@ describe('the column layout', () => {
     const { wrapper, resize } = await mountRoom()
     const column = element(wrapper, '.room')
     const floor = () => column.style.getPropertyValue('--band-floor')
-    expect(floor()).toBe(`${BAND_FLOOR}px`) // 782 - 276 shared: room for the band's floor and more
+    expect(floor()).toBe(`${BAND_FLOOR}px`) // 782 - 12 - 276 = 494 shared: room for the band's floor and more
 
-    above = 392 // the catch-up card comes over the band: 390 shared
+    above = 392 // the catch-up card comes over the band: 378 shared
     FakeResizeObserver.resized(element(wrapper, '.sticky-strip'))
-    expect(floor()).toBe(`${BAND_FLOOR}px`) // 180 for the band, 210 for the composer's place
+    expect(floor()).toBe(`${BAND_FLOOR}px`) // 180 for the band, 198 for the composer's place
 
-    window_ = 650 // a short window: 532 - 392 = 140 shared, less than the composer's place alone
+    window_ = 650 // a short window: 532 - 12 - 392 = 128 shared, less than the composer's place alone
     above = 392
     window.dispatchEvent(new Event('resize'))
     expect(floor()).toBe('0px')
-    above = 276 // the card goes: 256 shared
+    above = 276 // the card goes: 244 shared
     FakeResizeObserver.resized(element(wrapper, '.sticky-strip'))
-    expect(floor()).toBe(`${256 - DOCK_FLOOR}px`) // the band takes what leaves the composer 160
+    expect(floor()).toBe(`${244 - DOCK_FLOOR}px`) // the band takes what leaves the composer's place its 160
 
-    above = 176 // 356 shared: its whole floor as soon as both fit
+    above = 176 // 344 shared: its whole floor as soon as both fit
     FakeResizeObserver.resized(element(wrapper, '.room > .bar'))
     expect(floor()).toBe(`${BAND_FLOOR}px`)
 

@@ -54,10 +54,11 @@ export function useColumnHeight(column: Ref<HTMLElement | null>, inColumn: Ref<b
 
 /** Gives the band its floor in the column layout, as `--band-floor` on the room (Room.vue reads it):
  * the most the band may keep short of what leaves the composer's place `DOCK_FLOOR`, out of what the
- * two share, from the band's top to the composer's foot. Measured, not counted: the bands above
- * (the room bar, the turn strip and a late joiner's catch-up card) are each as they are. Written
- * again when the window changes or a band above changes size, since the card comes and goes. With
- * no composer's place shown (a ledger tab where one column is shown at a time) the band keeps all. */
+ * two share, from the band's top to the composer's foot less the composer's own margin above it.
+ * Measured, not counted: the bands above (the room bar, the turn strip and a late joiner's catch-up
+ * card) are each as they are. Written again when the window changes or a band above changes size,
+ * since the card comes and goes. With no composer's place shown (a ledger tab where one column is
+ * shown at a time) the band keeps all. */
 export function useBandFloor(room: Ref<HTMLElement | null>, inColumn: Ref<boolean>): void {
   let watched: ResizeObserver | undefined
   const fit = () => {
@@ -66,8 +67,11 @@ export function useBandFloor(room: Ref<HTMLElement | null>, inColumn: Ref<boolea
     const band = el.querySelector<HTMLElement>('.band')
     const dock = el.querySelector<HTMLElement>('.dock')
     if (!inColumn.value || !band || !dock || !dock.getClientRects().length) return el.style.removeProperty('--band-floor')
-    const under = parseFloat(getComputedStyle(dock).marginBottom) || 0
-    const shared = dock.getBoundingClientRect().bottom + under - band.getBoundingClientRect().top
+    // From the band's top to the composer's own foot. What lies between the two, the composer's
+    // margin above it, is neither's: so the `DOCK_FLOOR` the composer keeps are its own box (the
+    // live Check measures the box).
+    const between = parseFloat(getComputedStyle(dock).marginTop) || 0
+    const shared = dock.getBoundingClientRect().bottom - between - band.getBoundingClientRect().top
     el.style.setProperty('--band-floor', `${Math.max(0, Math.min(BAND_FLOOR, shared - DOCK_FLOOR))}px`)
   }
   const settle = () => {

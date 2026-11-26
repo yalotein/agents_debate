@@ -4,11 +4,16 @@ The editor grows to three fifths of the column, and under a late joiner's catch-
 the band between the turn strip and the composer a sliver on a desktop, nothing at all on a short
 window. The band now keeps a floor while the composer's place keeps its own (``columnLayout.ts``):
 the debate of the lineage Check is played to the human seat's turn with a duty, and its holder
-opens the room at 1440x900, at 1366x650 and at 1024x640 with the card shown. The band is as high as
-the floor the page gives it, the composer's place keeps its least height where the floor yields,
-Pass and Submit are in the viewport and the window does not scroll; with the card gone the band
-has its whole floor. Each size is captured as ``gap-room-editor-*.png``. The layout itself, with
-the host's composer, is ``tests/web/test_room_layout_live.py``.
+opens the room at 1440x900 and changes the window to 1366x650, 768x800 and 1024x640, the card
+shown all along: the browser's scroll that keeps the reader's place when the window changes is not
+the reader's, so the card does not go with it (``follow.ts``; before, it went at the change into
+one column). The band is as high as the floor the page gives it: its whole floor on the desktop,
+less at the three smaller windows, where the card and the room bar leave the editor its own 160
+and no more, so the band is short (under 100 pixels at 768x800 and at 1024x640, the smallest
+windows of the layout, K:TRUTH-10); Pass and Submit are in the viewport and the window does not
+scroll. With the card gone the band has its whole floor. Each size is captured as
+``gap-room-editor-*.png``. The layout itself, with the host's composer, is
+``tests/web/test_room_layout_live.py``.
 """
 
 from __future__ import annotations
@@ -32,13 +37,18 @@ pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
-#: A desktop, a short window (a browser maximized on a 1366x768 laptop) and the column layout's
-#: smallest window: (width, height).
-SIZES = [(1440, 900), (1366, 650), (1024, 640)]
+#: A desktop, a short window (a browser maximized on a 1366x768 laptop), the column layout's
+#: smallest window by width (a tablet in portrait, where the room bar has two rows) and its
+#: smallest by height: (width, height).
+SIZES = [(1440, 900), (1366, 650), (768, 800), (1024, 640)]
+SHORT = {(768, 800), (1024, 640)}  # under the card the band is short here: less than 100 pixels
 FLOOR = 180  # columnLayout.ts: BAND_FLOOR
 LEAST = 160  # columnLayout.ts: DOCK_FLOOR, the composer's place
-#: The floor the page gave the band, in pixels.
+#: The floor the page gave the band, in pixels, and the composer's own margin above it (Room.vue:
+#: what the band and the composer's place share runs from the band's top to the composer's foot,
+#: less that margin, which is neither's).
 GIVEN = "() => parseFloat(getComputedStyle(document.querySelector('.room')).getPropertyValue('--band-floor'))"
+ABOVE = "() => parseFloat(getComputedStyle(document.querySelector('.room .dock')).marginTop)"
 
 
 def test_an_editor_with_a_duty_leaves_the_band_its_floor(tmp_path):
@@ -79,10 +89,15 @@ def test_an_editor_with_a_duty_leaves_the_band_its_floor(tmp_path):
                     "() => Math.abs(document.querySelector('.room').getBoundingClientRect().bottom - innerHeight) <= 1"
                 )
                 page.wait_for_timeout(200)
-                floor, boxes = page.evaluate(GIVEN), page.evaluate(BANDS)
-                shared = (
-                    boxes[".dock"]["bottom"] - boxes[".band"]["top"]
-                )  # what the band and the editor share
+                expect(page.get_by_test_id("catchup-card")).to_be_visible()  # it stayed
+                floor, boxes, above = (
+                    page.evaluate(GIVEN),
+                    page.evaluate(BANDS),
+                    page.evaluate(ABOVE),
+                )
+                shared = (  # what the band and the editor share
+                    boxes[".dock"]["bottom"] - above - boxes[".band"]["top"]
+                )
                 assert floor == max(0, min(FLOOR, shared - LEAST)), (
                     width,
                     height,
@@ -95,6 +110,8 @@ def test_an_editor_with_a_duty_leaves_the_band_its_floor(tmp_path):
                     floor < FLOOR
                 ):  # the band gave way, and no further than the editor's least height
                     assert boxes[".dock"]["height"] >= LEAST - 1, (width, height, floor, boxes)
+                if (width, height) in SHORT:  # the card above and the editor under leave it little
+                    assert 0 < floor < 100 and boxes[".band"]["height"] < 100, (width, height, floor, boxes)  # fmt: skip
                 for word in (WORDS["room.pass"], WORDS["room.submit"]):
                     expect(page.locator(".editor").get_by_role("button", name=word, exact=True)).to_be_in_viewport(ratio=1.0)  # fmt: skip
                 still_window(page)

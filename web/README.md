@@ -166,13 +166,17 @@ puts its counts and its buttons on one line where they fit. The composer's place
 fifths of the room: under a human seat's editor, which scrolls inside itself there with Pass and
 Submit at its lower edge, the band keeps the rest, and never less than a floor of its own
 (`BAND_FLOOR`, 180px; K:WEB-2): `useBandFloor` measures what the band and the composer's place
-share, from the band's top to the composer's foot, and writes `--band-floor` on the room, the most
-the band may keep short of what leaves the composer's place `DOCK_FLOOR` (160px). So an editor with
+share, from the band's top to the composer's foot less the composer's own margin above it, and
+writes `--band-floor` on the room, the most the band may keep short of what leaves the composer's
+place `DOCK_FLOOR` (160px of its own box). So an editor with
 a duty, which grows to the three fifths, or a catch-up card above the band, no longer leaves the
-band a sliver; where both floors do not fit, the band gives way first. It is written again when the
-window changes or a band above changes size. The follow rule and the room's own
+band a sliver; where both floors do not fit, the band gives way first (under the card, at the
+smallest windows, to some 60 pixels: `tests/web/test_room_editor_live.py` measures it). It is
+written again when the window changes or a band above changes size. The follow rule and the room's own
 scrolls act on the band there and on the window below (`follow.ts`): a scroll of the band, of the
-ledger's list or of the page is the reader's, and no other is. The catch-up card goes once the
+ledger's list or of the page is the reader's, and no other is (nor one in the frames after the
+window changed, in which the browser keeps what the reader looks at where it is: a tablet turned
+to portrait does not take the card away). The catch-up card goes once the
 reader's scroll has come to rest (a band that changed size while a scroll was still moving would cut
 that scroll short, and a scroll the reader begins inside the band meanwhile makes it wait again),
 and the band's scroll then goes down by as much as the band grew upward, by the room's own scroll,
