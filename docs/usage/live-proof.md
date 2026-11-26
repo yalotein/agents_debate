@@ -22,9 +22,12 @@ on, the stack's start included).
   and the script exits 2.
 - What gate tier 2 needs ([scripts/README.md](../../scripts/README.md)): a container runtime, an
   agents_memory checkout with its own `.venv` (`AD_GATE_AM_ROOT`; default: next to this checkout)
-  and a free loopback port for its Postgres (`AD_GATE_PG_PORT`). The stack is started first and
-  removed on exit. One that cannot be set up prints `SKIPPED: <key name>` and exits 1. Run one
-  proof at a time.
+  and a loopback port for its Postgres (`AD_GATE_PG_PORT`). When another process on the host
+  holds that port as a server (it listens on it, or is starting on it), the stack takes one the
+  system picks and prints a line that says so: 55543 is in the range the system hands to every
+  process (49152-65535 on macOS), so a server started since the last run may hold it. The stack
+  is started first and removed on exit. One that cannot be set up prints `SKIPPED: <key name>`
+  and exits 1. Run one proof at a time.
 - No model key. The two accounts, their team, the seat token and the A2A server's bearer are made
   for the run and die with it. Every token in the bundle is `<token>`.
 

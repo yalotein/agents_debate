@@ -126,8 +126,9 @@ remote-agent credentials again.
 
 `bash scripts/gate_local.sh --tier 2` makes all of this up per run: it starts a
 throwaway Postgres in a container (`rescue-ad-tier2-<pid>`, loopback port 55492
-by default, `AD_GATE_PG_PORT` to change), provisions, migrates and serves
-agents_memory from its own checkout (`AD_GATE_AM_ROOT`, default
+by default, `AD_GATE_PG_PORT` to change; a port another process holds as a
+server is replaced by one the system picks, and the run prints it), provisions,
+migrates and serves agents_memory from its own checkout (`AD_GATE_AM_ROOT`, default
 `../agents_memory`, which needs its own `.venv`), runs `gen_secrets.sh` and
 `secrets.sh` on a scratch file, runs `agents-debate provision` and `migrate`
 once the tenant store exists, runs the tests marked `tier2`, and removes the
