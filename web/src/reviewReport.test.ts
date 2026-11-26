@@ -298,6 +298,32 @@ describe('the Markdown export', () => {
     expect(links).toEqual([['Read the report\\](javascript:alert(document.domain))', 'https://example.org/pilot']])
   })
 
+  it('keeps a source address inside its own link: it cannot end the link and open one with another address (ADFIX-1)', () => {
+    const closing = 'https://example.org/a)[Read](javascript:alert(1)'
+    const speech: Row = speechOf('d1', 1, 'A speech.')
+    const event = { ...speech, payload: { ...(speech.payload as Row), evidence: [{ url: closing, title: 'Report' }] } }
+    const text = toMarkdown(debate('d1') as never, null, transcript(debate('d1') as never, [event] as never), label)
+    const line = text.split('\n').find((part) => part.includes('https://example.org/a')) ?? ''
+    // One link, to the address itself, with what could have ended it or started another encoded.
+    const links = [...line.matchAll(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)/g)].map((m) => [m[1], m[2]])
+    expect(links).toEqual([['Report', 'https://example.org/a%29%5BRead%5D%28javascript:alert%281%29']])
+    expect(line).toBe('- [Report](https://example.org/a%29%5BRead%5D%28javascript:alert%281%29)')
+  })
+
+  it('writes an evidence address, and a title that holds a link of its own, as text (ADFIX-1)', () => {
+    const url = 'https://example.org/a)[Read](javascript:alert(1)'
+    const doc = result({
+      markdown: null,
+      evidence: [
+        { id: 'S1', url, title: '[Read](javascript:alert(1))', cited_by: [], supports: [], against: [], reachable: null, grounded: null, contradicted: false },
+      ],
+    })
+    const text = resultMarkdown(debate('d1') as never, doc as never, null, [], label)
+    const links = [...text.matchAll(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)/g)].map((m) => [m[1], m[2]])
+    expect(links).toEqual([]) // the evidence line opens no link
+    expect(text).toContain('- S1: \\[Read\\](javascript:alert(1)) (https://example.org/a%29%5BRead%5D%28javascript:alert%281%29)')
+  })
+
   it('writes an image in speech and message text as text, never as a loadable image', () => {
     const events = [
       speechOf('d1', 1, hostile),

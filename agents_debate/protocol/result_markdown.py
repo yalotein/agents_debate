@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from .result import CLAIM_MAP, Document, no_images
+from .result import CLAIM_MAP, Document, no_images, url_text
 
 
 def _cell(value: Any) -> str:
@@ -110,7 +110,7 @@ def markdown(doc: Document) -> str:
     cols = ("source", "url", "cited_by", "supports", "against", "reachable", "grounded",
             "contradicted")  # fmt: skip
     rows = [
-        [s.id, s.url, _joined(s.cited_by), _joined(s.supports), _joined(s.against),
+        [s.id, url_text(s.url), _joined(s.cited_by), _joined(s.supports), _joined(s.against),
          flag(s.reachable), flag(s.grounded), flag(s.contradicted)]
         for s in doc.evidence
     ]  # fmt: skip

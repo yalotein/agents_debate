@@ -101,6 +101,12 @@ def test_a_footer_over_16_kib_fails_before_it_is_read():
         {"confidence": None},
         {"position": 3},
         {"sources": [{"url": "javascript:alert(1)"}]},
+        # An address is one line with no space in it (ADFIX-1): in a Markdown export, what follows
+        # a space or a line break inside an address could be read as a second link, with another
+        # address, and the footer used to take both.
+        {"sources": [{"url": "https://example.org/a) [Read](javascript:alert(1)", "title": "R"}]},
+        {"sources": [{"url": "https://example.org/a\n[Read](javascript:alert(1)", "title": "R"}]},
+        {"sources": [{"url": "https://example.org/pilot\t"}]},
         {"claims": [{"text": "c", "sources": [0]}]},
         {"open_questions": [{"text": "q", "to": "seat B"}]},
     ],
@@ -108,6 +114,40 @@ def test_a_footer_over_16_kib_fails_before_it_is_read():
 def test_any_schema_miss_fails_the_whole_footer(change):
     parsed = parse_speech(speech({**GOOD, **change}))
     assert (parsed.footer, parsed.parse, parsed.code) == (None, "failed", "FOOTER_SCHEMA")
+
+
+def test_an_address_is_one_line_and_may_hold_anything_but_whitespace():
+    """ADFIX-1: the rule is the absence of whitespace, not a list of characters; parentheses and
+    brackets an address may legitimately hold still pass, and the exports write them encoded."""
+    for url in (
+        "https://en.wikipedia.org/wiki/A_(b)",
+        "https://example.org/[x]",
+        "https://e.org/q?a=1&b=2",
+    ):
+        parsed = parse_speech(speech({**GOOD, "sources": [{"url": url, "title": "T"}]}))
+        assert parsed.parse == "ok", url
+        assert parsed.footer["sources"][0]["url"] == url
+
+
+def test_a_persons_submitted_sources_take_the_same_rule_for_an_address():
+    """The same pattern on ``turns.submit``: a source address is one line with no space in it."""
+    from pydantic import ValidationError
+
+    from agents_debate.service import turns
+
+    fields = {
+        "turn_id": "00000000-0000-0000-0000-000000000001",
+        "turn_token": "tok",
+        "text": "A speech.",
+    }
+    turns.SubmitRequest(**fields, sources=["https://example.org/a_(b)"])  # addresses, as text
+    for url in (
+        "https://example.org/a) [Read](javascript:alert(1)",
+        "https://example.org/a\n",
+        "javascript:alert(1)",
+    ):
+        with pytest.raises(ValidationError):
+            turns.SubmitRequest(**fields, sources=[url])
 
 
 def test_a_missing_required_key_fails():

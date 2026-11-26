@@ -55,7 +55,9 @@ class OpenQuestion(_Strict):
 
 
 class Source(_Strict):
-    url: Annotated[str, Field(max_length=2048, pattern=r"^https?://")]
+    # One line with no space in it: an address with a space or a line break in it could not be
+    # told from what follows it where a viewer reads it (ADFIX-1).
+    url: Annotated[str, Field(max_length=2048, pattern=r"^https?://\S+$")]
     title: Annotated[str, Field(max_length=200)] = ""
 
 

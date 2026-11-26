@@ -44,6 +44,23 @@ def no_images(markdown: str) -> str:
     return _TAG.sub("&lt;", escaped)
 
 
+#: What an address may not bring into Markdown as itself (ADFIX-1): whitespace ends a link's
+#: destination or splits a table cell, a bracket pair with parentheses is a link of its own, a
+#: backslash escapes what follows it, and a pipe ends the cell. Each is percent-encoded, which a
+#: server reads as the same character.
+_ADDRESS = str.maketrans(
+    {" ": "%20", "(": "%28", ")": "%29", "[": "%5B", "]": "%5D", "\\": "%5C", "|": "%7C"}
+)
+
+
+def url_text(url: str) -> str:
+    """An address a seat wrote, as Markdown text: one line, with what could end a link or start
+    one of its own percent-encoded, so it is read as the address and nothing more. The source
+    links of both exports and the evidence table write it so (ADFIX-1). The footer refuses
+    whitespace in an address; rows stored before it did are written safely all the same."""
+    return " ".join(url.split()).translate(_ADDRESS)
+
+
 class _Doc(BaseModel):
     model_config = ConfigDict(serialize_by_alias=True, validate_by_name=True)
 

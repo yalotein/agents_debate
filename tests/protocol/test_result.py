@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 
 from agents_debate.engine.judge import no_synthesis
-from agents_debate.protocol.result import Document, build
+from agents_debate.protocol.result import Document, build, url_text
 from agents_debate.protocol.result_markdown import markdown
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "debate-result-1.schema.json"
@@ -132,6 +132,21 @@ def test_the_stored_json_carries_the_schema_and_from_and_reads_back():
     assert stored["open_questions"][0]["from"] == "C"
     assert stored["synthesis"]["method"] == "none" and stored["synthesis"]["decided"] is False
     assert Document.model_validate(stored) == doc
+
+
+def test_an_evidence_address_is_written_as_the_address_and_nothing_more():
+    """ADFIX-1: the evidence table wrote a seat's address as it was stored, so one holding a
+    bracket pair and parentheses was a second link in a Markdown viewer. It is written
+    percent-encoded now, as both exports write a source link's address."""
+    address = "https://example.org/a)[Read](javascript:alert(1)"
+    ledger = {**LEDGER, "claims": [claim("A1", A, "contested", "CI time.", [source(address)])]}
+    assert url_text(address) == "https://example.org/a%29%5BRead%5D%28javascript:alert%281%29"
+
+    text = markdown(document(ledger=ledger))
+
+    (row,) = [line for line in text.splitlines() if "https://example.org/a" in line]
+    assert f"| S1 | {url_text(address)} |" in row
+    assert "[Read]" not in text and "[x](javascript" not in text
 
 
 def test_the_markdown_has_every_section_and_agent_text_cannot_open_one():

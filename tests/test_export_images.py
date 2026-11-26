@@ -14,7 +14,7 @@ import json
 import re
 from typing import Any
 
-from agents_debate.protocol.result import Document, no_images
+from agents_debate.protocol.result import Document, no_images, url_text
 from agents_debate.protocol.result_markdown import markdown
 
 from tests.test_cli_result_and_export import DEBATE_ID, FakeApi, _run, _sample_bundle
@@ -169,6 +169,27 @@ def _hostile_bundle(**kwargs: Any) -> dict[str, Any]:
 CLOSING_TITLE = "Read the report](javascript:alert(document.domain))"
 #: One Markdown link as a viewer reads it: its text (brackets escaped, or none) and its destination.
 LINK = re.compile(r"(?<!\\)\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)")
+
+
+#: An address written to end the real link and open one of its own, with a script address
+#: (ADFIX-1): the footer refuses whitespace in an address now; a row stored before it did is
+#: exported all the same, and the address is read as the address and nothing more.
+CLOSING_URL = "https://example.org/a)[Read](javascript:alert(1)"
+
+
+def test_a_source_address_cannot_end_its_link_and_open_another(capsys):
+    bundle = _sample_bundle()
+    bundle["events"][0]["payload"]["evidence"] = [{"url": CLOSING_URL, "title": "Report"}]
+    with FakeApi(bundle) as api:
+        code, out, err = _run(
+            ["--url", api.url, "debates", "export", DEBATE_ID, "--format", "md"], capsys
+        )
+    assert code == 0 and err == ""
+    line = next(line for line in out.splitlines() if "https://example.org/a" in line)
+
+    assert LINK.findall(line) == [("Report", url_text(CLOSING_URL))]  # one link, to the source
+    assert "javascript:alert(1))" not in line and "[Read]" not in line
+    assert line == "- [Report](https://example.org/a%29%5BRead%5D%28javascript:alert%281%29)"
 
 
 def test_a_source_title_cannot_close_its_link_and_open_another(capsys):

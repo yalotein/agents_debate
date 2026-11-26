@@ -18,7 +18,7 @@ from typing import Any
 from urllib.error import URLError
 
 from ..i18n import catalogue, tr
-from ..protocol.result import no_images
+from ..protocol.result import no_images, url_text
 from ..service.registry import BY_ID
 from .cli_format import _when, format_result_markdown
 from .term import _clean, _lines
@@ -156,7 +156,7 @@ def _sources_from(payload: dict[str, Any]) -> list[tuple[str, str]]:
             if not url or url in seen:
                 continue
             seen.add(url)
-            found.append((_link_text(item.get("title") or url), _cell(url)))
+            found.append((_link_text(item.get("title") or url), url_text(url)))
     return found
 
 

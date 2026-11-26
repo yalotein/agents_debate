@@ -33,7 +33,9 @@ from .debates import Debate, Strict, Text, _append_event, read
 
 HUMAN_MAX = 8000  # characters a person may submit (design 11 section 3)
 POLL_S = 1.0  # shortcut: a long poll reads once a second; wake on NOTIFY if load asks for it
-Url = Annotated[str, StringConstraints(max_length=2048, pattern=r"^https?://")]
+Url = Annotated[
+    str, StringConstraints(max_length=2048, pattern=r"^https?://\S+$")
+]  # as the footer's
 
 
 class NextRequest(Strict):

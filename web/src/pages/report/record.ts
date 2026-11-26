@@ -59,6 +59,11 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
  * escaped, so a title a seat wrote cannot close the link and open one of its own with another
  * address (ADSEC-2; the server's export does the same, agents_debate/faces/export.py). */
 export const linkText = (value: string) => value.replace(/\s+/g, ' ').replace(/([[\]\\])/g, '\\$1')
+/** An address a seat wrote, as Markdown text: one line, and the characters that could end its link
+ * or start one of its own percent-encoded, so it is read as the address and nothing more (ADFIX-1;
+ * the server's writers do the same, agents_debate/protocol/result.py). */
+export const urlText = (url: string) =>
+  url.replace(/\s+/g, ' ').replace(/[ ()[\]\\|]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 /** The stage words the catalogue has; the engine's counter and additional stages are rebuttals. */
 export const STAGES: Record<string, string> = {
   opening: 'opening',
@@ -217,7 +222,7 @@ export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry
   for (const entry of entries) {
     if (entry.kind === 'speech') {
       parts.push(`### ${entry.speaker}${entry.round ? ` (${label('round')} ${entry.round})` : ''}`, entry.text)
-      parts.push(...entry.sources.map((source) => `- [${linkText(source.title)}](${source.url})`))
+      parts.push(...entry.sources.map((source) => `- [${linkText(source.title)}](${urlText(source.url)})`))
     } else if (entry.kind === 'message') parts.push(`> ${entry.sender}: ${entry.text}`)
   }
   return `${noImages(parts.join('\n\n'))}\n`
@@ -253,7 +258,9 @@ export function resultMarkdown(
   if (result.evidence?.length) {
     parts.push(
       `## ${label('evidence')}`,
-      result.evidence.map((s) => `- ${s.id}: ${s.title || s.url} (${s.url})`).join('\n'),
+      result.evidence
+        .map((s) => `- ${s.id}: ${s.title ? linkText(s.title) : urlText(s.url)} (${urlText(s.url)})`)
+        .join('\n'),
     )
   }
   if (result.openQuestions?.length) {
