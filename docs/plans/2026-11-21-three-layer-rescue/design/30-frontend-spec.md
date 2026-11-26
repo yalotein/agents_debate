@@ -197,7 +197,7 @@ A top app bar and no sidebar.
 - Centre: five destinations. The current one has a 4px accent bar under it and `aria-current="page"`.
 - Right: the LIVE counter (live debates in this workspace; one opens its room, several open a list), the language switch, the theme switch, the account menu (Settings, Access keys, Workspace settings, Integrations, Sign out).
 - Inside a room the app bar stays, above the room bar (7.5), and the room shows no bottom tab bar. (Until 2026-11-24 this line said the app bar is replaced by the room bar, with the back arrow as the only global control; ruling F82 keeps the app bar: it holds the language switch, the LIVE counter and the account menu, where every other page has them.)
-- At 390px the app bar is one row: wordmark, LIVE counter, account menu. The five destinations move to a bottom tab bar (Debates, Archive, Memory, Agents, More). Language and theme move into the account menu. The room hides the bottom tab bar and shows its own view switch.
+- At 390px the app bar is one row: wordmark, LIVE counter, account menu. The destinations move to a bottom tab bar of six tabs (Debates, Archive, Memory, Agents, Members, Access keys; until 2026-11-26 this line named five, with a More tab that no design file specifies: ruling F96). Language and theme move into the account menu. The room hides the bottom tab bar and shows its own view switch.
 - A "Skip to content" link is the first focusable element on every page.
 
 ### 6.4 Who sees what

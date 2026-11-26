@@ -131,7 +131,7 @@ CAPS: tuple[Cap, ...] = (...)                 # the only list of capabilities in
 | `invites.create`, `invites.list`, `invites.revoke`, `invites.accept` | `user, role` / none / `invite_id` / `invite_id` | owner / member / owner / signed_in | | H C W; M `administration` | 4 |
 | `keys.list`, `keys.revoke` | `limit, cursor` / `key_id` | signed_in | | H C W; M `secret_in_or_out` | 4 |
 | `keys.create` | `label, pin, expires_days, password` | signed_in with a session, never with a key | | H C W; M `secret_in_or_out` | 4 |
-| `debates.create` | `topic, title, brief, language, seats, config, start, idempotency_key`; `from_debate_id` in Wave 8 (duplicate and follow-up, [35](35-frontend-open-points.md) B7) | member | `debate.created` | all | 4 |
+| `debates.create` | `topic, title, brief, language, seats, config, start, idempotency_key`; `from_debate_id` in Wave 8 (duplicate and follow-up, [35](35-frontend-open-points.md) B7) | member; with `from_debate_id` the host of that debate, its creator or a workspace owner (`HOST_REQUIRED` for any other member: ruling F86, 2026-11-25; this row said `member` alone, where design 30 section 6.4, 32 section 7.6 and 33 section 7.7 give the follow-up to the host) | `debate.created` | all | 4 |
 | `debates.list`, `debates.get` | `status, mine, q, limit, cursor` / `debate_id`. `q`: the topic contains it, any case ([35](35-frontend-open-points.md) B6); each row gains `outcome` in Wave 7 | member | | all | 4 |
 | `debates.update` | `debate_id` + the create fields (draft only) | host | `debate.updated` | all | 4 |
 | `debates.delete` | `debate_id` | host | | H C W; M `administration` | 4 |
