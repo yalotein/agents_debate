@@ -84,9 +84,17 @@ def secret_key_ok() -> bool:
     return True
 
 
+def new_runner_id() -> str:
+    """What a runner calls itself in the store, and in ``debate.started`` and ``debate.resumed``:
+    its process and a random suffix, never the machine's name. Those events are read by every
+    member of the workspace, and the id was ``hostname:pid:hex`` (ADSEC-3). The host still goes
+    to ``store.seen`` on its own, for the doctor's count, which names no host."""
+    return f"{os.getpid()}:{secrets.token_hex(6)}"
+
+
 def run(kinds: list[str], shutdown: threading.Event) -> int:
     """Claim and run debates until ``shutdown`` is set; then wait for the held ones to let go."""
-    runner_id = f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(3)}"
+    runner_id = new_runner_id()
     process.CHILD_SLOTS = threading.Semaphore(CHILDREN_MAX)
     held: dict[str, threading.Thread] = {}
     seen_at = 0.0

@@ -7,12 +7,15 @@ enums, so a resumed moderator sees the same state an unbroken run would.
 """
 
 import json
+import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from agents_debate import runner
 from agents_debate.core.state import (
     AgentStance,
     DebateStage,
@@ -171,3 +174,13 @@ def test_the_judge_seat_model_is_handed_over_and_nobody_else_s():
     assert judge_model([seat, judge]) == "opus"
     assert judge_model([seat]) is None
     assert judge_model([seat, {**judge, "model": None}]) is None
+
+
+def test_a_runner_is_not_named_after_its_machine_in_what_members_read():
+    """R1 lenses:ADSEC-3: the runner's id was ``hostname:pid:hex``, and the store writes it into
+    ``debate.started`` and ``debate.resumed``, which every member reads. The doctor's report keeps
+    host names out (migration 0007); these events did not."""
+    one, two = runner.new_runner_id(), runner.new_runner_id()
+
+    assert re.fullmatch(r"\d+:[0-9a-f]{12}", one) and one != two
+    assert socket.gethostname() not in one
