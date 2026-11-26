@@ -68,6 +68,21 @@ a:hover, .link:hover { color: var(--ds-link-hover); }
 }
 
 @layer components {
+/* A skip link: out of sight until it has the focus, then over the top left of whatever is on screen.
+   It names a container with tabindex="-1", so the focus moves there and the next Tab starts inside
+   it: the app bar's to the content (App.vue), the room's to its stream, ledger and composer
+   (Room.vue). */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -64px;
+  z-index: 50;
+  padding: 8px 16px;
+  background: var(--ds-bg-surface);
+  border: 2px solid var(--ds-border-strong);
+}
+.skip-link:focus { top: 8px; }
+
 /* Buttons: 2px borders, hard offset shadows, a 2px press move (31 section 3.4). */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

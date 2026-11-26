@@ -103,7 +103,7 @@ export function useRoomLink(
   const selectQuestion = (label: string) => void setLink({ question: selectedQuestion.value === label ? null : label })
 
   return {
-    panel, sideTab, selectedClaim, selectedSource, selectedQuestion, claimFilter,
+    panel, sideTab, oneColumn, selectedClaim, selectedSource, selectedQuestion, claimFilter,
     read, openSideTab, showStream, selectClaim, selectSource, selectQuestion,
     /** "Show all speeches" in the stream: the claim is no longer named in the link. */
     clearClaim: () => void setLink({ claim: null }),

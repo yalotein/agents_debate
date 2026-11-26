@@ -45,6 +45,7 @@ import HumanTurnForm from './HumanTurnForm.vue'
 import { useRoomLink } from './roomLink'
 import RoomMenu from './RoomMenu.vue'
 import RoomSignInDialog from './RoomSignInDialog.vue'
+import SkipLinks, { SKIP_TARGETS } from './SkipLinks.vue'
 import TurnStrip from './TurnStrip.vue'
 
 const { t } = useI18n()
@@ -114,7 +115,7 @@ const askedError = computed(() => (asked.value?.error?.code === 'NO_CONFIRMATION
 const ledgerView = computed(() => viewFromLedger(ledger.value, debate.value?.seats ?? [], letters.value))
 // The open panel and the selected claim, source and question, as the room's link names them.
 const {
-  panel, sideTab, selectedClaim, selectedSource, selectedQuestion, claimFilter, clearClaim,
+  panel, sideTab, oneColumn, selectedClaim, selectedSource, selectedQuestion, claimFilter, clearClaim,
   read: readLink, openSideTab, showStream, selectClaim, selectSource, selectQuestion,
 } = useRoomLink(router, () => route.query, computed(() => ledgerView.value.claims), entries, seatIdByLetter)
 const summary = computed(() =>
@@ -255,6 +256,8 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
        (columnLayout.ts): the bar, the turn strip and the composer stay where they are, and the band
        between them scrolls. -->
   <div v-else-if="debate" ref="column" class="room" :class="{ 'in-column': inColumn }">
+    <!-- First in the Tab order: to the stream, the ledger and the message box, past every other control. -->
+    <SkipLinks :one-column="oneColumn" :to-stream="showStream" :to-ledger="() => openSideTab(sideTab)" />
     <header class="bar" :class="{ narrow }">
       <div class="top-row">
         <h1 class="topic" :title="debate.topic">{{ debate.title || debate.topic }}</h1>
@@ -350,7 +353,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
       :aria-label="inColumn ? t('room.band') : undefined"
     >
       <div class="layout">
-        <section class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
+        <section :id="SKIP_TARGETS.stream" tabindex="-1" class="stream-col" :class="{ hidden_small: panel !== 'stream' }" :aria-label="t('room.stream')">
           <p v-if="!entries.length" class="text-secondary">{{ t('room.waiting_first', { name: next[0]?.name ?? '' }) }}</p>
           <Transcript
             :entries="entries"
@@ -384,7 +387,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
           </ol>
           <button v-if="unseen" type="button" class="btn jump" @click="jump">{{ t('room.jump', { n: unseen }) }}</button>
         </section>
-        <aside class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
+        <aside :id="SKIP_TARGETS.ledger" tabindex="-1" class="ledger-col" :class="{ hidden_small: panel !== 'ledger' }">
           <LedgerPanel
             :in-column="inColumn"
             :tab="sideTab"
@@ -414,7 +417,7 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
     </div>
     <!-- Where one column is shown at a time (below 1024px) the composer goes with the stream: a ledger
          tab has the screen to itself, not a composer pinned over its list (design 32 line 324). -->
-    <div ref="dock" class="dock" :class="{ hidden_small: panel !== 'stream' }">
+    <div :id="SKIP_TARGETS.dock" ref="dock" class="dock" tabindex="-1" :class="{ hidden_small: panel !== 'stream' }">
       <HumanTurnForm v-if="mine && turn" :turn="turn" :locked="locked" :letters="letters" />
       <Composer v-else :host="host" :locked="locked" :letters="letters" :prefill="prefill" :in-column="inColumn" />
     </div>

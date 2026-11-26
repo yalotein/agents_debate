@@ -293,6 +293,9 @@ editor it leaves the band short at the smallest windows of this layout (about 60
 800 and at 1024 by 640) until the card goes.
 The band is a stop for the Tab key: once it has the focus, the arrow and page keys scroll it. On a
 smaller window the whole page scrolls, with the turn strip and the composer pinned.
+Three skip links come first in the room's Tab order: "Skip to stream", "Skip to ledger" and "Skip to
+the message box" move the keyboard past the permalinks of a long transcript and the ledger's
+controls. Where one column is shown at a time, a link opens the column it names first.
 
 ### The stream
 

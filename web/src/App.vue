@@ -44,18 +44,7 @@ function drop(id: number, open: boolean) {
 </template>
 
 <style scoped>
-.skip-link {
-  position: absolute;
-  left: 8px;
-  top: -64px;
-  z-index: 50;
-  padding: 8px 16px;
-  background: var(--ds-bg-surface);
-  border: 2px solid var(--ds-border-strong);
-}
-.skip-link:focus {
-  top: 8px;
-}
+/* The skip link's rule is in styles/base.css, shared with the room's three (Room.vue). */
 .banner {
   display: flex;
   gap: 8px;

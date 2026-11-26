@@ -69,6 +69,7 @@ const FAMILIES: Record<string, string[]> = {
   'room.kind_': ['comment', 'question', 'flag'],
   'room.message_': ['queued', 'delivered', 'dropped'],
   'room.conn_': ['connecting', 'connected', 'offline'],
+  'room.skip_': ['stream', 'ledger', 'dock'],
   'human.move_': ['clarify', 'rebut', 'concede'],
   'memory.group_': ['agreed', 'contested', 'unanswered', 'conceded', 'open_questions', 'blind_spots', 'evidence', 'verdict', 'human_text'],
   'memory.trust_': ['settled', 'ruled_out', 'unsettled', 'unlabelled'],
