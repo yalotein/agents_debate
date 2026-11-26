@@ -64,10 +64,14 @@ Current public call signatures (arguments and defaults; annotations omitted):
 
 ```text
 DebateOrchestrator(config=None, provider_type='claude_code')
-DebateOrchestrator.setup(config, prebuilt_agents=None)
+DebateOrchestrator.setup(config, prebuilt_agents=None, judge_model=None)
 DebateOrchestrator.run_debate(config=None)
 quick_debate(topic, agents=None, max_rounds=5, description=None, provider_type='claude_code', provider_config=None, language=None)
 ```
+
+`setup()`'s `judge_model` is the model the judge's CLI is started with, in place of the shared
+`model` (the runner hands over the judge seat's own model); left out, the judge takes the shared
+one.
 
 ### Configuration models (`agents_debate.core.config`)
 
