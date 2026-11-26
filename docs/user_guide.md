@@ -432,7 +432,9 @@ own human seats ask for the speech in the terminal when their turn is offered.
 
 The host (whoever created the debate, and every owner of the workspace) has "Pause", "Resume" and
 "Stop" in the room bar. A pause takes effect at the next turn boundary; the strip then says who
-paused and who speaks next. "Resume" hands the debate back to the runner. "Stop" asks first: "The
+paused and who speaks next. "Resume" hands the debate back to a runner: the one still holding it
+if the pause has not landed yet, else the next one that claims it from the queue. "Stop" asks
+first: "The
 speech in progress is cut off. Finished speeches are kept and a partial report is written." The
 judge writes no synthesis for a stopped debate. If someone else pauses or ends the debate while the
 Stop dialog is open, the dialog says so and stops nothing.

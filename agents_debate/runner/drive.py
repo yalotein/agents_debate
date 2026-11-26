@@ -314,8 +314,13 @@ class Driver:
         if pause:
             self._pause(conn, pause)
             return {"paused": True}
+        # Read under the row lock (ADENG-5). Unlocked, a resume could commit between this read of
+        # "paused" and the release below: it found the lease still held, so it set the debate
+        # running, and the release then left it running with no runner and no lease. Locked, one
+        # of the two waits: the resume queues what was let go, or the runner opens the turn of the
+        # debate that came back to it.
         status = conn.execute(
-            "SELECT status, round FROM agents_debate.debates WHERE id = %s",
+            "SELECT status, round FROM agents_debate.debates WHERE id = %s FOR UPDATE",
             (self.claim.debate_id,),
         ).fetchone()
         assert status is not None
