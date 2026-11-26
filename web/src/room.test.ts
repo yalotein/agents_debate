@@ -1,7 +1,7 @@
 // Row 6.3's own logic: what the room works out from the debate and its events.
 import { describe, expect, it } from 'vitest'
 import type { Debate, DebateEvent } from './api/debates'
-import { duration, messageStates, mutedSeats, nextSpeakers, openTurn, runSeconds, stageRail, turnClock } from './pages/room/live'
+import { duration, messageStates, mutedSeats, nextSpeakers, openTurn, runSeconds, stageRail, timeMark, turnClock } from './pages/room/live'
 
 const seat = (id: string, position: number, stance = 'support', kind = 'claude_code') =>
   ({ id, name: id.toUpperCase(), stance, kind, role: '', position, status: 'active' }) as Debate['seats'][number]
@@ -88,5 +88,8 @@ describe('the stage rail and the clocks', () => {
     expect(turnClock(local, { turnId: 'l', phase: 'writing', elapsedS: 40, received: 1000 }, 3000)).toEqual({ used: 42, limit: 180 })
     expect(duration(4000, true)).toBe('01:06:40')
     expect(duration(75)).toBe('01:15')
+    // The timer's marks (design 34, its Timer row; ADWEB-10): a minute left, then ten seconds.
+    expect([61, 60, 31, 30, 11, 10, 0].map(timeMark)).toEqual([null, 60, 60, 60, 60, 10, 10])
+    expect(timeMark(null)).toBeNull()
   })
 })

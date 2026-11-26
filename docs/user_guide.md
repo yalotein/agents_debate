@@ -275,9 +275,10 @@ debate it continues, with a link to that debate's report.
 
 Under it, the turn strip names the seat that has the turn and what it is doing ("Offered, not
 picked up yet", "Searching", "Writing", or "Waiting for" a person on a human seat), the time used
-of the speech limit ("Ending" in the last 30 seconds) and the next speakers. While the debate is
-paused it says who paused and who speaks next; after the last round, that the judge is writing the
-synthesis.
+of the speech limit (the time left in the last minute, and "Ending" in the last 30 seconds; a
+screen reader hears "One minute left in this turn" and "Ten seconds left in this turn" once each)
+and the next speakers. While the debate is paused it says who paused and who speaks next; after
+the last round, that the judge is writing the synthesis.
 
 Where the window is large enough (at least 1024 pixels wide and 640 high, or at least 768 wide and
 800 high), the room keeps its own shape: the room bar, the turn strip and the composer stay where

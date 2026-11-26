@@ -166,6 +166,13 @@ export function turnClock(turn: Turn, progress: Progress | null, now: number): {
   return { used: Math.min(limit, Math.max(0, Math.floor(used))), limit }
 }
 
+/** The mark the timer warns at, from the seconds left of the turn's limit (design 34, its Timer
+ * row): 60 from a minute left, then 10; null before the first. */
+export function timeMark(left: number | null): 60 | 10 | null {
+  if (left === null || left > 60) return null
+  return left > 10 ? 60 : 10
+}
+
 /** `hh:mm:ss` from an hour on, else `mm:ss`. */
 export function duration(seconds: number, hours = false): string {
   const pad = (n: number) => String(n).padStart(2, '0')
