@@ -264,8 +264,14 @@ def end(ctx: Ctx, debate_id: UUID) -> None:
     ).fetchone()
     # The judge node never runs for it: close its ledger the same way first (W7-08).
     ctx.conn.execute("SELECT agents_debate.ad_close_stopped_ledger(%s)", (debate_id,))
-    document, text = compose(
-        ctx.conn, debate_id, "stopped", "stopped_by_host", no_synthesis("STOPPED"), row[0]
+    document, text = compose(  # no judge was started: the method names no model of one
+        ctx.conn,
+        debate_id,
+        "stopped",
+        "stopped_by_host",
+        no_synthesis("STOPPED"),
+        row[0],
+        judge_model=None,
     )
     ctx.conn.execute(
         "SELECT agents_debate.ad_stopped_result(%s, %s::jsonb, %s)",

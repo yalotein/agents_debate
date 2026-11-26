@@ -245,3 +245,15 @@ def test_run_result_carries_the_synthesis_and_the_judge_is_cleaned_up():
     assert "speech from A" in judge.calls[0][0]
     assert judge.cleaned is True
     assert result["state"]["messages"][-1]["metadata"]["synthesis"] == result["synthesis"]
+
+
+def test_the_judge_message_keeps_the_model_the_judge_was_started_with():
+    """R1 lenses:ADENG-1: the result names the model the verdict was written on, so the judge's
+    message keeps the one its provider was started with; a provider without one (the CLI's own
+    default) keeps null."""
+
+    class OnModel(ScriptedJudge):
+        model = "opus"
+
+    assert judge_message(OnModel(DECIDED_OUTPUT))["metadata"]["judge_model"] == "opus"
+    assert judge_message(ScriptedJudge(DECIDED_OUTPUT))["metadata"]["judge_model"] is None

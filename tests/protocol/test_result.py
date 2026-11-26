@@ -236,3 +236,29 @@ def test_the_document_schema_equals_the_golden_file():
     if os.environ.get("AD_WRITE_GOLDEN") == "1":
         GOLDEN.write_text(json.dumps(current, indent=1, sort_keys=True) + "\n", "utf-8")
     assert json.loads(GOLDEN.read_text("utf-8")) == current
+
+
+def test_the_method_judge_is_the_model_the_judge_was_started_with():
+    """R1 lenses:ADENG-1: a seat's stored model is not the judge's. Who knows what the judge ran
+    on hands it over (None: the CLI's own default); a document built from old rows alone keeps
+    naming the seat's model, as it did."""
+    debate = {"id": "00000000-0000-0000-0000-0000000000dd", "topic": "Fast tests?", "language": "en",
+              "status": "completed", "status_reason": "max_rounds", "rounds": 3, "config": {}}  # fmt: skip
+    stages, synthesis, events = ["opening", "closing"], no_synthesis("JUDGE_FAILED"), (1, 40)
+
+    seated = build(debate, SEATS, stages, SPEECHES, LEDGER, synthesis, events, judge_model="opus")
+    assert (seated.method.judge.kind, seated.method.judge.model) == ("claude_code", "opus")
+    default = build(debate, SEATS, stages, SPEECHES, LEDGER, synthesis, events, judge_model=None)
+    assert (default.method.judge.kind, default.method.judge.model) == ("claude_code", None)
+    assert "Judge: claude_code" in markdown(default) and "Judge: claude_code opus" in markdown(
+        seated
+    )
+
+    # No judge seat: the judge runs on the first local debater's CLI with no model, whatever
+    # model that debater was seated with.
+    unseated = [
+        {**s, "model": "haiku"} if s["id"] == A else s for s in SEATS if s["stance"] != "judge"
+    ]
+    lone = build(debate, unseated, stages, SPEECHES, LEDGER, synthesis, events, judge_model=None)
+    assert (lone.method.judge.kind, lone.method.judge.model) == ("claude_code", None)
+    assert lone.method.judge.model != unseated[0]["model"]

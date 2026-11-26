@@ -15,7 +15,7 @@ from uuid import UUID
 
 from ..errors import ApiError
 from ..protocol.carried import own_state
-from ..protocol.result import Document, build, markdown
+from ..protocol.result import JUDGE_MODEL_UNKNOWN, Document, build, markdown
 from . import ledger
 from .context import Ctx
 from .debates import DebateRef
@@ -31,9 +31,10 @@ class Result(Document):
 
 def compose(
     conn: psycopg.Connection, debate_id: UUID | str, status: str, reason: str | None,
-    synthesis: dict[str, Any], rounds: int,
+    synthesis: dict[str, Any], rounds: int, judge_model: Any = JUDGE_MODEL_UNKNOWN,
 ) -> tuple[Document, str]:  # fmt: skip
-    """The document of a debate that ends now with ``status`` and ``reason``, and its markdown."""
+    """The document of a debate that ends now with ``status`` and ``reason``, and its markdown.
+    ``judge_model``: the model the judge was started with, when the caller knows it."""
     row = conn.execute(
         "SELECT id, topic, language, config, started_at, coalesce(ended_at, now())"
         " FROM agents_debate.debates WHERE id = %s",
@@ -91,7 +92,7 @@ def compose(
     ).fetchone()
     assert seqs is not None
     book = ledger.read(conn, debate_id).model_dump()
-    document = build(debate, seats, stages, speeches, book, synthesis, tuple(seqs))
+    document = build(debate, seats, stages, speeches, book, synthesis, tuple(seqs), judge_model)
     return document, markdown(document)
 
 

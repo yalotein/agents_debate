@@ -158,3 +158,16 @@ def test_a_snapshot_from_before_the_ledger_comes_back():
     assert back["current_stage"] is DebateStage.REBUTTAL
     assert back["messages"][0]["stage"] is DebateStage.REBUTTAL
     assert [a["letter"] for a in back["agents"].values()] == ["A", "B"]
+
+
+def test_the_judge_seat_model_is_handed_over_and_nobody_else_s():
+    """R1 lenses:ADENG-1: the judge takes its own seat's model; with no judge seat, or a judge
+    seat seated without one, it takes the CLI's own default."""
+    from agents_debate.runner.seats import judge_model
+
+    seat = {"name": "Ana", "stance": "support", "kind": "claude_code", "model": "haiku"}
+    judge = {"name": "Judge", "stance": "judge", "kind": "claude_code", "model": "opus"}
+
+    assert judge_model([seat, judge]) == "opus"
+    assert judge_model([seat]) is None
+    assert judge_model([seat, {**judge, "model": None}]) is None

@@ -31,7 +31,7 @@ import psycopg
 
 from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
-from agents_debate.engine.judge import synthesis_of
+from agents_debate.engine.judge import judge_model_of, synthesis_of
 from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 from agents_debate.service.results import compose
 
@@ -189,7 +189,9 @@ class Driver:
             kind, judge_seat = seating.judge_kind(seats)
             engine = DebateGraph(provider_type=kind)
             engine.judge_seat = judge_seat
-            engine.setup(seating.debate_config(row, seats))
+            # The judge takes its own seat's model, not the shared config's (it has none):
+            # before, the judge CLI started with none while the result named the seat's (ADENG-1).
+            engine.setup(seating.debate_config(row, seats), judge_model=seating.judge_model(seats))
             self.web_search = bool((row["config"] or {}).get("web_search", True))
             seating.bind_remotes(self, engine, seats)
             seating.give_recall(engine, seats, row["recalled"], row["language"])
@@ -462,7 +464,9 @@ class Driver:
                          {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
         booked.write(conn, c, (state.get("ledger") or [])[self.logged :], self.letters)  # the close
         # The document is computed from the stored ledger, seats and speeches (row 7.5).
-        document, text = compose(conn, c.debate_id, status, reason, synthesis_of(state), rounds)
+        document, text = compose(
+            conn, c.debate_id, status, reason, synthesis_of(state), rounds, judge_model_of(state)
+        )
         conn.execute(
             "INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
             " VALUES (%s, agents_debate.ad_tenant(), %s::jsonb, %s) ON CONFLICT DO NOTHING",

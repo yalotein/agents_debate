@@ -58,6 +58,16 @@ def synthesis_of(state: Mapping[str, Any]) -> Dict[str, Any]:
     return no_synthesis("JUDGE_ABSENT")
 
 
+def judge_model_of(state: Mapping[str, Any]) -> Optional[str]:
+    """The model the judge was started with, as its message kept it (None: the CLI's own
+    default); None too when the judge node never ran, for then no judge was started (ADENG-1)."""
+    for msg in reversed(state.get("messages", [])):
+        if msg.get("agent_name") == "Judge":
+            model = (msg.get("metadata") or {}).get("judge_model")
+            return model if isinstance(model, str) else None
+    return None
+
+
 def _short_text(value: Any, limit: int) -> bool:
     return isinstance(value, str) and 1 <= len(value) <= limit
 
@@ -272,7 +282,13 @@ class JudgeNode:
         conclusion_message = create_message(
             agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
         )
-        conclusion_message["metadata"] = {"synthesis": synthesis, "blind_spots": blind_spots}
+        # The model the judge was started with (None: the CLI's own default), so the result
+        # names the model the verdict was written on, not a seat's (ADENG-1).
+        conclusion_message["metadata"] = {
+            "synthesis": synthesis,
+            "blind_spots": blind_spots,
+            "judge_model": getattr(self.provider, "model", None),
+        }
         # The ledger closes after the last round; the judge's notes join it as blind spots.
         ledger = list(state.get("ledger") or [])
         ledger += close(ledger) + judge_entries(blind_spots)

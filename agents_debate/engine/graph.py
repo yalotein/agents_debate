@@ -86,12 +86,19 @@ class DebateGraph:
             "recursion_limit": graph_step_limit(agent_count, max_rounds),
         }
 
-    def setup(self, config: DebateConfig, prebuilt_agents: Optional[Dict[str, Any]] = None) -> None:
+    def setup(
+        self,
+        config: DebateConfig,
+        prebuilt_agents: Optional[Dict[str, Any]] = None,
+        judge_model: Optional[str] = None,
+    ) -> None:
         """Setup debate
 
         Args:
             config: Debate configuration
             prebuilt_agents: Optional pre-built agents to use instead of creating from config
+            judge_model: The judge seat's own model (the runner hands it over: its config holds
+                no judge), which overrides the shared one; None leaves what the config says
         """
         self.config = config
         self.agents = {}
@@ -118,7 +125,9 @@ class DebateGraph:
             seat_kinds = {kind for kind in kinds if kind}
         if seat_kinds or self.judge_seat:
             judge_config = {
-                **provider_config_for(self.provider_type, shared_config, self.provider_type),
+                **provider_config_for(
+                    self.provider_type, shared_config, self.provider_type, judge_model
+                ),
                 "web_search": False,
             }
             self.judge_provider = create_provider(self.provider_type, **judge_config)

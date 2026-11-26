@@ -233,14 +233,20 @@ def _merge(old: Optional[bool], new: Optional[bool]) -> Optional[bool]:
     return True if True in (old, new) else False if False in (old, new) else None
 
 
+#: ``build`` was not told what the judge ran on (a document rebuilt from old rows alone).
+JUDGE_MODEL_UNKNOWN: Any = object()
+
+
 def build(
     debate: dict, seats: list[dict], stages: list[str], speeches: list[dict], ledger: dict,
-    synthesis: dict, events: tuple,
+    synthesis: dict, events: tuple, judge_model: Any = JUDGE_MODEL_UNKNOWN,
 ) -> Document:  # fmt: skip
     """The document. ``debate`` holds id, topic, language, status, status_reason, started_at,
     ended_at, rounds, config and early_stop; ``seats`` are in position order with their speech and failure
     counts; ``speeches`` the ``speech.accepted`` payloads in order, each with ``seat_id`` and
-    ``round``; ``ledger`` is ``ledger.get``'s body; ``events`` the first and last seq."""
+    ``round``; ``ledger`` is ``ledger.get``'s body; ``events`` the first and last seq.
+    ``judge_model`` is the model the judge was started with (None: the CLI's own default), which
+    the judge's message keeps; left out, the judge seat's stored model is named, as before."""
     rounds = debate.get("rounds") or 0
     letter: dict[Any, str] = {}
     for s in seats:
@@ -359,7 +365,12 @@ def build(
             stages=[*stages, *(["judge"] if asked and "judge" not in stages else [])],
             early_stop=bool(debate.get("early_stop")),
             web_search=bool(config.get("web_search", True)),
-            judge=JudgeSeat(kind=judge["kind"], model=judge.get("model")) if judge else None,
+            judge=JudgeSeat(
+                kind=judge["kind"],
+                model=judge.get("model") if judge_model is JUDGE_MODEL_UNKNOWN else judge_model,
+            )
+            if judge
+            else None,
             footers=dict(footers), misses=dict(misses),
         ),
         memory=Memory(recalled=recalled.get("investigations") or [],

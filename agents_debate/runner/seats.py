@@ -93,6 +93,13 @@ def judge_kind(seats: list[dict]) -> tuple[str, bool]:
     return str((judge or local or ["claude_code"])[0]), bool(judge)
 
 
+def judge_model(seats: list[dict]) -> str | None:
+    """The judge seat's own model, which the judge is started with in place of the shared
+    config's (the runner's config has none); None with no judge seat, or a judge seat seated
+    without one: the judge then takes the CLI's own default (ADENG-1)."""
+    return next((s["model"] for s in seats if s["stance"] == "judge"), None)
+
+
 def bind_remotes(driver: Driver, engine: Any, seats: list[dict]) -> None:
     """Each a2a seat's provider gets its agent, read under the lease with the credential opened
     (design 12 section 2), the open turn, whose id is the A2A message id, and the debate's

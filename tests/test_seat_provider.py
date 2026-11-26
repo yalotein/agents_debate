@@ -160,3 +160,30 @@ def test_a_claude_seat_that_is_not_ready_names_the_logins_a_debater_reads(monkey
         orchestrator.setup(config)
     assert "CLAUDE_CODE_OAUTH_TOKEN" in str(raised.value)
     assert "auth status" not in str(raised.value)  # it reads settings a debater never loads
+
+
+def test_the_judge_takes_the_judge_seat_model_the_runner_hands_it(probes):
+    """R1 lenses:ADENG-1: the runner's config carries no shared model, so the judge CLI started
+    with none while the debaters ran theirs, and the result then named the judge seat's model."""
+    config = DebateConfig(
+        topic="a stronger judge",
+        agents=[AgentConfig(name="A", model="haiku"), AgentConfig(name="B", model="haiku")],
+        provider_config={"timeout": 180},
+    )
+
+    seated = DebateOrchestrator(provider_type="claude_code")
+    seated.judge_seat = True
+    seated.setup(config, judge_model="opus")
+    try:
+        assert seated.judge_provider.model == "opus"
+        assert [a.provider.model for a in seated.agents.values()] == ["haiku", "haiku"]
+    finally:
+        seated.stop_all_providers()
+
+    default = DebateOrchestrator(provider_type="claude_code")
+    default.judge_seat = True
+    default.setup(config)  # no model asked of the judge: the CLI's own default
+    try:
+        assert default.judge_provider.model is None
+    finally:
+        default.stop_all_providers()
