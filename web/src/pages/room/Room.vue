@@ -461,39 +461,6 @@ const stop = () => room.control('stop', () => debates_stop(ws.value, id.value))
 .sending { padding: 12px 16px; border: 2px dashed var(--ds-border-strong); }
 .jump { position: sticky; bottom: 200px; float: right; }
 .dock { position: sticky; bottom: 0; z-index: 10; margin-top: 16px; padding-bottom: 8px; background: var(--ds-bg); }
-/* The column layout (the `in-column` class, columnLayout.ts; issue I-046): where the window leaves
-   the bands enough height, the room is a column as high as the viewport under the app bar. Every band keeps its height but the
-   band, which takes what is left and is the one that scrolls, so the composer never leaves the
-   screen; it keeps a floor (`--band-floor`, K:WEB-2) unless the composer's place would be left
-   less than its own. Its padding (won back by as much
-   margin, so the columns stay under the bands above them) and what it leaves when it scrolls to a
-   control (scroll-padding) keep a focus ring clear of its edges. The ledger column stays at the
-   band's top and is never taller than the band (the band is its size container, so its list
-   scrolls under its tabs: LedgerPanel.vue), so the tabs are on screen at the live end. The
-   composer keeps its height and the human seat's editor gives way, scrolling inside itself. */
-.room.in-column { display: flex; flex-direction: column; }
-.room.in-column > * { flex: none; }
-.room.in-column .sticky-strip { position: static; }
-.room.in-column .band {
-  flex: 1 1 0; min-height: var(--band-floor, 0px); overflow-y: auto; overscroll-behavior: contain;
-  container-type: size; margin-inline: -6px; padding: 4px 6px; scroll-padding: 4px;
-}
-/* The Stream or Ledger switch (below 1024px) keeps its own width, as on a page. */
-.room.in-column .switch { align-self: start; }
-.room.in-column .layout { align-items: start; }
-.room.in-column .ledger-col {
-  position: sticky; top: 4px; display: flex; flex-direction: column; min-width: 0; max-height: 100cqh;
-}
-.room.in-column .jump { bottom: 8px; }
-/* At most three fifths of the room: with more the band would be left nothing under a human seat's
-   editor, which scrolls inside itself there, Pass and Submit staying at its lower edge. */
-.room.in-column .dock {
-  position: static; flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column;
-  margin-top: 12px; padding-bottom: 0;
-}
-/* Where one column is shown at a time (below 1024px), the other and the composer stay hidden in
-   this layout too: after the rules above, and of the same weight, this one wins. */
-@media (max-width: 1023px) {
-  .room.in-column .hidden_small { display: none; }
-}
 </style>
+<!-- The column layout's rules, after the page's own and scoped to the page as they are (ADFIX-8). -->
+<style scoped src="./columnLayout.css"></style>

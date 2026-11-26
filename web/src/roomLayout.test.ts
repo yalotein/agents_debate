@@ -22,7 +22,10 @@ import {
 } from './testSupport/roomKit'
 import { failOnVueWarn } from './testSupport/vueWarn'
 
-const room = () => readFileSync(join(__dirname, 'pages/room/Room.vue'), 'utf8')
+/** The room's styles as the page holds them: Room.vue's own block, then the stylesheet it imports
+ * for the column layout (`columnLayout.css`, scoped to the page as the first is), in that order. */
+const room = () =>
+  readFileSync(join(__dirname, 'pages/room/Room.vue'), 'utf8') + readFileSync(join(__dirname, 'pages/room/columnLayout.css'), 'utf8')
 const element = (wrapper: Awaited<ReturnType<typeof mountRoom>>['wrapper'], selector: string) =>
   wrapper.get(selector).element as HTMLElement
 const card = (wrapper: Awaited<ReturnType<typeof mountRoom>>['wrapper']) =>
@@ -50,6 +53,9 @@ describe('the column layout', () => {
     expect(room()).toMatch(/\.room\.in-column \{ display: flex; flex-direction: column; \}/)
     expect(room()).toMatch(/\.room\.in-column \.band \{[^}]*overflow-y: auto/)
     expect(room()).toMatch(/\.sticky-strip \{ position: sticky/)
+    // The column layout's rules are in the stylesheet the page imports as its own scoped style,
+    // after its own block (ADFIX-8): scoped, they reach the room's bands and nothing else.
+    expect(room()).toMatch(/<style scoped src="\.\/columnLayout\.css"><\/style>/)
     // Where one column is shown at a time (below 1024px), the other and the composer stay hidden in
     // this layout too: by a rule that comes after the two above, which it has to beat. (A real
     // browser shows it; a unit test can only read the order.)
@@ -217,6 +223,44 @@ describe('the column layout', () => {
     resize(true) // below the column layout
     await flushPromises()
     expect(floor()).toBe('')
+  })
+
+  it('back from a ledger tab, where the composer\'s place was hidden, the band has its floor again once the place is shown', async () => {
+    // ADFIX-1: on a tablet in portrait (one column at a time, in the column layout) a ledger tab
+    // hides the composer's place, and a band above that changes then takes the floor off. Back on
+    // the Stream the place is shown again and reports its size, as a browser's ResizeObserver tells:
+    // the floor is measured again, and is not left off until the window changes.
+    stubResizeObserver()
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ paddingBottom: '32px', marginTop: '12px' }) as CSSStyleDeclaration)
+    const place = (top: number, bottom: number) => ({ top, bottom, height: bottom - top, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('band')) return place(276, 0) // the room bar and the turn strip above
+      if (this.classList.contains('dock')) return place(0, 782) // its foot at the column's foot
+      return this.classList.contains('room') ? place(118, 118) : place(0, 0)
+    })
+    // Laid out as a browser shows it: a column hidden where one is shown at a time has no box.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(
+      function (this: HTMLElement) {
+        return (this.isConnected && !this.classList.contains('hidden_small') ? [{}] : []) as unknown as DOMRectList
+      },
+    )
+    const { wrapper } = await mountRoom({ narrow: 'tablet' })
+    const column = element(wrapper, '.room')
+    const floor = () => column.style.getPropertyValue('--band-floor')
+    expect(floor()).toBe(`${BAND_FLOOR}px`) // opened on the Stream: 494 shared
+
+    await wrapper.get('.switch button:nth-child(2)').trigger('click') // a ledger tab takes the panel
+    await flushPromises()
+    expect(element(wrapper, '.dock').classList.contains('hidden_small')).toBe(true)
+    FakeResizeObserver.resized(element(wrapper, '.sticky-strip')) // the catch-up card comes or goes
+    expect(floor()).toBe('') // no composer's place shown: the band keeps all
+
+    await wrapper.get('.switch button:nth-child(1)').trigger('click') // back on the Stream
+    await flushPromises()
+    expect(element(wrapper, '.dock').classList.contains('hidden_small')).toBe(false)
+    FakeResizeObserver.resized(element(wrapper, '.dock')) // the place, shown again, reports its size
+    expect(floor()).toBe(`${BAND_FLOOR}px`)
   })
 })
 

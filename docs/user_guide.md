@@ -367,7 +367,8 @@ claim, `source` a row of the Evidence table and `question` an open question: sel
 it and keeps what the address already names, and "Show all speeches", or selecting the same one
 again, takes it out. Below 1024 pixels wide, where the stream and the ledger are shown one at a
 time, the Stream switch also takes a named source or question out: the stream shows neither, and a
-link that kept one would open the ledger's table instead of the stream you saw. Opening such a
+link that kept one would open the ledger's table instead of the stream you saw. The same happens
+when the window is narrowed below 1024 pixels while the stream is shown. Opening such a
 link opens the room on that panel, or brings that item into view, instead of at the newest speech.
 The button that copies the room's link, and "Copy room link" in the menu, copy the debate's
 address with all of this in it.

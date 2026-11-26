@@ -172,7 +172,9 @@ place `DOCK_FLOOR` (160px of its own box). So an editor with
 a duty, which grows to the three fifths, or a catch-up card above the band, no longer leaves the
 band a sliver; where both floors do not fit, the band gives way first (under the card, at the
 smallest windows, to some 60 pixels: `tests/web/test_room_editor_live.py` measures it). It is
-written again when the window changes or a band above changes size. The follow rule and the room's own
+written again when the window changes, when a band above changes size, and when the composer's
+place is shown again after a ledger tab, where one column is shown at a time (ADFIX-1: back on the
+stream, the band has its floor again without a change of the window). The follow rule and the room's own
 scrolls act on the band there and on the window below (`follow.ts`): a scroll of the band, of the
 ledger's list or of the page is the reader's, and no other is (nor one in the frames after the
 window changed, in which the browser keeps what the reader looks at where it is: a tablet turned
@@ -199,6 +201,8 @@ it out. Where one column is shown at a time (below 1024px) the stream taking the
 Stream switch or by "Show in stream", takes a named `source` or `question` out with `view`
 (`ONE_COLUMN` in `roomLink.ts`): the stream shows no row, and a link that kept one opened the
 ledger's table of it for its reader; side by side the ledger and its row stay in view (K:WEB-12).
+The window narrowing into one column while the stream is shown takes the row out the same way, so
+a link copied from there opens the stream (ADFIX-2).
 The address is what the room has selected: the ledger decides which claim, source or question it
 names, so one the room receives later is selected as it arrives. A link with one of them, or with a
 speech (`?speech=<seq>`, which the transcript brings into view the same way), opens the room on that

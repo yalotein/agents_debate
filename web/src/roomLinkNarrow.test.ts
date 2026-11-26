@@ -76,3 +76,27 @@ it('where one column is shown at a time, the Stream takes a named row out too, s
   desk.wrapper.unmount()
   check()
 })
+
+it('narrowed into one column while the stream is shown, a row named in the link leaves it at once: a link copied there opens the stream', async () => {
+  const check = failOnVueWarn()
+  // ADFIX-2: side by side, a source picked in Evidence stays named when the stream is shown, since
+  // the ledger and its row stay in view. The window is then narrowed into one column: the ledger is
+  // hidden and the stream is what the reader sees, so the row leaves the link as it would by
+  // "Stream": a link copied from here opens the stream, not the ledger's table of that row.
+  const { wrapper, router, resize } = await mountRoom({ ledger: linkedLedger(), query: { view: 'evidence', source: 'S2' } })
+  await wrapper.get('.switch button:nth-child(1)').trigger('click') // the Stream, side by side
+  await flush()
+  expect(router.currentRoute.value.query).toEqual({ source: 'S2' })
+  resize(true) // narrowed to 900: one column, the stream shown
+  await flush()
+  expect(router.currentRoute.value.query).toEqual({})
+  wrapper.unmount()
+  // The room a reader opens on the address copied from there: the stream, with no row picked.
+  const sent = await mountRoom({
+    ledger: linkedLedger(), narrow: true, query: router.currentRoute.value.query as Record<string, string>,
+  })
+  expect(sent.wrapper.get('.stream-col').classes()).not.toContain('hidden_small')
+  expect(sent.wrapper.get('.ledger-col').classes()).toContain('hidden_small')
+  sent.wrapper.unmount()
+  check()
+})

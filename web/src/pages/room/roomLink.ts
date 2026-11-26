@@ -4,8 +4,9 @@
 // open panel alone is the room's own state: `view` is read when the room opens (`read`) and written
 // by each change of panel. Every write keeps the keys it does not change, but one: where one column
 // is shown at a time, the stream taking the panel takes the keys that name a ledger row out too,
-// since the stream shows no row and a link that kept one opens the ledger again (K:WEB-12).
-import { computed, onScopeDispose, ref, type ComputedRef } from 'vue'
+// since the stream shows no row and a link that kept one opens the ledger again (K:WEB-12); so does
+// the window narrowing into one column while the stream is shown (ADFIX-2).
+import { computed, onScopeDispose, ref, watch, type ComputedRef } from 'vue'
 import type { LocationQuery, Router } from 'vue-router'
 import { firstSpeech, speechesForClaim, type ViewClaim } from '../../components/ledgerModel'
 import { named, revealIn, roomView, rowLabel, withNamed, type LinkKey, type RoomView } from '../../sharedLink'
@@ -83,6 +84,12 @@ export function useRoomLink(
     panel.value = 'stream'
     void toStream()
   }
+  // The window narrowed into one column while the stream is shown: the ledger and its row are no
+  // longer in view beside it, so the row leaves the link as it does by "Stream" (K:WEB-12), and a
+  // link copied from here opens the stream the sender sees (ADFIX-2).
+  watch(oneColumn, (one, was) => {
+    if (one && !was && panel.value === 'stream') void toStream()
+  })
 
   /** "Show in stream": the claim's speeches take the stream; the same claim again shows every speech. */
   function selectClaim(claim: ViewClaim) {

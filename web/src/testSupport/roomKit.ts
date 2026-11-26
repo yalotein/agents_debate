@@ -155,8 +155,8 @@ export const sampleAgents = (): Row => ({
   next_cursor: null,
 })
 
-/** `window.matchMedia` as a browser at 390 wide (`narrow`) or a desktop answers it; the return resizes. Each query is answered as that browser would answer it: one that asks for a maximum width is true on the phone, any other (the room's column layout asks for a minimum) on the desktop. */
-export function stubMatchMedia(narrow: boolean): (next: boolean) => void {
+/** `window.matchMedia` as a browser at 390 wide (`narrow`) or a desktop answers it; the return resizes. Each query is answered as that browser would answer it: one that asks for a maximum width is true on the phone, any other (the room's column layout asks for a minimum) on the desktop. `'tablet'` is a tablet in portrait, from 768 to 1023 wide and high enough for the column layout: there one column is shown at a time in it, so every query the room asks is true. */
+export function stubMatchMedia(narrow: boolean | 'tablet'): (next: boolean | 'tablet') => void {
   type Listener = (event: { matches: boolean }) => void
   const listeners = new Map<string, Set<Listener>>()
   const of = (query: string) => {
@@ -164,7 +164,8 @@ export function stubMatchMedia(narrow: boolean): (next: boolean) => void {
     listeners.set(query, mine)
     return mine
   }
-  const matches = (query: string, phone: boolean) => (query.includes('max-width') ? phone : !phone)
+  const matches = (query: string, phone: boolean | 'tablet') =>
+    phone === 'tablet' || (query.includes('max-width') ? phone : !phone)
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: matches(query, narrow),
     addEventListener: (_type: string, fn: Listener) => void of(query).add(fn),
@@ -183,7 +184,8 @@ export interface RoomOptions {
   ledger?: Row
   debate?: Row
   query?: Record<string, string>
-  narrow?: boolean
+  /** 390 wide (`true`), a desktop, or a tablet in portrait (`'tablet'`: one column at a time, in the column layout). */
+  narrow?: boolean | 'tablet'
   /** A reader who turned "follow the newest speech" off opens at the top (the default follows). */
   follow?: boolean
   onFetch?: (method: string, path: string, body?: unknown) => Response | null

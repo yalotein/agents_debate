@@ -11,8 +11,10 @@ one column). The band is as high as the floor the page gives it: its whole floor
 less at the three smaller windows, where the card and the room bar leave the editor its own 160
 and no more, so the band is short (under 100 pixels at 768x800 and at 1024x640, the smallest
 windows of the layout, K:TRUTH-10); Pass and Submit are in the viewport and the window does not
-scroll. With the card gone the band has its whole floor. Each size is captured as
-``gap-room-editor-*.png``. The layout itself, with the host's composer, is
+scroll. With the card gone the band has its whole floor. On the tablet in portrait (768x800), where
+one column is shown at a time, a ledger tab hides the composer's place and a change of the window
+there leaves no floor; back on the stream the band has the floor of that window again (ADFIX-1).
+Each size is captured as ``gap-room-editor-*.png``. The layout itself, with the host's composer, is
 ``tests/web/test_room_layout_live.py``.
 """
 
@@ -49,6 +51,38 @@ LEAST = 160  # columnLayout.ts: DOCK_FLOOR, the composer's place
 #: less that margin, which is neither's).
 GIVEN = "() => parseFloat(getComputedStyle(document.querySelector('.room')).getPropertyValue('--band-floor'))"
 ABOVE = "() => parseFloat(getComputedStyle(document.querySelector('.room .dock')).marginTop)"
+#: A tablet in portrait: one column is shown at a time there, in the column layout.
+TABLET = (768, 800)
+THE_FLOOR = (
+    "() => getComputedStyle(document.querySelector('.room')).getPropertyValue('--band-floor')"
+)
+THE_COLUMN = "() => Math.abs(document.querySelector('.room').getBoundingClientRect().bottom - innerHeight) <= 1"
+
+
+def back_from_a_ledger_tab(page) -> None:
+    """ADFIX-1, at ``TABLET``: the Ledger takes the panel and hides the composer's place; the window
+    changes there, so the floor is measured with no place shown and there is none. Back on the
+    Stream the place is shown again and reports its size: the band has the floor of this window
+    again, the editor its least height, and the window does not scroll."""
+    width, height = TABLET
+    switch = page.locator(".segmented.switch button")
+    switch.nth(1).click()  # the Ledger takes the panel: no composer's place is shown
+    expect(page.locator(".dock")).to_be_hidden()
+    page.set_viewport_size({"width": width, "height": height + 20})  # the window changes there
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_function(THE_COLUMN)
+    page.wait_for_function(f"() => ({THE_FLOOR})() === ''")  # measured with no place: no floor
+    switch.nth(0).click()  # back on the Stream
+    expect(page.locator(".dock")).to_be_visible()
+    page.wait_for_function(f"() => ({THE_FLOOR})() !== ''")
+    page.wait_for_timeout(200)
+    floor, boxes, above = (page.evaluate(GIVEN), page.evaluate(BANDS), page.evaluate(ABOVE))
+    shared = boxes[".dock"]["bottom"] - above - boxes[".band"]["top"]
+    assert floor == max(0, min(FLOOR, shared - LEAST)), (floor, shared, boxes)
+    assert boxes[".band"]["height"] >= floor - 1, boxes
+    assert boxes[".dock"]["height"] >= LEAST - 1, boxes
+    still_window(page)
+    shot(page, "gap-room-editor-back-from-ledger", width, height)
 
 
 def test_an_editor_with_a_duty_leaves_the_band_its_floor(tmp_path):
@@ -116,6 +150,8 @@ def test_an_editor_with_a_duty_leaves_the_band_its_floor(tmp_path):
                     expect(page.locator(".editor").get_by_role("button", name=word, exact=True)).to_be_in_viewport(ratio=1.0)  # fmt: skip
                 still_window(page)
                 shot(page, "gap-room-editor", width, height)
+                if (width, height) == TABLET:
+                    back_from_a_ledger_tab(page)
 
             # The card goes: the band has its whole floor, the editor what is left.
             width, height = SIZES[-1]

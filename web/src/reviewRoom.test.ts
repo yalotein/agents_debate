@@ -181,10 +181,11 @@ describe('the room as a late joiner and a reader opens it', () => {
       expect(vi.mocked(window.scrollTo).mock.calls.length > 0).toBe(layout === 'phone')
       expect(wrapper.find('.sticky-strip [data-testid="catchup-card"]').exists()).toBe(true)
       // Below the column layout the strip is sticky over the page; in it the strip is a band of the
-      // column, and the band under it is what scrolls.
+      // column (its rules are in the stylesheet the page imports), and the band under it is what
+      // scrolls.
       const style = readFileSync(join(__dirname, 'pages/room/Room.vue'), 'utf8')
       expect(style).toMatch(/\.sticky-strip \{ position: sticky/)
-      expect(style).toMatch(/\.room\.in-column \.band \{[^}]*overflow-y: auto/)
+      expect(readFileSync(join(__dirname, 'pages/room/columnLayout.css'), 'utf8')).toMatch(/\.room\.in-column \.band \{[^}]*overflow-y: auto/)
       expect(wrapper.get('.room').classes().includes('in-column')).toBe(layout === 'desk')
     })
   }

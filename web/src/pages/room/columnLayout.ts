@@ -56,9 +56,10 @@ export function useColumnHeight(column: Ref<HTMLElement | null>, inColumn: Ref<b
  * the most the band may keep short of what leaves the composer's place `DOCK_FLOOR`, out of what the
  * two share, from the band's top to the composer's foot less the composer's own margin above it.
  * Measured, not counted: the bands above (the room bar, the turn strip and a late joiner's catch-up
- * card) are each as they are. Written again when the window changes or a band above changes size,
- * since the card comes and goes. With no composer's place shown (a ledger tab where one column is
- * shown at a time) the band keeps all. */
+ * card) are each as they are. Written again when the window changes, when a band above changes size,
+ * since the card comes and goes, and when the composer's place changes size, since it is hidden by a
+ * ledger tab where one column is shown at a time and shown again by the stream. With no composer's
+ * place shown the band keeps all. */
 export function useBandFloor(room: Ref<HTMLElement | null>, inColumn: Ref<boolean>): void {
   let watched: ResizeObserver | undefined
   const fit = () => {
@@ -78,10 +79,14 @@ export function useBandFloor(room: Ref<HTMLElement | null>, inColumn: Ref<boolea
     watched?.disconnect()
     fit()
     // A band above that changes size moves the band's top: the card comes, or the room bar wraps.
+    // The composer's place is watched too (ADFIX-1): on a tablet in portrait a ledger tab hides it
+    // and the Stream shows it again, and an element reports its size once it is shown, so the floor
+    // is measured again there and not left off until the window changes. What the measuring writes
+    // may change the place's own size once more; the value it reads does not move, so it converges.
     if (typeof ResizeObserver === 'function' && room.value) {
       watched = new ResizeObserver(fit)
       for (const child of room.value.children) {
-        if (!(child instanceof HTMLElement && (child.classList.contains('band') || child.classList.contains('dock')))) watched.observe(child)
+        if (child instanceof HTMLElement && !child.classList.contains('band')) watched.observe(child)
       }
     }
   }
