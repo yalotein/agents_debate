@@ -99,9 +99,9 @@ cd agents_debate
 pip install -r requirements.txt
 pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 3. 确认辩手引擎可用
+# 3. 确认辩手引擎可用。它的登录状态在辩论开始时由一次沙箱内的调用探测；
+#    `claude auth status` 读取的是辩手不会加载的设置。
 claude --version
-claude auth status
 
 # 4. 生成密钥，配置指向 agents_memory 的 AD_PG_ADDR / AD_PLATFORM_URL，并执行一次初始化与迁移
 ./scripts/gen_secrets.sh
@@ -119,7 +119,7 @@ agents-debate doctor
 
 打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
 
-**资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；每个进程最多同时运行 2 场辩论，超出时会拒绝启动。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
+**资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；一个运行器最多同时持有 20 场辩论，并同时运行 2 个 CLI 子进程；启动只是把辩论排入队列，只有在该空间已有 10 场排队时才会被拒绝（`WORKSPACE_RUN_LIMIT`）。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
 **预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前的运行器支持 Claude Code；尚无运行器提供 Codex）；耗时取决于提供方、模型和辩论设置。每条被接受的发言都会立即存储，运行器中途退出时由另一个运行器接着完成辩论。
 

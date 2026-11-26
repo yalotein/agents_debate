@@ -98,9 +98,9 @@ cd agents_debate
 pip install -r requirements.txt
 pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 3. Verify the debater engine
+# 3. Verify the debater engine. Its login is probed by one sandboxed call when a debate starts;
+#    `claude auth status` reads settings a debater never loads.
 claude --version
-claude auth status
 
 # 4. Generate secrets, point AD_PG_ADDR / AD_PLATFORM_URL at agents_memory, and provision/migrate once
 ./scripts/gen_secrets.sh
@@ -118,7 +118,7 @@ agents-debate doctor
 
 Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. See [docs/usage/secrets.md](docs/usage/secrets.md) for all environment details. For an in-process engine smoke run without the debate API, `python examples/quick_start.py --confirm-live` runs one debate in the current process.
 
-**Resource limits:** at most 8 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
+**Resource limits:** at most 8 agents and 20 rounds per debate; topics are limited to 2,000 characters. A runner holds at most 20 debates at once and runs 2 CLI children at a time; a start queues the debate, and is refused only while the workspace already has 10 queued (`WORKSPACE_RUN_LIMIT`). Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
 runner supports Claude Code; no runner offers Codex yet); runtime depends on the provider, model, and
