@@ -261,6 +261,14 @@ def test_the_prompt_ends_a_gapped_line_with_its_codes_sentence_in_the_debates_la
         "no_provenance": (notes["en"][0], notes["zh"][0]),
         "weak_evidence": (notes["en"][1], notes["zh"][1]),
     }  # fmt: skip
+    # An event stored before the codes existed, a code of another agents_memory, a list of codes
+    # shorter than its lines: the line is given as it is.
+    for payload in (
+        {"lines": [open_]},
+        {"lines": [open_], "gaps": ["another_code"]},
+        {"lines": [settled, open_], "gaps": [None]},
+    ):
+        assert f"{open_}\n" in said(payload), payload
 
 
 def test_a_recall_past_its_deadline_makes_no_further_call():
@@ -323,6 +331,7 @@ def test_recall_asks_memory_for_no_model_narrative_and_a_budget_that_loses_no_li
         server.shutdown()
     assert got["investigations"] == [{"id": "inv1", "title": "Remote work output study"}]
     assert got["gaps"] == [None]
+    assert BUDGET_CHARS == 1_000_000  # the design's call holds every investigation AM fetches
     assert [body for tool, body in sent if tool == "recall_investigation"] == [
         {"investigation_id": "inv1", "budget_chars": BUDGET_CHARS, "narrative": False,
          "with_items": True, "workspace_id": "team_x"}

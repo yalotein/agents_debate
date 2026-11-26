@@ -73,11 +73,11 @@ SPEECHES = [
 ]  # fmt: skip
 
 
-def document(synthesis=None, language="en", **debate) -> Document:
+def document(synthesis=None, language="en", ledger=LEDGER, **debate) -> Document:
     debate = {"id": "00000000-0000-0000-0000-0000000000dd", "topic": "Fast tests?",
               "language": language, "status": "completed", "status_reason": "max_rounds",
               "rounds": 3, "config": {"web_search": False}, **debate}  # fmt: skip
-    return build(debate, SEATS, ["opening", "rebuttal", "closing"], SPEECHES, LEDGER,
+    return build(debate, SEATS, ["opening", "rebuttal", "closing"], SPEECHES, ledger,
                  synthesis or no_synthesis("JUDGE_FAILED"), (1, 40))  # fmt: skip
 
 
@@ -200,7 +200,35 @@ def test_a_carried_item_holds_how_the_statement_fared_in_the_follow_up():
     assert Document.model_validate(stored) == doc
 
 
-def test_the_document_schema_equals_the_golden_file():
+def test_a_carried_item_is_found_by_its_words_though_the_speakers_name_holds_a_colon():
+    """ADFIX-5: publish writes a claim's speaker as ``<name> (<stance>): `` and a question's as
+    ``<name>: ``, and a seat's name is free text that may hold ``: `` itself. The speaker was taken
+    off up to the first ``: ``, so the rest of it ("House (support): ") stayed on the words and the
+    follow-up's own statement of those words was never found: "Not examined in this debate" for a
+    statement it took up. The words are what stands after the first ``: `` that leaves a statement
+    of the ledger, so a statement that holds ``: `` of its own is found whole, never cut at it."""
+    doc = document(recalled={"carried": [
+        {"from_debate_id": PARENT, "label": "A3", "state": "contested",
+         "text": "Dr: House (support): Speed costs."},
+        {"from_debate_id": PARENT, "label": "Q3", "state": "unanswered",
+         "text": "Dr: House: Which suite?"},
+        {"from_debate_id": PARENT, "label": "A4", "state": "open",
+         "text": "Dr: House (oppose): Never taken up."},
+    ]})  # fmt: skip
+    assert [(c.label, c.own_state, c.own_label) for c in doc.carried] == [
+        ("A3", "agreed", "B1"),  # this debate's B1 says "Speed costs."
+        ("Q3", "unanswered", "Q1"),  # this debate's Q1 says "Which suite?"
+        ("A4", "not_examined", None),
+    ]
+    two = document(
+        ledger={**LEDGER, "claims": [claim("B1", B, "agreed", "Output falls."),
+                                     claim("C1", C, "open", "Note: output falls.")]},
+        recalled={"carried": [{"from_debate_id": PARENT, "label": "A1", "state": "open",
+                               "text": "Lin (support): Note: output falls."}]},
+    )  # fmt: skip
+    assert [(c.own_state, c.own_label) for c in two.carried] == [
+        ("open", "C1")  # the statement whole, not B1's shorter one behind its second colon
+    ]
     current = Document.model_json_schema(by_alias=True)
     if os.environ.get("AD_WRITE_GOLDEN") == "1":
         GOLDEN.write_text(json.dumps(current, indent=1, sort_keys=True) + "\n", "utf-8")
