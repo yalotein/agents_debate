@@ -103,8 +103,13 @@ def check_queue_room(ctx: Ctx) -> None:
     """A start is refused while the workspace already has ``QUEUE_LIMIT`` debates queued, with
     ``WORKSPACE_RUN_LIMIT`` and nothing written (ADSEC-1: the code was in the catalogue and no
     route raised it). The count is taken under a lock every start of the workspace takes, so two
-    starts at once cannot both find the last place. The design's other size limit, two debates
-    running at once, is a claim's to keep (``ad_claim_debate``), and nothing holds it yet."""
+    starts at once cannot both find the last place. ``start`` calls it right before the write
+    that queues the draft, so the lock is held for the count and the writes alone: taken at the
+    start of the transaction, it was held through recall's and the card check's waits, and a
+    second start of the workspace waited on it past ``ad_app``'s 2 s ``lock_timeout`` and read
+    ``STORE_UNAVAILABLE`` with nothing wrong (ADFIX-3). The design's other size limit, two
+    debates running at once, is a claim's to keep (``ad_claim_debate``), and nothing holds it yet.
+    """
     assert ctx.workspace is not None
     ctx.conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (ctx.workspace,))
     (queued,) = ctx.conn.execute(
@@ -117,14 +122,14 @@ def check_queue_room(ctx: Ctx) -> None:
 def start(ctx: Ctx, req: DebateRef) -> Debate:
     """A draft joins the queue; a runner that offers every local kind of its seats, and
     ``a2a`` when it has one, claims it. A draft the engine could not run, or that holds a seat
-    nobody has taken, is refused before recall runs and before anything is written; so is one
-    whose workspace has no room in its queue (``check_queue_room``). Recall runs first, with
-    the host's bearer (B22): its 5 s and the card check's 5 s are two idle gaps of the row
-    lock's transaction, not one."""
+    nobody has taken, is refused before recall runs and before anything is written. One whose
+    workspace has no room in its queue is refused after recall and the card check, right before
+    the queue's write (``check_queue_room``): its lock is not held through a wait (ADFIX-3).
+    Recall runs first, with the host's bearer (B22): its 5 s and the card check's 5 s are two
+    idle gaps of the row lock's transaction, not one."""
     from .recall import recall
 
     _lock(ctx, req.debate_id, ("draft",))
-    check_queue_room(ctx)
     debate = read(ctx, req.debate_id)
     seats = debate.seats
     _refuse_unheld(seats)
@@ -138,6 +143,7 @@ def start(ctx: Ctx, req: DebateRef) -> Debate:
     remote = any(s.kind == "a2a" for s in seats)
     recalled["shared_with_remote"] = share and remote and bool(recalled["lines"])
     _check_remote(ctx, {s.agent_id for s in seats if s.kind == "a2a"})
+    check_queue_room(ctx)  # after the waits above, before the first write (ADFIX-3)
     kinds = sorted({s.kind for s in seats if s.kind in (*LOCAL_KINDS, "a2a")})
     ctx.conn.execute(
         "UPDATE agents_debate.debates SET status = 'queued', queued_at = now(), local_kinds = %s"

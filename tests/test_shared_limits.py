@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from agents_debate.errors import ApiError
 from agents_debate.runner.seats import debate_config
 from agents_debate.service import control
+from agents_debate.service import recall as recall_module
 from agents_debate.service.debates import Debate, DebateFields, Seat, SeatOut, UpdateRequest
 
 SEATS, BRIEF = 8, 20_000  # the design's limits
@@ -154,7 +155,11 @@ class _Conn:
 
 
 def _ctx(queued: int):
-    return SimpleNamespace(conn=_Conn(queued), workspace="team_1", require_host=lambda _who: None)
+    """A request's context whose store answers as told: ``queued`` debates of the workspace."""
+    return SimpleNamespace(
+        conn=_Conn(queued), workspace="team_1", user_id="u-host", request_id=None,
+        channel=None, bridge=None, require_host=lambda _who: None,
+    )  # fmt: skip
 
 
 def test_a_workspace_keeps_ten_debates_queued_and_the_next_start_is_refused():
@@ -181,29 +186,50 @@ def test_the_queue_is_counted_under_a_lock_the_workspace_s_starts_share():
     assert sqls[1] == "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'"
 
 
-def test_start_checks_the_queue_right_after_the_row_lock_and_before_anything_is_read(monkeypatch):
-    class Reached(Exception):
-        """The draft's read: where the start goes on once it has room."""
-
-    def read(*_args):
-        raise Reached
-
-    monkeypatch.setattr(control, "read", read)
+def test_start_counts_the_queue_after_recall_and_the_cards_right_before_the_queue_write(
+    monkeypatch,
+):
+    """R1 fixes:ADFIX-3: the lock was taken at the start of the transaction and held through the
+    waits of recall and of the card check (up to 10 s), so a second start of the workspace waited
+    on it under ad_app's 2 s lock_timeout and read STORE_UNAVAILABLE with nothing wrong. It is
+    taken after them, with the count, right before the write that queues the draft."""
+    order: list[str] = []
+    draft = SimpleNamespace(seats=[], from_debate_id=None, topic="T", language="en", config={})
+    monkeypatch.setattr(control, "read", lambda *_args: order.append("read") or draft)
+    monkeypatch.setattr(control, "refuse_unrunnable", lambda _debate: order.append("engine"))
+    monkeypatch.setattr(
+        recall_module, "recall", lambda *_args, **_kw: order.append("recall") or {"lines": []}
+    )
+    monkeypatch.setattr(control, "_check_remote", lambda _ctx, _ids: order.append("cards"))
     request = control.DebateRef(debate_id=UUID(int=1))
 
     full = _ctx(10)
     with pytest.raises(ApiError) as refused:
         control.start(full, request)
     assert refused.value.code == "WORKSPACE_RUN_LIMIT"
+    assert order == [
+        "read",
+        "engine",
+        "recall",
+        "cards",
+    ]  # refused after them, with nothing written
+    sqls = [sql for sql, _params in full.conn.statements]
     beginnings = [
         "SELECT created_by, status, stop_requested_at",  # the draft's row lock
         "SELECT pg_advisory_xact_lock(hashtext(%s))",
         "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'",
     ]
-    sqls = [sql for sql, _params in full.conn.statements]
-    assert len(sqls) == 3  # nothing else was read or written
+    assert len(sqls) == 3
     for sql, first in zip(sqls, beginnings):
         assert sql.startswith(first), sql
 
-    with pytest.raises(Reached):  # room in the queue: the start goes on
-        control.start(_ctx(9), request)
+    roomy = _ctx(9)
+    control.start(roomy, request)
+    sqls = [sql for sql, _params in roomy.conn.statements]
+    queued = next(
+        i
+        for i, sql in enumerate(sqls)
+        if sql.startswith("UPDATE agents_debate.debates SET status = 'queued'")
+    )
+    assert sqls[queued - 2].startswith("SELECT pg_advisory_xact_lock")  # the lock and the count
+    assert sqls[queued - 1].startswith("SELECT count(*)")  # right before the queue's write
