@@ -57,6 +57,9 @@ export const useDraft = defineStore('draft', () => {
   /** The brief a follow-up starts from when its host ticked what to carry (I-040): the parent's
    * brief and the ticked items. Kept for that parent until a draft is created from it. */
   const carried = ref<{ parentId: string; brief: string } | null>(null)
+  /** One key for every create of this draft: one asked for again after its answer was lost
+   * returns the debate that exists and makes no second draft (ruling B9, ADWEB-12). */
+  const createKey = ref('')
   const id = computed(() => debate.value?.id ?? null)
   let namesTicket = 0
   let parentTicket = 0
@@ -88,6 +91,7 @@ export const useDraft = defineStore('draft', () => {
   /** A new debate starts from the default seats, which the roster step then edits. */
   function begin(workspace: string, question: string, start: DraftSeat[]) {
     parentTicket++
+    createKey.value = crypto.randomUUID()
     if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     debate.value = null
@@ -108,6 +112,7 @@ export const useDraft = defineStore('draft', () => {
    * The brief is the one the follow-up dialog wrote for this parent, when it kept one (I-040). */
   async function beginFromParent(workspace: string, parentId: string, fallbackSeats: DraftSeat[]) {
     const mine = ++parentTicket
+    createKey.value = crypto.randomUUID()
     if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     debate.value = null
@@ -195,6 +200,7 @@ export const useDraft = defineStore('draft', () => {
         topic: topic.value.trim(), title: title.value.trim(), brief: brief.value.trim(),
         language: language.value === 'auto' ? null : language.value,
         seats: toRequest(seats.value), config: config.value, start: false,
+        idempotencyKey: createKey.value,
         ...(fromDebateId.value ? { fromDebateId: fromDebateId.value } : {}),
       })
       fill(made)
