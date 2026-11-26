@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from agents_debate.faces.http import create_app
 from agents_debate.faces.mcp import UNTRUSTED
 from agents_debate.migrate import discover
+from agents_debate.service import control
 from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
@@ -149,6 +150,35 @@ def test_start_refuses_a_roster_the_engine_would_refuse_and_leaves_the_draft(api
     }
     after = api.get(path, headers=auth(a)).json()
     assert after["status"] == "draft" and after["last_seq"] == ninth["last_seq"]
+
+
+def test_a_start_is_refused_while_ten_debates_of_the_workspace_are_queued(api):
+    """R1 lenses:ADSEC-1, ADENG-11: ``WORKSPACE_RUN_LIMIT`` is raised by ``debates.start`` once the
+    workspace has ten debates queued (design 10 section 6), with nothing written to the draft;
+    another workspace's queue is its own, and room comes back when a queued debate ends. Every
+    debate started here is stopped at the end: none is left queued for a later runner test."""
+    a, b = person(), person()
+    drafts = [create(api, a).json() for _ in range(control.QUEUE_LIMIT + 1)]
+    mine = [f"/ad/v1/w/me/debates/{d['id']}" for d in drafts]
+    for path in mine[:-1]:
+        assert api.post(f"{path}/start", headers=auth(a)).json()["status"] == "queued"
+
+    refused = api.post(f"{mine[-1]}/start", headers=auth(a))
+
+    assert (refused.status_code, code_of(refused)) == (429, "WORKSPACE_RUN_LIMIT")
+    assert refused.json()["error"]["details"] == {"queued": 10, "limit": 10}
+    after = api.get(mine[-1], headers=auth(a)).json()
+    assert after["status"] == "draft" and after["last_seq"] == drafts[-1]["last_seq"]
+
+    other = create(api, b, start=True)  # another workspace: a queue of its own
+    assert other.status_code == 201 and other.json()["status"] == "queued"
+    api.post(f"/ad/v1/w/me/debates/{other.json()['id']}/stop", headers=auth(b))
+
+    stopped = api.post(f"{mine[0]}/stop", headers=auth(a))  # room again
+    assert stopped.json()["status"] == "stopped"
+    assert api.post(f"{mine[-1]}/start", headers=auth(a)).json()["status"] == "queued"
+    for path in mine[1:]:  # the ten now queued
+        api.post(f"{path}/stop", headers=auth(a))
 
 
 def test_only_a_draft_changes_and_delete_leaves_one_audit_row(api):

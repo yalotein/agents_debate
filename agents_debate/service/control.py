@@ -21,6 +21,8 @@ from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refus
 from .results import compose
 
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
+#: A workspace keeps at most this many debates queued for a runner (design 10 section 6, size limits).
+QUEUE_LIMIT = 10
 #: The engine's names for two of the request's texts.
 _TEXTS = {"description": "brief", "topic": "topic"}
 
@@ -97,15 +99,32 @@ def refuse_unrunnable(debate: Debate) -> None:
         raise ApiError("VALIDATION_ERROR", {"fields": fields}) from None
 
 
+def check_queue_room(ctx: Ctx) -> None:
+    """A start is refused while the workspace already has ``QUEUE_LIMIT`` debates queued, with
+    ``WORKSPACE_RUN_LIMIT`` and nothing written (ADSEC-1: the code was in the catalogue and no
+    route raised it). The count is taken under a lock every start of the workspace takes, so two
+    starts at once cannot both find the last place. The design's other size limit, two debates
+    running at once, is a claim's to keep (``ad_claim_debate``), and nothing holds it yet."""
+    assert ctx.workspace is not None
+    ctx.conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (ctx.workspace,))
+    (queued,) = ctx.conn.execute(
+        "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'"
+    ).fetchone()
+    if queued >= QUEUE_LIMIT:
+        raise ApiError("WORKSPACE_RUN_LIMIT", {"queued": queued, "limit": QUEUE_LIMIT})
+
+
 def start(ctx: Ctx, req: DebateRef) -> Debate:
     """A draft joins the queue; a runner that offers every local kind of its seats, and
     ``a2a`` when it has one, claims it. A draft the engine could not run, or that holds a seat
-    nobody has taken, is refused before recall runs and before anything is written. Recall runs
-    first, with the host's bearer (B22): its 5 s and the card check's 5 s are two idle gaps of
-    the row lock's transaction, not one."""
+    nobody has taken, is refused before recall runs and before anything is written; so is one
+    whose workspace has no room in its queue (``check_queue_room``). Recall runs first, with
+    the host's bearer (B22): its 5 s and the card check's 5 s are two idle gaps of the row
+    lock's transaction, not one."""
     from .recall import recall
 
     _lock(ctx, req.debate_id, ("draft",))
+    check_queue_room(ctx)
     debate = read(ctx, req.debate_id)
     seats = debate.seats
     _refuse_unheld(seats)

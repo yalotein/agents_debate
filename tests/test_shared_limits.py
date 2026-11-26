@@ -4,13 +4,15 @@ The engine runs what the design names: 2 to 8 debater seats (design 10 section 6
 section 5) and a decision brief of at most 20,000 characters (design 10 section 4). The service's
 request bounds are read from the engine's own constants, and the web form's ``limits.json`` from
 the service's schema (``web/scripts/check-api.mjs``), so the three cannot disagree again.
-``debates.start`` refuses, before anything is queued, a draft the runner's engine would refuse;
-that the route leaves the draft as it was, on real services, is in ``service/test_debates_live.py``.
+``debates.start`` refuses, before anything is queued, a draft the runner's engine would refuse,
+and one whose workspace has ten debates queued (the design's size limit); that the route leaves
+the draft as it was, on real services, is in ``service/test_debates_live.py``.
 
 The numbers here are the design's, written out: a constant moved alone fails its line.
 """
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -136,3 +138,72 @@ def test_a_debater_is_not_named_as_the_verdict_and_a_judge_seat_keeps_the_produc
         DebateFields(topic="T", seats=[judge, Seat(name="Ana", stance="oppose", kind="human")])
     DebateFields(topic="T", seats=[JUDGE, *seated(2)])
     control.refuse_unrunnable(draft([JUDGE, *seated(2)]))
+
+
+class _Conn:
+    """Answers a start's reads as the store would; records every statement."""
+
+    def __init__(self, queued: int):
+        self.queued = queued
+        self.statements: list[tuple[str, object]] = []
+
+    def execute(self, sql, params=None):
+        self.statements.append((" ".join(sql.split()), params))
+        row = ("u-host", "draft", False, False) if "FOR UPDATE" in sql else (self.queued,)
+        return SimpleNamespace(fetchone=lambda: row)
+
+
+def _ctx(queued: int):
+    return SimpleNamespace(conn=_Conn(queued), workspace="team_1", require_host=lambda _who: None)
+
+
+def test_a_workspace_keeps_ten_debates_queued_and_the_next_start_is_refused():
+    """R1 lenses:ADSEC-1, ADENG-11: ``WORKSPACE_RUN_LIMIT`` was in the catalogue and no route
+    raised it. The design's size limit (design 10 section 6) is ten queued debates per workspace."""
+    control.check_queue_room(_ctx(9))  # the last place
+    with pytest.raises(ApiError) as refused:
+        control.check_queue_room(_ctx(10))
+    assert refused.value.code == "WORKSPACE_RUN_LIMIT" and refused.value.status == 429
+    assert refused.value.details == {"queued": 10, "limit": 10}
+    assert control.QUEUE_LIMIT == 10  # the design's number, written out
+
+
+def test_the_queue_is_counted_under_a_lock_the_workspace_s_starts_share():
+    ctx = _ctx(10)
+
+    with pytest.raises(ApiError):
+        control.check_queue_room(ctx)
+
+    sqls = [sql for sql, _params in ctx.conn.statements]
+    assert len(sqls) == 2
+    assert sqls[0] == "SELECT pg_advisory_xact_lock(hashtext(%s))"  # first, so two starts wait
+    assert ctx.conn.statements[0][1] == ("team_1",)  # one lock per workspace
+    assert sqls[1] == "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'"
+
+
+def test_start_checks_the_queue_right_after_the_row_lock_and_before_anything_is_read(monkeypatch):
+    class Reached(Exception):
+        """The draft's read: where the start goes on once it has room."""
+
+    def read(*_args):
+        raise Reached
+
+    monkeypatch.setattr(control, "read", read)
+    request = control.DebateRef(debate_id=UUID(int=1))
+
+    full = _ctx(10)
+    with pytest.raises(ApiError) as refused:
+        control.start(full, request)
+    assert refused.value.code == "WORKSPACE_RUN_LIMIT"
+    beginnings = [
+        "SELECT created_by, status, stop_requested_at",  # the draft's row lock
+        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+        "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'",
+    ]
+    sqls = [sql for sql, _params in full.conn.statements]
+    assert len(sqls) == 3  # nothing else was read or written
+    for sql, first in zip(sqls, beginnings):
+        assert sql.startswith(first), sql
+
+    with pytest.raises(Reached):  # room in the queue: the start goes on
+        control.start(_ctx(9), request)
