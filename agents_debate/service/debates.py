@@ -214,7 +214,7 @@ class ListedDebate(DebateSummary):
         """The summary as the list's statement gives it, with what ``record`` says of the record
         (nothing, for a debate that has none)."""
         record = record or {}
-        verdict, published = record.get("verdict"), record.get("published")
+        verdict, published = listed.verdict_of(record), record.get("published")
         return cls(**summary, verdict=Verdict(**verdict) if verdict else None,
                    claims={state: record.get("claims", {}).get(state, 0) for state in CLAIM_STATES},
                    carried=record.get("carried") or [], recalled=record.get("recalled"),

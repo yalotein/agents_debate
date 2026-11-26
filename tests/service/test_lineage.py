@@ -206,3 +206,17 @@ def test_a_listed_debate_says_what_memory_gave_it_and_what_it_added():
     for part in ("'recalled'", "'published'", "investigations", "meta -> 'memory' -> 'published'"):
         assert part in sql, part
     assert "-> 'lines'" not in sql
+
+
+def test_a_listed_debate_takes_a_confidence_only_when_the_record_holds_a_number():
+    """K:SVC-6: an imported archive's synthesis is whatever its old file said. A confidence that is
+    not a JSON number is read as none and the list still answers with the verdict; a number is kept.
+    Before, one word in one record failed the list of the whole workspace. The same on real services,
+    from an imported archive, is ``tests/service/test_import_archive_live.py``."""
+    said = [("high", None), ("0.7", None), (True, None), (0.7, 0.7), (None, None)]
+    rows = [row_of(n, {"verdict": {"recommendation": "Ship it.", "confidence": c}}) for n, (c, _) in enumerate(said, 1)]  # fmt: skip
+    rows.append(row_of(len(said) + 1, {"verdict": {"recommendation": "Ship it."}}))  # none said
+    items = debates.list_debates(ctx(Stored(rows)), debates.ListRequest()).items
+    assert [(i.verdict.recommendation, i.verdict.confidence) for i in items] == [
+        ("Ship it.", kept) for _, kept in [*said, (None, None)]
+    ]  # fmt: skip

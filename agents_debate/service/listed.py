@@ -46,3 +46,15 @@ JOIN = """ LEFT JOIN LATERAL (
                        WHERE e.debate_id = d.id AND e.type = 'memory.recalled'
                        ORDER BY e.seq LIMIT 1) m ON true
 ) in_short ON true"""
+
+
+def verdict_of(record: dict) -> dict | None:
+    """The record's verdict as a row of the list takes it: ``None`` without a decided synthesis.
+    The confidence is taken only when the record holds a JSON number: an imported archive's
+    synthesis is whatever its old file said, and one word in one record must not fail the list of
+    the whole workspace (K:SVC-6)."""
+    verdict = record.get("verdict")
+    if not verdict:
+        return None
+    said = verdict.get("confidence")
+    return {**verdict, "confidence": said if type(said) in (int, float) else None}

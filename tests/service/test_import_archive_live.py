@@ -105,6 +105,31 @@ def test_archives_become_ended_debates_once_on_every_face(api, tmp_path):
     assert tables == (1,)
 
 
+def test_the_list_takes_an_imported_verdicts_confidence_only_when_it_is_a_number(api, tmp_path):
+    """K:SVC-6: an old archive's synthesis is whatever its file said. One whose confidence is not a
+    JSON number is listed with its verdict and no confidence, beside one whose is a number: before,
+    the one word failed the list of the whole workspace."""
+    a = person()
+    team = new_team(a)
+    said = [("high", None), ("0.7", None), (True, None), (0.7, 0.7)]
+    for n, (confidence, _) in enumerate(said, 1):
+        meta = {**archive()["metadata"], "topic": f"Option {n}?"}
+        synthesis = {
+            "decided": True,
+            "recommendation": f"Adopt option {n}.",
+            "confidence": confidence,
+        }
+        (tmp_path / f"debate_{n}.json").write_text(json.dumps(archive(metadata=meta, synthesis=synthesis)))  # fmt: skip
+    code, report = import_archive(tmp_path, a.token, team, tmp_path)
+    assert code == 0, report
+    listed = api.get(f"/ad/v1/w/{team}/debates", headers={"Authorization": f"Bearer {a.token}"})
+    assert listed.status_code == 200, listed.text
+    assert {d["topic"]: d["verdict"] for d in listed.json()["items"]} == {
+        f"Option {n}?": {"recommendation": f"Adopt option {n}.", "confidence": kept}
+        for n, (_, kept) in enumerate(said, 1)
+    }  # fmt: skip
+
+
 def test_only_a_signed_in_member_imports_into_a_team(tmp_path):
     a, c = person(), person()
     team = new_team(a)

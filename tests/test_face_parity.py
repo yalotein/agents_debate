@@ -27,7 +27,7 @@ from pydantic_core import PydanticUndefined, to_jsonable_python
 from agents_debate.errors import CODES
 from agents_debate.faces.cli import build_parser
 from agents_debate.faces.http import STREAMS, TRANSPORT, create_app
-from agents_debate.faces.mcp import UNTRUSTED, build_server
+from agents_debate.faces.mcp import UNTRUSTED, UNTRUSTED_TOOLS, build_server
 from agents_debate.i18n import catalogue
 from agents_debate.identity import Platform
 from agents_debate.service.registry import BY_ID, CAPS, FACES, REASONS, Cap
@@ -261,6 +261,12 @@ def test_mcp_tools_are_the_registry_minus_its_omissions(tools):
         assert tool.description, name
     excluded = {cap.id.replace(".", "_") for cap in CAPS if not cap.mcp}
     assert not excluded & set(tools)
+    # The note for text that others wrote is given by a hand-kept list of tool names (E11): each
+    # name is a tool the registry serves, so a tool renamed would not lose its note in silence
+    # (K:SVC-5).
+    assert UNTRUSTED_TOOLS <= set(tools), UNTRUSTED_TOOLS - set(tools)
+    for name in UNTRUSTED_TOOLS:
+        assert tools[name].description.endswith(UNTRUSTED), name
 
 
 def test_cli_leaves_are_the_registry_the_compositions_and_the_operator_commands():
