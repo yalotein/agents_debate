@@ -6,8 +6,13 @@ login. Also here: a missing tool, the redactor and where the bundle goes. The de
 are ``tests/test_live_proof.py``; the proof itself is ``docs/usage/live-proof.md``.
 """
 
+import os
+import signal
 import socket
+import subprocess
 import sys
+import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -52,7 +57,7 @@ def test_a_document_of_another_schema_fails_the_result_clause():
 def browser(member: str, obj: int) -> dict:
     """What one run keeps of a browser: the member, the browser object, and that it followed."""
     return {"member": member, "browser": obj, "contexts": 1, "viewport": L.SCREEN, "before": 0,
-            "seen": 12, "order": True, "ended": True}  # fmt: skip
+            "seen": 12, "order": True}  # fmt: skip
 
 
 def good(probe: dict) -> dict:
@@ -65,8 +70,8 @@ def good(probe: dict) -> dict:
                      "by_seat": {seats[role]: 3 for role in ("local", "connected", "a2a", "human")}},
         "human": {"speeches": 3, "answers": 1, "moves": 2},
         "browsers": [browser("member-a", 1), browser("member-b", 2)],
-        "connected": {"separate": True, "url_env": True, "mode": "600",
-                      "turns": ["t1", "t2", "t3"], "speeches": ["t3", "t1", "t2"]},
+        "connected": {"mode": "600", "turns": ["t1", "t2", "t3"], "speeches": ["t3", "t1", "t2"],
+                      "served": ["t1", "t2", "t3"]},
         "a2a": {"healthy": True, "sends": 4, "contexts": ["d:cy"]},
         "result": L.sections(document()),
         "recall": {"published": "inv-1", "event": {"status": "recalled",
@@ -95,6 +100,74 @@ def test_a_good_bundle_makes_every_clause_true(tmp_path):
                                          "a2a": "scripted", "judge": "claude_code"}  # fmt: skip
     assert summary["a2a_seat"] == "scripted" and summary["result"] == L.sections(document())
     assert not [line for line in summary["not_proven"] if "local Claude Code seat" in line]
+    # What a clause is shown by: the first debate's screens only (A's turn form is the follow-up's:
+    # A has no turn in the first debate), and the seat's own submits are in the service's log.
+    assert summary["evidence"]["two_browsers"] == [
+        f"shots/{side}-{name}.png"
+        for name in ("live-room", "people", "result")
+        for side in ("a", "b")
+    ] + ["shots/b-turn-form.png"]
+    assert summary["evidence"]["second_debate_recalls"][-1] == "shots/a-follow-up-turn-form.png"
+    assert "serve.log" in summary["evidence"]["connected_seat_second_process"]
+
+
+def test_the_summary_names_what_had_to_be_killed_at_the_end(tmp_path):
+    assert L.evaluate(filled(tmp_path, LOGGED_IN))["killed"] == []  # nothing had to be
+    killed = [
+        {"log": "serve.log", "pids": [74398, 74413, 74420]}
+    ]  # the service, its runner, a debater
+    summary = L.evaluate(filled(tmp_path, LOGGED_IN) | {"killed": killed})
+    assert summary["killed"] == killed and summary["ok"]  # said; no clause reads it
+
+
+def test_a_kill_reaches_a_debater_under_the_services_own_runner():
+    # fmt: off
+    under = {1: [2], 2: [3, 4], 4: [5]}  # the service, its runner, a debater in its own session
+    # fmt: on
+
+    def kids(pid):  # the children a process has now, as ``pgrep -P`` lists them
+        return under.get(pid, [])
+
+    assert L.tree(1, kids) == [1, 2, 3, 4, 5]  # depth-first, each parent before its children
+    assert L.tree(5, kids) == [5] and L.tree(9, kids) == [9]
+
+
+def test_the_kill_walk_reaches_a_debater_of_a_real_tree_in_its_own_session():
+    # The cleanup finds the tree by this, on every command line of it.
+    mark = f"live-proof-kill-walk {os.getpid()}"
+    sleep = f"import time; time.sleep(120)  # {mark}"
+    start = (  # a process that starts one child of its own, then waits: the service, or its runner
+        f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', %r]%s); {sleep}"
+    )
+    runner = start % (sleep, ", start_new_session=True")  # the debater: in a session of its own
+    service = subprocess.Popen([sys.executable, "-c", start % (runner, "")], start_new_session=True)
+
+    def under():  # the walk as the run makes it
+        return L.tree(service.pid, L.children)
+
+    try:
+        L.until(lambda: len(under()) == 3, seconds=20)  # the service, the runner, the debater
+        tree = under()
+        assert (
+            tree[0] == service.pid and L.children(service.pid) == tree[1:2]
+        )  # its child: the runner
+        assert L.children(tree[1]) == tree[2:]  # the runner's child: the debater, under the service
+        for pid in tree:
+            os.kill(pid, signal.SIGKILL)
+
+        def alive(pid: int) -> bool:  # a process that is gone raises; one still there answers
+            with suppress(OSError):
+                os.kill(pid, 0)
+                return True
+            return False
+
+        L.until(lambda: not any(alive(pid) for pid in tree[1:]), seconds=20)  # both are gone
+        assert service.wait(timeout=10) == -signal.SIGKILL
+    finally:  # whatever failed above, the walk included: nothing of this tree outlives the test
+        service.kill()  # it can start nothing more
+        service.wait(timeout=10)
+        time.sleep(1)  # a child it forked as it died starts its own child within a moment
+        subprocess.run(["pkill", "-KILL", "-f", mark])  # every command line of the tree carries it
 
 
 def test_two_browsers_is_false_unless_two_members_follow_the_whole_debate():
@@ -113,7 +186,7 @@ def test_two_browsers_is_false_unless_two_members_follow_the_whole_debate():
         lambda facts: facts["browsers"][0].update(before=1),  # in after the first speech
         lambda facts: facts["browsers"][0].update(seen=11),  # a speech it never showed
         lambda facts: facts["browsers"][1].update(order=False),  # another order
-        lambda facts: facts["browsers"][0].update(ended=False),  # gone before the end
+        lambda facts: facts["browsers"][1].update(seen=13),  # a speech the debate never accepted
         lambda facts: facts.update(human={"speeches": 0}),  # nobody wrote from the turn form
         lambda facts: facts.update(human={"speeches": 3, "answers": 0, "moves": 2}),  # no duty
     ]
@@ -137,17 +210,22 @@ def test_a_seat_that_never_spoke_fails_its_clause_and_so_does_a_failed_speech():
     for role, clause in own.items():
         assert [name for name, ok in clauses(role, spoken=0).items() if not ok] == [
             "local_claude_code_seat", clause]  # fmt: skip
-    # The second process took other turns than the ones accepted; its token file was readable,
-    # it was not a process of its own, or the address did not come by the variable.
+    # The second process took other turns than the ones accepted; its token file was readable; or
+    # the service's own log does not show the seat submitting each accepted turn.
     for changes in (
         {"turns": ["t1", "t2"]},
-        {"separate": False},
-        {"url_env": False},
+        {"served": ["t1", "t2"]},  # a submit the service's log does not show
+        {"served": ["t2", "t3"]},
+        {"served": []},
         {"mode": "640"},
     ):
         assert clauses("connected", **changes)["connected_seat_second_process"] is False
     assert clauses("connected", mode=0o600)["connected_seat_second_process"] is False  # a number
     assert clauses("connected", turns=["t2", "t3", "t1"])["connected_seat_second_process"] is True
+    assert (
+        clauses("connected", served=["t3", "t1", "t2", "t9"])["connected_seat_second_process"]
+        is True
+    )
     # The agent is not healthy, or the server was sent nothing, fewer turns than it spoke, or
     # no turn of this debate's.
     for changes in ({"healthy": False}, {"sends": 0}, {"sends": 2}, {"contexts": []}):
@@ -191,6 +269,7 @@ def test_a_face_is_true_only_when_every_step_of_it_held():
     assert L.evaluate(facts)["clauses"]["cli"] is False
     assert L.STEPS["http_api"] == ("create", "stream", "intervention", "pause", "resume", "result")
     assert "read_back" in L.STEPS["cli"] and "http_face" in L.STEPS["mcp"]
+    assert "events" in L.STEPS["mcp"]  # MCP follows the debate, as the watch and the stream do
 
 
 # The local Claude Code seat and the exit.
@@ -221,7 +300,7 @@ def test_the_exit_is_3_only_when_the_missing_login_left_the_local_seat_out(tmp_p
     breaks = [
         lambda facts: facts["a2a"].update(healthy=False),
         lambda facts: facts["faces"]["cli"].pop("watch"),
-        lambda facts: facts["browsers"][0].update(ended=False),
+        lambda facts: facts["browsers"][0].update(seen=11),
         lambda facts: facts["result"].update(blind_spots=0),
         lambda facts: facts["recall"].update(event=None),
         lambda facts: facts["connected"].update(mode="644"),

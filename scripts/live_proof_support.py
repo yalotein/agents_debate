@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -47,18 +48,18 @@ A2A_SEAT = "scripted"
 STEPS = {
     "http_api": ("create", "stream", "intervention", "pause", "resume", "result"),
     "cli": ("watch", "intervention", "pause", "resume", "result", "create", "read_back"),
-    "mcp": ("tools_list", "pause", "intervention", "get", "http_face", "result", "create", "read_back"),
+    "mcp": ("tools_list", "pause", "intervention", "get", "http_face", "events", "result", "create", "read_back"),
 }
 #: A debate the proof still has to stop before it lets the stack go.
 LIVE = ("queued", "running", "paused")
 #: The files of the bundle that show each clause (the ones the run wrote).
 FILES = {
-    "two_browsers": tuple(f"shots/{side}-{name}.png" for name in ("live-room", "people", "turn-form", "result") for side in ("a", "b")),
+    "two_browsers": tuple(f"shots/{side}-{name}.png" for name in ("live-room", "people", "result") for side in ("a", "b")) + ("shots/b-turn-form.png",),
     "local_claude_code_seat": ("debate-1.events.json", "probe.json"),  # the probe says why, when it is skipped
-    "connected_seat_second_process": ("seat.log", "debate-1.events.json"),
+    "connected_seat_second_process": ("seat.log", "serve.log", "debate-1.events.json"),
     "remote_a2a_seat": ("a2a-server.json", "debate-1.events.json"),
     "result_document": ("debate-1.result.json", "shots/a-result.png", "shots/b-result.png"),
-    "second_debate_recalls": ("debate-2.events.json", "debate-1.events.json", "shots/a-follow-up-memory.png", "shots/b-follow-up-memory.png"),
+    "second_debate_recalls": ("debate-2.events.json", "debate-1.events.json", "shots/a-follow-up-memory.png", "shots/b-follow-up-memory.png", "shots/a-follow-up-turn-form.png"),
     "cli": ("faces/cli.json", "faces/cli-watch.jsonl"),
     "http_api": ("faces/http_api.json", "faces/http-stream.json"),
     "mcp": ("faces/mcp.json",),
@@ -81,6 +82,24 @@ def apart(work, *args):
     """``anyio.run(work, *args)`` in a thread of its own: the browsers hold the main thread's loop."""
     with ThreadPoolExecutor(1) as pool:
         return pool.submit(anyio.run, work, *args).result()
+
+
+def children(pid: int) -> list[int]:
+    """A process's children, by pid, as ``pgrep -P`` lists them (``serve --with-runner`` has one:
+    its runner)."""
+    found = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True)
+    return [int(child) for child in found.stdout.split()]
+
+
+def tree(pid: int, kids) -> list[int]:
+    """``pid`` and every process under it, each after its parent (``kids(pid)``: a process's
+    children, as :func:`children` lists them). A debater the service's own runner started is a
+    grandchild in a session of its own: killing a process and its children alone leaves it
+    running."""
+    under = [pid]
+    for child in kids(pid):
+        under += tree(child, kids)
+    return under
 
 
 def stream_types(base: str, token: str, path: str) -> list[str]:
@@ -155,12 +174,23 @@ def sections(document: dict) -> dict:
     # fmt: on
 
 
-def took_part(f: dict, d: str, items: list[dict], log: str, sends: list[dict], agent: dict) -> None:
+def served(access: str) -> list[str]:
+    """The turns the service's own access log shows submitted under a seat token, each once: a
+    ``POST /ad/v1/w/me/turns/<id>/speech`` line it answered 200."""
+    return sorted(
+        set(re.findall(r'POST /ad/v1/w/me/turns/([0-9a-f-]{36})/speech HTTP/1\.1" 200', access))
+    )
+
+
+def took_part(
+    f: dict, d: str, items: list[dict], log: str, access: str, sends: list[dict], agent: dict
+) -> None:
     """Fills ``f`` (the run's facts) from a debate's stored events ``items``, the second process's
-    ``log``, the A2A server's ``sends`` and the remote agent's row ``agent``: ``speeches`` (which
-    seat had what accepted, and the order), ``human`` (the person's speeches from the turn form,
-    with the duties they answered), ``connected`` (the turns the second process took and had
-    accepted) and ``a2a``. An intervention a face posted counts once a speaker was handed it."""
+    ``log``, the service's own access log ``access``, the A2A server's ``sends`` and the remote
+    agent's row ``agent``: ``speeches`` (which seat had what accepted, and the order), ``human``
+    (the person's speeches from the turn form, with the duties they answered), ``connected`` (the
+    turns the second process took, the ones it had accepted, and the ones the service shows it
+    submitting) and ``a2a``. An intervention a face posted counts once a speaker was handed it."""
     # fmt: off
     seats = f["seats"]
     accepted = [event for event in items if event["type"] == "speech.accepted"]
@@ -172,7 +202,8 @@ def took_part(f: dict, d: str, items: list[dict], log: str, sends: list[dict], a
     for face in STEPS:  # an intervention counts once a speaker was handed it
         if entry := f["faces"][face].get("intervention"):
             entry["ok"] = entry["ok"] and entry.get("intervention_id") in delivered
-    f["connected"] |= {"turns": re.findall(r"turn ([0-9a-f-]{36}) \(round", log), "speeches": [event["payload"]["turn_id"] for event in accepted if event["seat_id"] == seats["connected"]]}
+    f["connected"] |= {"turns": re.findall(r"turn ([0-9a-f-]{36}) \(round", log), "speeches": [event["payload"]["turn_id"] for event in accepted if event["seat_id"] == seats["connected"]],
+                     "served": served(access)}
     sent = [send["message"] for send in sends if send["message"].get("contextId") == f"{d}:{seats['a2a']}"]
     f["a2a"] = {"sdk": version("a2a-sdk"), "binding": "HTTP+JSON 1.0 on loopback", "healthy": agent["status"] == "healthy", "sends": len(sent),
                 "contexts": sorted({message["contextId"] for message in sent}), "message_ids": [message["messageId"] for message in sent]}
@@ -193,6 +224,7 @@ def not_proven(facts: dict, logged: bool) -> list[str]:
         *(["The local Claude Code seat: a scripted stand-in played Ada, since a debater's call cannot log in (" + KEY + ")",
            "The connected seat's second process on the real CLI: the stand-in answered in it too",
            "The judge on the real CLI: the stand-in wrote the verdict"] if not logged else []),
+        "What each debater was spawned with: the product does not log the command it starts a debater with, so the bundle holds no spawn record; the flags are the product's code, which the proof does not change",
         "Codex: the proof seats no Codex seat, so none is offered or run",
         "Feishu: the bridge is not run",
         "Chinese and dark screens: both browsers run in English, in the light theme",
@@ -227,10 +259,11 @@ def evaluate(facts: dict) -> dict:
 
     def follows(browser: dict | None) -> bool:
         """Its own browser, one context of 1440x900, in the room before the first speech, and still
-        there, in one order, with every speech, when the debate ended."""
-        kept = ("contexts", "viewport", "before", "order", "ended", "seen")
+        there, in one order, with every speech, once both rooms showed the link to the report (a
+        room that left before breaks the run there: no fact of it is written)."""
+        kept = ("contexts", "viewport", "before", "order", "seen")
         seen = speeches.get("accepted", 0)  # every speech the debate accepted, in the stored order
-        return bool(browser) and seen > 0 and tuple(browser.get(k) for k in kept) == (1, SCREEN, 0, True, True, seen)  # fmt: skip
+        return bool(browser) and seen > 0 and tuple(browser.get(k) for k in kept) == (1, SCREEN, 0, True, seen)  # fmt: skip
 
     connected, remote, recall = f.get("connected", {}), f.get("a2a", {}), f.get("recall", {})
     human, faces = f.get("human", {}), f.get("faces", {})
@@ -240,7 +273,7 @@ def evaluate(facts: dict) -> dict:
     clauses = {
         "two_browsers": follows(first) and follows(second) and first["member"] != second["member"] and first["browser"] != second["browser"] and form(human),
         "local_claude_code_seat": logged and f.get("seat_providers", {}).get("local") == "claude_code" and heard("local"),
-        "connected_seat_second_process": heard("connected") and took and all(connected.get(k) is True for k in ("separate", "url_env")) and connected.get("mode") == "600",
+        "connected_seat_second_process": heard("connected") and took and set(connected.get("served") or []) >= set(connected.get("turns") or []) and connected.get("mode") == "600",
         "remote_a2a_seat": heard("a2a") and remote.get("healthy") is True and remote.get("sends", 0) >= spoken("a2a") and bool(remote.get("contexts")),
         "result_document": document_holds(f.get("result", {})),
         "second_debate_recalls": bool(recall.get("published")) and any((item or {}).get("id") == recall.get("published") for item in (recall.get("event") or {}).get("investigations") or []),
@@ -265,6 +298,7 @@ def evaluate(facts: dict) -> dict:
         "not_proven": not_proven(f, logged),
         "result": f.get("result", {}),
         "probe": probe,
+        "killed": f.get("killed", []),  # empty unless a process had to be killed at the end
         "run": {name: f.get(name) for name in kept},
         "error": f.get("error"),
     }
@@ -286,12 +320,13 @@ def exit_code(summary: dict) -> int:
 
 
 def bundle_dir() -> Path:
-    """``AD_LIVE_PROOF_OUT``, else a new folder under /tmp/ad-live-proof: never in the checkout."""
+    """``AD_LIVE_PROOF_OUT``, else a new folder under /tmp/agents-debate-live-proof: never in the
+    checkout."""
     given = os.environ.get("AD_LIVE_PROOF_OUT", "").strip()
     if given:
         out = Path(given).expanduser().resolve()
     else:
-        parent = Path("/tmp/ad-live-proof")
+        parent = Path("/tmp/agents-debate-live-proof")
         parent.mkdir(parents=True, exist_ok=True)
         out = Path(tempfile.mkdtemp(prefix="run.", dir=parent))
     root = ROOT.resolve()

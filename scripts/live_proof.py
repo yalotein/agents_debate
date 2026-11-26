@@ -47,6 +47,7 @@ class Proof:
     def __init__(self, out: Path, work: Path) -> None:
         self.out, self.shots, self.work, self.gate = out, out / "shots", work, work / "go"
         self.redactor, self.facts, self.started = L.Redactor(), {}, []
+        self.logs: dict[int, str] = {}  # each started process's pid: the file its output goes to
         self.http = httpx.Client(trust_env=False, timeout=60)  # the HTTP face's own client
         self.base = self.team = self.d = self.later = ""  # the debate and its follow-up
         self.a = self.b = None  # type: ignore[assignment]  # the two members, once their accounts exist
@@ -72,6 +73,7 @@ class Proof:
         log = out.endswith(".log")  # a log keeps stderr too; a transcript is stdout only
         process = subprocess.Popen(words, env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=(self.work / out).open("ab" if log else "wb"), stderr=subprocess.STDOUT if log else subprocess.DEVNULL)  # fmt: skip
         self.started.append(process)
+        self.logs[process.pid] = out
         return process
 
     def call(self, cap: str, **fields: object) -> tuple[int, object]:
@@ -166,6 +168,7 @@ def run(p: Proof) -> None:
     with L.remote(D.SPEECHES) as remote:  # the A2A seat's server, on loopback
         serve, p.base = serve_with_runner(first, p.work / "serve.log")
         p.started.append(serve)
+        p.logs[serve.pid] = "serve.log"
         try:
             debate = seats(p, remote, serve)
             p.d = debate["id"]
@@ -184,24 +187,22 @@ def run(p: Proof) -> None:
             for process in reversed(p.started):
                 with suppress(subprocess.TimeoutExpired):
                     process.wait(timeout=60)
-                if process.poll() is None:  # a stream that never ended holds it: killed with its children
-                    for pid in (process.pid, *children(process)):
-                        os.kill(pid, signal.SIGKILL)
+                if process.poll() is None:  # a stream that never ended holds it: killed with all under it
+                    pids = L.tree(process.pid, L.children)  # a debater under the runner is a grandchild
+                    for pid in pids:
+                        with suppress(OSError):  # gone between the walk and the kill
+                            os.kill(pid, signal.SIGKILL)
+                    p.facts.setdefault("killed", []).append({"log": p.logs.get(process.pid), "pids": pids})
                 with suppress(subprocess.TimeoutExpired):
                     process.wait(timeout=60)
             p.http.close()
             for log in sorted(p.work.glob("*.log")):
-                p.keep(log.name, log.read_text(errors="replace"))
+                if not (p.out / log.name).exists():  # seat.log was kept as its clause read it
+                    p.keep(log.name, log.read_text(errors="replace"))
             watch = p.work / "cli-watch.jsonl"
             if watch.is_file():
                 p.keep("faces/cli-watch.jsonl", watch.read_text(errors="replace"))
     # fmt: on
-
-
-def children(process) -> list[int]:
-    """A process's children (``serve --with-runner`` has one: its runner)."""
-    found = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
-    return [int(pid) for pid in found.stdout.split()]
 
 
 def seats(p: Proof, remote, serve) -> dict:
@@ -224,9 +225,8 @@ def seats(p: Proof, remote, serve) -> dict:
     seat = p.spawn(words, "seat.log", dict(os.environ))  # a second process takes the connected seat
     p.spawn([*DEBATE, "runner", "--kinds", "claude_code,a2a"], "runner-a2a.log", dict(os.environ))
     p.facts["connected"] = {
-        "separate": seat.pid not in (serve.pid, os.getpid()), "serve_pid": serve.pid, "seat_pid": seat.pid,
-        "mode": oct(stat.S_IMODE(token_file.stat().st_mode))[2:], "url_env": os.environ["AGENTS_DEBATE_URL"] == p.base,
-        "command": [*words[:-1], "<token file>"],
+        "serve_pid": serve.pid, "seat_pid": seat.pid,  # what was started (the clause reads what was logged)
+        "mode": oct(stat.S_IMODE(token_file.stat().st_mode))[2:], "command": [*words[:-1], "<token file>"],
     }
     debate = p.ok("debates.create", 201, topic=D.TOPIC, seats=D.ROSTER, config=D.CONFIG)
     p.note("http_api", "create", "POST /ad/v1/w/<team>/debates (as A)", True, id=debate["id"], status=debate["status"])
@@ -245,7 +245,7 @@ def main() -> int:
         return 2
     out = L.bundle_dir()
     (out / "shots").mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="ad-live-proof-"))
+    work = Path(tempfile.mkdtemp(prefix="agents-debate-live-proof-"))
     p = Proof(out, work)
     p.facts = L.blank(L.login_probe())
     probe = p.facts["probe"]

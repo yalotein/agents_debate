@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Usage: AD_GATE_PG_PORT=55543 bash scripts/live_proof.sh
 # Env:   AD_GATE_AM_ROOT (the agents_memory checkout; default ../agents_memory), AD_GATE_PG_PORT
 #        (default 55492), AD_LIVE_PROOF_OUT (the evidence bundle's folder; default: a new
-#        /tmp/ad-live-proof/run.*), PY (default: this checkout's .venv/bin/python), C (container
+#        /tmp/agents-debate-live-proof/run.*), PY (default: this checkout's .venv/bin/python), C (container
 #        runtime).
 # Exit:  the proof's own. 0 every clause true; 1 a clause this host could have proven is false,
 #        or the run broke; 2 a tool is missing; 3 the run came to its end with the local Claude

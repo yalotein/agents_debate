@@ -1,8 +1,10 @@
 """The debate the proof plays, on the stack ``live_proof.py`` started: its script (``SPEECHES``,
 ``TURNS``, ``ORDER``: every text is written here, no model wrote any of it), the two browsers that
 follow it (``two_browsers``) and the three faces that steer and read it (``steer``, ``after``);
-``asked`` and ``talk`` are the proof's MCP client. A step's last line goes into ``p.facts``
-(``Proof.note``), and ``live_proof_support`` reads those and says which clause is true.
+``asked`` and ``talk`` are the proof's MCP client. Each face follows the debate its own way (the
+CLI's ``debates watch``, the API's event stream, MCP's ``debate_events``). A step's last line goes
+into ``p.facts`` (``Proof.note``), and ``live_proof_support`` reads those and says which clause is
+true.
 """
 
 from __future__ import annotations
@@ -24,7 +26,9 @@ from tests.runner.scripted import JOIN_VERDICT, say
 if TYPE_CHECKING:  # the run's own context: ``live_proof`` imports this module
     from scripts.live_proof import Proof
 
-TOOLS = {"debate_pause", "debate_resume", "debate_intervene", "debate_get", "debate_create", "debate_result"}  # fmt: skip
+TOOLS = {"debate_pause", "debate_resume", "debate_intervene", "debate_get", "debate_create", "debate_result", "debate_events"}  # fmt: skip
+#: The MCP face of ``events.list``, which the CLI's watch polls: here, one page read after the end.
+EVENTS = "debate_events"
 
 # The debate: four debater seats (A the local one, B the connected one, C the remote one, D the
 # person's) and a judge, over three rounds: opening, rebuttal, closing. The first speaker moves one
@@ -144,7 +148,8 @@ def told(events: list[dict]) -> bool:
 
 async def asked(session, calls: list[tuple[str, dict]]) -> list[dict]:
     """``calls`` in order, each as one record: the tool, its arguments, its error, and what it
-    answers of a debate's id and status, a document's schema and an intervention's id."""
+    answers of a debate's id and status, a document's schema and an intervention's id. A page of
+    events keeps every item's seq and type too (``items``): ``told`` reads a follow from them."""
     # fmt: off
     if calls[0][0] == "tools/list":
         names = [tool.name for tool in (await session.list_tools()).tools]
@@ -153,7 +158,8 @@ async def asked(session, calls: list[tuple[str, dict]]) -> list[dict]:
     for tool, arguments in calls:
         result = await session.call_tool(tool, arguments)
         body = result.structuredContent or {}
-        records.append({"tool": tool, "arguments": arguments, "error": body.get("error") if result.isError else None, **{key: body[key] for key in ("id", "status", "schema", "intervention_id") if key in body}, "answer": json.dumps(body, ensure_ascii=False)[:2000]})
+        page = {"items": [{"seq": item["seq"], "type": item["type"]} for item in body.get("items") or []]} if tool == EVENTS else {}
+        records.append({"tool": tool, "arguments": arguments, "error": body.get("error") if result.isError else None, **{key: body[key] for key in ("id", "status", "schema", "intervention_id") if key in body}, **page, "answer": json.dumps(body, ensure_ascii=False)[:2000]})
     return records
 
 
@@ -236,7 +242,7 @@ def two_browsers(p: Proof, pw, remote, debate: dict, gate: Path | None) -> None:
     shown = [[article.get_attribute("id") for article in page.locator("article.speech").all()] for page in (host, guest)]
     wanted = [f"seq-{seq}" for seq in p.facts["speeches"]["seqs"]]  # each accepted speech, in its stored order
     for fact, ids in zip(p.facts["browsers"], shown):
-        fact |= {"seen": len(ids), "order": ids == wanted, "ended": True}
+        fact |= {"seen": len(ids), "order": ids == wanted}
     with suppress(subprocess.TimeoutExpired):  # still running at the end: the step reads false below
         watch.wait(timeout=180)
     watched = [json.loads(line) for line in (p.work / "cli-watch.jsonl").read_text().splitlines() if line.startswith("{")]
@@ -263,7 +269,7 @@ def two_browsers(p: Proof, pw, remote, debate: dict, gate: Path | None) -> None:
         p.shot(page, f"{name}-follow-up-memory")
     p.wait_turn(host)  # the follow-up's human seat is its starter's: A's own turn form
     flow.turn_form(host)
-    p.shot(host, "a-turn-form")
+    p.shot(host, "a-follow-up-turn-form")
     # fmt: on
 
 
@@ -305,22 +311,25 @@ def steer(p: Proof, d: str) -> None:
 
 
 def collected(p: Proof, d: str, remote) -> None:
-    """The debate's stored events, the seat process's log and the A2A server's sends, read into the
-    facts (``L.took_part``: who spoke, what the turn form answered, what each face's intervention
-    reached); the events and the sends are kept in the bundle."""
+    """The debate's stored events, the seat process's log, the service's own access log and the A2A
+    server's sends, read into the facts (``L.took_part``: who spoke, what the turn form answered,
+    what each face's intervention reached); the events, the seat's log as it was read and the sends
+    are kept in the bundle."""
     items = p.keep_events(d, "debate-1.events.json")
     # fmt: off
     log = (p.work / "seat.log").read_text(errors="replace")
+    access = (p.work / "serve.log").read_text(errors="replace")  # the service's own record of what it was asked
     agent = p.ok("agents.get", agent_id="cy-remote")  # healthy once its card was read and its probe answered
-    L.took_part(p.facts, d, items, log, remote.state.sends, agent)
+    L.took_part(p.facts, d, items, log, access, remote.state.sends, agent)
     p.keep("a2a-server.json", p.redactor.json({"sent": remote.state.sends, **p.facts["a2a"]}))
+    p.keep("seat.log", log)  # as the clause read it: by the end of the run the log holds the follow-up's turn too
     # fmt: on
 
 
 def after(p: Proof, d: str) -> str:
-    """After the end: the result from each face; a draft from the CLI and one from an MCP tool, each
-    read back over HTTP; A publishes; the follow-up is created and started, and recalls. Returns
-    the follow-up's id."""
+    """After the end: the debate's events through MCP (how that face follows it), the result from
+    each face; a draft from the CLI and one from an MCP tool, each read back over HTTP; A
+    publishes; the follow-up is created and started, and recalls. Returns the follow-up's id."""
     ws = {"workspace_id": p.team}
     result = p.ok("result.get", debate_id=d)
     p.facts["result"] = L.sections(result)
@@ -330,6 +339,7 @@ def after(p: Proof, d: str) -> str:
     p.cli("result", "result", "show", d, "--format", "json", ok=lambda code, body: code == 0 and body.get("schema") == L.SCHEMA)
     p.mcp(
         "stdio",
+        ("events", EVENTS, {"debate_id": d, **ws, "limit": 200}, lambda answer: not answer["error"] and told(answer["items"])),
         ("result", "debate_result", {"debate_id": d, **ws}, lambda answer: not answer["error"] and answer.get("schema") == L.SCHEMA),
         ("create", "debate_create", {"topic": DRAFTS["mcp"], "seats": DRAFT_SEATS, **ws}, lambda answer: not answer["error"] and answer.get("status") == "draft"),
     )

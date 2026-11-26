@@ -1,11 +1,15 @@
 """The debate the live proof plays, through the hub's own ledger the way ``runner/test_scripted_cli.py``
 plays the join script: no duty skipped, no footer item dropped, the person's duties are the ones
 the turn form answers, and the ledger ends with a concession, an open question and blind spots.
-Also the result document's sections, what the stored events say about who took part, and the
-scripted A2A server behind the product's own client. The clauses that read a run's facts are
+Also what a reader was told (the CLI's watch, the stream, an MCP page of events), the result
+document's sections, what the stored events say about who took part, and the scripted A2A server
+behind the product's own client. The clauses that read a run's facts are
 ``tests/test_live_proof_clauses.py``; the proof itself is ``docs/usage/live-proof.md``.
 """
 
+from types import SimpleNamespace
+
+import anyio
 import pytest
 
 from agents_debate.engine.judge import no_synthesis, parse_judge_output
@@ -91,9 +95,47 @@ def test_the_script_key_is_the_seat_and_the_stage_of_a_turn():
     assert [L._key(text("C", stage)) for stage in (OPENING, REBUTTAL, CLOSING)] == [
         "C:opening", "C:rebuttal", "C:closing"]  # fmt: skip
     assert L._key("A note from the HTTP API") is None  # no seat and stage: no speech
-    with pytest.raises(KeyError):
-        L.scripted(D.SPEECHES, text("E", OPENING))  # never a default speech
+    assert L._key(text("C", "a stage the script does not name")) is None  # a known seat, no stage
+    for unknown in (text("E", OPENING), text("A", "no stage here")):
+        with pytest.raises(KeyError):
+            L.scripted(D.SPEECHES, unknown)  # never a default speech
     assert L.scripted(D.SPEECHES, a2a.PROBE_TEXT) == "The remote debater is here."  # agents.check
+
+
+# What a reader was told.
+
+
+def test_a_whole_follow_is_every_speech_and_then_the_end():
+    speeches = [{"type": "speech.accepted"} for _ in D.ORDER]
+    end = {"type": "debate.completed"}
+    assert D.told([*speeches, end])
+    assert not D.told(speeches)  # no end: the reader stopped early
+    assert not D.told([*speeches[:11], end])  # a speech short
+    assert not D.told(
+        [*speeches[:11], {"type": "speech.failed"}, end]
+    )  # a failed speech is no speech
+
+
+def test_the_mcp_record_of_an_events_page_keeps_what_a_follow_is_read_from():
+    class Session:  # the client's session: every call answers with one body
+        def __init__(self, body: dict, failed: bool = False) -> None:
+            self.body, self.failed = body, failed
+
+        async def call_tool(self, tool: str, arguments: dict):
+            return SimpleNamespace(isError=self.failed, structuredContent=self.body)
+
+    speeches = [{"seq": seq, "type": "speech.accepted"} for seq in range(19, 31)]
+    end = {"seq": 78, "type": "debate.completed"}
+    call = [("debate_events", {"debate_id": "d"})]
+    (record,) = anyio.run(D.asked, Session({"items": [*speeches, end], "last_seq": 78}), call)
+    assert record["tool"] == "debate_events" and record["arguments"] == {"debate_id": "d"}
+    assert record["error"] is None and D.told(record["items"])  # the whole debate, in one page
+    (short,) = anyio.run(D.asked, Session({"items": speeches, "last_seq": 30}), call)
+    assert not D.told(short["items"])  # a page that stops before the end
+    (failed,) = anyio.run(D.asked, Session({"error": {"code": "NOT_FOUND"}}, failed=True), call)
+    assert failed["error"] == {"code": "NOT_FOUND"} and failed["items"] == []  # no page came
+    (other,) = anyio.run(D.asked, Session({"id": "d", "status": "draft"}), [("debate_create", {})])
+    assert other["id"] == "d" and "items" not in other  # only a page of events keeps its items
 
 
 # The result document.
@@ -147,7 +189,7 @@ def test_what_the_stored_events_say_about_who_took_part():
     def event(seq, kind, role, **payload):
         return {"seq": seq, "type": kind, "seat_id": seats.get(role), "payload": payload}
 
-    facts = L.blank(NOT_LOGGED_IN) | {"seats": seats, "connected": {"separate": True}}
+    facts = L.blank(NOT_LOGGED_IN) | {"seats": seats, "connected": {"mode": "600"}}
     faces = facts["faces"]
     # fmt: off
     faces["cli"]["intervention"] = {"call": "debates say", "ok": True, "intervention_id": "i-cli"}
@@ -163,15 +205,30 @@ def test_what_the_stored_events_say_about_who_took_part():
         event(24, "speech.accepted", "human", turn_id="t5"),  # a footer the ledger could not read
     ]
     log = f"waiting for a turn ...\nturn {TURN} (round 1, opening) ...\nsubmitted\n"
+    line = 'INFO:     127.0.0.1:52005 - "%s /ad/v1/w/me/turns/%s/speech HTTP/1.1" %s\n'
+    access = (  # the service's own log: the seat's submit, and lines that are not one
+        line % ("POST", TURN, "200 OK")
+        + line % ("POST", TURN, "200 OK")
+        + line % ("GET", "00000000-0000-0000-0000-0000000000fd", "200 OK")
+        + line % ("POST", "00000000-0000-0000-0000-0000000000ff", "409 Conflict")
+        + 'INFO:     127.0.0.1:52005 - "POST /ad/v1/w/team_x/debates/d/turns/00000000-0000-0000-0000-0000000000fe/speech HTTP/1.1" 200 OK\n'
+        + 'INFO:     127.0.0.1:52005 - "POST /ad/v1/w/me/turns/next HTTP/1.1" 200 OK\n'
+    )
+    assert L.served(access) == [TURN] and L.served("") == []  # once, whatever else the log holds
     sends = [{"message": {"contextId": "d:a2a-id", "messageId": "t2"}}, {"message": {"contextId": "probe", "messageId": "p1"}}]  # the check's own turn
     # fmt: on
-    L.took_part(facts, "d", items, log, sends, {"status": "healthy"})
+    L.took_part(facts, "d", items, log, access, sends, {"status": "healthy"})
     assert facts["speeches"] == {"accepted": 4, "failed": 1, "seqs": [19, 20, 23, 24],
                                  "by_seat": {"local-id": 1, "a2a-id": 1, "human-id": 2}}  # fmt: skip
     assert facts["human"] == {"speeches": 2, "answers": 1, "moves": 1}
     assert faces["cli"]["intervention"]["ok"] is True  # handed to a speaker
     assert faces["mcp"]["intervention"]["ok"] is False  # posted, never handed on
-    assert facts["connected"] == {"separate": True, "turns": [TURN], "speeches": []}  # it failed
+    assert facts["connected"] == {
+        "mode": "600",
+        "turns": [TURN],
+        "speeches": [],
+        "served": [TURN],
+    }  # it failed
     assert facts["a2a"] == {"sdk": facts["a2a"]["sdk"], "binding": "HTTP+JSON 1.0 on loopback",
                             "healthy": True, "sends": 1, "contexts": ["d:a2a-id"],
                             "message_ids": ["t2"]}  # fmt: skip
