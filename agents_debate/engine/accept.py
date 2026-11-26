@@ -163,6 +163,8 @@ def failed_speech_command(
             agent_state["circuit_state"] = "open"
             agent_state["circuit_reopen_round"] = state.get("current_round", 0) + 1
             agent_state["is_active"] = False
+    # Said on the failure line, so the runner can store the mute as its own event (ADENG-3).
+    error_message["metadata"]["circuit_opened"] = circuit_opened
 
     new_messages = append_messages(state, *consumed_human_messages, error_message)
     if circuit_opened:

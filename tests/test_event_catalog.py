@@ -41,8 +41,12 @@ DESIGN = {
 
 
 def written() -> dict[str, str]:
+    """Every quoted ``family.word`` and the first file that quotes it. The catalogue's own list
+    (``service/events.py``) does not count: it quotes every type, written or not (ADWEB-3)."""
     found: dict[str, str] = {}
     for path in [*PACKAGE.rglob("*.py"), *PACKAGE.rglob("*.sql")]:
+        if path.parent.name == "service" and path.name == "events.py":
+            continue
         for match in LITERAL.finditer(path.read_text("utf-8")):
             found.setdefault(match.group(1), str(path.relative_to(PACKAGE)))
     return found
@@ -54,6 +58,13 @@ def test_every_type_the_code_writes_is_in_the_catalogue():
                if t not in EVENT_TYPES and t not in LIVE_FRAMES and t not in NOT_EVENTS}  # fmt: skip
     assert not unknown, f"add these to EVENT_TYPES (design 10 section 4) or NOT_EVENTS: {unknown}"
     assert {"speech.imported", "debate.imported", "speech.accepted"} <= set(found)
+
+
+def test_every_type_in_the_catalogue_is_written_somewhere():
+    """R1 lenses:ADWEB-3: ``seat.muted`` sat in the catalogue and nowhere else, and the web waited
+    on an event that never came. A type nothing writes is not read from the catalogue alone."""
+    found = written()
+    assert [t for t in EVENT_TYPES if t not in found] == []
 
 
 def test_the_catalogue_is_the_design_and_capabilities_emit_only_from_it():

@@ -1,7 +1,7 @@
 // Row 6.3's own logic: what the room works out from the debate and its events.
 import { describe, expect, it } from 'vitest'
 import type { Debate, DebateEvent } from './api/debates'
-import { duration, messageStates, nextSpeakers, openTurn, runSeconds, stageRail, turnClock } from './pages/room/live'
+import { duration, messageStates, mutedSeats, nextSpeakers, openTurn, runSeconds, stageRail, turnClock } from './pages/room/live'
 
 const seat = (id: string, position: number, stance = 'support', kind = 'claude_code') =>
   ({ id, name: id.toUpperCase(), stance, kind, role: '', position, status: 'active' }) as Debate['seats'][number]
@@ -46,6 +46,15 @@ describe('the next two speakers', () => {
   it('leave a muted seat out', () => {
     const events = [event('seat.muted', {}, 'b'), event('turn.claimed', { turnId: 't1' }, 'a', 1)]
     expect(ids(nextSpeakers(debate, events, openTurn(debate, events)))).toEqual(['c', 'c']) // C ends round 1 and opens round 2
+  })
+
+  it('count a muted seat as back once a speech of its own is accepted after the mute (ADWEB-3)', () => {
+    // The engine lets a muted seat back in a later round; a probe that speaks closes its breaker.
+    expect([...mutedSeats([event('seat.muted', {}, 'b'), event('speech.accepted', {}, 'a', 2)])]).toEqual(['b'])
+    expect([...mutedSeats([event('seat.muted', {}, 'b'), event('speech.accepted', {}, 'b', 2)])]).toEqual([])
+    expect([...mutedSeats([event('seat.muted', {}, 'b'), event('speech.accepted', {}, 'b', 2), event('seat.muted', {}, 'b', 3)])]).toEqual(['b']) // and muted again
+    const back = [event('seat.muted', {}, 'b'), event('speech.accepted', {}, 'b', 2), event('turn.claimed', { turnId: 't1' }, 'a', 3)]
+    expect(ids(nextSpeakers(debate, back, openTurn(debate, back)))).toEqual(['c', 'b']) // round 3 opens with C, then B
   })
 })
 

@@ -14,7 +14,7 @@ import SeatLine from '../../components/SeatLine.vue'
 import { absolute, when } from '../../format'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
-import type { Turn } from './live'
+import { mutedSeats, type Turn } from './live'
 
 const props = defineProps<{ turn: Turn | null; letters: Map<string, string>; locked: boolean; now?: number }>()
 const { t } = useI18n()
@@ -26,7 +26,7 @@ const error = ref<ApiError | null>(null)
 const RANK = { support: 0, oppose: 1, neutral: 2, judge: 3 }
 const seats = computed(() => [...(debate.value?.seats ?? [])].sort((a, b) => RANK[a.stance] - RANK[b.stance] || a.position - b.position))
 const here = computed(() => new Set(presence.value.map((p) => p.userId)))
-const muted = computed(() => new Set(events.value.filter((e) => e.type === 'seat.muted').map((e) => e.seatId)))
+const muted = computed(() => mutedSeats(events.value))
 const spoke = computed(() => {
   const count = new Map<string, number>()
   for (const e of events.value) if (e.type === 'speech.accepted' && e.seatId) count.set(e.seatId, (count.get(e.seatId) ?? 0) + 1)

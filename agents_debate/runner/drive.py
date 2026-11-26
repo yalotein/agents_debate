@@ -439,6 +439,26 @@ class Driver:
             }  # fmt: skip
         c = self.claim
         seq = store.append(conn, c, kind, payload, round_=turn["round"], seat_id=turn["seat_id"])
+        if failed and speech["metadata"].get("circuit_opened"):
+            # The breaker muted the seat: the room's People panel and its forecast read it from
+            # this event (ADENG-3), and the seat's row says so until it speaks again.
+            seat = state.get("agents", {}).get(turn["seat"]) or {}
+            store.append(
+                conn, c, "seat.muted",
+                {"code": code, "reopen_round": seat.get("circuit_reopen_round")},
+                round_=turn["round"], seat_id=turn["seat_id"],
+            )  # fmt: skip
+            conn.execute(
+                "UPDATE agents_debate.seats SET status = 'muted', muted_until_round = %s"
+                " WHERE id = %s",
+                (seat.get("circuit_reopen_round"), turn["seat_id"]),
+            )
+        elif not failed:  # a muted seat that speaks again closed its breaker
+            conn.execute(
+                "UPDATE agents_debate.seats SET status = 'active', muted_until_round = NULL"
+                " WHERE id = %s AND status = 'muted'",
+                (turn["seat_id"],),
+            )
         updated = conn.execute(
             "UPDATE agents_debate.turns SET status = %s, text = %s, sources = %s::jsonb,"
             " speech_seq = %s, error_code = %s, obligations = %s::jsonb WHERE id = %s"

@@ -70,12 +70,27 @@ export function order(debate: Debate, round: number, muted: Set<string>): SeatOu
 export const roundsOf = (debate: Debate) => Number((debate.config as { rounds?: number }).rounds ?? 0)
 
 /**
+ * The seats muted now: muted by `seat.muted`, and with no accepted speech of their own after it.
+ * The engine lets a muted seat back in a later round (a probe that speaks closes its breaker),
+ * and mutes it again when the probe fails (ADWEB-3).
+ */
+export function mutedSeats(events: DebateEvent[]): Set<string> {
+  const muted = new Map<string, number>()
+  for (const e of events) {
+    if (!e.seatId) continue
+    if (e.type === 'seat.muted') muted.set(e.seatId, e.seq)
+    else if (e.type === 'speech.accepted' && (muted.get(e.seatId) ?? Infinity) < e.seq) muted.delete(e.seatId)
+  }
+  return new Set(muted.keys())
+}
+
+/**
  * Who speaks after the turn in flight: the seats of this round that have not spoken, then the next
  * rounds' order, then the judge after the last round. At most `count`.
  * shortcut: a muted seat stays out of the forecast; the engine may let it back in a later round.
  */
 export function nextSpeakers(debate: Debate, events: DebateEvent[], turn: Turn | null, count = 2): SeatOut[] {
-  const muted = new Set(events.filter((e) => e.type === 'seat.muted' && e.seatId).map((e) => e.seatId as string))
+  const muted = mutedSeats(events)
   const rounds = roundsOf(debate)
   let round = turn?.round || debate.round || 1
   const spoken = new Set(events.filter((e) => SPOKEN.has(e.type) && e.round === round).map((e) => e.seatId))
