@@ -242,6 +242,7 @@
   "cli.provision.placeholder": "{name} 缺失或仍是占位值（请运行 scripts/gen_secrets.sh）",
   "cli.provision.usage": "用法：agents-debate provision（设置取自环境变量）",
   "cli.provision.wrong_owner": "schema {schema} 归 {owner} 所有，而不是 ad_migrate",
+  "cli.run.declined": "未输入发言；已放弃该回合。",
   "cli.run.publish_failed": "未发布到记忆：{message}",
   "cli.run.publish_waiting": "记忆服务要求放慢：已写入 {done}/{calls} 项，其余 {seconds} 秒后继续。",
   "cli.run.published": "已发布到记忆：{findings} 条发现（{open} 条未决），{ruled_out} 条已排除，{sources} 个来源。",

@@ -2,7 +2,9 @@
 
 ``run TOPIC [create flags] [--no-publish] [--timeout S]`` creates and starts a debate, follows
 its events on stderr, takes the caller's own human seats from the terminal when their turn is
-offered (the person types the speech; a closed stdin declines it), publishes the ended debate to
+offered (the person types the speech; a closed stdin declines it; the answer is sent again until
+the turn's deadline, and a refusal, or a turn lost to its deadline, ends the command with the
+error's exit code), publishes the ended debate to
 memory with the caller's credential (``memory.publish``, ruling D3) unless ``--no-publish``, and
 ends with the result: the ``result.get`` body on stdout with ``--json``. Exit 0 completed, 10 stopped, 11 failed, 12 when
 ``--timeout`` ran out (the debate goes on).
@@ -178,7 +180,10 @@ def follow(
             line = json.dumps(event, ensure_ascii=False) if as_json else event_line(event, lang)
             print(line, file=out or sys.stderr, flush=True)
             if event["type"] == "turn.offered" and event["seat_id"] in (mine or ()):
-                _human_turn(client, debate_id, event["seat_id"], workspace, lang)
+                code = _human_turn(client, debate_id, event["seat_id"], workspace, lang, ns.json,
+                                   event["payload"].get("deadline_at"))  # fmt: skip
+                if code is not None:
+                    return code
             if event["type"] == "debate.completed":
                 return str(event["payload"].get("status", "failed"))
         if ended and after >= page["last_seq"]:
@@ -212,14 +217,52 @@ def event_line(event: dict, lang: str) -> str:
     return f"#{event['seq']} {event['type']} {text or payload.get('reason') or ''}".rstrip()
 
 
+def _again(status: int) -> bool:
+    """A call to make again: the API did not answer, asked to slow down, or failed on its side."""
+    return status in (0, 429) or status >= 500
+
+
+def _deadline(value: str) -> datetime:
+    """A server's timestamp; one without a zone is in UTC, the store's."""
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _late(lang: str) -> int:
+    """The turn's deadline passed before its answer was stored: said, and the exit code of a
+    closed turn (ADENG-12)."""
+    _say("cli.seat.late", lang)
+    return exit_code("TURN_ALREADY_CLOSED", 409)
+
+
 def _human_turn(
-    client: Any, debate_id: str, seat_id: str, workspace: str | None, lang: str
-) -> None:
-    """The caller's own human seat: the speech comes from the terminal, ended by an empty line."""
-    status, turn = _call(client, "turns.next",
-                         {"debate_id": debate_id, "seat_id": seat_id}, workspace)  # fmt: skip
+    client: Any,
+    debate_id: str,
+    seat_id: str,
+    workspace: str | None,
+    lang: str,
+    as_json: bool = False,
+    offered_until: str | None = None,
+) -> int | None:
+    """The caller's own human seat: the speech comes from the terminal, ended by an empty line.
+    Each answer is made again while the API did not take it, until the turn's deadline (the
+    offer's, then the turn's own), as ``seat`` sends a CLI's speech (B17). A refusal is said as
+    the CLI says one and is the exit code; so is a turn lost to its deadline (ADENG-12). None:
+    the answer was stored, or no turn of the seat was open."""
+    from .cli import _fail
+
+    while True:
+        status, turn = _call(client, "turns.next",
+                             {"debate_id": debate_id, "seat_id": seat_id}, workspace)  # fmt: skip
+        if not _again(status):
+            break
+        if offered_until and datetime.now(UTC) >= _deadline(offered_until):
+            return _late(lang)
+        time.sleep(RETRY_S)
+    if status >= 400:
+        return _fail(turn, status, as_json, lang)
     if status != 200:
-        return
+        return None  # 204: no turn of this seat is open (taken already, or past its deadline)
     _say("cli.run.your_turn", lang, round=turn["round"], stage=turn["stage"], seat=turn["seat"])
     lines: list[str] = []
     for line in sys.stdin:
@@ -228,10 +271,21 @@ def _human_turn(
         lines.append(line.rstrip("\n"))
     fields = {"turn_id": turn["turn_id"], "turn_token": turn["turn_token"]}
     text = "\n".join(lines).strip()
-    if text:
-        _call(client, "turns.submit", {**fields, "text": text}, workspace)
-    else:
-        _call(client, "turns.decline", {**fields, "reason": "no text"}, workspace)
+    cap, answer = (
+        ("turns.submit", {**fields, "text": text})
+        if text
+        else ("turns.decline", {**fields, "reason": "no text"})
+    )
+    deadline = _deadline(turn["deadline_at"])
+    while datetime.now(UTC) < deadline:
+        status, body = _call(client, cap, answer, workspace)
+        if status == 200:
+            _say("cli.seat.submitted" if text else "cli.run.declined", lang)
+            return None
+        if not _again(status):
+            return _fail(body, status, as_json, lang)
+        time.sleep(RETRY_S)
+    return _late(lang)
 
 
 # -- seat ------------------------------------------------------------------------------------

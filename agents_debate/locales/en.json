@@ -242,6 +242,7 @@
   "cli.provision.placeholder": "{name} is missing or a placeholder (run scripts/gen_secrets.sh)",
   "cli.provision.usage": "usage: agents-debate provision  (settings come from the environment)",
   "cli.provision.wrong_owner": "schema {schema} is owned by {owner}, not ad_migrate",
+  "cli.run.declined": "No speech typed; the turn is declined.",
   "cli.run.publish_failed": "Not published to memory: {message}",
   "cli.run.publish_waiting": "Memory asks to slow down: {done} of {calls} items written; the rest in {seconds} s.",
   "cli.run.published": "Published to memory: {findings} findings ({open} open), {ruled_out} ruled out, {sources} sources.",

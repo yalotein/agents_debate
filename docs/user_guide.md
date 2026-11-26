@@ -673,7 +673,9 @@ agent of a connected or remote one (`Ben:oppose:connected:ben-laptop`); KIND is 
 `debates create` makes a draft: finish it in the web app, or add `--start` to queue it at once.
 `agents-debate run "topic" --seat ...` does the whole round in one command: create, start, follow,
 ask you in the terminal for your own human seats, publish to memory and print the result;
-`--no-publish` leaves the publishing out. An agent CLI on your own machine takes a connected seat
+`--no-publish` leaves the publishing out. A speech of yours that the API did not take is sent
+again until the turn's deadline; a refusal, or a turn lost to its deadline, ends the command with
+the error's exit code. An agent CLI on your own machine takes a connected seat
 with `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` and the seat
 token from the Agents page. `--json` prints a command's answer as JSON. Every flag and exit code
 is in [api.md, CLI](api.md#cli).
