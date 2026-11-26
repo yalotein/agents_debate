@@ -1,9 +1,10 @@
 """The live proof of goal conditions 4 and 5 (``docs/usage/live-proof.md``): ``live_proof.sh``
-starts the stack and runs this; ``live_proof_support`` holds what its unit tests read. Where a
-seat would be the Claude CLI, the CLI plays it when the product's own probe says a debater is
-logged in, and the scripted stand-in of ``tests/runner/scripted.py`` does otherwise (the run then
-prints ``SKIPPED: CLAUDE_CODE_OAUTH_TOKEN`` and leaves the local Claude Code seat out). Exit: 0
-every clause true; 1 a clause this host could have proven is false, or the run broke; 2 a tool is
+starts the stack and runs this; ``live_proof_debate`` is the debate it plays (two browsers, the
+three faces) and ``live_proof_support`` what its unit tests read. Where a seat would be the Claude
+CLI, the CLI plays it when the product's own probe says a debater is logged in, and the scripted
+stand-in of ``tests/runner/scripted.py`` does otherwise (the run then prints
+``SKIPPED: CLAUDE_CODE_OAUTH_TOKEN`` and leaves the local Claude Code seat out). Exit: 0 every
+clause true; 1 a clause this host could have proven is false, or the run broke; 2 a tool is
 missing; 3 the run came to its end with a clause left out for the owner's missing login.
 """
 
@@ -18,7 +19,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import threading
 import traceback
 from contextlib import suppress
 from pathlib import Path
@@ -30,13 +30,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agents_debate.service.registry import BY_ID  # noqa: E402
+from scripts import live_proof_debate as D  # noqa: E402
 from scripts import live_proof_support as L  # noqa: E402
+from scripts.live_proof_debate import talk, two_browsers  # noqa: E402
 from tests.runner.scripted import scripted_cli  # noqa: E402
 from tests.service.support import PASSWORD, join, new_team, person  # noqa: E402
 
 GATE_WAIT = 170  # seconds the stand-in's first speech may wait for the gate (its deadline: 180)
-DEBATE = [sys.executable, "-m", "agents_debate"]
-TOOLS = {"debate_pause", "debate_resume", "debate_intervene", "debate_get", "debate_create", "debate_result"}  # fmt: skip
+DEBATE = L.DEBATE
 
 
 class Proof:
@@ -126,10 +127,10 @@ class Proof:
             label = box.get_attribute("data-testid").removeprefix("duty-")
             question, reply = f"#duty-question-{label}", f"#duty-claim-{label}"
             if page.locator(question).count():
-                page.locator(question).fill(L.ANSWER)
+                page.locator(question).fill(D.ANSWER)
             if page.locator(reply).count():
                 page.locator(f"#duty-move-{label}-clarify").check()
-                page.locator(reply).fill(L.KEPT)
+                page.locator(reply).fill(D.KEPT)
         page.locator("#human-speech-prose").fill(turn.prose)
         if turn.claim:
             page.get_by_role("button", name="Add claim").click()
@@ -143,43 +144,6 @@ class Proof:
     def wait_turn(self, page) -> None:
         """The person's turn is offered: the editor's button is on screen."""
         self.expect(page.locator(".editor button.btn-primary")).to_be_visible(timeout=240000)
-
-
-async def asked(session, calls: list[tuple[str, dict]]) -> list[dict]:
-    """``calls`` in order, each as one record: the tool, its arguments, its error, and what it
-    answers of a debate's id and status, a document's schema and an intervention's id."""
-    # fmt: off
-    if calls[0][0] == "tools/list":
-        names = [tool.name for tool in (await session.list_tools()).tools]
-        return [{"tool": "tools/list", "names": names}, *await asked(session, calls[1:])]
-    records = []
-    for tool, arguments in calls:
-        result = await session.call_tool(tool, arguments)
-        body = result.structuredContent or {}
-        records.append({"tool": tool, "arguments": arguments, "error": body.get("error") if result.isError else None, **{key: body[key] for key in ("id", "status", "schema", "intervention_id") if key in body}, "answer": json.dumps(body, ensure_ascii=False)[:2000]})
-    return records
-
-
-async def talk(transport: str, env: dict, base: str, calls: list[tuple[str, dict]]) -> list[dict]:
-    """One MCP session on ``transport``, ``calls`` through it, the venv's ``mcp`` as the client."""
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
-    from mcp.client.streamable_http import streamable_http_client
-
-    # fmt: off
-    if transport == "stdio":  # the stdio server: a process of its own, and a client of the API
-        server = StdioServerParameters(command=DEBATE[0], args=[*DEBATE[1:], "mcp", "serve"], env=env, cwd=str(ROOT))
-        async with stdio_client(server) as (read, write), ClientSession(read, write) as session:
-            await session.initialize()
-            return await asked(session, calls)
-    async with (  # the API's own endpoint, with the bearer its HTTP face takes
-        httpx.AsyncClient(headers={"Authorization": f"Bearer {env['AGENTS_MEMORY_API_KEY']}"}, trust_env=False) as http,
-        streamable_http_client(f"{base}/ad/v1/mcp/", http_client=http) as streams,
-        ClientSession(streams[0], streams[1]) as session,
-    ):
-        await session.initialize()
-        return await asked(session, calls)
-    # fmt: on
 
 
 def run(p: Proof) -> None:
@@ -197,9 +161,9 @@ def run(p: Proof) -> None:
     # fmt: off
     first = p.work  # first on PATH: an empty place, or the stand-in where the Claude CLI would be
     if scripted:
-        first = Path(scripted_cli(p.work, L.SPEECHES, L.VERDICT, gate=p.gate, gate_wait=GATE_WAIT))
+        first = Path(scripted_cli(p.work, D.SPEECHES, D.VERDICT, gate=p.gate, gate_wait=GATE_WAIT))
     os.environ.update(PATH=os.pathsep.join([str(first), os.environ["PATH"]]), AD_A2A_ALLOW_LOOPBACK="1", AGENTS_DEBATE_CITATION_CHECK="0")
-    with L.remote(L.SPEECHES) as remote:  # the A2A seat's server, on loopback
+    with L.remote(D.SPEECHES) as remote:  # the A2A seat's server, on loopback
         serve, p.base = serve_with_runner(first, p.work / "serve.log")
         p.started.append(serve)
         try:
@@ -264,7 +228,7 @@ def seats(p: Proof, remote, serve) -> dict:
         "mode": oct(stat.S_IMODE(token_file.stat().st_mode))[2:], "url_env": os.environ["AGENTS_DEBATE_URL"] == p.base,
         "command": [*words[:-1], "<token file>"],
     }
-    debate = p.ok("debates.create", 201, topic=L.TOPIC, seats=L.ROSTER, config=L.CONFIG)
+    debate = p.ok("debates.create", 201, topic=D.TOPIC, seats=D.ROSTER, config=D.CONFIG)
     p.note("http_api", "create", "POST /ad/v1/w/<team>/debates (as A)", True, id=debate["id"], status=debate["status"])
     lin = next(seat["id"] for seat in debate["seats"] if seat["kind"] == "human")
     p.ok("seats.assign", debate_id=debate["id"], seat_id=lin, user_id=b.user_id)
@@ -272,175 +236,6 @@ def seats(p: Proof, remote, serve) -> dict:
     p.facts["seats"] = {role: next(s["id"] for s in debate["seats"] if holds(s)) for role, holds in roles.items()}
     # fmt: on
     return debate
-
-
-def two_browsers(p: Proof, pw, remote, debate: dict, gate: Path | None) -> None:
-    """Two browsers, two members: both on the room's page before the debate starts (a draft's room
-    page is its lobby, which moves everyone into the room when the debate starts), and so before
-    its first speech; both follow it to its end and read its result, then the follow-up's Memory
-    tab. ``gate`` is the stand-in's (None when the CLI itself plays)."""
-    a, b, expect, flow = p.a, p.b, p.expect, p.flow
-    d = debate["id"]
-    room, one = f"/w/{p.team}/debates/{d}/room", f"/ad/v1/w/{p.team}/debates/{d}"
-    opened, kinds = {}, []
-    for member in (a, b):
-        browser = pw.chromium.launch()  # its own instance, never a second context of the first
-        page = flow.opened(browser, p.base, member.email)  # one context, 1440x900, signed in
-        page.set_default_timeout(30000)
-        page.goto(p.base + room)  # a draft's room page opens on its lobby
-        opened[member.user_id] = (browser, page)
-    host, guest = opened[a.user_id][1], opened[b.user_id][1]
-    expect(guest.get_by_text("Waiting for the host to start", exact=False)).to_be_visible()
-    expect(host.get_by_test_id(f"lobby-seat-status-{flow.SEAT}")).to_have_text("(here)")
-    # fmt: off
-    p.ok("debates.start", debate_id=d)  # over HTTP, as A, with both on the room's page
-    follower = threading.Thread(target=lambda: kinds.extend(L.stream_types(p.base, b.token, f"{one}/events/stream")), daemon=True)  # a member follows the stream
-    follower.start()
-    watch = p.spawn([*DEBATE, "--json", "--workspace", p.team, "debates", "watch", d], "cli-watch.jsonl", p.client_env)  # and the CLI watches
-    for page in (host, guest):
-        expect(page).to_have_url(p.base + room)  # the lobby moved everyone into the room
-        flow.connected(page)
-    before = sum(event["type"] == "speech.accepted" for event in p.ok("events.list", debate_id=d, after_seq=0, limit=200)["items"])
-    for member, (browser, page) in opened.items():
-        size = page.viewport_size or {}
-        p.facts["browsers"].append({"member": member, "browser": id(browser), "contexts": len(browser.contexts),
-                                    "viewport": f"{size['width']}x{size['height']}", "before": before})
-    flow.ledger("people")(host)  # A follows the seat from the People panel
-    flow.seat_taken(guest, take=False)  # B takes the human seat in the browser
-    flow.seat_taken(guest, take=True)
-    expect(host.get_by_test_id(f"seat-{flow.SEAT}")).to_contain_text(f"{b.email.split('@')[0]} (here)")
-    steer(p, d)
-    if gate is not None:
-        gate.touch()  # the first speech starts now, with both in the room
-    p.wait_turn(guest)  # round 1: the person's turn, once the three agents have opened
-    for name, page in (("a", host), ("b", guest)):
-        flow.ledger("claims")(page)
-        p.shot(page, f"{name}-live-room")  # the stream and the ledger's claims, side by side
-        flow.ledger("people")(page)
-        p.shot(page, f"{name}-people")
-    for key, picture in (("D:opening", ""), ("D:rebuttal", "b-turn-form"), ("D:closing", "")):
-        if key != "D:opening":
-            p.wait_turn(guest)
-        flow.turn_form(guest)
-        if picture:
-            p.shot(guest, picture)  # the turn form, on its duties
-        p.fill(guest, L.TURNS[key])
-    for page in (host, guest):
-        expect(page.get_by_role("link", name="Read the report").first).to_be_visible(timeout=300000)
-    collected(p, d, remote)
-    shown = [[article.get_attribute("id") for article in page.locator("article.speech").all()] for page in (host, guest)]
-    wanted = [f"seq-{seq}" for seq in p.facts["speeches"]["seqs"]]  # each accepted speech, in its stored order
-    for fact, ids in zip(p.facts["browsers"], shown):
-        fact |= {"seen": len(ids), "order": ids == wanted, "ended": True}
-    with suppress(subprocess.TimeoutExpired):  # still running at the end: the step reads false below
-        watch.wait(timeout=180)
-    watched = [json.loads(line) for line in (p.work / "cli-watch.jsonl").read_text().splitlines() if line.startswith("{")]
-    p.note("cli", "watch", f"agents-debate --json --workspace <team> debates watch {d}", watch.returncode == 0 and L.told(watched), exit=watch.returncode, events=len(watched))
-    follower.join(timeout=60)
-    p.note("http_api", "stream", f"GET /ad/v1/w/<team>/debates/{d}/events/stream (as B)", L.told([{"type": kind} for kind in kinds]), frames=len(kinds))
-    p.keep("faces/http-stream.json", json.dumps(kinds))
-    report = f"{p.base}/w/{p.team}/debates/{d}/report"
-    for name, page in (("a", host), ("b", guest)):
-        page.get_by_role("link", name="Read the report").first.click()
-        expect(page).to_have_url(report)
-        for part, text in L.REPORT:  # the result screen, with its sections
-            section = page.get_by_test_id(part)
-            expect(section).to_be_visible(timeout=60000)
-            if gate is not None:
-                expect(section).to_contain_text(text)
-        page.screenshot(path=str(p.shots / f"{name}-result.png"), full_page=True)
-    p.later = after(p, d)
-    later = f"{p.base}/w/{p.team}/debates/{p.later}/room"
-    for name, page in (("a", host), ("b", guest)):
-        page.goto(later)
-        flow.ledger("memory")(page)  # the follow-up's Memory tab, in both
-        expect(page.get_by_test_id("memory-recalled-list").locator(f"a[href='/w/{p.team}/debates/{d}/report']")).to_be_visible()
-        p.shot(page, f"{name}-follow-up-memory")
-    p.wait_turn(host)  # the follow-up's human seat is its starter's: A's own turn form
-    flow.turn_form(host)
-    p.shot(host, "a-turn-form")
-    # fmt: on
-
-
-def steer(p: Proof, d: str) -> None:
-    """The same debate, steered and read from each face while it runs: a pause and a resume (the
-    HTTP API's, the CLI's, and MCP's: a pause over stdio, a resume through the API's MCP
-    endpoint), an intervention from each, and ``debate_get`` over MCP."""
-    one = f"/ad/v1/w/<team>/debates/{d}"  # as the transcript spells it
-    ws = {"debate_id": d, "workspace_id": p.team}
-    L.until(lambda: p.call("debates.get", ws=p.team, debate_id=d)[1]["status"] == "running")
-
-    def http(step: str, want: str, **fields: object) -> None:
-        code, body = p.call(f"debates.{step}", ws=p.team, debate_id=d, **fields)
-        p.note("http_api", step, f"POST {one}/{step} (as A)", code == 200 and body.get("status") == want, code=code, status=body.get("status"), answer=str(body)[:2000])  # fmt: skip
-
-    def state(want: str):  # a CLI pause or resume: exit 0, and the debate left in ``want``
-        return lambda code, body: code == 0 and body.get("status") == want
-
-    def left(want: str | None):  # an MCP call answered without error, the debate left in ``want``
-        return lambda answer: not answer["error"] and (want is None or answer.get("status") == want)
-
-    # fmt: off
-    http("pause", "paused", note="paused over the HTTP API")
-    http("resume", "running")
-    code, body = p.call("interventions.post", ws=p.team, debate_id=d, text=L.NOTES["http_api"], kind="comment")
-    p.note("http_api", "intervention", f"POST {one}/interventions (as A)", code == 202, answer=str(body)[:2000], intervention_id=(body or {}).get("intervention_id"))
-    p.cli("intervention", "debates", "say", d, L.NOTES["cli"], "--kind", "comment")
-    p.cli("pause", "debates", "pause", d, ok=state("paused"))
-    p.cli("resume", "debates", "resume", d, ok=state("running"))
-    p.mcp(
-        "stdio",
-        ("tools_list", "tools/list", {}, lambda answer: TOOLS <= set(answer["names"])),
-        ("pause", "debate_pause", ws, left("paused")),
-        ("intervention", "debate_intervene", {**ws, "text": L.NOTES["mcp"], "kind": "comment"}, left(None)),
-        ("get", "debate_get", ws, lambda answer: not answer["error"] and answer.get("id") == d),
-    )
-    p.mcp("http", ("http_face", "debate_resume", ws, left("running")))
-    # fmt: on
-
-
-def collected(p: Proof, d: str, remote) -> None:
-    """The debate's stored events, the seat process's log and the A2A server's sends, read into the
-    facts (``L.took_part``: who spoke, what the turn form answered, what each face's intervention
-    reached); the events and the sends are kept in the bundle."""
-    items = p.keep_events(d, "debate-1.events.json")
-    # fmt: off
-    log = (p.work / "seat.log").read_text(errors="replace")
-    agent = p.ok("agents.get", agent_id="cy-remote")  # healthy once its card was read and its probe answered
-    L.took_part(p.facts, d, items, log, remote.state.sends, agent)
-    p.keep("a2a-server.json", p.redactor.json({"sent": remote.state.sends, **p.facts["a2a"]}))
-    # fmt: on
-
-
-def after(p: Proof, d: str) -> str:
-    """After the end: the result from each face; a draft from the CLI and one from an MCP tool, each
-    read back over HTTP; A publishes; the follow-up is created and started, and recalls. Returns
-    the follow-up's id."""
-    ws = {"workspace_id": p.team}
-    result = p.ok("result.get", debate_id=d)
-    p.facts["result"] = L.sections(result)
-    p.keep("debate-1.result.json", p.redactor.json(result))
-    # fmt: off
-    p.note("http_api", "result", f"GET /ad/v1/w/<team>/debates/{d}/result (as A)", L.document_holds(p.facts["result"]))
-    p.cli("result", "result", "show", d, "--format", "json", ok=lambda code, body: code == 0 and body.get("schema") == L.SCHEMA)
-    p.mcp(
-        "stdio",
-        ("result", "debate_result", {"debate_id": d, **ws}, lambda answer: not answer["error"] and answer.get("schema") == L.SCHEMA),
-        ("create", "debate_create", {"topic": L.DRAFTS["mcp"], "seats": L.DRAFT_SEATS, **ws}, lambda answer: not answer["error"] and answer.get("status") == "draft"),
-    )
-    seats = [part for seat in L.DRAFT_SEATS for part in ("--seat", ":".join(seat[name] for name in ("name", "stance", "kind")))]
-    p.cli("create", "debates", "create", L.DRAFTS["cli"], *seats, ok=lambda code, body: code == 0 and body.get("status") == "draft")
-    for face in ("cli", "mcp"):
-        draft = p.facts["faces"][face]["create"]
-        found = p.ok("debates.get", debate_id=draft["id"]) if draft.get("id") else {}
-        p.note(face, "read_back", "GET /ad/v1/w/<team>/debates/<id> (as A)", found.get("status") == "draft" and found.get("topic") == L.DRAFTS[face], status=found.get("status"))
-    publication = p.ok("memory.publish", debate_id=d)
-    second = p.ok("debates.create", 201, topic=L.TOPIC, seats=L.ROSTER, config=L.CONFIG, from_debate_id=d, start=True)
-    items = p.keep_events(second["id"], "debate-2.events.json")
-    recalled = next((event["payload"] for event in items if event["type"] == "memory.recalled"), None)
-    p.facts["recall"] = {"published": str(publication["investigation_id"]), "from_debate_id": d, "follow_up": second["id"], "event": recalled}
-    # fmt: on
-    return second["id"]
 
 
 def main() -> int:

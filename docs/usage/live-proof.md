@@ -63,7 +63,7 @@ Optional: `AD_LIVE_PROOF_OUT`, the folder of the evidence bundle (default: a new
 
    The scripted stand-in is the fake `claude` of
    [tests/runner/scripted.py](../../tests/runner/scripted.py), put first on PATH: it answers each
-   turn with a speech written in `scripts/live_proof_support.py`. Every other part is the
+   turn with a speech written in `scripts/live_proof_debate.py`. Every other part is the
    product's own in both runs: the service and its runners, the seat token, the second process,
    the A2A client and server, the web app, the three faces.
 5. **The debate.** Created through the HTTP API as A and started with both browsers on its room
@@ -174,7 +174,10 @@ CLI plays the three seats, and the exit is 0 when every clause holds.
 ## Unit tests
 
 [tests/test_live_proof.py](../../tests/test_live_proof.py) plays the scripted debate through the
-hub's own ledger, and reads facts like a run's: a clause is false for an empty section, a wrong
-schema, a missing recall, one member in both browsers or one browser object for both, and true
-for a good bundle; the exit is 3 only for the missing login. It runs without services
-(`pytest -q tests/test_live_proof.py`).
+hub's own ledger, and holds the result document's sections, what the stored events say and the
+scripted A2A server behind the product's own client;
+[tests/test_live_proof_clauses.py](../../tests/test_live_proof_clauses.py) reads facts like a
+run's: a clause is false for an empty section, a wrong schema, a missing recall, one member in
+both browsers or one browser object for both, and true for a good bundle; the exit is 3 only for
+the missing login. Both run without services (`pytest -q tests/test_live_proof.py
+tests/test_live_proof_clauses.py`).

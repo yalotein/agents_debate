@@ -42,6 +42,9 @@ SPLIT: dict[str, int] = {
     "tests/bridges/test_feishu_gate.py": 483,
     "web/src/pages/room/Room.vue": 499,  # Wave K's second review pass (ADFIX-8)
     "tests/web/test_gap_pages_live.py": 494,
+    "scripts/live_proof.py": 491,  # Wave 10's review pass: the live proof's three files
+    "scripts/live_proof_support.py": 482,
+    "tests/test_live_proof.py": 485,
 }
 
 

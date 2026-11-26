@@ -1,13 +1,13 @@
-"""The parts of the live proof its unit tests read, and what it shares with them; ``live_proof.py``
-runs the proof.
+"""What the live proof and its unit tests share; ``live_proof.py`` runs the proof and
+``live_proof_debate`` holds the debate it plays (the script, the browsers, the faces).
 
-``SPEECHES`` is the debate the stand-ins play (the scripted CLI of ``tests/runner/scripted.py``
-where a seat would be the Claude CLI, ``remote()`` for the A2A seat) and ``TURNS`` what the person
-types into the turn form. ``took_part`` reads a debate's stored events into a run's facts, and
-``evaluate`` reads those and says which clause is true; ``exit_code`` turns that into the script's
-exit. ``Redactor`` keeps every secret, the home folder, the two checkouts and the host's name out
-of the evidence bundle. Nothing here starts the service or a browser: only ``remote()`` opens a
-port, on loopback.
+``STEPS`` says what each face must have done and ``FILES`` which files of the bundle show a
+clause. ``took_part`` reads a debate's stored events into a run's facts, and ``evaluate`` reads
+those and says which clause is true; ``exit_code`` turns that into the script's exit.
+``Redactor`` keeps every secret, the home folder, the two checkouts and the host's name out of
+the evidence bundle. ``remote()`` is the scripted A2A server (the scripted CLI of
+``tests/runner/scripted.py`` plays a seat where the Claude CLI would). Nothing here starts the
+service or a browser: only ``remote()`` opens a port, on loopback.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import socket
+import sys
 import tempfile
 import time
 from importlib.metadata import version
@@ -29,11 +30,11 @@ import httpx
 from agents_debate.protocol.result import CLAIM_MAP
 from agents_debate.providers.a2a import PROBE_TEXT
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
-from scripts.record_demo_text import Turn
-from tests.runner.scripted import JOIN_VERDICT, STAGES, say
+from tests.runner.scripted import STAGES
 from tests.service.support import am_root
 
 ROOT = Path(__file__).resolve().parents[1]
+DEBATE = [sys.executable, "-m", "agents_debate"]  # the product's entry point, as a process
 
 SECTIONS = ("claims", "evidence", "concessions", "open_questions", "blind_spots")
 SCREEN, SCHEMA = "1440x900", "debate-result/1"
@@ -63,120 +64,8 @@ FILES = {
     "mcp": ("faces/mcp.json",),
 }
 
-# The debate: four debater seats (A the local one, B the connected one, C the remote one, D the
-# person's) and a judge, over three rounds: opening, rebuttal, closing. The first speaker moves one
-# seat a round, so the order is fixed. Every text is written here: no model wrote any of it.
-
-
-def _source(page: str, title: str) -> dict:
-    """A source the script cites, at an address nothing contacts (the link check is off)."""
-    return {"url": f"https://example.org/{page}", "title": title}
-
-
-TOPIC = "Should the team split its test suite?"
-ANSWER, KEPT = "The unit layer first, the end-to-end layer last.", "The full run stays on nightly."
-D1 = "Keep the full run nightly until a split run proves itself."
-HALVED = "The halving was measured on the unit layer only."
-RUNS = _source("split-runs", "Split run history")
-SPEECHES: dict[str, str] = {
-    "A:opening": say(
-        "Fast feedback matters more than one big run. Splitting the suite by layer lets every commit see unit results in minutes, and the end-to-end layer runs only when the units pass.",
-        confidence=0.7,
-        claims=[{"text": "CI time halves when the suite is split by layer.", "sources": [1]},
-                {"text": "A split suite isolates flaky end-to-end tests.", "sources": [2]}],
-        open_questions=[{"text": "Which layer would you run first?", "to": "D", "claim": None}],
-        would_change_my_mind="A measured run that saves no time.",
-        sources=[_source("ci-split", "CI split report"), _source("flaky-tests", "Flaky tests, a field study")],
-    ),
-    "B:opening": say(
-        "One big run is the only run that sees the whole system. A split suite can pass on every layer and still hide a failure that only the full run catches.",
-        confidence=0.7,
-        claims=[{"text": "A split suite hides failures only the full run catches.", "sources": [1]}],
-        would_change_my_mind="A split run that catches every regression the full run catches.",
-        sources=[_source("full-run", "Full-run incident review")],
-    ),
-    "C:opening": say(
-        "Before choosing, measure what the suite costs today: the flaky-test rate decides whether a split saves time or only moves the waits.",
-        confidence=0.6,
-        claims=[{"text": "The flaky-test rate decides whether a split helps.", "sources": [1]}],
-        would_change_my_mind="A measured flaky-test rate under one percent.",
-        sources=[_source("flaky-rate", "Flaky-test rate, a survey")],
-    ),
-    "B:rebuttal": say(
-        "The halving was measured on the unit layer only, so the end-to-end layer still takes as long.",
-        confidence=0.6,
-        replies=[{"claim": "A1", "move": "rebut", "text": HALVED, "sources": [1]}],
-        sources=[RUNS],
-    ),
-    "C:rebuttal": say(
-        "No split run has been shown to catch what the full run catches, so the full run should stay on.",
-        confidence=0.6,
-        replies=[{"claim": "D1", "move": "rebut", "sources": [1], "text": "No split run has been shown to catch what the full run catches."}],
-        sources=[RUNS],
-    ),
-    "A:rebuttal": say(
-        "Fair: the report measured the unit layer only, so I give up the halving claim. But no split run has been shown to catch what the full run catches.",
-        confidence=0.5,
-        replies=[{"claim": "A1", "move": "concede", "text": HALVED},
-                 {"claim": "B1", "move": "rebut", "sources": [1], "text": "No failure data from a split run was shown."},
-                 {"claim": "D1", "move": "rebut", "sources": [1], "text": "No split run has caught every regression."}],
-        open_questions=[{"text": "Did a split run ever hide a real failure?", "to": None, "claim": "B1"}],
-        sources=[RUNS],
-    ),
-    "C:closing": say(
-        "Measure the flaky-test rate first, then decide whether to split.",
-        confidence=0.6,
-        would_change_my_mind="A measured flaky-test rate under one percent.",
-    ),
-    "A:closing": say(
-        "Split by layer, and keep the full run nightly until a split run has caught a regression.",
-        confidence=0.6,
-        would_change_my_mind="A split run that hides a regression the full run catches.",
-    ),
-    "B:closing": say(
-        "Keep one big run until a split run proves it catches what the full run catches.",
-        confidence=0.6,
-        replies=[{"claim": "B1", "move": "clarify", "text": KEPT}],
-        would_change_my_mind="A split run that caught every regression.",
-    ),
-}
-#: The human seat's three turns as the turn form takes them (``fill``), by the key of their turn.
-TURNS = {
-    "D:opening": Turn("Unit first, then end-to-end.", claim=D1),
-    "D:rebuttal": Turn("The unit layer first, the end-to-end layer last.", answer=("Q1", ANSWER), move=("D1", "clarify", KEPT)),
-    "D:closing": Turn("Keep the full run nightly.", move=("D1", "clarify", KEPT), would_change="A split run that caught every regression."),
-}
-#: The twelve turns in the order the room shows them (the seat's letter, a colon, the stage): the
-#: engine seats supporters first, then neutrals, then opposers, each as the roster lists them, and
-#: the first speaker moves one seat a round. Four debaters over three rounds; then the judge.
-ORDER = ["A:opening", "C:opening", "B:opening", "D:opening", "C:rebuttal", "B:rebuttal", "D:rebuttal", "A:rebuttal", "B:closing", "D:closing", "A:closing", "C:closing"]
-VERDICT = JOIN_VERDICT  # the judge's answer: a recommendation and one blind spot
-#: The report's sections (the web app's test ids) and, in a scripted run, a text each one holds.
-REPORT = [("claim-map-section", "CI time halves"), ("evidence-section", "example.org/ci-split"), ("concessions-section", HALVED), ("questions-section", "Did a split run ever hide"), ("blind-spots-section", "never measured")]
-ROSTER = [
-    {"name": "Ada", "stance": "support", "kind": "claude_code", "model": "haiku"},
-    {"name": "Bo", "stance": "oppose", "kind": "connected", "agent": "bo-box"},
-    {"name": "Cy", "stance": "neutral", "kind": "a2a", "agent": "cy-remote"},
-    {"name": "Lin", "stance": "oppose", "kind": "human"},
-    {"name": "Judge", "stance": "judge", "kind": "claude_code", "model": "haiku"},
-]
-CONFIG = {"rounds": 3, "web_search": False}
-DRAFTS = {"cli": "Should a draft come from the command line?", "mcp": "Should a draft come through MCP?"}
-DRAFT_SEATS = [{"name": "Ana", "stance": "support", "kind": "claude_code"}, {"name": "Ben", "stance": "oppose", "kind": "claude_code"}]
-#: What each face says to the running debate.
-NOTES = {
-    "http_api": "A note from the HTTP API: keep to the measured numbers.",
-    "cli": "A note from the command line: name the source of each claim.",
-    "mcp": "A note through MCP: the flaky-test rate is still unmeasured.",
-}
 RUNNERS = ["serve --with-runner: its runner offers claude_code", "a second runner: --kinds claude_code,a2a"]
 # fmt: on
-
-
-def told(events: list[dict]) -> bool:
-    """Every speech came through a reader, and the end."""
-    speeches = sum(event["type"] == "speech.accepted" for event in events)
-    return speeches == len(ORDER) and any(event["type"] == "debate.completed" for event in events)
 
 
 def until(what, seconds: float = 90) -> None:
