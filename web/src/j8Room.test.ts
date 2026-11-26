@@ -13,7 +13,7 @@ import { catchUp } from './pages/room/catchUp'
 import { useRoom } from './stores/room'
 import { failOnVueWarn } from './testSupport/vueWarn'
 import {
-  drawScroller, FakeSource, mountRoom, nextFrame, resetRoom, rest, sampleDebate, sampleEvents, scrollToDispatchesScroll,
+  drawScroller, FakeSource, mountRoom, nextFrame, NOW, resetRoom, rest, sampleDebate, sampleEvents, scrollToDispatchesScroll,
   speech, type Layout,
 } from './testSupport/roomKit'
 import { toasts } from './toast'
@@ -224,6 +224,34 @@ describe('the restored-after-disconnect line (design 34 section 9.6)', () => {
     FakeSource.latest?.open()
     await flushPromises()
     expect(wrapper.get('[data-testid="restored-notice"]').text()).toBe('You were disconnected for 00:00:48. Events restored: 1')
+  })
+
+  it('says the same when the watchdog reopens a stream that went silent for 30 seconds (ADWEB-9)', async () => {
+    const check = failOnVueWarn()
+    const stored = sampleEvents()
+    const { wrapper } = await mountRoom({ events: stored })
+    // The room opened under the test's clock, so its watchdog is the test's to fire.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] }) // after the mount
+    vi.setSystemTime(NOW)
+    FakeSource.instances.length = 0
+    await useRoom().open('team_1', 'd1')
+    FakeSource.latest?.open()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.setSystemTime(new Date(NOW.getTime() + 31_000)) // nothing has come for longer than SILENT_MS
+    await vi.advanceTimersByTimeAsync(5_000) // the watchdog's next look closes the stream and schedules the reopen
+    await vi.advanceTimersByTimeAsync(3_000) // the back-off passes and the room opens a new stream
+    check()
+    expect(FakeSource.instances.length).toBe(2)
+    expect(wrapper.get('[data-testid="connection"]').text()).toBe('Reconnecting (1)')
+    expect(wrapper.text()).toContain('Connection lost at') // the room says it may be out of date
+    expect(wrapper.find('[data-testid="restored-notice"]').exists()).toBe(false)
+
+    stored.push(speech(5, 2, 's1', 'Ana', 'Stored while the stream was silent.', '2026-11-23T08:03:40Z'))
+    vi.setSystemTime(new Date('2026-11-23T08:04:12Z'))
+    FakeSource.latest?.open()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.get('[data-testid="restored-notice"]').text()).toBe('You were disconnected for 00:00:36. Events restored: 1')
+    expect(wrapper.text()).not.toContain('Connection lost at')
   })
 })
 

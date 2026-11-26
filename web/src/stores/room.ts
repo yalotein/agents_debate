@@ -293,6 +293,7 @@ export const useRoom = defineStore('room', () => {
 
   /** Reopen after the next back-off step, with up to 20 percent jitter. */
   function later(): void {
+    markDisconnected() // a silent stream the watchdog closes left the room out of date as well (ADWEB-9)
     disconnect()
     connection.value = navigator.onLine ? 'reconnecting' : 'offline'
     retry = setTimeout(connect, backoffSeconds(attempt.value++) * 1000)
