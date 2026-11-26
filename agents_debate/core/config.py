@@ -20,6 +20,11 @@ MAX_AGENTS = 8
 MAX_TOPIC_CHARS = 2_000
 MAX_BRIEF_CHARS = 20_000  # the decision brief (design 10 section 4)
 MAX_ROLE_CHARS = 3_000
+#: Speaker names the engine writes its own transcript lines under, in the case they are compared
+#: in: the room's notes (Human), its notices (System, Moderator) and the verdict (Judge). An agent
+#: may not take one, or those lines are read as the agent's speeches and its turns are passed
+#: over (ADENG-6).
+ENGINE_LINE_NAMES = ("human", "system", "moderator", "judge")
 
 
 class TerminationConfig(BaseModel):
@@ -185,6 +190,11 @@ class DebateConfig(BaseModel):
         normalized_names = [agent.name.casefold() for agent in self.agents]
         if len(normalized_names) != len(set(normalized_names)):
             raise ValueError("agent names must be unique (case-insensitive)")
+        for name in normalized_names:
+            if name in ENGINE_LINE_NAMES:
+                raise ValueError(
+                    f"agent name {name!r} is one the engine writes its own lines under"
+                )
         return self
 
 

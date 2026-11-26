@@ -24,7 +24,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from ..core.config import MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
+from ..core.config import ENGINE_LINE_NAMES, MAX_AGENTS, MAX_BRIEF_CHARS, MAX_TOPIC_CHARS
 from ..errors import ApiError
 from ..i18n import resolve_debate_language
 from ..protocol.result import CLAIM_MAP, Publication
@@ -105,6 +105,15 @@ def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
         raise ValueError(f"2 to {MAX_AGENTS} debater seats and at most one judge seat")
     if len({seat.name for seat in seats}) != len(seats):
         raise ValueError("seat names must be unique")
+    for seat in seats:
+        # The engine writes lines named Human, System and Moderator, and the verdict is Judge:
+        # a seat with such a name has them read as its own speeches. The judge seat itself
+        # keeps the name the product gives it (ADENG-6).
+        taken = seat.name.strip().casefold() in ENGINE_LINE_NAMES
+        if taken and (seat.stance != "judge" or seat.name.casefold() != "judge"):
+            raise ValueError(
+                f"seat {seat.name!r} takes a name the engine writes its own lines under"
+            )
     if any(seat.model and seat.kind not in LOCAL_KINDS for seat in seats):
         raise ValueError("a model is set only on a claude_code or codex seat")
     if any(bool(seat.agent) != (seat.kind in AGENT_KINDS) for seat in seats):

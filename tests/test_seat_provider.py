@@ -187,3 +187,12 @@ def test_the_judge_takes_the_judge_seat_model_the_runner_hands_it(probes):
         assert default.judge_provider.model is None
     finally:
         default.stop_all_providers()
+
+
+@pytest.mark.parametrize("name", ["Human", "system", "Moderator", "JUDGE"])
+def test_an_agent_takes_no_name_the_engine_writes_its_own_lines_under(name):
+    """R1 lenses:ADENG-6: the room's notes, the engine's notices and the verdict are transcript
+    lines named Human, System, Moderator and Judge; an agent with such a name has its turns
+    passed over as if those lines were speeches of its own."""
+    with pytest.raises(ValidationError, match="the engine writes"):
+        DebateConfig(topic="taken", agents=[AgentConfig(name=name), AgentConfig(name="A")])

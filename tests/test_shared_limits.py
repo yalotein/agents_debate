@@ -111,3 +111,28 @@ def test_start_refuses_a_roster_refused_for_its_names():
 def test_a_draft_within_the_limits_is_not_refused():
     control.refuse_unrunnable(draft([*seated(SEATS), JUDGE], "x" * BRIEF))
     control.refuse_unrunnable(draft(seated(2)))
+
+
+@pytest.mark.parametrize("name", ["Human", "SYSTEM", "moderator"])
+def test_a_seat_takes_no_name_the_engine_writes_its_own_lines_under(name):
+    """R1 lenses:ADENG-6: a seat named as the engine names the room's notes or its notices is
+    skipped when such a line is read as the seat's speech."""
+    seats = [
+        Seat(name=name, stance="neutral", kind="human"),
+        Seat(name="Ana", stance="support", kind="claude_code"),
+    ]
+    with pytest.raises(ValidationError, match="the engine writes"):
+        DebateFields(topic="T", seats=seats)
+    with pytest.raises(ApiError) as refused:
+        control.refuse_unrunnable(draft(seats))
+    assert refused.value.code == "VALIDATION_ERROR"
+
+
+def test_a_debater_is_not_named_as_the_verdict_and_a_judge_seat_keeps_the_product_s_name():
+    """R1 lenses:ADENG-6: the verdict is written under the name Judge, so a debater does not take
+    it; the judge seat itself is named Judge by the CLI, the web form and the proof."""
+    judge = Seat(name="Judge", stance="support", kind="claude_code")
+    with pytest.raises(ValidationError, match="the engine writes"):
+        DebateFields(topic="T", seats=[judge, Seat(name="Ana", stance="oppose", kind="human")])
+    DebateFields(topic="T", seats=[JUDGE, *seated(2)])
+    control.refuse_unrunnable(draft([JUDGE, *seated(2)]))
