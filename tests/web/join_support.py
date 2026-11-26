@@ -21,6 +21,7 @@ import pytest
 from agents_debate.identity import Platform
 from agents_debate.web_session import forward
 from tests.service.support import PASSWORD, Person
+from tests.tier2 import pace_sign_in
 from tests.web.test_shell_live import sign_in
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -67,6 +68,7 @@ def signed_in_again(page, base: str, member: Person, path: str) -> None:
 def token(member: Person) -> str:
     """A fresh session token for ``member``, for calls made after a round of looks as this member
     (the token taken before it is the oldest session, the first the platform retires)."""
+    pace_sign_in()
     _, session = forward(
         Platform(), "auth.login", body={"email": member.email, "password": PASSWORD}
     )

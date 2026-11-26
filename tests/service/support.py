@@ -21,7 +21,7 @@ from agents_debate.identity import Platform
 from agents_debate.protocol.result import Document, build
 from agents_debate.web_session import forward
 from tests.store.support import connect
-from tests.tier2 import QA_DSN, throwaway
+from tests.tier2 import QA_DSN, pace_sign_in, throwaway
 
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = f"throwaway-{uuid.uuid4().hex}"
@@ -55,6 +55,7 @@ def person() -> Person:
     )
     assert done.returncode == 0, done.stderr[-500:]
     user_id = json.loads(done.stdout)["user_id"]
+    pace_sign_in()
     _, session = forward(Platform(), "auth.login", body={"email": email, "password": PASSWORD})
     return Person(user_id, email, session["access_token"])
 

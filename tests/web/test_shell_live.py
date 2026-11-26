@@ -27,7 +27,7 @@ from agents_debate.faces.webapp import DIST
 from agents_debate.identity import Platform
 from agents_debate.web_session import forward
 from tests.service.support import PASSWORD, am_root, new_team, person, serving
-from tests.tier2 import QA_DSN, requires_tier2
+from tests.tier2 import QA_DSN, pace_sign_in, requires_tier2
 
 pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
@@ -52,6 +52,7 @@ def mailed(base: str, email: str, purpose: str) -> str:
 
 
 def sign_in(page, base: str | None, email: str) -> None:
+    pace_sign_in()
     if base:
         page.goto(f"{base}/signin")
     page.get_by_label("Email").fill(email)
