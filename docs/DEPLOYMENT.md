@@ -107,7 +107,7 @@ The last command starts a real debate in this process and may use quota from the
 
 ### Stop and restart
 
-Stop `serve` and `runner` with `Ctrl-C` (SIGTERM for a service). A runner that stops gives its debate back to the queue; another runner resumes it from the stored snapshot. Debates played in-process by the Python API do not survive the process; the result it returns holds the transcript.
+Stop `serve` and `runner` with `Ctrl-C` (SIGTERM for a service). `serve` waits up to 5 seconds for open connections, then cancels what is still open and exits: a browser reading a debate's event stream keeps a connection for as long as the room is open, and without that bound a stop could wait forever. `serve --with-runner` stops its runner next. A runner that stops gives its debate back to the queue; another runner resumes it from the stored snapshot. Debates played in-process by the Python API do not survive the process; the result it returns holds the transcript.
 
 ## Installed package boundary
 

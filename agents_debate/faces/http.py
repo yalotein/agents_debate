@@ -411,8 +411,17 @@ def preflight(lang: str = "en") -> int:
     return 0
 
 
+#: How long ``serve`` waits for open connections when it is asked to stop, before it cancels what
+#: is still open and shuts down (I-075). A reader of an event stream keeps a connection for as
+#: long as the room is open, so without a bound the wait never ends and ``serve --with-runner``
+#: never reaches its runner. Under the 10 s docker gives a container by default, so the API
+#: exits on its own before the SIGKILL.
+GRACEFUL_SHUTDOWN_S = 5
+
+
 def serve(host: str, port: int, lang: str = "en", *, checked: bool = False) -> int:
-    """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process."""
+    """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process. On
+    SIGTERM it waits ``GRACEFUL_SHUTDOWN_S`` for open connections, no longer."""
     if not checked:
         code = preflight(lang)
         if code != 0:
@@ -420,5 +429,12 @@ def serve(host: str, port: int, lang: str = "en", *, checked: bool = False) -> i
     import uvicorn
 
     app = proxied(create_app())
-    uvicorn.run(app, host=host, port=port, log_level="info", proxy_headers=False)
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="info",
+        proxy_headers=False,
+        timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
+    )
     return 0
