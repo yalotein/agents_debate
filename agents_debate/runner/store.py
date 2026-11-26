@@ -23,6 +23,7 @@ from agents_debate.core.state import AgentStance, DebateStage, MessageRole
 LEASE_SECONDS = 45
 LOCAL_KINDS = ("claude_code", "codex")
 RUNNER_KINDS = (*LOCAL_KINDS, "a2a")  # seats whose turn the runner itself makes
+OPEN = "('pending', 'offered', 'claimed', 'submitted')"  # the open states of a turn
 
 
 class LeaseLost(Exception):
@@ -147,6 +148,17 @@ def release(conn: psycopg.Connection, c: Claim, status_sql: str = "status") -> N
         " lease_until = NULL, current_turn_id = NULL WHERE id = %s",
         (c.debate_id,),
     )
+
+
+def pause(conn: psycopg.Connection, c: Claim, reason: str) -> None:
+    """The system pauses the debate (``store_unavailable``, B17) and lets go of it."""
+    append(conn, c, "control.paused", {"by": "system", "reason": reason})
+    conn.execute(
+        "UPDATE agents_debate.debates SET status = 'paused', status_reason = %s,"
+        " paused_at = now() WHERE id = %s",
+        (reason, c.debate_id),
+    )
+    release(conn, c)
 
 
 def snapshot(state: dict) -> str:

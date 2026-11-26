@@ -5,12 +5,11 @@ and the moderator passes the seat over from then on. ``seat.muted`` is in the ev
 and the web reads it for the People panel and the speaking forecast, but nothing wrote it.
 """
 
-import threading
 from types import SimpleNamespace
 
 from agents_debate.core.state import create_initial_state
 from agents_debate.engine.accept import failed_speech_command
-from agents_debate.runner import drive, store
+from agents_debate.runner import accepted, store
 
 
 class FakeConn:
@@ -55,13 +54,14 @@ def test_the_failure_that_muted_the_seat_stores_the_mute_and_marks_the_seat(monk
         or len(recorded),
     )
     conn = FakeConn()
-    driver = drive.Driver(store.Claim("d1", "r1", 1, False), threading.Event())
+    claim = store.Claim("d1", "r1", 1, False)
 
     state = three_failures()
     failure = [m for m in state["messages"] if (m.get("metadata") or {}).get("speech_failed")][-1]
 
-    driver._accept(
+    accepted.accept(
         conn,
+        claim,
         {"id": "t3", "seat": "Bo", "seat_id": "s-bo", "round": 2, "stage": "rebuttal"},
         failure,
         state,
@@ -84,11 +84,12 @@ def test_a_muted_seat_that_speaks_again_is_active_again(monkeypatch):
         store, "append", lambda _conn, _claim, kind, _payload, **_where: recorded.append(kind) or 1
     )
     conn = FakeConn()
-    driver = drive.Driver(store.Claim("d1", "r1", 1, False), threading.Event())
+    claim = store.Claim("d1", "r1", 1, False)
     speech = {"content": "Back in the debate.", "metadata": {}, "resources": []}
 
-    driver._accept(
+    accepted.accept(
         conn,
+        claim,
         {"id": "t9", "seat": "Bo", "seat_id": "s-bo", "round": 3, "stage": "closing"},
         speech,
         {},
