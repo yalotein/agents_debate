@@ -24,6 +24,10 @@ def test_codex_is_off_unless_enabled(tmp_path, monkeypatch):
     assert result.success is False and "AD_ENABLE_CODEX=1" in result.error
     assert ready is False and "AD_ENABLE_CODEX=1" in reason
     assert not marker.exists()
+    # R1 fixes:ADFIX-8: the text sent the reader to "a runner where the read canary is refused";
+    # no runner offers Codex, and the switch opens no seat in the service.
+    assert "it opens no Codex seat in the service, which no runner offers" in result.error
+    assert "runner where" not in result.error
     provider.cleanup()
 
 

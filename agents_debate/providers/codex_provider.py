@@ -3,7 +3,8 @@
 Each debate speech is a fresh, non-interactive ``codex exec`` invocation using
 the local Codex CLI login. The CLI runs in a read-only sandbox because debate
 prompts can contain untrusted user and agent text. That sandbox blocks writes,
-not reads or the shell, so Codex seats stay off unless ``AD_ENABLE_CODEX=1``.
+not reads or the shell, so the in-process provider stays off unless ``AD_ENABLE_CODEX=1``.
+The service opens no Codex seat whatever the switch: no runner offers the kind (ruling F35).
 """
 
 import json
@@ -25,7 +26,8 @@ from agents_debate.providers.process import (
 
 _CODEX_DISABLED = (
     "Codex debaters are off: its read-only sandbox can still read the disk. "
-    "Set AD_ENABLE_CODEX=1 only on a runner where the read canary is refused"
+    "Set AD_ENABLE_CODEX=1 only to run the in-process CodexProvider (the Python API); "
+    "it opens no Codex seat in the service, which no runner offers"
 )
 
 
