@@ -55,6 +55,10 @@ const SYSTEM: Record<string, string> = {
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
+/** A source's title as the text of a Markdown link: one line, its backslashes and brackets written
+ * escaped, so a title a seat wrote cannot close the link and open one of its own with another
+ * address (ADSEC-2; the server's export does the same, agents_debate/faces/export.py). */
+export const linkText = (value: string) => value.replace(/\s+/g, ' ').replace(/([[\]\\])/g, '\\$1')
 /** The stage words the catalogue has; the engine's counter and additional stages are rebuttals. */
 export const STAGES: Record<string, string> = {
   opening: 'opening',
@@ -213,7 +217,7 @@ export function toMarkdown(debate: Debate, found: Verdict | null, entries: Entry
   for (const entry of entries) {
     if (entry.kind === 'speech') {
       parts.push(`### ${entry.speaker}${entry.round ? ` (${label('round')} ${entry.round})` : ''}`, entry.text)
-      parts.push(...entry.sources.map((source) => `- [${source.title}](${source.url})`))
+      parts.push(...entry.sources.map((source) => `- [${linkText(source.title)}](${source.url})`))
     } else if (entry.kind === 'message') parts.push(`> ${entry.sender}: ${entry.text}`)
   }
   return `${noImages(parts.join('\n\n'))}\n`

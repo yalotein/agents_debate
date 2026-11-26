@@ -100,7 +100,11 @@ def test_export_writes_images_as_text_in_speech_intervention_source_and_result(c
         in out
     )
     assert f"> How about time zones? {AS_TEXT}" in out  # a room intervention
-    assert f"- [{AS_TEXT}](https://example.test/remote)" in out  # a source title stays a link
+    # A source title stays a link; its own brackets are escaped, so it stays one link (ADSEC-2).
+    assert (
+        f"- [{IMAGE.replace('[', chr(92) + '[').replace(']', chr(92) + ']')}](https://example.test/remote)"
+        in out
+    )
     assert f"{AS_TEXT}\n### Verdict" in out  # the result's stored Markdown, above its first heading
     assert "&lt;video poster=https://example.invalid/v.png>" in out  # a fetching element (I-054)
     assert " &lt;b>fast&lt;/b>" in out  # harmless markup shows as typed
@@ -157,3 +161,28 @@ def _hostile_bundle(**kwargs: Any) -> dict[str, Any]:
     assert "\n## " in stored
     bundle["result"]["markdown"] = stored.replace("\n## ", f"\n{IMAGE}\n## ", 1)
     return bundle
+
+
+#: A source title written to close the real link and open one of its own, with a script address
+#: (ADSEC-2): a seat may write any 200 characters as a title, a remote agent included.
+CLOSING_TITLE = "Read the report](javascript:alert(document.domain))"
+#: One Markdown link as a viewer reads it: its text (brackets escaped, or none) and its destination.
+LINK = re.compile(r"(?<!\\)\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)")
+
+
+def test_a_source_title_cannot_close_its_link_and_open_another(capsys):
+    bundle = _sample_bundle()
+    bundle["events"][0]["payload"]["evidence"] = [
+        {"url": "https://example.org/pilot", "title": CLOSING_TITLE}
+    ]
+    with FakeApi(bundle) as api:
+        code, out, err = _run(
+            ["--url", api.url, "debates", "export", DEBATE_ID, "--format", "md"], capsys
+        )
+    assert code == 0 and err == ""
+    line = next(line for line in out.splitlines() if "https://example.org/pilot" in line)
+
+    assert LINK.findall(line) == [
+        (r"Read the report\](javascript:alert(document.domain))", "https://example.org/pilot")
+    ]
+    assert line == f"- [{CLOSING_TITLE.replace(']', chr(92) + ']')}](https://example.org/pilot)"

@@ -287,6 +287,17 @@ describe('the Markdown export', () => {
     expect(fromServer).not.toMatch(loadable)
   })
 
+  it('keeps a source title inside its own link: it cannot close the link and open one with another address (ADSEC-2)', () => {
+    const closing = 'Read the report](javascript:alert(document.domain))'
+    const speech: Row = speechOf('d1', 1, 'A speech.')
+    const event = { ...speech, payload: { ...(speech.payload as Row), evidence: [{ url: 'https://example.org/pilot', title: closing }] } }
+    const text = toMarkdown(debate('d1') as never, null, transcript(debate('d1') as never, [event] as never), label)
+    const line = text.split('\n').find((part) => part.includes('https://example.org/pilot')) ?? ''
+    // One link, as a viewer reads it: to the source's own address, with the whole title as its text.
+    const links = [...line.matchAll(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)/g)].map((m) => [m[1], m[2]])
+    expect(links).toEqual([['Read the report\\](javascript:alert(document.domain))', 'https://example.org/pilot']])
+  })
+
   it('writes an image in speech and message text as text, never as a loadable image', () => {
     const events = [
       speechOf('d1', 1, hostile),

@@ -80,6 +80,13 @@ def _cell(value: Any) -> str:
     return " ".join(_clean(text).split()).replace("|", "\\|")
 
 
+def _link_text(value: Any) -> str:
+    """A source's title as the text of a Markdown link: one line, its backslashes and brackets
+    written escaped, so a title a seat wrote cannot close the link and open one of its own with
+    another address (ADSEC-2)."""
+    return _cell(value).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+
+
 def _quote(text: str) -> list[str]:
     cleaned = _lines(text)
     if not cleaned:
@@ -149,8 +156,7 @@ def _sources_from(payload: dict[str, Any]) -> list[tuple[str, str]]:
             if not url or url in seen:
                 continue
             seen.add(url)
-            title = _cell(item.get("title") or url)
-            found.append((title, _cell(url)))
+            found.append((_link_text(item.get("title") or url), _cell(url)))
     return found
 
 
