@@ -19,6 +19,7 @@ import pytest
 from pydantic import ValidationError
 
 from agents_debate.errors import ApiError
+from agents_debate.i18n import catalogue
 from agents_debate.runner.seats import debate_config
 from agents_debate.service import control
 from agents_debate.service import recall as recall_module
@@ -171,6 +172,21 @@ def test_a_workspace_keeps_ten_debates_queued_and_the_next_start_is_refused():
     assert refused.value.code == "WORKSPACE_RUN_LIMIT" and refused.value.status == 429
     assert refused.value.details == {"queued": 10, "limit": 10}
     assert control.QUEUE_LIMIT == 10  # the design's number, written out
+
+
+def test_the_queue_limit_s_texts_say_what_is_enforced():
+    """R1 fixes:ADFIX-4: the message said the workspace "already runs as many debates as it may"
+    and the hint asked to wait for a debate to end, while what is enforced is ten debates
+    waiting for a runner; a debate that ends frees no place, a runner taking one does."""
+    en, zh = catalogue("en"), catalogue("zh")
+    assert (
+        f"{control.QUEUE_LIMIT} debates waiting for a runner"
+        in en["error.WORKSPACE_RUN_LIMIT.message"]
+    )
+    assert "Stop a queued debate" in en["error.WORKSPACE_RUN_LIMIT.hint"]
+    assert "end" not in en["error.WORKSPACE_RUN_LIMIT.hint"]  # an ended debate frees no place
+    assert f"{control.QUEUE_LIMIT} 场辩论在等待运行器" in zh["error.WORKSPACE_RUN_LIMIT.message"]
+    assert "停止一场排队中的辩论" in zh["error.WORKSPACE_RUN_LIMIT.hint"]
 
 
 def test_the_queue_is_counted_under_a_lock_the_workspace_s_starts_share():
