@@ -3,7 +3,7 @@
 // comma-separated, a result per address), copy an invite's link, resend (revoke, then invite again:
 // a new link and expiry) and revoke. Each invite is named by the invitee's email, which
 // `GET /am/v1/teams/{team_id}/invites` sends (I-048 b); when it sends none, the account id shows.
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
 import { invites_create, invites_list, invites_revoke, type Invite, type Role } from '../api/identity'
@@ -31,10 +31,12 @@ const revoking = ref<Invite | null>(null)
 
 async function load() {
   error.value = null
+  const team = props.ws
   try {
-    invites.value = (await invites_list(props.ws)).invites
+    const page = await invites_list(team)
+    if (team === props.ws) invites.value = page.invites // not the workspace the reader left
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    if (team === props.ws) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   }
 }
 
@@ -78,7 +80,12 @@ async function revoke() {
   await load()
 }
 
-onMounted(load)
+// The tab lives as long as the Members page, and the page's own instance survives a switch to
+// another workspace: the invites are read again for the workspace the page is on now (ADWEB-2).
+watch(() => props.ws, () => {
+  invites.value = null
+  void load()
+}, { immediate: true })
 </script>
 
 <template>

@@ -41,32 +41,41 @@ const owners = computed(() => members.value?.filter((m) => m.role === 'owner').l
 // Known only from the whole roster; with more pages the server's LAST_OWNER shows in the dialog.
 const lastOwner = computed(() => owner.value && !cursor.value && owners.value <= 1)
 
+let ticket = 0 // only the newest load() fills the list: an older answer can arrive last (ADWEB-4)
+
 async function load() {
+  const asked = ++ticket
+  const team = ws.value
   error.value = null
   try {
     const known = await session.loadWorkspaces()
-    if (!known.some((item) => item.workspaceId === ws.value)) {
+    if (asked !== ticket) return
+    if (!known.some((item) => item.workspaceId === team)) {
       await router.replace({ path: '/not-found' })
       return
     }
-    session.remember(ws.value)
+    session.remember(team)
     if (workspace.value?.kind === 'team') {
-      const page = await members_list(ws.value)
+      const page = await members_list(team)
+      if (asked !== ticket) return
       members.value = page.members
       cursor.value = page.nextCursor
     }
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    if (asked === ticket) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   }
 }
 
 async function more() {
+  const asked = ticket // a page of the list as it stood: dropped once the list is loaded again
+  const team = ws.value
   try {
-    const page = await members_list(ws.value, cursor.value ?? undefined)
+    const page = await members_list(team, cursor.value ?? undefined)
+    if (asked !== ticket) return
     members.value = [...(members.value ?? []), ...page.members]
     cursor.value = page.nextCursor
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
+    if (asked === ticket) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
   }
 }
 
@@ -88,6 +97,7 @@ async function leave() {
 
 watch(ws, () => {
   members.value = null
+  tab.value = 'members' // the invites tab belongs to the workspace the reader left (ADWEB-2)
   load()
 }, { immediate: true })
 </script>

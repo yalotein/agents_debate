@@ -11,8 +11,13 @@ const props = defineProps<{ ws: string }>()
 const { t } = useI18n()
 const live = ref<ListedDebate[] | null>(null)
 
+let ticket = 0 // only the newest load() fills the band: an older answer can arrive last (ADWEB-8)
+
 async function load() {
-  const pages = await Promise.all(LIVE.map((status) => debates_list(props.ws, { status, limit: 6 })))
+  const asked = ++ticket
+  const team = props.ws
+  const pages = await Promise.all(LIVE.map((status) => debates_list(team, { status, limit: 6 })))
+  if (asked !== ticket || team !== props.ws) return
   live.value = pages.flatMap((page) => page.items)
 }
 onMounted(() => load().catch(() => undefined)) // a failure shows in the list below, once
