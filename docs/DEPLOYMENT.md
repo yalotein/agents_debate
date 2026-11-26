@@ -38,7 +38,7 @@ python -m pip install -r requirements.txt
 python --version
 ```
 
-Before a live run, verify the login with `claude --version`.
+Before a live run, check that Claude Code is installed with `claude --version`. Its login is probed by one sandboxed call when a debate starts (a runner makes that call when it starts), never by `claude auth status`, which reads settings a debater never loads.
 
 `requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; no runner offers Codex); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
 

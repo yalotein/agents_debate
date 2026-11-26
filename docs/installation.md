@@ -30,7 +30,7 @@ python examples/quick_start.py --confirm-live --provider claude_code
 
 To run debates a team shares, start the debate API and a runner (`agents-debate serve --with-runner` on your own machine, after `agents-debate provision` and `migrate`; see [usage/secrets.md](usage/secrets.md)) and use `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`; see [api.md](api.md). The old `agents-debate legacy` modes are gone.
 
-Before starting, verify the CLI you selected with `claude --version` or `codex --version`.
+Before starting, check that Claude Code is installed with `claude --version`. Its login is probed by one sandboxed call when a debate starts, never by `claude auth status`, which reads settings a debater never loads.
 
 ## Web app
 

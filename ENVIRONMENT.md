@@ -51,10 +51,9 @@ Do not copy a package snapshot from a developer environment into documentation. 
 python --version
 python -c "import agents_debate; print(agents_debate.__version__)"
 claude --version
-claude auth status
 ```
 
-Debaters and the judge need the local CLI, Claude Code, logged in (Codex only in the in-process engine); agents_debate reads no model API key. External integrations are optional. Never paste raw authentication status, environment files, or dependency credentials into public evidence.
+Debaters and the judge need the local CLI, Claude Code, logged in (Codex only in the in-process engine); agents_debate reads no model API key. `claude --version` shows the CLI is installed; its login is probed by one sandboxed call when a debate starts (a runner makes that call when it starts), never by `claude auth status`, which reads settings a debater never loads. External integrations are optional. Never paste raw authentication status, environment files, or dependency credentials into public evidence.
 
 ## Runtime environment variables
 

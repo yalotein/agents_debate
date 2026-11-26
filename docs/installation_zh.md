@@ -30,7 +30,7 @@ python examples/quick_start.py --confirm-live --provider claude_code
 
 要运行团队共享的辩论，请启动辩论 API 和一个运行器（在自己的机器上执行 `agents-debate serve --with-runner`，之前需先完成 `agents-debate provision` 和 `migrate`；见 [usage/secrets.md](usage/secrets.md)），并使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
 
-开始之前，请用 `claude --version` 或 `codex --version` 确认你选择的 CLI 可用。
+开始之前，请用 `claude --version` 确认 Claude Code 已安装。它的登录状态在辩论开始时由一次沙箱内的调用探测；`claude auth status` 读取的是辩手不会加载的设置，不能用来确认。
 
 ## Web 应用
 
