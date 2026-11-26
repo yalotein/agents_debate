@@ -111,6 +111,17 @@ describe('buildHumanFooter pure serializer and validator', () => {
     })
   })
 
+  it('refuses a source URL with an upper-case scheme, as the server does (ADWEB-14)', () => {
+    // The server's footer parser takes `^https?://` as it is written; a form that let the URL
+    // through would have the whole footer of that speech dropped, with nothing said.
+    const upper = validateHumanTurn(
+      'Prose.',
+      emptyStructured({ sources: [{ url: 'HTTP://EXAMPLE.ORG/A', title: 'Report' }] }),
+    )
+    expect(upper.some((e) => e.field === 'source-url-0' && e.key === 'human.err_bad_url')).toBe(true)
+    expect(validateHumanTurn('Prose.', emptyStructured({ sources: [{ url: 'http://example.org/A', title: 'Report' }] }))).toEqual([])
+  })
+
   it('validates empty prose, bad URLs, and length/count limits', () => {
     expect(validateHumanTurn('   ', emptyStructured())[0]?.key).toBe('human.err_prose_required')
     expect(validateHumanTurn('x'.repeat(8001), emptyStructured())[0]?.key).toBe('human.err_prose_too_long')

@@ -37,7 +37,7 @@ export const MAX_REFS_PER_ITEM = 4
 const LABEL_RE = /^[A-H][1-9][0-9]?$/
 const QUESTION_RE = /^Q[1-9][0-9]{0,2}$/
 const SEAT_RE = /^[A-H]$/
-const URL_RE = /^https?:\/\/\S+$/i
+const URL_RE = /^https?:\/\/\S+$/ // as the server writes it: the scheme in lower case (ADWEB-14)
 
 export interface DutyClaimDraft {
   label: string
