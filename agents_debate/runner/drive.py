@@ -14,7 +14,7 @@ debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses no
 a pause that went on too long (``pause_limit``) end the rounds at the judge with that reason.
 A ``connected`` or ``human`` seat's turn opens ``pending`` and is offered to its holder; the
 runner waits on its row (``seats.offer``) and accepts the submitted text in the same
-transaction as any other speech.
+transaction as any other speech. How a debate ends is ``ending.py``.
 """
 
 from __future__ import annotations
@@ -31,12 +31,10 @@ import psycopg
 
 from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.graph import DebateGraph, graph_step_limit
-from agents_debate.engine.judge import judge_model_of, synthesis_of
 from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
-from agents_debate.service.results import compose
 from agents_debate.utils.display import suppress_debate_content_output
 
-from . import ledger as booked, seats as seating, store
+from . import ending, ledger as booked, seats as seating, store
 from .store import Claim, LeaseLost, restore, snapshot
 
 logger = logging.getLogger(__name__)
@@ -44,7 +42,6 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = 2.0  # how soon a stop or a lost lease reaches the turn in flight
 HEARTBEAT_SECONDS = 15.0
 STORE_TRIES, STORE_GAP, PAUSE_GAP = 6, 10.0, 30.0  # B17: 6 tries over about 60 s, then pause
-END_REASON = {"stopped": "stopped_by_host", "all_muted": "all_seats_muted"}
 MAX_DURATION_MINUTES = 120
 OPEN = "('pending', 'offered', 'claimed', 'submitted')"  # the open states of a turn
 
@@ -237,7 +234,7 @@ class Driver:
         """End the debate ``failed`` at once rather than leave it to three reclaims (W5-01)."""
         try:
             with store.held(self.claim) as conn:
-                self._end(conn, "failed", "store_rejected")
+                ending.end(conn, self.claim, "failed", "store_rejected")
         except (LeaseLost, psycopg.Error) as exc:
             logger.warning("debate %s not ended: %s", self.claim.debate_id, type(exc).__name__)
 
@@ -306,7 +303,9 @@ class Driver:
                     return
                 turn["id"] = opened["id"]
                 self.turn = turn
-        self.persist(lambda conn, _r: self._finish(conn, state))
+        self.persist(
+            lambda conn, _r: ending.finish(conn, self.claim, state, self.logged, self.letters)
+        )
 
     def _open(self, conn: psycopg.Connection, turn: dict, pause: Optional[str]) -> dict:
         """A turn boundary: a pause lets go of the debate; otherwise the seat's turn opens. Safe
@@ -474,53 +473,6 @@ class Driver:
             " current_turn_id = NULL WHERE id = %s",
             (snapshot(state), c.debate_id),
         )
-
-    def _finish(self, conn: psycopg.Connection, state: dict) -> None:
-        """The end: the result once, ``result.ready``, ``debate.completed``, the lease let go."""
-        c = self.claim
-        code = state["termination_status"].get("code") or "max_rounds"
-        status = "stopped" if code == "stopped" else "completed"
-        reason = END_REASON.get(code, code)
-        rounds = state["current_round"]
-        dropped = conn.execute(
-            "UPDATE agents_debate.interventions SET status = 'dropped' WHERE debate_id = %s"
-            " AND status = 'queued' RETURNING id::text, event_seq",
-            (c.debate_id,),
-        ).fetchall()
-        for intervention_id, _seq in sorted(dropped, key=lambda r: r[1]):
-            store.append(conn, c, "intervention.dropped",
-                         {"intervention_id": intervention_id, "reason": "ended"})  # fmt: skip
-        booked.write(conn, c, (state.get("ledger") or [])[self.logged :], self.letters)  # the close
-        # The document is computed from the stored ledger, seats and speeches (row 7.5).
-        document, text = compose(
-            conn, c.debate_id, status, reason, synthesis_of(state), rounds, judge_model_of(state)
-        )
-        conn.execute(
-            "INSERT INTO agents_debate.results (debate_id, tenant, document, markdown)"
-            " VALUES (%s, agents_debate.ad_tenant(), %s::jsonb, %s) ON CONFLICT DO NOTHING",
-            (c.debate_id, document.model_dump_json(), text),
-        )
-        store.append(conn, c, "result.ready", {"status": status}, round_=rounds)
-        self._end(conn, status, reason, state)
-
-    def _end(self, conn: psycopg.Connection, status: str, reason: str, state: Any = None) -> None:
-        """``debate.completed``, then the ended status (the gate takes no event after it), then
-        the lease let go. Without ``state`` the stored round and snapshot stay."""
-        c = self.claim
-        row = conn.execute(
-            "SELECT coalesce(%s, round), floor(extract(epoch FROM now() - started_at))::int"
-            " FROM agents_debate.debates WHERE id = %s",
-            (state and state["current_round"], c.debate_id),
-        ).fetchone()
-        assert row is not None
-        store.append(conn, c, "debate.completed", {"status": status, "reason": reason,
-                     "rounds": row[0], "duration_s": row[1]}, round_=row[0])  # fmt: skip
-        conn.execute(
-            "UPDATE agents_debate.debates SET status = %s, status_reason = %s, ended_at = now(),"
-            " round = %s, engine_state = coalesce(%s::jsonb, engine_state) WHERE id = %s",
-            (status, reason, row[0], state and snapshot(state), c.debate_id),
-        )
-        store.release(conn, c)
 
 
 def _stage(state: dict) -> str:
