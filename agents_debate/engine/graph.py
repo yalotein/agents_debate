@@ -253,7 +253,8 @@ class DebateGraph:
                 RunnableLambda(node_func),
                 destinations=destinations,
             )
-            print_info(f"Added node: {node_name}")
+        # No line per node here: a node is named after its seat, and a seat's name is not
+        # for a runner's log (ADENG-2, providers/base.py).
 
         # Set entry point
         workflow.set_entry_point("moderator")
@@ -264,16 +265,8 @@ class DebateGraph:
             print_info("Workflow graph built")
         except ValueError:
             log_failure(logger, "Graph validation failed")
-            # Print all nodes in graph to help debug
             print_warning("Graph validation failed; exception details omitted")
-            print_info("Nodes in graph:")
-            # Try to get node list
-            try:
-                nodes = list(workflow.nodes.keys())
-                for node in nodes:
-                    print_info(f"  - {node}")
-            except AttributeError:
-                print_warning("Unable to get node list")
+            print_info(f"Nodes in graph: {len(workflow.nodes)}")  # counted: not named after seats
             raise
 
     def stop_all_providers(self) -> None:

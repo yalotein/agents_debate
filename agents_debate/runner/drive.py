@@ -34,6 +34,7 @@ from agents_debate.engine.graph import DebateGraph, graph_step_limit
 from agents_debate.engine.judge import judge_model_of, synthesis_of
 from agents_debate.providers.offered import OFFERED_KINDS, OfferedProvider
 from agents_debate.service.results import compose
+from agents_debate.utils.display import suppress_debate_content_output
 
 from . import ledger as booked, seats as seating, store
 from .store import Claim, LeaseLost, restore, snapshot
@@ -182,6 +183,13 @@ class Driver:
     # -- run -----------------------------------------------------------------------------------
 
     def run(self) -> None:
+        """The debate in this thread. A runner's stdout is the journal, or the service's own log
+        under ``serve --with-runner``: the engine's transcript and verdict lines, written for a
+        CLI host, stay off it (ADENG-2)."""
+        with suppress_debate_content_output():
+            self._run()
+
+    def _run(self) -> None:
         watcher = threading.Thread(target=self.watch, daemon=True)
         watcher.start()  # renews the lease from the claim on: set-up may probe a CLI for 60 s
         try:

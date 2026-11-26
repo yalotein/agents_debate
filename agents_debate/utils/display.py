@@ -94,8 +94,9 @@ def print_debate_message(message: DebateMessage, state: Optional[DebateState] = 
             style = "bold cyan"
             prefix = f"⚪ [{agent_name}]"
 
-    # Print speaker
-    console.print(f"[{style}]{prefix}[/{style}]", end="")
+    # Print speaker. The name is the host's own text, with whatever brackets it holds: a
+    # Text is never read as markup (ADSEC-4).
+    console.print(Text(prefix, style=style), end="")
 
     # Print stage and round
     stage_emoji = {
@@ -185,20 +186,20 @@ def print_conclusion(conclusion: str, consensus_level: Optional[float] = None):
 
 
 def print_error(message: str):
-    """Print error message"""
-    console.print(f"[red]❌ Error: {message}[/red]")
+    """Print error message (as text: a message may hold a seat's name and its brackets)"""
+    console.print(Text(f"❌ Error: {message}"), style="red")
 
 
 def print_warning(message: str):
     """Print warning message"""
-    console.print(f"[yellow]⚠️ Warning: {message}[/yellow]")
+    console.print(Text(f"⚠️ Warning: {message}"), style="yellow")
 
 
 def print_info(message: str):
     """Print info message"""
-    console.print(f"[dim]ℹ️ {message}[/dim]")
+    console.print(Text(f"ℹ️ {message}"), style="dim")
 
 
 def print_success(message: str):
     """Print success message"""
-    console.print(f"[green]✅ {message}[/green]")
+    console.print(Text(f"✅ {message}"), style="green")
