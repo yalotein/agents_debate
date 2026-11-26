@@ -3,9 +3,11 @@
 It serves its Agent Card at ``/.well-known/agent-card.json`` and the HTTP+JSON binding
 (``POST /message:send``, ``GET /tasks/{id}``, ``POST /tasks/{id}:cancel``) on loopback, behind
 a bearer check with a throwaway token. Each send becomes a task that works for ``delay``
-seconds and completes with one text artifact. The test steers it through :class:`State`: a
-slow task, a failed first send (a 503 the client retries, before or after the SDK ran it), a
-failed poll, a task that asks for input, a changed card. Every request it saw is recorded.
+seconds and completes with one text artifact: ``REPLY``, or what ``State.reply`` answers from
+the turn's text (a scripted debater; ``scripts/live_proof_support.py`` seats one). The test
+steers it through :class:`State`: a slow task, a failed first send (a 503 the client retries,
+before or after the SDK ran it), a failed poll, a task that asks for input, a changed card.
+Every request it saw is recorded.
 """
 
 from __future__ import annotations
@@ -16,10 +18,15 @@ import socket
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import uvicorn
-from a2a.helpers.proto_helpers import new_task_from_user_message, new_text_part
+from a2a.helpers.proto_helpers import (
+    get_message_text,
+    new_task_from_user_message,
+    new_text_part,
+)
 from a2a.server.agent_execution import AgentExecutor
 from a2a.server.request_handlers import DefaultRequestHandler
 from a2a.server.routes import create_agent_card_routes, create_rest_routes
@@ -53,6 +60,7 @@ class State:
     executed: list[str] = field(default_factory=list)  # the message id of every task the SDK ran
     cancelled: list[str] = field(default_factory=list)
     auth_seen: list[str] = field(default_factory=list)
+    reply: Callable[[str], str] | None = None  # a scripted debater's answer to a turn's text
 
 
 class Executor(AgentExecutor):
@@ -69,7 +77,12 @@ class Executor(AgentExecutor):
             await updater.requires_input()
             return
         await asyncio.sleep(self.state.delay)
-        await updater.add_artifact([new_text_part(REPLY)])
+        reply = (
+            REPLY
+            if self.state.reply is None
+            else self.state.reply(get_message_text(context.message))
+        )
+        await updater.add_artifact([new_text_part(reply)])
         await updater.complete()
 
     async def cancel(self, context, event_queue) -> None:

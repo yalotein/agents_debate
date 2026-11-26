@@ -13,6 +13,7 @@ Documentation for the agents_debate multi-agent debate platform.
 | [Deployment](DEPLOYMENT.md) | Local source path, the API and runner services, package boundary, Docker image, and remote security contract |
 | [Secrets](usage/secrets.md) | `secrets.env`: the template, the generator, the loader, gate tier 2 |
 | [Feishu bridge](usage/feishu-bridge.md) | `agents-debate bridge feishu`: one debate in one Feishu group, sender bindings, the inbound gate, the owner's live-group steps |
+| [Live proof](usage/live-proof.md) | `scripts/live_proof.sh`: the acceptance proof of goal conditions 4 and 5 on a throwaway stack — two browsers on one debate with a local, a connected and a remote A2A seat, its result, a follow-up that recalls it, and the same debate from the CLI, the HTTP API and MCP; what each clause rests on in the evidence bundle, the exit codes, and the run without a debater login |
 
 The three user-facing documents also have a Chinese mirror, kept in step with its English source (rule 4 in [`CLAUDE.md`](../CLAUDE.md); `tests/test_doc_mirrors.py` compares the headings, the fenced code and the relative links of each pair):
 
