@@ -16,7 +16,9 @@ Issue-to-milestone map (2026-10-05 plan): I-001 = M0 (open, Frank);
 I-018, I-021 = M1; I-019, I-023 = M2; I-020 = M3; I-022, I-024 = M4;
 v0.2 features = M5; closure = M6 — all closed 2026-10-05 except I-002
 (closed 2026-10-12, see the Closed table) and I-001 (rotation, Frank).
-I-014, I-015, I-016, I-025, I-026, I-027 stay deferred with written reasons.
+I-014, I-016 and I-027 stay deferred with written reasons. I-025, I-026 and I-015 were deferred
+with them on 2026-10-05; the 2026-11-21 rescue plan closed I-025 (Wave 1), I-026 (row 3.2) and
+I-015 (row 10.2), and the three are in the Closed table.
 Historical issue-to-milestone map (2026-09-04 plan): I-001, I-002, I-003 = M0; I-005, I-006, I-008 = M1;
 I-007 = M2; I-004, I-009 = M3; I-011 = M4; I-015, I-016 = M5 (decided and deferred); I-003, I-012, I-013 = M6; I-014 deferred.
 

@@ -290,8 +290,9 @@ clock (2026-11-26 in UTC).
   whose other rows keep that word for the run the repository keeps, so the table named two runs
   alike. The fixer's run printed `bundle: /tmp/agents-debate-live-proof/run.wqmcxb01` and is not
   the run the repository keeps: read in the records step, its summary names another debate, and
-  none of the fifteen files kept in the repository is that run's. Both rows now say "the fixer's
-  run of the lane's final commit (the patch the review branch carries as `726ba45`)".
+  none of the fifteen files kept in the repository is that run's. Both rows now name "the
+  fixer's run of the lane's final commit"; NEW-525 adds "(the patch the review branch carries as
+  `726ba45`)". (This sentence was corrected again after a second read: LREC-4, below.)
 - **LREC-3: "the final tree, whose content is that of `726ba45`" in the register row NEW-526.**
   The fixer's checks ran on the lane's final tree, that of the lane's final commit: the same patch
   the review branch carries as `726ba45`, on the lane's own base, which did not yet have wave K's
@@ -311,5 +312,40 @@ clock (2026-11-26 in UTC).
   byte for byte as committed (47 of 48 root causes closed); the redaction scan of the records,
   766 hits, the same example addresses, the placeholder UUID and the run's ids as before; the same
   patterns by hand over the files it does not list, no hit; `.venv/bin/python -m pytest -q
+  tests/test_public_docs_privacy.py` (5 passed) and `.venv/bin/python scripts/scan_secrets.py`
+  (clean).
+
+## Corrected after a second read
+
+An independent reader read these records again, after `0874387`, and found two more places, both
+Low (LREC-4 and LREC-5); the scans found nothing. No data file changed, so nothing was
+regenerated. The correction was written on 2026-11-27 by the host's clock (2026-11-26 in UTC).
+
+- **LREC-4: a quotation that one of the two rows does not hold (this changelog, the LREC-2
+  paragraph above).** It said both register rows, NEW-525 and NEW-519, now read "the fixer's run
+  of the lane's final commit (the patch the review branch carries as `726ba45`)". Only NEW-525
+  carries the words in brackets; NEW-519 reads "the fixer's run of the lane's final commit printed
+  it". The paragraph says now what each row says. Read again for the correction: a search of
+  `43-new-findings.md` for the words in brackets finds line 533 alone, and a search for "the
+  fixer's run of the lane's final commit" finds lines 527 and 533.
+- **LREC-5: a list six rows long, three of them closed (the board's header and the plans board).**
+  Not from `0874387`. The board's header (`docs/issues/README.md`, before its tables) still said
+  that I-014, I-015, I-016, I-025, I-026 and I-027 stay deferred with written reasons, and the
+  plans board's row for the 2026-10-05 plan still ended with the same six as its deferred board,
+  while I-015, I-026 and I-025 are rows of the board's Closed table (by row 10.2, by row 3.2, and
+  by Wave 1 with I-030). The reader met it because the first correction makes the handoff and
+  this changelog name the deferred rows "as the board does". Both now say that I-014, I-016 and
+  I-027 stay deferred with written reasons, and that the 2026-11-21 rescue plan closed I-025
+  (Wave 1), I-026 (row 3.2) and I-015 (row 10.2). Read again for the correction: the Open table
+  holds I-014, I-016 and I-027 with a deferral in their status, and none of the other three.
+- **Left as they are:** the 2026-10-05 plan's own page lists Docker debates (I-015) among what
+  stays deferred in that plan, and a history line of that plan dated 2026-10-05 counts I-015,
+  I-026 and I-025 among the ten deferred to open issues. Both say what was true that day.
+- **In the tracker's history** the correction is one appended line (`records-corrected`), as the
+  first correction's was.
+- **Checks run again for the correction** (on the tree of this commit): the redaction scan of the
+  records, 766 hits, the same example addresses, the placeholder UUID and the run's ids as
+  before; the same patterns by hand over the files it does not list (this changelog, the
+  changelog index, the plans index), no hit; `.venv/bin/python -m pytest -q
   tests/test_public_docs_privacy.py` (5 passed) and `.venv/bin/python scripts/scan_secrets.py`
   (clean).
