@@ -15,14 +15,13 @@ keyboard, by the join Check's helpers. The join row's other gaps are
 
 from __future__ import annotations
 
-import json
 import uuid
-from pathlib import Path
 
 import httpx
 import pytest
 
 from agents_debate.faces.webapp import DIST
+from agents_debate.i18n import catalogue as server_catalogue
 from agents_debate.identity import Platform
 from agents_debate.web_session import forward
 from tests import test_publish as fixture
@@ -38,7 +37,6 @@ pytestmark = requires_tier2
 playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
-SERVER = Path(__file__).resolve().parents[2] / "agents_debate/locales"  # the server's catalogues
 SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]  # the API's form
 B1 = "Output always falls."  # the claim the publish fixture's Omar concedes (tests/test_publish.py)
 
@@ -46,8 +44,7 @@ B1 = "Output always falls."  # the claim the publish fixture's Omar concedes (te
 def concession_reason(lang: str) -> str:
     """The server's own line for that concession (B1: Omar conceded in round 3 after Lin's
     rebuttal, "Output held."), in the catalogue of ``lang``."""
-    pattern = json.loads((SERVER / f"{lang}.json").read_text(encoding="utf-8"))
-    return pattern["publish.reason.conceded_after_text"].format(
+    return server_catalogue(lang)["publish.reason.conceded_after_text"].format(
         seat="Omar", round=3, by="Lin", text="Output held."
     )
 

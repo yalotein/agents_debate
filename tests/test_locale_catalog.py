@@ -1,6 +1,8 @@
 """The engine text catalogue (design 40 sections 3 and 5, tests 1 to 5).
 
-1. Both files hold the same keys, no value is empty, no key starts another.
+1. Each language's files (``<lang>.json``, ``<lang>.cli.json``, ``<lang>.record.json``, split
+   by area) hold the same keys between the languages; a key is in one file of a language only,
+   every file is flat and sorted, no value is empty and no key starts another.
 2. Each key has the same named placeholders in both languages.
 3. Every literal key the code asks for exists, and every key family is whole.
 4. No visible text outside the catalogue (rule A: Han characters anywhere in
@@ -11,6 +13,7 @@
 """
 
 import ast
+import json
 import re
 import string
 from pathlib import Path
@@ -19,7 +22,7 @@ import pytest
 
 from agents_debate.core.state import AgentStance, DebateStage
 from agents_debate.errors import CODES
-from agents_debate.i18n import LANGS, catalogue
+from agents_debate.i18n import LANGS, LOCALES_DIR, catalogue
 from agents_debate.service.registry import CAPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +71,41 @@ def test_both_files_hold_the_same_non_empty_keys_and_no_key_starts_another():
 def test_files_are_flat_and_sorted():
     for lang in LANGS:
         assert list(catalogue(lang)) == sorted(catalogue(lang)), lang
+
+
+def files(lang: str) -> dict[str, dict]:
+    """The language's catalogue files by area: the file's name and its flat table."""
+    return {
+        path.name: json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted(LOCALES_DIR.glob(f"{lang}*.json"))
+    }
+
+
+def test_each_key_is_in_one_file_of_its_language_and_every_file_is_sorted():
+    """The catalogue is split by area under the size rule (ADFIX-6): a key that drifts into a
+    second file of its language would be read from whichever file sorts last."""
+    for lang in LANGS:
+        seen: set[str] = set()
+        names = [name for name in files(lang)]
+        assert names == [f"{lang}.cli.json", f"{lang}.json", f"{lang}.record.json"]
+        for name, table in files(lang).items():
+            assert list(table) == sorted(table), name
+            assert all(isinstance(text, str) for text in table.values()), name  # flat
+            assert not seen & set(table), name
+            seen |= set(table)
+        assert seen == set(catalogue(lang)), lang
+
+
+def test_a_key_in_two_files_of_a_language_is_refused(tmp_path, monkeypatch):
+    (tmp_path / "en.json").write_text('{"a": "one"}', encoding="utf-8")
+    (tmp_path / "en.cli.json").write_text('{"a": "twice"}', encoding="utf-8")
+    monkeypatch.setattr("agents_debate.i18n.LOCALES_DIR", tmp_path)
+    catalogue.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="in two en catalogue files"):
+            catalogue("en")
+    finally:
+        catalogue.cache_clear()
 
 
 def test_placeholders_are_named_and_equal_in_both_languages():

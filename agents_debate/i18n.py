@@ -1,9 +1,12 @@
 """One text catalogue for the engine (design 40, sections 2 and 3).
 
-``locales/en.json`` and ``locales/zh.json`` hold every system line, stage name,
-prompt rule line and CLI text. Two settings stay apart: the reader language
-(who is looking: CLI, later HTTP and web) and the debate language (what the
-debaters write in; stored transcript lines follow it).
+The catalogue of a language is three files by area under ``locales/``, each under the size
+rule's 500 lines: ``<lang>.json`` (what every face shares: the bridges' lines, the errors,
+the prompt rules, the publish reasons and the speech outcomes), ``<lang>.cli.json`` (the
+command line) and ``<lang>.record.json`` (the debate's record and its renderings).
+:func:`catalogue` merges them. They hold every system line, stage name, prompt rule line and
+CLI text. Two settings stay apart: the reader language (who is looking: CLI, later HTTP and
+web) and the debate language (what the debaters write in; stored transcript lines follow it).
 """
 
 import json
@@ -25,9 +28,15 @@ _missing_logged: set[str] = set()
 
 @lru_cache(maxsize=None)
 def catalogue(lang: Lang) -> Dict[str, str]:
-    """The flat key-to-text table of one language."""
-    table: Dict[str, str] = json.loads((LOCALES_DIR / f"{lang}.json").read_text(encoding="utf-8"))
-    return table
+    """The flat key-to-text table of one language: its files merged, in key order. A key in two
+    files of a language is refused here (tests/test_locale_catalog.py holds each to one)."""
+    table: Dict[str, str] = {}
+    for path in sorted(LOCALES_DIR.glob(f"{lang}*.json")):
+        for key, text in json.loads(path.read_text(encoding="utf-8")).items():
+            if key in table:
+                raise ValueError(f"{key} is in two {lang} catalogue files: {path.name}")
+            table[key] = text
+    return dict(sorted(table.items()))
 
 
 def lang_code(value: Optional[str]) -> Optional[Lang]:
