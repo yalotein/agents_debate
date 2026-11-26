@@ -194,7 +194,7 @@ edits: you, and every owner of the workspace. Other members read the Review step
 "Debaters (n of 8)": a debate needs 2 to 8 debaters, and the engine runs as many: the form, the
 server and the engine read the same limits. Add seats with "Local agent", "Remote agent",
 "Connected agent" or "Human seat", or start from "Use the default three: support, oppose, neutral".
-"Edit" opens the seat's drawer: "Display name" (each seat its own), "Stance" (Support, Oppose or
+"Edit" opens the seat's drawer: "Display name" (each seat its own, and none that the engine keeps for its own lines: Human, System, Moderator, or Judge on a debater), "Stance" (Support, Oppose or
 Neutral), "What this seat examines" ("Describe what to examine, not what to conclude."), then the
 fields of the seat's kind:
 
