@@ -1,0 +1,84 @@
+[
+ {
+  "v": 1,
+  "debate_id": "2cdaa614-5108-4d9e-aa95-c8c382e876b0",
+  "seq": 1,
+  "type": "debate.created",
+  "at": "2026-11-26T14:04:16.840277Z",
+  "actor": {
+   "kind": "user",
+   "id": "2be96888-3d53-4cf3-88c2-f94b02d819c7"
+  },
+  "round": null,
+  "seat_id": null,
+  "payload": {
+   "status": "draft"
+  }
+ },
+ {
+  "v": 1,
+  "debate_id": "2cdaa614-5108-4d9e-aa95-c8c382e876b0",
+  "seq": 2,
+  "type": "memory.recalled",
+  "at": "2026-11-26T14:04:16.840277Z",
+  "actor": {
+   "kind": "user",
+   "id": "2be96888-3d53-4cf3-88c2-f94b02d819c7"
+  },
+  "round": null,
+  "seat_id": null,
+  "payload": {
+   "gaps": [
+    null,
+    "no_provenance",
+    "no_provenance",
+    "no_provenance",
+    "no_provenance"
+   ],
+   "lines": [
+    "[conceded earlier] \"Should the team split its test suite?\" (2026-11-26): Ruled out: [A1] Ada (support): CI time halves when the suite is split by layer. — conceded by Ada in round 2 after Bo: The halving was measured on the unit layer only.",
+    "[not settled] \"Should the team split its test suite?\" (2026-11-26): [Q2 unanswered question] Ada: Did a split run ever hide a real failure?",
+    "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unexamined_claim] A split suite isolates flaky end-to-end tests.",
+    "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unexamined_claim] The flaky-test rate decides whether a split helps.",
+    "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unanswered_question] Did a split run ever hide a real failure?"
+   ],
+   "method": "title",
+   "status": "ok",
+   "carried": [
+    {
+     "text": "Bo (oppose): A split suite hides failures only the full run catches.",
+     "label": "B1",
+     "state": "contested",
+     "from_debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37"
+    },
+    {
+     "text": "Ada: Did a split run ever hide a real failure?",
+     "label": "Q2",
+     "state": "unanswered",
+     "from_debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37"
+    }
+   ],
+   "investigations": [
+    {
+     "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+     "title": "Should the team split its test suite?"
+    }
+   ],
+   "shared_with_remote": false
+  }
+ },
+ {
+  "v": 1,
+  "debate_id": "2cdaa614-5108-4d9e-aa95-c8c382e876b0",
+  "seq": 3,
+  "type": "debate.queued",
+  "at": "2026-11-26T14:04:16.840277Z",
+  "actor": {
+   "kind": "user",
+   "id": "2be96888-3d53-4cf3-88c2-f94b02d819c7"
+  },
+  "round": null,
+  "seat_id": null,
+  "payload": {}
+ }
+]

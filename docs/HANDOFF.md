@@ -3,7 +3,7 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-26, rescue plan Waves 1-10, the join row and wave K done; Wave 0 and the live 10.1/10.2 checks blocked on the owner)
+## State (as of 2026-11-26, rescue plan Waves 1-10, the join row and wave K done; the live proof of goal conditions 4 and 5 run: condition 5 proven, and condition 4 but its local Claude Code seat, which is blocked on the owner; Wave 0 and the live 10.1/10.2 checks blocked on the owner)
 
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`3ae56bf`); agents_memory work on its branch
@@ -13,8 +13,11 @@ Current state of the repository for whoever picks it up next. Replace the
   (`ff86af5`..`f59c6a0`); wave K (`K.M1`-`K.M3` in agents_memory, `K.1.1`-`K.1.15` and `K.2`-`K.8`
   here) is cherry-picked onto the review branch as `78f6ef3`..`6f3d33b` (46 commits, each the same
   patch as its source: the rows, their review fixes `e956b48`..`74b31ae`, the design records
-  `b5225ee` and the second pass `62bc80c`..`6f3d33b`), with one merge fix after them (`3da4be0`,
-  the last commit that changed anything but records; only records follow it); agents_memory's
+  `b5225ee` and the second pass `62bc80c`..`6f3d33b`), with one merge fix after them (`3da4be0`);
+  the live proof of goal conditions 4 and 5, the lane `rescue/live-proof`'s four commits, is on the
+  review branch as `04b3a9b`..`726ba45`, each the same patch as its source (the proof and its
+  guide, the proof stack's other port, and the review's two fix commits), `726ba45` being the last
+  commit that changed anything but records; agents_memory's
   wave K (`a9c1f205`..`e6a06df8`) is on its branch, after its remainder (`e305c85b`, `4e6b8ccd`,
   closing `NEW-069` and `NEW-070`). Nothing is pushed or merged yet.
 - **Done:** Waves 1 to 10 of the
@@ -57,18 +60,34 @@ Current state of the repository for whoever picks it up next. Replace the
   and the Access keys page; the service makes a follow-up the host's on every face, refuses at
   Start what the engine would refuse, and runs 8 debaters with a 20,000-character brief; the CLI's
   help and its Chinese follow the glossary; both demo videos were recorded again (2 min 17 s and
-  2 min 16 s). 47 of 48 root causes are closed (status column in the
+  2 min 16 s). Since the live proof (`04b3a9b`..`726ba45`), `scripts/live_proof.sh` is the
+  acceptance proof of goal conditions 4 and 5 ([docs/usage/live-proof.md](usage/live-proof.md)):
+  one command on a throwaway stack, with two browsers on one debate that has a local, a connected
+  and an A2A seat, a second debate that recalls the first, and the same debate created, followed,
+  steered and read from the CLI, the HTTP API and MCP. Its run of 2026-11-26 proves condition 5,
+  and condition 4 but its local Claude Code seat: eight of the nine clauses of its `summary.json`
+  are true (two browsers; a connected seat in a second process; an A2A seat on the official SDK,
+  with scripted speeches; the `debate-result/1` document; the follow-up's recall; the CLI, the HTTP
+  API and MCP), and the ninth waits on the owner's login (I-068), because on this host a debater's
+  CLI cannot log in and the script's stand-in played the seats the CLI would have played. The
+  evidence is in
+  [live-proof/](review/2026-11-21-three-layer-review/live-proof/README.md) and the records in
+  [its changelog](changelogs/2026-11-26-rescue-live-proof.md). 47 of 48 root causes are closed
+  (status column in the
   [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)); RC-01
   waits on the owner.
-- **The gate:** no CI. `bash scripts/gate_local.sh --tier 2` on `3da4be0` (the merged tree of
-  wave K with its merge fix) passes every step (tests 1068 passed, tier2 171 passed, web,
+- **The gate:** no CI. `bash scripts/gate_local.sh --tier 2` on `726ba45` (the merged tree with the
+  live proof and its review fixes) passes every step (tests 1103 passed, tier2 171 passed, web,
   container-audit, wheel) except `secrets-history`, which waits on I-001, so its result is FAIL.
   The coordinator's summary:
 
   ```
-  commit: 3da4be03e45bf29daa894c7f6009ad2c8758aa69 dirty=no; tier: 2; tests: PASS 1068 passed, 171 skipped, 2 warnings in 179.61s; ruff: PASS; black: PASS 291 files; mypy: PASS 95 source files; web: PASS src/api/limits.json matches /openapi.json; secrets-self-test: PASS; secrets-tracked: PASS; secrets-history: FAIL (I-001, plan row 0.1); dependency-audit: PASS; container-audit: PASS; wheel: PASS 0.1.0; tier2: PASS 171 passed, 1068 deselected in 1279.92s; result: FAIL
+  commit: 726ba45205ca285eb418a25ad8fccbaaa6bfc6d3 dirty=no; tier: 2; tests: PASS 1103 passed, 171 skipped, 2 warnings in 204.68s; ruff: PASS; black: PASS 293 files; mypy: PASS 95 source files; web: PASS src/api/limits.json matches /openapi.json; secrets-self-test: PASS; secrets-tracked: PASS; secrets-history: FAIL (I-001, plan row 0.1); dependency-audit: PASS; container-audit: PASS; wheel: PASS 0.1.0; tier2: PASS 171 passed, 1103 deselected in 1220.68s; result: FAIL
   ```
 
+  The same gate on `3da4be0` (wave K with its merge fix) is in its
+  [changelog](changelogs/2026-11-26-rescue-wave-k-deferred-gaps.md). The records step did not run
+  the gate.
   agents_memory's full gate on `e6a06df8` passed every step in the wave's first run (the
   coordinator's run; its step logs were not read by the records step). Install the hook once:
   `git config core.hooksPath scripts/hooks`. `uv sync --all-extras` installs every gate tool.
@@ -81,10 +100,16 @@ Current state of the repository for whoever picks it up next. Replace the
   settings is not read: use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from
   `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat
   process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a check
-  for it.
-- **Blocked on the owner:** I-001 rotation (Wave 0); D1-D6 (defaults in use; D4's default is what
-  the tree follows); optional `codex login` (Codex seats stay off until a Codex read canary
-  passes, F35); a second machine for the two-machine seat run (I-060, NEW-150); live Feishu group
+  for it. This is what the live proof's ninth clause waits on (I-068).
+- **Blocked on the owner:** the local Claude Code seat of the live proof (I-068): the debater's
+  login on the host that runs the proof, which is `CLAUDE_CODE_OAUTH_TOKEN` (from
+  `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the process that starts
+  agents_debate, or a `claude login` that is not kept in Claude settings; after that one run of
+  the same script, `AD_GATE_PG_PORT=<a free port> bash scripts/live_proof.sh`, proves the ninth
+  clause; a real remote agent for the A2A seat (I-071); I-001 rotation (Wave 0); D1-D6 (defaults
+  in use; D4's default is what the tree follows); optional `codex login` (Codex seats stay off
+  until a Codex read canary passes, F35); a second machine for the two-machine seat run (I-060,
+  NEW-150); live Feishu group
   check (row 10.1, [steps](usage/feishu-bridge.md));
   live headless `CLAUDE_CODE_OAUTH_TOKEN` `docker run` and real Linux systemd start for row 10.2
   (commands in [tracker](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml));
@@ -101,24 +126,27 @@ Current state of the repository for whoever picks it up next. Replace the
   recalled line's note as a code, the invite emails, a key's shape and its last use); this
   repository needs the platform at `a9c1f205` or later. The plan and its findings register live
   here (`docs/plans/2026-11-21-three-layer-rescue/`).
-- **Next:** every plan row is done, wave K included, and the board holds no open row of the join
-  row or of row 10.5 but the owner's (I-065). What remains: the DONE WHEN 4 and 5 live proof (two
-  browsers follow one debate with a local, a connected and an A2A seat, and a second debate
-  recalls the first; the same debate created, followed, steered and read from the CLI, the HTTP
-  API and MCP), clean-environment full gates in both repositories, the final whole-system review
-  rounds, and the PRs; on the [board](issues/README.md) wait the owner's rows (I-001, I-038,
-  I-060, I-065), the rows whose live checks wait on the owner (I-028, I-033, I-037), the older
-  deferred ones (I-027, I-014, I-016) and I-032, which is listed there with a closed status.
+- **Next:** every plan row is done, wave K included, and the live proof of goal conditions 4 and
+  5 has been run: condition 5 is proven, and condition 4 but its local Claude Code seat, which
+  waits on the owner's login. What remains: the owner's login and the one run of the proof that
+  proves the ninth clause (I-068), clean-environment full gates in both repositories, the final
+  whole-system review rounds, and the PRs; on the [board](issues/README.md) wait the owner's rows
+  (I-001, I-038, I-060, I-065, I-068, I-071), the rows whose live checks wait on the owner (I-028,
+  I-033, I-037), the live proof's own rows (I-069, I-070, I-072 to I-076), the older deferred ones
+  (I-027, I-014, I-016) and I-032, which is listed there with a closed status.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (517, 2 open:
-  NEW-150 at I-060 and NEW-445 at I-065, both the owner's). Rulings F1-F96 are in the
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (529, 5 open:
+  NEW-150 at I-060 and NEW-445 at I-065, the owner's; NEW-527 to NEW-529 at I-074 to I-076, notes
+  of the live proof's lane, deferred). Rulings F1-F96 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F85 to F96 came from
-  wave K, F83 and F84 from row 10.5, F74 to F82 from the join row.
+  wave K, F83 and F84 from row 10.5, F74 to F82 from the join row; the live proof needed no
+  ruling.
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-26 | Rescue Wave 10 acceptance: the live proof of goal conditions 4 and 5 (`scripts/live_proof.sh`): condition 5, and condition 4 but its local Claude Code seat, which is blocked on the owner's login; the lane's review fixed nine findings; nine board rows opened (I-068 to I-076) | [changelog](changelogs/2026-11-26-rescue-live-proof.md) · [evidence](review/2026-11-21-three-layer-review/live-proof/README.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-26 | Rescue wave K: the gaps the join row and row 10.5 left (K.M1 to K.M3 in agents_memory, K.1.1 to K.1.15 and K.2 to K.8), merged onto the review branch with its review fixes, the second pass and the merge fix; 22 board rows closed; rulings F85-F96 | [changelog](changelogs/2026-11-26-rescue-wave-k-deferred-gaps.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-24 | Rescue row 10.5: Chinese mirrors of the README, install guide and user guide (D4), rule 4, the user guide, the mirror test, two demo videos of the web app and their recorder, merged onto the review branch with its review fixes; rulings F83-F84 | [changelog](changelogs/2026-11-24-rescue-row-10-5-mirrors-and-demo.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-23 | Rescue join row (J.1 to J.9 and its Check): result screen, ledger panel, human turn form, the Memory tab and publish dialog, pending invites, the A2A parts of the Agents page, the Feishu Integrations page, merged onto the review branch with its review fixes; rulings F74-F82 | [changelog](changelogs/2026-11-23-rescue-join-row.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |

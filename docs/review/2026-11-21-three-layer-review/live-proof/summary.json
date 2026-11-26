@@ -1,0 +1,249 @@
+{
+ "ok": false,
+ "clauses": {
+  "two_browsers": true,
+  "local_claude_code_seat": false,
+  "connected_seat_second_process": true,
+  "remote_a2a_seat": true,
+  "result_document": true,
+  "second_debate_recalls": true,
+  "cli": true,
+  "http_api": true,
+  "mcp": true
+ },
+ "evidence": {
+  "two_browsers": [
+   "shots/a-live-room.png",
+   "shots/b-live-room.png",
+   "shots/a-people.png",
+   "shots/b-people.png",
+   "shots/a-result.png",
+   "shots/b-result.png",
+   "shots/b-turn-form.png"
+  ],
+  "local_claude_code_seat": [
+   "debate-1.events.json",
+   "probe.json"
+  ],
+  "connected_seat_second_process": [
+   "seat.log",
+   "serve.log",
+   "debate-1.events.json"
+  ],
+  "remote_a2a_seat": [
+   "a2a-server.json",
+   "debate-1.events.json"
+  ],
+  "result_document": [
+   "debate-1.result.json",
+   "shots/a-result.png",
+   "shots/b-result.png"
+  ],
+  "second_debate_recalls": [
+   "debate-2.events.json",
+   "debate-1.events.json",
+   "shots/a-follow-up-memory.png",
+   "shots/b-follow-up-memory.png",
+   "shots/a-follow-up-turn-form.png"
+  ],
+  "cli": [
+   "faces/cli.json",
+   "faces/cli-watch.jsonl"
+  ],
+  "http_api": [
+   "faces/http_api.json",
+   "faces/http-stream.json"
+  ],
+  "mcp": [
+   "faces/mcp.json"
+  ]
+ },
+ "skipped": {
+  "local_claude_code_seat": "SKIPPED: CLAUDE_CODE_OAUTH_TOKEN: the claude CLI is not logged in for a debater. A debater runs with --setting-sources \"\", so a login kept only in Claude settings is not read. Log in with `claude login`, or set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_AUTH_TOKEN in the environment of the process that starts agents_debate (ruling F18 lists the variables that reach the CLI)"
+ },
+ "seat_providers": {
+  "local": "scripted",
+  "connected": "scripted",
+  "a2a": "scripted",
+  "judge": "scripted"
+ },
+ "a2a_seat": "scripted",
+ "not_proven": [
+  "A second machine: the service, the connected seat's second process and the A2A server all run on this one host",
+  "A real remote agent behind A2A: the server's speeches are scripted, no model behind them",
+  "The local Claude Code seat: a scripted stand-in played Ada, since a debater's call cannot log in (SKIPPED: CLAUDE_CODE_OAUTH_TOKEN)",
+  "The connected seat's second process on the real CLI: the stand-in answered in it too",
+  "The judge on the real CLI: the stand-in wrote the verdict",
+  "What each debater was spawned with: the product does not log the command it starts a debater with, so the bundle holds no spawn record; the flags are the product's code, which the proof does not change",
+  "Codex: the proof seats no Codex seat, so none is offered or run",
+  "Feishu: the bridge is not run",
+  "Chinese and dark screens: both browsers run in English, in the light theme"
+ ],
+ "result": {
+  "schema": "debate-result/1",
+  "claims": 5,
+  "evidence": 5,
+  "concessions": 1,
+  "open_questions": 1,
+  "blind_spots": 4
+ },
+ "probe": {
+  "ready": false,
+  "reason": "the claude CLI is not logged in for a debater. A debater runs with --setting-sources \"\", so a login kept only in Claude settings is not read. Log in with `claude login`, or set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_AUTH_TOKEN in the environment of the process that starts agents_debate (ruling F18 lists the variables that reach the CLI)"
+ },
+ "killed": [],
+ "run": {
+  "seats": {
+   "local": "a6091d6a-0efa-4b27-9027-7d85c080b6ee",
+   "connected": "99aaea4e-24c4-4d68-b681-ebb4efb0e92e",
+   "a2a": "2aafb536-94bd-44fd-ab9a-89a4fdff2e58",
+   "judge": "4c430474-b6a3-40e1-986b-79df0cab5539",
+   "human": "e50f7351-1c4a-447b-b699-0cd7acc52820"
+  },
+  "speeches": {
+   "accepted": 12,
+   "failed": 0,
+   "seqs": [
+    19,
+    27,
+    31,
+    35,
+    39,
+    44,
+    49,
+    53,
+    63,
+    67,
+    70,
+    72
+   ],
+   "by_seat": {
+    "e50f7351-1c4a-447b-b699-0cd7acc52820": 3,
+    "a6091d6a-0efa-4b27-9027-7d85c080b6ee": 3,
+    "2aafb536-94bd-44fd-ab9a-89a4fdff2e58": 3,
+    "99aaea4e-24c4-4d68-b681-ebb4efb0e92e": 3
+   }
+  },
+  "human": {
+   "speeches": 3,
+   "answers": 1,
+   "moves": 2
+  },
+  "browsers": [
+   {
+    "member": "2be96888-3d53-4cf3-88c2-f94b02d819c7",
+    "browser": 4540253520,
+    "contexts": 1,
+    "viewport": "1440x900",
+    "before": 0,
+    "seen": 12,
+    "order": true
+   },
+   {
+    "member": "736a5dd4-c630-42ee-aa4e-7e10ae86646d",
+    "browser": 4540262800,
+    "contexts": 1,
+    "viewport": "1440x900",
+    "before": 0,
+    "seen": 12,
+    "order": true
+   }
+  ],
+  "connected": {
+   "serve_pid": 50542,
+   "seat_pid": 50638,
+   "mode": "600",
+   "command": [
+    "<agents_debate checkout>/.venv/bin/python",
+    "-m",
+    "agents_debate",
+    "seat",
+    "--agent",
+    "bo-box",
+    "--provider",
+    "claude_code",
+    "--seat-token-file",
+    "<token file>"
+   ],
+   "turns": [
+    "56ed6f35-532d-43d7-881c-2bb6d256e6f3",
+    "2421fdea-15da-422d-9367-8d288ed19bc1",
+    "cb34f436-b047-4377-b9d7-997a347adeed"
+   ],
+   "speeches": [
+    "56ed6f35-532d-43d7-881c-2bb6d256e6f3",
+    "2421fdea-15da-422d-9367-8d288ed19bc1",
+    "cb34f436-b047-4377-b9d7-997a347adeed"
+   ],
+   "served": [
+    "2421fdea-15da-422d-9367-8d288ed19bc1",
+    "56ed6f35-532d-43d7-881c-2bb6d256e6f3",
+    "cb34f436-b047-4377-b9d7-997a347adeed"
+   ]
+  },
+  "a2a": {
+   "sdk": "1.3.1",
+   "binding": "HTTP+JSON 1.0 on loopback",
+   "healthy": true,
+   "sends": 3,
+   "contexts": [
+    "9e488400-dc42-4532-9542-c07b4d7d8e37:2aafb536-94bd-44fd-ab9a-89a4fdff2e58"
+   ],
+   "message_ids": [
+    "088f63d4-df75-484f-a246-d28106400b91",
+    "3a519188-7723-414a-ab15-14f2aca0e760",
+    "36dbaa0e-3c04-42fe-a69e-cb7ea80b718b"
+   ]
+  },
+  "recall": {
+   "published": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "from_debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "follow_up": "2cdaa614-5108-4d9e-aa95-c8c382e876b0",
+   "event": {
+    "gaps": [
+     null,
+     "no_provenance",
+     "no_provenance",
+     "no_provenance",
+     "no_provenance"
+    ],
+    "lines": [
+     "[conceded earlier] \"Should the team split its test suite?\" (2026-11-26): Ruled out: [A1] Ada (support): CI time halves when the suite is split by layer. — conceded by Ada in round 2 after Bo: The halving was measured on the unit layer only.",
+     "[not settled] \"Should the team split its test suite?\" (2026-11-26): [Q2 unanswered question] Ada: Did a split run ever hide a real failure?",
+     "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unexamined_claim] A split suite isolates flaky end-to-end tests.",
+     "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unexamined_claim] The flaky-test rate decides whether a split helps.",
+     "[not settled] \"Should the team split its test suite?\" (2026-11-26): [blind spot: unanswered_question] Did a split run ever hide a real failure?"
+    ],
+    "method": "title",
+    "status": "ok",
+    "carried": [
+     {
+      "text": "Bo (oppose): A split suite hides failures only the full run catches.",
+      "label": "B1",
+      "state": "contested",
+      "from_debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37"
+     },
+     {
+      "text": "Ada: Did a split run ever hide a real failure?",
+      "label": "Q2",
+      "state": "unanswered",
+      "from_debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37"
+     }
+    ],
+    "investigations": [
+     {
+      "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+      "title": "Should the team split its test suite?"
+     }
+    ],
+    "shared_with_remote": false
+   }
+  },
+  "runners": [
+   "serve --with-runner: its runner offers claude_code",
+   "a second runner: --kinds claude_code,a2a"
+  ]
+ },
+ "error": null,
+ "secrets_found_and_replaced": []
+}
