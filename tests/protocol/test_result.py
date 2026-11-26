@@ -138,7 +138,7 @@ def test_the_markdown_has_every_section_and_agent_text_cannot_open_one():
     headings = [line for line in text.splitlines() if line.startswith("#")]
     assert headings == [
         "# Fast tests?", "## Verdict", "## Positions", "## Claim map", "### Agreed",
-        "### Contested", "### Unanswered attacks", "### Unexamined", "### Conceded",
+        "### Contested", "### Unanswered attacks", "### Open", "### Conceded",
         "## Concessions", "## Open questions", "## Blind spots", "### Unanswered attack",
         "### Unanswered question", "### Unexamined claim", "## Dissent", "## Evidence",
         "## Method",
@@ -262,3 +262,16 @@ def test_the_method_judge_is_the_model_the_judge_was_started_with():
     lone = build(debate, unseated, stages, SPEECHES, LEDGER, synthesis, events, judge_model=None)
     assert (lone.method.judge.kind, lone.method.judge.model) == ("claude_code", None)
     assert lone.method.judge.model != unseated[0]["model"]
+
+
+def test_the_markdown_heads_the_open_claims_as_open_and_counts_debates_recalled():
+    """R1 lenses:ADENG-9: the claim map's list of claims in state `open` was headed
+    "Unexamined", though such a claim may carry a reply (F52); and the method's memory line
+    said "Memory items recalled" while it counted the debates recalled, at most three."""
+    text = markdown(document())
+
+    assert "### Open" in text.splitlines()
+    assert "### Unexamined" not in text.splitlines()  # "### Unexamined claim" is a blind spot's
+    assert [line for line in text.splitlines() if "recalled" in line.lower()] == [
+        "- Earlier debates recalled: 0"
+    ]
