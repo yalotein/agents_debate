@@ -189,7 +189,7 @@ describe('the workspace memory page', () => {
       published: ['findings: 6 (2 open), ruled out: 2, sources: 5', 'Published by lin on 20 Nov 2026.'],
       link: '/w/team_1/debates/parent-1/memory',
     })
-    expect(app.get('[data-testid="memory-row-parent-1"] [data-testid="memory-recalled"] span').attributes('title')).toBe('Recalled from 2 earlier debates.')
+    expect(app.get('[data-testid="memory-row-parent-1"] [data-testid="memory-recalled"] span').attributes('title')).toBe('Earlier debates recalled: 2.')
     // A follow-up that recalled its parent and has not been published: the link is its own Memory tab.
     expect(said(app, 'child-1')).toEqual({
       topic: 'Should we run the pilot?', debate: '/w/team_1/debates/child-1', ended: '20 Nov 2026', recalled: '1',

@@ -51,6 +51,10 @@ const FAMILIES: Record<string, string[]> = {
   'report.ended_': ['max_rounds', 'time_limit', 'pause_limit', 'all_seats_muted', 'stopped_by_host', 'reclaim_limit', 'store_rejected'],
   'report.event_': ['queued', 'started', 'resumed', 'round', 'paused', 'resumed_by_host', 'stop_requested', 'completed', 'memory_recalled', 'memory_recalled_count', 'memory_recalled_none', 'memory_recalled_failed', 'memory_published'],
   'report.md_': ['verdict', 'judge_text', 'transcript', 'round', 'status', 'positions', 'claims', 'evidence', 'open_questions', 'blind_spots', 'dissent'],
+  'report.outcome_': [
+    'AGENT_AUTH', 'AGENT_CANCELED', 'AGENT_DECLINED', 'AGENT_FAILED', 'AGENT_NEEDS_INPUT', 'AGENT_NOT_VERIFIED', 'AGENT_OFFLINE',
+    'AGENT_REJECTED', 'AGENT_TIMEOUT', 'AGENT_UNREACHABLE', 'EMPTY_SPEECH', 'RUNNER_LOST', 'SPEECH_TOO_LONG', 'STOPPED',
+  ],
   'report.pos_': ['moved', 'held'],
   'report.spot_': ['unanswered_attack', 'unanswered_question', 'unexamined_claim', 'judge_note', 'room_flag'],
   'claim.state_': ['open', 'attacked', 'defended', 'conceded', 'agreed', 'unanswered'],
@@ -146,6 +150,23 @@ describe('locale catalogues', () => {
       const runs = readFileSync(file, 'utf8').match(/[一-鿿]+/g) ?? []
       expect([...new Set(runs)].filter((run) => !(allowed[name] ?? []).includes(run)), name).toEqual([])
     }
+  })
+
+  it('word every outcome the server stores for a failed turn as the server words it (ADWEB-6)', () => {
+    const server = (lang: string) =>
+      JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'agents_debate', 'locales', `${lang}.json`), 'utf8')) as Record<string, string>
+    const codes = Object.keys(server('en')).filter((key) => key.startsWith('speech_outcome.')).map((key) => key.slice('speech_outcome.'.length)).sort()
+    expect([...FAMILIES['report.outcome_']].sort()).toEqual(codes)
+    for (const lang of ['en', 'zh'])
+      for (const code of codes) expect(catalogues[lang][`report.outcome_${code}`], `${lang} ${code}`).toBe(server(lang)[`speech_outcome.${code}`])
+  })
+
+  it('put no plural noun after a count of one (ADWEB-15)', () => {
+    const said = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_match, name: string) => values[name])
+    const one = { n: '1', counts: 'agreed 1' }
+    expect(said(en['memory.recalled_summary'], one)).toBe('Earlier debates recalled: 1.')
+    expect(said(en['lineage.claims'], one)).toBe('Claims: 1 (agreed 1)')
+    for (const key of ['memory.recalled_summary', 'lineage.claims']) expect(said(en[key], one), key).not.toMatch(/\b1 [a-z]+s\b/)
   })
 
   it('hold every key the code uses', () => {

@@ -6,7 +6,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SeatOut } from './api/debates'
-import { i18n } from './i18n'
+import { i18n, setLang } from './i18n'
 import type { Entry } from './pages/report/record'
 import Transcript from './pages/report/Transcript.vue'
 import { catchUp } from './pages/room/catchUp'
@@ -291,6 +291,22 @@ describe('"Messages only" and speech permalinks in the transcript (design 32 sec
     await quiet.get('[data-testid="seat-filter"]').setValue('messages')
     expect(quiet.text()).toContain('No messages were sent to the room yet.')
     quiet.unmount()
+  })
+
+  it('says why a turn failed in the reader\'s language, and a code it does not know as it is (ADWEB-6)', async () => {
+    const failed = (code: string) =>
+      mountTranscript({ entries: [{ kind: 'failed', seq: 4, round: 1, seat: bot, speaker: 'Bot', code }] })
+    const view = failed('AGENT_TIMEOUT')
+    expect(view.get('.failed').text()).toContain("The seat did not answer before the turn's deadline.")
+    expect(view.get('.failed').text()).not.toContain('AGENT_TIMEOUT')
+    setLang('zh')
+    await flushPromises()
+    expect(view.get('.failed').text()).toContain('该席位未在回合截止前回答。')
+    view.unmount()
+
+    const unknown = failed('TIMEOUT') // a code neither catalogue holds
+    expect(unknown.get('.failed').text()).toContain('TIMEOUT')
+    unknown.unmount()
   })
 
   it('gives each speech a permalink button that copies ?speech=<seq> and toasts "Link copied"', async () => {

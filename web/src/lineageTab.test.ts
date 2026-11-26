@@ -224,15 +224,15 @@ describe('the Lineage tab', () => {
     // verdict with its confidence word, and a follow-up itself that carried nothing.
     expect(said(app, 1)).toEqual({
       order: '1', date: '18 Nov 2026', status: 'Finished', topic: 'Is a four-day week worth testing?',
-      here: null, record: 'No verdict · 2 claims: 2 open', taken: null,
+      here: null, record: 'No verdict · Claims: 2 (2 open)', taken: null,
     })
     expect(said(app, 2)).toEqual({
       order: '2', date: '19 Nov 2026', status: 'Finished', topic: 'Should we run a four-day work week trial?',
-      here: null, record: 'Run a bounded pilot. (High) · 2 claims: 1 agreed, 1 conceded', taken: 'Carried nothing from its parent',
+      here: null, record: 'Run a bounded pilot. (High) · Claims: 2 (1 agreed, 1 conceded)', taken: 'Carried nothing from its parent',
     })
     expect(said(app, 3)).toEqual({
       order: '3', date: '20 Nov 2026', status: 'Finished', topic: 'How should shift coverage work?', here: 'This debate',
-      record: 'Cover the gap first. (Medium) · 4 claims: 2 agreed, 1 contested, 1 open', taken: 'Carried from its parent: A2, Q1, C1',
+      record: 'Cover the gap first. (Medium) · Claims: 4 (2 agreed, 1 contested, 1 open)', taken: 'Carried from its parent: A2, Q1, C1',
     })
     // A draft below has no record yet; it has not started, so it has recalled nothing and its row
     // says nothing of what it carried (K:WEB-9): its brief may already hold the ticked items.

@@ -32,7 +32,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ clearClaim: [] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
+/** Why a turn failed, in the reader's language, as the CLI and the export word it; a code the
+ * catalogues do not know is printed as it is (ADWEB-6). */
+const outcome = (code: string) => (te(`report.outcome_${code}`) ? t(`report.outcome_${code}`) : code)
 const MESSAGES = 'messages'
 const only = ref('')
 const KINDS = ['comment', 'question', 'flag']
@@ -142,7 +145,7 @@ revealIn(() =>
       <div v-else-if="entry.kind === 'failed'" class="failed">
         <component :is="meaning.error" :size="16" class="text-error" aria-hidden="true" />
         <span><span class="label mr-2 text-error">{{ t('error.word') }}</span>{{ t('report.failed', { name: entry.speaker }) }}</span>
-        <span class="mono">{{ entry.code }}</span>
+        <span>{{ outcome(entry.code) }}</span>
       </div>
       <div v-else-if="entry.kind === 'message'" class="message">
         <p class="label mb-1">
