@@ -246,9 +246,11 @@ def _human_turn(
 ) -> int | None:
     """The caller's own human seat: the speech comes from the terminal, ended by an empty line.
     Each answer is made again while the API did not take it, until the turn's deadline (the
-    offer's, then the turn's own), as ``seat`` sends a CLI's speech (B17). A refusal is said as
-    the CLI says one and is the exit code; so is a turn lost to its deadline (ADENG-12). None:
-    the answer was stored, or no turn of the seat was open."""
+    offer's, then the turn's own), as ``seat`` sends a CLI's speech (B17). The first answer is
+    always sent: this clock may be ahead of the API's, and the API alone knows whether the
+    turn still takes it (ADFIX-9). A refusal is said as the CLI says one and is the exit code;
+    so is a turn lost to its deadline (ADENG-12). None: the answer was stored, or no turn of
+    the seat was open."""
     from .cli import _fail
 
     while True:
@@ -277,15 +279,16 @@ def _human_turn(
         else ("turns.decline", {**fields, "reason": "no text"})
     )
     deadline = _deadline(turn["deadline_at"])
-    while datetime.now(UTC) < deadline:
+    while True:
         status, body = _call(client, cap, answer, workspace)
         if status == 200:
             _say("cli.seat.submitted" if text else "cli.run.declined", lang)
             return None
         if not _again(status):
             return _fail(body, status, as_json, lang)
+        if datetime.now(UTC) >= deadline:  # only a retry waits for the clock (ADFIX-9)
+            return _late(lang)
         time.sleep(RETRY_S)
-    return _late(lang)
 
 
 # -- seat ------------------------------------------------------------------------------------

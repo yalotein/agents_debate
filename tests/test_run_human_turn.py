@@ -4,7 +4,8 @@
 the turn and sent the speech once, whatever the API answered: a network error, a rate limit or a
 server error lost the speech without a word, and a refusal was not shown. Now each answer is made
 again until the turn's deadline, as ``seat`` sends a CLI's speech (B17), and a refusal, or a turn
-lost to its deadline, is said and ends the command.
+lost to its deadline, is said and ends the command. The first answer is sent whatever this clock
+reads (R1 fixes:ADFIX-9): the API alone knows whether the turn still takes it.
 """
 
 import argparse
@@ -110,7 +111,31 @@ def test_a_turn_lost_to_its_deadline_is_said_and_ends_the_command(terminal, caps
 
     assert code == 7
     assert "the turn's deadline passed before the speech reached the API" in capsys.readouterr().err
-    assert len(client.answers_stored()) == 2  # sent at 10 s and at 20 s; the next look reads 30 s
+    # sent at once, then at 10 s and at 20 s; the next look reads 30 s
+    assert len(client.answers_stored()) == 3
+
+
+def test_a_speech_typed_past_the_deadline_is_sent_and_the_api_answers_it(terminal, capsys):
+    """R1 fixes:ADFIX-9: the deadline was a condition for the first send, so a speech typed after
+    this clock passed it was never sent, and the API, which alone knows whether the turn is still
+    open, never saw it."""
+    taken = Client((200, offered(0)), (200, {"turn_id": "t1"}))  # the API still takes it
+
+    assert compose._human_turn(taken, "d1", SEAT, None, "en") is None
+
+    assert len(taken.answers_stored()) == 1 and "submitted" in capsys.readouterr().err
+
+    terminal.setattr(sys, "stdin", io.StringIO("My speech.\n\n"))
+    closed = Client((200, offered(0)), (409, REFUSED))  # the API closed it: a refusal, said
+    assert compose._human_turn(closed, "d1", SEAT, None, "en") == 7
+    assert "This turn is already closed." in capsys.readouterr().err
+    assert len(closed.answers_stored()) == 1
+
+    terminal.setattr(sys, "stdin", io.StringIO("My speech.\n\n"))
+    unanswered = Client((200, offered(0)))  # not taken, and past the deadline: no retry
+    assert compose._human_turn(unanswered, "d1", SEAT, None, "en") == 7
+    assert "the turn's deadline passed before the speech reached the API" in capsys.readouterr().err
+    assert len(unanswered.answers_stored()) == 1
 
 
 def test_the_turn_is_asked_for_again_until_the_api_answers(terminal):
