@@ -148,10 +148,12 @@ fails (exit 1) and has rewritten the file.
 `seat.log` is kept when the first debate's events are read, so it ends with that debate's turns;
 to the end of the run the process logs the follow-up's turn too. `a2a-server.json` is written by
 the proof's own process, which also serves the A2A server. `serve.log` and `runner-a2a.log` hold
-access lines and runner output only: the product does not log the command a debater is spawned
-with, so the bundle holds no spawn record. The debater flags (`--setting-sources ""`, `--tools`,
-`--allowedTools`, `--disallowedTools`, `--strict-mcp-config`) are the product's code, which the
-proof does not change, and `not_proven` says so in every run.
+access lines, runner output and the spawn record: the product logs one line per CLI start on the
+runner's stderr, `spawned with [the executable and its flags]`, and never the prompt. The debater
+flags (`--setting-sources ""`, `--tools`, `--allowedTools`, `--disallowedTools`,
+`--strict-mcp-config`) are the product's code, which the proof does not change; the spawn line is
+how a bundle shows they were passed. The bundle kept in the review folder was produced before the
+product wrote that line and holds none.
 
 ## The run without a debater login
 
@@ -183,9 +185,6 @@ CLI plays the three seats, and the exit is 0 when every clause holds.
 - A real remote agent behind A2A. The server is a real A2A 1.0 server on the official SDK and the
   product's own client speaks to it, but its speeches are written in the script.
 - The Claude CLI on any seat, in a run without the login (the three seats in the table above).
-- What each debater was spawned with. The product does not log the command it starts a debater
-  with, so the bundle holds no spawn record; the flags are the product's code, which the proof
-  does not change.
 - Codex: the proof seats no Codex seat, so none is offered or run.
 - Feishu: the bridge is not run.
 - Chinese and dark screens: both browsers run in English, in the light theme.

@@ -3,11 +3,12 @@
 Each case runs a fake CLI script through the provider's real call path, so a
 third provider added to ``CALLS`` gets the same proof: timeout, stop, non-zero
 exit, large output, invalid encoding, a child that never reads stdin, a stop
-that lands before the handle is published, the runner's cancel and child slots, and the child
-environment.
+that lands before the handle is published, the runner's cancel and child slots, the child
+environment, and the spawn line each start logs (I-072).
 """
 
 import json
+import logging
 import os
 import stat
 import subprocess
@@ -277,3 +278,74 @@ def test_child_gets_only_the_allow_list(cli, monkeypatch, tmp_path):
     assert LOGIN_NAMES[cli.kind] <= names
     assert not LOGIN_NAMES[other] & names
     assert env["NO_PROXY"] == "localhost,127.0.0.1"
+
+
+def test_each_spawn_is_logged_with_its_executable_and_flags_and_never_its_prompt(cli, caplog):
+    """I-072: one line per spawn, the record of how a debater was started: the executable and
+    its flags. The prompt that rides ``--append-system-prompt`` and a path stay out, also when
+    the prompt is shaped like flags."""
+    call, provider, _ = cli(
+        "#!/usr/bin/env python3\nimport json\n"
+        "print(json.dumps({'type': 'result', 'result': 'ok'}))\n"
+        "print(json.dumps({'type': 'item.completed',"
+        " 'item': {'type': 'agent_message', 'text': 'ok'}}))\n"
+    )
+    persona = "--verbose PRIVATE_PERSONA --tools Bash"  # shaped like flags: still the prompt
+
+    with caplog.at_level(logging.INFO, logger="agents_debate.providers.process"):
+        result = call("PRIVATE_INSTRUCTION", system_prompt=persona)
+
+    assert result.success is True
+    assert len(caplog.records) == 1
+    message = caplog.records[0].getMessage()
+    assert message.startswith(f"{provider._process.label} spawned with ")
+    shown = json.loads(message.split(" spawned with ", 1)[1])
+    executable = provider.claude_path if cli.kind == "claude" else provider.codex_path
+    assert shown[0] == executable  # as the command line names it, before any lookup on PATH
+    if cli.kind == "claude":
+        assert shown == [
+            executable,
+            "-p",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--permission-mode",
+            "auto",
+            "--tools",
+            "WebSearch",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+            "--allowedTools",
+            "WebSearch",
+            "--disallowedTools",
+            "Bash,Read,Grep,Glob,Write,Edit,NotebookEdit,Task,WebFetch,Skill",
+            "--append-system-prompt",
+            "<not logged>",
+        ]  # one --verbose: the persona's own copy never passed for a flag
+    else:
+        assert shown == [
+            executable,
+            "--search",
+            "exec",
+            "--ignore-user-config",
+            "--ephemeral",
+            "--sandbox",
+            "read-only",
+            "--skip-git-repo-check",
+            "-C",
+            "<not logged>",
+            "--json",
+            "--output-last-message",
+            "<not logged>",
+        ]
+        assert provider._scratch_dir is not None and provider._scratch_dir not in message
+    assert "PRIVATE" not in message
+
+
+def test_a_word_nobody_vouched_for_stays_out_of_the_spawn_line_with_what_follows_it():
+    """The table decides what a spawn line shows: a flag added to a command later, and what it
+    carries, reaches no log until the table names it; the executable always does."""
+    shown = json.loads(process.spawn_line(["cli", "--tools", "", "--new-flag", "PRIVATE", "tail"]))
+
+    assert shown == ["cli", "--tools", ""]

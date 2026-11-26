@@ -224,7 +224,6 @@ def not_proven(facts: dict, logged: bool) -> list[str]:
         *(["The local Claude Code seat: a scripted stand-in played Ada, since a debater's call cannot log in (" + KEY + ")",
            "The connected seat's second process on the real CLI: the stand-in answered in it too",
            "The judge on the real CLI: the stand-in wrote the verdict"] if not logged else []),
-        "What each debater was spawned with: the product does not log the command it starts a debater with, so the bundle holds no spawn record; the flags are the product's code, which the proof does not change",
         "Codex: the proof seats no Codex seat, so none is offered or run",
         "Feishu: the bridge is not run",
         "Chinese and dark screens: both browsers run in English, in the light theme",

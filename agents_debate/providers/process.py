@@ -75,6 +75,55 @@ def child_environment(kind: str) -> dict[str, str]:
     return {name: value for name, value in os.environ.items() if name.upper() in allowed}
 
 
+#: What the spawn line shows of a command (I-072), word by word: ``None`` for a word that takes
+#: no value (a flag, the Codex subcommand), ``True`` for a flag whose value is shown (the
+#: provider's own words and a seat's settings), ``False`` for a flag whose value stays out (the
+#: system prompt, a path). A word the table does not name is not shown, and neither is what
+#: follows it, so a flag added later carries nothing to a log until the table names it.
+_SPAWN_SHOWN: dict[str, Optional[bool]] = {
+    "-p": None,
+    "--verbose": None,
+    "--strict-mcp-config": None,
+    "--search": None,
+    "exec": None,
+    "--ignore-user-config": None,
+    "--ephemeral": None,
+    "--skip-git-repo-check": None,
+    "--json": None,
+    "--output-format": True,
+    "--permission-mode": True,
+    "--tools": True,
+    "--setting-sources": True,
+    "--allowedTools": True,
+    "--disallowedTools": True,
+    "--model": True,
+    "--sandbox": True,
+    "--config": True,
+    "--append-system-prompt": False,
+    "--add-dir": False,
+    "-C": False,
+    "--output-last-message": False,
+}
+_NOT_LOGGED = "<not logged>"
+
+
+def spawn_line(cmd: List[str]) -> str:
+    """The command a child is started with, as one JSON line for the log: the executable and the
+    words ``_SPAWN_SHOWN`` names, with the value of each flag marked ``True``. Nothing else
+    reaches a log (I-072): not the prompt after ``--append-system-prompt``, not a path, and the
+    environment is not on the command line at all."""
+    shown: List[str] = [cmd[0]]
+    value: Optional[bool] = None  # set while the next word is the value of a table flag
+    for word in cmd[1:]:
+        if value is not None:
+            shown.append(word if value else _NOT_LOGGED)
+            value = None
+        elif word in _SPAWN_SHOWN:
+            shown.append(word)
+            value = _SPAWN_SHOWN[word]
+    return json.dumps(shown)
+
+
 def cli_said(text: object) -> str:
     """The CLI's own words in an error: untrusted, so one quoted line of at most 300 characters."""
     flat = "".join(c for c in " ".join(str(text).split()) if unicodedata.category(c)[0] != "C")
@@ -163,6 +212,7 @@ class CliProcess:
             start_new_session=True,
             env=child_environment(self.kind),
         )
+        logger.info("%s spawned with %s", self.label, spawn_line(cmd))  # the run's spawn record
         self.proc = proc
         if self.stop_requested():
             self._kill()  # stop() landed before the handle was published
