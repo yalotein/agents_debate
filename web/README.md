@@ -273,17 +273,29 @@ document's `carried[]` (`own_state` is how the follow-up's own claim or question
 ended and `own_label` the label this debate gave it: the service matches by words, never by label,
 since labels are the hub's, per debate): each with its text, its state in the parent, its state in
 this debate and a link to where it was settled. At 390px each debate is a card and each carried
-item stacks its two states.
+item stacks its two states. "Carried" there is one of two things the app calls by that word: it
+is what memory recalled from the parent's published result when the follow-up started, never what
+the host ticked in the follow-up dialog, which went into the brief; the tab says so under its
+heading (`lineage.settled_note`; K:WEB-10).
 
 Row K.5 also builds the workspace memory page (`src/pages/Memory.vue`, `/w/:ws/memory`, the
 Memory destination after Archive in the app bar and in the bottom bar; design 33 section 7.9):
-one row per debate of `debates.list`, a page at a time by cursor, with what it was told from
-the past (`recalled`: how many earlier investigations were recalled into it when it started;
-null for a debate that never started) and what it added (`published`: who published it, when,
-and the counts; null until then), or "Not in memory yet", and a link to the debate's Memory
-tab (the room's Memory panel while it runs). The page shows and links: it publishes nothing
-and edits nothing, and it links to the Memory Workbench. Not built from the design: the
-page's filter chips by publication (they need a filter of the list) and its topic search.
+one row per debate of `debates.list`, with what it was told from the past (`recalled`: how many
+earlier investigations were recalled into it when it started; null for a debate that never
+started) and what it added (`published`: who published it, when, and the counts; null until
+then), or "Not in memory yet", and a link to the debate's Memory tab (the room's Memory panel
+while it runs). K:WEB-8 adds the three parts the design names and the page lacked. The list is
+read whole (`debates_all` in `src/api/debates.ts`, 200 rows at a time as the cursor leads; the
+report's Lineage tab reads it the same way), since the chips count every debate: All, Published
+and Not published (a debate that has ended and is not in memory yet), one chosen at a time, each
+with its count of the whole workspace. The topic search narrows the rows as the reader types
+(the topic holds the words, any case, as `debates.list`'s `q` reads them); the rows are paged 25
+at a time. For the host of a debate (its creator or a workspace owner) a row that waits has
+"Publish to memory": the report's dialog (`PublishDialog.vue`) on that debate's result, read as
+its report reads it, and the row and the chips say what was stored. An imported archive has no
+action (it has no result document to publish, as on its report), and a member who is not the
+host sees none. The page edits nothing and links to the Memory Workbench. What a browser sees
+of it is `tests/web/test_gap_pages_live.py`.
 
 Rules the checks hold:
 

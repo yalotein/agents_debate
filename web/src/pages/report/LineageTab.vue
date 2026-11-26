@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The report's Lineage tab (design 33 section 7.7; I-039): the line of debates with this one
-// marked, each row saying in short what its record holds; then, for a follow-up, what was carried
-// into it from its parent and what became of each item here, with a link to where it was settled.
+// marked, each row saying in short what its record holds; then, for a follow-up, what memory
+// recalled into it from its parent's published result (`carried[]`, which the tab calls carried)
+// and what became of each item here, with a link to where it was settled. What the host ticked in
+// the follow-up dialog is not that list: it went into the brief, and the tab says so (K:WEB-10).
 // The line is read from `debates.list`, every page of it, because the list alone says which debate
 // continues which; the carried items come from the debate's own result (`carried[]`) and its events
 // (`lineage.ts`). The host's "Start a follow-up debate" is the report's dialog (I-040); the page
@@ -11,7 +13,7 @@
 // report does not depend on it.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { debates_list, ENDED, type Debate, type DebateEvent, type ListedDebate, type Result } from '../../api/debates'
+import { debates_all, ENDED, type Debate, type DebateEvent, type ListedDebate, type Result } from '../../api/debates'
 import { ApiError } from '../../api/client'
 import EmptyState from '../../components/EmptyState.vue'
 import ErrorBlock from '../../components/ErrorBlock.vue'
@@ -39,20 +41,13 @@ const items = ref<ListedDebate[] | null>(null)
 const error = ref<ApiError | null>(null)
 let ticket = 0 // only the newest load() fills the line
 
-/** Every page of the list, 200 rows at a time, as the cursor leads. */
+/** Every page of the list, as its cursor leads (`debates_all`). */
 async function load() {
   const mine = ++ticket
   error.value = null
   try {
-    const all: ListedDebate[] = []
-    let cursor: string | undefined
-    for (;;) {
-      const page = await debates_list(props.ws, { limit: 200, cursor })
-      if (mine !== ticket) return
-      all.push(...page.items)
-      if (!page.nextCursor || page.nextCursor === cursor) break // the end, or a cursor that leads in a circle
-      cursor = page.nextCursor
-    }
+    const all = await debates_all(props.ws, () => mine !== ticket)
+    if (mine !== ticket) return
     items.value = all
   } catch (caught) {
     if (mine === ticket) error.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
@@ -185,7 +180,10 @@ onMounted(load)
       aria-labelledby="lineage-settled-heading"
       data-testid="lineage-settled"
     >
-      <h2 id="lineage-settled-heading" class="label mb-3">{{ t('lineage.settled_heading') }}</h2>
+      <h2 id="lineage-settled-heading" class="label mb-2">{{ t('lineage.settled_heading') }}</h2>
+      <!-- K:WEB-10: the dialog of a follow-up calls its ticked items "carried" into the brief, and this
+           list is not that one. It says which of the two it shows. -->
+      <p class="small m-0 mb-3 text-secondary" data-testid="lineage-carried-note">{{ t('lineage.settled_note') }}</p>
       <Skeleton v-if="!result" :rows="2" />
       <p v-else-if="!carried.length" class="small m-0 text-secondary">{{ t('lineage.nothing_carried_here') }}</p>
       <ul v-else class="settled">

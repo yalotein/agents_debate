@@ -900,6 +900,7 @@
   "lineage.parent_gone_title": "本场辩论的上一场已被删除。",
   "lineage.parent_gone_text": "被删除的辩论在脉络里不留记录。本场辩论从它承接的内容见下方，以本场辩论自己的结果为准。",
   "lineage.settled_heading": "承接进本场辩论的内容，以及它们在本场的结局",
+  "lineage.settled_note": "这里列出的是本场辩论开始时记忆从上一场已发布的结果中回溯的内容。后续辩论对话框里勾选的项目写进了本场辩论的说明；两者可能不同。",
   "lineage.nothing_carried_here": "本场辩论没有承接内容：上一场辩论尚未发布到记忆，或者它在记忆里没有未决的主张或问题。",
   "lineage.own_state": "本场终态：{state}",
   "lineage.not_examined": "本场未涉及",
@@ -914,5 +915,9 @@
   "memory.col_debate": "辩论",
   "memory.col_recalled": "回溯",
   "memory.col_published": "发布",
+  "memory.publication_filter": "发布情况",
+  "memory.filter_all": "全部 {n}",
+  "memory.filter_published": "已发布 {n}",
+  "memory.filter_unpublished": "未发布 {n}",
   "memory.recalled_none": "无"
 }

@@ -59,6 +59,21 @@ export const debates_list = (ws: string, query: ListQuery) =>
   call<{ items: ListedDebate[]; nextCursor: string | null }>('GET', debates(ws), {
     query: { ...query, mine: query.mine ? 'true' : undefined },
   })
+/** Every debate of the workspace: `debates.list` 200 rows at a time, as its cursor leads. The list
+ * counts nothing, so a page that needs them all (the workspace memory page, the line of debates)
+ * reads them all. `gone` ends the reading early, when a newer one has superseded it. */
+export async function debates_all(ws: string, gone: () => boolean = () => false): Promise<ListedDebate[]> {
+  const all: ListedDebate[] = []
+  let cursor: string | undefined
+  for (;;) {
+    const page = await debates_list(ws, { limit: 200, cursor })
+    if (gone()) return all
+    all.push(...page.items)
+    if (!page.nextCursor || page.nextCursor === cursor) break // the end, or a cursor that leads in a circle
+    cursor = page.nextCursor
+  }
+  return all
+}
 export const debates_create = (ws: string, body: CreateBody) => call<Debate>('POST', debates(ws), { body })
 export const debates_get = (ws: string, id: string) => call<Debate>('GET', one(ws, id))
 export const debates_update = (ws: string, id: string, body: UpdateBody) =>

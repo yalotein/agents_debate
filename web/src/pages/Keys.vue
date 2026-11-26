@@ -95,10 +95,12 @@ onMounted(() => {
                agents_memory dates a use only where a key is verified and keeps a key's shape only from the
                migration that added it: a key minted before has neither until it is used again, so a null date
                on a key without a shape is "none recorded", not "never used", and an older agents_memory
-               sends no date at all. Then nothing is said, as before. -->
-          <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
-          <span v-else-if="key.lastUsedAt === null && maskedKey(key)" data-testid="key-last-used">{{ t('keys.never_used') }}</span>
-          ·
+               sends no date at all. Then nothing is said, as before, and the separator after it goes with it. -->
+          <template v-if="key.lastUsedAt || (key.lastUsedAt === null && maskedKey(key))">
+            <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
+            <span v-else data-testid="key-last-used">{{ t('keys.never_used') }}</span>
+            ·
+          </template>
           {{ key.expiresAt ? t('keys.expires', { when: absolute(key.expiresAt, false) }) : t('keys.no_expiry') }}
         </p>
       </div>

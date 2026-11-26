@@ -5,7 +5,7 @@ cards typed. "Accept changed card" opens a dialog that lists the pinned card and
 field by field; Cancel leaves the agent unverified on the card it was pinned with. The two states
 are captured in English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png`` in
 ``AD_WEB_SHOTS``) and walked with the keyboard, by the join Check's helpers. The other join-row
-gaps are ``test_gap_pages_live.py``.
+gaps are ``test_gap_pages_live.py`` and, for what agents_memory sends, ``test_gap_fields_live.py``.
 """
 
 from __future__ import annotations

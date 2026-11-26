@@ -1,21 +1,20 @@
 """The live Check of Wave K's join-row gaps (gate tier 2) on real services, in real browsers.
 
-What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12, K.1.14, K.1.15 and K.7
-(I-051, I-057, I-058, I-056, I-063, I-066, I-067, I-048, I-055). The roster step's "Remote agent"
+What a browser can see of rows K.1.2, K.1.3, K.1.4, K.1.8, K.1.12, K.1.14 and K.1.15
+(I-051, I-057, I-058, I-056, I-063, I-066) and of K:WEB-8. The roster step's "Remote agent"
 button opens the drawer of an ``a2a`` seat whose picker lists the workspace's endpoint agents; a
 confirm dialog's sentence is its description; the account menu's "Workspace settings" opens the
 settings page of the workspace in the address, or of the last one; the roster step of a follow-up
 shows, under each human seat, the member who starts it (never the parent's holder) under a banner
 that says so; in Chinese the room's live feed and the report's Transcript tab each have a word of
 their own, where both said 记录; in a blind opening the turn form lists no question another opener
-put to the seat, which the hub would have dropped; the Memory tab of a follow-up shows the reason
-of a recalled concession in the published debate's language, as memory gives the line back, and
-says why a still-open line is open in the reader's language, from the code the event holds beside
-the line; the Invites tab names a pending invite by the email agents_memory sends, the accept
-page names the inviter by theirs, and the keys page lists a new key by its first characters and
-its last four, never used. Each screen is then captured in English and Chinese, light and dark,
-at 1440 and 390 wide (``gap-*.png`` in ``AD_WEB_SHOTS``) and walked with the keyboard, by the join
-Check's helpers. The accept-card dialog of the agents row (I-041) is ``test_agent_card_live.py``.
+put to the seat, which the hub would have dropped; the workspace memory page counts every debate
+on its chips and lists what the chosen one names, narrows the rows by the topic as the reader
+types, and gives the host "Publish to memory" on a row that waits, the report's dialog. Each
+screen is then captured in English and Chinese, light and dark, at 1440 and 390 wide (``gap-*.png``
+in ``AD_WEB_SHOTS``) and walked with the keyboard, by the join Check's helpers. What agents_memory
+sends back (row K.7) is ``test_gap_fields_live.py``; the accept-card dialog of the agents row
+(I-041) is ``test_agent_card_live.py``.
 """
 
 from __future__ import annotations
@@ -31,18 +30,15 @@ import httpx
 import pytest
 
 from agents_debate.faces.webapp import DIST
-from agents_debate.identity import Platform
-from agents_debate.web_session import forward
 from tests import test_publish as fixture
 from tests.a2a.sdk_server import Server
 from tests.runner.scripted import JOIN, JOIN_VERDICT, TOPIC, scripted_cli
 from tests.service import support
-from tests.service.support import PASSWORD, join, new_team, person, serving
+from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
 from tests.web.test_join_live import ANSWER, CLAIM, ORDER, REBUTTAL, footer_of
-from tests.web.test_shell_live import sign_in
 from tests.web.test_two_browsers_live import (
     SHOTS,
     capture,
@@ -65,18 +61,7 @@ ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
 CHINESE = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
 for _lang, _words in (("en", ENGLISH), ("zh", CHINESE)):  # the keys page's words: the second file
     _words.update(json.loads((LOCALES / f"{_lang}.access.json").read_text(encoding="utf-8")))
-SERVER = Path(__file__).resolve().parents[2] / "agents_debate/locales"  # the server's catalogues
 SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]  # the API's form
-B1 = "Output always falls."  # the claim the publish fixture's Omar concedes (tests/test_publish.py)
-
-
-def concession_reason(lang: str) -> str:
-    """The server's own line for that concession (B1: Omar conceded in round 3 after Lin's
-    rebuttal, "Output held."), in the catalogue of ``lang``."""
-    pattern = json.loads((SERVER / f"{lang}.json").read_text(encoding="utf-8"))
-    return pattern["publish.reason.conceded_after_text"].format(
-        seat="Omar", round=3, by="Lin", text="Output held."
-    )
 
 
 def look(browser, base: str, pages: dict, email: str) -> None:
@@ -362,133 +347,114 @@ def test_a_question_put_in_an_opening_is_no_duty_of_the_other_openers_turn(tmp_p
         os.kill(runner, 0)
 
 
-def test_the_memory_tab_shows_a_recalled_concessions_reason_in_the_debates_language():
-    """I-067: the server wrote the reason of a concession in English whatever the debate's
-    language, so the line a Chinese debate's follow-up recalled came back in English. A Chinese
-    debate and an English one are published with the same concession; the Memory tab of each one's
-    follow-up shows the line as memory gives it back: the reason in the published debate's
-    language, the server catalogue's own line, and in no other. The two tabs follow in the eight
-    looks."""
-    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    a, reader = person(), person()
-    team = new_team(a)
-    join(a, team, reader)
-    with serving() as base, playwright.sync_playwright() as pw:
-        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
-        follows = {}
-        for lang, question in (("zh", "每周四天工作制？"), ("en", "A four-day week?")):
-            parent, _ = support.ended(
-                api, a, team, f"{question} {uuid.uuid4().hex[:6]}", fixture.SEATS,
-                fixture.LEDGER, fixture.VERDICT, language=lang,
-            )  # fmt: skip
-            published = api.post(f"/ad/v1/w/{team}/debates/{parent}/memory-publication")
-            assert published.status_code == 200, published.text
-            made = api.post(f"/ad/v1/w/{team}/debates", json={
-                "topic": f"{question} Once more {uuid.uuid4().hex[:6]}",
-                "seats": SEATS[:2], "from_debate_id": parent, "start": True})  # fmt: skip
-            assert made.status_code == 201, made.text
-            follows[lang] = made.json()["id"]
-
-        browser = pw.chromium.launch()
-        host = flow.opened(browser, base, a.email)
-        for lang, follow in follows.items():
-            host.goto(f"{base}/w/{team}/debates/{follow}/room")
-            flow.ledger("memory")(host)
-            listed = host.get_by_test_id("memory-recalled-list").inner_text()
-            (line,) = [x for x in listed.split("\n") if B1 in x]
-            assert line.endswith(concession_reason(lang)), (lang, line)
-            other = concession_reason("en" if lang == "zh" else "zh")
-            assert other not in listed, lang  # the reason is in one language only
-
-        # I-048 a: why a still-open line is open is said in the reader's language, from the code
-        # the event holds beside the line, never as the English note memory used to glue onto it.
-        stored = api.get(f"/ad/v1/w/{team}/debates/{follows['en']}/events", params={"after_seq": 0})
-        coded = [code for event in stored.json()["items"] if event["type"] == "memory.recalled"
-                 for code in event["payload"]["gaps"] if code]  # fmt: skip
-        assert coded, "the follow-up recalled no still-open line: the looks below would say nothing"
-        for locale, catalogue in (("en-US", ENGLISH), ("zh-CN", CHINESE)):
-            context = browser.new_context(
-                locale=locale, storage_state=session(browser, base, reader.email)
-            )  # fmt: skip
-            page = context.new_page()
-            page.goto(f"{base}/w/{team}/debates/{follows['en']}/room")
-            flow.ledger("memory")(page)
-            expect(page.get_by_test_id("recalled-gap")).to_have_count(len(coded))
-            words = sorted(page.get_by_test_id("recalled-gap").all_inner_texts())
-            assert words == sorted(catalogue[f"memory.gap_{code}"] for code in coded), (
-                locale,
-                words,
-            )
-            shown = page.get_by_test_id("memory-recalled-list").inner_text()
-            assert "provenance recorded" not in shown, locale  # nor "contradicting evidence":
-            assert "uncertain/contradicting" not in shown, locale  # the notes glued before I-048 a
-            context.close()
-        tab = flow.ledger("memory")
-        look(
-            browser,
-            base,
-            {
-                "gap-memory-tab": (f"/w/{team}/debates/{follows['en']}/room", tab),
-                "gap-memory-tab-zh-debate": (f"/w/{team}/debates/{follows['zh']}/room", tab),
-            },
-            reader.email,
-        )
-        browser.close()
+def not_published(page) -> None:
+    """The workspace memory page on its chip "Not published": the debates that wait, and the
+    host's "Publish to memory" on each of their rows."""
+    page.get_by_test_id("memory-chip-unpublished").click()
+    expect(page.get_by_test_id("memory-chip-unpublished")).to_have_attribute("aria-pressed", "true")
 
 
-def test_the_invites_tab_and_the_accept_page_name_who_agents_memory_sends():
-    """I-048 b: agents_memory sends an invitee's email with a team's invites and the inviter's with
-    the caller's own. The owner invites from Members > Invites, and the tab names the invite by
-    its email, not its account id; the invitee's accept page, signed in, says who sent it. The
-    two screens follow in the eight looks."""
+def publish_dialog(page) -> None:
+    """The memory page, its chip "Not published" chosen and a waiting row's "Publish to memory"
+    clicked: the report's dialog is open on that debate."""
+    not_published(page)
+    page.get_by_test_id("memory-publish").click()
+    expect(page.get_by_test_id("publish-submit")).to_be_visible()
+
+
+def searched(page) -> None:
+    """The memory page with "pilot" typed in its topic search: the two debates that ask of a pilot."""
+    page.get_by_test_id("memory-search").fill("pilot")
+    expect(page.locator("[data-testid^='memory-row-']")).to_have_count(2)
+
+
+def test_the_workspace_memory_page_counts_searches_and_publishes_for_the_host():
+    """K:WEB-8 (design 33 section 7.9): the three parts the page lacked. Three ended debates, one
+    published through the API: the chips count every debate (Not published is a debate that has
+    ended and is not in memory yet) and each lists what it names; the topic search narrows the rows
+    as the reader types; the host's "Publish to memory" on a waiting row opens the report's dialog
+    on that debate, and publishing there makes the row and the chips say so. A member who is not
+    the host has no action. The waiting chip, the search and the dialog follow in the eight looks,
+    with a debate still waiting."""
     assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
     SHOTS.mkdir(parents=True, exist_ok=True)
     a, b = person(), person()
     team = new_team(a)
+    join(a, team, b)
     with serving() as base, playwright.sync_playwright() as pw:
         api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        done, mine, later = [
+            support.ended(
+                api, a, team, f"{question} {uuid.uuid4().hex[:6]}", fixture.SEATS,
+                fixture.LEDGER, fixture.VERDICT,
+            )[0]
+            for question in ("A four-day week?", "Ship the pilot?", "Run the pilot?")
+        ]  # fmt: skip
+        served = f"/ad/v1/w/{team}/debates"
+        published = api.post(f"{served}/{done}/memory-publication")
+        assert published.status_code == 200, published.text
+        memory, at = f"{base}/w/{team}/memory", f"/w/{team}/memory"
+        row = "[data-testid='memory-row-{}']"
         browser = pw.chromium.launch()
         host = flow.opened(browser, base, a.email)
-        (invited,) = flow.invite(host, api, base, team, [b.email])
-        assert invited["email"] == b.email  # what agents_memory sends with a team's invites
-        expect(host.get_by_test_id("invite-recipient")).to_have_text(b.email)
-        invite = f"/invites/{invited['invite_id']}"
-        guest = browser.new_context(viewport=flow.SCREEN).new_page()  # the invitee, signed out
-        guest.goto(base + invite)
-        guest.get_by_role("link", name="Sign in to accept").click()
-        sign_in(guest, None, b.email)
-        inviter = a.email.split("@")[0]  # ruling F40: a person is named by the part before the @
-        expect(guest.get_by_test_id("invite-details")).to_contain_text(
-            f"Invited by {inviter} as Member."
+        host.goto(memory)
+        chips = {
+            name: host.get_by_test_id(f"memory-chip-{name}")
+            for name in ("all", "published", "unpublished")
+        }
+        expect(chips["all"]).to_have_text(ENGLISH["memory.filter_all"].format(n=3))
+        expect(chips["published"]).to_have_text(ENGLISH["memory.filter_published"].format(n=1))
+        expect(chips["unpublished"]).to_have_text(ENGLISH["memory.filter_unpublished"].format(n=2))
+        # Each chip lists what it names.
+        chips["unpublished"].click()
+        expect(host.locator(row.format(mine))).to_be_visible()
+        expect(host.locator(row.format(later))).to_be_visible()
+        expect(host.locator(row.format(done))).to_have_count(0)
+        chips["published"].click()
+        expect(host.locator(row.format(done))).to_be_visible()
+        expect(host.locator(row.format(mine))).to_have_count(0)
+        # The topic search narrows the rows as the reader types, any case.
+        chips["all"].click()
+        host.get_by_test_id("memory-search").fill("PILOT")
+        expect(host.locator("[data-testid^='memory-row-']")).to_have_count(2)
+        expect(host.locator(row.format(done))).to_have_count(0)
+        host.get_by_test_id("memory-search").fill("")
+        expect(host.locator("[data-testid^='memory-row-']")).to_have_count(3)
+        # A member who is not the host has no way to publish.
+        member = browser.new_context(
+            viewport=flow.SCREEN, storage_state=session(browser, base, b.email)
+        ).new_page()  # fmt: skip
+        member.goto(memory)
+        expect(member.locator(row.format(mine))).to_be_visible()
+        expect(member.get_by_test_id("memory-publish")).to_have_count(0)
+        member.context.close()
+        # The host's "Publish to memory" is on each waiting row: the report's dialog on that
+        # debate, and the row and the chips say what it stored.
+        expect(host.get_by_test_id("memory-publish")).to_have_count(2)
+        host.locator(f"{row.format(mine)} [data-testid='memory-publish']").click()
+        dialog = host.get_by_role("dialog")
+        expect(dialog.get_by_test_id("publish-submit")).to_be_visible()
+        dialog.get_by_test_id("publish-submit").click()
+        expect(dialog).to_have_count(0)
+        expect(
+            host.locator(f"{row.format(mine)} [data-testid='memory-published']")
+        ).to_contain_text(
+            ENGLISH["memory.published_meta"].format(name=a.email.split("@")[0], at="").rstrip(" .")
         )
-        guest.context.close()
-        look(browser, base, {"gap-invites": (f"/w/{team}/members", flow.invites_tab)}, a.email)
-        look(browser, base, {"gap-accept-invite": invite}, b.email)
-        browser.close()
+        expect(host.get_by_test_id("memory-publish")).to_have_count(1)  # the row still waiting
+        expect(chips["published"]).to_have_text(ENGLISH["memory.filter_published"].format(n=2))
+        expect(chips["unpublished"]).to_have_text(ENGLISH["memory.filter_unpublished"].format(n=1))
+        listed = {item["id"]: item["published"] for item in api.get(served).json()["items"]}
+        assert listed[mine]["by"] == a.user_id, listed
 
-
-def test_the_keys_page_lists_a_new_key_by_its_shape_and_as_never_used():
-    """I-055: agents_memory sends a key's shape (its first characters and its last four) and when
-    it was last used. A key made as its owner is listed by that shape and as never used; the key
-    itself is never listed. The screen follows in the eight looks."""
-    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    a = person()
-    with serving() as base, playwright.sync_playwright() as pw:
-        _, made = forward(  # as the page's dialog does
-            Platform(), "keys.create", bearer=a.token,
-            body={"label": "laptop cli", "password": PASSWORD},
-        )  # fmt: skip
-        head, tail = made["api_key"][:10], made["api_key"][-4:]  # the new key's own shape
-        listed = httpx.get(f"{base}/ad/v1/keys", headers={"Authorization": f"Bearer {a.token}"})
-        # The key itself is shown once by the call that made it; its shape comes with the list.
-        assert [(k["key_id"], k["key_prefix"], k["key_last4"], k["last_used_at"])
-                for k in listed.json()["keys"]] == [(made["key_id"], head, tail, None)]  # fmt: skip
-        browser = pw.chromium.launch()
-        host = flow.opened(browser, base, a.email)
-        host.goto(f"{base}/account/keys")
-        expect(host.get_by_test_id("key-masked")).to_have_text(f"{head}...{tail}")
-        expect(host.get_by_test_id("key-last-used")).to_have_text(ENGLISH["keys.never_used"])  # fmt: skip
-        look(browser, base, {"gap-keys": "/account/keys"}, a.email)
+        look(
+            browser,
+            base,
+            {
+                "gap-memory-page-waiting": (at, not_published),
+                "gap-memory-page-search": (at, searched),
+                "gap-memory-page-publish": (at, publish_dialog),
+            },
+            a.email,
+        )
         browser.close()

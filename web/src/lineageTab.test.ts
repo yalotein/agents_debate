@@ -249,6 +249,11 @@ describe('the Lineage tab', () => {
     theServer()
     const { app, check } = await openLineage()
     expect(app.get('[data-testid="lineage-settled"] h2').text()).toBe('What was carried into this debate, and what happened to it')
+    // K:WEB-10: the follow-up dialog calls its ticked items carried into the brief too. The tab says
+    // which of the two it lists: what memory recalled from the parent's published result.
+    expect(app.get('[data-testid="lineage-carried-note"]').text()).toBe(
+      "What this list holds is what memory recalled from the parent's published result when the debate started. What was ticked in the follow-up dialog went into the debate's brief; the two can differ.",
+    )
     // A claim contested in the parent is open here: this debate took the statement up as its own
     // B1 (K:WEB-4), and the text and the link are B1's, never this debate's A2's.
     expect(became(app, 'A2')).toEqual({
@@ -380,6 +385,9 @@ describe('the Lineage tab', () => {
     expect(became(app, 'A2')).toMatchObject({ before: '上一场终态：有争议', own: '本场终态：未经质询', ownText: '本场辩论的 B1：Morale rose.' })
     expect(app.find('[data-testid="lineage-empty"]').exists()).toBe(false)
     expect(app.get('[data-testid="lineage-settled"] h2').text()).toBe('承接进本场辩论的内容，以及它们在本场的结局')
+    expect(app.get('[data-testid="lineage-carried-note"]').text()).toBe(
+      '这里列出的是本场辩论开始时记忆从上一场已发布的结果中回溯的内容。后续辩论对话框里勾选的项目写进了本场辩论的说明；两者可能不同。',
+    )
     check()
   })
 })

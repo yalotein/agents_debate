@@ -515,7 +515,10 @@ The tab shows how the understanding of a topic moved from one debate to its foll
   end of this debate, and a link to where it was settled: the claim's speeches in this debate's
   transcript, the speech that answered a question, or an open question's row on the report page.
   "Not examined in this debate" means this debate's claim ledger holds no claim or question that
-  says the same thing; the link then opens the parent's item.
+  says the same thing; the link then opens the parent's item. "Carried" here is what memory
+  recalled from the parent's published result when the debate started: the parent's open claims
+  and questions. What you ticked in the follow-up dialog went into the new debate's brief ("Start
+  a follow-up"); the two lists can differ.
 
 Each debate's labels are given by the hub on its own (a seat's claims are counted from 1, the
 questions from Q1), so a label alone links nothing: an item is followed by its words, and "in this
@@ -576,21 +579,28 @@ who takes it: the review step and the roster show you under it, never the parent
 While a debate runs, the "Memory" tab shows the same "Recalled into this debate" as the report
 will: what memory gave the debaters at the start, with the label of each line, and whether it was
 sent to remote agents ("Not sent to remote agents" unless sharing is on). "Published from this
-debate" says "Nothing is published until the debate ends." Publishing is done from the report.
+debate" says "Nothing is published until the debate ends." Publishing is done from the report, or
+from the workspace memory page.
 
 ## The workspace memory page
 
 "Memory" in the app bar (in the bottom tab bar on a window narrower than 1024px) opens the
-workspace's memory page: one
-row per debate of the workspace, with what it was told from the past and what it added.
-"Recalled" is how many earlier debates memory gave its debaters when it started ("Nothing"
-for none, and `-` for a debate that never started or came from an imported archive).
-"Published" is what was stored from it: the counts of findings, ruled-out directions and
-sources, and by whom and when; "Not in memory yet" for an ended debate nobody has published;
-and "Nothing is published until the debate ends." for one that has not ended. "Open memory
-tab" goes to that debate's Memory tab (the room's while it runs), where a host publishes it.
-The page itself publishes nothing and edits nothing: "Open agents_memory Workbench" (when the
-server is connected to one) or the `am` command shown beside it opens the memory itself.
+workspace's memory page: one row per debate of the workspace, with what it was told from the
+past and what it added. Above the rows are three chips, "All", "Published" and "Not published",
+each with its count of the workspace's debates: "All" is every debate, "Published" those in
+memory, and "Not published" those that have ended and are not in memory yet (a debate that has
+not ended is under "All" alone). A chip lists what it names; the search box narrows the rows to
+the debates whose topic holds what you type. "Recalled" is how many earlier debates memory gave
+its debaters when it started ("Nothing" for none, and `-` for a debate that never started or
+came from an imported archive). "Published" is what was stored from it: the counts of findings,
+ruled-out directions and sources, and by whom and when; "Not in memory yet" for an ended debate
+nobody has published; and "Nothing is published until the debate ends." for one that has not
+ended. "Open memory tab" goes to that debate's Memory tab (the room's while it runs). If you
+host the debate (you created it, or you own the workspace), a row that is not in memory yet has
+"Publish to memory": it opens the same dialog as on the report ("Publish to memory" above), and
+the row and the chips then say what was stored. The page itself edits nothing: "Open
+agents_memory Workbench" (when the server is connected to one) or the `am` command shown beside
+it opens the memory itself.
 
 ## Feishu: the Integrations page
 

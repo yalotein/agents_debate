@@ -900,6 +900,7 @@
   "lineage.parent_gone_title": "This debate's parent was deleted.",
   "lineage.parent_gone_text": "A deleted debate leaves no record in the line. What this debate took up from it is listed below, as its own result holds it.",
   "lineage.settled_heading": "What was carried into this debate, and what happened to it",
+  "lineage.settled_note": "What this list holds is what memory recalled from the parent's published result when the debate started. What was ticked in the follow-up dialog went into the debate's brief; the two can differ.",
   "lineage.nothing_carried_here": "Nothing was carried into this debate: its parent is not in memory, or holds no open claim or question there.",
   "lineage.own_state": "In this debate: {state}",
   "lineage.not_examined": "Not examined in this debate",
@@ -914,5 +915,9 @@
   "memory.col_debate": "Debate",
   "memory.col_recalled": "Recalled",
   "memory.col_published": "Published",
+  "memory.publication_filter": "Publication",
+  "memory.filter_all": "All {n}",
+  "memory.filter_published": "Published {n}",
+  "memory.filter_unpublished": "Not published {n}",
   "memory.recalled_none": "Nothing"
 }

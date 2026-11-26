@@ -71,6 +71,7 @@ const FAMILIES: Record<string, string[]> = {
   'memory.gap_': ['no_provenance', 'weak_evidence'],
   'memory.method_': ['title', 'semantic'],
   'memory.shared_remote_': ['on', 'enabled', 'off'],
+  'memory.filter_': ['all', 'published', 'unpublished'],
   'memory.status_': ['agreed', 'contested', 'unanswered', 'conceded', 'open'],
   'lineage.count_': ['agreed', 'contested', 'conceded', 'unanswered', 'open'],
   'agents.health_': ['waiting', 'ready', 'offline', 'unverified', 'card_changed', 'failed'],

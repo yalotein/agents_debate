@@ -169,6 +169,9 @@ describe('access keys (design 33 section 7.13)', () => {
       expect(page.find('[data-testid="key-masked"]').exists()).toBe(false)
       expect(lastUsed(page)).toEqual([])
       expect(page.text()).not.toContain('never used')
+      // Nothing said of the last use, so nothing stands between its neighbours either: the line
+      // is a separator between each two things it says, never two together (ADFIX-6).
+      expect(page.get('li.row p.small').text().replace(/\s+/g, ' ')).toMatch(/^[^·]+ · Created [^·]+ · [^·]+$/)
       page.unmount()
     }
   })

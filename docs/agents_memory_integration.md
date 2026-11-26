@@ -170,11 +170,13 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   of debates (each row of `debates.list` says its verdict, its claims by final state and the
   labels it carried) and, for a follow-up, each carried item with its state in the parent and in
   the follow-up, with a link to where it was settled. The workspace memory page
-  (`/w/:ws/memory`) lists every debate of the workspace from `debates.list`: each row says
-  how many earlier investigations were recalled into the debate (`recalled`) and what was
-  published from it (`published`), or that it is not in memory yet, with a link to its
-  Memory tab. The page's filter chips by publication and its topic search (design 33
-  section 7.9) are not built.
+  (`/w/:ws/memory`) lists every debate of the workspace from `debates.list`, read whole: each
+  row says how many earlier investigations were recalled into the debate (`recalled`) and what
+  was published from it (`published`), or that it is not in memory yet, with a link to its
+  Memory tab. Its chips (All, Published, Not published: the ended debates that are not in
+  memory yet) count every debate and list what the chosen one names, its topic search narrows
+  the rows, and the host of a debate publishes one that is waiting from its row, through the
+  report's publish dialog and `memory.publish` (design 33 section 7.9).
 
 ## Errors
 

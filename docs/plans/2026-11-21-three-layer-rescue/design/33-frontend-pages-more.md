@@ -96,6 +96,14 @@ Workspace memory page:
 +------------------------------------------------------------------------------------------------+
 ```
 
+The workspace page as built (row K.5; its chips, topic search and row's action since K:WEB-8, ADFIX-9):
+
+- The chips are All (every debate of the workspace), Published and Not published (a debate that has ended and is not in memory yet), each with its count of the whole workspace; the chosen one lists what it names, so a live debate or a draft is under All alone.
+- The topic search narrows the rows as the reader types: the debate's topic holds the words, any case. A chip or a search that leaves out every debate says so, and clears both.
+- The row's action reads "Publish to memory", the app's one word for it. It is the host's (the debate's creator or a workspace owner), on a row that has ended and is not in memory yet, and opens the dialog of 7.6 on that debate's result; the row and the chips then say what was stored. An imported archive has no action (no result document to publish, as on its report), and a member who is not the host sees none.
+- The list is read whole (`debates.list`, 200 rows at a time as its cursor leads), since the chips count every debate, and its rows are paged 25 at a time.
+- The page lists every debate of the workspace, not the ended ones alone, so its empty state is "No debates yet." with the sentence the states below give.
+
 - 390px: on the debate tab the two columns become a segmented control, Recalled and Published; workspace rows are cards.
 - Components: card, badge, list rows, table, filter chips, search input, button, dialog (publish), empty state.
 - Data, recalled: the recall state (given, nothing matched, memory unavailable, recall off); each earlier investigation with title and date; under it the recalled lines, each with speaker, stance and final status; which seats received them.
