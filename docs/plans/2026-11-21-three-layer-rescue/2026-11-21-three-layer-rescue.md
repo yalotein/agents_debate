@@ -271,6 +271,40 @@ The parts that needed the web app (Wave 6), the protocol (Wave 7) and memory (Wa
 
 **Check:** in a live Feishu group the bridge posts a speech, answers a command and explains a dropped message; the runner image completes one debate from `docker run` with a headless login; the Workbench passes the same contrast script and keyboard walk as the debate app; AM's gate is green with the new checks. The wave closes when the register has no open row without a written reason.
 
+### Wave K · The gaps the join row and row 10.5 left (both)
+
+The rows the join row and row 10.5 left on the [board](../../issues/README.md): I-039 to I-041, I-043, I-044, I-046, I-048, I-050, I-051, I-053 to I-059, I-061 to I-064, I-066 and I-067. Built in one lane on 2026-11-25 and 2026-11-26 and cherry-picked onto the review branch, each commit with the same patch as its source; added to the plan on 2026-11-26. The three agents_memory rows come first: the pages of K.7 draw the fields they send. The review of the wave fixed what it found in thirteen commits (`e956b48` to `74b31ae`, then `62bc80c` to `6f3d33b`), and its rulings F85 to F96, with the design lines they override, are in `b5225ee`.
+
+| # | Change | Closes |
+|---|---|---|
+| K.M1 | agents_memory: a recalled line's note comes back as a `gap` code beside the summary, never as English glued onto the line, and the coded items pack first under `budget_chars` (`a9c1f205`; the description within the schema test's 80 words, `52a58962`; the narrator's prompt stays JSON under the cap, `826e3b81`) | I-048 (a); NEW-394 |
+| K.M2 | agents_memory: the two invite lists carry the emails their pages need, the invitee's on a team's invites and the inviter's on the caller's own (`1881c097`) | I-048 (b); NEW-400, NEW-427 |
+| K.M3 | agents_memory: a key's shape and its last use: migration 0025, a stamp at most once every five minutes, and the three fields on `GET /am/v1/keys` (`fa280405`; a key minted before 0025 never shows a shape, `e6a06df8`) | I-055; NEW-425, NEW-426 |
+| K.1.1 | The dead MCP tool name `debate_export` leaves the untrusted-result list (`78f6ef3`) | I-043; NEW-365 |
+| K.1.2 | The roster step seats a remote agent with its own button (`d211685`; review fixes `1ccb28a`, `b8a9cdc`) | I-051; NEW-355, NEW-438 |
+| K.1.3 | No dialog leaves the library's missing-description warning on the console, and every dialog says what it is for (`ff35df7`, `e9a769f`; `b8a9cdc`) | I-057; NEW-430 |
+| K.1.4 | The account menu opens the workspace settings (`283526c`) | I-058; NEW-432 |
+| K.1.5 | The runner's store check asks for the privilege, not the schema's name (`a8852bf`) | I-059; NEW-415 |
+| K.1.6 | The Markdown exports write every tag-shaped text as text (`f32957a`); ruling F85 | I-054 |
+| K.1.7 | A follow-up is the host's on every face (`67ba82a`); ruling F86 | I-044; NEW-366 |
+| K.1.8 | A follow-up's roster shows who will hold its human seats (`1e57ff0`); ruling F87 | I-056; NEW-424 |
+| K.1.9 | The late joiner's catch-up card stays pinned with the turn strip (`fdb2070`); ruling F88 | I-053 |
+| K.1.10 | One source for the limits the form, the service and the engine share, and a start refused with the limit named (`d202a95`; `14127e0`); ruling F89 | I-061; NEW-450 |
+| K.1.11 | The CLI's help text is right, and its Chinese keeps the glossary's words (`477f0e5`; `14127e0`); ruling F90 | I-062; NEW-436, NEW-437 |
+| K.1.12 | The Chinese app names the live feed and the transcript each with its own word (`ff0799c`); ruling F91 | I-063; NEW-439 |
+| K.1.13 | The install guide and the user guide name their Chinese mirrors, and the mirrors name them (`4832036`) | I-064; NEW-443 |
+| K.1.14 | The turn form lists no duty of a blind opening that the hub drops (`78cfa04`); ruling F92 | I-066; NEW-446 |
+| K.1.15 | The reason of a concession is written in the debate's language (`1a65c0f`); ruling F93 | I-067; NEW-460, NEW-447 |
+| K.2 | "Accept changed card" needs a dialog and the facts: the check's refusal carries both cards, typed in the registry, and a changed card is accepted only from a dialog that lists both cards (`5fc2046`, `a37d8e5`) | I-041; NEW-364 |
+| K.3 | The other states of a shared link: a room link carries the state the sender saw, and a report link opens the report on what it names (`0b195b1`, `67b1abf`) | I-050; NEW-386 |
+| K.4 | The follow-up dialog with its three checklists, its ticked items written into the brief (`a6a1d8e`) | I-040; NEW-398 |
+| K.5 | The lineage tab, the carried state and the workspace memory page (`a007cd8`, `31813df`, `6044811`); ruling F70 corrected, F96 | I-039; NEW-363 |
+| K.6 | The room is a column on a desktop, its band the one that scrolls (`92af858`); ruling F94 | I-046; NEW-391 |
+| K.7 | A recalled line's note comes as a code, worded in the reader's language on the Memory tab (`a0cc5c6`); the Invites tab names a pending invite by its email and the accept page says who sent it (`31173ff`); the keys page lists a key by its shape and says when it was last used (`7edf73b`) | I-048, I-055; NEW-278 |
+| K.8 | Both demo videos recorded again on this wave's build (`a34231a`) | I-067's last step; NEW-460, NEW-447 |
+
+**Check:** the wave's live Checks on the tier-2 stack, seven files in `tests/web/`: `test_gap_pages_live.py` (the roster's remote-agent button, a follow-up's roster, the two Chinese words read off the screen, a question asked in an opening with two browsers, the workspace memory page), `test_gap_fields_live.py` (the Memory tab's concession reason in the debate's language, the Invites tab and the accept page, the Access keys page), `test_agent_card_live.py` (the changed-card dialog), `test_shell_live.py` (the account menu and the app bar at tablet widths), `test_room_layout_live.py` and `test_room_editor_live.py` (the column layout and the band's floor), and `test_followup_lineage_live.py` (the shared links, the follow-up dialog and the Lineage tab). Every web test of the lane passed before the merge. On the merged tree `3da4be0` `gate_local.sh --tier 2` passes every step but `secrets-history` (tests 1068 passed, 171 skipped; tier2 171 passed), so its result is FAIL until I-001 is rotated; agents_memory's full gate on `e6a06df8` passes every step. The wave closes when the board holds no row of the join row or of row 10.5 but the owner's (I-060, I-065).
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.

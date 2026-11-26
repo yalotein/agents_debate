@@ -5,7 +5,7 @@ history_file: 2026-11-21-three-layer-rescue.track.history.jsonl
 main:
   outcome: Every root cause in the 2026-11-21 register closed or deferred with a written reason; parity gate green on HTTP, CLI, MCP and web; two people on two machines run one debate with a local, a connected and an A2A seat; a second debate recalls the first one's published result
   owner: Frank (Wave 0 decisions, rotation, keys) / dev worker (Waves 1-10)
-  status: in progress - every plan row done (Waves 1-10 and the join row J.1-J.9, Check); Wave 0 and live 10.1/10.2 checks blocked on the owner; next the DONE WHEN 4/5 live proof, the clean-environment gates, the final review rounds, the PRs
+  status: in progress - every plan row done (Waves 1-10, the join row J.1-J.9 and wave K, each with its Check); Wave 0 and live 10.1/10.2 checks blocked on the owner; next the DONE WHEN 4/5 live proof, the clean-environment gates, the final review rounds, the PRs
   next_evidence: 'DONE WHEN 4 and 5 live proof (two browsers follow one debate with a local, a connected and an A2A seat, and a second debate recalls the first; the same debate created, followed, steered and read from the CLI, the HTTP API and MCP) + clean-environment full gates in both repositories + the final whole-system review rounds + the PRs.'
 dependencies:
   - Wave 1 secrets job needs Wave 0.1 (rotation); the rest of Wave 1 does not
@@ -18,7 +18,8 @@ dependencies:
   - Wave 8 after Wave 7
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
-updated_at: '2026-11-24T23:15:50Z'
+  - Wave K after the join row and row 10.5 (the board rows they left); K.7 draws the fields K.M1 to K.M3 send
+updated_at: '2026-11-26T07:51:53Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -84,4 +85,8 @@ plan:
         sudo install -m 0644 deploy/agents-debate.service.example /etc/systemd/system/agents-debate.service
         sudo systemd-analyze verify /etc/systemd/system/agents-debate.service
         sudo systemctl daemon-reload && sudo systemctl enable --now agents-debate.service && sudo systemctl status agents-debate.service
+- step: 'Wave K (K.M1 to K.M3, K.1.1 to K.1.15, K.2 to K.8) and its Check: the gaps the join row and row 10.5 left on the board, in both repositories'
+  owner: dev worker
+  status: done
+  evidence: 'agents_memory, branch rescue/2026-11-21-memory-hardening: K.M1 a9c1f205 (52a58962; the review fix 826e3b81), K.M2 1881c097, K.M3 fa280405 (the review fix e6a06df8); full gate on e6a06df8: every step PASS. agents_debate: lane rescue/gaps cherry-picked as 78f6ef3..6f3d33b (46 commits, each the same patch as its source: the 25 rows with their four small fixes, the nine review fixes e956b48 to 74b31ae, the design records b5225ee and the second pass 62bc80c to 6f3d33b), with one merge fix after them (3da4be0: the sign-ins of the gate are paced under the limit of agents_memory for one address). K.1.1 closes NEW-365 and I-043; K.1.2 NEW-355, NEW-438 and I-051; K.1.3 NEW-430 and I-057; K.1.4 NEW-432 and I-058; K.1.5 NEW-415 and I-059; K.1.6 I-054 (ruling F85); K.1.7 NEW-366 and I-044 (ruling F86); K.1.8 NEW-424 and I-056 (ruling F87); K.1.9 I-053 (ruling F88); K.1.10 NEW-450 and I-061 (ruling F89); K.1.11 NEW-436, NEW-437 and I-062 (ruling F90); K.1.12 NEW-439 and I-063 (ruling F91); K.1.13 NEW-443 and I-064; K.1.14 NEW-446 and I-066 (ruling F92); K.1.15 NEW-460, NEW-447 and I-067 (ruling F93); K.2 NEW-364 and I-041; K.3 NEW-386 and I-050; K.4 NEW-398 and I-040; K.5 NEW-363 and I-039 (ruling F70 corrected, F96); K.6 NEW-391 and I-046 (ruling F94); K.7 NEW-278, NEW-394, NEW-400, NEW-425, NEW-426, NEW-427, I-048 and I-055; K.8 both demo videos recorded again (136.52 s in English, 135.80 s in Chinese by ffprobe in the records step). Check: the live Checks of the wave on the tier-2 stack, seven files in tests/web, passed before the merge (the script ran every web test of the lane). Coordinator gate --tier 2 on the merged tree, every step PASS except secrets-history (I-001, plan row 0.1): commit: 3da4be03e45bf29daa894c7f6009ad2c8758aa69 dirty=no; tier: 2; tests: PASS 1068 passed, 171 skipped, 2 warnings in 179.61s; ruff: PASS; black: PASS 291 files; mypy: PASS 95 source files; web: PASS src/api/limits.json matches /openapi.json; secrets-self-test: PASS; secrets-tracked: PASS; secrets-history: FAIL (I-001, plan row 0.1); dependency-audit: PASS; container-audit: PASS; wheel: PASS 0.1.0; tier2: PASS 171 passed, 1068 deselected in 1279.92s; result: FAIL. Review: 44 findings (2 High, 11 Medium, 31 Low) by five lenses; the skeptic confirmed the two Highs and downgraded two to Medium, none refuted; the independent reader found three of them still present and ten more of its own, all thirteen fixed in the second pass. Rulings F85-F96. Close-out NEW-463..NEW-512; register 512 new findings, 2 open (NEW-150 and NEW-445, the two rows of the owner, I-060 and I-065); the 22 board rows of the join row and of row 10.5 moved to Closed.'
 side_tracks: []

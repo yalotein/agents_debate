@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-26 | [Rescue wave K: the gaps the join row and row 10.5 left](2026-11-26-rescue-wave-k-deferred-gaps.md) | feature, security, fix, i18n, docs, test |
 | 2026-11-24 | [Rescue row 10.5: Chinese mirrors (D4) and the demo videos](2026-11-24-rescue-row-10-5-mirrors-and-demo.md) | docs, i18n, media, test |
 | 2026-11-23 | [Rescue join row (J.1 to J.9) and its Check](2026-11-23-rescue-join-row.md) | feature, security, fix, i18n, docs, test |
 | 2026-11-23 | [Rescue row 10.2 (runner image & systemd) and agents_memory remainder](2026-11-23-rescue-row-10-2-and-am-remainder.md) | feature, security, ops, test |
