@@ -132,12 +132,13 @@ Current state of the repository for whoever picks it up next. Replace the
   proves the ninth clause (I-068), clean-environment full gates in both repositories, the final
   whole-system review rounds, and the PRs; on the [board](issues/README.md) wait the owner's rows
   (I-001, I-038, I-060, I-065, I-068, I-071), the rows whose live checks wait on the owner (I-028,
-  I-033, I-037), the live proof's own rows (I-069, I-070, I-072 to I-076), the older deferred ones
-  (I-027, I-014, I-016) and I-032, which is listed there with a closed status.
+  I-033, I-037), the live proof's own rows (I-069, I-070, I-072 to I-076; of them I-072 and I-073
+  are deferred with a written reason), the older deferred ones (I-027, I-014, I-016) and I-032,
+  which is listed there with a closed status.
 - **New findings while working:**
   [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (529, 5 open:
   NEW-150 at I-060 and NEW-445 at I-065, the owner's; NEW-527 to NEW-529 at I-074 to I-076, notes
-  of the live proof's lane, deferred). Rulings F1-F96 are in the
+  of the live proof's lane, open). Rulings F1-F96 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F85 to F96 came from
   wave K, F83 and F84 from row 10.5, F74 to F82 from the join row; the live proof needed no
   ruling.

@@ -249,9 +249,10 @@ judge, and the exit is 0 when every clause holds. A run with the login was not r
   machine, a Codex seat or the Feishu bridge either.
 - **What stays open, and why.** The owner's: I-001, I-038, I-060, I-065, I-068 and I-071. The live
   checks that wait on the owner: I-028's Codex read canary, I-033's live Feishu group check and
-  I-037's two checks of rows 10.1 and 10.2. The live proof's: I-069, I-070 and I-072 to I-076.
-  Deferred with a written reason: I-027, I-014 and I-016. I-032 stays in the Open table as it was,
-  its status a closure.
+  I-037's two checks of rows 10.1 and 10.2. The live proof's: I-069 and I-070, which close with
+  the run of I-068, and I-074, I-075 and I-076. Deferred with a written reason: I-027, I-014,
+  I-016 and the live proof's I-072 and I-073. I-032 stays in the Open table as it was, its
+  status a closure.
 
 ## Notes
 
@@ -270,3 +271,45 @@ judge, and the exit is 0 when every clause holds. A run with the login was not r
 - **The plan's generator** reads rows whose id is a number and a number; the acceptance step's id
   (`10.A`) is not matched, so the register's Status column and the remediation plan are as they
   were. The tracker's `progress.json` does not list the step, and was not changed.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records after they were committed (`29441a1`) and found three
+places wrong, all Low (LREC-1 to LREC-3); the scans found nothing. The findings data changed, so
+the new-findings file was generated again. The correction was written on 2026-11-27 by the host's
+clock (2026-11-26 in UTC).
+
+- **LREC-1: "deferred" against the board.** The handoff's State block called the three notes of
+  the lane (NEW-527 to NEW-529, the board rows I-074 to I-076) deferred, where the board, their
+  register rows and this changelog say they are open. The State block says open now. In the other
+  direction, "The board" above left I-072 and I-073 out of the rows deferred with a written
+  reason, which is how the board marks both; it names them there now, and so does the handoff's
+  Next bullet.
+- **LREC-2: "the committed run" in the register row NEW-525, and the same words in NEW-519.**
+  The fixer's status named its own run of the lane's final commit "the committed run", in a table
+  whose other rows keep that word for the run the repository keeps, so the table named two runs
+  alike. The fixer's run printed `bundle: /tmp/agents-debate-live-proof/run.wqmcxb01` and is not
+  the run the repository keeps: read in the records step, its summary names another debate, and
+  none of the fifteen files kept in the repository is that run's. Both rows now say "the fixer's
+  run of the lane's final commit (the patch the review branch carries as `726ba45`)".
+- **LREC-3: "the final tree, whose content is that of `726ba45`" in the register row NEW-526.**
+  The fixer's checks ran on the lane's final tree, that of the lane's final commit: the same patch
+  the review branch carries as `726ba45`, on the lane's own base, which did not yet have wave K's
+  third pass (`beaa451`), so one test short of it. The row says so now, and that the count of
+  `726ba45` itself is the gate's, 1103 passed, 171 skipped. Read again for the correction:
+  `git diff --stat` between the lane's final commit and the commit the review branch carries for
+  the same patch lists 14 files, the added `test_the_document_schema_equals_the_golden_file`
+  (`tests/protocol/test_result.py`) among them; and
+  `.venv/bin/python -B -m pytest --collect-only -q -p no:cacheprovider` at `29441a1`, whose tests,
+  code and scripts are `726ba45`'s, prints `1274 tests collected`, which is 1103 and 171 (the
+  fixer's 1102 and 171 is 1273).
+- **In the tracker's history** the correction is one appended line (`records-corrected`); the
+  step's own line is as first committed.
+- **Checks run again for the correction** (on the tree of this commit): `python3
+  gen_new_findings.py` printed `529 findings 5 open 18 Critical/High`, and
+  `python3 gen_register_plan.py` wrote the register, the remediation plan and the fix lists again,
+  byte for byte as committed (47 of 48 root causes closed); the redaction scan of the records,
+  766 hits, the same example addresses, the placeholder UUID and the run's ids as before; the same
+  patterns by hand over the files it does not list, no hit; `.venv/bin/python -m pytest -q
+  tests/test_public_docs_privacy.py` (5 passed) and `.venv/bin/python scripts/scan_secrets.py`
+  (clean).
