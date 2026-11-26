@@ -129,7 +129,11 @@ def the_stream_takes_the_row_out(page, base: str, room: str) -> None:
     page.get_by_test_id("menu-copy-link").click()
     expect(page.get_by_text(WORDS["room.link_copied"])).to_be_visible()
     copied = page.evaluate("navigator.clipboard.readText()")
-    assert (urlsplit(copied).path, query_of(copied)) == (urlsplit(page.url).path, {}), copied
+    # The debate's one link, without the room's own part of the path, naming no row.
+    assert (urlsplit(copied).path, query_of(copied)) == (
+        urlsplit(page.url).path.removesuffix("/room"),
+        {},
+    ), copied
     page.goto(copied)
     flow.connected(page)
     expect(page.locator(".stream-col")).to_be_visible()  # the room as the reader saw it
@@ -173,7 +177,7 @@ def what_became_of_the_carried(host, parent_report: str, page: str, speech: int)
     left = host.get_by_test_id("lineage-item-C1")
     expect(left.get_by_test_id("lineage-own-state")).to_have_text("Not examined in this debate")
     expect(left.get_by_test_id("lineage-settled-link")).to_have_attribute(
-        "href", f"{parent_report}?claim=C1"
+        "href", f"{urlsplit(parent_report).path}?claim=C1"  # a link in the app: no origin
     )
     item.get_by_test_id("lineage-settled-link").click()
     expect(host).to_have_url(f"{page}/transcript?claim=A3")
@@ -307,10 +311,13 @@ def a_line_of_debates(api: httpx.Client, team: str, host, holder) -> dict:
         ("Q2", "not_examined", None), ("Q3", "not_examined", None),
     ] == [(c["label"], *said.get(c["text"].partition(": ")[2].casefold(),
                                    ("not_examined", None))) for c in carried]  # fmt: skip
+    # This debate's own A2 and Q1, of other words, as its ledger states them
+    # (``tests/runner/test_scripted_cli.py`` replays the same): a match by the label alone would
+    # read the carried A2 as unanswered and the carried Q1 as answered.
     assert (
         said["a split suite isolates flaky end-to-end tests."],
         said["which layer would you run first?"],
-    ) == (("contested", "A2"), ("answered", "Q1"))
+    ) == (("unanswered", "A2"), ("answered", "Q1"))
     # The list says what each record holds.
     lone, _ = support.ended(api, host, team, "A lone debate?", fixture.SEATS[:2], EMPTY, fixture.VERDICT)  # fmt: skip
     draft = api.post(served, json={"topic": "Follow-up on Q1", "seats": ROSTER[:2], "from_debate_id": follow["id"]}).json()  # fmt: skip

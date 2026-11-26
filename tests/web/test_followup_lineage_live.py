@@ -369,8 +369,10 @@ def test_the_follow_up_dialog_carries_what_was_ticked_into_the_brief():
         assert (later["status"], later["from_debate_id"], later["brief"]) == ("draft", parent, the_brief(ticked)), later["brief"]  # fmt: skip
         review = host.locator(".review")
         expect(review.locator("a").first).to_have_attribute("href", f"{one}/report")
-        expect(review).to_contain_text("- Q2: Who pays?")
-        expect(review).not_to_contain_text("- Q1:")
+        # A brief line is the item as it was said, with no label of the parent's (K:SVC-3: the
+        # follow-up's ledger gives those labels to its own items).
+        expect(review).to_contain_text("- Who pays?")
+        expect(review).not_to_contain_text("Which layer would you run first?")  # unticked
         # Each human seat is the starter's, never the parent's holder (rulings F42, F87).
         expect(review.locator(".holder")).to_have_text([a.email.split("@")[0]] * 2)
         assert [s["user_id"] for s in later["seats"] if s["kind"] == "human"] == [a.user_id] * 2
@@ -439,7 +441,8 @@ def test_the_lineage_tab_shows_the_line_and_what_became_of_what_was_carried(tmp_
             what_became_of_the_carried(
                 host, f"{base}{one}/{parent}/report", f"{base}{page}", speech
             )
-            expect(host.get_by_test_id("start-followup-btn")).to_have_count(0)
+            host.goto(f"{base}{page}/lineage")  # the last link took the host to the transcript
+            expect(host.get_by_test_id("start-followup-btn")).to_have_count(0)  # not the page header's (K:WEB-11)  # fmt: skip
             host.get_by_test_id("lineage-followup").click()
             expect(host.get_by_role("dialog")).to_be_visible()
             host.get_by_test_id("followup-cancel").click()
