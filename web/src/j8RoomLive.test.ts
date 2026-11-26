@@ -284,3 +284,41 @@ describe('the sign-in dialog over the room (design 34 section 9.6)', () => {
     expect(barButton(wrapper, 'Stop')).toBeDefined()
   })
 })
+
+describe('a control the server refused, or that no event confirmed (ADWEB-1)', () => {
+  const refused = (message: string) =>
+    ok({ error: { code: 'DEBATE_STATE_CONFLICT', message, message_zh: message, request_id: 'req_1', details: {} } }, 409)
+
+  it('shows a refused Pause and gives the host the controls back', async () => {
+    const check = failOnVueWarn()
+    const { wrapper } = await mountRoom({
+      onFetch: (method, path) => (method === 'POST' && path.endsWith('/pause') ? refused('Another host paused it first.') : null),
+    })
+    FakeSource.latest?.open()
+    await flushPromises()
+    await barButton(wrapper, 'Pause')!.trigger('click')
+    await flushPromises()
+    check()
+    const alerts = wrapper.findAll('[role="alert"]').map((alert) => alert.text())
+    expect(alerts).toEqual([expect.stringContaining('Another host paused it first.')])
+    expect(barButton(wrapper, 'Pause')!.element).toHaveProperty('disabled', false)
+    expect(barButton(wrapper, 'Stop')!.element).toHaveProperty('disabled', false)
+  })
+
+  it('says so when an accepted Pause is confirmed by no event in 10 seconds', async () => {
+    const check = failOnVueWarn()
+    const { wrapper } = await mountRoom({
+      onFetch: (method, path) => (method === 'POST' && path.endsWith('/pause') ? ok({}) : null), // accepted
+    })
+    FakeSource.latest?.open()
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }) // after the mount, which sets the clock back
+    await barButton(wrapper, 'Pause')!.trigger('click')
+    await vi.advanceTimersByTimeAsync(9_999)
+    check()
+    expect(wrapper.text()).not.toContain('No confirmation.')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.text()).toContain("No confirmation. The debate's state is unchanged.")
+    expect(barButton(wrapper, 'Pause')!.element).toHaveProperty('disabled', false)
+  })
+})

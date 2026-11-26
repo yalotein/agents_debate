@@ -64,7 +64,9 @@ export const useRoom = defineStore('room', () => {
   /** Set when a reconnect is refused for good: the page takes the reader to the permission block. */
   const denied = ref<ApiError | null>(null)
   const pending = ref<Pending[]>([])
-  const asked = ref<Asked | null>(null)
+  // Shallow: `control()` finds its own mark again by identity (a deep ref would hand back a
+  // proxy), so a refusal shows and the 10-second check fires (ADWEB-1).
+  const asked = shallowRef<Asked | null>(null)
   const names = ref(new Map<string, string>())
   const nameOf = (userId: string | null | undefined, hint?: string | null) =>
     resolveName(names.value, useSession().me, userId, hint)
