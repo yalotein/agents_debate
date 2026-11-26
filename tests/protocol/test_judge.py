@@ -279,3 +279,21 @@ def test_a_debate_in_which_every_speech_failed_never_calls_the_judge():
 
     assert judge.calls == []
     assert message["metadata"]["synthesis"]["reason"] == "NO_SPEECHES"
+
+
+def test_decisive_claims_name_claims_of_the_ledger_the_judge_was_shown():
+    """R1 lenses:ADENG-8: a decisive label that named no claim was stored in the result and
+    published to memory as what the verdict rests on; debater footers get the opposite care."""
+    state = debate_state()
+    state["ledger"] = [
+        {"type": "claim.added", "label": "A1", "seat": "A", "round": 1, "text": "A pilot is cheap.", "evidence": []},
+        {"type": "claim.added", "label": "B1", "seat": "B", "round": 1, "text": "The timeline slips.", "evidence": []},
+    ]  # fmt: skip
+    footer = FOOTER | {"decisive_claims": ["B3", "A1"]}
+    output = f"{VERDICT}\n\n```json\n{json.dumps(footer)}\n```"
+
+    message = judge_message(ScriptedJudge(output), state=state)
+
+    synthesis = message["metadata"]["synthesis"]
+    assert synthesis["decided"] is True
+    assert synthesis["decisive_claims"] == ["A1"]  # B3 is no claim of this debate

@@ -279,10 +279,19 @@ class JudgeNode:
             conclusion = prose
             if footer is not None:
                 conclusion = _decided_text(prose, footer, state_lang(state))
+                # What the verdict rests on is a claim of the ledger the judge was shown, as a
+                # debater's labels are checked against it; a label that names none is dropped (ADENG-8).
+                shown = {
+                    entry.get("label")
+                    for entry in state.get("ledger") or []
+                    if entry.get("type") == "claim.added"
+                }
                 synthesis.update(
                     recommendation=footer["recommendation"],
                     confidence=footer["confidence"],
-                    decisive_claims=footer.get("decisive_claims", []),
+                    decisive_claims=[
+                        label for label in footer.get("decisive_claims", []) if label in shown
+                    ],
                     decided=True,
                     reason=None,
                 )
