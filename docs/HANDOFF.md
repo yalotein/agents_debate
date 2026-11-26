@@ -110,7 +110,7 @@ Current state of the repository for whoever picks it up next. Replace the
   I-060, I-065), the rows whose live checks wait on the owner (I-028, I-033, I-037), the older
   deferred ones (I-027, I-014, I-016) and I-032, which is listed there with a closed status.
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (512, 2 open:
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (517, 2 open:
   NEW-150 at I-060 and NEW-445 at I-065, both the owner's). Rulings F1-F96 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F85 to F96 came from
   wave K, F83 and F84 from row 10.5, F74 to F82 from the join row.

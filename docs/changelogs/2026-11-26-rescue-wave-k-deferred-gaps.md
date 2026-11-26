@@ -2,7 +2,7 @@
 
 Plan: [2026-11-21 rescue](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md).
 New findings: [43-new-findings.md](../review/2026-11-21-three-layer-review/43-new-findings.md)
-(NEW-463 to NEW-512; none open).
+(NEW-463 to NEW-517; none open).
 
 Wave K closed the 22 rows that the join row and row 10.5 had left on the
 [board](../issues/README.md), in both repositories. It was built in its own lane (branch
@@ -270,22 +270,26 @@ Section F's preamble says once that the owner may overrule any of them on the pu
 
 ## New findings
 
-- **NEW-463 to NEW-512 (50), all fixed.** Forty are the review's: NEW-463 to NEW-477 the web
+- **NEW-463 to NEW-517 (55), all fixed.** Forty are the review's: NEW-463 to NEW-477 the web
   findings (K:WEB-1 to K:WEB-15), NEW-478 to NEW-483 the service's (K:SVC-1 to K:SVC-6), NEW-484
   to NEW-492 the documents' and designs' (K:TRUTH-2, 3, 4, 7, 8, 9, 10, 11 and 13), NEW-493 to
   NEW-495 memory's (K:MEM-1 to K:MEM-3) and NEW-496 to NEW-502 the contract's (K:CONTRACT-1 to
   K:CONTRACT-7): 2 High (NEW-478 and NEW-496, both fixed in `e956b48`), 10 Medium and 28 Low.
   Ten are the independent reader's own, NEW-503 to NEW-512 (ADFIX-1 to ADFIX-10): 1 Medium and 9
-  Low, all fixed in the second pass. Each row's evidence is what the reader found, with its line
-  numbers those of the tree it read (the first pass's fixes and the design records, before the
-  second pass moved lines in the room, the keys page, the memory page and the Lineage tab); the
-  commit ids in them are the review branches'.
+  Low, all fixed in the second pass. Five are from the read again of the second pass, NEW-513 to
+  NEW-517 (K2-1 to K2-5), all Low and all fixed in the third pass (`beaa451`; "Read again: the
+  second pass" at the end of this file). The evidence of NEW-503 to NEW-512 is what the reader of
+  the first re-check found, with its line numbers those of the tree it read (the first pass's
+  fixes and the design records, before the second pass moved lines in the room, the keys page,
+  the memory page and the Lineage tab); that of NEW-513 to NEW-517 is what the reader of the
+  second pass found, with the line numbers of `b4275a3`, the head it read. The commit ids in them
+  are the review branches'.
 - **Twenty-seven older rows now read fixed:** NEW-278 (the join row's list of parts, closed by
   K.7 with K.M2 and K.M3), NEW-355, NEW-363, NEW-364, NEW-365, NEW-366, NEW-386, NEW-391,
   NEW-394, NEW-398, NEW-400, NEW-415, NEW-424, NEW-425, NEW-426, NEW-427, NEW-430, NEW-432,
   NEW-436, NEW-437, NEW-438, NEW-439, NEW-443, NEW-446, NEW-447, NEW-450 and NEW-460, each with
   the commit that closed it.
-- **The register now:** 512 new findings, 510 fixed, 2 open (NEW-150 at I-060 and NEW-445 at
+- **The register now:** 517 new findings, 515 fixed, 2 open (NEW-150 at I-060 and NEW-445 at
   I-065, both the owner's); 47 of 48 root causes closed (RC-01 is the owner's). Wave K closes no
   root cause: all 47 were closed before it.
 
@@ -352,3 +356,98 @@ places wrong, all Low (KREC-1 to KREC-3). No data file changed, so nothing was r
 - The rulings F85 to F93 carry the closing date 2026-11-25, the builder's, the date of the nine
   row commits on the review branch; the commit that carries the rulings (`b5225ee`) is dated
   2026-11-26.
+
+## Read again: the second pass
+
+An independent reader, who had seen none of the four commits of the second pass, read them at their
+head (`b4275a3`: `62bc80c`, `dc4fbcc`, `5f5465b`, `6f3d33b`) and gave its verdict on their
+thirteen items: "Twelve of the thirteen items hold at the head b4275a3; item 1's last step and item
+13's test rule are the two that do not hold whole. Item 6 is marked PARTLY because the kept 4,000 is
+held only to a window. Nothing worse than Low was found." Item 1 is the band's floor (K:WEB-2,
+ADFIX-1), which it found holding by reading the code and could not see in a browser; item 13 is
+the rules on the diffs, where one test function had been removed by name (K2-1); item 6 is ADFIX-4
+(K2-2). It filed five findings, all Low, and each is fixed in the third pass, `beaa451`:
+
+- **K2-1, `tests/protocol/test_result.py:203`: fixed in `beaa451`.** `dc4fbcc` wrote the
+  carried-item test over the `def` line of `test_the_document_schema_equals_the_golden_file`, so
+  the golden-schema check had no test of its own and ran only as the last four lines of another. A
+  change to the Document schema that also failed the carried-item asserts never reached it, and
+  the file reported 8 tests where one had been added. The carried-item test closes before those
+  lines and they have their `def` again. The file reports 9 passed.
+- **K2-2, `tests/test_recall.py:180`: fixed in `beaa451`.** The 4,000 that recall keeps
+  (`LINE_CHARS`, which ruling F95 names) was held by no assert, only through what the budget test
+  kept and a window. The reader wrote that `LINE_CHARS = 4100 (or 3,950)` passes the file.
+  Measured for the fix, in a scratch process with the repository untouched: every value from
+  3,914 to 4,079 passes (3,950 among them), and 4,100 does not, because there the tenth long line
+  fits and the short one after it no longer does, so the test fails on its list of kept lines. The
+  finding holds and its example was off. The test that states the call's arguments asserts
+  `LINE_CHARS == 4000` now, beside the asked budget's value, and fails under each other value
+  tried.
+- **K2-3, design 33 section 7.9 (`:113`): fixed in `beaa451`.** The States line gave the
+  workspace memory page's empty title as "No ended debates yet." where the bullet above it and the
+  built page say "No debates yet". It says what the built page says.
+- **K2-4, `web/src/pages/Memory.vue:104`: fixed in `beaa451`.** "Publish to memory" was offered
+  on the row of a debate that failed, which has no result to publish: the report offers no such
+  action and says that no report was written, and on the memory page the host got "The result is
+  not written yet." every time. The list already says such a debate (the server writes a result
+  only with a debate that completed or was stopped), so the fix needs no new server field and no
+  request per row: the row has no action, and its Published cell says what the report says of it
+  (`report.no_report`). The row stays under the chip Not published, which names every debate that
+  has ended and is not in memory yet. Held by a unit step in `web/src/memoryPage.test.ts`, run red
+  first against the page as it was committed, then green.
+- **K2-5, this changelog (`:162`): fixed in `beaa451`.** The second-pass paragraph credited
+  `dc4fbcc` with "(ADFIX-3 to ADFIX-7)", a range that includes ADFIX-6, which that commit does
+  not carry (`5f5465b` does). It reads "(ADFIX-3 to ADFIX-5, ADFIX-7)". The line was written by
+  `c658679`, the records step, not by a fix commit; the paragraph's other three ranges were
+  checked against the four commits' messages and files, and are right.
+
+What the reader ran, one file at a time, from the review checkout, at `b4275a3`:
+
+- pytest: `tests/test_recall.py` 12 passed, `tests/protocol/test_result.py` 8,
+  `tests/test_file_sizes.py` 6, `tests/test_locale_catalog.py` 11, `tests/test_doc_mirrors.py`
+  15, `tests/test_public_docs_privacy.py` 5.
+- vitest: `src/roomLayout.test.ts` 13 passed, `src/roomLinkNarrow.test.ts` 2,
+  `src/reviewRoom.test.ts` 15, `src/j8Identity.test.ts` 8, `src/memoryPage.test.ts` 13,
+  `src/lineageTab.test.ts` 10, `src/roomLink.test.ts` 18, `src/locales` 7.
+- Read only: `git show`, `git diff` and `git grep` on the four commits, the room stylesheet
+  another run had left in `web/dist`, and agents_memory's `recall.py` at `a9c1f205`.
+
+What it could not check:
+
+- Nothing in a browser: the floor's return, the link after a real resize, the keys page's
+  rendered line, the memory page at 1440 and 390.
+- No live Check: the new step of `tests/web/test_room_editor_live.py`, the memory page Check of
+  `tests/web/test_gap_pages_live.py`, and the three Checks `5f5465b` moved.
+- typecheck, lint, build and the whole web suite, so the counts the second pass's fixer gave for
+  its own run (317 in 43 files; 87 passed, 1 skipped) are unverified by it.
+- It ran no mutation, so each "runs red first" claim it judged by reading the old code, and it
+  did not establish whether agents_memory can send a key with no created date.
+
+One slip in form, to record as it happened: a single read-only `ls -d` of the agents_memory
+checkout began before its `cd`, so it started in the main checkout's directory, where it read and
+wrote nothing.
+
+The third pass, `beaa451`, and its checks, run by the fixer on that commit and not by the reader:
+
+- With `-p no:cacheprovider`: `tests/protocol/test_result.py` 9 passed, `tests/test_recall.py`
+  12, `tests/test_file_sizes.py` 6, `tests/test_locale_catalog.py` 11,
+  `tests/test_public_docs_privacy.py` `tests/test_doc_mirrors.py` `tests/test_api_docs.py` 30,
+  `tests/test_tests_index.py` `tests/test_web_tokens.py` 3; ruff and black over
+  `agents_debate/` and `tests/` clean; `pnpm -C web exec vitest run src/memoryPage.test.ts` 14
+  passed (13 before the fix), `pnpm -C web typecheck` clean, `pnpm -C web test:locales` 7 passed,
+  and eslint on the two web files clean.
+- Not run, as another automated run held the machine: the gates, the tier-2 and live Checks, a
+  browser and a build. The memory page's live Check is unchanged and was not run: its three
+  debates all have their report, and none of its steps touches what the fix changes.
+
+The records of this step: rows NEW-513 to NEW-517 in the register, with the reader's evidence and
+the line numbers of `b4275a3`; `python3 gen_new_findings.py` printed `517 findings 2 open 18
+Critical/High`, and `python3 gen_register_plan.py` wrote the register, the remediation plan and
+the two fix lists again, byte for byte as committed (47 of 48 root causes closed). The redaction
+scan of the records, 7 hits, the same example addresses and the placeholder UUID that were
+already there, none in a line this step wrote, and the same patterns by hand over the five changed
+files it does not list (this changelog, the web README, `docs/agents_memory_integration.md` and
+the guide and its mirror), no hit; `.venv/bin/python -m pytest -q
+tests/test_public_docs_privacy.py` (5 passed) and `.venv/bin/python scripts/scan_secrets.py`
+(clean). The handoff's count of new findings reads 517; the tracker's history has one line more,
+and its `updated_at` moved with it. The board is unchanged, as no row stays open.
