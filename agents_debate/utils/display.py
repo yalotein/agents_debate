@@ -138,7 +138,8 @@ def print_debate_summary(state: DebateState):
         speaks = agent_state["speaks_count"]
         status = "✅ Active" if agent_state["is_active"] else "❌ Muted"
 
-        table.add_row(name, stance_emoji, str(speaks), status)
+        # The name is the host's own text, never markup (ADSEC-4, ADFIX-10)
+        table.add_row(Text(name), stance_emoji, str(speaks), status)
 
     console.print(table)
 

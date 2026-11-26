@@ -40,6 +40,16 @@ def test_the_speaker_line_prints_a_seat_name_with_markup_as_it_is(capsys):
     assert "A speech with [brackets] and a tag." in out
 
 
+def test_the_summary_table_prints_a_seat_name_with_markup_as_it_is(capsys):
+    """R1 fixes:ADFIX-10: the summary table still handed the seat's name to rich as markup, so a
+    name with a closing tag raised at the end of an in-process debate (ADSEC-4 fixed the
+    speech line alone)."""
+    display.print_debate_summary(state_with())
+
+    out = capsys.readouterr().out
+    assert TAKEN in out and "Team [Red]" in out
+
+
 def test_a_seat_named_with_markup_keeps_its_speech():
     """ADSEC-4: the line raised inside the seat's node, and the node recorded a failed speech."""
     agent = ProviderAgent(name=TAKEN, persona="p", provider=Scripted("Opening."))
