@@ -15,7 +15,6 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-import os
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
@@ -74,9 +73,11 @@ KINDS = (
 
 
 def _refuse_kinds(seats: list[Seat] | None) -> None:
-    """Codex is off unless enabled (D6); without it no runner will ever offer the kind."""
-    codex_on = os.environ.get("AD_ENABLE_CODEX", "").strip() == "1"
-    if not codex_on and any(seat.kind == "codex" for seat in seats or ()):
+    """A Codex seat is refused: no runner offers the kind, there being no Codex read canary
+    (D6, ruling F35). ``AD_ENABLE_CODEX`` is the in-process provider's own switch and opens
+    nothing here: with it set, the API used to queue a debate that no runner ever claimed
+    (TRUTH-1, CRITIC-2)."""
+    if any(seat.kind == "codex" for seat in seats or ()):
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
 
 

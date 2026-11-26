@@ -19,7 +19,7 @@ Portable acceptance scripts and their safe invocation notes live in [`../tests/a
 
 - Linux x86_64 with Python 3.13
 - `pip` or `uv`
-- Claude Code CLI or Codex CLI installed and logged in (Codex also needs `AD_ENABLE_CODEX=1`; see the README)
+- Claude Code CLI installed and logged in (the service runs no Codex seat; see the README)
 - Network access to the selected model provider; search services are also contacted when web research is enabled
 
 Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
@@ -38,9 +38,9 @@ python -m pip install -r requirements.txt
 python --version
 ```
 
-Before a live run, verify the selected login with `claude --version` or `codex --version`.
+Before a live run, verify the login with `claude --version`.
 
-`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the selected Claude Code or Codex CLI (the judge with web search off); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
+`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; no runner offers Codex); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
 
 Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 

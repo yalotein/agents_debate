@@ -7,7 +7,7 @@ agents_debate 的详细安装步骤。快速上手请看[主 README](../README_z
 ## 环境要求
 
 - **Python 3.13** —— 包元数据和 CI 都以这个版本为下限。
-- **Claude Code CLI**（`claude`）或 **Codex CLI**（`codex`）—— 请安装并登录你打算用来驱动辩手发言的 CLI。CLI 辩手不需要单独的 LLM API Key。辩手运行时带有 `--setting-sources ""`，所以只保存在 `~/.claude/settings.json` 里的登录状态不会生效：请在启动 agents_debate 的 shell 中导出该 CLI 的登录变量（`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`），或用 `claude setup-token` 设置 `CLAUDE_CODE_OAUTH_TOKEN`。就绪检查会运行一次沙箱内的 `claude -p` 调用（每个进程一次），无法登录时会报告未就绪。Codex 默认关闭，除非设置了 `AD_ENABLE_CODEX=1`（见 README）。[Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
+- **Claude Code CLI**（`claude`）—— 请安装并登录：通过服务运行的辩手发言由它驱动。（`Codex CLI` 只有进程内的 `CodexProvider` 需要，且要设置 `AD_ENABLE_CODEX=1`；没有运行器提供 Codex。）CLI 辩手不需要单独的 LLM API Key。辩手运行时带有 `--setting-sources ""`，所以只保存在 `~/.claude/settings.json` 里的登录状态不会生效：请在启动 agents_debate 的 shell 中导出该 CLI 的登录变量（`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`），或用 `claude setup-token` 设置 `CLAUDE_CODE_OAUTH_TOKEN`。就绪检查会运行一次沙箱内的 `claude -p` 调用（每个进程一次），无法登录时会报告未就绪。在有运行器提供 Codex 之前，服务会拒绝 `codex` 席位（见 README）。[Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
 - **agents_memory** —— 辩论 API 用它验证用户的登录；记忆只通过它的 HTTP API 访问，这里不需要为它安装任何东西
 
 ## 标准安装

@@ -194,7 +194,9 @@ def runners_status(window_s: int = RUNNER_WINDOW_S) -> RunnersStatus:
 
     enabled = {
         "claude_code": True,
-        "codex": os.environ.get("AD_ENABLE_CODEX", "").strip() == "1",
+        # No runner offers Codex (no Codex read canary, ruling F35) and the service refuses its
+        # seats: the report never says it is on, whatever AD_ENABLE_CODEX is (TRUTH-1, CRITIC-2).
+        "codex": False,
         "a2a": _secret_key_ok(),
     }
     by_kind: dict[str, RunnerKindStatus] = {}

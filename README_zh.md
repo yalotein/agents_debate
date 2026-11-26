@@ -82,9 +82,9 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 - **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
 - **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
-- **[Claude Code CLI](https://claude.ai/code) 或 [Codex CLI](https://developers.openai.com/codex/cli)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）
+- **[Claude Code CLI](https://claude.ai/code)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）。服务暂不运行 Codex 席位：见下文
 
-除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。Codex 辩手默认关闭，需设置 `AD_ENABLE_CODEX=1`：该沙箱只阻止写入、不阻止读取，因此只应在它读不到任何私密内容的运行环境中启用。
+除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。通过服务无法使用 Codex 辩手：在出现 Codex 读取探测脚本之前，没有运行器提供 Codex，Codex 席位会被拒绝（`NO_RUNNER_FOR_KIND`）。进程内引擎的 `CodexProvider`（Python API）只在设置了 `AD_ENABLE_CODEX=1` 时运行，因为它的沙箱只阻止写入、不阻止读取。
 
 ### 启动步骤（安装与启动顺序）
 
@@ -121,7 +121,7 @@ agents-debate doctor
 
 **资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；每个进程最多同时运行 2 场辩论，超出时会拒绝启动。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
-**预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前集成支持 Claude Code 和 Codex）；耗时取决于提供方、模型和辩论设置。每条被接受的发言都会立即存储，运行器中途退出时由另一个运行器接着完成辩论。
+**预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前的运行器支持 Claude Code；尚无运行器提供 Codex）；耗时取决于提供方、模型和辩论设置。每条被接受的发言都会立即存储，运行器中途退出时由另一个运行器接着完成辩论。
 
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
@@ -205,7 +205,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每次辩手发言都通过所选的 Claude Code 或 Codex CLI 执行；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
+**辩手 ≠ LLM 调用**：每次辩手发言都通过辩手的 CLI 执行（服务运行的是 Claude Code；Codex 只在进程内引擎中）；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
 提取出的引用除了正则格式检查之外，还会做一次有上限的 URL 响应检查（HEAD，失败时回退到单字节的 range GET，5 秒超时，每次发言最多 4 次探测；超出上限或遇到网络错误的链接记为“未检查”，从不记为失败；`AGENTS_DEBATE_CITATION_CHECK=0` 可关闭）。
 每个来源带有 `verified`（URL 有响应，未核实内容）和 `format_valid`（定位符格式正确）。搜索活动单独报告，与引用状态分开。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
@@ -222,7 +222,7 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 ## 🗺️ 路线图
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
-- [x] Codex CLI 提供方 — 使用本机登录状态并在只读沙箱中运行
+- [x] Codex CLI 提供方（进程内引擎）— 使用本机登录状态并在只读沙箱中运行；尚无运行器提供
 - [ ] v0.2 — 更丰富的记忆检索
 - [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 

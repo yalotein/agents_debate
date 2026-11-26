@@ -81,9 +81,9 @@ provider and external-service behavior depends on the configuration you supply.
 
 - **[agents_memory](https://github.com/yalotein/agents_memory) (required — install and start first):** provides accounts, sign-in, workspaces, the Postgres database that hosts the `agents_debate` schema, and shared cross-debate memory. There is no standalone mode without `agents_memory`; `agents-debate serve`, `agents-debate runner` and `agents-debate doctor` exit with a clear error when `agents_memory` or its database is unreachable.
 - **Python 3.13+** (and **Node 20+ with pnpm** for the web app)
-- **[Claude Code CLI](https://claude.ai/code) or [Codex CLI](https://developers.openai.com/codex/cli)** installed and logged in (drives the debaters and the judge; no model API key needed)
+- **[Claude Code CLI](https://claude.ai/code)** installed and logged in (drives the debaters and the judge; no model API key needed). The service runs no Codex seat yet: see below
 
-A debate runs every round unless a person stops it, or skips to its closing round once the claim ledger has settled (every footer parsed, nothing open; never on an empty ledger). The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are off unless `AD_ENABLE_CODEX=1`: that sandbox blocks writes, not reads, so enable Codex only on a runner where it cannot read anything private.
+A debate runs every round unless a person stops it, or skips to its closing round once the claim ledger has settled (every footer parsed, nothing open; never on an empty ledger). The Judge always runs on the debate's own CLI with web search off; if it writes no readable verdict, the result says "no synthesis" instead of a template. The selected debater CLI must be installed and logged in. Live web research is enabled by default for CLI debaters and can be disabled with `--no-web-search`; Codex search does not grant file-write access beyond its read-only sandbox policy. Codex debaters are not available through the service: no runner offers Codex until a Codex read canary exists, and a Codex seat is refused with `NO_RUNNER_FOR_KIND`. The in-process engine's `CodexProvider` (the Python API) runs only with `AD_ENABLE_CODEX=1`, because its sandbox blocks writes, not reads.
 
 ### Steps (install and start order)
 
@@ -121,7 +121,7 @@ Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type th
 **Resource limits:** at most 8 agents and 20 rounds per debate; topics are limited to 2,000 characters. A process runs at most 2 debates at once; additional starts are rejected. Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 
 **How long it takes:** every speech is a full CLI-provider turn (the shipped
-integration supports Claude Code and Codex); runtime depends on the provider, model, and
+runner supports Claude Code; no runner offers Codex yet); runtime depends on the provider, model, and
 debate settings. Each accepted speech is stored as it lands, so a runner that dies is replaced
 by another that finishes the debate.
 
@@ -209,7 +209,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn runs through the selected Claude Code or Codex CLI; available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — each source carries `verified` (URL responded, not fact-checked) and `format_valid` (well-formed locator). Search activity is reported separately from citation status. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the debater's CLI (Claude Code through the service; Codex only in the in-process engine); available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — each source carries `verified` (URL responded, not fact-checked) and `format_valid` (well-formed locator). Search activity is reported separately from citation status. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 
@@ -223,7 +223,7 @@ bash scripts/gate_local.sh --tier 2                            # the whole gate,
 ## 🗺️ Roadmap
 
 - [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration with cross-debate memory recall
-- [x] Codex CLI provider — local authenticated CLI, read-only sandbox
+- [x] Codex CLI provider, for the in-process engine — local authenticated CLI, read-only sandbox; offered by no runner yet
 - [ ] v0.2 — richer memory retrieval
 - [ ] v1.0 — plugin API for custom providers/nodes, one-command Docker deploy, packaged releases
 

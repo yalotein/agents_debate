@@ -669,7 +669,7 @@ agents-debate debates create "And for support teams?" --from-debate-id ID
 
 A seat is written `NAME:STANCE:KIND`, with a fourth part for the model of a local seat or the
 agent of a connected or remote one (`Ben:oppose:connected:ben-laptop`); KIND is `claude_code`,
-`connected`, `a2a` or `human` (`codex` only where the server runs with `AD_ENABLE_CODEX=1`).
+`connected`, `a2a` or `human` (`codex` is refused: no runner offers it yet).
 `debates create` makes a draft: finish it in the web app, or add `--start` to queue it at once.
 `agents-debate run "topic" --seat ...` does the whole round in one command: create, start, follow,
 ask you in the terminal for your own human seats, publish to memory and print the result;
