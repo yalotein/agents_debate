@@ -1,13 +1,17 @@
 """Runner rules that need no services (rescue row 5.2; design 10 sections 1 and 5).
 
-``serve --with-runner`` refuses a bind that is not loopback (B10); the runner refuses Codex,
-which has no read canary yet (D6, E13); a stored snapshot comes back as engine state with its
+``serve --with-runner`` refuses a bind that is not loopback (B10) and gives its runner the
+kinds ``--kinds`` names, none by default (I-074); the runner refuses Codex, which has no read
+canary yet (D6, E13); a stored snapshot comes back as engine state with its
 enums, so a resumed moderator sees the same state an unbroken run would.
 """
 
 import json
 import subprocess
 import sys
+from pathlib import Path
+
+import pytest
 
 from agents_debate.core.state import (
     AgentStance,
@@ -30,6 +34,88 @@ def test_serve_with_runner_refuses_a_bind_that_is_not_loopback():
     done = run_cli("serve", "--with-runner", "--host", "0.0.0.0")
     assert done.returncode == 2
     assert "B10" in done.stderr
+
+
+class _FakeRunner:
+    """The runner child ``serve`` starts, as a test sees it: what ``serve`` did to it."""
+
+    def __init__(self) -> None:
+        self.done: list[str] = []
+
+    def terminate(self) -> None:
+        self.done.append("terminate")
+
+    def wait(self, timeout: float | None = None) -> int:
+        self.done.append("wait")
+        return 0
+
+
+def _serve(monkeypatch, lang: str, *words: str):
+    """``serve`` with its preflight and its server replaced by no-ops: the exit code, what it
+    started, and the runner child it was handed."""
+    from agents_debate.faces import cli, http
+
+    started: list[list[str]] = []
+    runner = _FakeRunner()
+
+    def popen(argv, **_kwargs):
+        started.append(list(argv))
+        return runner
+
+    monkeypatch.setattr(cli.subprocess, "Popen", popen)
+    monkeypatch.setattr(http, "preflight", lambda _lang: 0)
+    monkeypatch.setattr(http, "serve", lambda *_args, **_kwargs: 0)
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["--lang", lang, "serve", *words])
+    return caught.value.code, started, runner
+
+
+def test_serve_with_runner_gives_its_runner_the_kinds_the_operator_asks_for(monkeypatch):
+    """I-074: ``serve --kinds`` is the runner's own ``--kinds``, on the child ``serve`` starts."""
+    code, started, runner = _serve(monkeypatch, "en", "--with-runner", "--kinds", "claude_code,a2a")
+
+    assert code == 0
+    assert started == [
+        [sys.executable, "-m", "agents_debate", "runner", "--kinds", "claude_code,a2a"]
+    ]
+    assert runner.done == ["terminate", "wait"]  # the server returned: its runner was stopped
+
+
+def test_the_runner_beside_the_api_offers_no_kind_the_operator_did_not_ask_for(monkeypatch):
+    _code, started, _runner = _serve(monkeypatch, "en", "--with-runner")
+
+    assert started == [[sys.executable, "-m", "agents_debate", "runner"]]  # its own default
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_serve_refuses_kinds_it_has_no_runner_to_give_them_to(monkeypatch, capsys, lang):
+    code, started, _runner = _serve(monkeypatch, lang, "--kinds", "a2a")
+
+    assert code == 2 and started == []
+    lines = capsys.readouterr().err.strip().splitlines()
+    assert len(lines) == 1 and "--kinds" in lines[0] and "--with-runner" in lines[0]
+
+
+@pytest.mark.parametrize("lang, said", [("en", "With --with-runner"), ("zh", "与 --with-runner")])
+def test_serve_s_help_names_the_flag_in_the_reader_s_language(capsys, lang, said):
+    from agents_debate.faces import cli
+
+    try:
+        with pytest.raises(SystemExit) as caught:
+            cli.build_parser(lang).parse_args(["serve", "--help"])
+    finally:
+        cli.build_parser("en")  # the parser's language is a class attribute: put it back
+    out = capsys.readouterr().out
+    assert caught.value.code == 0
+    assert "--kinds KINDS" in out and said in out
+
+
+def test_the_reference_and_the_guide_in_both_languages_say_how_the_stack_runs_remote_seats():
+    """I-074: where the commands are named, the flag is too."""
+    root = Path(__file__).resolve().parents[2]
+    for name in ("docs/api.md", "docs/user_guide.md", "docs/user_guide_zh.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "serve --with-runner --kinds claude_code,a2a" in text, name
 
 
 def test_the_runner_does_not_offer_codex():

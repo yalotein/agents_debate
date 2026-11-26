@@ -12,7 +12,10 @@ Three things to know before you start:
 
 - The web app is served by `agents-debate serve`, at `http://127.0.0.1:8010` unless the operator
   chose another address. On your own machine `agents-debate serve --with-runner` also starts a
-  runner, which runs the seats (see the installation guide).
+  runner, which runs the seats (see the installation guide). That runner offers `claude_code`
+  seats only: to run a remote (`a2a`) seat on the same machine, start
+  `agents-debate serve --with-runner --kinds claude_code,a2a` (it needs `AD_SECRET_KEY`), or a
+  second runner with `agents-debate runner --kinds claude_code,a2a`.
 - The app speaks English and 中文 (the language switch in the app bar). That choice is yours: each
   debate has a language of its own.
 - A local seat needs no model API key. Its agent CLI (Claude Code CLI) runs on the debate server's
@@ -251,10 +254,11 @@ address is the debate's address, so the people you invite to the lobby open the 
 on the page moves to the room; "Delete the draft" removes the draft. Other members read "Waiting
 for the host to start. Only the host and the workspace owners can change the setup."
 
-The debate then waits for a runner ("Waiting for a runner to start the debate."). At the start,
-memory is searched for earlier debates on the topic, with the host's sign-in. What it finds is
-given to the debaters as background, under "Unverified claims from earlier debates", and listed in
-the room's Memory tab.
+The debate then waits for a runner ("Waiting for a runner to start the debate."). A runner takes
+a debate only when it offers every kind its agent seats use, so a debate with an `a2a` seat waits
+for a runner started with `--kinds ...,a2a`. At the start, memory is searched for earlier debates
+on the topic, with the host's sign-in. What it finds is given to the debaters as background, under
+"Unverified claims from earlier debates", and listed in the room's Memory tab.
 
 ## Follow a live room
 

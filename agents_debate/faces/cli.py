@@ -150,6 +150,7 @@ def build_parser(lang: str = "en") -> Parser:
     serve.add_argument("--host", default="127.0.0.1", help=t("cli.flag.host"))
     serve.add_argument("--port", type=int, default=8010, help=t("cli.flag.port"))
     serve.add_argument("--with-runner", action="store_true", help=t("cli.flag.with_runner"))
+    serve.add_argument("--kinds", help=t("cli.flag.kinds_with_runner"))
     serve.set_defaults(op="serve")
     archive = parent(()).add_parser(
         "import-archive", help=t("cli.cmd.import_archive"), description=t("cli.cmd.import_archive")
@@ -300,17 +301,22 @@ def run_leaf(cap: Cap, ns: argparse.Namespace, parser: Parser, lang: str) -> int
 
 
 def _serve(ns: argparse.Namespace, lang: str) -> int:
-    """``serve``; ``--with-runner`` (development) adds a runner child, on loopback only (B10)."""
+    """``serve``; ``--with-runner`` (development) adds a runner child, on loopback only (B10),
+    which offers the kinds ``--kinds`` names, and ``claude_code`` alone when none is (I-074)."""
     http_mod = import_module("agents_debate.faces.http")
     if ns.with_runner and ns.host not in ("127.0.0.1", "::1", "localhost"):
         print(tr("cli.serve.with_runner_loopback", lang), file=sys.stderr)
+        return 2
+    if ns.kinds and not ns.with_runner:  # kinds go to a runner, and none is started
+        print(tr("cli.serve.kinds_without_runner", lang), file=sys.stderr)
         return 2
     code = int(http_mod.preflight(lang))  # ruling F57: fail clearly when agents_memory is down
     if code != 0:
         return code
     if not ns.with_runner:
         return int(http_mod.serve(ns.host, ns.port, lang=lang, checked=True))
-    runner = subprocess.Popen([sys.executable, "-m", "agents_debate", "runner"])
+    kinds = ["--kinds", ns.kinds] if ns.kinds else []  # none: the runner's own default
+    runner = subprocess.Popen([sys.executable, "-m", "agents_debate", "runner", *kinds])
     # uvicorn raises a caught SIGTERM again after its shutdown; exit then, so the finally runs.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     try:
