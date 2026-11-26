@@ -176,6 +176,38 @@ describe('the seat drawer', () => {
     expect(options).toEqual(['Choose an agent', 'RemoteOne (Ready)']) // the catalogue's word, as the Agents page has it
     drawer.unmount()
   })
+
+  it('says when the members could not be read for a human seat, and reads them again on Retry (ADWEB-13)', async () => {
+    const session = useSession()
+    session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'team', role: 'owner' }]
+    useDraft().ws = 'team_1'
+    let down = true
+    vi.stubGlobal('fetch', (url: URL) => {
+      if (url.pathname === '/ad/v1/w/team_1/members')
+        return down
+          ? Promise.resolve(new Response(JSON.stringify({ error: { code: 'STORE_UNAVAILABLE', message: 'The store is away.', message_zh: '存储暂不可用。', request_id: 'req_1', details: {} } }), { status: 503 }))
+          : Promise.resolve(ok({ members: [{ user_id: 'u-lin', email: 'lin@example.test', status: 'active', role: 'member', added_at: '' }], next_cursor: null }))
+      return Promise.reject(new Error(`unexpected ${url.pathname}`))
+    })
+    const drawer = mount(SeatDrawer, {
+      attachTo: document.body,
+      props: { seat: { name: 'Lin', stance: 'neutral', kind: 'human', role: '', model: null, agent: null, holder: null }, taken: [] },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
+    const holders = () => [...dialog().querySelectorAll('option')].map((option) => option.textContent?.trim())
+    expect(dialog().querySelector('[role="alert"]')?.textContent ?? '').toContain('The store is away.') // not a quiet list of one
+    expect(holders()).toEqual(['diana@example.test (you)'])
+
+    down = false
+    ;([...dialog().querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Retry') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(dialog().querySelector('[role="alert"]')).toBeNull()
+    expect(holders()).toEqual(['diana@example.test (you)', 'lin@example.test'])
+    drawer.unmount()
+  })
 })
 
 describe('layout rules jsdom does not lay out', () => {

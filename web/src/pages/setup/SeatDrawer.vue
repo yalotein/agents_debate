@@ -7,8 +7,10 @@
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ApiError } from '../../api/client'
 import { agents_list, type Agent } from '../../api/debates'
 import { members_list, type Member } from '../../api/identity'
+import ErrorBlock from '../../components/ErrorBlock.vue'
 import Modal from '../../components/Modal.vue'
 import { useSession } from '../../stores/session'
 import { useDraft } from './draft'
@@ -25,6 +27,8 @@ const form = ref<DraftSeat>({ ...props.seat })
 const open = ref(true)
 const agents = ref<Agent[] | null>(null)
 const members = ref<Member[] | null>(null)
+/** Why the agents or the members could not be read: said, with Retry, never a quiet list of one (ADWEB-13). */
+const loadError = ref<ApiError | null>(null)
 const team = computed(() => workspaces.value?.find((w) => w.workspaceId === draft.ws)?.kind === 'team')
 const local = computed(() => form.value.kind === 'claude_code' || form.value.kind === 'codex')
 /** A remote agent is one registered in this workspace, of the seat's own kind (connected, or an endpoint agent). */
@@ -33,7 +37,8 @@ const name = computed(() => form.value.name.trim())
 const nameError = computed(() => (!name.value ? t('setup.name_required') : props.taken.includes(name.value) ? t('setup.name_taken') : null))
 const ready = computed(() => !nameError.value && (!remote.value || Boolean(form.value.agent)))
 
-onMounted(async () => {
+async function load() {
+  loadError.value = null
   try {
     if (remote.value) {
       agents.value = (await agents_list(draft.ws)).items.filter((a) => a.kind === form.value.kind)
@@ -42,11 +47,14 @@ onMounted(async () => {
       members.value = team.value ? (await members_list(draft.ws)).members : []
       draft.rememberMembers(members.value)
     }
-  } catch {
+  } catch (caught) {
+    loadError.value = caught instanceof ApiError ? caught : new ApiError('INTERNAL_ERROR', '')
     agents.value ??= []
     members.value ??= []
   }
-})
+}
+
+onMounted(load)
 
 function close(value: boolean) {
   if (!value) emit('close')
@@ -56,6 +64,7 @@ function close(value: boolean) {
 <template>
   <Modal :open="open" :title="t(`setup.seat_title_${seat.kind}`)" :description="t(`setup.seat_description_${seat.kind}`)" @update:open="close">
     <form class="flex flex-col gap-4" @submit.prevent="ready && emit('save', { ...form, name })">
+      <ErrorBlock v-if="loadError" :error="loadError" retry @retry="load" />
       <label class="flex flex-col gap-2">
         <span class="label">{{ t('setup.seat_name') }}</span>
         <input v-model="form.name" class="input" :maxlength="limits.seatName" :aria-invalid="Boolean(nameError)" aria-describedby="seat-name-help" />
