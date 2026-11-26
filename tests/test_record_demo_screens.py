@@ -2,22 +2,18 @@
 ``record_demo_take.py``), without a browser.
 
 A caption that points at a control of the interface names it as the interface does, in both
-languages: the words come from the catalogue the web app renders (``web/src/<lang>.json``). A
+languages: the words come from the catalogue the web app renders (``web/src/locales``). A
 caption that drifted from the screen, as the Chinese ones did behind a renamed label, fails here.
 And the camera's scroll inside a field that scrolls on its own goes to its end, smoothly, as a
 reader's does.
 """
-
-import json
-from pathlib import Path
 
 import pytest
 
 from scripts.record_demo_take import scroll_within
 from scripts.record_demo_text import WORDS
 from tests.test_record_demo import Field, Page
-
-ROOT = Path(__file__).resolve().parents[1]
+from tests.web.catalogue import catalogue
 
 #: The shots whose caption names what the interface names: shot -> the catalogue keys of what it
 #: names, read in the interface's own words of that language.
@@ -32,7 +28,7 @@ NAMED = {
 
 @pytest.mark.parametrize("lang", sorted(WORDS))
 def test_a_caption_names_a_control_as_the_interface_does(lang):
-    words = json.loads((ROOT / "web/src/locales" / f"{lang}.json").read_text())
+    words = catalogue(lang)
     missing = [
         f"{shot}: {words[key]!r}"
         for shot, keys in NAMED.items()

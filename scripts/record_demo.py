@@ -49,6 +49,7 @@ from scripts.record_demo_walk import arrive, live, result, seats  # noqa: E402
 from tests.runner.scripted import scripted_cli  # noqa: E402
 from tests.service.support import PASSWORD, Person, am_root  # noqa: E402
 from tests.tier2 import QA_DSN, throwaway  # noqa: E402
+from tests.web.catalogue import catalogue  # noqa: E402
 from tests.web.test_two_browsers_live import serve_with_runner  # noqa: E402
 
 LOCALES = {"en": "en-US", "zh": "zh-CN"}
@@ -56,8 +57,9 @@ CLAP = "<!doctype html><html><body style='margin:0;background:#000'></body></htm
 
 
 def locale(lang: str) -> dict[str, str]:
-    """The interface's own words, to address its buttons by what they say."""
-    return json.loads((ROOT / "web/src/locales" / f"{lang}.json").read_text())
+    """The interface's own words, to address its buttons by what they say: the language's files
+    as the app merges them (``web/src/i18n.ts``)."""
+    return catalogue(lang)
 
 
 def account(email: str) -> Person:
