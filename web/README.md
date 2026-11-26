@@ -310,10 +310,13 @@ Rules the checks hold:
 - Colours live only in `src/styles/tokens.css` (a copy of the design token sheet with the font
   stacks of design 40); `tests/test_web_tokens.py` runs the design's contrast script on them and a
   unit test refuses a colour value in any other file. No emoji; icons come from `src/ui/meaning.ts`.
-- Every string is in `src/locales/en.json` and `zh.json`, or in `en.access.json` and
-  `zh.access.json` (keys, connection help, agents, settings); `pnpm -C web test:locales` fails when
-  the key sets, placeholders or glossary words differ, when a key is in both files, or when the
-  code uses a missing key.
+- Every string is in one of five files per language under `src/locales/`, split by area and each
+  under the 500-line rule (`tests/test_file_sizes.py`): `<lang>.json` (the shell and the workspace
+  pages), `<lang>.setup.json` (a debate's setup), `<lang>.room.json` (the room and its ledger),
+  `<lang>.report.json` (the report, memory and lineage) and `<lang>.access.json` (keys, connection
+  help, agents, settings). `src/i18n.ts` merges them. `pnpm -C web test:locales` fails when the
+  key sets, placeholders or glossary words differ, when a key is in two files, or when the code
+  uses a missing key.
 - `v-html` is refused: untrusted text (speeches, the judge's text, topics) reaches the page only
   through `src/render/SafeText.ts`, which builds Vue nodes from a small Markdown subset
   (paragraphs, lists, emphasis, http and https links in a new tab without opener or referrer).

@@ -4,13 +4,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import enAccess from './en.access.json'
-import enCore from './en.json'
-import zhAccess from './zh.access.json'
-import zhCore from './zh.json'
+import { CATALOGUE_FILES } from '../i18n'
 
-const en: Record<string, string> = { ...enCore, ...enAccess }
-const zh: Record<string, string> = { ...zhCore, ...zhAccess }
+const en: Record<string, string> = Object.assign({}, ...CATALOGUE_FILES.en)
+const zh: Record<string, string> = Object.assign({}, ...CATALOGUE_FILES.zh)
 const catalogues: Record<string, Record<string, string>> = { en, zh }
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 const EMOJI = /\p{Extended_Pictographic}/u
@@ -87,9 +84,14 @@ const FAMILIES: Record<string, string[]> = {
 }
 
 describe('locale catalogues', () => {
-  it('keep each key in one of the two files', () => {
-    expect(Object.keys(enCore).filter((key) => key in enAccess)).toEqual([])
-    expect(Object.keys(zhCore).filter((key) => key in zhAccess)).toEqual([])
+  it('keep each key in one file of its locale', () => {
+    for (const [lang, files] of Object.entries(CATALOGUE_FILES)) {
+      const seen = new Set<string>()
+      for (const file of files) {
+        expect(Object.keys(file).filter((key) => seen.has(key)), lang).toEqual([])
+        Object.keys(file).forEach((key) => seen.add(key))
+      }
+    }
   })
 
   it('have the same keys and placeholders in en and zh', () => {

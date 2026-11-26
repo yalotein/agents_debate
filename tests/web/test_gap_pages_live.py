@@ -19,12 +19,10 @@ sends back (row K.7) is ``test_gap_fields_live.py``; the accept-card dialog of t
 
 from __future__ import annotations
 
-import json
 import os
 import signal
 import subprocess
 import uuid
-from pathlib import Path
 
 import httpx
 import pytest
@@ -38,6 +36,7 @@ from tests.service.support import join, new_team, person, serving
 from tests.store.support import connect
 from tests.tier2 import requires_tier2
 from tests.web import join_support as flow
+from tests.web.catalogue import catalogue
 from tests.web.test_join_live import ANSWER, CLAIM, ORDER, REBUTTAL, footer_of
 from tests.web.test_two_browsers_live import (
     SHOTS,
@@ -54,13 +53,9 @@ expect = playwright.expect
 
 REMOTE = "lab-reviewer"  # the endpoint agent the owner registers for the roster test
 HUMAN = "Hana"  # the human seat of the publish fixture's roster
-LOCALES = Path(__file__).resolve().parents[2] / "web/src/locales"
-#: The app's catalogues, each language's two files as one: what a screen says in words is read
-#: from there, never typed here.
-ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
-CHINESE = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
-for _lang, _words in (("en", ENGLISH), ("zh", CHINESE)):  # the keys page's words: the second file
-    _words.update(json.loads((LOCALES / f"{_lang}.access.json").read_text(encoding="utf-8")))
+#: The app's catalogues, each language's files as one: what a screen says in words is read from
+#: there, never typed here.
+ENGLISH, CHINESE = catalogue("en"), catalogue("zh")
 SEATS = [{k: s[k] for k in ("name", "stance", "kind")} for s in fixture.SEATS]  # the API's form
 
 

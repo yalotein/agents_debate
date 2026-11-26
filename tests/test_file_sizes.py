@@ -3,6 +3,8 @@
 Docs and generated files are exempt. A file that a later wave deletes may sit
 in EXEMPT until then, under a ceiling: it may shrink, never grow, and its entry
 goes as soon as the file is gone or back under the limit. The list may only shrink.
+The rule holds for the UI catalogues too (``CATALOGUES``): they are written by hand,
+like code.
 """
 
 import subprocess
@@ -18,6 +20,11 @@ EXEMPT: dict[str, tuple[int, str]] = {}
 #: Generated files, rewritten by a tool and checked by it: ``pnpm -C web check:api`` fails when
 #: the API types differ from /openapi.json. Each must carry its generator's header.
 GENERATED = {"web/src/api/schema.d.ts": "Generated from /openapi.json by `pnpm gen:api`"}
+
+#: The catalogues, by glob under the root: a language's every line, written by hand and read whole
+#: (a web one grew to 944 lines under no check, ADWEB-7). Each file is under the limit: one split
+#: by area (``web/src/i18n.ts`` merges them).
+CATALOGUES = ("web/src/locales/*.json", "agents_debate/locales/*.json")
 
 #: EXEMPT as first set, frozen: an entry may go or its ceiling drop, nothing more.
 FIRST_CEILINGS = {
@@ -41,6 +48,7 @@ SPLIT: dict[str, int] = {
     "web/src/stores/room.ts": 488,
     "tests/bridges/test_feishu_gate.py": 483,
     "web/src/pages/room/Room.vue": 499,  # Wave K's second review pass (ADFIX-8)
+    "web/src/pages/report/Report.vue": 492,  # the final review's first round (ADWEB-7)
     "tests/web/test_gap_pages_live.py": 494,
     "scripts/live_proof.py": 491,  # Wave 10's review pass: the live proof's three files
     "scripts/live_proof_support.py": 482,
@@ -77,6 +85,19 @@ def test_no_own_source_file_is_over_500_lines():
         if path not in EXEMPT and path not in GENERATED and line_count(path) > LIMIT
     }
     assert too_long == {}, "split these files by job (house rule, B20)"
+
+
+def catalogue_files() -> list[str]:
+    return [
+        str(path.relative_to(ROOT)) for pattern in CATALOGUES for path in sorted(ROOT.glob(pattern))
+    ]
+
+
+def test_no_catalogue_file_is_over_500_lines():
+    files = catalogue_files()
+    assert "web/src/locales/en.json" in files and "agents_debate/locales/zh.json" in files
+    too_long = {path: line_count(path) for path in files if line_count(path) > LIMIT}
+    assert too_long == {}, "split a catalogue by area (house rule, B20)"
 
 
 def test_the_files_a_review_had_to_split_keep_their_room():

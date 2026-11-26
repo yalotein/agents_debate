@@ -12,7 +12,6 @@ import json
 import re
 import subprocess
 import time
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -23,6 +22,7 @@ from tests import test_publish as fixture
 from tests.runner.scripted import JOIN, SPOKEN, TOPIC, say
 from tests.service import support
 from tests.web import join_support as flow
+from tests.web.catalogue import catalogue
 from tests.web.test_two_browsers_live import capture, keyboard_walk
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -150,8 +150,7 @@ def result_of(api: httpx.Client, one: str) -> dict:
 
 #: Row K.4. The parent of the follow-up: the publish fixture's roster with a second human seat, its
 #: ledger with one unanswered attack, and a brief of its own. ``WORDS``: the app's own catalogue.
-CATALOGUE = Path(__file__).resolve().parents[2] / "web/src/locales/en.json"
-WORDS = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+WORDS = catalogue("en")
 BRIEF = "Keep the pilot small."
 SEATS = [*fixture.SEATS[:3], {"id": "00000000-0000-0000-0000-000000000005", "name": "Iris", "stance": "neutral", "kind": "human"}, *fixture.SEATS[3:]]  # fmt: skip
 LEDGER = {**fixture.LEDGER, "claims": [*fixture.LEDGER["claims"], fixture.claim("A4", fixture.A, "unanswered", "Downtime fell.", replies=[fixture.reply(fixture.B, 2, "rebut", "One quarter only.")])]}  # fmt: skip
