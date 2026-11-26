@@ -68,6 +68,19 @@ def judge_model_of(state: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+def has_accepted_speech(state: Mapping[str, Any]) -> bool:
+    """Whether a seat of this debate had a speech accepted: a transcript line with the agent
+    role, written by a seat, that is not a failed speech. A failed speech is such a line too
+    (ADENG-4), and the room's notes and the engine's notices carry names of their own."""
+    agents = state.get("agents") or {}
+    return any(
+        m.get("role") == MessageRole.AGENT
+        and m.get("agent_name") in agents
+        and not (m.get("metadata") or {}).get("speech_failed")
+        for m in state.get("messages") or []
+    )
+
+
 def _short_text(value: Any, limit: int) -> bool:
     return isinstance(value, str) and 1 <= len(value) <= limit
 
@@ -243,7 +256,7 @@ class JudgeNode:
         output = None
         if self._stopped():
             reason = "STOPPED"  # a stop ends the debate with no synthesis (design 10)
-        elif not any(m.get("role") == MessageRole.AGENT for m in state["messages"]):
+        elif not has_accepted_speech(state):
             reason = "NO_SPEECHES"
         elif self.provider is None:
             reason = "JUDGE_ABSENT"

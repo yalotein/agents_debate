@@ -257,3 +257,25 @@ def test_the_judge_message_keeps_the_model_the_judge_was_started_with():
 
     assert judge_message(OnModel(DECIDED_OUTPUT))["metadata"]["judge_model"] == "opus"
     assert judge_message(ScriptedJudge(DECIDED_OUTPUT))["metadata"]["judge_model"] is None
+
+
+def test_a_debate_in_which_every_speech_failed_never_calls_the_judge():
+    """R1 lenses:ADENG-4: a failed speech is a transcript line with the agent role, so the
+    guard counted such lines as speeches and asked for a verdict over a debate nobody spoke in."""
+    from types import SimpleNamespace
+
+    from agents_debate.engine.accept import failed_speech_command
+
+    state = debate_state(speak=False)
+    for name in ("Pro", "Con"):
+        command = failed_speech_command(SimpleNamespace(name=name), state, [])
+        state["messages"], state["agents"] = command.update["messages"], command.update["agents"]
+    room = create_message("Human", "A note from the room.", state)
+    room["metadata"]["interrupt"] = True
+    state["messages"].append(room)
+
+    judge = ScriptedJudge(DECIDED_OUTPUT)
+    message = judge_message(judge, state=state)
+
+    assert judge.calls == []
+    assert message["metadata"]["synthesis"]["reason"] == "NO_SPEECHES"
