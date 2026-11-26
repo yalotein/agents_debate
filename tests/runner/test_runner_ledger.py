@@ -19,7 +19,7 @@ from agents_debate.core.state import DebateStage, create_initial_state
 from agents_debate.engine.accept import ledgered, speech_message
 from agents_debate.faces.http import create_app
 from agents_debate.protocol.ledger import close, obligations
-from agents_debate.runner import drive, ledger as booked, store
+from agents_debate.runner import accepted, drive, ledger as booked, store
 from tests.runner.support import one
 from tests.service.support import new_team, person
 from tests.store.support import connect
@@ -77,7 +77,9 @@ def ledger_round_trip(api, host, outsider, team):
                     "stage": stage.value}  # fmt: skip
             with store.held(claim) as conn:
                 turn["id"] = driver._open(conn, turn, None)["id"]
-                driver._speech(conn, turn, [message], state, None)
+                accepted.speech(  # the driver's accept transaction (runner/accepted.py)
+                    conn, claim, turn, [message], state, None, driver.logged, driver.letters
+                )
             driver.logged = len(state["ledger"])
             turns[(name, round_)] = turn["id"]
 

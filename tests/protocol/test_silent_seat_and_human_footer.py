@@ -20,7 +20,6 @@ import contextlib
 import io
 import json
 import re
-import threading
 import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -39,7 +38,7 @@ from agents_debate.protocol.ledger import apply_footer, obligations, view
 from agents_debate.providers.a2a import A2AProvider
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.offered import OfferedProvider
-from agents_debate.runner import drive, store
+from agents_debate.runner import accepted, store
 from agents_debate.service import turns
 
 
@@ -94,7 +93,7 @@ def test_reply_targeting_silent_seat_and_unknown_claim_are_dropped_with_reasons(
         {"kind": "question", "label": "A1", "reason": "silent_seat"},
     ]
 
-    # End-to-end through speaker node + Driver._accept payload recording:
+    # End-to-end through the speaker node and the accept transaction's payload:
     state = create_initial_state(
         "Should we migrate?",
         [{"name": "Ada"}, {"name": "Bo"}, {"name": "Cy"}],
@@ -137,7 +136,8 @@ def test_reply_targeting_silent_seat_and_unknown_claim_are_dropped_with_reasons(
     ]
     assert "A1" not in view(state["ledger"])["claims"]
 
-    # Verify Driver._accept puts dropped count + dropped_items into speech.accepted payload.ledger:
+    # The accept transaction puts dropped count + dropped_items into speech.accepted
+    # payload.ledger (``runner/accepted.py``, R1 fixes:ADFIX-6):
     recorded: list[tuple[str, dict]] = []
 
     class FakeConn:
@@ -149,9 +149,9 @@ def test_reply_targeting_silent_seat_and_unknown_claim_are_dropped_with_reasons(
         "append",
         lambda _conn, _claim, kind, payload, **_kw: recorded.append((kind, payload)) or 7,
     )
-    driver = drive.Driver(store.Claim("d1", "r1", 1, False), threading.Event())
-    driver._accept(
+    accepted.accept(
         FakeConn(),
+        store.Claim("d1", "r1", 1, False),
         {"id": "t1", "seat": "Bo", "seat_id": "s-b", "round": 2, "stage": "rebuttal"},
         bo_r2,
         state,

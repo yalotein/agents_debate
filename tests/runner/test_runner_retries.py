@@ -17,7 +17,7 @@ import uuid
 import pytest
 
 from agents_debate.providers.process import READY_KINDS
-from agents_debate.runner import drive, store
+from agents_debate.runner import accepted, drive, store
 from tests.runner.support import events, fake_cli, first_in_queue, one, queue_debate, status
 from tests.tier2 import requires_tier2
 
@@ -70,7 +70,9 @@ def test_a_turn_and_a_speech_written_twice_are_stored_once(claim_one):
     state = {"messages": [speech] * 180}  # 9 seats x 20 rounds of 6 KB speeches: over 1 MiB
     for _ in range(2):
         with store.held(claim) as conn:
-            driver._speech(conn, turn, [speech], state, None)
+            accepted.speech(  # the driver's accept transaction (runner/accepted.py)
+                conn, claim, turn, [speech], state, None, driver.logged, driver.letters
+            )
     assert events(debate, "speech.accepted") == 1
     stored = one("SELECT octet_length(engine_state::text) FROM agents_debate.debates"
                  " WHERE id = %s", debate)[0]  # fmt: skip

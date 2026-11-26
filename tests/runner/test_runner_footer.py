@@ -12,7 +12,7 @@ import uuid
 
 from agents_debate.core.state import create_initial_state
 from agents_debate.engine.accept import speech_message
-from agents_debate.runner import drive, store
+from agents_debate.runner import accepted, drive, store
 from tests.runner.support import one, queue_debate
 from tests.tier2 import requires_tier2
 
@@ -41,7 +41,10 @@ def accept(sent: str) -> tuple[dict, tuple]:
         message = speech_message(Ada(), sent, state, [])
         with store.held(claim) as conn:
             turn["id"] = driver._open(conn, turn, None)["id"]
-            driver._speech(conn, turn, [message], {"messages": [message]}, None)
+            accepted.speech(  # the driver's accept transaction (runner/accepted.py)
+                conn, claim, turn, [message], {"messages": [message]}, None,
+                driver.logged, driver.letters,
+            )  # fmt: skip
         payload = one("SELECT payload FROM agents_debate.events WHERE debate_id = %s"
                       " AND type = 'speech.accepted'", debate)[0]  # fmt: skip
         return payload, one("SELECT text FROM agents_debate.turns WHERE id = %s", turn["id"])
