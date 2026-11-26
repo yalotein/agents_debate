@@ -159,7 +159,7 @@ branch carries.
   the link after a window narrows, and moves the room's column rules into
   `web/src/pages/room/columnLayout.css` (ADFIX-1, ADFIX-2, ADFIX-8). `dc4fbcc` restores the
   gap-note test's three cases, asserts the budget's value, finds a carried item though its
-  speaker's name holds a colon, and writes ruling F14's own row (ADFIX-3 to ADFIX-7).
+  speaker's name holds a colon, and writes ruling F14's own row (ADFIX-3 to ADFIX-5, ADFIX-7).
   `5f5465b` builds the workspace memory page's chips, topic search and "Publish to memory",
   writes which of the two "carried" the Lineage tab lists, removes the keys page's double
   separator, moves K.7's three Checks into `tests/web/test_gap_fields_live.py`, and corrects

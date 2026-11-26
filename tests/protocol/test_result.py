@@ -229,6 +229,9 @@ def test_a_carried_item_is_found_by_its_words_though_the_speakers_name_holds_a_c
     assert [(c.own_state, c.own_label) for c in two.carried] == [
         ("open", "C1")  # the statement whole, not B1's shorter one behind its second colon
     ]
+
+
+def test_the_document_schema_equals_the_golden_file():
     current = Document.model_json_schema(by_alias=True)
     if os.environ.get("AD_WRITE_GOLDEN") == "1":
         GOLDEN.write_text(json.dumps(current, indent=1, sort_keys=True) + "\n", "utf-8")

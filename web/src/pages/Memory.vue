@@ -6,8 +6,9 @@
 // row says its recall and its publication, so no result document is read for the table, and the
 // chips count every debate. The chips All, Published and Not published, and the topic search,
 // narrow the rows, 25 to a page. The page edits nothing (the Memory Workbench does). On a row that
-// has ended and is not in memory yet the host has "Publish to memory": the report's dialog
-// (`report/PublishDialog.vue`), on that debate's result.
+// has ended, is not in memory yet and has a result, the host has "Publish to memory": the report's
+// dialog (`report/PublishDialog.vue`), on that debate's result. A debate that failed has no result:
+// its row has no action and says that no report was written, as its report does.
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -98,10 +99,15 @@ const memoryTab = (item: ListedDebate) =>
   ENDED.includes(item.status) ? `${one(item)}/memory` : { path: `${one(item)}/room`, query: { view: 'memory' } }
 const publisher = (item: ListedDebate) => (item.published ? resolveName(names.value, me.value, item.published.by) : '')
 
-// The host's "Publish to memory" on a row that is waiting: the report's dialog, on that debate.
+/** A debate that failed and was not imported has no result document, as its report says: the
+ * server writes the result only with a debate that completed or was stopped. The list says it by
+ * the status, so no result is read to know it. */
+const noReport = (item: ListedDebate) => item.status === 'failed' && !item.imported
+// The host's "Publish to memory" on a row that is waiting and has a result to publish: the report's
+// dialog, on that debate. An imported archive is left out, as on its report, and so is a row whose
+// debate has no report.
 const host = (item: ListedDebate) => item.createdBy === me.value?.userId || workspace.value?.role === 'owner'
-/** An imported archive is left out, as on its report: it has no result document to publish. */
-const publishable = (item: ListedDebate) => host(item) && waiting(item) && !item.imported
+const publishable = (item: ListedDebate) => host(item) && waiting(item) && !item.imported && !noReport(item)
 const toPublish = ref<{ debate: Debate; result: Result } | null>(null)
 const publishing = ref(false)
 const opening = ref<string | null>(null) // the row whose debate and result are on their way
@@ -238,6 +244,7 @@ watch(ws, () => {
                 <div>{{ t('memory.published_counts', item.published.counts) }}</div>
                 <div class="small text-secondary">{{ t('memory.published_meta', { name: publisher(item), at: absolute(item.published.at, false) }) }}</div>
               </template>
+              <span v-else-if="noReport(item)" class="text-secondary">{{ t('report.no_report') }}</span>
               <span v-else-if="ENDED.includes(item.status)" class="text-secondary">{{ t('memory.not_published') }}</span>
               <span v-else class="text-secondary">{{ t('ledger.memory_publish_later') }}</span>
             </td>

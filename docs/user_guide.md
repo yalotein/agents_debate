@@ -594,11 +594,12 @@ the debates whose topic holds what you type. "Recalled" is how many earlier deba
 its debaters when it started ("Nothing" for none, and `-` for a debate that never started or
 came from an imported archive). "Published" is what was stored from it: the counts of findings,
 ruled-out directions and sources, and by whom and when; "Not in memory yet" for an ended debate
-nobody has published; and "Nothing is published until the debate ends." for one that has not
+nobody has published; "No report was written for this debate." for a debate that failed (it has
+nothing to publish); and "Nothing is published until the debate ends." for one that has not
 ended. "Open memory tab" goes to that debate's Memory tab (the room's while it runs). If you
-host the debate (you created it, or you own the workspace), a row that is not in memory yet has
-"Publish to memory": it opens the same dialog as on the report ("Publish to memory" above), and
-the row and the chips then say what was stored. The page itself edits nothing: "Open
+host the debate (you created it, or you own the workspace), a row that is not in memory yet and
+has a report has "Publish to memory": it opens the same dialog as on the report ("Publish to
+memory" above), and the row and the chips then say what was stored. The page itself edits nothing: "Open
 agents_memory Workbench" (when the server is connected to one) or the `am` command shown beside
 it opens the memory itself.
 

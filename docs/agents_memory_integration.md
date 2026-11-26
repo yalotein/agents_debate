@@ -175,8 +175,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   was published from it (`published`), or that it is not in memory yet, with a link to its
   Memory tab. Its chips (All, Published, Not published: the ended debates that are not in
   memory yet) count every debate and list what the chosen one names, its topic search narrows
-  the rows, and the host of a debate publishes one that is waiting from its row, through the
-  report's publish dialog and `memory.publish` (design 33 section 7.9).
+  the rows, and the host of a debate publishes one that is waiting and has a result from its
+  row, through the report's publish dialog and `memory.publish` (design 33 section 7.9). A
+  debate that failed has no result, so its row has no action and says that no report was
+  written, as its report does; the list says it by the debate's status, and no result is read
+  per row.
 
 ## Errors
 

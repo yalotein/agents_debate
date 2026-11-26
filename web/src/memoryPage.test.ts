@@ -2,7 +2,8 @@
 // its route, the Memory destination after Archive in the app bar and in the bottom bar, one row per
 // debate with what it was told from the past and what it added to memory and a link to its Memory
 // tab, the chips that count and narrow the debates, the topic search, the host's "Publish to memory"
-// on a row that waits (the report's dialog), the empty workspace, a list that fails, pages, and
+// on a row that waits and has a report (the report's dialog), and no action on a debate that
+// failed and has none, the empty workspace, a list that fails, pages, and
 // Chinese. The same screen on real services is tests/web/test_gap_pages_live.py and
 // tests/web/test_followup_lineage_live.py.
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -349,6 +350,25 @@ describe('the workspace memory page', () => {
     expect(app.get('[data-testid="memory-publish-error"]').text()).toContain('The result is not written yet.')
     expect(rowsOf(app)).toHaveLength(5)
     expect(app.get('[data-testid="memory-row-child-1"] [data-testid="memory-publish"]').attributes('disabled')).toBeUndefined()
+    check()
+  })
+
+  it('gives a debate that failed, which has no report, no action, and its row says that none was written', async () => {
+    // The server writes the result only with a debate that completed or was stopped, so a debate
+    // that failed has nothing to publish: its report offers no action and says no report was
+    // written. The row says the same and has no action. The list already says it by the status, so
+    // the table reads no result to know it.
+    const lost = row({ id: 'lost-1', topic: 'A runner never came back', status: 'failed', status_reason: 'reclaim_limit', round: 1 })
+    const asked = theServer({ pages: [[lost, FOLLOW, PUBLISHED]] })
+    const { app, check } = await openMemory()
+    expect(app.find('[data-testid="memory-row-lost-1"] [data-testid="memory-publish"]').exists()).toBe(false)
+    expect(said(app, 'lost-1').published).toEqual(['No report was written for this debate.'])
+    expect(said(app, 'lost-1').link).toBe('/w/team_1/debates/lost-1/memory') // its report's Memory tab
+    // It has ended and is not in memory, so it stays under the chip that waits; a debate that has
+    // its report keeps its action.
+    expect(chips(app)).toEqual(['All 3', 'Published 1', 'Not published 2'])
+    expect(app.get('[data-testid="memory-row-child-1"] [data-testid="memory-publish"]').text()).toBe('Publish to memory')
+    expect(asked.filter((path) => path.endsWith('/result'))).toEqual([])
     check()
   })
 

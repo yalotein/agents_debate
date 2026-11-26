@@ -293,8 +293,12 @@ with its count of the whole workspace. The topic search narrows the rows as the 
 at a time. For the host of a debate (its creator or a workspace owner) a row that waits has
 "Publish to memory": the report's dialog (`PublishDialog.vue`) on that debate's result, read as
 its report reads it, and the row and the chips say what was stored. An imported archive has no
-action (it has no result document to publish, as on its report), and a member who is not the
-host sees none. The page edits nothing and links to the Memory Workbench. What a browser sees
+action (it has no result document to publish, as on its report), a member who is not the host
+sees none, nor has a debate that failed one: no result is written for it (the server writes one
+only with a debate that completed or was stopped), so where another waiting row says "Not in
+memory yet" its row says "No report was written for this debate.", the report's own sentence
+(`report.no_report`). The list says it by the debate's status; no result is read for the table.
+The page edits nothing and links to the Memory Workbench. What a browser sees
 of it is `tests/web/test_gap_pages_live.py`.
 
 Rules the checks hold:

@@ -332,6 +332,7 @@ def test_recall_asks_memory_for_no_model_narrative_and_a_budget_that_loses_no_li
     assert got["investigations"] == [{"id": "inv1", "title": "Remote work output study"}]
     assert got["gaps"] == [None]
     assert BUDGET_CHARS == 1_000_000  # the design's call holds every investigation AM fetches
+    assert LINE_CHARS == 4000  # and the lines kept are the design's 4,000 an investigation
     assert [body for tool, body in sent if tool == "recall_investigation"] == [
         {"investigation_id": "inv1", "budget_chars": BUDGET_CHARS, "narrative": False,
          "with_items": True, "workspace_id": "team_x"}
