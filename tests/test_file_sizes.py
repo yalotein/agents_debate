@@ -40,6 +40,8 @@ SPLIT: dict[str, int] = {
     "web/src/j9Feishu.test.ts": 498,
     "web/src/stores/room.ts": 488,
     "tests/bridges/test_feishu_gate.py": 483,
+    "web/src/pages/room/Room.vue": 499,  # Wave K's second review pass (ADFIX-8)
+    "tests/web/test_gap_pages_live.py": 494,
 }
 
 
