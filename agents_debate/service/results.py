@@ -15,7 +15,8 @@ from uuid import UUID
 
 from ..errors import ApiError
 from ..protocol.carried import own_state
-from ..protocol.result import JUDGE_MODEL_UNKNOWN, Document, build, markdown
+from ..protocol.result import JUDGE_MODEL_UNKNOWN, Document, build
+from ..protocol.result_markdown import markdown
 from . import ledger
 from .context import Ctx
 from .debates import DebateRef

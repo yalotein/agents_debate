@@ -12,7 +12,8 @@ import os
 from pathlib import Path
 
 from agents_debate.engine.judge import no_synthesis
-from agents_debate.protocol.result import Document, build, markdown
+from agents_debate.protocol.result import Document, build
+from agents_debate.protocol.result_markdown import markdown
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "debate-result-1.schema.json"
 A, B, C, J = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(1, 5))

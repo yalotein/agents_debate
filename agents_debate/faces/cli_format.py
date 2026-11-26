@@ -65,7 +65,8 @@ def format_result_markdown(body: dict[str, Any]) -> str:
     text = body.get("markdown")
     if isinstance(text, str) and text.strip():
         return no_images(_lines(text))
-    from ..protocol.result import Document, markdown
+    from ..protocol.result import Document
+    from ..protocol.result_markdown import markdown
 
     return _lines(markdown(Document.model_validate(body)))
 

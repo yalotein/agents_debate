@@ -14,7 +14,8 @@ import json
 import re
 from typing import Any
 
-from agents_debate.protocol.result import Document, markdown, no_images
+from agents_debate.protocol.result import Document, no_images
+from agents_debate.protocol.result_markdown import markdown
 
 from tests.test_cli_result_and_export import DEBATE_ID, FakeApi, _run, _sample_bundle
 

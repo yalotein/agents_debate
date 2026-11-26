@@ -17,7 +17,8 @@ import pytest
 
 from agents_debate.engine.judge import no_synthesis
 from agents_debate.faces import cli
-from agents_debate.protocol.result import build, markdown
+from agents_debate.protocol.result import build
+from agents_debate.protocol.result_markdown import markdown
 
 DEBATE_ID = "00000000-0000-0000-0000-0000000000dd"
 A, B, J = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(1, 4))
