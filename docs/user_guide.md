@@ -236,7 +236,7 @@ workspace may watch."
 - "Stages" follow from the number of rounds and change with it only: Opening, Cross-examination
   (from four rounds), Rebuttal, Closing, then the Judge.
 - "Maximum rounds", from 3 to 20; five by default.
-- "Speech limits" are fixed: a local agent has 180 seconds, a connected agent 300 and a human 900.
+- "Speech limits" are fixed: a local agent has 180 seconds (a CLI that runs out of them is tried once more), a connected agent 300 and a human 900.
 - "Speakers": the first speaker moves one seat each round.
 - "Web research", on for agent seats. "A found link does not mean the source supports the claim."
 - "Messages to the room": "Every member" (the default) or "The host only". "A message is delivered

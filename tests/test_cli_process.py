@@ -113,7 +113,9 @@ def test_timeout_fires_and_kills_the_process_tree(cli):
     result = call("say something")
 
     _failed(result)
-    assert result.error == "Execution timeout (exceeded 1 seconds)"
+    assert (
+        result.error == "AGENT_TIMEOUT"
+    )  # the outcome's code (ADENG-7), not the runner's sentence
     pids = [int(line) for line in marker.read_text().split()]
     assert pids and all(wait_for_death(pid) for pid in pids), "timeout left a descendant alive"
 
@@ -232,7 +234,9 @@ def test_a_child_that_never_reads_stdin_still_times_out(cli):
 
     assert time.monotonic() - started < 10
     _failed(result)
-    assert result.error == "Execution timeout (exceeded 1 seconds)"
+    assert (
+        result.error == "AGENT_TIMEOUT"
+    )  # the outcome's code (ADENG-7), not the runner's sentence
 
 
 LOGIN_NAMES = {

@@ -16,7 +16,12 @@ from datetime import datetime
 from typing import List, Optional
 
 from agents_debate.providers.base import AgentProvider, AgentResult
-from agents_debate.providers.process import READY_KINDS, CliProcess, child_environment
+from agents_debate.providers.process import (
+    READY_KINDS,
+    TIMEOUT_ERROR,
+    CliProcess,
+    child_environment,
+)
 
 _CODEX_DISABLED = (
     "Codex debaters are off: its read-only sandbox can still read the disk. "
@@ -158,7 +163,10 @@ class CodexProvider(AgentProvider):
             self._process.begin_call()
             stdout, error = self._process.run(cmd, prompt, scratch, self.timeout)
             if error is not None:
-                return self._failure(error, start)
+                # As the Claude provider: a call that ran out of its time is AGENT_TIMEOUT (ADENG-7).
+                return self._failure(
+                    "AGENT_TIMEOUT" if error.startswith(TIMEOUT_ERROR) else error, start
+                )
             try:
                 events = [json.loads(line) for line in (stdout or "").splitlines() if line.strip()]
             except json.JSONDecodeError:

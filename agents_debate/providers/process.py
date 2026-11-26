@@ -19,6 +19,8 @@ from typing import List, Optional
 logger = logging.getLogger(__name__)
 
 MAX_OUTPUT_BYTES = 8 * 1024 * 1024
+#: How a call that ran out of its time is reported: the start of the error ``run`` returns.
+TIMEOUT_ERROR = "Execution timeout"
 
 # Design 50 section 3.4: a variable that tells a CLI where its own login lives
 # may pass; a provider's model API key and every application secret may not
@@ -266,7 +268,7 @@ class CliProcess:
                 if too_large.is_set():
                     error = too_large_error
                 elif time.monotonic() >= deadline:
-                    error = f"Execution timeout (exceeded {timeout} seconds)"
+                    error = f"{TIMEOUT_ERROR} (exceeded {timeout} seconds)"
                 elif self.cancel is not None and self.cancel.is_set():
                     error = f"{self.label} call stopped"  # the runner's stop: killed below
                 elif proc.poll() is not None and not stdout_reader.is_alive():

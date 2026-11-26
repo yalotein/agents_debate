@@ -16,6 +16,7 @@ from agents_debate.i18n import tr
 from agents_debate.providers.base import AgentProvider, AgentResult
 from agents_debate.providers.process import (
     READY_KINDS,
+    TIMEOUT_ERROR,
     CliProcess,
     child_environment,
     cli_said,
@@ -226,7 +227,7 @@ class ClaudeCodeProvider(AgentProvider):
         self._process.begin_call()
         for attempt in range(_MAX_CLAUDE_TIMEOUT_RETRIES + 1):
             stdout, error = self._run_cli(cmd, instruction, work_dir)
-            if error is None or not error.startswith("Execution timeout"):
+            if error is None or not error.startswith(TIMEOUT_ERROR):
                 return stdout, error
             if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES or self._process.stop_requested():
                 return None, error
@@ -390,9 +391,13 @@ class ClaudeCodeProvider(AgentProvider):
 
             stdout, error = self._run_cli_with_retry(cmd, instruction, work_dir)
             if error is not None:
+                # A CLI that ran out of its time fails AGENT_TIMEOUT, the outcome's own code, as an
+                # a2a seat's does. Before, the child's sentence was the error, the seat kept no code
+                # and its turn was stored AGENT_FAILED (ADENG-7).
                 return AgentResult(
-                    success=False, result="", trajectory=[], metadata={}, error=error
-                )
+                    success=False, result="", trajectory=[], metadata={},
+                    error="AGENT_TIMEOUT" if error.startswith(TIMEOUT_ERROR) else error,
+                )  # fmt: skip
 
             # One parser for both formats, so an is_error envelope fails here too.
             return self._parse_output(stdout or "", start_time)
