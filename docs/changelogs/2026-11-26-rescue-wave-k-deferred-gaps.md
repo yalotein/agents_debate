@@ -302,6 +302,45 @@ Section F's preamble says once that the owner may overrule any of them on the pu
   checks of rows 10.1 and 10.2. Deferred with a written reason: I-027, I-014 and I-016. I-032
   stays in the Open table as it was, its status a closure.
 
+## Corrected after an independent reader read these records
+
+An independent reader read these records after they were committed (`c658679`) and found three
+places wrong, all Low (KREC-1 to KREC-3). No data file changed, so nothing was regenerated.
+
+- **KREC-1 and KREC-2: the platform's `with_items` argument.** Both handoffs and
+  `ENVIRONMENT.md` credited `a9c1f205` with the argument, so a reader was told that an
+  agents_memory before it lacks the argument and fails agents_debate's handshake. The platform
+  has taken `with_items` since row 10.4 (`8ff43c44`, 2026-11-22): read in the agents_memory
+  review checkout for this correction, `git grep -l with_items 8ff43c44^ -- extensions
+  agents_memory` names no file and the same at `8ff43c44` names seven; `8ff43c44` is an ancestor
+  of both `073737f0` (which brought `narrative`) and `a9c1f205`; and
+  `git show a9c1f205 -- agents_memory/memory/tool_args.py` changes only the argument's
+  description. This repository's own check (`contract_mismatch` in `agents_debate/memory.py`),
+  run on the tool catalogue built from the source of each platform commit, passes for `073737f0`
+  and for every commit through `a9c1f205`, and stops at `8ff43c44` and its parent, whose
+  `recall_investigation` has no `narrative`. Before `a9c1f205` a still-open line came back as
+  its summary with an English fragment on it (`recall_select.py` at `a9c1f205^`); since
+  `a9c1f205` it is its summary alone,
+  with the `gap` code beside it, which is what agents_debate reads
+  (`agents_debate/service/recall.py:154-167`). So the pin `a9c1f205` is right, and its reason is
+  that line, not the argument. `docs/HANDOFF.md` and `ENVIRONMENT.md` say so now, and so do
+  agents_memory's handoff and the upgrade note of its rescue changelog. The board, the plan and
+  the register's rows said only that the handshake names the argument, which is true, and are
+  unchanged.
+- **KREC-3: the handoff's Next bullet.** It said the board held no open row of the join row or
+  of row 10.5, and that only the owner's four rows and the older deferred ones waited. I-065 is
+  row 10.5's and open, and I-028, I-033 and I-037 wait on the owner's live checks. The bullet
+  now says the board holds no open row of the join row or of row 10.5 but the owner's (I-065),
+  and names all eleven rows of the Open table, as "The board" above does.
+- **In the tracker's history** the correction is one appended line (`records-corrected`); the
+  wave's own line is as first committed.
+- **Checks run again for the correction** (on the tree of this commit): the redaction scan of
+  the records, 7 hits, the same example addresses and placeholder UUID, and the same patterns by
+  hand over the five files it does not list, no hit; `.venv/bin/python -m pytest -q
+  tests/test_public_docs_privacy.py` (5 passed) and `.venv/bin/python scripts/scan_secrets.py`
+  (clean); the eight test files that hold the changed documents (55 passed); in agents_memory
+  the three test files of step H (58 passed).
+
 ## Notes
 
 - The plan's generator reads rows whose id is a number and a number (`10.5`); the ids of wave K

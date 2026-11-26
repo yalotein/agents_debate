@@ -73,10 +73,10 @@ Current state of the repository for whoever picks it up next. Replace the
   coordinator's run; its step logs were not read by the records step). Install the hook once:
   `git config core.hooksPath scripts/hooks`. `uv sync --all-extras` installs every gate tool.
   agents_debate needs agents_memory `a9c1f205` or later, on
-  `rescue/2026-11-21-memory-hardening` (deploy it first): the front door's handshake requires the
-  `with_items` argument of `recall_investigation`, which the platform has from that commit;
-  against a platform without it every memory call fails closed with
-  `MEMORY_CONTRACT_MISMATCH`.
+  `rescue/2026-11-21-memory-hardening` (deploy it first): a still-open line must come as its
+  summary alone with the `gap` code beside it (row K.M1); the front door's handshake also names
+  `with_items`, in the platform since row 10.4 (`8ff43c44`), and against a platform without that
+  argument every memory call fails closed with `MEMORY_CONTRACT_MISMATCH`.
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude
   settings is not read: use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from
   `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat
@@ -102,12 +102,13 @@ Current state of the repository for whoever picks it up next. Replace the
   repository needs the platform at `a9c1f205` or later. The plan and its findings register live
   here (`docs/plans/2026-11-21-three-layer-rescue/`).
 - **Next:** every plan row is done, wave K included, and the board holds no open row of the join
-  row or of row 10.5. What remains: the DONE WHEN 4 and 5 live proof (two browsers follow one
-  debate with a local, a connected and an A2A seat, and a second debate recalls the first; the
-  same debate created, followed, steered and read from the CLI, the HTTP API and MCP),
-  clean-environment full gates in both repositories, the final whole-system review rounds, and
-  the PRs; on the [board](issues/README.md) only the owner's rows (I-001, I-038, I-060, I-065)
-  and the older deferred ones wait.
+  row or of row 10.5 but the owner's (I-065). What remains: the DONE WHEN 4 and 5 live proof (two
+  browsers follow one debate with a local, a connected and an A2A seat, and a second debate
+  recalls the first; the same debate created, followed, steered and read from the CLI, the HTTP
+  API and MCP), clean-environment full gates in both repositories, the final whole-system review
+  rounds, and the PRs; on the [board](issues/README.md) wait the owner's rows (I-001, I-038,
+  I-060, I-065), the rows whose live checks wait on the owner (I-028, I-033, I-037), the older
+  deferred ones (I-027, I-014, I-016) and I-032, which is listed there with a closed status.
 - **New findings while working:**
   [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (512, 2 open:
   NEW-150 at I-060 and NEW-445 at I-065, both the owner's). Rulings F1-F96 are in the
