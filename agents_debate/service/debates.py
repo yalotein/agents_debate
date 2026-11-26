@@ -42,6 +42,7 @@ from .debate_schema import (
     Strict,
     Text,
     UpdateRequest,
+    reserved_names,
 )
 
 #: The operations, and the shapes of ``debate_schema.py`` the rest of the service and the tests
@@ -79,6 +80,14 @@ def _refuse_kinds(seats: list[Seat] | None) -> None:
     (TRUTH-1, CRITIC-2)."""
     if any(seat.kind == "codex" for seat in seats or ()):
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
+
+
+def _refuse_reserved(seats: Sequence[Seat]) -> None:
+    """A seat takes no name the engine writes its own lines under (ADENG-6): the engine would
+    read its own notes as the seat's speeches. The refusal names the seat's place, before a
+    seat is written (ADFIX-5: every path used to answer the whole roster, ``invalid``)."""
+    if taken := reserved_names(seats):
+        raise ApiError("VALIDATION_ERROR", {"fields": taken})
 
 
 def _refuse_unheld(seats: Sequence[SeatOut]) -> None:
@@ -202,6 +211,7 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
 
 def create(ctx: Ctx, req: CreateRequest) -> Debate:
     _refuse_kinds(req.seats)
+    _refuse_reserved(req.seats)
     meta: dict[str, str] = {}
     if req.from_debate_id is not None:  # the parent: of this workspace (row security), ended
         created_by, status = _locked(ctx, req.from_debate_id)
@@ -317,6 +327,7 @@ def update(ctx: Ctx, req: UpdateRequest) -> Debate:
         )
     if req.seats is not None:
         _refuse_kinds(req.seats)
+        _refuse_reserved(req.seats)
         _put_seats(ctx, req.debate_id, req.seats)
     if changed:
         _append_event(ctx, req.debate_id, "debate.updated", {"fields": changed})

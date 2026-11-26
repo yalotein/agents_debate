@@ -18,6 +18,7 @@ from ..core.config import MAX_AGENTS
 from ..errors import ApiError
 from .context import Ctx
 from .debates import LOCAL_KINDS, Debate, DebateRef, Text, _append_event, _refuse_unheld, read
+from .debate_schema import reserved_names
 from .results import compose
 
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
@@ -73,10 +74,13 @@ def refuse_unrunnable(debate: Debate) -> None:
     config is built here from what is stored, with the runner's own builder, so start refuses
     exactly what the runner would drop. The answer is ``VALIDATION_ERROR`` whose ``details.fields``
     name the request's field and the limit it broke; a roster within the limits was refused for
-    its names, which the engine compares without case. A seat's stored rules are bounded by the
-    store itself, so none is read here."""
+    its names, which the engine compares without case. A seat named as the engine names its own
+    lines is refused by its place and its name, as create and update refuse it (``reserved``). A
+    seat's stored rules are bounded by the store itself, so none is read here."""
     from ..runner.seats import debate_config  # the runner needs the store's driver: not at the top
 
+    if taken := reserved_names(debate.seats):  # the engine refuses them too, naming no seat
+        raise ApiError("VALIDATION_ERROR", {"fields": taken})
     debaters = sum(seat.stance != "judge" for seat in debate.seats)
     try:
         debate_config(

@@ -7,6 +7,7 @@ The operations are in ``debates.py``, which hands these names on to the rest of 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -64,9 +65,25 @@ class Settings(Strict):
     memory: MemorySettings = Field(default_factory=lambda: MemorySettings.model_validate({}))
 
 
+def reserved_names(seats: Sequence[Seat]) -> list[dict[str, str]]:
+    """``details.fields`` of the seats that take a name the engine writes its own lines under
+    (Human, System and Moderator, and Judge on a debater: ADENG-6), each by its place in the
+    roster and its name, so a request can be put right (ADFIX-5: the answer used to name the
+    whole roster, ``invalid``). The operations refuse them before a seat is written. The judge
+    seat itself keeps the name the product gives it."""
+    return [
+        {"field": f"seats.{index}.name", "reason": "reserved"}
+        for index, seat in enumerate(seats)
+        if seat.name.strip().casefold() in ENGINE_LINE_NAMES
+        and (seat.stance != "judge" or seat.name.casefold() != "judge")
+    ]  # fmt: skip
+
+
 def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
     """2 to ``MAX_AGENTS`` debaters, at most one judge, unique names, a model only on a local CLI
-    seat. The engine's constants bound what the engine runs (I-061)."""
+    seat. The engine's constants bound what the engine runs (I-061). A seat named as the engine
+    names its own lines is not refused here: the operations do it, naming the seat
+    (``reserved_names``)."""
     if seats is None:
         return None
     debaters = [seat for seat in seats if seat.stance != "judge"]
@@ -74,15 +91,6 @@ def _check_seats(seats: list[Seat] | None) -> list[Seat] | None:
         raise ValueError(f"2 to {MAX_AGENTS} debater seats and at most one judge seat")
     if len({seat.name for seat in seats}) != len(seats):
         raise ValueError("seat names must be unique")
-    for seat in seats:
-        # The engine writes lines named Human, System and Moderator, and the verdict is Judge:
-        # a seat with such a name has them read as its own speeches. The judge seat itself
-        # keeps the name the product gives it (ADENG-6).
-        taken = seat.name.strip().casefold() in ENGINE_LINE_NAMES
-        if taken and (seat.stance != "judge" or seat.name.casefold() != "judge"):
-            raise ValueError(
-                f"seat {seat.name!r} takes a name the engine writes its own lines under"
-            )
     if any(seat.model and seat.kind not in LOCAL_KINDS for seat in seats):
         raise ValueError("a model is set only on a claude_code or codex seat")
     if any(bool(seat.agent) != (seat.kind in AGENT_KINDS) for seat in seats):

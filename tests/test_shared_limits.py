@@ -21,13 +21,22 @@ from pydantic import ValidationError
 from agents_debate.errors import ApiError
 from agents_debate.i18n import catalogue
 from agents_debate.runner.seats import debate_config
-from agents_debate.service import control
+from agents_debate.service import control, debates
 from agents_debate.service import recall as recall_module
-from agents_debate.service.debates import Debate, DebateFields, Seat, SeatOut, UpdateRequest
+from agents_debate.service.debates import (
+    CreateRequest,
+    Debate,
+    DebateFields,
+    Seat,
+    SeatOut,
+    UpdateRequest,
+)
 
 SEATS, BRIEF = 8, 20_000  # the design's limits
 TOO_MANY = {"field": "seats", "reason": "too_many", "limit": SEATS}
 TOO_LONG = {"field": "brief", "reason": "too_long", "limit": BRIEF}
+#: What a seat is named by when it takes a name the engine writes its own lines under (ADFIX-5).
+RESERVED = {"field": "seats.0.name", "reason": "reserved"}
 
 
 def seated(count: int, kind: str = "human") -> list[Seat]:
@@ -117,28 +126,44 @@ def test_a_draft_within_the_limits_is_not_refused():
     control.refuse_unrunnable(draft(seated(2)))
 
 
-@pytest.mark.parametrize("name", ["Human", "SYSTEM", "moderator"])
+@pytest.mark.parametrize("name", ["Human", "SYSTEM", "moderator", " judge "])
 def test_a_seat_takes_no_name_the_engine_writes_its_own_lines_under(name):
-    """R1 lenses:ADENG-6: a seat named as the engine names the room's notes or its notices is
-    skipped when such a line is read as the seat's speech."""
+    """R1 lenses:ADENG-6, R1 fixes:ADFIX-5: a seat named as the engine names the room's notes, its
+    notices or the verdict is skipped when such a line is read as the seat's speech, so create,
+    update and start refuse it. Each names the seat's place and its name, where every path used
+    to answer the whole roster as ``invalid``."""
     seats = [
         Seat(name=name, stance="neutral", kind="human"),
         Seat(name="Ana", stance="support", kind="claude_code"),
     ]
-    with pytest.raises(ValidationError, match="the engine writes"):
-        DebateFields(topic="T", seats=seats)
+    assert debates.reserved_names(seats) == [RESERVED]
+    silent = _ctx(0)
+    with pytest.raises(ApiError) as refused:
+        debates.create(silent, CreateRequest(topic="T", seats=seats))
+    assert refused.value.code == "VALIDATION_ERROR" and refused.value.status == 400
+    assert refused.value.details == {"fields": [RESERVED]}
+    assert silent.conn.statements == []  # refused before anything was written
+
+    with pytest.raises(ApiError) as refused:  # the place the roster sent holds the seat in
+        debates.update(silent, UpdateRequest(debate_id=UUID(int=1), seats=seats[::-1]))
+    assert refused.value.details == {"fields": [{"field": "seats.1.name", "reason": "reserved"}]}
+    assert len(silent.conn.statements) == 1  # the draft's row lock, then the refusal
+
     with pytest.raises(ApiError) as refused:
         control.refuse_unrunnable(draft(seats))
-    assert refused.value.code == "VALIDATION_ERROR"
+    assert refused.value.details == {"fields": [RESERVED]}
 
 
 def test_a_debater_is_not_named_as_the_verdict_and_a_judge_seat_keeps_the_product_s_name():
     """R1 lenses:ADENG-6: the verdict is written under the name Judge, so a debater does not take
     it; the judge seat itself is named Judge by the CLI, the web form and the proof."""
-    judge = Seat(name="Judge", stance="support", kind="claude_code")
-    with pytest.raises(ValidationError, match="the engine writes"):
-        DebateFields(topic="T", seats=[judge, Seat(name="Ana", stance="oppose", kind="human")])
-    DebateFields(topic="T", seats=[JUDGE, *seated(2)])
+    verdict_taker = Seat(name="JUDGE", stance="support", kind="claude_code")
+    with pytest.raises(ApiError) as refused:
+        control.refuse_unrunnable(draft([verdict_taker, *seated(2)]))
+    assert refused.value.details == {"fields": [RESERVED]}
+    notes_taker = Seat(name="Human", stance="judge", kind="claude_code")  # the judge neither
+    assert debates.reserved_names([notes_taker]) == [RESERVED]
+    assert debates.reserved_names([JUDGE, *seated(2)]) == []  # the judge seat's own name
     control.refuse_unrunnable(draft([JUDGE, *seated(2)]))
 
 

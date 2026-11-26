@@ -125,6 +125,27 @@ def test_an_a2a_agent_credential_is_read_from_stdin_never_from_a_flag(monkeypatc
     assert seats == [{"name": "R", "stance": "oppose", "kind": "a2a", "agent": "remote"}]
 
 
+def test_a_seat_s_reserved_name_is_printed_with_its_place_and_the_reason_s_text(capsys):
+    """R1 fixes:ADFIX-5: a seat named as the engine names its own lines is refused by its place
+    (``seats.1.name``) and by the reason ``reserved``, which the CLI words in both languages."""
+    error = {
+        "code": "VALIDATION_ERROR",
+        "message": "Some input is invalid.",
+        "details": {"fields": [{"field": "seats.1.name", "reason": "reserved"}]},
+    }
+    for lang in LANGS:
+        assert _fail({"error": error}, 400, False, lang) == 3
+        said = capsys.readouterr().err.splitlines()
+        texts = catalogue(lang)
+        assert said == [
+            "Some input is invalid.",
+            f"  seats.1.name: {texts['error.field.reserved']}",
+            texts["error.VALIDATION_ERROR.hint"],
+        ]
+        assert "error.field" not in texts["error.field.reserved"]  # a word, not the key
+    assert catalogue("en")["error.field.reserved"] != catalogue("zh")["error.field.reserved"]
+
+
 def test_other_peoples_text_reaches_the_terminal_without_control_characters(capsys):
     bad = "\x1b]52;c;cGF5bG9hZA==\x07\x1b[2K\x1b[1A\u202eInnocent"
     row = {"id": "d1", "status": "draft", "language": None, "created_at": None, "title": bad}

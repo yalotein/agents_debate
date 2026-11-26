@@ -35,7 +35,7 @@ const FAMILIES: Record<string, string[]> = {
   'debate.language_': ['en', 'zh'],
   'debate.stage_': ['opening', 'cross_examination', 'rebuttal', 'closing'],
   'setup.step_': ['topic', 'roster', 'protocol', 'review'],
-  'setup.check_': ['topic', 'seat_count', 'names_empty', 'names_unique', 'agent_missing', 'codex_off'],
+  'setup.check_': ['topic', 'seat_count', 'names_empty', 'names_reserved', 'names_unique', 'agent_missing', 'codex_off'],
   'setup.warn_': ['one_side', 'same_model', 'no_judge'],
   'setup.seat_title_': ['claude_code', 'codex', 'connected', 'human', 'a2a'],
   'setup.seat_description_': ['claude_code', 'codex', 'connected', 'human', 'a2a'],

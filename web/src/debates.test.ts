@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { Debate, DebateEvent, Result } from './api/debates'
-import { defaultSeats, estimate, problems, stagesFor, toRequest, type DraftSeat } from './pages/setup/plan'
+import { defaultSeats, estimate, problems, reservedName, stagesFor, toRequest, type DraftSeat } from './pages/setup/plan'
 import { confidenceLevel, fileName, toMarkdown, transcript, verdict } from './pages/report/record'
 import SafeText, { blocks } from './render/SafeText'
 
@@ -65,6 +65,22 @@ describe('the create flow', () => {
     ]
     expect(problems(bad, 'Q').errors).toEqual(['names_unique', 'agent_missing', 'codex_off'])
     expect(problems(bad, 'Q').warnings).toEqual(['one_side', 'no_judge'])
+  })
+
+  it('refuses a seat named as the engine names its own lines, in any case, but lets the judge seat be Judge', () => {
+    // R1 fixes:ADFIX-5: the service answers `seats.<place>.name` / `reserved`; the form says so before it is sent.
+    for (const name of ['Human', 'SYSTEM', ' moderator ', 'Judge']) expect(reservedName(name, 'support'), name).toBe(true)
+    expect(reservedName('Human', 'judge')).toBe(true) // the judge takes none of the other names
+    expect(reservedName('Judge', 'judge')).toBe(false) // the judge seat's own name
+    expect(reservedName('Ada', 'oppose')).toBe(false)
+    const taken: DraftSeat[] = [
+      { name: 'Ana', stance: 'support', kind: 'human', role: '' },
+      { name: 'System', stance: 'oppose', kind: 'claude_code', role: '', model: null },
+    ]
+    expect(problems(taken, 'Q').errors).toEqual(['names_reserved'])
+    // a judge named System is refused too (one debater left: the count is short as well)
+    expect(problems([{ ...taken[1], stance: 'judge' }, taken[0]], 'Q').errors).toEqual(['seat_count', 'names_reserved'])
+    expect(problems(seats(), 'Q').errors).toEqual([]) // the judge seat the form names Judge passes
   })
 
   it('sends a model only for a local seat and an agent only for a connected one', () => {

@@ -34,6 +34,13 @@ export function defaultSeats(name: (letter: string) => string, judge: string): D
 }
 
 export const debaters = (seats: DraftSeat[]) => seats.filter((seat) => seat.stance !== 'judge')
+
+/** Names the engine writes its own transcript lines under, compared without case (the service refuses such a
+ * seat as `reserved`); the judge seat alone may be called Judge. */
+export const reservedName = (name: string, stance: Stance) => {
+  const taken = name.trim().toLowerCase()
+  return ['human', 'system', 'moderator', 'judge'].includes(taken) && (stance !== 'judge' || taken !== 'judge')
+}
 export const judgeOf = (seats: DraftSeat[]) => seats.find((seat) => seat.stance === 'judge')
 
 export interface Problems {
@@ -43,7 +50,8 @@ export interface Problems {
   warnings: string[]
 }
 
-/** The roster rules checked live: 2 to 8 debaters, unique names, a connected seat names its agent. */
+/** The roster rules checked live: 2 to 8 debaters, unique names that the engine keeps none of, a connected seat
+ * names its agent. */
 export function problems(seats: DraftSeat[], topic: string): Problems {
   const errors: string[] = []
   const warnings: string[] = []
@@ -53,6 +61,7 @@ export function problems(seats: DraftSeat[], topic: string): Problems {
   const names = seats.map((seat) => seat.name.trim())
   if (names.some((n) => !n)) errors.push('names_empty')
   if (new Set(names).size !== names.length) errors.push('names_unique')
+  if (seats.some((seat) => reservedName(seat.name, seat.stance))) errors.push('names_reserved')
   if (seats.some((seat) => (seat.kind === 'connected' || seat.kind === 'a2a') && !seat.agent)) errors.push('agent_missing')
   if (seats.some((seat) => seat.kind === 'codex')) errors.push('codex_off')
   if (people.length > 1 && new Set(people.map((seat) => seat.stance)).size === 1) warnings.push('one_side')

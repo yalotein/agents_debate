@@ -95,6 +95,7 @@
   "error.field.invalid": "invalid",
   "error.field.not_allowed": "not allowed",
   "error.field.required": "required",
+  "error.field.reserved": "reserved by the engine",
   "error.field.too_few": "too few items",
   "error.field.too_large": "too large",
   "error.field.too_long": "too long",

@@ -95,6 +95,7 @@
   "error.field.invalid": "无效",
   "error.field.not_allowed": "不允许",
   "error.field.required": "必填",
+  "error.field.reserved": "为引擎保留",
   "error.field.too_few": "项目过少",
   "error.field.too_large": "过大",
   "error.field.too_long": "过长",

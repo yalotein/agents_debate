@@ -15,7 +15,7 @@ import Modal from '../../components/Modal.vue'
 import { useSession } from '../../stores/session'
 import { useDraft } from './draft'
 import { health } from '../agents/agent'
-import { limits, MODELS, STANCES, type DraftSeat } from './plan'
+import { limits, MODELS, reservedName, STANCES, type DraftSeat } from './plan'
 
 const props = defineProps<{ seat: DraftSeat; taken: string[] }>()
 const emit = defineEmits<{ save: [seat: DraftSeat]; close: [] }>()
@@ -34,7 +34,12 @@ const local = computed(() => form.value.kind === 'claude_code' || form.value.kin
 /** A remote agent is one registered in this workspace, of the seat's own kind (connected, or an endpoint agent). */
 const remote = computed(() => form.value.kind === 'connected' || form.value.kind === 'a2a')
 const name = computed(() => form.value.name.trim())
-const nameError = computed(() => (!name.value ? t('setup.name_required') : props.taken.includes(name.value) ? t('setup.name_taken') : null))
+const nameError = computed(() =>
+  !name.value ? t('setup.name_required')
+  : props.taken.includes(name.value) ? t('setup.name_taken')
+  : reservedName(name.value, form.value.stance) ? t('setup.name_reserved')
+  : null,
+)
 const ready = computed(() => !nameError.value && (!remote.value || Boolean(form.value.agent)))
 
 async function load() {

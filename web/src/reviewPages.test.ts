@@ -208,6 +208,47 @@ describe('the seat drawer', () => {
     expect(holders()).toEqual(['diana@example.test (you)', 'lin@example.test'])
     drawer.unmount()
   })
+
+  it('refuses a name the engine writes its own lines under, and keeps the judge seat named Judge (ADFIX-5)', async () => {
+    const session = useSession()
+    session.me = { userId: 'u-host', email: 'diana@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'team', role: 'owner' }]
+    useDraft().ws = 'team_1'
+    const open = async (name: string, stance: 'support' | 'judge') => {
+      const drawer = mount(SeatDrawer, {
+        attachTo: document.body,
+        props: { seat: { name, stance, kind: 'claude_code', role: '', model: null, agent: null, holder: null }, taken: [] },
+        global: { plugins: [i18n] },
+      })
+      await flushPromises()
+      return drawer
+    }
+    const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
+    const help = () => dialog().querySelector('#seat-name-help')?.textContent?.trim() ?? ''
+    const save = () => [...dialog().querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Save the seat') as HTMLButtonElement
+    /** The dialog is teleported to the body: the name is typed into the page's own input. */
+    const rename = async (text: string) => {
+      const input = dialog().querySelector('input') as HTMLInputElement
+      input.value = text
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+
+    const drawer = await open('System', 'support')
+    expect(help()).toBe('The engine writes its own lines under this name. Choose another.')
+    expect(save().disabled).toBe(true)
+    await rename('Judge') // the verdict's name on a debater
+    expect(help()).not.toBe('') // still refused
+    await rename('Lin')
+    expect(help()).toBe('')
+    expect(save().disabled).toBe(false)
+    drawer.unmount()
+
+    const judge = await open('Judge', 'judge') // the name the form gives the judge seat
+    expect(help()).toBe('')
+    expect(save().disabled).toBe(false)
+    judge.unmount()
+  })
 })
 
 describe('layout rules jsdom does not lay out', () => {
