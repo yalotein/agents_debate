@@ -77,7 +77,7 @@ def test_one_scripted_debate_leaves_none_of_its_credentials_in_its_stores_or_log
         "start": True,
         "seats": [{"name": "Ada", "stance": "support", "kind": "connected", "agent": "leak-box"},
                   {"name": "Bo", "stance": "oppose", "kind": "human"}],
-        "config": {"rounds": 2, "web_search": False},
+        "config": {"rounds": 3, "web_search": False},  # 3 is the least the service takes
     }  # fmt: skip
     made = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()
     debate, human = made["id"], next(s for s in made["seats"] if s["name"] == "Bo")

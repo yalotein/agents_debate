@@ -119,7 +119,7 @@ def test_agents_seat_tokens_and_settings():
         member.get_by_role("link", name=re.compile("^Workspace: ")).click()
         expect(member).to_have_url(f"{base}/w/{team}/settings")
         expect(member.get_by_text("Your role: Member")).to_be_visible()
-        expect(member.get_by_text("2 members")).to_be_visible()
+        expect(member.get_by_text("Members: 2")).to_be_visible()  # settings.members (ADWEB-24)
         expect(member.get_by_text("Row security binds the API")).to_be_visible()
         expect(member.get_by_text("Error", exact=True)).to_have_count(0)  # every check OK
         expect(member.get_by_text("Only owners can change this workspace.")).to_be_visible()

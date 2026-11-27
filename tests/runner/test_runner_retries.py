@@ -84,7 +84,7 @@ def test_a_write_the_store_refuses_for_good_ends_the_debate_failed(
 ):
     bin_dir = fake_cli(tmp_path, seconds=0.1)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setattr(drive, "snapshot", lambda _state: json.dumps({"pad": "x" * 16777216}))
+    monkeypatch.setattr(accepted, "snapshot", lambda _state: json.dumps({"pad": "x" * 16777216}))
     debate, claim = claim_one()
     driver = drive.Driver(claim, threading.Event())
     thread = threading.Thread(target=driver.run)

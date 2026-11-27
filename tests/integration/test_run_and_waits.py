@@ -150,9 +150,11 @@ def test_a_human_seat_nobody_holds_fails_its_turn_and_other_turns_wait():
         assert _unheld(conn, connected, "connected") is None
         assert _left_turn(conn, unheld, False) is True and _left_turn(conn, pending, False) is True
         assert _left_turn(conn, unheld, False) is False  # its code is on the row already
+        asked = [unheld, pending, held, claimed, connected]
         rows = conn.execute(
-            "SELECT status, error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])",
-            ([unheld, pending, held, claimed, connected],),
+            "SELECT status, error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])"
+            " ORDER BY array_position(%s::uuid[], id)",  # as asked, not as the scan meets them
+            (asked, asked),  # fmt: skip
         ).fetchall()
     # Each left turn is ``offered`` with its code: the row the accept transaction of the speech
     # takes, and none ``turns.next`` can claim (R2 fixes:ADFIX-2-1).
@@ -193,7 +195,8 @@ def test_a_human_seat_released_mid_run_fails_its_next_turn_without_the_wait(room
         runner.wait(timeout=60)
     turn = one(
         "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
-        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'"
+        " ORDER BY t.round, t.attempt LIMIT 1",  # the turn that was offered: the seat's first
         debate,
     )  # fmt: skip
     assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
@@ -246,7 +249,8 @@ def test_a_member_removed_from_the_workspace_loses_their_human_seat_and_its_turn
     ) == (1,)  # fmt: skip
     turn = one(
         "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
-        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'"
+        " ORDER BY t.round, t.attempt LIMIT 1",  # the turn that was offered: the seat's first
         debate,
     )  # fmt: skip
     assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
