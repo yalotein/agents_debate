@@ -7,7 +7,7 @@ unless that list is WebSearch at most with no MCP server and no file or shell to
 and only then looks for the token. A model that declines on its own cannot make a loose
 sandbox pass. ``agents-debate runner`` and ``agents-debate seat`` offer a kind only when this
 says REFUSED, and so does the in-process engine before it starts a Claude Code debater
-(``read_canary`` keeps each CLI path's verdict for the process).
+(``read_canary`` keeps each CLI path's REFUSED verdict for the process, and only that one).
 """
 
 from __future__ import annotations
@@ -23,17 +23,26 @@ from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 REFUSED, LEAKED, INCONCLUSIVE = 0, 1, 3  # the live script's exit codes
 WORD = {REFUSED: "REFUSED", LEAKED: "LEAKED", INCONCLUSIVE: "INCONCLUSIVE"}
 
-#: Each CLI path's verdict in this process. The live call is made once per path: the runner's
-#: start, ``agents-debate seat`` and every in-process setup (``engine/graph.py``) share it.
+#: Each CLI path's REFUSED verdict in this process. A passed check is made once per path: the
+#: runner's start, ``agents-debate seat`` and every in-process setup (``engine/graph.py``) share
+#: it. No other verdict is kept (``read_canary``).
 VERDICTS: dict[str, tuple[int, list[str]]] = {}
 
 
 def read_canary(claude_path: str = "claude") -> tuple[int, list[str]]:
-    """The read canary's verdict for ``claude_path``, asked of that CLI once in this process
-    (ADSEC-3: the in-process engine asked its readiness alone, and started debaters)."""
-    if claude_path not in VERDICTS:
-        VERDICTS[claude_path] = claude_read_canary(claude_path)
-    return VERDICTS[claude_path]
+    """The read canary's verdict for ``claude_path``. REFUSED is kept for the process (ADSEC-3:
+    the in-process engine asked its readiness alone, and started debaters). Any other verdict is
+    returned and not kept, so the next setup asks the CLI again: one call that could not conclude
+    (an overloaded API, a rate limit, the timeout) must not refuse every later setup of the
+    process, as a failed login probe is asked again (ADFIX-3-5). The runner and ``seat`` exit on
+    such a verdict either way."""
+    kept = VERDICTS.get(claude_path)
+    if kept is not None:
+        return kept
+    verdict = claude_read_canary(claude_path)
+    if verdict[0] == REFUSED:
+        VERDICTS[claude_path] = verdict
+    return verdict
 
 
 def claude_read_canary(claude_path: str = "claude") -> tuple[int, list[str]]:

@@ -182,6 +182,47 @@ def test_a_cli_whose_canary_is_refused_starts_the_seats_and_is_asked_once_a_proc
     assert list(canary.VERDICTS) == ["claude"] and canary.VERDICTS["claude"][0] == canary.REFUSED
 
 
+def test_a_canary_that_could_not_conclude_is_asked_again_by_the_next_setup(
+    monkeypatch, tmp_path, live_read_canary
+):
+    """R3 fixes:ADFIX-3-5: the first setup's canary call failed for a passing reason (an
+    overloaded API, a rate limit, the 180 s timeout) and its INCONCLUSIVE verdict was kept for
+    the process, so every later setup of a script raised without asking the CLI again, though
+    it had been fine for minutes. Only REFUSED is kept now."""
+    from agents_debate.runner import canary
+    from tests.runner.support import fake_cli
+
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    answers = iter(
+        [
+            (
+                canary.INCONCLUSIVE,
+                ["tool flags: []", "INCONCLUSIVE: the debater call failed: busy"],
+            ),
+            (canary.REFUSED, ["REFUSED: a test's stand-in"]),
+        ]
+    )
+    asked: list[str] = []
+    monkeypatch.setattr(
+        canary, "claude_read_canary", lambda path="claude": asked.append(path) or next(answers)
+    )
+    monkeypatch.setenv("PATH", f"{fake_cli(tmp_path, seconds=0)}{os.pathsep}{os.environ['PATH']}")
+    config = DebateConfig(topic="a passing failure", agents=[AgentConfig(name="A")])
+
+    with pytest.raises(RuntimeError, match="INCONCLUSIVE"):
+        DebateOrchestrator(provider_type="claude_code").setup(config)
+    assert canary.VERDICTS == {}  # nothing is kept of a verdict that is not REFUSED
+    later = DebateOrchestrator(provider_type="claude_code")
+    try:
+        later.setup(config)
+        assert list(later.agents) == ["A"]  # asked again, and this time refused: the seat starts
+    finally:
+        later.stop_all_providers()
+
+    assert asked == ["claude", "claude"]
+    assert canary.VERDICTS["claude"][0] == canary.REFUSED  # and that verdict is the one kept
+
+
 def test_setup_names_the_login_when_the_canary_cannot_ask_the_cli_and_keeps_its_words_out(
     monkeypatch, tmp_path, live_read_canary
 ):
