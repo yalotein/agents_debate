@@ -214,7 +214,7 @@
   "report.followup_selected": "Follow up on the selected ({n})",
   "report.followup_ways": "'Same roster and protocol' creates the draft and opens its review step. 'Edit before starting' opens the create flow with the brief filled in.",
   "report.followup_brief_length": "Brief: {n} of {max} characters",
-  "report.followup_too_long": "The brief is {n} characters over the limit. Untick items to shorten it.",
+  "report.followup_too_long": "The brief is over the limit by {n}. Untick items to shorten it.",
   "report.followup_edit": "Edit before starting",
   "report.followup_same": "Same roster and protocol",
   "report.followup_creating": "Creating the draft...",

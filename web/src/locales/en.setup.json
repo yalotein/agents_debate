@@ -17,7 +17,7 @@
   "setup.language_auto": "Auto",
   "setup.language_auto_is": "Auto: {lang}",
   "setup.seats": "Seats",
-  "setup.seats_of": "{n} debaters",
+  "setup.seats_of": "Debaters: {n}",
   "setup.rounds": "Rounds",
   "setup.estimate": "Up to {speeches} speeches ({seats} seats by {rounds} rounds). A speech takes up to {minutes} minutes.",
   "setup.question": "The question",

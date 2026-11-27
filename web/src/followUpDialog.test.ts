@@ -141,7 +141,7 @@ describe('the follow-up dialog on the report', () => {
     await openFromHeader(app)
     expect(held('followup-edit')).toBe(true)
     expect(held('followup-same')).toBe(true)
-    expect(words('followup-too-long')).toMatch(/^The brief is \d+ characters over the limit\. Untick items to shorten it\.$/)
+    expect(words('followup-too-long')).toMatch(/^The brief is over the limit by \d+\. Untick items to shorten it\.$/)
     for (const id of ['followup-question-Q1', 'followup-question-Q2', 'followup-claim-A2', 'followup-claim-A3', 'followup-attack-A1']) await click(id)
     expect(document.body.querySelector('[data-testid="followup-too-long"]')).toBeNull()
     expect(held('followup-edit')).toBe(false)

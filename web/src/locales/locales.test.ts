@@ -175,6 +175,9 @@ describe('locale catalogues', () => {
       ['settings.members', { n: '1' }, 'Members: 1'],
       ['auth.wait', { seconds: '1' }, 'Try again in 1 s.'],
       ['memory.rate_limited', { done: '1', calls: '1', seconds: '1' }, 'Saved 1 of 1 memory entries before hitting the rate limit. Try again in 1 s and click Publish again to resume.'],
+      // R3 lenses:ADWEB-34: two more of the same shape ("1 debaters", "1 characters").
+      ['setup.seats_of', { n: '1' }, 'Debaters: 1'],
+      ['report.followup_too_long', { n: '1' }, 'The brief is over the limit by 1. Untick items to shorten it.'],
     ]
     for (const [key, values, text] of once) {
       expect(said(en[key], values), key).toBe(text)
