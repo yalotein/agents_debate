@@ -85,12 +85,39 @@ describe("the turn strip's timer", () => {
     expect(view.get('[data-testid="timer-said"]').text()).toBe('')
 
     await view.setProps({ turn: offered(900), now: at(840) })
-    expect(view.get('[data-testid="timer-said"]').text()).toBe('One minute left in this turn.')
+    // A turn first shown with a minute left: the strip saw no mark crossed (ADFIX-2-3).
+    expect(view.get('[data-testid="timer-said"]').text()).toBe('')
+    await view.setProps({ now: at(890) })
+    expect(view.get('[data-testid="timer-said"]').text()).toBe('Ten seconds left in this turn.') // a mark crossed on screen is said
 
     await view.setProps({ turn: offered(900, 't2'), now: at(0) }) // another turn, its time ahead of it
     expect(view.get('[data-testid="timer-said"]').text()).toBe('')
     await view.setProps({ now: at(840) })
     expect(view.get('[data-testid="timer-said"]').text()).toBe('One minute left in this turn.')
+  })
+
+  it('says nothing of a turn that comes to a mounted strip inside its last minute, and the marks it then crosses', async () => {
+    setActivePinia(createPinia())
+    useRoom().debate = debate
+    // A stream back after a drop, or a catch-up after a gap: the strip had a turn with two minutes
+    // left, and the next turn it is shown already has 45 seconds left.
+    const view = strip(offered(300), at(180))
+    const said = () => view.get('[data-testid="timer-said"]').text()
+    await view.setProps({ turn: offered(900, 't2'), now: at(855) })
+    expect(said()).toBe('')
+    await view.setProps({ now: at(856) })
+    expect(said()).toBe('')
+    await view.setProps({ now: at(890) })
+    expect(said()).toBe('Ten seconds left in this turn.')
+
+    // A turn that comes to the strip with time ahead of it says the minute when it reaches it, even
+    // when it is first shown with exactly the time the last turn had left.
+    await view.setProps({ turn: offered(300, 't3'), now: at(180) })
+    expect(said()).toBe('')
+    await view.setProps({ turn: offered(300, 't4'), now: at(239) }) // as t3 has here: 61 seconds
+    expect(said()).toBe('')
+    await view.setProps({ now: at(240) })
+    expect(said()).toBe('One minute left in this turn.')
   })
 
   it('says nothing at its first tick when the page opens inside the last minute, and the marks it then crosses', async () => {

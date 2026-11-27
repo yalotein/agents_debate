@@ -21,15 +21,17 @@ const left = computed(() => (clock.value ? clock.value.limit - clock.value.used 
 const ending = computed(() => Boolean(left.value !== null && left.value <= 30))
 // The timer is no live region (design 34): it says of itself once at each mark of the turn's last
 // minute, a minute left and ten seconds, and keeps quiet the rest of the time (ADWEB-10). The words
-// are for a mark the strip saw crossed: a page opened inside the last minute says nothing at its
-// first tick, whatever is left (ADWEB-21).
+// are for a mark the strip saw crossed. A turn's first shown time left is no news, whatever it is
+// and whether the strip was mounted with the turn or the turn came to it later (a stream back
+// after a drop, a catch-up): no turn starts inside its last minute (ADWEB-21, ADFIX-2-3).
 const said = ref<60 | 10 | null>(null)
 const announcement = ref('')
-watch(() => props.turn?.turnId, () => {
-  said.value = null
-  announcement.value = ''
-})
-watch(left, (now, before) => {
+watch([() => props.turn?.turnId, left], ([turn, now], [was, before]) => {
+  if (turn !== was) { // another turn, or the timer shown again: it starts unspoken
+    said.value = null
+    announcement.value = ''
+    return
+  }
   const mark = timeMark(now)
   if (mark === null || mark === timeMark(before)) return
   if (said.value !== null && said.value <= mark) return
