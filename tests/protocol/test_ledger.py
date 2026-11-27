@@ -8,6 +8,7 @@ ignores the attack and B never answers. The rest pins each guard of 4.2 on the p
 
 import json
 import re
+from pathlib import Path
 
 from agents_debate.agents.provider_agent import ProviderAgent, ledger_section
 from agents_debate.core.state import DebateStage, create_initial_state
@@ -241,3 +242,29 @@ def test_only_a_claim_no_other_seat_replied_to_is_an_unexamined_blind_spot():
     examined = [(c["status"], c["examined"]) for c in claims.values()]
     assert examined == [("open", True), ("open", False)]
     assert [(e["source"], e["basis"]) for e in close(log)] == [("unexamined_claim", ["B1"])]
+
+
+def test_the_guides_definition_of_an_open_claim_is_the_ledger_s():
+    """R2 fixes:ADFIX-2-5: the guide said a claim stays open when every reply was answered or
+    withdrawn. The ledger keeps a claim contested while its owner's answer stands unanswered by
+    any ruling (the guide's own Contested entry calls that Defended), and sends it back to open
+    when every rebut against it is withdrawn (F52). The guide says so, in English and in Chinese."""
+    log, _ = reply(claim([]), "B", "A1", "rebut")
+    answered, _ = reply(log, "A", "A1", "clarify", 3)
+    withdrawn, _ = reply(log, "B", "A1", "concede", 3, active=[*ACTIVE, "D"])
+    assert [view(each)["claims"]["A1"]["status"] for each in (log, answered, withdrawn)] == [
+        "contested", "contested", "open",
+    ]  # fmt: skip
+
+    english = Path("docs/user_guide.md").read_text(encoding="utf-8")
+    chinese = Path("docs/user_guide_zh.md").read_text(encoding="utf-8")
+
+    def definition(text: str, pattern: str) -> str:
+        found = re.search(pattern, text)
+        assert found is not None, pattern
+        return found.group(1)  # what the guide says, inside the brackets, of the open state
+
+    opened = definition(english, r"Open \(no rebut stands against it:([^)]*)\)")
+    assert "every rebut against it was withdrawn" in opened and not re.search("answered", opened)
+    opened_zh = definition(chinese, r"未决（没有成立的反驳：([^）]*)）")
+    assert "针对它的反驳都已撤回" in opened_zh and "答复" not in opened_zh

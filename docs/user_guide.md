@@ -327,7 +327,7 @@ follows the debate live. "Must answer" comes last, under what the open tab shows
 with the turn and the next seat still owe, such as "A1 attacked by B Lin" or "Q1 asked by A Ana".
 
 - "Claims": every claim by state, with its replies. Open (no rebut stands against it: nobody
-  replied, or every reply was answered or withdrawn; it is not agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
+  rebutted it, or every rebut against it was withdrawn; it is not agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
   ruling who was right), Conceded, Agreed (every other active debater conceded it; the seats
   agree, that is not a checked fact) and Unanswered (attacked, told to answer, spoke again and did
   not). "Show in stream" narrows the stream to one claim's speeches and names the claim in the
