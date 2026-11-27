@@ -112,7 +112,12 @@ export const useDraft = defineStore('draft', () => {
    * The brief is the one the follow-up dialog wrote for this parent, when it kept one (I-040). */
   async function beginFromParent(workspace: string, parentId: string, fallbackSeats: DraftSeat[]) {
     const mine = ++parentTicket
-    createKey.value = crypto.randomUUID()
+    // The dialog's button runs this before each create, so the key stays while the same parent's
+    // earlier attempt made no draft: a press made again after its create's answer was lost
+    // returns that draft, not a second one (B9, ADWEB-12; read before the store is reset).
+    const again =
+      fromDebateId.value === parentId && ws.value === workspace && debate.value === null && createKey.value !== ''
+    if (!again) createKey.value = crypto.randomUUID()
     if (ws.value !== workspace) names.value = new Map()
     ws.value = workspace
     debate.value = null

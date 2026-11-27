@@ -23,6 +23,32 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps the key when the follow-up dialog is pressed again after a lost answer (ADWEB-27)', async () => {
+  const bodies: Record<string, unknown>[] = []
+  vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
+    if (url.pathname.endsWith('/debates/p1')) return Promise.resolve(ok({ ...debate('p1', 'Again?'), status: 'completed' }))
+    if (init?.method === 'POST' && url.pathname === '/ad/v1/w/team_1/debates') {
+      bodies.push(JSON.parse(String(init.body)))
+      return bodies.length === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(ok(debate('d2', 'Again?')))
+    }
+    return Promise.resolve(ok({ members: [], next_cursor: null }))
+  })
+  const draft = useDraft()
+  // FollowUpDialog's primary button: beginFromParent, then create. The first create is committed
+  // and its answer lost; the host presses it once more.
+  await draft.beginFromParent('team_1', 'p1', [])
+  await expect(draft.create()).rejects.toBeInstanceOf(ApiError)
+  await draft.beginFromParent('team_1', 'p1', [])
+  expect(await draft.create()).toBe('d2')
+  expect(bodies).toHaveLength(2)
+  expect(bodies[1].idempotency_key).toBe(bodies[0].idempotency_key)
+
+  await draft.beginFromParent('team_1', 'p1', []) // that follow-up's draft exists: a new one is another create
+  await draft.create()
+  expect(bodies).toHaveLength(3)
+  expect(bodies[2].idempotency_key).not.toBe(bodies[0].idempotency_key)
+})
+
 it('sends the same key with a create asked for again after a lost answer, and a new key for a new draft', async () => {
   const bodies: Record<string, unknown>[] = []
   vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
