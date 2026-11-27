@@ -122,7 +122,7 @@
   "speech_outcome.AGENT_FAILED": "The seat did not give a speech.",
   "speech_outcome.AGENT_NEEDS_INPUT": "The remote agent asked for input instead of giving a speech.",
   "speech_outcome.AGENT_NOT_VERIFIED": "The remote agent has not passed its check, or its card changed.",
-  "speech_outcome.AGENT_OFFLINE": "Nobody could take this turn: a connected seat left it unclaimed for 60 seconds, or the human seat had no holder.",
+  "speech_outcome.AGENT_OFFLINE": "Nobody could take this turn: a connected seat left it unclaimed for 60 seconds, or the human seat had no holder who is still a member of the workspace.",
   "speech_outcome.AGENT_REJECTED": "The remote agent rejected this turn.",
   "speech_outcome.AGENT_TIMEOUT": "The seat did not answer before the turn's deadline.",
   "speech_outcome.AGENT_UNREACHABLE": "The remote agent could not be reached.",

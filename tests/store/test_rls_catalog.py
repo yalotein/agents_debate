@@ -182,6 +182,21 @@ def test_only_the_app_may_record_a_refusal(owner):
     ) == [(True, False)]
 
 
+def test_only_the_runner_may_ask_whether_a_seat_s_holder_is_still_a_member(owner):
+    """ADFIX-3-1: the runner's wait on a human turn asks it once per look (migration 0008). The
+    API frees the seats itself at members.remove and holds no way to ask."""
+    left = "agents_debate.ad_seat_holder_left(uuid)"
+    assert rows(
+        owner,
+        "SELECT has_function_privilege('ad_app', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_runner', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_migrate', %s, 'EXECUTE')",
+        left,
+        left,
+        left,
+    ) == [(False, True, True)]
+
+
 @pytest.mark.parametrize("role", sorted(LIMITS))
 def test_runtime_roles_carry_their_limits(owner, role):
     connections, statement, lock, idle = LIMITS[role]

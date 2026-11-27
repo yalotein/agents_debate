@@ -6,8 +6,9 @@ turn row becomes ``offered`` with the instruction, the system prompt and a deadl
 ``turns.submit`` or ``turns.decline``; the runner reads the row once a second, in a short
 transaction each time, so it holds no database connection and no CLI slot while it waits (E7).
 A connected seat nobody claims within 60 s is ``AGENT_OFFLINE``; a person gets the whole
-deadline, unless the seat has no holder any more: its turn fails at once (ADENG-25). A turn
-past its deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
+deadline, unless nobody can answer: the seat has no holder any more (ADENG-25), or its holder
+is no longer a member of the workspace (ADFIX-3-1). Such a turn fails at once. A turn past its
+deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
 before a resume is waited on again with its own deadline (B17). An ``a2a`` seat's turn is made
 by the runner itself, like a local CLI's: ``bind_remotes`` gives its provider the registered
 agent and its load caps (section 9.2).
@@ -150,8 +151,8 @@ def _result(text: str | None, code: str | None) -> AgentResult:
 def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> AgentResult:
     """Offer the driver's open turn and wait for its holder's answer. The offer counts as made
     once its commit landed: a refused commit leaves the turn unoffered, and the next round
-    offers it again (ADENG-20). A human seat nobody holds any more fails its turn at once
-    (ADENG-25)."""
+    offers it again (ADENG-20). A human seat nobody can answer fails its turn at once
+    (ADENG-25, ADFIX-3-1)."""
     turn, claim = driver.turn, driver.claim
     assert turn is not None and driver.engine is not None
     # What the instruction told the seat to answer (design 11 4.3), labels and letters only.
@@ -180,7 +181,8 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
                             round_=turn["round"], seat_id=turn["seat_id"],
                         )  # fmt: skip
                 done = (
-                    _result(None, "AGENT_OFFLINE") if left and _left_turn(conn, turn["id"])
+                    _result(None, "AGENT_OFFLINE")
+                    if left and _left_turn(conn, turn["id"], left == GONE)
                     else _look(conn, turn["id"], kind, time.monotonic() - started)
                 )  # fmt: skip
             offered = True  # the commit landed (ADENG-20)
@@ -195,35 +197,51 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
             return _result(None, "STOPPED")
 
 
-def _unheld(conn: psycopg.Connection, turn_id: str, kind: str) -> bool:
-    """A human seat's turn nobody can take: its holder left the seat (``seats.assign`` with
-    ``release`` clears ``user_id``, and puts a claimed turn back on offer) and nobody claimed
-    the turn (ADENG-25). Other kinds have no holder to lose."""
+#: Why a human seat's turn can no longer be taken (``_unheld``).
+NOBODY, GONE = "nobody", "gone"
+
+
+def _unheld(conn: psycopg.Connection, turn_id: str, kind: str) -> str | None:
+    """Why a human seat's turn can no longer be taken, or None when it can. ``NOBODY``: the
+    holder left the seat (``seats.assign`` with ``release`` clears ``user_id`` and puts a
+    claimed turn back on offer) and nobody claimed the turn (ADENG-25). ``GONE``: the holder is
+    no longer a live member of the workspace, the turn offered or claimed (ADFIX-3-1). A
+    membership ends by more roads than ``members.remove`` (the memory service's own team screen
+    and commands), and each leaves ``user_id`` on the seat; the store's gate refuses a former
+    member, so no answer of theirs can ever land. The lookup is the gate's own, once per look,
+    through a definer that answers only for a seat of the transaction's workspace. Other kinds
+    have no holder to lose."""
     if kind != "human":
-        return False
+        return None
     row = conn.execute(
-        "SELECT s.user_id IS NULL AND t.claimed_at IS NULL FROM agents_debate.turns t"
-        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.id = %s",
+        "SELECT s.user_id IS NULL AND t.claimed_at IS NULL,"
+        " s.user_id IS NOT NULL AND agents_debate.ad_seat_holder_left(s.id)"
+        " FROM agents_debate.turns t JOIN agents_debate.seats s ON s.id = t.seat_id"
+        " WHERE t.id = %s",
         (turn_id,),
     ).fetchone()
     assert row is not None  # the turn's row and its seat's
-    return bool(row[0])
+    return GONE if row[1] else NOBODY if row[0] else None
 
 
-def _left_turn(conn: psycopg.Connection, turn_id: str) -> bool:
-    """Fail the turn of a seat nobody holds, from whichever open state its row is in, as a
-    connected turn nobody claimed fails: the row is left ``offered`` with its code, which
-    ``turns.next`` therefore cannot claim, and the accept transaction stores the failure. A
-    ``pending`` row with the code alone is stored by no one: the accept-once update takes
-    ``offered``, ``claimed`` and ``submitted`` rows only, so it raised ``LeaseLost`` and the
-    debate ended ``reclaim_limit`` (ADFIX-2-1). False when a holder claimed the turn between
-    the read and this write."""
+def _left_turn(conn: psycopg.Connection, turn_id: str, gone: bool) -> bool:
+    """Fail the turn of a seat nobody can answer, as a connected turn nobody claimed fails: the
+    row is left ``offered`` with its code, which ``turns.next`` therefore cannot claim, and the
+    accept transaction stores the failure. From ``pending`` or ``offered`` with no claim on it;
+    a turn the departed holder claimed (``gone``) is taken from ``claimed`` as well: only the
+    seat's holder can claim its turn (``turns._holder``), so the claim is the former member's,
+    and their answer could never pass the gate (ADFIX-3-1). A ``pending`` row with the code
+    alone is stored by no one: the accept-once update takes ``offered``, ``claimed`` and
+    ``submitted`` rows only, so it raised ``LeaseLost`` and the debate ended ``reclaim_limit``
+    (ADFIX-2-1). False when a holder claimed the turn between the read and this write, or its
+    code is on the row already."""
     return bool(
         conn.execute(
             "UPDATE agents_debate.turns SET status = 'offered', error_code = 'AGENT_OFFLINE'"
-            " WHERE id = %s AND status IN ('pending', 'offered')"
-            " AND error_code IS NULL AND claimed_at IS NULL",
-            (turn_id,),
+            " WHERE id = %s AND error_code IS NULL"
+            " AND (status IN ('pending', 'offered') AND claimed_at IS NULL"
+            "      OR status = 'claimed' AND %s)",
+            (turn_id, gone),
         ).rowcount
     )
 

@@ -5,6 +5,8 @@ answers as the real one would, and can refuse a commit, shows what the offer's t
 hold. An offer whose commit was refused is made again and stored once (R2 lenses:ADENG-20), and
 a human seat nobody holds fails its turn at once instead of waiting its whole deadline
 (R2 lenses:ADENG-25), in a row the accept transaction of the speech takes (R2 fixes:ADFIX-2-1).
+So does a human seat whose holder is still on it but no longer a member of the workspace
+(R3 fixes:ADFIX-3-1).
 """
 
 from contextlib import contextmanager
@@ -23,13 +25,16 @@ LOOKED = 20  # looks after which the wait is ended, as a stop would end it
 class Store:
     """The turn's row and the debate's events. A transaction's writes land when its commit does;
     the first ``refused`` commits are refused and land nothing. Once the turn is offered or
-    claimed, a holder who is there answers on the ``answers_on``-th look. The accept-once write
-    of a speech (``accepted.py``) takes an ``offered``, ``claimed`` or ``submitted`` row, as the
-    store's does, and no other."""
+    claimed, a holder who is there answers on the ``answers_on``-th look. ``holder`` false: the
+    seat was released; ``gone``: its holder is no longer a member of the workspace, and still on
+    it. The accept-once write of a speech (``accepted.py``) takes an ``offered``, ``claimed`` or
+    ``submitted`` row, as the store's does, and no other."""
 
-    def __init__(self, refused: int = 0, holder: bool = True, answers_on: int = 2):
+    def __init__(
+        self, refused: int = 0, holder: bool = True, answers_on: int = 2, gone: bool = False
+    ):
         self.status, self.text, self.error, self.seq = "pending", None, None, None
-        self.holder, self.answers_on = holder, answers_on
+        self.holder, self.answers_on, self.gone = holder, answers_on, gone
         self.events: list[tuple[str, dict]] = []
         self.offers = 0  # the writes to ``offered`` that landed
         self.looks, self.commits = 0, 0
@@ -79,7 +84,11 @@ class Conn:
         store, pending = self.store, self.pending
         taken = store.status in ("offered", "claimed")
         if sql.startswith("UPDATE agents_debate.turns SET status = 'offered', error_code"):
-            if not store.holder and store.status in ("pending", "offered") and store.error is None:
+            # As the statement says: no code yet, and offered to nobody, or claimed by a
+            # departed holder.
+            if store.error is None and (
+                store.status in ("pending", "offered") or (store.status == "claimed" and params[-1])
+            ):
                 pending.append(store.fail)
                 return None, 1
             return None, 0  # a holder claimed it meanwhile, or its code is on the row already
@@ -89,7 +98,7 @@ class Conn:
             pending.append(store.offer)
             return (datetime.now(UTC) + timedelta(seconds=900),), 1
         if sql.startswith("SELECT s.user_id IS NULL AND t.claimed_at IS NULL"):
-            return (not store.holder and store.status != "claimed",), 0
+            return (not store.holder and store.status != "claimed", store.gone), 0
         if sql.startswith("SELECT status, text, error_code"):
             store.looks += 1
             if taken and store.holder and store.looks >= store.answers_on:
@@ -207,6 +216,59 @@ def test_a_holder_who_leaves_during_the_wait_ends_the_turn_at_the_next_look(monk
     assert result.error == "AGENT_OFFLINE"
     assert [kind for kind, _payload in fake.events] == ["turn.offered"] and fake.error is not None
     assert fake.looks == 1  # not the 900 s of its deadline
+
+
+def test_a_holder_removed_from_the_workspace_fails_the_turn_they_still_hold(monkeypatch):
+    """R3 fixes:ADFIX-3-1: a membership ended outside ``members.remove`` (the memory service's
+    own team screen and commands) left the seat's holder in place, and the runner, which knew
+    only a released seat, waited each of that seat's turns out to its deadline (900 s), though
+    the store's gate refuses a former member. The holder is looked up at every look now."""
+    fake = Store()
+
+    def wait(_seconds: float) -> bool:  # the owner removes the holder from the workspace
+        fake.gone = True
+        return fake.looks >= LOOKED  # a stop, should the turn never end
+
+    wired(monkeypatch, fake)
+    result = seats.offer(driver(fake, wait), "human", "Speak.", "Be honest.")
+
+    assert result.error == "AGENT_OFFLINE"
+    assert fake.holder is True  # the seat was not released: nothing but the lookup knew
+    assert [kind for kind, _payload in fake.events] == ["turn.offered"]
+    assert fake.looks == 1  # not the 900 s of its deadline
+
+
+def test_a_turn_never_offered_to_a_departed_holder_fails_before_the_offer(monkeypatch):
+    fake = Store(gone=True)
+    wired(monkeypatch, fake)
+
+    result = seats.offer(driver(fake), "human", "Speak.", "Be honest.")
+
+    assert result.error == "AGENT_OFFLINE"
+    assert (fake.status, fake.error, fake.offers, fake.looks) == ("offered", "AGENT_OFFLINE", 0, 0)
+    assert fake.events == []
+
+
+def test_a_turn_the_departed_holder_had_claimed_fails_at_once_too(monkeypatch):
+    """The claim is the former member's, the only one the seat's holder could make; their answer
+    could never pass the store's gate, so the turn is not waited to its deadline either."""
+    fake = Store(gone=True)
+    fake.status = "claimed"  # the holder took the turn before they left the workspace
+    wired(monkeypatch, fake)
+
+    result = seats.offer(driver(fake), "human", "Speak.", "Be honest.")
+
+    assert result.error == "AGENT_OFFLINE"
+    assert (fake.status, fake.error, fake.looks) == ("offered", "AGENT_OFFLINE", 0)
+
+
+def test_a_claimed_turn_of_a_member_is_waited_on_as_before(monkeypatch):
+    fake = Store()
+    fake.status = "claimed"
+    wired(monkeypatch, fake)
+
+    assert seats.offer(driver(fake), "human", "Speak.", "Be honest.").result == "My speech."
+    assert fake.error is None
 
 
 def test_a_connected_seat_has_no_holder_to_lose(monkeypatch):

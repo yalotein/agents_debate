@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..errors import ApiError
+from ..errors import AmError, ApiError
 from .context import Ctx
 from .debates import Strict
 
@@ -158,7 +158,9 @@ def remove_member(ctx: Ctx, req: UserRef) -> None:
     before AM lets them go, the store's gate refusing a former member; when AM then refuses
     the leave (the last owner) or cannot be asked, the seats are given back first, so that a
     leave that did not happen changes nothing (ADFIX-3-2). For anyone else AM is asked first:
-    its refusal releases nothing."""
+    its refusal releases nothing, but one answer is no refusal: the member is already gone
+    (their membership ended elsewhere, or a retry found the store's own freeing of the seats
+    failed after AM's 204), and their seats are freed all the same (ADFIX-3-1)."""
     if req.user_id in ("me", ctx.user_id):
         freed = _release_seats(ctx, ctx.user_id)
         try:
@@ -167,7 +169,11 @@ def remove_member(ctx: Ctx, req: UserRef) -> None:
             _give_back(ctx, freed)
             raise
     else:
-        _remove(ctx, req)
+        try:
+            _remove(ctx, req)
+        except AmError as gone:
+            if gone.code != "NOT_FOUND" or gone.details.get("object") != "member":
+                raise
         _release_seats(ctx, req.user_id)
 
 

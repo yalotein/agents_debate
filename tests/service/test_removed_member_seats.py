@@ -5,7 +5,8 @@ which fails a human turn at once only when nobody holds the seat, waited the tur
 holder who could never answer. No Postgres or agents_memory here: the store's transaction and
 the platform are fakes, and the tests read what each was asked, in order. The wait rule this
 feeds is read against real rows in tests/integration/test_run_and_waits.py (gate tier 2).
-A leave the platform refuses, or that fails on its way, gives the freed seats back (ADFIX-3-2).
+A leave the platform refuses, or that fails on its way, gives the freed seats back (ADFIX-3-2),
+and a member the platform no longer knows has their seats freed all the same (ADFIX-3-1).
 """
 
 from __future__ import annotations
@@ -282,3 +283,39 @@ def test_a_refused_leave_of_a_leaver_who_holds_no_seat_opens_no_second_transacti
         run(am, "me")
 
     assert am.trace == [("store", TEAM, GONE), ("am", "DELETE", f"/teams/{TEAM}/members/me")]
+
+
+def test_a_member_the_platform_no_longer_knows_has_their_seats_freed_all_the_same(monkeypatch):
+    """R3 fixes:ADFIX-3-1: the platform answers "no such member" when the membership ended
+    elsewhere (its own team screen and commands), or when an owner retries a removal whose
+    store transaction failed after the platform's 204. The seats stayed held, and the retry was
+    refused: the runner then waited each of their turns out to its deadline."""
+    seat = (uuid4(), uuid4(), 0)
+    no_member = AmError(
+        404,
+        {
+            "error": {
+                "code": "NOT_FOUND",
+                "message": "no such member",
+                "details": {"object": "member"},
+            }
+        },
+    )
+    trace, store = remove(monkeypatch, OWNER, GONE, [seat], refusal=no_member)
+
+    assert trace == [("am", "DELETE", f"/teams/{TEAM}/members/{GONE}"), ("store", TEAM, OWNER)]
+    assert store.with_prefix(FREED) == [(None, seat[0])]
+    assert store.with_prefix(REOFFERED) == [(seat[0],)]
+
+
+def test_another_not_found_is_passed_on_and_frees_nothing(monkeypatch):
+    no_team = AmError(
+        404,
+        {"error": {"code": "NOT_FOUND", "message": "no such team", "details": {"object": "team"}}},
+    )
+    am, store = ask(monkeypatch, OWNER, [(uuid4(), uuid4(), 0)], refusal=no_team)
+
+    with pytest.raises(AmError, match="NOT_FOUND"):
+        run(am, GONE)
+
+    assert am.trace == [("am", "DELETE", f"/teams/{TEAM}/members/{GONE}")] and store.asked == []

@@ -84,8 +84,11 @@ agents-debate migrate           # runs as ad_migrate through AD_MIGRATE_DSN
   database, must be a superuser (or a role that may act as the three roles),
   and is never stored.
 - `migrate` applies `agents_debate/migrations/*.sql` in one transaction and
-  refuses any role that does not own the schema. Rollback files sit in
-  `migrations/rollback/` and are run by hand.
+  refuses any role that does not own the schema. Only what `schema_migrations`
+  has not recorded is applied, so a re-run changes nothing: run it again after
+  an upgrade, before the new build starts (the runner asks the store at every
+  look whether a human seat's holder is still a member, migration 0008).
+  Rollback files sit in `migrations/rollback/` and are run by hand.
 
 ## Import old archives
 

@@ -83,7 +83,7 @@ def _turn(
     holder: str | None = None, **extra,
 ) -> str:  # fmt: skip
     owner = new_user()
-    tenant = make_team(owner)
+    tenant = make_team(owner, *([holder] if holder else []))  # a holder is a member (ADFIX-3-1)
     debate = conn.execute(
         "INSERT INTO agents_debate.debates (tenant, topic, created_by, status) VALUES"
         " (%s, 'Waits', %s, 'running') RETURNING id",
@@ -132,8 +132,10 @@ def test_the_runner_reads_an_answer_a_decline_a_no_show_and_a_late_turn():
 def test_a_human_seat_nobody_holds_fails_its_turn_and_other_turns_wait():
     """R2 lenses:ADENG-25: read against real rows. A human seat's turn fails at once once its
     holder left the seat and nobody claimed the turn; a seat still held, a connected seat's
-    turn (no holder to lose) and a claimed turn are left to wait."""
-    from agents_debate.runner.seats import _left_turn, _unheld
+    turn (no holder to lose) and a claimed turn are left to wait. The holder who is no longer
+    a member is read in a runner's transaction (test_departed_holders.py): that lookup answers
+    only within the lease's context."""
+    from agents_debate.runner.seats import NOBODY, _left_turn, _unheld
 
     with connect("owner") as conn:
         unheld = _turn(conn, "offered", "5 minutes", kind="human")
@@ -141,13 +143,13 @@ def test_a_human_seat_nobody_holds_fails_its_turn_and_other_turns_wait():
         held = _turn(conn, "offered", "5 minutes", kind="human", holder=new_user())
         claimed = _turn(conn, "claimed", "5 minutes", True, kind="human")
         connected = _turn(conn, "offered", "5 minutes")
-        assert _unheld(conn, unheld, "human") is True
-        assert _unheld(conn, pending, "human") is True
-        assert _unheld(conn, held, "human") is False
-        assert _unheld(conn, claimed, "human") is False
-        assert _unheld(conn, connected, "connected") is False
-        assert _left_turn(conn, unheld) is True and _left_turn(conn, pending) is True
-        assert _left_turn(conn, unheld) is False  # its code is on the row already
+        assert _unheld(conn, unheld, "human") == NOBODY
+        assert _unheld(conn, pending, "human") == NOBODY
+        assert _unheld(conn, held, "human") is None
+        assert _unheld(conn, claimed, "human") is None
+        assert _unheld(conn, connected, "connected") is None
+        assert _left_turn(conn, unheld, False) is True and _left_turn(conn, pending, False) is True
+        assert _left_turn(conn, unheld, False) is False  # its code is on the row already
         rows = conn.execute(
             "SELECT status, error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])",
             ([unheld, pending, held, claimed, connected],),
