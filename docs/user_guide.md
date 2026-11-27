@@ -585,8 +585,9 @@ CLI, the HTTP API and MCP keep the same rule: `debates create --from-debate-id I
 debate's creator or a workspace owner. A human seat of the follow-up is yours unless you change
 who takes it: the review step and the roster show you under it, never the parent's holder. A seat
 the service no longer takes is put right before the draft is made, and the roster shows it to
-rename: a seat named as the engine names its own lines takes the default name of its letter, and
-a Codex seat (offered nowhere) becomes a Claude Code seat.
+rename or to point at an agent again: a seat named as the engine names its own lines takes the
+default name of its letter, and a Codex seat (offered nowhere), or a connected or a2a seat whose
+agent was removed after the parent ended, becomes a Claude Code seat.
 
 ## The room's Memory tab
 

@@ -116,6 +116,28 @@ describe('the create flow', () => {
     expect(inherited(claudeModel, names)[0]).toMatchObject({ kind: 'claude_code', model: 'opus' })
   })
 
+  it('makes a connected or a2a seat whose agent is gone a Claude Code seat (ADWEB-30)', () => {
+    const names: Defaults = { seats: [], debater: (letter) => `Agent ${letter}`, judge: 'Judge' }
+    // The parent ended and its agents were removed afterwards: debates.get answers the seats
+    // with no agent, and the service refuses such a seat at the first create.
+    const gone: DraftSeat[] = [
+      { name: 'Ada', stance: 'support', kind: 'claude_code', role: '', model: null },
+      { name: 'Ben', stance: 'oppose', kind: 'connected', role: '', agent: null },
+      { name: 'Cy', stance: 'neutral', kind: 'a2a', role: '', agent: null },
+    ]
+    expect(inherited(gone, names)).toEqual([
+      gone[0],
+      { name: 'Ben', stance: 'oppose', kind: 'claude_code', role: '', agent: null, model: null },
+      { name: 'Cy', stance: 'neutral', kind: 'claude_code', role: '', agent: null, model: null },
+    ])
+    expect(problems(inherited(gone, names), 'Q').errors).toEqual([]) // the roster step opens
+    const seated: DraftSeat[] = [
+      { name: 'Ada', stance: 'support', kind: 'connected', role: '', agent: 'ben-laptop' },
+      { name: 'Ben', stance: 'oppose', kind: 'a2a', role: '', agent: 'remote-one' },
+    ]
+    expect(inherited(seated, names)).toEqual(seated) // a seat that still names its agent is kept
+  })
+
   it('sends a model only for a local seat and an agent only for a connected one', () => {
     const sent = toRequest([
       { name: ' Lin ', stance: 'oppose', kind: 'human', role: 'r', model: 'opus', agent: 'x', holder: 'u1' },

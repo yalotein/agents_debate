@@ -112,26 +112,30 @@ export function estimate(seats: DraftSeat[], rounds: number) {
 }
 
 /** A parent's seats as its follow-up may create them: what the service refuses is put right
- * before the first create, so the draft is made and the roster step shows the seat to rename
- * (ADWEB-20). A Codex seat, offered nowhere, becomes a Claude Code one on the CLI's default
- * model unless its model is a Claude one; a seat named as the engine names its own lines takes
- * the default name of its letter, made unique in the roster. */
+ * before the first create, so the draft is made and the roster step shows the seat to rename or
+ * to point at an agent again (ADWEB-20, ADWEB-30). A Codex seat, offered nowhere, and a connected
+ * or a2a seat whose agent is gone (the parent answers none for it once the agent was removed)
+ * become Claude Code seats on the CLI's default model unless the model is a Claude one; a seat
+ * named as the engine names its own lines takes the default name of its letter, made unique in
+ * the roster. */
 export function inherited(seats: DraftSeat[], names: Defaults): DraftSeat[] {
   const letters = seats.filter((seat) => seat.stance !== 'judge').map((_, n) => letter(n))
   const taken = new Set(seats.filter((seat) => !reservedName(seat.name, seat.stance)).map((seat) => seat.name.trim().toLowerCase()))
   let n = 0
   return seats.map((seat) => {
-    const kind = seat.kind === 'codex' ? 'claude_code' : seat.kind
+    const remote = seat.kind === 'connected' || seat.kind === 'a2a'
+    const kind = seat.kind === 'codex' || (remote && !seat.agent) ? 'claude_code' : seat.kind
     const model = kind === seat.kind || (MODELS as readonly string[]).includes(seat.model ?? '') ? seat.model : null
+    const fixed = { kind, model, ...(kind === seat.kind ? {} : { agent: null }) }
     if (!reservedName(seat.name, seat.stance)) {
       if (seat.stance !== 'judge') n++
-      return { ...seat, kind, model }
+      return { ...seat, ...fixed }
     }
     const base = seat.stance === 'judge' ? names.judge : names.debater(letters[n])
     if (seat.stance !== 'judge') n++
     let name = base
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${base} ${k}`
     taken.add(name.toLowerCase())
-    return { ...seat, name, kind, model }
+    return { ...seat, name, ...fixed }
   })
 }

@@ -199,9 +199,9 @@ describe("a follow-up's human seats (I-056)", () => {
       if (url.pathname === '/ad/v1/w/team_01/debates' && init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         created.push(body)
-        // As the service does: a seat named as the engine names its own lines, and a Codex seat,
-        // are refused before anything is written.
-        type Sent = { name: string; kind: string; stance: Seat['stance']; role: string; model: string | null }
+        // As the service does: a seat named as the engine names its own lines, a Codex seat, and
+        // a connected or a2a seat that names no agent, are refused before anything is written.
+        type Sent = { name: string; kind: string; stance: Seat['stance']; role: string; model: string | null; agent: string | null }
         const taken = body.seats.find((s: Sent) => reservedName(s.name, s.stance))
         if (taken)
           return Promise.resolve(
@@ -210,6 +210,11 @@ describe("a follow-up's human seats (I-056)", () => {
         if (body.seats.some((s: Sent) => s.kind === 'codex'))
           return Promise.resolve(
             ok({ error: { code: 'NO_RUNNER_FOR_KIND', message: 'No runner offers this kind.', message_zh: '没有运行器提供这种席位。', request_id: 'req_1', details: { kind: 'codex' } } }, 503),
+          )
+        const nameless = body.seats.find((s: Sent) => (s.kind === 'connected' || s.kind === 'a2a') && !s.agent)
+        if (nameless)
+          return Promise.resolve(
+            ok({ error: { code: 'VALIDATION_ERROR', message: 'Some input is invalid.', message_zh: '部分输入无效。', request_id: 'req_1', details: { fields: [{ field: `seats.${body.seats.indexOf(nameless)}.agent`, reason: 'invalid' }] } } }, 400),
           )
         child = {
           ...parent('u-host'), id: 'child-1', status: 'draft', from_debate_id: PARENT,
@@ -302,6 +307,49 @@ describe("a follow-up's human seats (I-056)", () => {
       { name: 'Ada', stance: 'neutral', kind: 'claude_code', role: '', model: null, agent: null },
     ])
     expect(app.findAll('li.row').find((found) => found.text().includes('Agent A 2'))).toBeDefined() // shown there, to rename
+    check()
+    app.unmount()
+  })
+
+  it('puts right, before the first create, a connected seat whose agent is gone (ADWEB-30)', async () => {
+    const check = failOnVueWarn()
+    // The parent ended and its agents were removed afterwards: it answers its connected and a2a
+    // seats with no agent. As the seats were copied, the first create was refused (such a seat
+    // names its agent) and the roster step that would show the seat stayed shut.
+    const created = theServer('u-guest', [
+      { id: 's-a', position: 0, status: 'active', name: 'Lin', stance: 'support', kind: 'claude_code', role: '', model: null },
+      { id: 's-b', position: 1, status: 'active', name: 'Ben', stance: 'oppose', kind: 'connected', role: '', agent: null },
+      { id: 's-c', position: 2, status: 'active', name: 'Cy', stance: 'neutral', kind: 'a2a', role: '', agent: null },
+    ])
+    const draft = useDraft()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/debates/new', component: Setup },
+        { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: Setup },
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(`/w/team_01/debates/new?from=${PARENT}`)
+    await router.isReady()
+    const app = mount({ template: '<RouterView />' }, { attachTo: document.body, global: { plugins: [i18n, router] } })
+    await flushPromises()
+    expect(draft.seats.map((seat) => [seat.name, seat.kind, seat.model, seat.agent])).toEqual([
+      ['Lin', 'claude_code', null, null],
+      ['Ben', 'claude_code', null, null], // Claude Code now: the roster shows it, to point at an agent again
+      ['Cy', 'claude_code', null, null],
+    ])
+    expect(problems(draft.seats, draft.topic).errors).toEqual([])
+
+    await app.get('button.btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/w/team_01/debates/child-1/setup/roster') // past the topic step
+    expect(created).toHaveLength(1)
+    expect((created[0].seats as { kind: string; agent: string | null }[]).map((s) => [s.kind, s.agent])).toEqual([
+      ['claude_code', null], ['claude_code', null], ['claude_code', null],
+    ])
+    expect(app.findAll('li.row').find((found) => found.text().includes('Ben'))).toBeDefined()
     check()
     app.unmount()
   })
