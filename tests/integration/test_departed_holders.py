@@ -99,6 +99,11 @@ def test_in_a_runner_s_transaction_a_departed_holder_s_turns_fail_and_a_member_s
         assert _unheld(runner, turns["mine"], "human") is None  # a member keeps the whole deadline
         assert _unheld(runner, turns["nobody"], "human") == NOBODY
         assert _unheld(runner, turns["offered"], "connected") is None  # other kinds: no holder
+        # The lookup itself: true for a held seat whose holder is gone, false for a seat nobody
+        # holds, which has no holder who could leave.
+        left = "SELECT agents_debate.ad_seat_holder_left(%s)"
+        assert runner.execute(left, (seats["offered"],)).fetchone() == (True,)
+        assert runner.execute(left, (seats["nobody"],)).fetchone() == (False,)
         assert _left_turn(runner, turns["offered"], True) is True
         assert (
             _left_turn(runner, turns["claimed"], True) is True
@@ -122,7 +127,7 @@ def test_in_a_runner_s_transaction_a_departed_holder_s_turns_fail_and_a_member_s
         runner.execute(
             "SELECT agents_debate.ad_set_runner_context(%s, %s, %s)", (other, RUNNER, EPOCH)
         )
-        # The lookup answers only within the seat's own workspace, and for a held seat alone.
+        # Another workspace's context: the same seat, and the lookup answers nothing.
         assert runner.execute(
             "SELECT agents_debate.ad_seat_holder_left(%s)", (seats["offered"],)
         ).fetchone() == (None,)
