@@ -196,3 +196,53 @@ describe('the LIVE NOW band while an earlier ask is still in flight (ADWEB-8)', 
     shell.unmount()
   })
 })
+
+describe('the LIVE NOW band after a workspace switch (ADWEB-22)', () => {
+  /** Team A has a live debate; team B's running list fails. */
+  const lists = (method: string, url: URL): Answer => {
+    if (method !== 'GET' || !url.pathname.endsWith('/debates')) return undefined
+    const team = url.pathname.includes('team_a') ? 'a' : 'b'
+    const status = url.searchParams.get('status')
+    if (team === 'b' && status === 'running') return Promise.reject(new Error("team B's list is down"))
+    return ok({ items: status === 'running' && team === 'a' ? [listed('d-a', 'Debate a-live')] : [], next_cursor: null })
+  }
+
+  it('leaves the earlier workspace\'s debates at once, with their Open links, even while the new list fails', async () => {
+    server(lists)
+    const { page, router, shell } = await openTeamPage(Debates, '/w/team_a')
+    expect(page.text()).toContain('Debate a-live') // team A's band has answered
+
+    await router.push('/w/team_b')
+    await flushPromises()
+
+    expect(page.text()).not.toContain('Debate a-live') // gone before anything of team B answers
+    expect(page.findAll('a').filter((link) => link.attributes('href')?.includes('/d-a'))).toHaveLength(0)
+    expect(page.findAll('[data-testid="live-round"]')).toHaveLength(0) // and it stays gone: B's list failed
+    shell.unmount()
+  })
+
+  it('shows the new workspace\'s debates once its list answers', async () => {
+    let release = () => undefined as void
+    const held = new Promise<void>((done) => { release = done })
+    const slow = (method: string, url: URL): Answer => {
+      if (method !== 'GET' || !url.pathname.endsWith('/debates')) return undefined
+      const team = url.pathname.includes('team_a') ? 'a' : 'b'
+      const status = url.searchParams.get('status')
+      if (team === 'b' && status === 'running') return held.then(() => ok({ items: [listed('d-b', 'Debate b-live')], next_cursor: null }))
+      return ok({ items: status === 'running' && team === 'a' ? [listed('d-a', 'Debate a-live')] : [], next_cursor: null })
+    }
+    server(slow)
+    const { page, router, shell } = await openTeamPage(Debates, '/w/team_a')
+    expect(page.text()).toContain('Debate a-live')
+
+    await router.push('/w/team_b')
+    await flushPromises()
+    expect(page.text()).not.toContain('a-live')
+
+    release()
+    await flushPromises()
+    expect(page.text()).toContain('Debate b-live')
+    expect(page.text()).not.toContain('a-live')
+    shell.unmount()
+  })
+})

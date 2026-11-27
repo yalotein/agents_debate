@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The LIVE NOW band of the workspace home (design 32 section 7.3): queued, running and paused debates.
 // With none it is one line, not empty cards (DUI-14). The page refreshes it with the list.
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { debates_list, LIVE, type ListedDebate } from '../api/debates'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -20,7 +20,14 @@ async function load() {
   if (asked !== ticket || team !== props.ws) return
   live.value = pages.flatMap((page) => page.items)
 }
-onMounted(() => load().catch(() => undefined)) // a failure shows in the list below, once
+// The band lives as long as the workspace home, whose own instance survives a switch to another
+// workspace: the earlier workspace's debates leave it at once, not when the new list answers
+// (or never, when that fails), and it is read again for the workspace the page is on now
+// (ADWEB-22), as the invites tab is (ADWEB-2).
+watch(() => props.ws, () => {
+  live.value = null
+  void load().catch(() => undefined) // a failure shows in the list below, once
+}, { immediate: true })
 defineExpose({ load })
 </script>
 
