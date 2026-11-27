@@ -209,7 +209,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**Debater ≠ LLM call**: every debater turn runs through the debater's CLI (Claude Code through the service; Codex only in the in-process engine); available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — each source carries `verified` (URL responded, not fact-checked) and `format_valid` (well-formed locator). Search activity is reported separately from citation status. Full architecture in [docs/architecture.md](docs/architecture.md).
+**Debater ≠ LLM call**: every debater turn runs through the debater's CLI (Claude Code; Codex is offered nowhere in this version, ruling F35); available search tools depend on the provider and its configuration. Agents are prompted to search for supporting sources, and extracted citations get a bounded URL response check (HEAD with a one-byte ranged-GET fallback, 5s timeout, at most 4 probes per speech, a link past that or hit by a network error is "not checked", never failed; `AGENTS_DEBATE_CITATION_CHECK=0` disables) on top of regex format-checking — each source carries `verified` (URL responded, not fact-checked) and `format_valid` (well-formed locator). Search activity is reported separately from citation status. Full architecture in [docs/architecture.md](docs/architecture.md).
 
 ## 🧪 Tests
 
@@ -223,7 +223,7 @@ bash scripts/gate_local.sh --tier 2                            # the whole gate,
 ## 🗺️ Roadmap
 
 - [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration with cross-debate memory recall
-- [x] Codex CLI provider, for the in-process engine — local authenticated CLI, read-only sandbox; offered by no runner yet
+- [x] Codex CLI provider — written, offered nowhere in this version (ruling F35): its sandbox blocks writes, not reads, so no runner offers it and the in-process engine refuses it too, until a Codex read canary prints REFUSED
 - [ ] v0.2 — richer memory retrieval
 - [ ] v1.0 — plugin API for custom providers/nodes, one-command Docker deploy, packaged releases
 

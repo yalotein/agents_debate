@@ -97,14 +97,24 @@ SWITCH_ALONE = (
     "且要设置 `AD_ENABLE_CODEX=1`",
 )
 
+#: Nor that one face still offers Codex (R3 lenses:ADSEC-5): the in-process engine refuses it too.
+STILL_OFFERED = (
+    "only in the in-process engine",
+    "for the in-process engine",
+    "Codex runs in a read-only sandbox",
+    "只在进程内引擎中",
+    "提供方（进程内引擎）",
+)
+
 
 @pytest.mark.parametrize("guide", GUIDES)
 def test_a_guide_that_names_the_switch_says_it_opens_no_codex_debater(guide):
     """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the guides said the in-process CodexProvider runs
     on AD_ENABLE_CODEX=1 alone. Ruling F35: never offered, even with the switch, until a Codex
-    read canary prints REFUSED, and there is none."""
+    read canary prints REFUSED, and there is none. R3 lenses:ADSEC-5: no guide puts Codex back
+    into the in-process engine, where it is refused like everywhere else."""
     text = (ROOT / guide).read_text(encoding="utf-8")
     assert "AD_ENABLE_CODEX" in text
     assert "offered nowhere" in text or "一律拒绝" in text  # the one statement, English or Chinese
-    for claimed in SWITCH_ALONE:
+    for claimed in SWITCH_ALONE + STILL_OFFERED:
         assert claimed not in text, claimed

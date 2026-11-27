@@ -205,7 +205,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每次辩手发言都通过辩手的 CLI 执行（服务运行的是 Claude Code；Codex 只在进程内引擎中）；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
+**辩手 ≠ LLM 调用**：每次辩手发言都通过辩手的 CLI 执行（Claude Code；本版本不提供 Codex，裁定 F35）；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
 提取出的引用除了正则格式检查之外，还会做一次有上限的 URL 响应检查（HEAD，失败时回退到单字节的 range GET，5 秒超时，每次发言最多 4 次探测；超出上限或遇到网络错误的链接记为“未检查”，从不记为失败；`AGENTS_DEBATE_CITATION_CHECK=0` 可关闭）。
 每个来源带有 `verified`（URL 有响应，未核实内容）和 `format_valid`（定位符格式正确）。搜索活动单独报告，与引用状态分开。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
@@ -222,7 +222,7 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 ## 🗺️ 路线图
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
-- [x] Codex CLI 提供方（进程内引擎）— 使用本机登录状态并在只读沙箱中运行；尚无运行器提供
+- [x] Codex CLI 提供方 — 已写好，但本版本无处提供（裁定 F35）：它的沙箱只阻止写入、不阻止读取，所以在出现打印 REFUSED 的 Codex 读取探测之前，没有运行器提供它，进程内引擎也一律拒绝它
 - [ ] v0.2 — 更丰富的记忆检索
 - [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 
