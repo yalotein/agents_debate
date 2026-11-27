@@ -4,10 +4,10 @@ Design 11 section 9.3, design 10 section 5, rulings B5 and B17. The runner offer
 ``connected`` or ``human`` seat on its row; the holder takes it with ``turns.next`` and gets a
 one-turn ``turn_token`` (only its SHA-256 is stored). A second ``turns.next`` by the same holder
 returns the same turn with a new token, and the old one answers ``SEAT_NOT_YOURS``. A turn is
-answered once: another answer gets ``TURN_ALREADY_CLOSED``; the same speech sent again after
-its answer was lost is answered ``submitted`` again, by the rule B17 gives ``turns.next``
-(ADENG-22). The API stores the text and marks the turn ``submitted``; the runner accepts it in
-the transaction that stores the speech.
+answered once: another answer gets ``TURN_ALREADY_CLOSED``; the same speech, or the same
+decline, sent again after its answer was lost is answered ``submitted`` again, by the rule B17
+gives ``turns.next`` (ADENG-22, ADENG-3). The API stores the text and marks the turn
+``submitted``; the runner accepts it in the transaction that stores the speech.
 
 The holder of a connected seat is its agent (a seat token, or its owner's own credential with
 ``agent_id``); the holder of a human seat is the person ``seats.assign`` gave it to. A long poll
@@ -242,8 +242,25 @@ def submit(ctx: Ctx, req: SubmitRequest) -> Answered:
     return Answered(turn_id=req.turn_id, status="submitted")
 
 
+def _declined_already(ctx: Ctx, req: DeclineRequest) -> bool:
+    """Whether this very decline is stored already: the turn is ``submitted`` with
+    ``AGENT_DECLINED``, or the runner stored its failure (the row is then ``failed`` with the same
+    code and keeps the claim), held by this caller with this token. A send made again after its
+    answer was lost is answered as the first one was, by the rule ``_stored_already`` gives
+    ``turns.submit`` (ADENG-22, ADENG-3); every other send on a closed turn is refused as before."""
+    status, claimed_by, digest, _open, code, _kind, owner, _text = _lock_turn(ctx, req.turn_id)
+    return (
+        status in ("submitted", "failed")
+        and code == "AGENT_DECLINED"
+        and _mine(ctx, claimed_by, owner)
+        and _with_token(digest, req.turn_token)
+    )
+
+
 def decline(ctx: Ctx, req: DeclineRequest) -> Answered:
     """``AGENT_DECLINED``: the runner records ``speech.failed`` and the breaker counts it."""
+    if _declined_already(ctx, req):  # the first decline committed; its answer was lost
+        return Answered(turn_id=req.turn_id, status="submitted")
     _claimed(ctx, req.turn_id, req.turn_token)
     ctx.conn.execute(
         "UPDATE agents_debate.turns SET status = 'submitted', error_code = 'AGENT_DECLINED',"

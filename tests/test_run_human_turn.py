@@ -9,16 +9,22 @@ reads (R1 fixes:ADFIX-9): the API alone knows whether the turn still takes it.
 """
 
 import argparse
+import hashlib
 import io
 import sys
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
+from agents_debate.errors import ApiError
 from agents_debate.faces import compose
+from agents_debate.service import turns
 
 START = datetime(2026, 11, 27, 9, tzinfo=UTC)
 SEAT = "00000000-0000-0000-0000-000000000003"
+TURN = UUID(int=7)
 REFUSED = {
     "error": {
         "code": "TURN_ALREADY_CLOSED",
@@ -147,6 +153,50 @@ def test_a_speech_sent_again_because_its_answer_was_lost_is_submitted(terminal, 
     assert compose._human_turn(client, "d1", SEAT, None, "en") is None
 
     assert len(client.answers_stored()) == 2 and "submitted" in capsys.readouterr().err
+
+
+def test_a_decline_sent_again_because_its_answer_was_lost_is_submitted(terminal, capsys):
+    """R3 lenses:ADENG-3, CRITIC-3-2: nothing is typed, so ``run`` declines; the API stored the
+    decline and its answer was lost. Each answer here is the service's own ``decline`` on the
+    turn's row: it answers the same decline again as stored, and the command goes on."""
+
+    class Stored(Client):
+        """The API: the offer, then ``turns.decline`` itself on the row the store would hold; the
+        first decline's answer is lost on its way back."""
+
+        row = list(("claimed", "user:u-1", hashlib.sha256(b"tok").hexdigest(), True, None, "human",
+                    None, None))  # fmt: skip
+
+        def call(self, cap, fields, workspace):
+            if cap.id != "turns.decline":  # the offer comes from the prepared answers
+                return super().call(cap, fields, workspace)
+            self.calls.append(fields)
+
+            def execute(sql, params=None):
+                if "FOR UPDATE OF t" in sql:
+                    return SimpleNamespace(fetchone=lambda: tuple(self.row))
+                self.row[0], self.row[4] = "submitted", "AGENT_DECLINED"  # the decline is stored
+                return SimpleNamespace(fetchone=lambda: None)
+
+            try:
+                answer = turns.decline(
+                    SimpleNamespace(
+                        conn=SimpleNamespace(execute=execute), user_id="u-1", agent_id=None
+                    ),
+                    turns.DeclineRequest(**fields),
+                )
+            except ApiError as refused:
+                return refused.status, refused.envelope("en", None)
+            return (0, None) if len(self.answers_stored()) == 1 else (200, answer.model_dump())
+
+    terminal.setattr(sys, "stdin", io.StringIO("\n"))  # an empty line: nothing to say
+    client = Stored((200, {**offered(900), "turn_id": str(TURN)}))
+
+    assert compose._human_turn(client, "d1", SEAT, None, "en") is None
+
+    first, again = client.answers_stored()
+    assert first == again and first["reason"] == "no text"
+    assert "No speech typed; the turn is declined." in capsys.readouterr().err
 
 
 def test_the_turn_is_asked_for_again_until_the_api_answers(terminal):
