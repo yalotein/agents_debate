@@ -34,6 +34,7 @@ class Store:
         self.offers = 0  # the writes to ``offered`` that landed
         self.looks, self.commits = 0, 0
         self.left = refused  # the commits still to refuse
+        self.deadline = datetime.now(UTC) + timedelta(minutes=30)  # the debate row's
 
     @contextmanager
     def held(self, _claim):
@@ -108,6 +109,10 @@ class Conn:
             return None, 1
         if sql.startswith("UPDATE agents_debate.debates SET engine_state"):
             return None, 1
+        if sql.startswith(
+            "SELECT deadline_at FROM agents_debate.debates"
+        ):  # the transaction's last read
+            return (store.deadline,), 0
         raise AssertionError(sql)
 
 
@@ -178,12 +183,15 @@ def test_the_failure_of_a_seat_nobody_holds_is_stored_by_the_accept_transaction(
               "metadata": {"speech_failed": True, "error_code": result.error}}  # fmt: skip
 
     with store.held(CLAIM) as conn:  # what the speaker node's failure goes into next
-        accepted.speech(conn, CLAIM, TURN, [failed], {}, None, 0, {})
+        stored = accepted.speech(conn, CLAIM, TURN, [failed], {}, None, 0, {})
 
     assert (fake.status, fake.error) == ("failed", "AGENT_OFFLINE")
     assert [(kind, payload["code"]) for kind, payload in fake.events] == [
         ("speech.failed", "AGENT_OFFLINE")
     ]  # fmt: skip
+    assert (
+        stored == fake.deadline
+    )  # the row's deadline, as the transaction read it after (ADFIX-2-4)
 
 
 def test_a_holder_who_leaves_during_the_wait_ends_the_turn_at_the_next_look(monkeypatch):

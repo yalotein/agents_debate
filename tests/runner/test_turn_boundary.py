@@ -11,11 +11,13 @@ holds the lock shows the read takes it before anything else.
 """
 
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from agents_debate.core.state import create_initial_state
+from agents_debate.core.state import create_initial_state, create_message
 from agents_debate.engine import termination
+from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.engine.termination import limit_command
 from agents_debate.runner import drive, store
 
@@ -104,3 +106,95 @@ def test_a_resume_during_a_turn_moves_the_deadline_the_engine_holds(monkeypatch)
     before = dict(state["config"]["termination"])
     limited._current_deadline(state, moved)
     assert state["config"]["termination"] == before  # a pause limit keeps its own deadline
+
+
+def test_the_moderator_tests_the_time_limit_on_the_row_s_deadline_after_a_resume_in_a_turn(
+    monkeypatch,
+):
+    """R2 fixes:ADFIX-2-4: the engine's copy of the deadline was handed the row's only after the
+    moderator's chunk. The moderator's first act is the time limit, and its chunk comes once it
+    has run: a resume during a turn (the runner still held the debate, so load() did not run
+    again) moved the row's deadline, and the moderator, run past the old one, ended the debate
+    time_limit that much early. The accept transaction reads the row's deadline after the speech,
+    and _steps hands it to the engine before the moderator runs again. The engine's order, with
+    its real moderator node: the node decides, the seat's speech is stored, the node runs again."""
+    old = datetime.now(timezone.utc) + timedelta(minutes=10)  # read once, in load()
+    moved = old + timedelta(minutes=2)  # a two-minute pause during the turn, then a resume
+
+    class Clock(datetime):
+        at = old - timedelta(minutes=1)  # the first turn opens before the deadline load() read
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.at
+
+    monkeypatch.setattr(termination, "datetime", Clock)
+    row = SimpleNamespace(deadline=old)  # the debate's row, as the store answers it
+
+    class Conn:
+        """Answers _open's statements, the accept transaction's and nothing else."""
+
+        def execute(self, sql, params=None):
+            sql = " ".join(sql.split())
+            if sql.startswith("SELECT status, round, deadline_at"):
+                read: tuple | None = ("running", 1, row.deadline)
+            elif sql.startswith("INSERT INTO agents_debate.turns"):
+                read = ("t1", 1)
+            elif sql.startswith("SELECT deadline_at FROM agents_debate.debates"):
+                read = (row.deadline,)
+            elif sql.startswith("SELECT speech_seq IS NOT NULL"):
+                read = (False,)
+            else:
+                read = None
+            return SimpleNamespace(rowcount=1, fetchone=lambda: read, fetchall=lambda: [])
+
+    @contextmanager
+    def held(_claim):
+        yield Conn()
+
+    monkeypatch.setattr(store, "held", held)
+    monkeypatch.setattr(store, "append", lambda *_args, **_kw: 1)
+    monkeypatch.setattr(drive.accepted.booked, "write", lambda *_args, **_kw: None)
+    monkeypatch.setattr(drive.ending, "finish", lambda *_args, **_kw: None)
+    decisions: list = []
+
+    def stream(state, config, stream_mode):
+        """The engine's order: a node runs when the loop asks for what follows its predecessor."""
+        first = ModeratorNode()(state)  # the time limit first, then the first speaker
+        yield ("updates", {"moderator": first})
+        opened = {**state, **first.update}
+        yield ("values", opened)
+        row.deadline, Clock.at = moved, old + timedelta(
+            minutes=1
+        )  # paused during the turn, resumed
+        speech = create_message(first.goto.removeprefix("agent_"), "A speech.", opened)
+        spoken = {**opened, "messages": [*opened["messages"], speech]}
+        yield ("updates", {first.goto: None})
+        yield ("values", spoken)
+        decisions.append(ModeratorNode()(spoken))  # past the deadline load() read
+        yield ("updates", {"moderator": decisions[-1]})
+        yield ("values", {**spoken, **decisions[-1].update})
+
+    engine = SimpleNamespace(
+        agents={"Bo": None, "Cy": None},
+        thread_id="d1",
+        config=SimpleNamespace(
+            topic="Topic?",
+            model_dump=lambda: {},
+            agents=[
+                SimpleNamespace(model_dump=lambda name=name: {"name": name})
+                for name in ("Bo", "Cy")
+            ],
+            termination=SimpleNamespace(model_dump=lambda: {"max_rounds": 5}),
+        ),
+        graph=SimpleNamespace(stream=stream),
+    )
+    driver = drive.Driver(store.Claim("d1", "r1", 1, False), threading.Event())
+    driver.deadline = (old, "time_limit")  # what load() left, before the pause moved the row's
+    seats = {name: {"id": f"s-{name.lower()}", "kind": "claude_code"} for name in ("Bo", "Cy")}
+
+    driver._steps(engine, seats, None)
+
+    (decided,) = decisions
+    assert decided.goto == "agent_Cy"  # the row's deadline is the engine's: on to the next speaker
+    assert driver.deadline == (moved, "time_limit")

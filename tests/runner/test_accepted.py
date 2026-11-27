@@ -6,6 +6,7 @@ speech a stop killed, for a retry after a commit whose answer was lost, and for 
 runner took first.
 """
 
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -18,16 +19,20 @@ CLAIM = store.Claim("d1", "r1", 1, False)
 
 
 class Conn:
-    """Records every statement; answers the two reads of the transaction as told."""
+    """Records every statement; answers the reads of the transaction as told."""
 
-    def __init__(self, landed=False, code=None, closed_first=False):
+    def __init__(self, landed=False, code=None, closed_first=False, deadline=None):
         self.statements: list[tuple[str, object]] = []
         self.landed, self.code, self.closed_first = landed, code, closed_first
+        self.deadline = deadline  # the debate row's ``deadline_at`` as the store holds it
 
     def execute(self, sql, params=None):
         sql = " ".join(sql.split())
         self.statements.append((sql, params))
-        row = (self.landed,) if "speech_seq IS NOT NULL" in sql else (self.code,)
+        if sql.startswith("SELECT deadline_at"):
+            row = (self.deadline,)
+        else:
+            row = (self.landed,) if "speech_seq IS NOT NULL" in sql else (self.code,)
         updated = (
             0
             if self.closed_first and sql.startswith("UPDATE agents_debate.turns SET status")
@@ -85,7 +90,8 @@ def test_a_speech_is_delivered_then_stored_then_snapshotted(written):
         "UPDATE agents_debate.seats SET status = 'active'",
         "UPDATE agents_debate.turns SET status = %s, text = %s, sources = %s::jsonb",
         "UPDATE agents_debate.debates SET engine_state = %s::jsonb, reclaims = 0",
-    ]
+        "SELECT deadline_at FROM agents_debate.debates WHERE id = %s",  # last: what _steps hands the engine (ADFIX-2-4)
+    ]  # fmt: skip
     assert len(sqls) == len(beginnings)
     for sql, first in zip(sqls, beginnings):
         assert sql.startswith(first), sql
@@ -110,8 +116,23 @@ def test_a_retry_after_a_lost_answer_writes_nothing_twice(written):
 
     assert written == []
     assert [sql for sql, _params in conn.statements] == [
-        "SELECT speech_seq IS NOT NULL FROM agents_debate.turns WHERE id = %s"
+        "SELECT speech_seq IS NOT NULL FROM agents_debate.turns WHERE id = %s",
+        "SELECT deadline_at FROM agents_debate.debates WHERE id = %s",  # a read, after a retry too
     ]
+
+
+def test_the_transaction_answers_the_row_s_deadline_as_it_read_it_after_the_speech(written):
+    """R2 fixes:ADFIX-2-4: the runner hands the engine the row's deadline before the moderator,
+    whose first act tests the time limit, runs again; a resume during the turn moved it."""
+    moved = datetime.now(timezone.utc) + timedelta(minutes=12)
+
+    stored = accepted.speech(Conn(deadline=moved), CLAIM, TURN, [speech_of()], {}, None, 0, {})
+    cancelled = accepted.speech(Conn(deadline=moved), CLAIM, TURN, [], {}, None, 0, {})
+    retried = accepted.speech(
+        Conn(landed=True, deadline=moved), CLAIM, TURN, [speech_of()], {}, None, 0, {}
+    )
+
+    assert (stored, cancelled, retried) == (moved, moved, moved)  # after a speech, a stop, a retry
 
 
 def test_the_pause_the_same_write_asked_for_lands_after_the_speech(written):

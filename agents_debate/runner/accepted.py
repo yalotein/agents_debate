@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime
 from typing import Any, Optional
 
 import psycopg
@@ -30,11 +31,13 @@ def speech(
     pause: Optional[str],
     logged: int,
     letters: dict[str, str],
-) -> None:
+) -> Optional[datetime]:
     """The accept transaction: seq, turn, event, snapshot. ``new`` are the messages the seat's
     node added, ``logged`` how many ledger entries were stored already, ``letters`` a seat's
     letter by its row id; ``pause`` is a system pause's reason, landed here when the store
-    stayed away (B17)."""
+    stayed away (B17). Returns the row's ``deadline_at`` as the transaction read it after the
+    speech: a resume during the turn moved it, and the engine's copy is handed it before the
+    moderator, whose first act tests the time limit, runs again (ADFIX-2-4)."""
     mine = [m for m in new if m["agent_name"] == turn["seat"]]
     landed = conn.execute(
         "SELECT speech_seq IS NOT NULL FROM agents_debate.turns WHERE id = %s", (turn["id"],)
@@ -55,6 +58,10 @@ def speech(
         booked.write(conn, claim, (state.get("ledger") or [])[logged:], letters)
     if pause:
         store.pause(conn, claim, pause)
+    found = conn.execute(
+        "SELECT deadline_at FROM agents_debate.debates WHERE id = %s", (claim.debate_id,)
+    ).fetchone()
+    return found[0] if found else None
 
 
 def deliver(conn: psycopg.Connection, claim: Claim, turn: dict, heard: list[str]) -> None:

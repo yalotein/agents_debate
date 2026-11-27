@@ -274,15 +274,21 @@ class Driver:
             before, state = state, chunk
             if turn is not None and node and node.startswith("agent_"):
                 spoken, new = turn, state["messages"][len(before["messages"]) :]
+                after: dict = {}  # what the accept transaction read of the debate's row
                 paused = not self.persist(
-                    lambda conn, r: accepted.speech(
-                        conn, self.claim, spoken, new, state, r, self.logged, self.letters
+                    lambda conn, r: after.update(
+                        deadline_at=accepted.speech(
+                            conn, self.claim, spoken, new, state, r, self.logged, self.letters
+                        )
                     )
                 )
                 self.logged = len(state.get("ledger") or [])
                 if paused:
                     return  # paused: the stored snapshot is where the next runner starts
                 turn = None
+                # Before the moderator's next chunk, not after it (ADFIX-2-4): its first act tests
+                # the time limit on the engine's copy, which a resume during this turn left behind.
+                self._current_deadline(state, after.get("deadline_at"))
             ended = state["termination_status"].get("should_terminate")
             if node == "moderator" and not ended:
                 turn = {"seat": state["current_speaker"], "round": state["current_round"]}
