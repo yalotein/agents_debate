@@ -138,6 +138,17 @@ def test_a_speech_typed_past_the_deadline_is_sent_and_the_api_answers_it(termina
     assert len(unanswered.answers_stored()) == 1
 
 
+def test_a_speech_sent_again_because_its_answer_was_lost_is_submitted(terminal, capsys):
+    """R2 lenses:ADENG-22: the API stored the first send and its answer was lost. It answers the
+    same speech again as stored, by the rule a second ``turns.next`` has (B17; pinned on the
+    server by tests/service/test_turns_submit.py), and the command goes on to the debate."""
+    client = Client((200, offered(900)), (0, None), (200, {"turn_id": "t1"}))
+
+    assert compose._human_turn(client, "d1", SEAT, None, "en") is None
+
+    assert len(client.answers_stored()) == 2 and "submitted" in capsys.readouterr().err
+
+
 def test_the_turn_is_asked_for_again_until_the_api_answers(terminal):
     client = Client((0, None), (503, None), (200, offered(900)), (200, {"turn_id": "t1"}))
 

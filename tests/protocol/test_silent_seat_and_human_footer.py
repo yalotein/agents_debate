@@ -413,6 +413,9 @@ def test_turns_next_returns_obligations_and_submit_allows_human_prose_plus_foote
                     1,
                 )
                 return SimpleNamespace(fetchone=lambda: row)
+            if "FOR UPDATE OF t" in sql:  # the turn Lin has not answered yet
+                row = ("claimed", "user:usr_1", "digest", True, None, "human", None, None)
+                return SimpleNamespace(fetchone=lambda: row)
             if "SET status = 'submitted'" in sql:
                 self.submitted.append(params)
             return SimpleNamespace(fetchone=lambda: None)

@@ -4,8 +4,10 @@ Design 11 section 9.3, design 10 section 5, rulings B5 and B17. The runner offer
 ``connected`` or ``human`` seat on its row; the holder takes it with ``turns.next`` and gets a
 one-turn ``turn_token`` (only its SHA-256 is stored). A second ``turns.next`` by the same holder
 returns the same turn with a new token, and the old one answers ``SEAT_NOT_YOURS``. A turn is
-answered once: the second submit answers ``TURN_ALREADY_CLOSED``. The API stores the text and
-marks the turn ``submitted``; the runner accepts it in the transaction that stores the speech.
+answered once: another answer gets ``TURN_ALREADY_CLOSED``; the same speech sent again after
+its answer was lost is answered ``submitted`` again, by the rule B17 gives ``turns.next``
+(ADENG-22). The API stores the text and marks the turn ``submitted``; the runner accepts it in
+the transaction that stores the speech.
 
 The holder of a connected seat is its agent (a seat token, or its owner's own credential with
 ``agent_id``); the holder of a human seat is the person ``seats.assign`` gave it to. A long poll
@@ -19,7 +21,7 @@ import json
 import secrets
 import time
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -163,35 +165,67 @@ def next_turn(ctx: Ctx, req: NextRequest) -> Offered | None:
         time.sleep(min(POLL_S, max(0.0, until - time.monotonic())))
 
 
-def _claimed(ctx: Ctx, turn_id: UUID, token: str) -> str:
-    """Lock a turn this caller holds with this token; returns the seat's kind."""
-    row = ctx.conn.execute(
+def _lock_turn(ctx: Ctx, turn_id: UUID) -> tuple:
+    """Lock a turn's row: ``(status, claimed_by, token digest, open, error code, seat kind, the
+    seat's agent owner, the text stored on it)``."""
+    row: tuple[Any, ...] | None = ctx.conn.execute(
         "SELECT t.status, t.claimed_by, t.token_sha256, t.deadline_at > now(), t.error_code,"
-        " s.kind, a.owner_user_id FROM agents_debate.turns t JOIN agents_debate.seats s"
+        " s.kind, a.owner_user_id, t.text FROM agents_debate.turns t JOIN agents_debate.seats s"
         " ON s.id = t.seat_id LEFT JOIN agents_debate.agents a ON a.id = s.agent_id"
         " WHERE t.id = %s FOR UPDATE OF t",
         (turn_id,),
     ).fetchone()
     if row is None:
         raise ApiError("NOT_FOUND", {"object": "turn"})
-    status, claimed_by, digest, open_, code, kind, owner = row
+    return row
+
+
+def _mine(ctx: Ctx, claimed_by: str | None, owner: str | None) -> bool:
+    """Whether the caller is the holder who claimed the turn."""
     agent = getattr(ctx, "agent_id", None)
-    mine = (
-        claimed_by == f"agent:{agent}"
-        if agent
-        else claimed_by == f"user:{ctx.user_id}"
-        or (bool(claimed_by) and claimed_by.startswith("agent:") and owner == ctx.user_id)
+    if agent:
+        return claimed_by == f"agent:{agent}"
+    return claimed_by == f"user:{ctx.user_id}" or (
+        (claimed_by or "").startswith("agent:") and owner == ctx.user_id
     )
-    if not mine:
+
+
+def _with_token(digest: str | None, token: str) -> bool:
+    return digest is not None and hmac.compare_digest(digest, sha256(token))
+
+
+def _claimed(ctx: Ctx, turn_id: UUID, token: str) -> str:
+    """Lock a turn this caller holds with this token; returns the seat's kind."""
+    status, claimed_by, digest, open_, code, kind, owner, _text = _lock_turn(ctx, turn_id)
+    if not _mine(ctx, claimed_by, owner):
         raise ApiError("SEAT_NOT_YOURS")
     if status != "claimed" or code or not open_:  # answered, timed out or taken back
         raise ApiError("TURN_ALREADY_CLOSED")
-    if not digest or not hmac.compare_digest(digest, sha256(token)):
+    if not _with_token(digest, token):
         raise ApiError("SEAT_NOT_YOURS")  # a token a second turns.next replaced
     return str(kind)
 
 
+def _stored_already(ctx: Ctx, req: SubmitRequest) -> bool:
+    """Whether this very speech is stored already: the turn is ``submitted`` with it, or the
+    runner accepted it (the row then keeps the prose, a footer living in the speech's metadata),
+    with no failure's code, held by this caller with this token. A send made again after its
+    answer was lost is then answered as the first one was, by the rule B17 gives ``turns.next``
+    (ADENG-22); every other send on a closed turn is refused as before."""
+    status, claimed_by, digest, _open, code, _kind, owner, text = _lock_turn(ctx, req.turn_id)
+    if status not in ("submitted", "accepted") or code or text is None:
+        return False
+    if not _mine(ctx, claimed_by, owner) or not _with_token(digest, req.turn_token):
+        return False
+    if text == req.text:
+        return True
+    parsed = parse_speech(req.text)
+    return parsed.parse == PARSED and text == parsed.prose
+
+
 def submit(ctx: Ctx, req: SubmitRequest) -> Answered:
+    if _stored_already(ctx, req):  # the first submit committed; its answer was lost
+        return Answered(turn_id=req.turn_id, status="submitted")
     human = _claimed(ctx, req.turn_id, req.turn_token) == "human"
     prose_len = len(req.text)
     if human:

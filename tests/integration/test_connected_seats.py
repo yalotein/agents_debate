@@ -94,6 +94,9 @@ def test_a_connected_and_a_human_seat_are_played_through_the_turn_routes(room, t
                     too_long = answer(api, team, token, turn, "论" * 30000)  # 90 KB in UTF-8
                     assert (too_long.status_code, code_of(too_long)) == (400, "VALIDATION_ERROR")
                 assert answer(api, team, token, turn, "Pull seats keep NAT out.").status_code == 200
+                # R2 lenses:ADENG-22: the same speech sent again (its answer was lost) is stored
+                again = answer(api, team, token, turn, "Pull seats keep NAT out.")
+                assert (again.status_code, again.json()["status"]) == (200, "submitted")
                 if not doubled:
                     twice = answer(api, team, token, turn, "Again.")
                     assert (twice.status_code, code_of(twice)) == (409, "TURN_ALREADY_CLOSED")
