@@ -131,10 +131,8 @@ export const useRoom = defineStore('room', () => {
     signedOut.value = true
   }
 
-  function seatByLetter(): Map<string, string> {
-    const debaters = (debate.value?.seats ?? []).filter((seat) => seat.stance !== 'judge')
-    return new Map(debaters.map((seat, i) => [letter(i), seat.id]))
-  }
+  /** The same map as `seatLetters`, at the moment of a call. */
+  const seatByLetter = (): Map<string, string> => seatLetters.value
 
   function loadLedger(mine = opened, silent = false): Promise<void> {
     const targetWs = ws.value
@@ -445,21 +443,21 @@ export const useRoom = defineStore('room', () => {
     connect()
   }
 
-  /** A control: confirmed by its event, never optimistic; no event in 10 seconds is an error. */
+  /** A control: confirmed by its event, never optimistic; no event in 10 seconds from the press is an error (ADWEB-23). */
   async function control(verb: Asked['verb'], run: () => Promise<unknown>): Promise<void> {
     const mine: Asked = { verb, error: null }
     asked.value = mine
-    // The 10 seconds start with the press, not with the send's answer: a send that is never
-    // answered would keep the controls in progress for good (ADWEB-23).
-    const unconfirmed = setTimeout(() => {
-      if (asked.value === mine) asked.value = { verb, error: new ApiError('NO_CONFIRMATION', '') }
-    }, CONFIRM_MS)
+    // Counted from the press, not the send's answer: a send that is never answered must not keep the controls in progress for good.
+    const failWith = (error: ApiError) => {
+      if (asked.value === mine) asked.value = { verb, error }
+    }
+    const unconfirmed = setTimeout(() => failWith(new ApiError('NO_CONFIRMATION', '')), CONFIRM_MS)
     try {
       await run()
     } catch (caught) {
-      clearTimeout(unconfirmed)
       handleAuthError(caught)
-      if (asked.value === mine) asked.value = { verb, error: fail(caught) }
+      failWith(fail(caught))
+      clearTimeout(unconfirmed)
       refresh()
     }
   }
