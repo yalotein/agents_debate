@@ -35,6 +35,17 @@ export function defaultSeats(name: (letter: string) => string, judge: string): D
 
 export const debaters = (seats: DraftSeat[]) => seats.filter((seat) => seat.stance !== 'judge')
 
+/** The default roster of a new draft, and the names the catalogue gives a seat by its letter. */
+export interface Defaults {
+  seats: DraftSeat[]
+  debater: (letter: string) => string
+  judge: string
+}
+export const defaults = (t: (key: string, values?: Record<string, unknown>) => string): Defaults => {
+  const debater = (letter: string) => t('setup.default_name', { letter })
+  return { seats: defaultSeats(debater, t('setup.judge_name')), debater, judge: t('setup.judge_name') }
+}
+
 /** Names the engine writes its own transcript lines under, compared without case (the service refuses such a
  * seat as `reserved`); the judge seat alone may be called Judge. */
 export const reservedName = (name: string, stance: Stance) => {
@@ -98,4 +109,29 @@ export function estimate(seats: DraftSeat[], rounds: number) {
     speeches: people.length * rounds,
     longest: Math.max(0, ...people.map((seat) => speechSeconds(seat.kind))) / 60,
   }
+}
+
+/** A parent's seats as its follow-up may create them: what the service refuses is put right
+ * before the first create, so the draft is made and the roster step shows the seat to rename
+ * (ADWEB-20). A Codex seat, offered nowhere, becomes a Claude Code one on the CLI's default
+ * model unless its model is a Claude one; a seat named as the engine names its own lines takes
+ * the default name of its letter, made unique in the roster. */
+export function inherited(seats: DraftSeat[], names: Defaults): DraftSeat[] {
+  const letters = seats.filter((seat) => seat.stance !== 'judge').map((_, n) => letter(n))
+  const taken = new Set(seats.filter((seat) => !reservedName(seat.name, seat.stance)).map((seat) => seat.name.trim().toLowerCase()))
+  let n = 0
+  return seats.map((seat) => {
+    const kind = seat.kind === 'codex' ? 'claude_code' : seat.kind
+    const model = kind === seat.kind || (MODELS as readonly string[]).includes(seat.model ?? '') ? seat.model : null
+    if (!reservedName(seat.name, seat.stance)) {
+      if (seat.stance !== 'judge') n++
+      return { ...seat, kind, model }
+    }
+    const base = seat.stance === 'judge' ? names.judge : names.debater(letters[n])
+    if (seat.stance !== 'judge') n++
+    let name = base
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${base} ${k}`
+    taken.add(name.toLowerCase())
+    return { ...seat, name, kind, model }
+  })
 }

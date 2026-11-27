@@ -2,7 +2,17 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { Debate, DebateEvent, Result } from './api/debates'
-import { defaultSeats, estimate, problems, reservedName, stagesFor, toRequest, type DraftSeat } from './pages/setup/plan'
+import {
+  defaultSeats,
+  estimate,
+  inherited,
+  problems,
+  reservedName,
+  stagesFor,
+  toRequest,
+  type Defaults,
+  type DraftSeat,
+} from './pages/setup/plan'
 import { confidenceLevel, fileName, toMarkdown, transcript, verdict } from './pages/report/record'
 import SafeText, { blocks } from './render/SafeText'
 
@@ -81,6 +91,29 @@ describe('the create flow', () => {
     // a judge named System is refused too (one debater left: the count is short as well)
     expect(problems([{ ...taken[1], stance: 'judge' }, taken[0]], 'Q').errors).toEqual(['seat_count', 'names_reserved'])
     expect(problems(seats(), 'Q').errors).toEqual([]) // the judge seat the form names Judge passes
+  })
+
+  it('puts a parent\'s refused seats right before a follow-up creates them (ADWEB-20)', () => {
+    const names: Defaults = { seats: [], debater: (letter) => `Agent ${letter}`, judge: 'Judge' }
+    const old: DraftSeat[] = [
+      { name: 'Human', stance: 'support', kind: 'human', role: '', model: null },
+      { name: 'system', stance: 'oppose', kind: 'codex', role: '', model: 'gpt-5' },
+      { name: 'Agent B', stance: 'neutral', kind: 'claude_code', role: '', model: 'opus' },
+      { name: 'Moderator', stance: 'judge', kind: 'codex', role: '', model: null },
+    ]
+    expect(inherited(old, names).map((s) => [s.name, s.stance, s.kind, s.model])).toEqual([
+      ['Agent A', 'support', 'human', null],
+      ['Agent B 2', 'oppose', 'claude_code', null], // its letter's name is taken: the next free one
+      ['Agent B', 'neutral', 'claude_code', 'opus'],
+      ['Judge', 'judge', 'claude_code', null], // the judge seat keeps the product's name
+    ])
+    const fine: DraftSeat[] = [
+      { name: 'Judge', stance: 'judge', kind: 'claude_code', role: '' },
+      { name: 'Ada', stance: 'support', kind: 'claude_code', role: '', model: 'haiku' },
+    ]
+    expect(inherited(fine, names)).toEqual(fine) // nothing the service refuses: as they were
+    const claudeModel: DraftSeat[] = [{ name: 'Ada', stance: 'support', kind: 'codex', role: '', model: 'opus' }]
+    expect(inherited(claudeModel, names)[0]).toMatchObject({ kind: 'claude_code', model: 'opus' })
   })
 
   it('sends a model only for a local seat and an agent only for a connected one', () => {

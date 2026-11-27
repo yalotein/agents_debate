@@ -5,7 +5,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from './api/client'
 import { useDraft } from './pages/setup/draft'
+import type { Defaults } from './pages/setup/plan'
 import { useSession } from './stores/session'
+
+/** The catalogue's default names, as the setup page hands them to the store. */
+const NAMES: Defaults = { seats: [], debater: (letter) => `Agent ${letter}`, judge: 'Judge' }
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 const debate = (id: string, topic: string) => ({
@@ -36,14 +40,14 @@ it('keeps the key when the follow-up dialog is pressed again after a lost answer
   const draft = useDraft()
   // FollowUpDialog's primary button: beginFromParent, then create. The first create is committed
   // and its answer lost; the host presses it once more.
-  await draft.beginFromParent('team_1', 'p1', [])
+  await draft.beginFromParent('team_1', 'p1', NAMES)
   await expect(draft.create()).rejects.toBeInstanceOf(ApiError)
-  await draft.beginFromParent('team_1', 'p1', [])
+  await draft.beginFromParent('team_1', 'p1', NAMES)
   expect(await draft.create()).toBe('d2')
   expect(bodies).toHaveLength(2)
   expect(bodies[1].idempotency_key).toBe(bodies[0].idempotency_key)
 
-  await draft.beginFromParent('team_1', 'p1', []) // that follow-up's draft exists: a new one is another create
+  await draft.beginFromParent('team_1', 'p1', NAMES) // that follow-up's draft exists: a new one is another create
   await draft.create()
   expect(bodies).toHaveLength(3)
   expect(bodies[2].idempotency_key).not.toBe(bodies[0].idempotency_key)

@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AccountMenu from './components/AccountMenu.vue'
 import { i18n, setLang } from './i18n'
+import type { Seat } from './api/debates'
 import AgentPage from './pages/agents/Agent.vue'
 import { useDraft } from './pages/setup/draft'
+import { problems, reservedName, type Defaults } from './pages/setup/plan'
 import Setup from './pages/setup/Setup.vue'
 import StepRoster from './pages/setup/StepRoster.vue'
 import { useSession } from './stores/session'
@@ -16,6 +18,9 @@ import { MEMBERS, api, doctorWire, membersWire, signedIn } from './testSupport/f
 import { failOnVueWarn } from './testSupport/vueWarn'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+/** The catalogue's default names, as the setup page hands them to the store. */
+const NAMES: Defaults = { seats: [], debater: (letter) => `Agent ${letter}`, judge: 'Judge' }
 
 const DRAFT = {
   id: 'draft-1', workspace_id: 'team_01', title: '', topic: 'Adopt X?', brief: '', language: 'en',
@@ -167,8 +172,13 @@ describe("a follow-up's human seats (I-056)", () => {
     ],
   })  // fmt: skip
 
-  /** The host signed in, the server answering the members list, the parent and the created follow-up. */
-  function theServer(holder: string) {
+  /** The host signed in, the server answering the members list, the parent (with ``seats``) and
+   * the follow-up's create, refused as the service refuses it. Returns what each create sent. */
+  function theServer(holder: string, seats: Record<string, unknown>[] = parent(holder).seats) {
+    const created: Record<string, unknown>[] = []
+    // The follow-up as the service stores what was sent: a new human seat is held by whoever
+    // creates the debate.
+    let child: Record<string, unknown> = {}
     const session = useSession()
     session.me = { userId: 'u-host', email: 'host@example.test', authMethod: 'session', keyKind: null }
     session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role: 'owner' }]
@@ -184,21 +194,42 @@ describe("a follow-up's human seats (I-056)", () => {
             next_cursor: null,
           }),
         )
-      if (url.pathname === `/ad/v1/w/team_01/debates/${PARENT}`) return Promise.resolve(ok(parent(holder)))
-      // As the service does: a new human seat is held by whoever creates the debate.
-      const child = { ...parent('u-host'), id: 'child-1', status: 'draft', from_debate_id: PARENT }
+      if (url.pathname === `/ad/v1/w/team_01/debates/${PARENT}`) return Promise.resolve(ok({ ...parent(holder), seats }))
       if (url.pathname === '/ad/v1/w/team_01/debates/child-1') return Promise.resolve(ok(child))
-      if (url.pathname === '/ad/v1/w/team_01/debates' && init?.method === 'POST')
+      if (url.pathname === '/ad/v1/w/team_01/debates' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        created.push(body)
+        // As the service does: a seat named as the engine names its own lines, and a Codex seat,
+        // are refused before anything is written.
+        type Sent = { name: string; kind: string; stance: Seat['stance']; role: string; model: string | null }
+        const taken = body.seats.find((s: Sent) => reservedName(s.name, s.stance))
+        if (taken)
+          return Promise.resolve(
+            ok({ error: { code: 'VALIDATION_ERROR', message: 'Some input is invalid.', message_zh: '部分输入无效。', request_id: 'req_1', details: { fields: [{ field: `seats.${body.seats.indexOf(taken)}.name`, reason: 'reserved' }] } } }, 400),
+          )
+        if (body.seats.some((s: Sent) => s.kind === 'codex'))
+          return Promise.resolve(
+            ok({ error: { code: 'NO_RUNNER_FOR_KIND', message: 'No runner offers this kind.', message_zh: '没有运行器提供这种席位。', request_id: 'req_1', details: { kind: 'codex' } } }, 503),
+          )
+        child = {
+          ...parent('u-host'), id: 'child-1', status: 'draft', from_debate_id: PARENT,
+          seats: body.seats.map((s: Sent, position: number) => ({
+            id: `c-${position}`, position, status: 'active', name: s.name, stance: s.stance, kind: s.kind,
+            role: s.role, model: s.model, user_id: s.kind === 'human' ? 'u-host' : undefined,
+          })),
+        }
         return Promise.resolve(ok(child, 201))
+      }
       return Promise.reject(new Error(`unexpected fetch ${path}`))
     })
+    return created
   }
 
   it('are the starter\'s from the first step, never the parent\'s holder, and the banner says so', async () => {
     const check = failOnVueWarn()
     theServer('u-guest') // in the parent, another member holds the human seat
     const draft = useDraft()
-    await draft.beginFromParent('team_01', PARENT, [])
+    await draft.beginFromParent('team_01', PARENT, NAMES)
     await flushPromises()
     const held = Object.fromEntries(draft.seats.filter((seat) => seat.kind === 'human').map((seat) => [seat.name, draft.nameOf(seat.holder)]))
     expect(held, 'the roster would show the parent\'s holder').toEqual({ Omar: 'host' })
@@ -226,6 +257,51 @@ describe("a follow-up's human seats (I-056)", () => {
     const row = app.findAll('li.row').find((found) => found.text().includes('Omar'))
     expect(row?.text()).toContain('host')
     expect(row?.text()).not.toContain('lin.chen')
+    check()
+    app.unmount()
+  })
+
+  it('put right, before the first create, the seats the service now refuses (ADWEB-20)', async () => {
+    const check = failOnVueWarn()
+    // A parent made before the refusals: a human seat named Human, and a Codex seat on a Codex
+    // model. As the seats were copied, Next was refused before any draft existed, and the roster
+    // step that would show the reason stayed disabled.
+    const created = theServer('u-guest', [
+      { id: 's-a', position: 0, status: 'active', name: 'Human', stance: 'support', kind: 'human', role: '', user_id: 'u-guest' },
+      { id: 's-b', position: 1, status: 'active', name: 'Agent A', stance: 'oppose', kind: 'claude_code', role: '', model: 'opus' },
+      { id: 's-c', position: 2, status: 'active', name: 'Ada', stance: 'neutral', kind: 'codex', role: '', model: 'gpt-5' },
+    ])
+    const draft = useDraft()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/debates/new', component: Setup },
+        { path: '/w/:ws/debates/:id/setup/:step(topic|roster|protocol|review)', component: Setup },
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(`/w/team_01/debates/new?from=${PARENT}`)
+    await router.isReady()
+    const app = mount({ template: '<RouterView />' }, { attachTo: document.body, global: { plugins: [i18n, router] } })
+    await flushPromises()
+    expect(draft.seats.map((seat) => [seat.name, seat.kind, seat.model])).toEqual([
+      ['Agent A 2', 'human', null], // its letter's default name, taken by the next seat already
+      ['Agent A', 'claude_code', 'opus'],
+      ['Ada', 'claude_code', null], // a Codex seat: Claude Code now, on the CLI's default model
+    ])
+    expect(problems(draft.seats, draft.topic).errors).toEqual([])
+
+    await app.get('button.btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/w/team_01/debates/child-1/setup/roster') // past the topic step
+    expect(created).toHaveLength(1)
+    expect(created[0].seats).toEqual([
+      { name: 'Agent A 2', stance: 'support', kind: 'human', role: '', model: null, agent: null },
+      { name: 'Agent A', stance: 'oppose', kind: 'claude_code', role: '', model: 'opus', agent: null },
+      { name: 'Ada', stance: 'neutral', kind: 'claude_code', role: '', model: null, agent: null },
+    ])
+    expect(app.findAll('li.row').find((found) => found.text().includes('Agent A 2'))).toBeDefined() // shown there, to rename
     check()
     app.unmount()
   })

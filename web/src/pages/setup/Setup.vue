@@ -17,7 +17,7 @@ import { online } from '../../online'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
 import { useDraft } from './draft'
-import { defaultSeats, estimate, problems, STEPS, type Step } from './plan'
+import { defaults, estimate, problems, STEPS, type Step } from './plan'
 import StepProtocol from './StepProtocol.vue'
 import StepReview from './StepReview.vue'
 import StepRoster from './StepRoster.vue'
@@ -43,7 +43,7 @@ const error = ref<ApiError | null>(null)
 const loadingParent = ref(false)
 const busy = ref(false)
 const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates`)
-const starting = () => defaultSeats((l) => t('setup.default_name', { letter: l }), t('setup.judge_name'))
+const starting = () => defaults((key, values) => t(key, values ?? {}))
 
 async function load() {
   error.value = null
@@ -62,7 +62,7 @@ async function load() {
         }
         return
       }
-      return draft.begin(ws.value, typeof route.query.topic === 'string' ? route.query.topic : '', starting())
+      return draft.begin(ws.value, typeof route.query.topic === 'string' ? route.query.topic : '', starting().seats)
     }
     await draft.load(ws.value, debateId.value)
     if (debate.value?.status !== 'draft') await router.replace(`${base.value}/${debateId.value}`)

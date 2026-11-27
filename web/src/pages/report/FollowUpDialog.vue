@@ -18,7 +18,7 @@ import Modal from '../../components/Modal.vue'
 import { inLang, pickLang } from '../../i18n'
 import { online } from '../../online'
 import { useDraft } from '../setup/draft'
-import { defaultSeats, limits } from '../setup/plan'
+import { defaults, limits } from '../setup/plan'
 import { followUpBrief, followUpItems, type CarriedItem, type CarriedLists } from './followUp'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -96,7 +96,7 @@ async function same() {
   error.value = null
   try {
     draft.carry(props.debate.id, brief.value)
-    await draft.beginFromParent(props.ws, props.debate.id, defaultSeats((l) => t('setup.default_name', { letter: l }), t('setup.judge_name')))
+    await draft.beginFromParent(props.ws, props.debate.id, defaults((key, values) => t(key, values ?? {})))
     const made = await draft.create()
     open.value = false
     await router.push(`/w/${encodeURIComponent(props.ws)}/debates/${made}/setup/review`)

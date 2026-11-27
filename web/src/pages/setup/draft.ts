@@ -17,7 +17,7 @@ import {
 import type { Member } from '../../api/identity'
 import { loadMemberNames, recordName, resolveName } from '../../components/names'
 import { useSession } from '../../stores/session'
-import { limits, toRequest, type DraftSeat } from './plan'
+import { inherited, limits, toRequest, type Defaults, type DraftSeat } from './plan'
 
 export type Language = 'auto' | 'en' | 'zh'
 
@@ -110,7 +110,7 @@ export const useDraft = defineStore('draft', () => {
 
   /** A follow-up draft (`?from=<id>`, F70 / 35 B7): prefill editable topic, brief, seats and config from parent.
    * The brief is the one the follow-up dialog wrote for this parent, when it kept one (I-040). */
-  async function beginFromParent(workspace: string, parentId: string, fallbackSeats: DraftSeat[]) {
+  async function beginFromParent(workspace: string, parentId: string, defaults: Defaults) {
     const mine = ++parentTicket
     // The dialog's button runs this before each create, so the key stays while the same parent's
     // earlier attempt made no draft: a press made again after its create's answer was lost
@@ -135,12 +135,15 @@ export const useDraft = defineStore('draft', () => {
     language.value = (parent.language as Language | null) ?? 'auto'
     config.value = mergeSettings(parent.config as Partial<Settings>)
     if (parent.seats.length) fillSeats(parent)
-    else seats.value = fallbackSeats
+    else seats.value = defaults.seats
     // A follow-up's human seats are the starter's: the service gives a new human seat to whoever
     // creates the debate, so the roster never shows the parent's holder as if they would hold it
     // (I-056).
     const me = useSession().me?.userId ?? null
     seats.value = seats.value.map((seat) => (seat.kind === 'human' ? { ...seat, holder: me } : seat))
+    // What the service refuses (a reserved name, a Codex seat) is put right before the first
+    // create: the draft is made, and the roster step shows the seat to rename (ADWEB-20).
+    seats.value = inherited(seats.value, defaults)
   }
 
   function fillSeats(found: Debate) {
