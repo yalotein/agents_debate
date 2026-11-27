@@ -56,7 +56,7 @@
   "result.md.no": "no",
   "result.md.none": "None.",
   "result.md.question": "{label} (from {by} to {to}, {status})",
-  "result.md.spot.judge_note": "Judge's note",
+  "result.md.spot.judge_note": "Added by the judge",
   "result.md.spot.room_flag": "Flagged by the room",
   "result.md.spot.unanswered_attack": "Unanswered attack",
   "result.md.spot.unanswered_question": "Unanswered question",

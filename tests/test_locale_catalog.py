@@ -320,3 +320,29 @@ def test_the_glossary_rule_catches_a_stand_in_and_a_missing_word():
     ):
         en["probe"], zh["probe"] = english, chinese
         assert glossary_errors(en, zh) == [], (english, chinese)
+
+
+def test_the_record_s_blind_spot_and_state_words_are_the_web_s():
+    """R3 lenses:TRUTH-3-4: the record (the Markdown export and the CLI) worded three blind-spot
+    sources and the unanswered state in Chinese as the web app and the Chinese guide never do
+    (裁判备注, 未回应的反驳, 未经检验的主张). One thing has one word in both catalogues, in both
+    languages: the five blind-spot sources, and the states as the memory section names them."""
+    web = ROOT / "web" / "src" / "locales"
+    for lang in LANGS:
+        mine = catalogue(lang)
+        theirs = json.loads((web / f"{lang}.report.json").read_text(encoding="utf-8"))
+        for kind in (
+            "unanswered_attack",
+            "unanswered_question",
+            "unexamined_claim",
+            "judge_note",
+            "room_flag",
+        ):
+            assert mine[f"result.md.spot.{kind}"] == theirs[f"report.spot_{kind}"], (lang, kind)
+        for state in ("agreed", "contested", "conceded", "open"):
+            assert mine[f"result.md.state.{state}"] == theirs[f"memory.status_{state}"], (
+                lang,
+                state,
+            )
+        # The unanswered state is a list's name in both: the attacks nobody answered.
+        assert mine["result.md.state.unanswered"] == theirs["memory.group_unanswered"], lang

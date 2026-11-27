@@ -174,7 +174,7 @@ def test_the_markdown_has_every_section_and_agent_text_cannot_open_one():
 
 def test_a_zh_debate_gets_zh_headings():
     text = markdown(document(language="zh"))
-    assert "## 裁决" in text and "### 未回应的反驳" in text and "## 盲点" in text
+    assert "## 裁决" in text and "### 未答辩的反驳" in text and "## 盲点" in text
 
 
 PARENT = "11111111-1111-4111-8111-111111111111"
@@ -304,3 +304,22 @@ def test_the_markdown_heads_the_open_claims_as_open_and_counts_debates_recalled(
     assert [line for line in text.splitlines() if "recalled" in line.lower()] == [
         "- Earlier debates recalled: 0"
     ]
+
+
+def test_the_guides_name_the_verdict_s_open_limits_as_the_catalogue_does():
+    """R3 lenses:CRITIC-3-3: the Chinese guide's verdict section listed 未经质询的主张, never
+    cross-examined, among the "Limited by" counts, where the English says open claims and the
+    catalogue says 未决的主张: since F52 an open claim may well have been examined."""
+    import re
+
+    root = Path(__file__).resolve().parents[2]
+    web = json.loads((root / "web" / "src" / "locales" / "zh.report.json").read_text("utf-8"))
+    english = (root / "docs" / "user_guide.md").read_text(encoding="utf-8")
+    chinese = (root / "docs" / "user_guide_zh.md").read_text(encoding="utf-8")
+    limited = re.search(r'"Limited by" \(([^)]*)\)', english)
+    limits = re.search(r"“限制因素”（([^）]*)）", chinese)
+
+    assert limited is not None and limited.group(1).startswith("open claims")
+    assert limits is not None and limits.group(1).startswith("未决的主张")
+    assert "未经质询" not in limits.group(1)
+    assert web["report.limit_open"].endswith("未决的主张")

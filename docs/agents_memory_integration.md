@@ -21,7 +21,10 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   `record_claim_provenance.stance` allows `support` and `contradict`. The answer is cached for
   10 minutes. `agents-debate doctor` repeats it, past the cache, and shows a `memory` line.
 - **Minimum agents_memory.** The commit that sends a still-open line as its summary alone, with
-  why it is open as the `gap` code of its item (agents_memory `a9c1f205`) or later.
+  why it is open as the `gap` code of its item (agents_memory `a9c1f205`) or later; and, for a
+  source to reach the claim finding of its label (the table below), a platform that carries
+  migration 0026 and matches by label first (`a04f545b`, which includes `2fa9f5fc`) or later. An
+  older one matches a source to a claim by its text alone.
   `recall_investigation` must take `with_items`: against an agents_memory without the argument
   the handshake fails closed with `MEMORY_CONTRACT_MISMATCH` (`recall_investigation`,
   `with_items`, `missing_argument`) for every memory call: publish, recall at start and doctor's

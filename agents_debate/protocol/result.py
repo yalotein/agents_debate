@@ -263,8 +263,9 @@ def build(
     ended_at, rounds, config and early_stop; ``seats`` are in position order with their speech and failure
     counts; ``speeches`` the ``speech.accepted`` payloads in order, each with ``seat_id`` and
     ``round``; ``ledger`` is ``ledger.get``'s body; ``events`` the first and last seq.
-    ``judge_model`` is the model the judge was started with (None: the CLI's own default), which
-    the judge's message keeps; left out, the judge seat's stored model is named, as before."""
+    ``judge_model`` is the model the judge was started with (None: the CLI's own default, or no
+    judge was started), which the judge's message keeps; left out, the judge seat's stored model
+    is named, as before."""
     rounds = debate.get("rounds") or 0
     letter: dict[Any, str] = {}
     for s in seats:

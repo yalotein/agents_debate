@@ -199,3 +199,31 @@ def test_every_configuration_model_field_and_default_is_documented():
                     default = default.value
                 expected = f"`{name}={default!r}`"
             assert expected in row, f"{model.__name__}.{name} default is stale: expected {expected}"
+
+
+def test_the_doc_says_what_a_null_judge_model_and_the_unexamined_list_mean():
+    """R3 lenses:TRUTH-3-2, TRUTH-3-5: since 13e9e74 the result names no judge model also when
+    no judge was started, and since F52 the ``unexamined`` list holds every open claim, examined
+    by another seat or not. The doc said the first is the CLI's own default alone, and called the
+    list one by final state beside the other four."""
+    assert (
+        "(null: the CLI's own default, or no judge was started, as `synthesis.method` says)" in DOC
+    )
+    assert (
+        "`unexamined`: a key kept for the schema, the list of every claim in the `open` state"
+        " in DOC"
+    )
+    assert "(`agreed`, `contested`, `unanswered_attacks`, `unexamined`, `conceded`," not in DOC
+
+
+def test_both_guides_name_the_platform_the_label_rule_needs():
+    """R3 lenses:TRUTH-3-3: both said ``a9c1f205`` or later is the minimum, a commit that
+    predates the rule the integration guide describes (AM gives a source to the claim finding of
+    its label), which exists only from migration 0026 and the match by label."""
+    root = Path(__file__).resolve().parents[1]
+    guide = (root / "docs" / "agents_memory_integration.md").read_text(encoding="utf-8")
+    table = (root / "ENVIRONMENT.md").read_text(encoding="utf-8")
+    for text in (guide, table):
+        assert "`a9c1f205`" in text and "`a04f545b`" in text
+    assert "matches a source to a claim by its text alone" in guide
+    assert "matches a source by its text" in table
