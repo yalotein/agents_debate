@@ -199,7 +199,7 @@ describe('the room as a late joiner and a reader opens it', () => {
     setLang('zh')
     const chinese = mount(CatchUpCard, { props: { elapsed: 600, summary }, global: { plugins: [i18n] } })
     expect(chinese.get('[data-testid="catchup-counts"]').text().replace(/\s+/g, ' ')).toBe(
-      '轮次：2 · 发言 5 次 · 主张：3（未经质询 1 · 有争议 2 · 未答辩 1） · 插话：1',
+      '轮次：2 · 发言 5 次 · 主张：3（未决 1 · 有争议 2 · 未答辩 1） · 插话：1',
     )
     const template = readFileSync(join(__dirname, 'pages/room/CatchUpCard.vue'), 'utf8').split('<template>')[1]
     expect(template).not.toMatch(/>\s*\(/) // no punctuation typed around the catalogue's words

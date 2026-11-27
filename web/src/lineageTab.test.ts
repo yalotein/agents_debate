@@ -376,13 +376,13 @@ describe('the Lineage tab', () => {
     expect(app.get('nav.tabs a[aria-current="page"]').text()).toBe('脉络')
     expect(said(app, 3)).toEqual({
       order: '3', date: '2026年11月20日', status: '已结束', topic: 'How should shift coverage work?', here: '本场辩论',
-      record: 'Cover the gap first. (中) · 4 项主张：2 项一致认可，1 项有争议，1 项未经质询', taken: '承接自上一场：A2，Q1，C1',
+      record: 'Cover the gap first. (中) · 4 项主张：2 项一致认可，1 项有争议，1 项未决', taken: '承接自上一场：A2，Q1，C1',
     })
     expect(became(app, 'C1')).toMatchObject({
       before: '上一场终态：有争议', own: '本场未涉及', ownText: null, word: '打开上一场报告',
     })
     expect(became(app, 'Q1')).toMatchObject({ before: '上一场终态：未回答', own: '本场终态：已回答', word: '在本场辩论中查看' })
-    expect(became(app, 'A2')).toMatchObject({ before: '上一场终态：有争议', own: '本场终态：未经质询', ownText: '本场辩论的 B1：Morale rose.' })
+    expect(became(app, 'A2')).toMatchObject({ before: '上一场终态：有争议', own: '本场终态：未决', ownText: '本场辩论的 B1：Morale rose.' })
     expect(app.find('[data-testid="lineage-empty"]').exists()).toBe(false)
     expect(app.get('[data-testid="lineage-settled"] h2').text()).toBe('承接进本场辩论的内容，以及它们在本场的结局')
     expect(app.get('[data-testid="lineage-carried-note"]').text()).toBe(

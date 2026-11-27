@@ -65,7 +65,7 @@
   "result.md.state.agreed": "一致认可",
   "result.md.state.conceded": "已让步",
   "result.md.state.contested": "有争议",
-  "result.md.state.open": "未经质询",
+  "result.md.state.open": "未决",
   "result.md.state.unanswered": "未回应的反驳",
   "result.md.summary": "状态：{status}。轮数：{rounds}。席位：{seats}。",
   "result.md.unchecked": "未检查",

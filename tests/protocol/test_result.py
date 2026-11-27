@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 from agents_debate.engine.judge import no_synthesis
+from agents_debate.i18n import catalogue
 from agents_debate.protocol.result import Document, build, url_text
 from agents_debate.protocol.result_markdown import markdown
 
@@ -278,6 +279,18 @@ def test_the_method_judge_is_the_model_the_judge_was_started_with():
     lone = build(debate, unseated, stages, SPEECHES, LEDGER, synthesis, events, judge_model=None)
     assert (lone.method.judge.kind, lone.method.judge.model) == ("claude_code", None)
     assert lone.method.judge.model != unseated[0]["model"]
+
+
+def test_the_chinese_markdown_heads_the_open_claims_as_open_too():
+    """R2 lenses:ADENG-24: ADENG-9 was fixed in English alone; the Chinese heading of the same
+    list said "未经质询", not cross-examined, which is the word the unexamined blind spot has."""
+    zh = catalogue("zh")
+
+    lines = markdown(document(language="zh")).splitlines()
+
+    assert f"### {zh['result.md.state.open']}" in lines
+    assert zh["result.md.state.open"] == "未决"  # an open state, in the product's own word
+    assert "未经" not in zh["result.md.state.open"]
 
 
 def test_the_markdown_heads_the_open_claims_as_open_and_counts_debates_recalled():

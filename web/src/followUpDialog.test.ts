@@ -127,7 +127,7 @@ describe('the follow-up dialog on the report', () => {
     await openFromHeader(app)
     const box = dialog()!
     expect(box.querySelector('h2')?.textContent?.trim()).toBe('发起后续辩论')
-    expect(box.textContent).toContain('未经质询和受到反驳、需再检验的主张（2）')
+    expect(box.textContent).toContain('未决和受到反驳、需再检验的主张（2）')
     expect(words('followup-edit')).toBe('先编辑再开始')
     expect(words('followup-same')).toBe('沿用相同席位与规则')
     await click('followup-same')

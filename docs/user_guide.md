@@ -326,8 +326,8 @@ Beside the stream (under 1024 pixels wide, a switch shows the Stream or the Ledg
 follows the debate live. "Must answer" comes last, under what the open tab shows: what the seat
 with the turn and the next seat still owe, such as "A1 attacked by B Lin" or "Q1 asked by A Ana".
 
-- "Claims": every claim by state, with its replies. Open (nobody has replied; it is not
-  agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
+- "Claims": every claim by state, with its replies. Open (no rebut stands against it: nobody
+  replied, or every reply was answered or withdrawn; it is not agreement), Contested (Attacked: rebutted and not yet answered; Defended: answered, with nobody
   ruling who was right), Conceded, Agreed (every other active debater conceded it; the seats
   agree, that is not a checked fact) and Unanswered (attacked, told to answer, spoke again and did
   not). "Show in stream" narrows the stream to one claim's speeches and names the claim in the
@@ -560,8 +560,8 @@ follow-up debate" opens it on everything there is to take up. The dialog has thr
 each item with its label and text:
 
 - Open questions.
-- Open and attacked claims to test again: a claim nobody replied to, and a contested claim whose
-  standing rebuttal its owner never answered.
+- Open and attacked claims to test again: an open claim (nobody replied to it, or nothing stands
+  against it any more), and a contested claim whose standing rebuttal its owner never answered.
 - Unanswered attacks to press: a claim left unanswered, with the rebuttal nobody answered.
 
 Tick what the follow-up should take up. Each ticked item is written into the new debate's brief

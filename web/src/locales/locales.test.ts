@@ -172,6 +172,27 @@ describe('locale catalogues', () => {
     for (const key of ['memory.recalled_summary', 'lineage.claims']) expect(said(en[key], one), key).not.toMatch(/\b1 [a-z]+s\b/)
   })
 
+  it('word an open state as open in Chinese, never as unexamined (ADENG-24)', () => {
+    // ADENG-9 was fixed in English alone: the Chinese for "open" said 未经质询, not cross-examined,
+    // which is the unexamined blind spot's own word (kept apart in English and by the server).
+    for (const key of [
+      'claim.state_open',
+      'claim.filter_open',
+      'report.claims_summary',
+      'report.limit_open',
+      'memory.status_open',
+      'lineage.count_open',
+      'report.followup_claims',
+      'report.followup_claims_empty',
+    ]) {
+      expect(en[key], key).toMatch(/\bopen\b/i)
+      expect(zh[key], key).toContain('未决')
+      expect(zh[key], key).not.toContain('未经质询')
+    }
+    expect(en['report.spot_unexamined_claim']).toBe('Unexamined claim')
+    expect(zh['report.spot_unexamined_claim']).toBe('未经质询的主张')
+  })
+
   it('hold every key the code uses', () => {
     const used = new Set<string>()
     for (const file of sources(join(__dirname, '..'))) {
