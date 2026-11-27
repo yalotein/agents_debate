@@ -157,7 +157,7 @@
   "settings.sessions_text": "This browser",
   "settings.workspace": "Workspace",
   "settings.your_role": "Your role: {role}",
-  "settings.members": "{n} members",
+  "settings.members": "Members: {n}",
   "settings.server": "Server",
   "settings.check_identity": "Sign-in service",
   "settings.check_database": "Debate store",

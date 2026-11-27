@@ -165,7 +165,7 @@
   "memory.conflict_publisher": "{name} is already publishing this debate. Wait a moment and try again to load the finished publication.",
   "memory.conflict_include": "An earlier unfinished publish fixed a different set of content groups. Match those groups to resume publishing.",
   "memory.conflict_sync": "Use the fixed groups",
-  "memory.rate_limited": "Saved {done} of {calls} memory entries before hitting the rate limit. Wait {seconds} seconds and click Publish again to resume.",
+  "memory.rate_limited": "Saved {done} of {calls} memory entries before hitting the rate limit. Try again in {seconds} s and click Publish again to resume.",
   "memory.only_host_publish": "Only the host of this debate can publish it.",
   "memory.published_meta": "Published by {name} on {at}.",
   "memory.published_counts": "findings: {findings} ({open} open), ruled out: {ruledOut}, sources: {sources}",

@@ -170,6 +170,16 @@ describe('locale catalogues', () => {
     expect(said(en['memory.recalled_summary'], one)).toBe('Earlier debates recalled: 1.')
     expect(said(en['lineage.claims'], one)).toBe('Claims: 1 (agreed 1)')
     for (const key of ['memory.recalled_summary', 'lineage.claims']) expect(said(en[key], one), key).not.toMatch(/\b1 [a-z]+s\b/)
+    // R2 lenses:ADWEB-24: the same shape was left in three more strings ("1 members", "Wait 1 seconds").
+    const once: [key: string, values: Record<string, string>, text: string][] = [
+      ['settings.members', { n: '1' }, 'Members: 1'],
+      ['auth.wait', { seconds: '1' }, 'Try again in 1 s.'],
+      ['memory.rate_limited', { done: '1', calls: '1', seconds: '1' }, 'Saved 1 of 1 memory entries before hitting the rate limit. Try again in 1 s and click Publish again to resume.'],
+    ]
+    for (const [key, values, text] of once) {
+      expect(said(en[key], values), key).toBe(text)
+      expect(said(en[key], values), key).not.toMatch(/\b1 [a-z]+s\b/)
+    }
   })
 
   it('word an open state as open in Chinese, never as unexamined (ADENG-24)', () => {

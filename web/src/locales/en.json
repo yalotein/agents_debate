@@ -82,7 +82,7 @@
   "auth.link_sent": "If that address has an account, a sign-in link is on its way.",
   "auth.forgot": "Forgot password?",
   "auth.no_account": "No account? Ask a workspace owner to invite you.",
-  "auth.wait": "Wait {seconds} seconds, then try again.",
+  "auth.wait": "Try again in {seconds} s.",
   "auth.send_reset": "Send the reset link",
   "auth.reset_sent": "If that address has an account, a reset link is on its way.",
   "auth.back_to_signin": "Back to sign in",
