@@ -280,11 +280,11 @@ agents_memory, `bash scripts/gate_local.sh` (full) on `917fe882`: every step PAS
 commit: 917fe882eb364863b3c95fdc0f175f5f18a8f8b2 dirty=no; mode: full; ruff: PASS; lock: PASS; secrets: PASS; collect: PASS; unit: PASS 1266 passed, 1268 skipped, 49 deselected, 7 warnings in 66.21s; memory-gates: PASS 12 passed in 5.35s; platform-db: PASS 1283 passed, 19 skipped, 49 deselected in 177.05s; e2e: PASS 14 passed, 32 skipped, 2537 deselected in 4.37s; restore: PASS restore drill: PASS 26 migrations, restored dump equals the source, PUBLIC cannot connect; ad-contract: PASS 11 passed in 10.50s (agents_debate 3d9d49cda0e4 dirty=no); coverage: PASS TOTAL 10377 / 996 / 90%; js: PASS 8 passed in 5.74s; image: PASS; result: PASS
 ```
 
-Its e2e step's skips were the A2A fleet's keys unset, the four `tests/ui` browser suites, the disposable-RAGFlow QA
-opt-ins and one test needing psycopg2. The agents_memory fixers also ran their fast gate on their own commits (by their
-accounts: `bash scripts/gate_local.sh --fast --no-db` PASS on `fc11862a` and on `917fe882`, and the memory gates
-against a private Postgres on `fc11862a`). The records step ran neither gate; what it ran itself is in the last section
-but one.
+Its e2e step's skips, counted by reason in the gate's e2e log, were one test for the A2A fleet's keys unset, the four
+`tests/ui` browser suites and 27 disposable-RAGFlow QA opt-ins (four of them also naming the QA DSN). The agents_memory
+fixers also ran their fast gate on their own commits (by their accounts: `bash scripts/gate_local.sh --fast --no-db`
+PASS on `fc11862a` and on `917fe882`, and the memory gates against a private Postgres on `fc11862a`). The records
+step ran neither gate; what it ran itself is in "Checks run while writing these records".
 
 ## The open rows the review closed
 
@@ -479,8 +479,8 @@ F35, built on every path), and the same debater's login closes the live read can
   package); twenty `except <a named error>: pass` handlers remain in the package (an ast walk over its 99 tracked
   Python files; `rg -U` lists twelve files), none a bare `except:`, which was not the item: twelve close a socket, a
   file, a subprocess, a remote task or a closed loop, or end a debate's run at a stop, a lost lease or SIGTERM, and
-  eight are elsewhere, named under REC-7 in the last section; what stands is CONTRIBUTING's "Before you push", which
-  names no branch or pull-request model, and the
+  eight are elsewhere, named under REC-7 in "Corrected after an independent reader read these records"; what stands
+  is CONTRIBUTING's "Before you push", which names no branch or pull-request model, and the
   `cp .env.example .env` step of `docs/installation.md:24` and its Chinese mirror. The board's row holds the evidence.
 
 ## The records this step wrote
@@ -559,7 +559,7 @@ Run by the records step on the trees named; the gates themselves were not run by
 - From `<both>`: `the redact scan, the privacy test, the secrets scan, the two generators and the tracker's parse, again, after the first records commit`
   - the same answers: files 65 hits 766 (760 uuid, 6 ip); 5 passed; No credential-shaped strings in tracked files.; `691 findings 14 open 26 Critical/High`; **47 of 48 root causes closed.**; the tracker parses
 - From `<both checkouts>`: `git show --format= --name-only on the fix commit of each row that names one (130 rows; a script over the rows' data)`
-  - 130 rows name a fix commit; 125 name a test their fix commit changed (its file, or a function in it); four fix commits changed no test file (NEW-583, NEW-603, NEW-604, NEW-657) and one more row, NEW-644, is documents only while its commit's test files belong to its other halves; each of the five says so in its row
+  - 130 rows name a fix commit; 125 name a test their fix commit changed (its file, or a function in it); the fix commits of four rows, three in all since NEW-603 and NEW-604 share `4f5e5462`, changed no test file (NEW-583, NEW-603, NEW-604, NEW-657) and one more row, NEW-644, is documents only while its commit's test files belong to its other halves; each of the five says so in its row
 
 ## Notes
 
@@ -568,8 +568,9 @@ Run by the records step on the trees named; the gates themselves were not run by
 - The 21 rows closed by the records alone cite the records commits; an agents_debate commit cannot hold its own
   hash, so a second small records commit on its branch put that hash into the rows, the register and this entry's
   tables, and a third named, in 30 register rows whose status named no test, the test files their fix commits
-  changed (read with `git show --name-only`). A fourth put right eight places an independent reader found; the last
-  section says which.
+  changed (read with `git show --name-only`). A fourth put right eight places an independent reader found, and a fifth
+  two that a second read found: "Corrected after an independent reader read these records" and "Corrected after a
+  second read" say which.
 - The board's rows I-032 and I-037 sit in the Open table: I-032 with a closed status, and I-037, open with every row
   done and only the owner's live checks left. They were not moved: no finding of this review asked it.
 - The review folder's own README (`docs/review/2026-11-21-three-layer-review/README.md`) was not changed: the ask
@@ -647,4 +648,49 @@ remediation plan and the fix lists came out byte for byte as committed. The corr
   turn's id on an older row. The tracker parses with the review venv's yaml module (version 2, 15 entries;
   only the final-review step's status and evidence, `main.next_evidence` and `updated_at` differ from the
   commit before), and the history's last line has the keys of the line before.
+
+## Corrected after a second read
+
+An independent reader read these records again, after `fdb0b4d`, and found two places, both Low (REVERIFY-1 and
+REVERIFY-2); the scans found nothing. No data file of the findings changed, so the new-findings file was not
+generated again. This entry was written again, with the paragraph under the gates, the check's entry and three
+pointers between its sections corrected, and one sentence of the handoff's State block with them. The correction
+was written on 2026-11-28 by the host's clock (2026-11-27 in UTC), in a fifth records commit on the same branch.
+
+- **REVERIFY-1: a skip the gate never printed (the handoff's State block, and the paragraph under the two gates
+  above).** Both said the agents_memory gate's e2e step skipped "one test needing psycopg2". Read again for the
+  correction: the gate's own e2e log (the folder it names for its run, `gate_local.917fe882eb36`, in the
+  temporary directory of the host that ran it) holds 32 lines marked SKIPPED. By their reason: 23 read "requires explicit
+  disposable RAGFlow QA opt-in", 4 "requires explicit disposable RAGFlow QA DSN and opt-in", 4 "browser suite: set
+  AM_UI_E2E=1 with the live stack up" (the four `tests/ui` modules) and 1 "A2A fleet keys unset or still CHANGEME
+  placeholders" (`tests/test_real_a2a.py:72`). Twenty-three, four, four and one are the 32 of the summary line, and a
+  search of the log for "psycopg" prints nothing. The records step cannot say where the words came from: none of
+  its notes lists such a skip, and the reader's count of the summary the records were given has none. Both sentences
+  read now: one test for the A2A fleet's keys unset, the four browser suites, and 27 disposable-RAGFlow QA
+  opt-ins, four of them also naming the QA DSN.
+- **REVERIFY-2: "four fix commits" in the check's entry (the one rewritten for REC-3 above).** The entry said four fix
+  commits changed no test file, naming NEW-583, NEW-603, NEW-604 and NEW-657: NEW-603 and NEW-604 are both fixed by
+  `4f5e5462`, so they are four rows and three commits. Read again: `git show --format= --name-only` on `2eb901c` lists
+  README.md, README_zh.md and docs/api.md; on `4f5e5462` (agents_memory) agents_memory/memory/server_auth.py, two
+  architecture pages, an issue file and docs/issues/README.md; on `ad932b8` web/src/pages/room/People.vue and
+  web/src/testSupport/roomKit.ts. No test file among them. The entry says "the fix commits of four rows, three in
+  all" now. The REC-3 bullet above counts rows and stands.
+- **Found by the records step while applying REVERIFY-1: three pointers between sections that the corrections had left
+  stale (no id from the reader).** The paragraph under the gates ended "what it ran itself is in the last section but
+  one", written when the checks were the section before the last: the first correction added a section after the
+  notes, so the pointer no longer reached them. The I-027 paragraph said the eight handlers are "named under REC-7 in
+  the last section", and the notes said of the first correction "the last section says which": both were true until
+  this section followed it. The three name their sections now ("Checks run while writing these records", and
+  "Corrected after an independent reader read these records").
+- **Checks run again for this correction** (on the tree of this commit): `python3 gen_new_findings.py` printed
+  `691 findings 14 open 26 Critical/High`, and `python3 gen_register_plan.py` ran clean; neither changed a file of
+  the review folder. The redaction scan of the records printed `files 65 hits 766`, 760 uuid and 6 ip, the same
+  lines as before (every line read). The same patterns by hand over the four files this correction changed: no hit
+  on a line it changed (one older line of the tracker's history names lane worktrees). In agents_debate,
+  `.venv/bin/python -m pytest -q tests/test_public_docs_privacy.py` (5 passed) and
+  `.venv/bin/python scripts/scan_secrets.py` (clean); in agents_memory, which did not change, the three doc test
+  files of the records step (60 passed). Every commit-shaped token in the changed files is on a review branch.
+  The recount of the fix rows prints the four rows and their three commits (`2eb901c`, `4f5e5462`, `ad932b8`).
+  The tracker parses with the review venv's yaml module (version 2, 15 entries; only `updated_at` differs from
+  the commit before), and the history's last line has the keys of the line before.
 

@@ -19,7 +19,7 @@ dependencies:
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
   - Wave K after the join row and row 10.5 (the board rows they left); K.7 draws the fields K.M1 to K.M3 send
-updated_at: '2026-11-27T17:18:17Z'
+updated_at: '2026-11-27T17:46:36Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank

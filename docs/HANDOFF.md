@@ -113,8 +113,8 @@ Current state of the repository for whoever picks it up next. Replace the
   commit: 917fe882eb364863b3c95fdc0f175f5f18a8f8b2 dirty=no; mode: full; ruff: PASS; lock: PASS; secrets: PASS; collect: PASS; unit: PASS 1266 passed, 1268 skipped, 49 deselected, 7 warnings in 66.21s; memory-gates: PASS 12 passed in 5.35s; platform-db: PASS 1283 passed, 19 skipped, 49 deselected in 177.05s; e2e: PASS 14 passed, 32 skipped, 2537 deselected in 4.37s; restore: PASS restore drill: PASS 26 migrations, restored dump equals the source, PUBLIC cannot connect; ad-contract: PASS 11 passed in 10.50s (agents_debate 3d9d49cda0e4 dirty=no); coverage: PASS TOTAL 10377 / 996 / 90%; js: PASS 8 passed in 5.74s; image: PASS; result: PASS
   ```
 
-  (Its e2e step's skips: the A2A fleet's keys unset, the four `tests/ui` browser suites, the disposable-RAGFlow QA
-  opt-ins and one test needing psycopg2; the browser suite is an open issue in agents_memory's issue index.) The records
+  (Its e2e step's skips, by its e2e log: one test for the A2A fleet's keys unset, the four `tests/ui` browser suites
+  and 27 disposable-RAGFlow QA opt-ins; the browser suite is an open issue in agents_memory's issue index.) The records
   step ran neither gate. Install the hook once: `git config core.hooksPath scripts/hooks`. `uv sync --all-extras`
   installs every gate tool. agents_debate needs agents_memory `3ef13fb6` or later, on
   `rescue/2026-11-21-memory-hardening` (deploy it first): for the rule that a labelled source attaches to the finding of
