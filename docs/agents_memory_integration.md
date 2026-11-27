@@ -56,8 +56,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
      the topic (Latin words of three letters or more that are not stop words, plus the
      overlapping character pairs of each Chinese run, without question pairs such as 是否 and
      应该); newest first, three at most.
-  2. Semantic search replaces the title match only when `search_memory` answers
-     `degraded: false` with a hit in namespace `investigation` that step 1's rules keep.
+  2. Semantic search replaces the title match only when `search_memory` answers with a
+     `results` list and no warning (AM's guard drops `degraded`: a search with no index, RAGFlow
+     down or the workspace's dataset not ready comes back with a `warnings` entry) and a hit in
+     namespace `investigation` that step 1's rules keep. The search is waited for 1.5 s at most;
+     past that its answer is not read and the title match stands on its own.
   3. `recall_investigation` (`budget_chars` 1,000,000, enough for the whole investigation, as
      AM's Workbench asks; `narrative` false, so AM's model never words the three recalls inside
      the 5 s; and `with_items` true) for each; only its `decided` and `still_open` lines are

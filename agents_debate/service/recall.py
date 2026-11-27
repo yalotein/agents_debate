@@ -7,8 +7,11 @@ bearer and within 5 s in total, what earlier debates of the workspace settled or
    id are dropped; a row is kept when its title shares at least two tokens with the topic
    (``text_tokens``: Latin words plus Chinese character pairs, after short Latin words and stop
    words are dropped); newest first, three at most.
-2. Semantic search replaces 1 only when ``search_memory`` answers ``degraded: false`` with a hit
-   in namespace ``investigation`` that 1's rules keep. Recall never depends on it alone (E18).
+2. Semantic search replaces 1 only when ``search_memory`` answers with a ``results`` list and no
+   warning (AM's guard drops ``degraded``: a search with no index, RAGFlow down or the
+   workspace's dataset not ready comes back with a warning) and a hit in namespace
+   ``investigation`` that 1's rules keep. Recall never depends on it alone (E18): the search is
+   waited for ``SEARCH_SECONDS`` at most, then the title match stands on its own.
 3. ``recall_investigation`` for each, ``narrative`` false (AM's model prose for three
    investigations could outrun the 5 s) and ``with_items`` true, under a ``budget_chars`` that
    holds the whole investigation; ``decided`` and ``still_open`` only.
@@ -54,6 +57,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as Late
+from collections.abc import Callable
 from typing import Any
 
 from ..errors import AmError, ApiError
@@ -98,6 +102,10 @@ CARRIED = re.compile(
     r"(?: question)?\] (?P<text>.+)"
 )
 _POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="recall")
+SEARCH_SECONDS = 1.5  # how long recall waits for the semantic search; the lines then come by title
+#: The searches, in workers of their own: the index can hold AM for half a minute, and a search
+#: that slow must not hold a worker a recall needs.
+_SEARCH = ThreadPoolExecutor(max_workers=8, thread_name_prefix="recall-search")
 
 
 def topic_tokens(text: str) -> set[str]:
@@ -126,10 +134,15 @@ def by_title(rows: list, topic: str, own: str) -> list[dict]:
 
 
 def by_search(found: Any, rows: list, own: str) -> list[dict]:
-    """The investigations semantic search points at, or [] when it may not replace the title."""
-    if not isinstance(found, dict) or found.get("degraded") is not False:
+    """The investigations semantic search points at, or [] when it may not replace the title.
+    AM answers a dict with a ``results`` list. Its guard never sends ``degraded``: a degraded
+    search (no index, RAGFlow down, the workspace's dataset not ready) comes back with a
+    ``warnings`` entry, so a warning, like a ``degraded`` flag, means the title match stands."""
+    if not isinstance(found, dict) or not isinstance(found.get("results"), list):
         return []
-    hits = [h.get("metadata") for h in found.get("results") or [] if isinstance(h, dict)]
+    if found.get("degraded") or found.get("warnings"):
+        return []
+    hits = [h.get("metadata") for h in found["results"] if isinstance(h, dict)]
     ids = [m.get("thread_id") for m in hits
            if isinstance(m, dict) and m.get("namespace") == "investigation"]  # fmt: skip
     usable = {row["id"]: row for row in _usable(rows, own)}
@@ -235,6 +248,21 @@ def recall(
         return failed("MEMORY_UNAVAILABLE")
 
 
+def searched(call: Callable[..., dict[str, Any]], topic: str, deadline: float) -> Any:
+    """AM's answer to ``search_memory``, or None when AM refused it or it did not come within
+    ``SEARCH_SECONDS`` (or the recall's own deadline): the index can hold AM for half a minute,
+    and the title lines must not wait for it (AMMEM-4). A late answer is dropped."""
+    work = _SEARCH.submit(call, "search_memory", query=topic, top_k=10)
+    try:
+        return work.result(timeout=max(0.0, min(SEARCH_SECONDS, deadline - time.monotonic())))
+    except ApiError:
+        return None  # the title match stands on its own
+    except Late:
+        return None  # too slow: the search goes on in its own worker and is not read
+    finally:
+        work.cancel()  # one still waiting for a worker never runs
+
+
 def _recall(
     ctx: Ctx, own: str, topic: str, lang: str, parent: dict | None, deadline: float
 ) -> dict[str, Any]:
@@ -248,10 +276,7 @@ def _recall(
 
     rows = call("list_investigations", limit=LISTED).get("investigations")
     rows = rows if isinstance(rows, list) else []
-    try:
-        picked = by_search(call("search_memory", query=topic, top_k=10), rows, own)
-    except ApiError:
-        picked = []  # the title match stands on its own
+    picked = by_search(searched(call, topic, deadline), rows, own)
     method = "semantic" if picked else "title"
     first = [parent] if parent else []
     rest = [

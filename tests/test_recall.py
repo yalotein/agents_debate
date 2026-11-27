@@ -10,6 +10,7 @@ import json
 import socket
 import threading
 import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ from agents_debate.errors import ApiError
 from agents_debate.i18n import tr
 from agents_debate.identity import Platform
 from agents_debate.runner.seats import give_recall
+from agents_debate.service import recall as service
 from agents_debate.service.context import Ctx
 from agents_debate.service.recall import (
     BUDGET_CHARS, LINE_CHARS, _recall, by_search, by_title, recall, shown, topic_tokens, trust,
@@ -60,15 +62,36 @@ def test_title_match_needs_two_tokens_skips_itself_and_empty_ones_and_takes_thre
     assert [r["id"] for r in by_title(english, "Does remote work raise output?", OWN)] == ["x"]
 
 
-def test_semantic_search_replaces_the_title_match_only_when_it_is_not_degraded():
+def test_semantic_search_replaces_the_title_match_only_when_the_index_answered_in_full():
+    """R3 lenses:AMMEM-3: AM's guard never sends ``degraded``. It turns a degraded search (no
+    index, RAGFlow down, the workspace's dataset not ready) into a ``warnings`` entry, and a
+    healthy answer is ``results`` and ``workspace_id``. The rule read ``degraded is False``, so
+    no real search was ever trusted and the method was always ``title``."""
     rows = [row("a", "unrelated words"), row(OWN, "self"), row("z", "empty", findings=0)]
     hit = {"metadata": {"namespace": "investigation", "thread_id": "a"}}
     own = {"metadata": {"namespace": "investigation", "thread_id": OWN}}
     note = {"metadata": {"namespace": "notes", "thread_id": "a"}}
+    healthy = {"results": [own, hit, hit], "workspace_id": "team_x"}
+    assert by_search(healthy, rows, OWN) == [rows[0]]  # AM's real answer, as its guard shapes it
     assert by_search({"degraded": False, "results": [own, hit, hit]}, rows, OWN) == [rows[0]]
-    assert by_search({"degraded": True, "results": [hit]}, rows, OWN) == []
+    assert by_search({**healthy, "warnings": []}, rows, OWN) == [rows[0]]  # no warning: trusted
+    for code in (
+        "RAGFLOW_UNCONFIGURED",
+        "RAGFLOW_UNAVAILABLE",
+        "DATASET_UNAVAILABLE",
+        "WORKSPACE_PREPARING",
+    ):
+        warned = {
+            "code": code,
+            "message": "The index is not available.",
+            "message_zh": "索引不可用。",
+            "details": {},
+        }
+        assert by_search({**healthy, "warnings": [warned]}, rows, OWN) == [], code  # fmt: skip
+    assert by_search({"degraded": True, "results": [hit]}, rows, OWN) == []  # an AM that says so
     assert by_search({"degraded": False, "results": [note, own]}, rows, OWN) == []
-    assert by_search({"results": [hit]}, rows, OWN) == []  # no degraded flag: not trusted
+    for not_an_answer in ([hit], {"hits": [hit]}, {"results": hit}, {"results": None}, None):
+        assert by_search(not_an_answer, rows, OWN) == []
 
 
 def test_lines_keep_speaker_and_stance_and_carry_a_trust_label():
@@ -337,3 +360,106 @@ def test_recall_asks_memory_for_no_model_narrative_and_a_budget_that_loses_no_li
         {"investigation_id": "inv1", "budget_chars": BUDGET_CHARS, "narrative": False,
          "with_items": True, "workspace_id": "team_x"}
     ]  # fmt: skip
+
+
+@contextmanager
+def memory_platform(answers: dict, slow: str | None = None, seconds: float = 0.0):
+    """AM's front door on a real local socket: ``GET /tools`` the catalogue, ``POST /tools/NAME``
+    ``answers[NAME]``, after ``seconds`` when ``NAME`` is ``slow``. Yields its address and what
+    each call sent."""
+    sent: list[tuple[str, dict]] = []
+
+    class AM(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def answer(self, body: dict) -> None:
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self.answer(catalogue())
+
+        def do_POST(self):
+            tool = self.path.rsplit("/", 1)[1]
+            sent.append((tool, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            if tool == slow:
+                time.sleep(seconds)
+            self.answer(answers[tool])
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), AM)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield "http://127.0.0.1:%d" % server.server_address[1], sent
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def recall_from(url: str, topic: str) -> dict:
+    ctx = Ctx(None, "en", "r", Platform(url), "team_x", bearer="sk_am_throwaway")
+    return _recall(ctx, OWN, topic, "en", None, time.monotonic() + 5)
+
+
+#: What a search in full points at: an investigation whose title alone would never match.
+FOUND = {"results": [{"content": "Handoffs cost.", "score": 0.9,
+                      "metadata": {"namespace": "investigation", "thread_id": "inv2"}}],
+         "workspace_id": "team_x"}  # fmt: skip
+LISTED = {"investigations": [row("inv1", "Remote work output study"),
+                             row("inv2", "Shift handoffs and their cost")]}  # fmt: skip
+LINES = {"decided": ["[A1 agreed] Lin (support): Output held."]}
+TOPIC = "Does remote work raise output?"
+
+
+def test_a_search_the_index_answered_in_full_replaces_the_title_match():
+    """R3 lenses:AMMEM-3, through AM's front door: the answer carries no ``degraded`` flag and
+    no warning, so the investigation it points at is recalled and the method says ``semantic``."""
+    with memory_platform({"list_investigations": LISTED, "search_memory": FOUND,
+                          "recall_investigation": LINES}) as (_url, sent):  # fmt: skip
+        got = recall_from(_url, TOPIC)
+
+    assert got["method"] == "semantic"
+    assert [found["id"] for found in got["investigations"]] == ["inv2"]  # the title takes inv1
+    assert got["lines"] and [tool for tool, _body in sent].count("search_memory") == 1
+
+
+def test_a_search_that_comes_back_with_a_warning_leaves_the_title_match_in_place():
+    """AM says a degraded search with a warning (here: no index configured), never with a flag."""
+    warned = {**FOUND, "results": [], "warnings": [
+        {"code": "RAGFLOW_UNCONFIGURED", "message": "No index.", "message_zh": "没有索引。",
+         "details": {}}]}  # fmt: skip
+    with memory_platform({"list_investigations": LISTED, "search_memory": warned,
+                          "recall_investigation": LINES}) as (_url, _sent):  # fmt: skip
+        got = recall_from(_url, TOPIC)
+
+    assert got["method"] == "title"
+    assert [found["id"] for found in got["investigations"]] == ["inv1"]
+
+
+def test_a_search_slower_than_its_bound_is_dropped_and_the_title_lines_still_come(monkeypatch):
+    """R3 lenses:AMMEM-4: the index can hold AM for half a minute. Recall awaited the search
+    inside its 5 s before any title line, so a slow index cost the lines and the event said
+    ``MEMORY_UNAVAILABLE``. The search now has a bound of its own: past it the answer is not
+    read, and the title match stands."""
+    monkeypatch.setattr(service, "SEARCH_SECONDS", 0.05)
+    with memory_platform(
+        {"list_investigations": LISTED, "search_memory": FOUND, "recall_investigation": LINES},
+        slow="search_memory", seconds=1.5,
+    ) as (url, sent):  # fmt: skip
+        began = time.monotonic()
+        got = recall_from(url, TOPIC)
+        took = time.monotonic() - began
+
+    assert took < 1.0  # it did not wait for the index
+    assert got["method"] == "title"
+    assert [found["id"] for found in got["investigations"]] == ["inv1"]
+    assert got["lines"] == [
+        '[agreed earlier] "Remote work output study" (2026-11-20): [A1 agreed] Lin (support): Output held.'
+    ]
+    assert [tool for tool, _body in sent].count(
+        "search_memory"
+    ) == 1  # asked once; its answer unread
