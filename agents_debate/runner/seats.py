@@ -212,11 +212,16 @@ def _unheld(conn: psycopg.Connection, turn_id: str, kind: str) -> bool:
 
 def _left_turn(conn: psycopg.Connection, turn_id: str) -> bool:
     """Fail the turn of a seat nobody holds, from whichever open state its row is in, as a
-    connected turn nobody claimed fails (the accept transaction stores the failure); False
-    when a holder claimed the turn between the read and this write."""
+    connected turn nobody claimed fails: the row is left ``offered`` with its code, which
+    ``turns.next`` therefore cannot claim, and the accept transaction stores the failure. A
+    ``pending`` row with the code alone is stored by no one: the accept-once update takes
+    ``offered``, ``claimed`` and ``submitted`` rows only, so it raised ``LeaseLost`` and the
+    debate ended ``reclaim_limit`` (ADFIX-2-1). False when a holder claimed the turn between
+    the read and this write."""
     return bool(
         conn.execute(
-            "UPDATE agents_debate.turns SET error_code = 'AGENT_OFFLINE' WHERE id = %s"
+            "UPDATE agents_debate.turns SET status = 'offered', error_code = 'AGENT_OFFLINE'"
+            " WHERE id = %s AND status IN ('pending', 'offered')"
             " AND error_code IS NULL AND claimed_at IS NULL",
             (turn_id,),
         ).rowcount

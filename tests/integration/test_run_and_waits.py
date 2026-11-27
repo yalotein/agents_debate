@@ -20,7 +20,7 @@ import threading
 import httpx
 
 from agents_debate.runner.seats import _look
-from tests.integration.test_connected_seats import agent_with_token, auth
+from tests.integration.test_connected_seats import agent_with_token, answer, auth, take
 from tests.runner.support import events, fake_cli, one, start_runner, status, wait_until
 from tests.service.support import serving
 from tests.store.support import connect, make_team, new_user
@@ -148,11 +148,19 @@ def test_a_human_seat_nobody_holds_fails_its_turn_and_other_turns_wait():
         assert _unheld(conn, connected, "connected") is False
         assert _left_turn(conn, unheld) is True and _left_turn(conn, pending) is True
         assert _left_turn(conn, unheld) is False  # its code is on the row already
-        codes = conn.execute(
-            "SELECT error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])",
+        rows = conn.execute(
+            "SELECT status, error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])",
             ([unheld, pending, held, claimed, connected],),
         ).fetchall()
-    assert [c[0] for c in codes] == ["AGENT_OFFLINE", "AGENT_OFFLINE", None, None, None]
+    # Each left turn is ``offered`` with its code: the row the accept transaction of the speech
+    # takes, and none ``turns.next`` can claim (R2 fixes:ADFIX-2-1).
+    assert rows == [
+        ("offered", "AGENT_OFFLINE"),
+        ("offered", "AGENT_OFFLINE"),
+        ("offered", None),
+        ("claimed", None),
+        ("offered", None),
+    ]  # fmt: skip
 
 
 def test_a_human_seat_released_mid_run_fails_its_next_turn_without_the_wait(room, tmp_path):
@@ -187,6 +195,66 @@ def test_a_human_seat_released_mid_run_fails_its_next_turn_without_the_wait(room
         debate,
     )  # fmt: skip
     assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
+
+
+def test_a_seat_left_between_its_turns_fails_the_next_one_and_the_debate_runs_on(room, tmp_path):
+    """R2 fixes:ADFIX-2-1: the host leaves a human seat while another seat has the turn. The
+    seat's next turn opens ``pending``; its at-once failure is stored as any offered turn's is
+    (``speech.failed`` with ``AGENT_OFFLINE``), and the debate goes on to its end. The failure
+    used to be coded on the ``pending`` row, which the accept transaction cannot store: it
+    raised ``LeaseLost``, the runner dropped the debate, and three reclaims later it ended
+    ``failed``/``reclaim_limit`` with no result."""
+    api, a, _b, team = room
+    body = {"topic": "Who speaks after the host leaves a seat between turns?", "start": True,
+            "seats": [{"name": "Lin", "stance": "support", "kind": "human"},
+                      {"name": "Bo", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"rounds": 3, "web_search": False}}  # fmt: skip
+    made = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()
+    by_name = {s["name"]: s["id"] for s in made["seats"]}
+    debate, seat, other = made["id"], by_name["Lin"], by_name["Bo"]
+    runner = start_runner(fake_cli(tmp_path, seconds=3), tmp_path / "runner.log")
+
+    def count(kind: str, seat_id: str | None = None, code: str | None = None) -> int:
+        """Stored events of ``kind``, for the seat alone when given, with ``payload.code``."""
+        sql = "SELECT count(*) FROM agents_debate.events WHERE debate_id = %s AND type = %s"
+        params: list = [debate, kind]
+        if seat_id:
+            sql += " AND seat_id = %s"
+            params.append(seat_id)
+        if code:
+            sql += " AND payload->>'code' = %s"
+            params.append(code)
+        return one(sql, *params)[0]
+
+    try:
+        wait_until(lambda: count("turn.offered") == 1, 60, "the human seat's first turn")
+        mine = take(api, team, a.token, debate_id=debate, seat_id=seat)
+        assert mine.status_code == 200, mine.text
+        said = answer(api, team, a.token, mine.json(), "First words.")
+        assert said.status_code == 200, said.text
+        wait_until(lambda: count("turn.claimed", other) == 1, 60, "the other seat's turn")
+        left = api.put(f"/ad/v1/w/{team}/debates/{debate}/seats/{seat}/assignee",
+                       json={"release": True}, headers=auth(a.token))  # fmt: skip
+        assert left.status_code == 200
+        wait_until(
+            lambda: count("speech.failed", seat, "AGENT_OFFLINE") >= 1,
+            60,
+            "the next turn of the seat nobody holds to fail",
+        )
+        wait_until(lambda: status(debate)[0] == "completed", 180, "the debate's end")
+    finally:
+        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+    turns = one(
+        "SELECT array_agg(t.status || '/' || coalesce(t.error_code, '-') ORDER BY t.round, t.attempt)"
+        " FROM agents_debate.turns t JOIN agents_debate.seats s ON s.id = t.seat_id"
+        " WHERE t.debate_id = %s AND s.name = 'Lin'", debate,
+    )[0]  # fmt: skip
+    assert turns[0] == "accepted/-" and "failed/AGENT_OFFLINE" in turns[1:]
+    assert set(turns[1:]) <= {"failed/AGENT_OFFLINE"}  # none left open, none ended another way
+    assert status(debate)[0] == "completed"  # a result: not failed/reclaim_limit
+    assert one("SELECT reclaims FROM agents_debate.debates WHERE id = %s", debate) == (0,)
 
 
 def test_a_stop_cancels_an_offered_turn_so_nobody_can_take_it_later(room, tmp_path):

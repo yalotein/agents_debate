@@ -4,7 +4,7 @@ The store itself is tier 2 (``tests/integration/test_run_and_waits.py``); here a
 answers as the real one would, and can refuse a commit, shows what the offer's transactions
 hold. An offer whose commit was refused is made again and stored once (R2 lenses:ADENG-20), and
 a human seat nobody holds fails its turn at once instead of waiting its whole deadline
-(R2 lenses:ADENG-25).
+(R2 lenses:ADENG-25), in a row the accept transaction of the speech takes (R2 fixes:ADFIX-2-1).
 """
 
 from contextlib import contextmanager
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import psycopg
 
-from agents_debate.runner import seats, store
+from agents_debate.runner import accepted, seats, store
 
 CLAIM = store.Claim("d1", "r1", 1, False)
 TURN = {"id": "t1", "seat": "Lin", "seat_id": "s-lin", "round": 1, "stage": "opening"}
@@ -23,10 +23,12 @@ LOOKED = 20  # looks after which the wait is ended, as a stop would end it
 class Store:
     """The turn's row and the debate's events. A transaction's writes land when its commit does;
     the first ``refused`` commits are refused and land nothing. Once the turn is offered or
-    claimed, a holder who is there answers on the ``answers_on``-th look."""
+    claimed, a holder who is there answers on the ``answers_on``-th look. The accept-once write
+    of a speech (``accepted.py``) takes an ``offered``, ``claimed`` or ``submitted`` row, as the
+    store's does, and no other."""
 
     def __init__(self, refused: int = 0, holder: bool = True, answers_on: int = 2):
-        self.status, self.text, self.error = "pending", None, None
+        self.status, self.text, self.error, self.seq = "pending", None, None, None
         self.holder, self.answers_on = holder, answers_on
         self.events: list[tuple[str, dict]] = []
         self.offers = 0  # the writes to ``offered`` that landed
@@ -48,11 +50,17 @@ class Store:
         self.status, self.offers = "offered", self.offers + 1
 
     def fail(self) -> None:
-        self.error = "AGENT_OFFLINE"
+        self.status, self.error = "offered", "AGENT_OFFLINE"
+
+    def accept(self, status: str, code: str | None) -> None:
+        self.status, self.error, self.seq = status, code, len(self.events) + 1
 
     def wait(self, _seconds: float) -> bool:
         """The runner's wait between looks; a stop ends it."""
         return self.looks >= LOOKED
+
+
+ACCEPTS = ("offered", "claimed", "submitted")  # what the accept-once write takes
 
 
 class Conn:
@@ -62,25 +70,25 @@ class Conn:
         self.store, self.pending = store, pending
 
     def execute(self, sql, params=None):
-        row, updated = self._answer(" ".join(sql.split()))
+        row, updated = self._answer(" ".join(sql.split()), params)
         return SimpleNamespace(fetchone=lambda: row, rowcount=updated, fetchall=lambda: [])
 
-    def _answer(self, sql: str) -> tuple:
+    def _answer(self, sql: str, params) -> tuple:
         """``(the row one read answers, the rows one write updated)`` for the statement."""
         store, pending = self.store, self.pending
         taken = store.status in ("offered", "claimed")
-        if sql.startswith("UPDATE agents_debate.turns SET status = 'offered'"):
+        if sql.startswith("UPDATE agents_debate.turns SET status = 'offered', error_code"):
+            if not store.holder and store.status in ("pending", "offered") and store.error is None:
+                pending.append(store.fail)
+                return None, 1
+            return None, 0  # a holder claimed it meanwhile, or its code is on the row already
+        if sql.startswith("UPDATE agents_debate.turns SET status = 'offered', instruction"):
             if store.status != "pending":  # offered before a resume: still waited on
                 return None, 0
             pending.append(store.offer)
             return (datetime.now(UTC) + timedelta(seconds=900),), 1
         if sql.startswith("SELECT s.user_id IS NULL AND t.claimed_at IS NULL"):
             return (not store.holder and store.status != "claimed",), 0
-        if sql.startswith("UPDATE agents_debate.turns SET error_code = 'AGENT_OFFLINE'"):
-            if not store.holder and store.status != "claimed" and store.error is None:
-                pending.append(store.fail)
-                return None, 1
-            return None, 0  # a holder claimed it meanwhile
         if sql.startswith("SELECT status, text, error_code"):
             store.looks += 1
             if taken and store.holder and store.looks >= store.answers_on:
@@ -88,6 +96,18 @@ class Conn:
             return (store.status, store.text, store.error, store.status == "claimed", False), 0
         if sql.startswith("UPDATE agents_debate.turns SET error_code = %s"):  # the look's end
             return None, int(taken)
+        # The accept transaction of the speech (``accepted.py``).
+        if sql.startswith("SELECT speech_seq IS NOT NULL"):
+            return (store.seq is not None,), 0
+        if sql.startswith("SELECT error_code FROM agents_debate.turns"):
+            return (store.error,), 0
+        if sql.startswith("UPDATE agents_debate.turns SET status = %s, text = %s"):  # accept once
+            if store.status not in ACCEPTS:
+                return None, 0  # the store updates no row: this runner no longer holds the turn
+            pending.append(lambda: store.accept(params[0], params[4]))
+            return None, 1
+        if sql.startswith("UPDATE agents_debate.debates SET engine_state"):
+            return None, 1
         raise AssertionError(sql)
 
 
@@ -139,8 +159,31 @@ def test_a_human_seat_nobody_holds_fails_its_turn_at_once(monkeypatch):
     result = seats.offer(driver(fake), "human", "Speak.", "Be honest.")
 
     assert result.error == "AGENT_OFFLINE"
-    assert (fake.status, fake.error, fake.offers, fake.looks) == ("pending", "AGENT_OFFLINE", 0, 0)
+    # ``offered`` with its code, through no offer: the row the accept transaction takes
+    # (R2 fixes:ADFIX-2-1), left ``pending`` no later write could store.
+    assert (fake.status, fake.error, fake.offers, fake.looks) == ("offered", "AGENT_OFFLINE", 0, 0)
     assert fake.events == []  # nobody is offered a turn nobody can take
+
+
+def test_the_failure_of_a_seat_nobody_holds_is_stored_by_the_accept_transaction(monkeypatch):
+    """R2 fixes:ADFIX-2-1: the failure was coded on the ``pending`` row. The accept-once write of
+    the speech takes ``offered``, ``claimed`` and ``submitted`` rows only: it updated no row, the
+    accept transaction raised ``LeaseLost`` and stored nothing, the runner dropped the debate,
+    and three reclaims later it ended ``failed``/``reclaim_limit`` with no result."""
+    fake = Store(holder=False)
+    wired(monkeypatch, fake)
+    result = seats.offer(driver(fake), "human", "Speak.", "Be honest.")
+    assert result.error == "AGENT_OFFLINE"
+    failed = {"agent_name": "Lin", "content": "",
+              "metadata": {"speech_failed": True, "error_code": result.error}}  # fmt: skip
+
+    with store.held(CLAIM) as conn:  # what the speaker node's failure goes into next
+        accepted.speech(conn, CLAIM, TURN, [failed], {}, None, 0, {})
+
+    assert (fake.status, fake.error) == ("failed", "AGENT_OFFLINE")
+    assert [(kind, payload["code"]) for kind, payload in fake.events] == [
+        ("speech.failed", "AGENT_OFFLINE")
+    ]  # fmt: skip
 
 
 def test_a_holder_who_leaves_during_the_wait_ends_the_turn_at_the_next_look(monkeypatch):
