@@ -34,8 +34,9 @@ const spoke = computed(() => {
 })
 const shown = computed(() => presence.value.slice(0, 30))
 
-/** A connected agent's last poll of `turns.next`, from `agents.list`; blank until that is known. */
-const lastSeen = (seat: SeatOut): string | null => (seat.kind === 'connected' && seat.agent ? (agentSeen.value.get(seat.agent) ?? null) : null)
+/** A connected agent's last poll of `turns.next`, from `agents.list`, by the agent's id (the
+ * seat's `agent` is its name); blank until that is known. */
+const lastSeen = (seat: SeatOut): string | null => (seat.kind === 'connected' && seat.agentId ? (agentSeen.value.get(seat.agentId) ?? null) : null)
 
 function state(seat: SeatOut): string {
   if (props.turn?.seat.id === seat.id) return props.turn.offered ? t('room.state_offered') : t('room.state_turn')

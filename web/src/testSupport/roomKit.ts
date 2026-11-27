@@ -80,9 +80,9 @@ export function sampleDebate(overrides: Row = {}): Row {
     imported: false,
     seats: [
       { id: 's1', position: 0, status: 'active', name: 'Ana', stance: 'support', kind: 'claude_code', role: '' },
-      { id: 's2', position: 1, status: 'active', name: 'Bot', stance: 'oppose', kind: 'connected', role: '', agent: 'agent-bot' },
+      { id: 's2', position: 1, status: 'active', name: 'Bot', stance: 'oppose', kind: 'connected', role: '', agent_id: 'agent-bot', agent: 'Bot' },
       { id: 's3', position: 2, status: 'active', name: 'Lin', stance: 'neutral', kind: 'human', role: '', user_id: 'u-lin' },
-      { id: 's4', position: 3, status: 'active', name: 'Far', stance: 'support', kind: 'a2a', role: '', agent: 'agent-far' },
+      { id: 's4', position: 3, status: 'active', name: 'Far', stance: 'support', kind: 'a2a', role: '', agent_id: 'agent-far', agent: 'Far' },
     ],
     ...overrides,
   }
