@@ -168,16 +168,17 @@ def test_a_debater_is_not_named_as_the_verdict_and_a_judge_seat_keeps_the_produc
 
 
 class _Conn:
-    """Answers a start's reads as the store would; records every statement."""
+    """Answers a control route's reads as the store would; records every statement. The locked
+    row is a draft nobody holds unless told otherwise."""
 
-    def __init__(self, queued: int):
-        self.queued = queued
+    def __init__(self, queued: int, status: str = "draft", held: bool = False):
+        self.queued, self.status, self.held = queued, status, held
         self.statements: list[tuple[str, object]] = []
 
     def execute(self, sql, params=None):
         self.statements.append((" ".join(sql.split()), params))
-        row = ("u-host", "draft", False, False) if "FOR UPDATE" in sql else (self.queued,)
-        return SimpleNamespace(fetchone=lambda: row)
+        row = ("u-host", self.status, False, self.held) if "FOR UPDATE" in sql else (self.queued,)
+        return SimpleNamespace(fetchone=lambda: row, fetchall=lambda: [])
 
 
 def _ctx(queued: int):
@@ -225,6 +226,45 @@ def test_the_queue_is_counted_under_a_lock_the_workspace_s_starts_share():
     assert sqls[0] == "SELECT pg_advisory_xact_lock(hashtext(%s))"  # first, so two starts wait
     assert ctx.conn.statements[0][1] == ("team_1",)  # one lock per workspace
     assert sqls[1] == "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'"
+
+
+def test_a_resume_back_to_the_queue_needs_room_and_one_back_to_its_runner_counts_none(
+    monkeypatch,
+):
+    """R2 lenses:CRITIC-4: the queue's limit was checked in debates.start alone, so a host passed
+    ten queued debates with a pause, a start and a resume: the resume put the paused debate back
+    into the queue with no check."""
+    monkeypatch.setattr(control, "read", lambda *_args: "the debate as it reads back")
+    request = control.ControlRequest(debate_id=UUID(int=1))
+    full = _ctx(control.QUEUE_LIMIT)
+    full.conn = _Conn(control.QUEUE_LIMIT, status="paused")
+
+    with pytest.raises(ApiError) as refused:
+        control.resume(full, request)
+
+    assert refused.value.code == "WORKSPACE_RUN_LIMIT" and refused.value.status == 429
+    beginnings = [  # and nothing written
+        "SELECT created_by, status, stop_requested_at",  # the row lock: a paused debate
+        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+        "SELECT count(*) FROM agents_debate.debates WHERE status = 'queued'",
+    ]
+    sqls = [sql for sql, _params in full.conn.statements]
+    assert len(sqls) == len(beginnings)
+    for sql, first in zip(sqls, beginnings):
+        assert sql.startswith(first), sql
+
+    roomy = _ctx(control.QUEUE_LIMIT - 1)
+    roomy.conn = _Conn(control.QUEUE_LIMIT - 1, status="paused")
+    control.resume(roomy, request)
+    sqls = [sql for sql, _params in roomy.conn.statements]
+    queued = next(i for i, sql in enumerate(sqls) if sql.startswith("UPDATE agents_debate.debates"))
+    assert sqls[queued - 2].startswith("SELECT pg_advisory_xact_lock")  # the lock and the count
+    assert sqls[queued - 1].startswith("SELECT count(*)")  # right before the queue's write
+
+    held = _ctx(control.QUEUE_LIMIT)  # the runner still holds it: back to running, no queue
+    held.conn = _Conn(control.QUEUE_LIMIT, status="paused", held=True)
+    control.resume(held, request)
+    assert not any("pg_advisory" in sql for sql, _params in held.conn.statements)
 
 
 def test_start_counts_the_queue_after_recall_and_the_cards_right_before_the_queue_write(

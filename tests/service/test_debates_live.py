@@ -152,6 +152,28 @@ def test_start_refuses_a_roster_the_engine_would_refuse_and_leaves_the_draft(api
     assert after["status"] == "draft" and after["last_seq"] == ninth["last_seq"]
 
 
+def test_a_resume_back_to_the_queue_is_refused_while_ten_debates_are_queued(api):
+    """R2 lenses:CRITIC-4: the limit was checked in debates.start alone, so a host passed ten
+    queued debates with a pause, a start and a resume. Every debate here is stopped at the
+    end: none is left queued for a later runner test."""
+    a = person()
+    drafts = [create(api, a).json() for _ in range(control.QUEUE_LIMIT + 1)]
+    mine = [f"/ad/v1/w/me/debates/{d['id']}" for d in drafts]
+    for path in mine[:-1]:
+        assert api.post(f"{path}/start", headers=auth(a)).json()["status"] == "queued"
+    paused = api.post(f"{mine[0]}/pause", headers=auth(a)).json()  # nine queued
+    assert paused["status"] == "paused"
+    assert api.post(f"{mine[-1]}/start", headers=auth(a)).json()["status"] == "queued"
+
+    resumed = api.post(f"{mine[0]}/resume", headers=auth(a))  # an eleventh: refused as a start is
+
+    assert (resumed.status_code, code_of(resumed)) == (429, "WORKSPACE_RUN_LIMIT")
+    assert resumed.json()["error"]["details"] == {"queued": 10, "limit": 10}
+    assert api.get(mine[0], headers=auth(a)).json()["status"] == "paused"
+    for path in [*mine[:-1], mine[0], mine[-1]]:
+        api.post(f"{path}/stop", headers=auth(a))
+
+
 def test_a_start_is_refused_while_ten_debates_of_the_workspace_are_queued(api):
     """R1 lenses:ADSEC-1, ADENG-11: ``WORKSPACE_RUN_LIMIT`` is raised by ``debates.start`` once the
     workspace has ten debates queued (design 10 section 6), with nothing written to the draft;

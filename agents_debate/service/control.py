@@ -249,10 +249,14 @@ def pause(ctx: Ctx, req: ControlRequest) -> Debate:
 
 
 def resume(ctx: Ctx, req: ControlRequest) -> Debate:
-    """Back to the runner that still holds it, else to the queue; the pause does not count
-    against the run's duration."""
-    if _lock(ctx, req.debate_id, ("paused",), req.idempotency_key) is None:
+    """Back to the runner that still holds it, else to the queue, which must have room as it
+    must for a start (the paused debate is not counted); the pause does not count against the
+    run's duration."""
+    got = _lock(ctx, req.debate_id, ("paused",), req.idempotency_key)
+    if got is None:
         return read(ctx, req.debate_id)
+    if not got[1]:  # back to the queue: the limit a start meets (CRITIC-4)
+        check_queue_room(ctx)
     _set(
         ctx, req.debate_id, "paused",
         f"status = CASE WHEN {HELD} THEN 'running' ELSE 'queued' END, status_reason = NULL,"
