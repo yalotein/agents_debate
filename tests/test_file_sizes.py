@@ -54,6 +54,7 @@ SPLIT: dict[str, int] = {
     "scripts/live_proof.py": 491,  # Wave 10's review pass: the live proof's three files
     "scripts/live_proof_support.py": 482,
     "tests/test_live_proof.py": 485,
+    "web/src/gapPages.test.ts": 488,  # the final review's third round, its fixes (ADFIX-3-6)
 }
 
 
