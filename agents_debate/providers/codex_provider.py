@@ -1,10 +1,13 @@
 """Codex CLI provider.
 
-Each debate speech is a fresh, non-interactive ``codex exec`` invocation using
-the local Codex CLI login. The CLI runs in a read-only sandbox because debate
-prompts can contain untrusted user and agent text. That sandbox blocks writes,
-not reads or the shell, so the in-process provider stays off unless ``AD_ENABLE_CODEX=1``.
-The service opens no Codex seat whatever the switch: no runner offers the kind (ruling F35).
+Each debate speech would be a fresh, non-interactive ``codex exec`` invocation using the local
+Codex CLI login. The CLI runs in a read-only sandbox because debate prompts can contain
+untrusted user and agent text, and that sandbox blocks writes, not reads or the shell: a Codex
+debater may run only where a Codex read canary printed REFUSED (D6, E13, ruling F35). No such
+canary exists, so Codex is offered nowhere in this version, whatever ``AD_ENABLE_CODEX`` says:
+the service, the runner and ``seat`` refuse the kind for the same reason, and so does this
+provider. The call path is kept for the day a canary exists; nothing of the CLI is asked before
+the gate lets one through.
 """
 
 import json
@@ -16,6 +19,7 @@ import time
 from datetime import datetime
 from typing import List, Optional
 
+from agents_debate.i18n import tr
 from agents_debate.providers.base import AgentProvider, AgentResult
 from agents_debate.providers.process import (
     READY_KINDS,
@@ -25,14 +29,29 @@ from agents_debate.providers.process import (
 )
 
 _CODEX_DISABLED = (
-    "Codex debaters are off: its read-only sandbox can still read the disk. "
-    "Set AD_ENABLE_CODEX=1 only to run the in-process CodexProvider (the Python API); "
-    "it opens no Codex seat in the service, which no runner offers"
+    "Codex debaters are off: its read-only sandbox can still read the disk, and "
+    "AD_ENABLE_CODEX=1 opens none while there is no Codex read canary (ruling F35)"
 )
 
 
 def codex_enabled() -> bool:
     return os.environ.get("AD_ENABLE_CODEX", "").strip() == "1"
+
+
+def codex_read_canary_refused() -> bool:
+    """Whether a Codex read canary printed REFUSED on this host (E13). ``runner/canary.py``
+    holds Claude's alone: there is no Codex canary, so this answers False and no Codex debater
+    runs in this process, whatever ``AD_ENABLE_CODEX`` says (D6, ruling F35)."""
+    return False
+
+
+def codex_off() -> Optional[str]:
+    """Why no Codex debater runs here, or None when one may: the switch, then the canary."""
+    if not codex_enabled():
+        return _CODEX_DISABLED
+    if not codex_read_canary_refused():
+        return tr("cli.runner.codex_off", "en", prog="codex")  # the runner's own refusal
+    return None
 
 
 class CodexProvider(AgentProvider):
@@ -77,9 +96,10 @@ class CodexProvider(AgentProvider):
             self._scratch_dir = None
 
     def readiness(self) -> tuple[bool, str]:
-        """Check CLI installation and local login without returning account data."""
-        if not codex_enabled():
-            return False, _CODEX_DISABLED
+        """Why no Codex debater may run here (the switch, then the read canary: ruling F35),
+        else the CLI's installation and local login, without returning account data."""
+        if reason := codex_off():
+            return False, reason
         if "codex" in READY_KINDS:
             return True, "ready"
         resolved = shutil.which(self.codex_path)
@@ -124,8 +144,8 @@ class CodexProvider(AgentProvider):
         work_dir: Optional[str] = None,
     ) -> AgentResult:
         start = datetime.now()
-        if not codex_enabled():
-            return self._failure(_CODEX_DISABLED, start)
+        if reason := codex_off():  # no child starts before the gate lets one through (F35)
+            return self._failure(reason, start)
         scratch = self._work_dir(work_dir)
         output_path = os.path.join(
             scratch, f"codex-last-message-{os.getpid()}-{time.time_ns()}.txt"

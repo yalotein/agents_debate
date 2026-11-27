@@ -10,7 +10,7 @@ This document captures common mistakes made during development and their solutio
 
 **Debate Participants (Debating Agents):**
 - **Must use**: `ProviderAgent`
-- **Provider**: Claude Code CLI or Codex CLI; Codex runs in a read-only sandbox and is refused unless `AD_ENABLE_CODEX=1` is set; through the service a `codex` seat is refused (`NO_RUNNER_FOR_KIND`), since no runner offers it
+- **Provider**: Claude Code CLI; Codex CLI is offered nowhere in this version (ruling F35). Its read-only sandbox blocks writes, not reads, so the service refuses a `codex` seat (`NO_RUNNER_FOR_KIND`), no runner offers it and the in-process `CodexProvider` refuses it too, whatever `AD_ENABLE_CODEX=1` says, until a Codex read canary prints REFUSED
 - **Why**: CLI-backed participants can generate a complete turn; available research tools depend on the selected CLI and its configuration
 
 **Controller Nodes:**

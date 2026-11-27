@@ -1,4 +1,10 @@
-"""Codex CLI provider is available alongside Claude Code CLI."""
+"""The Codex CLI provider is registered beside Claude Code CLI, and offered nowhere.
+
+Ruling F35 (D6, E13): no Codex debater runs until a Codex read canary prints REFUSED on the
+host, whatever ``AD_ENABLE_CODEX`` says, and there is none. So the service, the runner,
+``seat`` and the in-process provider all refuse the kind, and every guide that names the switch
+says it opens nothing.
+"""
 
 from pathlib import Path
 
@@ -50,15 +56,55 @@ def test_provider_example_offers_both_cli_backends():
     assert 'choices=["claude_code", "codex"]' in example
 
 
-def test_documented_commands_do_not_start_codex_without_its_switch():
-    """Review F12: Codex is refused unless AD_ENABLE_CODEX=1, so a documented
-    `--provider codex` command without the switch exits 1."""
+def test_no_guide_documents_a_codex_command_to_run():
+    """Review F12 asked every documented `--provider codex` command to name the switch, which
+    then let the provider run (R2 lenses:ADSEC-2). Codex is offered nowhere in this version
+    (ruling F35): a guide documents no such command to run, and a line that names one says it
+    is refused."""
     root = Path(__file__).resolve().parents[1]
     docs = [root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md"))]
     bad = [
         f"{path.name}: {line.strip()}"
         for path in docs
         for line in path.read_text(encoding="utf-8").splitlines()
-        if "--provider codex" in line and "AD_ENABLE_CODEX=1" not in line
+        if "--provider codex" in line and "refused" not in line
     ]
     assert bad == []
+
+
+#: Every guide and template that names the switch (R2 lenses:ADSEC-2).
+GUIDES = (
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "README_zh.md",
+    "docs/api.md",
+    "docs/installation.md",
+    "docs/installation_zh.md",
+    "docs/DEPLOYMENT.md",
+    "docs/architecture.md",
+    "docs/learning/common_pitfalls.md",
+    "ENVIRONMENT.md",
+    ".env.example",
+    "config/secrets.env.example",
+)
+#: What none of them says again: that the switch alone lets the provider run.
+SWITCH_ALONE = (
+    "runs only with `AD_ENABLE_CODEX=1`",
+    "lets only the in-process",
+    "refused unless `AD_ENABLE_CODEX=1`",
+    "只在设置了 `AD_ENABLE_CODEX=1` 时运行",
+    "且要设置 `AD_ENABLE_CODEX=1`",
+)
+
+
+@pytest.mark.parametrize("guide", GUIDES)
+def test_a_guide_that_names_the_switch_says_it_opens_no_codex_debater(guide):
+    """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the guides said the in-process CodexProvider runs
+    on AD_ENABLE_CODEX=1 alone. Ruling F35: never offered, even with the switch, until a Codex
+    read canary prints REFUSED, and there is none."""
+    text = (ROOT / guide).read_text(encoding="utf-8")
+    assert "AD_ENABLE_CODEX" in text
+    assert "offered nowhere" in text or "一律拒绝" in text  # the one statement, English or Chinese
+    for claimed in SWITCH_ALONE:
+        assert claimed not in text, claimed

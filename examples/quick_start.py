@@ -130,7 +130,10 @@ def main(argv: list[str] | None = None) -> int:
         "--provider",
         choices=["claude_code", "codex"],
         default="claude_code",
-        help="Debater CLI provider (default: claude_code)",
+        help=(
+            "Debater CLI provider (default: claude_code; codex is refused in this version: "
+            "there is no Codex read canary yet, ruling F35)"
+        ),
     )
     parser.add_argument(
         "--no-web-search", action="store_true", help="Disable live web research for debater turns"

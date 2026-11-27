@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from agents_debate.providers import claude_code_provider, process
+from agents_debate.providers import claude_code_provider, codex_provider, process
 from agents_debate.providers.base import validate_agent_result
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 from agents_debate.providers.codex_provider import CodexProvider
@@ -79,6 +79,9 @@ def cli(request, tmp_path, monkeypatch):
     """Return make(script, timeout) -> (call, provider, marker) for one provider."""
     kind, method = CALLS[request.param]
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    # Codex is offered nowhere in this version (ruling F35): the call path is under test here,
+    # so the gate that no Codex read canary can open today is opened for it alone.
+    monkeypatch.setattr(codex_provider, "codex_read_canary_refused", lambda: True)
     # A timed-out Claude call is retried once; do not wait for the backoff.
     monkeypatch.setattr(claude_code_provider, "_claude_retry_backoff", lambda _a: None)
     marker = tmp_path / "marker"

@@ -82,6 +82,23 @@ def test_a_seat_kind_that_is_not_ready_stops_setup_before_any_seat(monkeypatch, 
     assert probes == ["ClaudeCodeProvider"]
 
 
+def test_setup_refuses_a_codex_seat_with_the_switch_set_as_the_runner_does(monkeypatch):
+    """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the in-process engine started Codex debaters on
+    AD_ENABLE_CODEX=1 alone while the service, the runner and ``seat`` refused the kind for want
+    of a Codex read canary (ruling F35). The engine refuses it the same way, before any seat."""
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    config = DebateConfig(
+        topic="codex in this process",
+        agents=[AgentConfig(name="A"), AgentConfig(name="B", provider="codex")],
+    )
+
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    with pytest.raises(RuntimeError, match="'codex' is not ready.*no read canary for Codex"):
+        orchestrator.setup(config)
+    assert orchestrator.agents == {}
+
+
 def test_a_provider_config_key_no_cli_takes_is_an_error(probes):
     config = DebateConfig(
         topic="typo", agents=[AgentConfig(name="A")], provider_config={"timout": 30}

@@ -39,10 +39,12 @@ def run_provider_debate(
         )
     )
 
-    # Check the selected CLI provider
+    # Check the selected CLI provider; a refusal says why (Codex is offered nowhere: F35)
     provider = create_provider(provider_type)
-    if not provider.is_available():
+    ready, reason = provider.readiness()
+    if not ready:
         console.print(f"[red]✗ {provider.get_name()} not available[/red]")
+        print(reason)
         return 1
 
     console.print(f"[green]✓ {provider.get_name()} available[/green]")
@@ -105,7 +107,10 @@ def main(argv: list[str] | None = None) -> int:
         "--provider",
         choices=["claude_code", "codex"],
         default="claude_code",
-        help="Debater CLI provider (default: claude_code)",
+        help=(
+            "Debater CLI provider (default: claude_code; codex is refused in this version: "
+            "there is no Codex read canary yet, ruling F35)"
+        ),
     )
     parser.add_argument(
         "--no-web-search", action="store_true", help="Disable live web research for debater turns"

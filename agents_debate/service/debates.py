@@ -75,9 +75,9 @@ KINDS = (
 
 def _refuse_kinds(seats: list[Seat] | None) -> None:
     """A Codex seat is refused: no runner offers the kind, there being no Codex read canary
-    (D6, ruling F35). ``AD_ENABLE_CODEX`` is the in-process provider's own switch and opens
-    nothing here: with it set, the API used to queue a debate that no runner ever claimed
-    (TRUTH-1, CRITIC-2)."""
+    (D6, ruling F35). ``AD_ENABLE_CODEX`` opens no Codex debater anywhere: with it set, the
+    API used to queue a debate that no runner ever claimed (TRUTH-1, CRITIC-2), and the
+    in-process provider used to run one with no read canary (ADSEC-2)."""
     if any(seat.kind == "codex" for seat in seats or ()):
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
 

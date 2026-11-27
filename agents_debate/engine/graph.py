@@ -145,7 +145,8 @@ class DebateGraph:
                 if not ready:
                     # Not `claude auth status`: it reads settings a debater never loads (F18).
                     how = (
-                        "Install and log in to Codex CLI (`codex login`)"
+                        "Codex CLI is offered nowhere in this version: it runs only where a "
+                        "Codex read canary was refused, and there is none yet (ruling F35)"
                         if kind == "codex"
                         else "Install Claude Code CLI and give this process its login: "
                         "`claude login`, or CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_AUTH_TOKEN "

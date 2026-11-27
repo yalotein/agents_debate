@@ -1,7 +1,17 @@
-"""Behavioral tests for the local Codex CLI adapter."""
+"""Behavioral tests for the local Codex CLI adapter.
+
+Codex is offered nowhere in this version (D6, E13, ruling F35): the provider refuses until a
+Codex read canary prints REFUSED on the host, and there is none, whatever ``AD_ENABLE_CODEX``
+says, as the service, the runner and ``seat`` refuse the kind. The call path is kept for the day
+a canary exists; its tests open that gate alone.
+"""
 
 import textwrap
 
+import pytest
+
+from agents_debate.i18n import catalogue
+from agents_debate.providers import codex_provider, process
 from agents_debate.providers.codex_provider import CodexProvider
 
 
@@ -24,14 +34,45 @@ def test_codex_is_off_unless_enabled(tmp_path, monkeypatch):
     assert result.success is False and "AD_ENABLE_CODEX=1" in result.error
     assert ready is False and "AD_ENABLE_CODEX=1" in reason
     assert not marker.exists()
-    # R1 fixes:ADFIX-8: the text sent the reader to "a runner where the read canary is refused";
-    # no runner offers Codex, and the switch opens no seat in the service.
-    assert "it opens no Codex seat in the service, which no runner offers" in result.error
+    # R1 fixes:ADFIX-8, R2 lenses:ADSEC-2: the text sent the reader to "a runner where the read
+    # canary is refused", then to the switch alone; the switch opens no Codex debater either.
+    assert "opens none while there is no Codex read canary" in result.error
     assert "runner where" not in result.error
     provider.cleanup()
 
 
-def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path, monkeypatch):
+def test_codex_stays_off_with_the_switch_set_until_a_read_canary_is_refused(tmp_path, monkeypatch):
+    """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the provider started a Codex debater on
+    AD_ENABLE_CODEX=1 alone. Ruling F35: never offered, even with the switch, until a Codex read
+    canary prints REFUSED on the host, and none exists, so the in-process provider refuses as
+    the runner, the service and ``seat`` do."""
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    marker = tmp_path / "ran"
+    cli = _fake_codex(tmp_path, f"open({str(marker)!r}, 'w').write('ran')\n")
+    provider = CodexProvider(codex_path=str(cli), timeout=10)
+
+    result = provider.call_agent("Speak")
+    ready, reason = provider.readiness()
+    again = provider.call_agent("Speak")
+
+    assert result.success is False and not marker.exists()  # no child was started
+    assert ready is False and again.success is False
+    said = catalogue("en")["cli.runner.codex_off"].format(prog="codex")
+    assert result.error == said and reason == said
+    assert "codex" not in process.READY_KINDS
+    provider.cleanup()
+
+
+@pytest.fixture
+def canary_refused(monkeypatch):
+    """Open the gate that no Codex read canary can open today (ruling F35): for the tests of
+    the kept call path alone."""
+    monkeypatch.setattr(codex_provider, "codex_read_canary_refused", lambda: True)
+
+
+def test_codex_cli_call_passes_prompt_and_returns_final_message(
+    tmp_path, monkeypatch, canary_refused
+):
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")
     cli = tmp_path / "codex-fake"
     cli.write_text(
@@ -62,7 +103,9 @@ def test_codex_cli_call_passes_prompt_and_returns_final_message(tmp_path, monkey
     provider.cleanup()
 
 
-def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(tmp_path, monkeypatch):
+def test_codex_search_can_be_disabled_without_changing_read_only_sandbox(
+    tmp_path, monkeypatch, canary_refused
+):
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")
     cli = tmp_path / "codex-fake"
     cli.write_text(

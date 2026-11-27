@@ -92,7 +92,7 @@ The engine never touches memory. The debate API reaches [agents_memory](https://
 ### Providers (`agents_debate/providers/`)
 
 - `ClaudeCodeProvider` — spawns/manages non-interactive `claude` CLI sessions on an allow list (`--tools WebSearch` or none, `--strict-mcp-config`, `--setting-sources ""`).
-- `CodexProvider` — spawns/manages non-interactive `codex exec` sessions in a read-only sandbox; refuses to run unless `AD_ENABLE_CODEX=1`, because that sandbox does not block reads. The service refuses a `codex` seat (`NO_RUNNER_FOR_KIND`) and no runner offers the kind.
+- `CodexProvider` — kept for the day a Codex read canary exists, to spawn non-interactive `codex exec` sessions in a read-only sandbox; it refuses to run, whatever `AD_ENABLE_CODEX=1` says, until one prints REFUSED on the host, because that sandbox does not block reads. Codex is offered nowhere in this version (ruling F35): the service refuses a `codex` seat (`NO_RUNNER_FOR_KIND`) and no runner offers the kind.
 - `OfferedProvider` (`offered.py`) — a `connected` or `human` seat: the runner offers the turn and waits for `turns.submit`.
 - `A2AProvider` (`a2a.py`) — an `a2a` seat: a remote A2A 1.0 server reached over the HTTP+JSON binding (card pinned by its SHA-256, one probe turn before it counts, address resolved once and pinned and non-public ranges refused by the egress guard `net/egress.py` that the citation link checker shares, no redirects, 256 KiB cap). The runner binds it to the registered agent and opens its sealed credential under the debate's lease.
 
