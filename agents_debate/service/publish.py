@@ -5,8 +5,9 @@ door: one investigation per debate (its id is the debate id, its title the topic
 per item of the stored result document ``debate-result/1``, in the claim states of the ledger:
 
 - an ``agreed`` claim is a ``decided`` finding; a ``contested`` or ``unanswered`` one an ``open``
-  finding; a ``conceded`` one a ruled-out direction; a claim still ``open`` is not written (its
-  ``unexamined_claim`` blind spot is);
+  finding; a ``conceded`` one a ruled-out direction; a claim still ``open`` that another seat
+  examined is an ``open`` finding too (written with the ``contested`` group), and one no other
+  seat ever replied to is not written (its ``unexamined_claim`` blind spot is; ADENG-21);
 - an unanswered question and each blind spot are ``open`` findings;
 - each source of a written claim is its provenance, ``support`` or ``contradict``;
 - the verdict only when the judge's synthesis is ``decided`` (never a template).
@@ -43,7 +44,7 @@ from pydantic import Field
 
 from ..errors import AmError, ApiError
 from ..i18n import tr
-from ..protocol.result import Document, Publication, PublishedCounts
+from ..protocol.result import ClaimItem, Document, Publication, PublishedCounts
 from .context import Ctx
 from .debates import DebateRef, _append_event
 
@@ -92,6 +93,19 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
     # Labels of a person's text; a blind spot repeats the text of the claim or question it names.
     left_out = {c.label for c in doc.unexamined if withheld(c.seat)}
 
+    def finding(c: ClaimItem, state: str) -> tuple[str, dict[str, Any]]:
+        """A claim as memory holds it: an open finding unless it was agreed; its label and final
+        state lead the summary, which is what recall and a follow-up's ``carried`` read back."""
+        detail = {**base, "kind": "claim", "label": c.label, "seat": name(c.seat),
+                  "stance": seats[c.seat].stance if c.seat in seats else None,
+                  "round": c.round, "claim_state": state,
+                  "relation": [{"by": name(r.by), "round": r.round, "move": r.move}
+                               for r in c.replies]}  # fmt: skip
+        return "record_finding", {
+            "summary": f"[{c.label} {state}] {owner(c.seat)}: {_line(c.text)}",
+            "status": "decided" if state == "agreed" else "open", "detail": detail,
+            "idempotency_key": f"ad:{d}:claim:{c.label}"}  # fmt: skip
+
     for listed, state in STATES.items():
         for c in getattr(doc, listed):
             if withheld(c.seat):
@@ -99,16 +113,17 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
                 continue
             if state not in include:
                 continue
-            detail = {**base, "kind": "claim", "label": c.label, "seat": name(c.seat),
-                      "stance": seats[c.seat].stance if c.seat in seats else None,
-                      "round": c.round, "claim_state": state,
-                      "relation": [{"by": name(r.by), "round": r.round, "move": r.move}
-                                   for r in c.replies]}  # fmt: skip
-            calls.append(("record_finding", {
-                "summary": f"[{c.label} {state}] {owner(c.seat)}: {_line(c.text)}",
-                "status": "decided" if state == "agreed" else "open", "detail": detail,
-                "idempotency_key": f"ad:{d}:claim:{c.label}"}))  # fmt: skip
+            calls.append(finding(c, state))
             written[c.label] = _line(c.text)
+    for c in doc.unexamined:  # the claims still open
+        if not any(r.by != c.seat for r in c.replies):
+            continue  # no other seat ever replied: its ``unexamined_claim`` blind spot is written
+        if withheld(c.seat):
+            continue  # its label is in ``left_out`` already
+        if "contested" not in include:  # examined by another seat: written with the contested
+            continue
+        calls.append(finding(c, "open"))  # examined and still open: written, not just its gap
+        written[c.label] = _line(c.text)
     for c in doc.conceded:
         if withheld(c.seat):
             left_out.add(c.label)
@@ -136,8 +151,9 @@ def record(doc: Document, include: Collection[str]) -> list[tuple[str, dict[str,
             left_out.add(q.label)
             continue
         if "open_questions" in include:
-            detail = {**base, "kind": "question", "label": q.label, "seat": name(q.from_),
-                      "to": q.to and name(q.to), "claim": q.claim}  # fmt: skip
+            detail: dict[str, Any] = {**base, "kind": "question", "label": q.label,
+                                      "seat": name(q.from_), "to": q.to and name(q.to),
+                                      "claim": q.claim}  # fmt: skip
             calls.append(("record_finding", {
                 "summary": f"[{q.label} unanswered question] {name(q.from_)}: {_line(q.text)}",
                 "status": "open", "detail": detail,

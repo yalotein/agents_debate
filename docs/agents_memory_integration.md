@@ -108,6 +108,7 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   |---|---|---|---|
   | agreed claim | `record_finding` | `decided` | `[A1 agreed] Lin (support): <claim>` |
   | contested or unanswered claim | `record_finding` | `open` | `[A2 contested] ...`, `[B4 unanswered] ...` |
+  | open claim another seat examined (replied to, with no standing rebut) | `record_finding` | `open` | `[C1 open] Hana (neutral): <claim>`; written with the `contested` group |
   | conceded claim | `record_ruled_out` | | `[B1] Omar (oppose): <claim>`, reason `conceded by Omar in round 3 after Lin: <rebuttal>` |
   | unanswered question | `record_finding` | `open` | `[Q1 unanswered question] Omar: <question>` |
   | blind spot | `record_finding` | `open` | `[blind spot: unexamined_claim] <text>` |
@@ -116,7 +117,8 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
 
   `detail` (and a source's `source_metadata`) holds `schema: "debate/1"`, the debate id, the
   label, the seat's name and stance, the round, the final state and who replied how. A claim
-  still open at the end is not written (its blind spot is); nor are whole speeches, a template
+  still open that no other seat ever replied to is not written (its `unexamined_claim` blind
+  spot is); nor are whole speeches, a template
   verdict, recalled lines or sources of a conceded claim. `include` picks the groups (`agreed`,
   `contested`, `unanswered`, `conceded`, `open_questions`, `blind_spots`, `evidence`, `verdict`;
   all by default). **Text a person wrote stays out of shared memory unless the host adds

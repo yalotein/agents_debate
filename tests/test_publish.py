@@ -213,6 +213,59 @@ def published(doc, include):
     )
 
 
+def test_an_open_claim_another_seat_examined_is_an_open_finding_and_an_unexamined_one_a_blind_spot():
+    """R2 lenses:ADENG-21: a claim that ends open after another seat replied to it (ruling F52
+    writes no blind spot for an examined claim) was written to memory in no form, so no recalled
+    line and no carried item of a follow-up held it. It is an open finding, labelled as recall
+    and carried already read; its unexamined twin stays with its blind spot alone."""
+    ledger = {
+        **LEDGER,
+        "claims": [
+            *LEDGER["claims"],
+            claim(
+                "B2",
+                B,
+                "open",
+                "Breaks cost more.",
+                [src("https://b.example/x", "X")],
+                [reply(A, 2, "clarify", "Which breaks?")],
+            ),
+            claim("C2", H, "open", "My commute got worse.", replies=[reply(B, 2, "rebut", "One.")]),
+        ],
+    }
+    doc = document(ledger=ledger)
+
+    keyed = by_key(record(doc, INCLUDE))
+
+    tool, b2 = keyed["claim:B2"]
+    assert (tool, b2["status"], b2["summary"]) == (
+        "record_finding",
+        "open",
+        "[B2 open] Omar (oppose): Breaks cost more.",
+    )
+    assert b2["detail"]["claim_state"] == "open"
+    assert b2["detail"]["relation"] == [{"by": "Lin", "round": 2, "move": "clarify"}]
+    source = next(k for k in keyed if k.startswith("source:B2:"))  # its source is provenance
+    assert keyed[source][1]["stance"] == "support"
+    assert "claim:A3" not in keyed  # the unexamined twin: its blind spot alone, as before
+    assert keyed["blind_spot:3"][1]["summary"] == "[blind spot: unexamined_claim] Costs are flat."
+    assert "claim:C2" not in keyed  # a person's words: the tick alone adds them
+    ticked = by_key(record(doc, [*INCLUDE, "human_text"]))
+    assert ticked["claim:C2"][1]["summary"] == "[C2 open] Hana (neutral): My commute got worse."
+    assert "claim:B2" not in by_key(record(doc, ["agreed"]))  # written with the contested group
+    assert by_key(record(doc, ["contested"]))["claim:B2"][0] == "record_finding"
+
+    carried_open = [i for i in carried(published(doc, INCLUDE)) if i["label"] in ("A3", "B2")]
+    assert carried_open == [
+        {
+            "from_debate_id": D,
+            "label": "B2",
+            "state": "open",
+            "text": "Omar (oppose): Breaks cost more.",
+        }
+    ]
+
+
 def test_a_follow_up_carries_exactly_the_open_claims_and_questions_its_parent_published():
     """W8-04: from the publication, not AM's still_open (remarks added, supported ones left out)."""
     assert carried(document()) == []  # never published: nothing to carry
