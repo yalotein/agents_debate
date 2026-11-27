@@ -99,7 +99,7 @@
   "claim.state_conceded": "已让步",
   "claim.state_agreed": "一致认可",
   "claim.state_unanswered": "未答辩",
-  "claim.help_open": "还没有人回应这项主张，不代表一致认可。",
+  "claim.help_open": "没有成立的反驳，不代表一致认可。",
   "claim.help_attacked": "其他席位发起了反驳，提出方尚未答辩。",
   "claim.help_defended": "曾受到反驳且提出方已答辩，尚无定论。",
   "claim.help_conceded": "提出方已放弃这项主张。",

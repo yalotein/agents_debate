@@ -99,7 +99,7 @@
   "claim.state_conceded": "Conceded",
   "claim.state_agreed": "Agreed",
   "claim.state_unanswered": "Unanswered",
-  "claim.help_open": "Nobody has replied to this claim. It is not agreement.",
+  "claim.help_open": "No rebut stands against this claim. It is not agreement.",
   "claim.help_attacked": "Another seat rebutted it and its owner has not answered yet.",
   "claim.help_defended": "It was attacked and its owner answered. Nobody ruled on who was right.",
   "claim.help_conceded": "Its owner gave up this claim.",

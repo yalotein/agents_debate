@@ -203,6 +203,15 @@ describe('locale catalogues', () => {
     expect(zh['report.spot_unexamined_claim']).toBe('未经质询的主张')
   })
 
+  it('explain an open claim by its rebuttals, never by nobody having replied (ADFIX-2-6)', () => {
+    // An open claim may carry replies: a clarification, or a rebut its maker withdrew (F52).
+    // Those are the claims ADENG-21 publishes as [<label> open], beside the reply that shows.
+    expect(en['claim.help_open']).toBe('No rebut stands against this claim. It is not agreement.')
+    expect(zh['claim.help_open']).toBe('没有成立的反驳，不代表一致认可。')
+    expect(en['claim.help_open']).not.toMatch(/replied/i)
+    expect(zh['claim.help_open']).not.toContain('回应')
+  })
+
   it('hold every key the code uses', () => {
     const used = new Set<string>()
     for (const file of sources(join(__dirname, '..'))) {
