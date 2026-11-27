@@ -276,20 +276,25 @@ def assign(ctx: Ctx, req: AssignRequest) -> Debate:
     host = created_by == ctx.user_id or ctx.role == "owner"
     if not host and not (held_by in (None, ctx.user_id) and target in (None, ctx.user_id)):
         raise ApiError("SEAT_TAKEN" if held_by not in (None, ctx.user_id) else "HOST_REQUIRED")
-    ctx.conn.execute(
-        "UPDATE agents_debate.seats SET user_id = %s WHERE id = %s", (target, req.seat_id)
-    )
+    seat_held_by(ctx, req.seat_id, req.debate_id, position, target)
+    return read(ctx, req.debate_id)
+
+
+def seat_held_by(ctx: Ctx, seat_id: UUID, debate_id: UUID, position: int, user: str | None) -> None:
+    """The human seat is ``user``'s from now on (None: nobody's, free to take). A turn its old
+    holder claimed goes back on offer; the event and the audit row say who holds it."""
+    ctx.conn.execute("UPDATE agents_debate.seats SET user_id = %s WHERE id = %s", (user, seat_id))
     ctx.conn.execute(  # a turn the old holder took goes back on offer for the new one
         "UPDATE agents_debate.turns SET status = 'offered', claimed_by = NULL,"
         " claimed_at = NULL, token_sha256 = NULL WHERE seat_id = %s AND status = 'claimed'",
-        (req.seat_id,),
+        (seat_id,),
     )
-    _append_event(ctx, req.debate_id, "seat.assigned",
-                  {"seat_id": str(req.seat_id), "position": position, "user_id": target})  # fmt: skip
+    _append_event(
+        ctx, debate_id, "seat.assigned", {"seat_id": str(seat_id), "position": position, "user_id": user}
+    )  # fmt: skip
     ctx.conn.execute(
         "INSERT INTO agents_debate.audit_log (tenant, actor_user_id, action, target, detail,"
         " request_id) VALUES (%s, %s, 'seat.assigned', %s, %s::jsonb, %s)",
-        (ctx.workspace, ctx.user_id, str(req.seat_id),
-         _json({"actor_kind": "user", "user_id": target}), ctx.request_id),
+        (ctx.workspace, ctx.user_id, str(seat_id),
+         _json({"actor_kind": "user", "user_id": user}), ctx.request_id),
     )  # fmt: skip
-    return read(ctx, req.debate_id)

@@ -22,7 +22,7 @@ import httpx
 from agents_debate.runner.seats import _look
 from tests.integration.test_connected_seats import agent_with_token, answer, auth, take
 from tests.runner.support import events, fake_cli, one, start_runner, status, wait_until
-from tests.service.support import serving
+from tests.service.support import join, person, serving
 from tests.store.support import connect, make_team, new_user
 from tests.tier2 import requires_tier2
 
@@ -189,6 +189,59 @@ def test_a_human_seat_released_mid_run_fails_its_next_turn_without_the_wait(room
         api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
         runner.send_signal(signal.SIGTERM)
         runner.wait(timeout=60)
+    turn = one(
+        "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        debate,
+    )  # fmt: skip
+    assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
+
+
+def test_a_member_removed_from_the_workspace_loses_their_human_seat_and_its_turn_fails(
+    room, tmp_path
+):
+    """R3 lenses:ADSEC-7, ADENG-5: the host gives a human seat to a member and the owner removes
+    the member from the workspace. The seat goes free as a released one does, and its offered
+    turn fails ``AGENT_OFFLINE`` within seconds, not after its 900 s deadline."""
+    api, a, _b, team = room
+    gone = person()  # this test's own member: the room's stays for the tests after it
+    join(a, team, gone)
+    body = {"topic": "Who speaks after a member is removed?", "start": True,
+            "seats": [{"name": "Lin", "stance": "support", "kind": "human"},
+                      {"name": "Bo", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"rounds": 3, "web_search": False}}  # fmt: skip
+    made = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()
+    debate, seat = made["id"], next(s["id"] for s in made["seats"] if s["name"] == "Lin")
+    given = api.put(f"/ad/v1/w/{team}/debates/{debate}/seats/{seat}/assignee",
+                    json={"user_id": gone.user_id}, headers=auth(a.token))  # fmt: skip
+    assert given.status_code == 200
+    runner = start_runner(fake_cli(tmp_path, seconds=0.1), tmp_path / "runner.log")
+    try:
+        wait_until(lambda: events(debate, "turn.offered") == 1, 60, "the human seat's turn")
+        removed = api.delete(f"/ad/v1/w/{team}/members/{gone.user_id}", headers=auth(a.token))
+        assert removed.status_code == 204
+        wait_until(
+            lambda: one(
+                "SELECT count(*) FROM agents_debate.events WHERE debate_id = %s"
+                " AND type = 'speech.failed' AND payload->>'code' = 'AGENT_OFFLINE'", debate,
+            )[0] == 1, 30, "the turn of the seat nobody holds to fail",  # fmt: skip
+        )
+    finally:
+        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+    assert one("SELECT user_id FROM agents_debate.seats WHERE id = %s", seat) == (None,)
+    freed = one(
+        "SELECT payload->>'user_id', actor_id FROM agents_debate.events"
+        " WHERE debate_id = %s AND type = 'seat.assigned' ORDER BY seq DESC LIMIT 1",
+        debate,
+    )  # fmt: skip
+    assert freed == (None, a.user_id)  # the owner freed it, as seats assign --release would
+    assert one(
+        "SELECT count(*) FROM agents_debate.audit_log WHERE tenant = %s AND action = 'seat.assigned'"
+        " AND target = %s AND actor_user_id = %s AND detail->>'user_id' IS NULL",
+        team, str(seat), a.user_id,
+    ) == (1,)  # fmt: skip
     turn = one(
         "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
         " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",

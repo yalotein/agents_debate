@@ -132,7 +132,7 @@
   "members.removed": "{name} was removed.",
   "members.leave": "Leave the workspace",
   "members.leave_title": "Leave {name}?",
-  "members.leave_text": "You lose access to this workspace at once. An owner can invite you again.",
+  "members.leave_text": "You lose access to this workspace at once, and your seats in debates that have not ended become empty. An owner can invite you again.",
   "members.left": "You left {name}.",
   "members.last_owner": "You are the last owner, so you cannot leave. Make someone else an owner in the memory Workbench first.",
   "members.roles_elsewhere": "Roles, ownership transfer and deleting the workspace are managed in the memory Workbench.",

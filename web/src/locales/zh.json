@@ -132,7 +132,7 @@
   "members.removed": "已移除 {name}。",
   "members.leave": "离开空间",
   "members.leave_title": "离开 {name}？",
-  "members.leave_text": "你会立即失去此空间的访问权限。所有者可以再次邀请你。",
+  "members.leave_text": "你会立即失去此空间的访问权限，你在未结束辩论中的席位将变为空缺。所有者可以再次邀请你。",
   "members.left": "你已离开 {name}。",
   "members.last_owner": "你是最后一位所有者，因此无法离开。请先在记忆工作台中把其他人设为所有者。",
   "members.roles_elsewhere": "角色、所有权转移和删除空间在记忆工作台中管理。",

@@ -144,8 +144,40 @@ _remove = through("members.remove")
 
 def remove_member(ctx: Ctx, req: UserRef) -> None:
     """An owner removes anyone; any member removes themself (ruling 35 B3: leave). Your own id
-    goes to AM's ``members/me`` route, which needs no owner role and keeps the last owner."""
-    _remove(ctx, UserRef(user_id="me") if req.user_id == ctx.user_id else req)
+    goes to AM's ``members/me`` route, which needs no owner role and keeps the last owner.
+
+    Whoever goes loses the human seats they hold in the workspace's debates that have not
+    ended, as a host frees them (``seats.assign`` with ``release``): nobody is left to take
+    their turns, and the runner fails such a turn at once (ADENG-25). A leaver's seats go
+    before AM lets them go, the store's gate refusing a former member; when AM then refuses
+    (the last owner), the seats stay free and the owner can take them back. For anyone else AM
+    is asked first: its refusal releases nothing."""
+    if req.user_id in ("me", ctx.user_id):
+        _release_seats(ctx, ctx.user_id)
+        _remove(ctx, UserRef(user_id="me"))
+    else:
+        _remove(ctx, req)
+        _release_seats(ctx, req.user_id)
+
+
+def _release_seats(ctx: Ctx, user_id: str) -> None:
+    """``user_id`` holds no human seat of the workspace's debates that have not ended after."""
+    from .. import db
+    from .turns import seat_held_by
+
+    assert ctx.workspace is not None  # a scoped capability
+    with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+        held = ctx.conn.execute(
+            "SELECT s.id, s.debate_id, s.position FROM agents_debate.seats s"
+            " JOIN agents_debate.debates d ON d.id = s.debate_id"
+            " WHERE s.user_id = %s AND s.kind = 'human'"
+            " AND d.status NOT IN ('completed', 'stopped', 'failed')"
+            " ORDER BY s.debate_id, s.id FOR UPDATE OF d",
+            (user_id,),
+        ).fetchall()
+        for seat_id, debate_id, position in held:
+            seat_held_by(ctx, seat_id, debate_id, position, None)
+    ctx.conn = None
 
 
 _sign_out = through("auth.logout")
