@@ -160,7 +160,9 @@ def test_a_member_removed_outside_agents_debate_loses_their_offered_turn_at_once
     try:
         wait_until(lambda: events(debate, "turn.offered") == 1, 60, "the human seat's turn")
         _end_membership(team, gone.user_id)
-        wait_until(lambda: _failed(debate, seat) == 1, 30, "the turn of the gone holder to fail")
+        # At least one failure, not exactly one: the holder stays gone, so each later round of the
+        # seat fails at once too, the next about half a second after this one.
+        wait_until(lambda: _failed(debate, seat) >= 1, 30, "the turn of the gone holder to fail")
     finally:
         api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
         runner.send_signal(signal.SIGTERM)
@@ -170,9 +172,12 @@ def test_a_member_removed_outside_agents_debate_loses_their_offered_turn_at_once
         "SELECT count(*) FROM agents_debate.events WHERE debate_id = %s AND type = 'seat.assigned'"
         " AND seat_id = %s AND payload->>'user_id' IS NULL", debate, seat,
     ) == (0,)  # nothing freed the seat: the runner knew by the lookup alone  # fmt: skip
+    # By round and attempt: the seat's first turn. A later one fails the same way, but was never
+    # offered, so it carries no deadline.
     turn = one(
         "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
-        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'"
+        " ORDER BY t.round, t.attempt",
         debate,
     )  # fmt: skip
     assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
@@ -191,16 +196,19 @@ def test_the_turn_a_departed_member_had_claimed_fails_at_once_too(room, tmp_path
         mine = take(api, team, gone.token, debate_id=debate, seat_id=seat)
         assert mine.status_code == 200, mine.text
         _end_membership(team, gone.user_id)
+        # At least one, as above: the seat's later rounds fail at once too.
         wait_until(
-            lambda: _failed(debate, seat) == 1, 30, "the claimed turn of the gone holder to fail"
+            lambda: _failed(debate, seat) >= 1, 30, "the claimed turn of the gone holder to fail"
         )
     finally:
         api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
         runner.send_signal(signal.SIGTERM)
         runner.wait(timeout=60)
+    # The seat's first turn, by round and attempt, as above.
     turn = one(
         "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
-        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'"
+        " ORDER BY t.round, t.attempt",
         debate,
     )  # fmt: skip
     assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline

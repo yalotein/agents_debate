@@ -29,6 +29,9 @@ pytestmark = requires_tier2
 #: whose seats need no local kind has an empty local_kinds, which every runner offers. The
 #: assertions name this file's debates alone; such a leftover may be taken, as any runner takes it.
 KINDS = ["cap"]
+#: A second kind no seat has, for another workspace's debates: a runner that offers it alone meets
+#: none of this file's other debates.
+OTHER_KINDS = ["cap-other"]
 CLAIM = "SELECT claimed_id::text FROM agents_debate.ad_claim_debate(%s, %s, %s)"
 SEED = (
     "INSERT INTO agents_debate.debates (tenant, topic, created_by, status, queued_at, local_kinds,"
@@ -236,19 +239,23 @@ def test_two_claims_at_once_cannot_both_find_the_last_place(rooms):
     """The count is taken under a lock of the claim's own, one for every claim: claims that start
     together wait for it, each counts what the claims before it took, and two places are two
     claims, never three, in the queue's order. Before the migration nothing waited: each claim
-    counted what the others had not yet written."""
+    counted what the others had not yet written. The lock is one for every claim, not one per
+    workspace: while the first claim is open, a claim of another workspace, which has a place to
+    spare, waits for it too."""
     first, second, third = (seed(rooms, order) for order in range(3))
+    far = seed(rooms, 0, whose="theirs", kinds=OTHER_KINDS[0])
     found: dict[str, object] = {}
 
-    def claim_from_a_thread(name: str) -> None:
+    def claim_from_a_thread(name: str, kinds: list[str]) -> None:
         try:
             with connect("AD_RUNNER_DSN") as conn, conn.transaction():
-                found[name] = conn.execute(CLAIM, (name, KINDS, 45)).fetchone()
+                found[name] = conn.execute(CLAIM, (name, kinds, 45)).fetchone()
         except Exception as exc:  # read by the test, once the thread is joined
             found[name] = exc
 
     threads = [
-        threading.Thread(target=claim_from_a_thread, args=(name,)) for name in ("later", "last")
+        threading.Thread(target=claim_from_a_thread, args=claim)
+        for claim in (("later", KINDS), ("far", OTHER_KINDS))
     ]
     try:
         with connect("AD_RUNNER_DSN") as opening, opening.transaction():
@@ -270,12 +277,54 @@ def test_two_claims_at_once_cannot_both_find_the_last_place(rooms):
     assert [row[0] for row in found.values() if row and row[0] in (first, second, third)] == [
         second
     ]
+    assert found["far"] == (far,)  # the other workspace's claim, taken after its wait
     assert status(third) == ("queued", None) and held(rooms.mine) == control.RUNNING_LIMIT
+    assert held(rooms.theirs) == 1
 
 
-def take(conn, runner: str) -> str | None:
+def test_two_claims_over_two_capped_workspaces_cannot_deadlock(rooms):
+    """The deadlock a lock per workspace could run into (the migration's header): two workspaces
+    at their cap, two debates queued in each. With a lock per workspace, a claim holds its first
+    workspace's lock from its first candidate on: started together, one claim would hold the second
+    workspace's and go on to the first's, and the other would hold the first's while it waits for
+    the second's. One lock for every claim: the claim that holds it waits for nothing when it goes
+    on to the other workspace's debates, the claim started meanwhile waits for that one lock, and
+    the three claims find both workspaces at their cap."""
+    for order in range(control.RUNNING_LIMIT):  # each workspace at its cap, and two more queued
+        seed(rooms, order, status="running", runner=f"busy-{order}", lease=60)
+        seed(rooms, order, status="running", runner="away", lease=60, whose="theirs")
+    mine = [seed(rooms, 0), seed(rooms, 3)]
+    theirs = [seed(rooms, n, whose="theirs", kinds=OTHER_KINDS[0]) for n in (1, 2)]
+    found: dict[str, object] = {}
+
+    def claim_from_a_thread(name: str) -> None:
+        try:
+            with connect("AD_RUNNER_DSN") as conn, conn.transaction():
+                found[name] = conn.execute(CLAIM, (name, KINDS + OTHER_KINDS, 45)).fetchone()
+        except Exception as exc:  # read by the test, once the thread is joined
+            found[name] = exc
+
+    other = threading.Thread(target=claim_from_a_thread, args=("other",))
+    try:
+        with connect("AD_RUNNER_DSN") as holder, holder.transaction():
+            assert take(holder, "holder", OTHER_KINDS) is None  # the other workspace is at its cap
+            other.start()
+            wait_until(lambda: waiting_claims() == 1, 5, "the other claim waiting on a lock")
+            # Still inside that claim's transaction, it goes on to the first workspace's debates:
+            # with one lock there is no second one to wait for.
+            assert take(holder, "holder", KINDS + OTHER_KINDS) is None
+    finally:
+        other.join(10)  # the holder's transaction is committed, or was rolled back
+    assert not other.is_alive()
+    assert found["other"] is None, found["other"]  # no deadlock, and nothing to take
+
+    assert [status(debate) for debate in (*mine, *theirs)] == [("queued", None)] * 4
+    assert held(rooms.mine) == held(rooms.theirs) == control.RUNNING_LIMIT
+
+
+def take(conn, runner: str, kinds: list[str] = KINDS) -> str | None:
     """One claim on ``conn``, as the runner's store makes it: the debate's id, or None."""
-    row = conn.execute(CLAIM, (runner, KINDS, 45)).fetchone()
+    row = conn.execute(CLAIM, (runner, kinds, 45)).fetchone()
     return row[0] if row else None
 
 
