@@ -12,6 +12,8 @@
   "room.time_left_minute": "本次发言还剩 1 分钟。",
   "room.time_left_ten": "本次发言还剩 10 秒。",
   "room.ending": "即将超时",
+  "room.time_up": "本次发言时间已到。",
+  "room.time_up_label": "已超时",
   "room.judging": "{name} 正在撰写综合结论。",
   "room.waiting_runner": "等待运行器启动辩论。",
   "room.between_turns": "回合之间。",

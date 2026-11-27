@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The current-speaker card (design 32 section 7.5, DUI-07, ruling 35 A8): the seat with the turn,
 // its phase, the time used of its limit with a bar (the time left in the last minute, ENDING in
-// the last 30 seconds), and the next two speakers. Between turns, paused, starting and judging it
-// says so; at the end it becomes the end strip with the report link.
+// the last 30 seconds, TIME once the time is up), and the next two speakers. Between turns, paused,
+// starting and judging it says so; at the end it becomes the end strip with the report link.
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -19,12 +19,18 @@ const { debate, progress, ended } = storeToRefs(room)
 const clock = computed(() => (props.turn ? turnClock(props.turn, progress.value, props.now) : null))
 const left = computed(() => (clock.value ? clock.value.limit - clock.value.used : null))
 const ending = computed(() => Boolean(left.value !== null && left.value <= 30))
+// The turn's time is up: the clock stops at the limit, so nothing is left of it (I-085). From then
+// on the strip reads "Time" in the warning colour, in place of the time left and of "Ending".
+const up = computed(() => left.value !== null && left.value <= 0)
+/** The mark the timer says of itself: `timeMark`'s, then the end (0), once the time is up. */
+const markOf = (left: number | null): number | null => (left !== null && left <= 0 ? 0 : timeMark(left))
 // The timer is no live region (design 34): it says of itself once at each mark of the turn's last
-// minute, a minute left and ten seconds, and keeps quiet the rest of the time (ADWEB-10). The words
-// are for a mark the strip saw crossed. A turn's first shown time left is no news, whatever it is
-// and whether the strip was mounted with the turn or the turn came to it later (a stream back
-// after a drop, a catch-up): no turn starts inside its last minute (ADWEB-21, ADFIX-2-3).
-const said = ref<60 | 10 | null>(null)
+// minute, a minute left, ten seconds and the end, and keeps quiet the rest of the time (ADWEB-10,
+// I-085). The words are for a mark the strip saw crossed. A turn's first shown time left is no
+// news, whatever it is and whether the strip was mounted with the turn or the turn came to it
+// later (a stream back after a drop, a catch-up): no turn starts inside its last minute (ADWEB-21,
+// ADFIX-2-3). A tick that crosses the ten seconds and the end together says the end alone.
+const said = ref<number | null>(null)
 const announcement = ref('')
 watch([() => props.turn?.turnId, left], ([turn, now], [was, before]) => {
   if (turn !== was) { // another turn, or the timer shown again: it starts unspoken
@@ -32,11 +38,12 @@ watch([() => props.turn?.turnId, left], ([turn, now], [was, before]) => {
     announcement.value = ''
     return
   }
-  const mark = timeMark(now)
-  if (mark === null || mark === timeMark(before)) return
+  const mark = markOf(now)
+  if (mark === null || mark === markOf(before)) return
   if (said.value !== null && said.value <= mark) return
   said.value = mark
-  announcement.value = mark === 60 ? t('room.time_left_minute') : t('room.time_left_ten')
+  announcement.value =
+    mark === 60 ? t('room.time_left_minute') : mark === 10 ? t('room.time_left_ten') : t('room.time_up')
 })
 const phase = computed(() => {
   const turn = props.turn
@@ -74,8 +81,9 @@ const base = computed(() => `/w/${encodeURIComponent(room.ws)}/debates/${room.id
         <span class="bar" role="progressbar" :aria-valuenow="clock.used" aria-valuemin="0" :aria-valuemax="clock.limit" :aria-label="t('room.time_used')">
           <span :style="{ width: `${(100 * clock.used) / clock.limit}%` }" />
         </span>
-        <span v-if="left !== null && left <= 60" class="label" :class="{ soon: left <= 10 }">{{ t('room.time_left', { time: duration(left) }) }}</span>
-        <span v-if="ending" class="label inline-flex items-center gap-1"><component :is="meaning.warning" :size="14" aria-hidden="true" />{{ t('room.ending') }}</span>
+        <span v-if="up" class="label soon" data-testid="time-up">{{ t('room.time_up_label') }}</span>
+        <span v-else-if="left !== null && left <= 60" class="label" :class="{ soon: left <= 10 }">{{ t('room.time_left', { time: duration(left) }) }}</span>
+        <span v-if="ending && !up" class="label inline-flex items-center gap-1"><component :is="meaning.warning" :size="14" aria-hidden="true" />{{ t('room.ending') }}</span>
       </span>
     </template>
     <template v-else-if="judging">

@@ -12,6 +12,8 @@
   "room.time_left_minute": "One minute left in this turn.",
   "room.time_left_ten": "Ten seconds left in this turn.",
   "room.ending": "Ending",
+  "room.time_up": "Time is up for this turn.",
+  "room.time_up_label": "Time",
   "room.judging": "{name} is writing the synthesis.",
   "room.waiting_runner": "Waiting for a runner to start the debate.",
   "room.between_turns": "Between turns.",
