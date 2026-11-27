@@ -321,4 +321,28 @@ describe('a control the server refused, or that no event confirmed (ADWEB-1)', (
     expect(wrapper.text()).toContain("No confirmation. The debate's state is unchanged.")
     expect(barButton(wrapper, 'Pause')!.element).toHaveProperty('disabled', false)
   })
+
+  it('says so when the send itself is never answered: the 10 seconds start with the press (ADWEB-23)', async () => {
+    const check = failOnVueWarn()
+    const { wrapper } = await mountRoom()
+    FakeSource.latest?.open()
+    await flushPromises()
+    const settled = globalThis.fetch
+    vi.stubGlobal('fetch', (url: URL, init?: RequestInit) =>
+      init?.method === 'POST' && url.pathname.endsWith('/pause')
+        ? new Promise<Response>(() => {}) // the send that is never answered
+        : settled(url, init),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await barButton(wrapper, 'Pause')!.trigger('click')
+    await vi.advanceTimersByTimeAsync(9_999)
+    check()
+    expect(wrapper.text()).not.toContain('No confirmation.')
+    expect(barButton(wrapper, 'Pausing')).toBeDefined() // the press is still in progress
+    expect(barButton(wrapper, 'Stop')!.element).toHaveProperty('disabled', true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.text()).toContain("No confirmation. The debate's state is unchanged.")
+    expect(barButton(wrapper, 'Pause')!.element).toHaveProperty('disabled', false) // the controls are the host's again
+    expect(barButton(wrapper, 'Stop')!.element).toHaveProperty('disabled', false)
+  })
 })

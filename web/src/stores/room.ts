@@ -449,17 +449,19 @@ export const useRoom = defineStore('room', () => {
   async function control(verb: Asked['verb'], run: () => Promise<unknown>): Promise<void> {
     const mine: Asked = { verb, error: null }
     asked.value = mine
+    // The 10 seconds start with the press, not with the send's answer: a send that is never
+    // answered would keep the controls in progress for good (ADWEB-23).
+    const unconfirmed = setTimeout(() => {
+      if (asked.value === mine) asked.value = { verb, error: new ApiError('NO_CONFIRMATION', '') }
+    }, CONFIRM_MS)
     try {
       await run()
     } catch (caught) {
+      clearTimeout(unconfirmed)
       handleAuthError(caught)
       if (asked.value === mine) asked.value = { verb, error: fail(caught) }
       refresh()
-      return
     }
-    setTimeout(() => {
-      if (asked.value === mine) asked.value = { verb, error: new ApiError('NO_CONFIRMATION', '') }
-    }, CONFIRM_MS)
   }
 
   return {
