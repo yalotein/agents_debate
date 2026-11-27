@@ -45,6 +45,7 @@ from ..service.context import SEAT_PREFIX, refuse_seat, run
 from ..service.doctor import public_memory_url, store_checks
 from ..service.events import EVENT_TYPES
 from ..service.registry import CAPS, Cap
+from ..utils.diagnostics import NoCredentials, keep_credentials_out_of_logs
 from ..web_session import SESSION_CAPS, clear_session_cookie, credential, is_web, session_answer
 from . import stream
 from .webapp import DIST, add_web
@@ -419,13 +420,28 @@ def preflight(lang: str = "en") -> int:
 GRACEFUL_SHUTDOWN_S = 5
 
 
+def uvicorn_log_config() -> dict[str, Any]:
+    """uvicorn's own logging configuration, with the credential filter on both of its handlers."""
+    import copy
+
+    import uvicorn
+
+    config = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+    config["filters"] = {"no_credentials": {"()": NoCredentials}}
+    for handler in config["handlers"].values():
+        handler["filters"] = ["no_credentials"]
+    return config
+
+
 def serve(host: str, port: int, lang: str = "en", *, checked: bool = False) -> int:
     """``agents-debate serve``: the API, the MCP endpoint; it never starts a child process. On
-    SIGTERM it waits ``GRACEFUL_SHUTDOWN_S`` for open connections, no longer."""
+    SIGTERM it waits ``GRACEFUL_SHUTDOWN_S`` for open connections, no longer. No record it logs,
+    its own or uvicorn's, carries a credential (design 12, section 6)."""
     if not checked:
         code = preflight(lang)
         if code != 0:
             return code
+    keep_credentials_out_of_logs()  # the app's own records; uvicorn's get the same filter below
     import uvicorn
 
     app = proxied(create_app())
@@ -434,6 +450,7 @@ def serve(host: str, port: int, lang: str = "en", *, checked: bool = False) -> i
         host=host,
         port=port,
         log_level="info",
+        log_config=uvicorn_log_config(),
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
     )

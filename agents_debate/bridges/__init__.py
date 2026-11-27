@@ -183,9 +183,11 @@ def serve_inbound(relay, settings, host: str, port: int) -> ThreadingHTTPServer:
 
 def main(argv: list[str]) -> int:
     from ..faces.cli import Client
+    from ..utils.diagnostics import keep_credentials_out_of_logs
     from .feishu import Feishu
     from .relay import Relay
 
+    keep_credentials_out_of_logs()  # the bridge holds a key: no record it logs carries one
     lang = reader_lang([])
     ns = parser(lang).parse_args(argv)
     settings = settings_from(dict(os.environ), lang)

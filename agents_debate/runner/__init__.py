@@ -64,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
         print(tr(f"cli.runner.{problem}", lang), file=sys.stderr)
         return 4
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    from ..utils.diagnostics import keep_credentials_out_of_logs
+
+    keep_credentials_out_of_logs()  # on the handler just made: no record logs a credential
     verdict, lines = read_canary()
     if verdict != REFUSED:
         refusal(lines, "runner", "claude_code", lang)
