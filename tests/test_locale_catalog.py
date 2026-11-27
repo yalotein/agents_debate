@@ -96,6 +96,14 @@ def test_each_key_is_in_one_file_of_its_language_and_every_file_is_sorted():
         assert seen == set(catalogue(lang)), lang
 
 
+def test_the_api_doc_names_the_catalogue_files_as_they_are():
+    """docs/api.md said the texts live in ``en.json`` and ``zh.json`` alone (R2 lenses:TRUTH-3):
+    the reader merges every catalogue file of a language, three by area today."""
+    areas = {name.split(".", 1)[1] for lang in LANGS for name in files(lang)}
+    doc = (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
+    assert set(re.findall(r"`<lang>\.([a-z.]+)`", doc)) == areas
+
+
 def test_a_key_in_two_files_of_a_language_is_refused(tmp_path, monkeypatch):
     (tmp_path / "en.json").write_text('{"a": "one"}', encoding="utf-8")
     (tmp_path / "en.cli.json").write_text('{"a": "twice"}', encoding="utf-8")
