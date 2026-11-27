@@ -131,8 +131,8 @@ export const useRoom = defineStore('room', () => {
     signedOut.value = true
   }
 
-  /** The same map as `seatLetters`, at the moment of a call. */
-  const seatByLetter = (): Map<string, string> => seatLetters.value
+  /** `seatLetters` inverted: a seat's letter -> its row id, as the ledger's live rows name seats (ADFIX-2-2). */
+  const seatByLetter = (): Map<string, string> => new Map([...seatLetters.value].map(([seat, l]): [string, string] => [l, seat]))
 
   function loadLedger(mine = opened, silent = false): Promise<void> {
     const targetWs = ws.value
