@@ -12,6 +12,7 @@ carry a password, mint a key or change who has access (E4); the registry records
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import asdict
@@ -19,8 +20,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..errors import ApiError
 from .context import Ctx
 from .debates import Strict
+
+logger = logging.getLogger(__name__)
 
 Password = Field(min_length=1, max_length=1024)  # AM judges strength; every mint sends one (F1)
 
@@ -152,18 +156,24 @@ def remove_member(ctx: Ctx, req: UserRef) -> None:
     ended, as a host frees them (``seats.assign`` with ``release``): nobody is left to take
     their turns, and the runner fails such a turn at once (ADENG-25). A leaver's seats go
     before AM lets them go, the store's gate refusing a former member; when AM then refuses
-    (the last owner), the seats stay free and the owner can take them back. For anyone else AM
-    is asked first: its refusal releases nothing."""
+    the leave (the last owner) or cannot be asked, the seats are given back first, so that a
+    leave that did not happen changes nothing (ADFIX-3-2). For anyone else AM is asked first:
+    its refusal releases nothing."""
     if req.user_id in ("me", ctx.user_id):
-        _release_seats(ctx, ctx.user_id)
-        _remove(ctx, UserRef(user_id="me"))
+        freed = _release_seats(ctx, ctx.user_id)
+        try:
+            _remove(ctx, UserRef(user_id="me"))
+        except ApiError:
+            _give_back(ctx, freed)
+            raise
     else:
         _remove(ctx, req)
         _release_seats(ctx, req.user_id)
 
 
-def _release_seats(ctx: Ctx, user_id: str) -> None:
-    """``user_id`` holds no human seat of the workspace's debates that have not ended after."""
+def _release_seats(ctx: Ctx, user_id: str) -> list[tuple]:
+    """``user_id`` holds no human seat of the workspace's debates that have not ended after;
+    returns the seats that were freed, as ``(seat, debate, position)``."""
     from .. import db
     from .turns import seat_held_by
 
@@ -180,6 +190,34 @@ def _release_seats(ctx: Ctx, user_id: str) -> None:
         for seat_id, debate_id, position in held:
             seat_held_by(ctx, seat_id, debate_id, position, None)
     ctx.conn = None
+    return list(held)
+
+
+def _give_back(ctx: Ctx, seats: list[tuple]) -> None:
+    """The seats a leave freed are the leaver's again, now that the leave did not happen: those
+    nobody took meanwhile. AM may have let the leaver go and lost the answer: the store's gate
+    then refuses the leaver, and the seats rightly stay free. A store that cannot be asked
+    leaves them free too; the refusal of the leave is what the leaver is told."""
+    if not seats:
+        return
+    from .. import db
+    from .turns import seat_held_by
+
+    assert ctx.workspace is not None  # a scoped capability
+    try:
+        with db.tenant(ctx.workspace, ctx.user_id) as (ctx.conn, ctx.role):
+            for seat_id, debate_id, position in seats:
+                free = ctx.conn.execute(
+                    "SELECT user_id IS NULL FROM agents_debate.seats WHERE id = %s FOR UPDATE",
+                    (seat_id,),
+                ).fetchone()
+                if free and free[0]:
+                    seat_held_by(ctx, seat_id, debate_id, position, ctx.user_id)
+    except ApiError as refused:
+        if refused.code != "WORKSPACE_NOT_AVAILABLE":
+            logger.warning("seats freed for a refused leave were not given back: %s", refused.code)
+    finally:
+        ctx.conn = None
 
 
 _sign_out = through("auth.logout")

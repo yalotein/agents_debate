@@ -5,6 +5,7 @@ which fails a human turn at once only when nobody holds the seat, waited the tur
 holder who could never answer. No Postgres or agents_memory here: the store's transaction and
 the platform are fakes, and the tests read what each was asked, in order. The wait rule this
 feeds is read against real rows in tests/integration/test_run_and_waits.py (gate tier 2).
+A leave the platform refuses, or that fails on its way, gives the freed seats back (ADFIX-3-2).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from uuid import uuid4
 import pytest
 
 from agents_debate import db
-from agents_debate.errors import AmError
+from agents_debate.errors import AmError, ApiError
 from agents_debate.identity import Platform, Principal
 from agents_debate.service import context
 from agents_debate.service import identity as idn
@@ -43,15 +44,24 @@ class Am(Platform):
         return 204, None
 
 
-class Store:
-    """The tenant transaction: who opened it and when, every statement with its parameters."""
+LAST_OWNER = AmError(409, {"error": {"code": "LAST_OWNER", "message": "the last owner stays"}})
 
-    def __init__(self, trace: list, seats: list[tuple]) -> None:
+
+class Store:
+    """The tenant transaction: who opened it and when, every statement with its parameters.
+    ``still_free`` is what a seat looked at for the give-back holds; ``gate`` is what the gate
+    of every transaction after the first raises."""
+
+    def __init__(self, trace: list, seats: list[tuple], still_free: bool = True, gate=None) -> None:
         self.trace, self.seats, self.asked = trace, seats, []
+        self.still_free, self.gate, self.opens = still_free, gate, 0
 
     @contextmanager
     def tenant(self, workspace, user_id):
+        self.opens += 1
         self.trace.append(("store", workspace, user_id))
+        if self.opens > 1 and self.gate is not None:
+            raise self.gate
         yield self, "owner"
 
     def execute(self, sql, params=()):
@@ -59,6 +69,8 @@ class Store:
         self.asked.append((flat, params))
         if flat.startswith("SELECT s.id, s.debate_id, s.position"):
             return SimpleNamespace(fetchone=lambda: None, fetchall=lambda: self.seats)
+        if flat.startswith("SELECT user_id IS NULL FROM agents_debate.seats"):
+            return SimpleNamespace(fetchone=lambda: (self.still_free,), fetchall=lambda: [])
         row = (7,) if "SET next_seq = next_seq + 1" in flat else None
         return SimpleNamespace(fetchone=lambda: row, fetchall=lambda: [], rowcount=1)
 
@@ -66,11 +78,17 @@ class Store:
         return [params for sql, params in self.asked if sql.startswith(start)]
 
 
-def remove(monkeypatch, caller: str, user_id: str, seats=()):
+def ask(monkeypatch, caller: str, seats=(), **how):
+    """The platform and the store behind one ``members.remove`` of ``caller``."""
     trace: list = []
-    store = Store(trace, list(seats))
+    store = Store(trace, list(seats), **{k: v for k, v in how.items() if k != "refusal"})
     monkeypatch.setattr(db, "tenant", store.tenant)
     am = Am(caller, trace)
+    am.refusal = how.get("refusal")
+    return am, store
+
+
+def run(am: Am, user_id: str) -> None:
     context.run(
         BY_ID["members.remove"],
         idn.UserRef(user_id=user_id),
@@ -80,11 +98,17 @@ def remove(monkeypatch, caller: str, user_id: str, seats=()):
         lang="en",
         request_id="req_1",
     )
-    return trace, store
+
+
+def remove(monkeypatch, caller: str, user_id: str, seats=(), **how):
+    am, store = ask(monkeypatch, caller, seats, **how)
+    run(am, user_id)
+    return am.trace, store
 
 
 FREED = "UPDATE agents_debate.seats SET user_id = %s WHERE id = %s"
 REOFFERED = "UPDATE agents_debate.turns SET status = 'offered'"
+STILL_FREE = "SELECT user_id IS NULL FROM agents_debate.seats WHERE id = %s FOR UPDATE"
 
 
 def test_an_owner_s_removal_frees_the_member_s_human_seats_once_the_platform_agreed(monkeypatch):
@@ -165,3 +189,96 @@ def test_the_removal_declares_the_events_it_writes(monkeypatch):
 
     written = {params[3] for sql, params in store.asked if "INTO agents_debate.events" in sql}
     assert written == set(BY_ID["members.remove"].emits) == {"seat.assigned"}
+
+
+def test_a_leave_the_platform_refuses_gives_the_seats_back(monkeypatch):
+    """R3 fixes:ADFIX-3-2: the leaver's seats were freed before the platform was asked, and
+    nothing gave them back when it refused (the last owner cannot leave): the owner was told to
+    stay and had lost every seat and the turn in progress. A refused leave now changes nothing."""
+    seat = (uuid4(), uuid4(), 1)
+    am, store = ask(monkeypatch, GONE, [seat], refusal=LAST_OWNER)
+
+    with pytest.raises(AmError, match="LAST_OWNER"):
+        run(am, "me")
+
+    assert am.trace == [
+        ("store", TEAM, GONE),
+        ("am", "DELETE", f"/teams/{TEAM}/members/me"),
+        ("store", TEAM, GONE),
+    ]
+    assert store.with_prefix(STILL_FREE) == [(seat[0],)]  # looked at under the gate, locked
+    assert store.with_prefix(FREED) == [(None, seat[0]), (GONE, seat[0])]
+    # The turn stays on offer for its holder: what the give-back asks again matches no turn
+    # that is claimed, the release having put it back on offer.
+    assert store.with_prefix(REOFFERED) == [(seat[0],), (seat[0],)]
+    assert all(
+        "AND status = 'claimed'" in sql for sql, _params in store.asked if sql.startswith(REOFFERED)
+    )
+    events = [params for sql, params in store.asked if "INTO agents_debate.events" in sql]
+    assert [(p[3], p[5], p[8]) for p in events] == [
+        ("seat.assigned", GONE, f'{{"seat_id": "{seat[0]}", "position": 1, "user_id": null}}'),
+        ("seat.assigned", GONE, f'{{"seat_id": "{seat[0]}", "position": 1, "user_id": "{GONE}"}}'),
+    ]
+
+
+def test_a_leave_that_fails_on_its_way_to_the_platform_gives_the_seats_back(monkeypatch):
+    seat = (uuid4(), uuid4(), 0)
+    am, store = ask(monkeypatch, GONE, [seat], refusal=ApiError("IDENTITY_UNAVAILABLE"))
+
+    with pytest.raises(ApiError, match="IDENTITY_UNAVAILABLE"):
+        run(am, GONE)
+
+    assert store.with_prefix(FREED) == [(None, seat[0]), (GONE, seat[0])]
+
+
+def test_a_freed_seat_that_someone_took_meantime_stays_with_them(monkeypatch):
+    seat = (uuid4(), uuid4(), 2)
+    am, store = ask(monkeypatch, GONE, [seat], refusal=LAST_OWNER, still_free=False)
+
+    with pytest.raises(AmError, match="LAST_OWNER"):
+        run(am, "me")
+
+    assert store.with_prefix(STILL_FREE) == [(seat[0],)]
+    assert store.with_prefix(FREED) == [(None, seat[0])]
+
+
+def test_the_seats_stay_free_when_the_platform_let_the_leaver_go_and_lost_the_answer(monkeypatch):
+    """The platform's answer never came; it may have ended the membership all the same. The
+    store's gate then refuses the leaver, as it refuses any former member."""
+    seat = (uuid4(), uuid4(), 0)
+    am, store = ask(
+        monkeypatch,
+        GONE,
+        [seat],
+        refusal=ApiError("IDENTITY_UNAVAILABLE"),
+        gate=ApiError("WORKSPACE_NOT_AVAILABLE"),
+    )
+
+    with pytest.raises(ApiError, match="IDENTITY_UNAVAILABLE"):
+        run(am, "me")
+
+    assert store.with_prefix(FREED) == [(None, seat[0])]
+
+
+def test_a_store_that_cannot_take_the_seats_back_still_tells_why_the_leave_failed(
+    monkeypatch, caplog
+):
+    seat = (uuid4(), uuid4(), 0)
+    am, store = ask(
+        monkeypatch, GONE, [seat], refusal=LAST_OWNER, gate=ApiError("STORE_UNAVAILABLE")
+    )
+
+    with pytest.raises(AmError, match="LAST_OWNER"):  # the platform's refusal, not the store's
+        run(am, "me")
+
+    assert "were not given back: STORE_UNAVAILABLE" in caplog.text
+    assert store.with_prefix(FREED) == [(None, seat[0])]
+
+
+def test_a_refused_leave_of_a_leaver_who_holds_no_seat_opens_no_second_transaction(monkeypatch):
+    am, store = ask(monkeypatch, GONE, refusal=LAST_OWNER)
+
+    with pytest.raises(AmError, match="LAST_OWNER"):
+        run(am, "me")
+
+    assert am.trace == [("store", TEAM, GONE), ("am", "DELETE", f"/teams/{TEAM}/members/me")]
