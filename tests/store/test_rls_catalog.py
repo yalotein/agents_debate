@@ -197,6 +197,22 @@ def test_only_the_runner_may_ask_whether_a_seat_s_holder_is_still_a_member(owner
     ) == [(False, True, True)]
 
 
+def test_only_the_runner_may_claim_a_debate(owner):
+    """The final review remainder, I-077: migration 0009 defined the claim again, with the
+    workspace's running cap in it. EXECUTE stays ad_runner's alone: CREATE OR REPLACE kept the
+    grants, and the migration writes them again."""
+    claim = "agents_debate.ad_claim_debate(text,text[],integer)"
+    assert rows(
+        owner,
+        "SELECT has_function_privilege('ad_app', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_runner', %s, 'EXECUTE'),"
+        " has_function_privilege('ad_migrate', %s, 'EXECUTE')",
+        claim,
+        claim,
+        claim,
+    ) == [(False, True, True)]
+
+
 @pytest.mark.parametrize("role", sorted(LIMITS))
 def test_runtime_roles_carry_their_limits(owner, role):
     connections, statement, lock, idle = LIMITS[role]

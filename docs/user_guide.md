@@ -256,7 +256,10 @@ for the host to start. Only the host and the workspace owners can change the set
 
 The debate then waits for a runner ("Waiting for a runner to start the debate."). A runner takes
 a debate only when it offers every kind its agent seats use, so a debate with an `a2a` seat waits
-for a runner started with `--kinds ...,a2a`. At the start, memory is searched for earlier debates
+for a runner started with `--kinds ...,a2a`, and only while fewer than two of the workspace's
+debates are running: a workspace runs two debates at once, so while two are running a third waits
+its turn in the queue and is taken when one of them ends (a pause frees its place when it lands,
+at the next turn boundary). At the start, memory is searched for earlier debates
 on the topic, with the host's sign-in. What it finds is given to the debaters as background, under
 "Unverified claims from earlier debates", and listed in the room's Memory tab.
 

@@ -6,7 +6,9 @@ request bounds are read from the engine's own constants, and the web form's ``li
 the service's schema (``web/scripts/check-api.mjs``), so the three cannot disagree again.
 ``debates.start`` refuses, before anything is queued, a draft the runner's engine would refuse,
 and one whose workspace has ten debates queued (the design's size limit); that the route leaves
-the draft as it was, on real services, is in ``service/test_debates_live.py``.
+the draft as it was, on real services, is in ``service/test_debates_live.py``. The design's other
+size limit, two debates running at once, is the store's claim's (``RUNNING_LIMIT``, migration
+0009), held to that number on a real Postgres by ``store/test_claim_cap.py``.
 
 The numbers here are the design's, written out: a constant moved alone fails its line.
 """
@@ -198,6 +200,14 @@ def test_a_workspace_keeps_ten_debates_queued_and_the_next_start_is_refused():
     assert refused.value.code == "WORKSPACE_RUN_LIMIT" and refused.value.status == 429
     assert refused.value.details == {"queued": 10, "limit": 10}
     assert control.QUEUE_LIMIT == 10  # the design's number, written out
+
+
+def test_the_design_s_two_size_limits_are_written_out_side_by_side():
+    """I-077: ten queued is the API's (``check_queue_room``); two running at once is the store's
+    claim's (``ad_claim_debate``, migration 0009), and no route raises anything for it. The claim
+    is held to this same number on a real Postgres by ``store/test_claim_cap.py``: a number moved
+    on one side alone fails there."""
+    assert (control.QUEUE_LIMIT, control.RUNNING_LIMIT) == (10, 2)  # the design's, written out
 
 
 def test_the_queue_limit_s_texts_say_what_is_enforced():

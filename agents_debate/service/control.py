@@ -24,6 +24,13 @@ from .results import compose
 HELD = "runner_id IS NOT NULL AND lease_until > now()"  # a live runner holds the debate
 #: A workspace keeps at most this many debates queued for a runner (design 10 section 6, size limits).
 QUEUE_LIMIT = 10
+#: ...and at most this many running at once. No route raises anything for it: the store's claim
+#: keeps it (``ad_claim_debate``, migration ``0009_claim_running_cap.sql``) and leaves a queued
+#: debate of a workspace at its cap waiting. What counts is a debate a live runner still holds,
+#: running or paused until the pause lands. The number is written here beside the queue's, as the
+#: design names the two together; the migration's body carries the same digit, since a migration
+#: is plain SQL, and ``tests/store/test_claim_cap.py`` holds the claim to this one.
+RUNNING_LIMIT = 2
 #: The engine's names for two of the request's texts.
 _TEXTS = {"description": "brief", "topic": "topic"}
 
@@ -112,7 +119,9 @@ def check_queue_room(ctx: Ctx) -> None:
     start of the transaction, it was held through recall's and the card check's waits, and a
     second start of the workspace waited on it past ``ad_app``'s 2 s ``lock_timeout`` and read
     ``STORE_UNAVAILABLE`` with nothing wrong (ADFIX-3). The design's other size limit, two
-    debates running at once, is a claim's to keep (``ad_claim_debate``), and nothing holds it yet.
+    debates running at once (``RUNNING_LIMIT``), is the claim's and is kept there
+    (``ad_claim_debate``, migration ``0009_claim_running_cap.sql``), under a lock of its own, one
+    every claim holds for its whole call: neither limit waits on the other's.
     """
     assert ctx.workspace is not None
     ctx.conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (ctx.workspace,))
