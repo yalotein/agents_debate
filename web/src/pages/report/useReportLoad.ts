@@ -94,7 +94,7 @@ export function useReportLoad(
       }, seconds * 1000)
     }
     const after = events.value.at(-1)?.seq ?? 0
-    stopStream = events_stream(targetWs, targetId, after, {
+    const stream = events_stream(targetWs, targetId, after, {
       event: (ev) => {
         if (mine !== loadTicket) return
         const last = events.value.at(-1)?.seq ?? 0
@@ -109,10 +109,16 @@ export function useReportLoad(
         if (mine === loadTicket && !result.value) void refreshReady(mine, targetWs, targetId)
       },
       drop: () => {
+        // The stream that dropped is over for this wait, whether or not the browser would have
+        // connected it again by itself: closed here, so that the retry opens one stream and never
+        // a second beside this one (ADWEB-32). One that a newer wait replaced is not this wait's.
+        if (stopStream !== stream) return
+        stream()
         stopStream = null // gone: with no result yet, the retry listens again (refreshReady)
         if (mine === loadTicket && !result.value) scheduleRetry()
       },
     })
+    stopStream = stream
   }
 
   /** The result again while it is waited for. With no stream left and still no result, the wait

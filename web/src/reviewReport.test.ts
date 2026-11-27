@@ -193,6 +193,41 @@ describe('the report of one debate', () => {
     page.unmount()
   })
 
+  it('closes a stream that dropped but would connect again before the retry opens another (ADWEB-32)', async () => {
+    const { page } = await openReport('/w/team_1/debates/d1/report', (url) =>
+      url.pathname.endsWith('/result') ? notReady() : null,
+    )
+    expect(FakeSource.instances.map((source) => source.closed)).toEqual([false])
+    const first = FakeSource.instances[0]
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+    first.drop(false) // the connection dropped; the browser would connect it again by itself
+    await flush()
+    expect(first.closed).toBe(true) // over for this wait: never a second stream beside it
+    expect(FakeSource.instances).toHaveLength(1) // not at once
+    vi.advanceTimersByTime(BACKOFF[0] * 1.5 * 1000)
+    await flush()
+    expect(FakeSource.instances.map((source) => source.closed)).toEqual([true, false]) // one, new
+    expect(page.get('[data-testid="no-synthesis-notice"]').text()).toContain('The report is being written.')
+    page.unmount()
+  })
+
+  it('lets a stream a newer wait replaced drop without letting go of the newer one (ADWEB-32)', async () => {
+    const { page, router } = await openReport('/w/team_1/debates/d1/report', (url) =>
+      url.pathname.endsWith('/result') ? notReady() : null,
+    )
+    await router.push('/w/team_1/debates/d2/report') // another report on the same page: a new wait
+    await flush()
+    expect(FakeSource.instances.map((source) => source.closed)).toEqual([true, false])
+
+    FakeSource.instances[0].onerror?.() // the replaced stream's drop arrives late
+    await flush()
+    expect(FakeSource.instances).toHaveLength(2) // no retry for a wait that is over
+    page.unmount()
+    expect(FakeSource.instances[1].closed).toBe(true) // the newer stream was still the one held
+  })
+
   it('offers the follow-up to the host only', async () => {
     const host = await openReport('/w/team_1/debates/d1/report', () => null)
     expect(host.page.find('[data-testid="start-followup-btn"]').exists()).toBe(true)
