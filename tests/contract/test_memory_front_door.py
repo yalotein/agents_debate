@@ -24,6 +24,10 @@ team (B owns it, so B is a host of A's debate too); C is outside it.
 10. The fields the web app's pages read (row K.7) come through AD's HTTP face as AM sends them:
     a team's invites name each invitee by email, a person's own invites name the inviter, and a
     listed key carries its shape and when it was last used, never the key or its hash.
+11. A claim still open that another seat examined keeps its source under its own line in recall,
+    beside blind spots that repeat its words and its text and under a seat whose name holds two
+    words: the label AD writes into the finding and into the source ties them (R2 lenses:AMMEM-2,
+    CRITIC-5).
 """
 
 import json
@@ -75,6 +79,32 @@ LEDGER = {
 NO_JUDGE = no_synthesis("no judge seat")
 COUNTS = {"findings": 5, "open": 4, "ruled_out": 1, "sources": 3}
 ROWS = (5, 1, 3)  # what another member reads back: findings, ruled-out directions, sources
+#: A seat whose name holds two words, and a claim still open that another seat examined, with a
+#: source of its own, beside a blind spot that repeats its words and one that repeats its text
+#: (step 11). On the texts alone AM gives the source to the blind spot that repeats the text (its
+#: line has fewer words the claim's line has not): the label AD writes into both keeps it under
+#: the claim.
+TWO_WORD_SEATS = [
+    {"id": A, "name": "Nadia Haddad", "stance": "support", "kind": "claude_code"},
+    {"id": B, "name": "Omar", "stance": "oppose", "kind": "claude_code"},
+]
+OPEN_CLAIM = "轮班岗位的病假需要逐月核对。"
+SOURCE = "https://example.org/rota-sick"
+OPEN_LINE = f"[A1 open] Nadia Haddad (support): {OPEN_CLAIM}"
+SPOT = "[blind spot: unanswered_question] 轮班岗位怎么办？"
+REPEATED = f"[blind spot: unexamined_claim] {OPEN_CLAIM}"
+SHARED_WORDS = {
+    "claims": [
+        claim("A1", A, "open", OPEN_CLAIM, [src(SOURCE, "Rota sick log")],
+              [reply(B, 2, "rebut", "样本太少。")]),
+        claim("B1", B, "open", OPEN_CLAIM),  # never examined: written as its blind spot alone
+    ],
+    "questions": [question("Q1", B, "轮班岗位怎么办？")],
+    "blind_spots": [
+        {"source": "unanswered_question", "text": "轮班岗位怎么办？", "basis": ["Q1"]},
+        {"source": "unexamined_claim", "text": OPEN_CLAIM, "basis": ["B1"]},
+    ],
+}  # fmt: skip
 
 
 def auth(who) -> dict:
@@ -348,3 +378,31 @@ def test_a_large_publication_keeps_its_lines_because_nothing_is_dropped(team, pu
     }  # fmt: skip
     assert len(said) == 5
     assert sum(len(line.split("): ", 1)[1]) + 4 for line, _ in found) <= LINE_CHARS
+
+
+def test_a_source_stays_under_its_open_claim_beside_blind_spots_that_repeat_its_words(api, team):
+    """Step 11 (R2 lenses:AMMEM-2, CRITIC-5). AM gives each source to one finding: the one with
+    the label AD writes into the finding's ``detail`` and into the source's ``source_metadata``.
+    A blind spot repeats the words, or the whole text, of the claim or question it names, and the
+    seat's name holds two words, so on the texts alone the source would go to the blind spot and
+    the claim would read as ``no_provenance``. The label, on both sides, keeps it under the claim.
+    """
+    debate, _ = ended(api, team.a, team.id, "轮班岗位的病假记录要不要逐月核对？", TWO_WORD_SEATS,
+                      SHARED_WORDS, NO_JUDGE, language="zh")  # fmt: skip
+    done = publish(api, team.a, team.id, debate)
+    assert done.status_code == 200, done.text
+    assert done.json()["counts"] == {"findings": 4, "open": 4, "ruled_out": 0, "sources": 1}
+
+    coded = MemoryFrontDoor(Platform()).call("recall_investigation", team.b.token, team.id,
+                                             {"investigation_id": debate,
+                                              "budget_chars": BUDGET_CHARS,
+                                              "narrative": False, "with_items": True})  # fmt: skip
+    gaps = {item["summary"]: item["gap"] for item in coded["items"]["still_open"]}
+    assert gaps == {Q1: "no_provenance", SPOT: "no_provenance", REPEATED: "no_provenance"}
+    assert OPEN_LINE in coded["what_matters_now"] and OPEN_LINE not in coded["still_open"]
+    # Why: the claim's receipt, under its own line and under no other.
+    assert coded["why"] == f"{OPEN_LINE} — support via {SOURCE}"
+    provenance = tool(team.b, team.id, "get_provenance", investigation_id=debate)["provenance"]
+    assert [(row["claim"], row["stance"], row["source_ref"]) for row in provenance] == [
+        (OPEN_CLAIM, "support", SOURCE)
+    ]

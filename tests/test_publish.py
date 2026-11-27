@@ -266,6 +266,43 @@ def test_an_open_claim_another_seat_examined_is_an_open_finding_and_an_unexamine
     ]
 
 
+def test_the_label_ties_a_source_to_its_open_claim_whatever_the_seat_s_name_and_the_words():
+    """R2 lenses:AMMEM-2, CRITIC-5, the agents_debate half (the round trip on real services is
+    ``contract/test_memory_front_door.py``). AM gives a source to one finding: the one with the
+    label AD writes into the finding and into the source. Here a blind spot repeats the claim's
+    text under a line with fewer words, and the seat's name holds two words, so on the texts alone
+    the source would go to the blind spot: the label, in both places, keeps it under the claim."""
+    seats = [{**SEATS[0], "name": "Nadia Haddad"}, *SEATS[1:]]
+    text = "Shift sick leave needs a monthly check."
+    ledger = {
+        "claims": [
+            claim("A1", A, "open", text, [src("https://a.example/rota", "Rota log")],
+                  [reply(B, 2, "rebut", "Too few teams.")]),
+            claim("B2", B, "open", text),  # never examined: written as its blind spot alone
+        ],
+        "questions": [],
+        "blind_spots": [{"source": "unexamined_claim", "text": text, "basis": ["B2"]}],
+    }  # fmt: skip
+    keyed = by_key(record(document(seats=seats, ledger=ledger), INCLUDE))
+
+    tool, finding = keyed["claim:A1"]
+    assert (tool, finding["summary"], finding["status"]) == (
+        "record_finding", "[A1 open] Nadia Haddad (support): Shift sick leave needs a monthly check.", "open",
+    )  # fmt: skip
+    assert (finding["detail"]["kind"], finding["detail"]["label"], finding["detail"]["seat"]) == (
+        "claim", "A1", "Nadia Haddad",
+    )  # fmt: skip
+    (source,) = [arguments for key, (_, arguments) in keyed.items() if key.startswith("source:A1:")]
+    assert (source["claim"], source["stance"], source["source_metadata"]["label"]) == (
+        text, "support", "A1",
+    )  # fmt: skip
+    assert "claim:B2" not in keyed
+    spot = keyed["blind_spot:1"][1]
+    assert (spot["summary"], spot["detail"]["kind"], "label" in spot["detail"]) == (
+        "[blind spot: unexamined_claim] Shift sick leave needs a monthly check.", "blind_spot", False,
+    )  # fmt: skip
+
+
 def test_a_follow_up_carries_exactly_the_open_claims_and_questions_its_parent_published():
     """W8-04: from the publication, not AM's still_open (remarks added, supported ones left out)."""
     assert carried(document()) == []  # never published: nothing to carry

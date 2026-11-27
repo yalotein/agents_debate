@@ -116,7 +116,11 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
   | verdict, only when the judge's synthesis is `decided` | `record_finding` | `decided` | `[verdict, judge seat] <recommendation>` |
 
   `detail` (and a source's `source_metadata`) holds `schema: "debate/1"`, the debate id, the
-  label, the seat's name and stance, the round, the final state and who replied how. A claim
+  label, the seat's name and stance, the round, the final state and who replied how. AM gives
+  each source to the claim finding of its label, read from the finding's `detail` and from the
+  source's `source_metadata`: a blind spot repeats the words, or the whole text, of the claim it
+  names, so on the texts alone the source could go to it
+  (`tests/contract/test_memory_front_door.py`, its step 11). A claim
   still open that no other seat ever replied to is not written (its `unexamined_claim` blind
   spot is); nor are whole speeches, a template
   verdict, recalled lines or sources of a conceded claim. `include` picks the groups (`agreed`,
