@@ -6,6 +6,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n, setLang } from './i18n'
+import type { Result } from './api/debates'
+import { groupCount } from './pages/room/memoryModel'
 import Report from './pages/report/Report.vue'
 import { useRoom } from './stores/room'
 import { useSession } from './stores/session'
@@ -91,7 +93,12 @@ afterEach(() => {
 })
 
 describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () => {
-  async function mountResult(role: 'owner' | 'member', userId: string, onPublish: (body: unknown) => Response) {
+  async function mountResult(
+    role: 'owner' | 'member',
+    userId: string,
+    onPublish: (body: unknown) => Response,
+    result: unknown = makeResult(null),
+  ) {
     const session = useSession()
     session.me = { userId, email: `${userId}@example.test`, authMethod: 'session', keyKind: null }
     session.workspaces = [{ workspaceId: 'team_01', name: 'Lab', kind: 'team', role }]
@@ -104,7 +111,7 @@ describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () =>
       if (path.includes('/members')) {
         return Promise.resolve(ok({ members: [{ user_id: 'usr_other', email: 'diana@example.test', role: 'owner' }], next_cursor: null }))
       }
-      if (path.endsWith('/result')) return Promise.resolve(ok(makeResult(null)))
+      if (path.endsWith('/result')) return Promise.resolve(ok(result))
       if (path.includes('/events')) return Promise.resolve(ok({ items: [], last_seq: 0 }))
       if (path.includes(`/debates/${PARENT_ID}`)) return Promise.resolve(ok(DEBATE_WIRE))
       return Promise.reject(new Error(`unexpected fetch ${path}`))
@@ -226,6 +233,28 @@ describe('PublishDialog and Result memory status (F7, A13, F71, F72, D3)', () =>
     const { wrapper } = await mountResult('member', 'usr_guest', () => ok({}))
     expect(wrapper.find('[data-testid="publish-memory-btn"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="report-memory-section"]').text()).toContain('Only the host')
+    wrapper.unmount()
+  })
+
+  it('counts and names with the contested group every open claim another seat replied to (R3 lenses:ADSEC-6)', async () => {
+    // A ticked "contested" writes the claims in that state and the open claims another seat
+    // examined (the service's publish record): the dialog's count said the first alone.
+    const result: Record<string, unknown> = makeResult(null)
+    const open = (label: string, by: string[]) => ({
+      label, seat: 'A', round: 3, text: `${label} is still open.`, evidence: [],
+      replies: by.map((seat, i) => ({ by: seat, round: 4 + i, move: 'rebut', text: 'A reply.', answered_round: null })),
+    })
+    result.unexamined = [open('C1', ['B']), open('C2', []), open('C3', ['A'])]
+    // B1 is contested; C1 was examined by B; C2 and C3 were not examined by another seat
+    expect(groupCount(result as unknown as Result, 'contested')).toBe(2)
+
+    const { wrapper } = await mountResult('owner', 'usr_host', () => ok({}), result)
+    await wrapper.get('[data-testid="publish-memory-btn"]').trigger('click')
+    await flushPromises()
+    const box = document.body.querySelector('[data-testid="publish-group-contested"]') as HTMLInputElement
+    const row = document.body.querySelector(`label[for="${box.id}"]`) as HTMLElement
+    const shown = [...row.querySelectorAll('span')].map((span) => span.textContent?.trim())
+    expect(shown).toEqual(['Contested and open claims', '(2)'])
     wrapper.unmount()
   })
 })

@@ -542,7 +542,8 @@ deleted says so. The line is the workspace's debate list: a debate that was dele
 ### Publish to memory
 
 Nothing reaches shared memory until a host publishes. On the report, "Publish to memory" opens a
-dialog with the content groups, all ticked: Agreed claims, Contested claims, Unanswered attacks,
+dialog with the content groups, all ticked: Agreed claims, Contested and open claims (every claim
+in the contested state, and every open claim another seat replied to), Unanswered attacks,
 Conceded claims, Open questions, Blind spots, Evidence sources and Verdict. "Include text written
 by people (human seats and room messages)" is unticked: without it, what people wrote stays out of
 memory. "Everyone in this workspace, and their agents, will be able to recall this." After

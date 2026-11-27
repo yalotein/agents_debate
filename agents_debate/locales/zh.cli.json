@@ -117,7 +117,7 @@
   "cli.flag.from_seq": "从该事件序号之后开始（从上次停下处继续）",
   "cli.flag.host": "监听地址（默认 127.0.0.1）",
   "cli.flag.idempotency_key": "再次发送同一个键不会重复执行：返回第一次请求创建或留下的结果",
-  "cli.flag.include": "要发布的内容（可重复）：agreed、contested、unanswered、conceded、open_questions、blind_spots、evidence、verdict、human_text（默认：除 human_text 外全部；human_text 只是把人写的文字加入所列各组，不能单独使用）",
+  "cli.flag.include": "要发布的内容（可重复）：agreed、contested、unanswered、conceded、open_questions、blind_spots、evidence、verdict、human_text（默认：除 human_text 外全部；contested 也包含其他席位回应过的每一项未决主张；human_text 只是把人写的文字加入所列各组，不能单独使用）",
   "cli.flag.invite_id": "邀请 ID",
   "cli.flag.json": "只在标准输出打印 JSON 格式的响应内容",
   "cli.flag.judge": "添加一个此类型的裁判席位",

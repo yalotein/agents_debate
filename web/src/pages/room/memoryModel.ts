@@ -91,12 +91,19 @@ export function isDebateUuid(id: string | null | undefined): id is string {
   return Boolean(id && UUID_RE.test(id))
 }
 
+/** What a ticked publish group writes, as the service's publish record counts it. For `contested`
+ * that is every claim in the contested state and every open claim another seat replied to (the
+ * server writes those with the contested group); the claim lists hold a person's text too, which
+ * is written only with `human_text`. */
 export function groupCount(result: Result, group: ContentGroup): number {
   switch (group) {
     case 'agreed':
       return result.agreed?.length ?? 0
     case 'contested':
-      return result.contested?.length ?? 0
+      return (
+        (result.contested?.length ?? 0) +
+        (result.unexamined ?? []).filter((claim) => claim.replies.some((reply) => reply.by !== claim.seat)).length
+      )
     case 'unanswered':
       return result.unansweredAttacks?.length ?? 0
     case 'conceded':

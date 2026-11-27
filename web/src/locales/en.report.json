@@ -147,7 +147,7 @@
   "memory.publish_description": "Choose which sections of this debate's result are stored in workspace memory.",
   "memory.publish_groups_legend": "Content groups",
   "memory.group_agreed": "Agreed claims",
-  "memory.group_contested": "Contested claims",
+  "memory.group_contested": "Contested and open claims",
   "memory.group_unanswered": "Unanswered attacks",
   "memory.group_conceded": "Conceded claims",
   "memory.group_open_questions": "Open questions",

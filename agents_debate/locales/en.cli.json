@@ -117,7 +117,7 @@
   "cli.flag.from_seq": "Start after this event seq (resume where you left off)",
   "cli.flag.host": "Address to listen on (default 127.0.0.1)",
   "cli.flag.idempotency_key": "Sending the same key again does not do it twice: it answers with what the first one made or left",
-  "cli.flag.include": "What to publish (repeat): agreed, contested, unanswered, conceded, open_questions, blind_spots, evidence, verdict, human_text (default: all but human_text; human_text adds a person's words to the groups named and is never enough alone)",
+  "cli.flag.include": "What to publish (repeat): agreed, contested, unanswered, conceded, open_questions, blind_spots, evidence, verdict, human_text (default: all but human_text; contested also covers every open claim another seat replied to; human_text adds a person's words to the groups named and is never enough alone)",
   "cli.flag.invite_id": "Invite id",
   "cli.flag.json": "Print the response body as JSON on stdout and nothing else",
   "cli.flag.judge": "Add a judge seat of this kind",

@@ -147,7 +147,7 @@
   "memory.publish_description": "选择要存入本空间记忆的辩论结果分组。",
   "memory.publish_groups_legend": "内容分组",
   "memory.group_agreed": "一致认可的主张",
-  "memory.group_contested": "有争议的主张",
+  "memory.group_contested": "有争议和未决的主张",
   "memory.group_unanswered": "未答辩的反驳",
   "memory.group_conceded": "已让步的主张",
   "memory.group_open_questions": "待解问题",
