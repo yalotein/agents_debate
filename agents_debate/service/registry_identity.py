@@ -92,6 +92,7 @@ def _person(
     fn: Callable[..., BaseModel | None] | None = None,
     destructive: bool = False,
     success: int = 200,
+    emits: tuple[str, ...] = (),
 ) -> Cap:
     """An identity pass-through (ruling B1): never on MCP; off the CLI only for a mailed link."""
     faces: frozenset[Face] = NOT_MCP if cli else frozenset({"http", "web"})
@@ -101,6 +102,7 @@ def _person(
     return Cap(
         id, fn or idn.through(id), req, res, permission, http, cli, None, faces,
         face_reason=MappingProxyType(reason), destructive=destructive, success=success,
+        emits=emits,
     )  # fmt: skip
 
 
@@ -130,8 +132,8 @@ IDENTITY: tuple[Cap, ...] = (
     _person("members.add", idn.Account, Am, "owner", ("POST", W + "/members"), "members add",
             ADMIN, success=201),
     _person("members.remove", idn.UserRef, None, "member", ("DELETE", W + "/members/{user_id}"),
-            "members remove", ADMIN, fn=idn.remove_member, destructive=True,
-            success=204),  # an owner removes anyone; a member only themself (35 B3)
+            "members remove", ADMIN, fn=idn.remove_member, destructive=True, success=204,
+            emits=("seat.assigned",)),  # whoever goes loses their human seats (35 B3, ADFIX-3-3)
     _person("invites.create", idn.Account, Am, "owner", ("POST", W + "/invites"),
             "invites create", ADMIN, success=201),
     _person("invites.list", No, Am, "member", ("GET", W + "/invites"), "invites list", ADMIN),

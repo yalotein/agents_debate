@@ -3,13 +3,16 @@
 ``run`` is the one door every face uses: bearer to principal through ``GET /am/v1/me``, the
 workspace from the path (``me`` = the caller's own), then the database gate in one transaction
 for a capability that touches debate rows. A public capability (sign-in, the mailed links)
-needs no caller; an identity pass-through never opens AD's store, because agents_memory checks
-the caller and the membership itself, with one exception: ``members.list``, whose answer is
-cached for 30 s, passes the store gate on every call, so a member removed behind this process's
-back is refused before the cached roster can answer. A known credential is counted against the
-capability's rate limit (``live.RATES``, B14) on every face. A seat token (``sk_ad_seat_``, B5)
-is AD's own: it is looked up in the store, never sent to agents_memory, opens only the three turn
-capabilities, and runs as its agent's owner, whose live membership the gate checks on every use.
+needs no caller; ``run`` opens no transaction for an identity pass-through, because
+agents_memory checks the caller and the membership itself. Two touch the store on their own:
+``members.list``, whose answer is cached for 30 s, passes the store gate on every call, so a
+member removed behind this process's back is refused before the cached roster can answer; and
+``members.remove`` frees the human seats of whoever goes, in a transaction it opens itself
+before or after its call to agents_memory and never while it waits. A known credential is
+counted against the capability's rate limit (``live.RATES``, B14) on every face. A seat token
+(``sk_ad_seat_``, B5) is AD's own: it is looked up in the store, never sent to agents_memory,
+opens only the three turn capabilities, and runs as its agent's owner, whose live membership the
+gate checks on every use.
 Nothing here imports a web framework or a database driver at module level, so the CLI imports
 the registry without the server extra.
 """

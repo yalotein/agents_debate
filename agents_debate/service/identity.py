@@ -5,7 +5,9 @@ here calls the one AM route that ``web_session.PASS_THROUGH`` allows for its cap
 the caller's own credential, and returns AM's body as it came; AM's errors pass on unchanged.
 AD stores nothing about people. None of these is an MCP tool: a model's tool call must not
 carry a password, mint a key or change who has access (E4); the registry records the reason.
-``members.list`` is the one that also passes the store gate (``context.GATED_PASS_THROUGH``).
+``members.list`` also passes the store gate (``context.GATED_PASS_THROUGH``), and
+``members.remove`` opens the store itself to free the human seats of whoever goes
+(``remove_member``), holding no transaction while it waits for AM.
 """
 
 from __future__ import annotations

@@ -153,3 +153,15 @@ def test_a_member_who_holds_no_seat_is_removed_after_one_look(monkeypatch):
     _trace, store = remove(monkeypatch, OWNER, GONE)
 
     assert [params for _sql, params in store.asked] == [(GONE,)]
+
+
+def test_the_removal_declares_the_events_it_writes(monkeypatch):
+    """R3 fixes:ADFIX-3-3: ``members.remove`` writes a ``seat.assigned`` event into every live
+    debate where the one removed held a human seat, while its registry row, the source of the
+    parity golden, declared that it emits nothing."""
+    from agents_debate.service.registry import BY_ID
+
+    _trace, store = remove(monkeypatch, OWNER, GONE, [(uuid4(), uuid4(), 0), (uuid4(), uuid4(), 1)])
+
+    written = {params[3] for sql, params in store.asked if "INTO agents_debate.events" in sql}
+    assert written == set(BY_ID["members.remove"].emits) == {"seat.assigned"}

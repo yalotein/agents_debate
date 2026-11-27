@@ -134,7 +134,7 @@
    "arguments": {"user_id": {"required": true}},
    "destructive": true,
    "success": 204,
-   "emits": [],
+   "emits": ["seat.assigned"],
    "http": ["DELETE", "/ad/v1/w/{ws}/members/{user_id}", "members_remove", {"user_id": ["path", true]}],
    "cli": ["members remove", {"user_id": ["USER", true], "yes": ["--yes", false]}]
   },
