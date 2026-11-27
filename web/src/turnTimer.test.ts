@@ -92,4 +92,27 @@ describe("the turn strip's timer", () => {
     await view.setProps({ now: at(840) })
     expect(view.get('[data-testid="timer-said"]').text()).toBe('One minute left in this turn.')
   })
+
+  it('says nothing at its first tick when the page opens inside the last minute, and the marks it then crosses', async () => {
+    setActivePinia(createPinia())
+    useRoom().debate = debate
+    // Opened with 45 seconds of the turn left: the minute mark was crossed before this strip
+    // showed the timer, so its first tick is no news.
+    const opened = strip(offered(900), at(855))
+    const said = () => opened.get('[data-testid="timer-said"]').text()
+    expect(said()).toBe('')
+    await opened.setProps({ now: at(856) })
+    expect(said()).toBe('') // not "One minute left": 44 seconds are
+    await opened.setProps({ now: at(875) })
+    expect(said()).toBe('')
+    await opened.setProps({ now: at(890) })
+    expect(said()).toBe('Ten seconds left in this turn.') // a mark crossed on screen is said
+
+    // Opened with a minute and a half left: the minute is crossed on screen, and said.
+    const earlier = strip(offered(900), at(750))
+    await earlier.setProps({ now: at(839) })
+    expect(earlier.get('[data-testid="timer-said"]').text()).toBe('')
+    await earlier.setProps({ now: at(840) })
+    expect(earlier.get('[data-testid="timer-said"]').text()).toBe('One minute left in this turn.')
+  })
 })

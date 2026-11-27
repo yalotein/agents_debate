@@ -20,16 +20,19 @@ const clock = computed(() => (props.turn ? turnClock(props.turn, progress.value,
 const left = computed(() => (clock.value ? clock.value.limit - clock.value.used : null))
 const ending = computed(() => Boolean(left.value !== null && left.value <= 30))
 // The timer is no live region (design 34): it says of itself once at each mark of the turn's last
-// minute, a minute left and ten seconds, and keeps quiet the rest of the time (ADWEB-10).
+// minute, a minute left and ten seconds, and keeps quiet the rest of the time (ADWEB-10). The words
+// are for a mark the strip saw crossed: a page opened inside the last minute says nothing at its
+// first tick, whatever is left (ADWEB-21).
 const said = ref<60 | 10 | null>(null)
 const announcement = ref('')
 watch(() => props.turn?.turnId, () => {
   said.value = null
   announcement.value = ''
 })
-watch(left, (now) => {
+watch(left, (now, before) => {
   const mark = timeMark(now)
-  if (mark === null || (said.value !== null && said.value <= mark)) return
+  if (mark === null || mark === timeMark(before)) return
+  if (said.value !== null && said.value <= mark) return
   said.value = mark
   announcement.value = mark === 60 ? t('room.time_left_minute') : t('room.time_left_ten')
 })
