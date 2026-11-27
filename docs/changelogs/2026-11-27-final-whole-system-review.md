@@ -1,8 +1,8 @@
-# 2026-11-27 · Final whole-system review of the three-layer rescue: three rounds, 158 findings, the fixes on both branches
+# 2026-11-27 · Final whole-system review of the three-layer rescue: three rounds, 158 findings and four notes, the fixes on both branches
 
 Plan: [2026-11-21 rescue](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md).
 New findings: [43-new-findings.md](../review/2026-11-21-three-layer-review/43-new-findings.md)
-(NEW-530 to NEW-691; eleven open, and three older rows stay open).
+(NEW-530 to NEW-691: 158 findings and the fixers' four notes, 162 rows; eleven open, and three older rows stay open).
 Evidence: the tables below, the [register](../review/2026-11-21-three-layer-review/01-findings-register.md), the
 [tracker](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml) and the two gates' summaries.
 
@@ -90,7 +90,7 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-579 | R1 lenses:TRUTH-5 | agents_memory's handoff still lists as owner actions and open issues four things that the same file and its issue … | Low | not read | the agents_memory records commit `6b0e1cf9` |
 | NEW-580 | R1 lenses:CRITIC-1 | Condition 3's clause "the read canary refused" has no run on the final tree, and no record holds it as blocked on the … | Medium | not read | the records commit `dadce00` |
 | NEW-581 | R1 lenses:CRITIC-2 | Codex is promised with `AD_ENABLE_CODEX=1`, but no Codex read canary exists: the runner never offers Codex, the API … | Medium | DOWNGRADED | fixed `b1ef06f` |
-| NEW-582 | R1 lenses:CRITIC-3 | The Workbench browser suite was rewritten for the restyle, but no record on either branch shows it run, and every … | Medium | not read | open:  |
+| NEW-582 | R1 lenses:CRITIC-3 | The Workbench browser suite was rewritten for the restyle, but no record on either branch shows it run, and every … | Medium | not read | open: agents_memory issue `workbench-browser-suite-never-run` |
 | NEW-583 | R1 lenses:CRITIC-4 | The README quick start keeps a login check the product's own code says is none, and a capacity limit only the … | Low | not read | fixed `2eb901c` |
 | NEW-584 | R1 lenses:CRITIC-5 | Three board rows stay "open, deferred" for work the final tree has done or deleted, and the files of two closed rows … | Low | not read | the records commit `dadce00` |
 | NEW-585 | R1 lenses:CRITIC-6 | The plan's own status line still says "proposed, 2026-11-21. Not started" while every plan row is done. | Low | not read | the records commit `dadce00` |
@@ -246,7 +246,8 @@ Four observations the fixers' outcomes left for the records step, each filed as 
 ## The skeptic's verdicts
 
 Eleven findings were read by a skeptic: the eight that are High now and three that were lowered below High. None was
-refuted. The other 151 were not read (no skeptic reads a Medium or a Low). What each skeptic did is in its register
+refuted. The other 147 findings and the four notes were not read (no skeptic reads a Medium or a Low). What each
+skeptic did is in its register
 row; the verdicts:
 
 | ID | Verdict | What the skeptic did (from the register row) |
@@ -475,8 +476,11 @@ F35, built on every path), and the same debater's login closes the live read can
   keeps an in-memory checkpointer by design (`agents_debate/engine/graph.py:64`, `:72`).
 - I-027, open with two cosmetic items: gone are L-06, L-07, L-08, L-11 and the M-E, M-09 and M-17 remainders (`git
   grep` over `agents_debate` and `tests` for `parse_structured_response`, `ghost` and `Bot_1` prints nothing in the
-  package; twelve `except <a named error>: pass` sites remain in the package, all on cleanup paths and none a bare
-  `except:`); what stands is CONTRIBUTING's "Before you push", which names no branch or pull-request model, and the
+  package); twenty `except <a named error>: pass` handlers remain in the package (an ast walk over its 99 tracked
+  Python files; `rg -U` lists twelve files), none a bare `except:`, which was not the item: twelve close a socket, a
+  file, a subprocess, a remote task or a closed loop, or end a debate's run at a stop, a lost lease or SIGTERM, and
+  eight are elsewhere, named under REC-7 in the last section; what stands is CONTRIBUTING's "Before you push", which
+  names no branch or pull-request model, and the
   `cp .env.example .env` step of `docs/installation.md:24` and its Chinese mirror. The board's row holds the evidence.
 
 ## The records this step wrote
@@ -515,8 +519,9 @@ the owner's `codex login` alone are corrected to what F35 rules (I-028, I-082).
   677 fixed, 14 open". It counts every row whose status does not start with "open" as fixed. By the statuses
   themselves: 625 start with "fixed", 44 with "ruled" (each naming its ruling, and most a commit that built it), 8
   with "doc fixed" or "closed", and 14 are open.
-- This review's 162 rows: 130 name the commit that fixed them, 21 are closed by the records commits alone, and 11 are
-  open. Eight High, 39 Medium, 115 Low; no Critical after the skeptic.
+- This review's 162 rows are 158 findings and the fixers' four notes (NEW-688 to NEW-691, all Low): 130 name the
+  commit that fixed them, 21 are closed by the records commits alone, and 11 are open. Over the 162 rows, 8 High,
+  39 Medium and 115 Low after the skeptic; over the 158 findings, 8 High, 39 Medium and 111 Low. No Critical.
 - Before this review: 529 rows, 5 open. Two of those five are fixed now (NEW-527 and NEW-528, by `2aae667` and
   `431b176`); NEW-529, NEW-150 and NEW-445 stay open.
 - Root causes: 47 of 48 closed; RC-01 (the credentials in git history) waits on the owner.
@@ -553,8 +558,8 @@ Run by the records step on the trees named; the gates themselves were not run by
   - the new changelog, the two indexes, docs/README.md, the four issue files, the handoff, the board and the agents_memory records hold none; what it found was already committed before this step (example addresses and ids, screenshot and attribute names, and two older register rows that name three lane worktrees and a throwaway image tag), left as found
 - From `<both>`: `the redact scan, the privacy test, the secrets scan, the two generators and the tracker's parse, again, after the first records commit`
   - the same answers: files 65 hits 766 (760 uuid, 6 ip); 5 passed; No credential-shaped strings in tracked files.; `691 findings 14 open 26 Critical/High`; **47 of 48 root causes closed.**; the tracker parses
-- From `<both checkouts>`: `git show --name-only on the fix commit of each of the 129 rows that name one`
-  - 125 changed a test file, now named in the rows whose status named none; the four that changed none: NEW-583 and NEW-644 are documents only for their finding, NEW-603 is a record alone (with NEW-604), and NEW-657's fix is held by an existing test it made fail (web/src/j8Room.test.ts)
+- From `<both checkouts>`: `git show --format= --name-only on the fix commit of each row that names one (130 rows; a script over the rows' data)`
+  - 130 rows name a fix commit; 125 name a test their fix commit changed (its file, or a function in it); four fix commits changed no test file (NEW-583, NEW-603, NEW-604, NEW-657) and one more row, NEW-644, is documents only while its commit's test files belong to its other halves; each of the five says so in its row
 
 ## Notes
 
@@ -563,9 +568,83 @@ Run by the records step on the trees named; the gates themselves were not run by
 - The 21 rows closed by the records alone cite the records commits; an agents_debate commit cannot hold its own
   hash, so a second small records commit on its branch put that hash into the rows, the register and this entry's
   tables, and a third named, in 30 register rows whose status named no test, the test files their fix commits
-  changed (read with `git show --name-only`).
-- The board's rows I-032 and I-037, which sit in the Open table with a closed status and only the owner's live checks
-  left, were not moved: no finding of this review asked it.
+  changed (read with `git show --name-only`). A fourth put right eight places an independent reader found; the last
+  section says which.
+- The board's rows I-032 and I-037 sit in the Open table: I-032 with a closed status, and I-037, open with every row
+  done and only the owner's live checks left. They were not moved: no finding of this review asked it.
 - The review folder's own README (`docs/review/2026-11-21-three-layer-review/README.md`) was not changed: the ask
   named the records to write, and it is not among them.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records after they were committed (`0f65022`) and found eight places
+wrong: one Medium (REC-1) and seven Low; the scans found nothing. The findings data changed (REC-1, REC-2
+and REC-8), so the rows were built again and the new-findings file was generated again; the register, the
+remediation plan and the fix lists came out byte for byte as committed. The correction was written on
+2026-11-28 by the host's clock (2026-11-27 in UTC), in a fourth records commit on the same branch.
+
+- **REC-1: NEW-551 named a test file its fix commit did not change.** The row ended "Tests: the fix commit
+  changed web/src/j8Room.test.ts". `git show --format= --name-only 1543266` lists `web/src/roomSkipLinks.test.ts`
+  and `web/src/locales/locales.test.ts` among the files it changed and no `j8Room.test.ts`, in which a search
+  for "skip" prints nothing. The row names the two files now.
+- **REC-2: four fix rows named no test.** NEW-531, NEW-538, NEW-549 and NEW-590 said only which commit fixed
+  them, while the Checks section's entry said the fix rows named their test files. They name them now, and so
+  do four more rows that said only "fixed and tested with" another row (NEW-655, NEW-659, NEW-673 and
+  NEW-674). Each list is the test files `git show --format= --name-only` gives for the row's fix commit
+  (`db3ee58`, `737b859`, `3fff163`, `0d0c9bb`, `c72b475`, `b99bd7c`, `b197d2e` and `8a895b5`, in that order).
+- **REC-3: a miscount in the check's entry.** The entry said 129 rows name a fix commit and listed five ids as
+  "the four that changed none". Counted again with a script over the rows' data that reads each cited commit
+  with `git show --format= --name-only`: 162 rows are 11 open, 21 closed by the records commits alone and 130
+  that name a fix commit. Of the 130, 125 name a test their fix commit changed (NEW-574 names its function),
+  and five have no test of their own, with the reason in the row: NEW-583 and NEW-644 are documents only;
+  NEW-603 is a record alone; NEW-604 changed a comment's wording, and its existing test is named
+  (`agents_memory/memory/test_server_memory_tools.py`); NEW-657 is held by an existing test,
+  `web/src/j8Room.test.ts`, which its fix made pass again. The entry says so now.
+- **REC-4: "158" beside counts that sum to 162.** The register has 162 rows from this review: 158 findings
+  and the fixers' four notes (NEW-688 to NEW-691), all four Low. The tracker's step evidence and its
+  `next_evidence`, the handoff's State block and Recent slices, the plans board, the plan's status line and
+  this entry's title and skeptic paragraph say so now; the paragraph had counted the notes as findings not
+  read ("the other 151"). In the tracker's history the correction is one appended line
+  (`records-corrected`); the step's own line is as first committed.
+- **REC-5: an empty cell.** NEW-582's "Fixed in, or open at" cell read "open: " with nothing after it: the
+  generator of these tables looked for the issue's slug between backticks, and the row writes it without.
+  The cell reads "open: agents_memory issue `workbench-browser-suite-never-run`" now.
+- **REC-6: I-037's status.** A note said the board rows I-032 and I-037 "sit in the Open table with a closed
+  status". I-032's status is closed; I-037's is open, with every row done and only the owner's live checks
+  left. The note says so now.
+- **REC-7: the count of the except-and-pass sites (I-027).** The re-test said twelve sites of the form
+  `except <a named error>: pass` remain in the package, "all on cleanup paths". Twelve is the number of files
+  `rg -U` lists (17 matches with the pattern `except[^\n]*:\s*\n\s*pass\b`); an ast walk over the package's 99
+  tracked Python files finds 20 handlers whose body is only `pass`, none a bare `except:`. Each was read for
+  the correction. Twelve close a socket, a file, a subprocess, a remote task or a closed loop, or end a
+  debate's run at a stop, a lost lease or SIGTERM: under `agents_debate/`, `bridges/__init__.py:98` and
+  `:118`, `engine/shutdown.py:27` and `:93`, `net/egress.py:147`, `providers/a2a.py:461`,
+  `providers/codex_provider.py:241`, `providers/process.py:184` and `:255`, `runner/drive.py:206` and
+  `:238`, and `service/live.py:58`. Eight are elsewhere: `agents_debate/citations/resources.py:184` (a year
+  that does not parse), `agents_debate/faces/stream.py:122` (the stream's wait timing out),
+  `agents_debate/bridges/relay.py:185` and `agents_debate/runner/seats.py:194` (a poll taken again),
+  `agents_debate/service/context.py:145` (the audit row written before a refusal),
+  `agents_debate/providers/process.py:250` (a child's stdin that is gone),
+  `agents_debate/bridges/__init__.py:111` (a cut request's handler) and `agents_debate/engine/shutdown.py:60`
+  (the signal handlers off the main thread). The reader named the first two; the other six are what the read
+  found. The board's row and the I-027 paragraph above say so now.
+- **REC-8: two paths that do not exist.** NEW-559's row said "as web/src/pages/setup/BindSender.vue does";
+  the file is `web/src/pages/integrations/BindSender.vue` (`git ls-files web/src/pages`). NEW-604's row
+  named "the existing T13 test (tests/test_server_memory_tools.py)"; the file is
+  `agents_memory/memory/test_server_memory_tools.py` in agents_memory, where T13 is at line 320
+  (`git ls-files` there, and a search for T13 in the file). Both rows say so now.
+- **Checks run again for the correction** (on the tree of this commit): `python3 gen_new_findings.py` printed
+  `691 findings 14 open 26 Critical/High`, and `python3 gen_register_plan.py` wrote the register, the remediation
+  plan and the fix lists byte for byte as committed (47 of 48 root causes closed); a second run of both left
+  every file byte for byte. The redaction scan of the records printed `files 65 hits 766`, 760 uuid and 6 ip,
+  the same lines as before the correction (every line read). The same patterns by hand over the nine files the
+  correction changed in agents_debate: no hit on a line it changed; what it found is on older lines (four
+  register rows, NEW-233, NEW-330, NEW-332 and NEW-416, that name lane worktrees; one older line of the
+  tracker's history; and the example addresses). agents_memory did not change, and its hand scan is empty. In
+  agents_debate, `.venv/bin/python -m pytest -q tests/test_public_docs_privacy.py` (5 passed) and
+  `.venv/bin/python scripts/scan_secrets.py` (clean); in agents_memory, the three doc test files of the
+  records step (60 passed). Every commit-shaped token in the changed files is on a review branch but one, a
+  turn's id on an older row. The tracker parses with the review venv's yaml module (version 2, 15 entries;
+  only the final-review step's status and evidence, `main.next_evidence` and `updated_at` differ from the
+  commit before), and the history's last line has the keys of the line before.
 

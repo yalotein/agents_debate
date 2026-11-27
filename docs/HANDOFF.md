@@ -76,7 +76,7 @@ Current state of the repository for whoever picks it up next. Replace the
   evidence is in
   [live-proof/](review/2026-11-21-three-layer-review/live-proof/README.md) and the records in
   [its changelog](changelogs/2026-11-26-rescue-live-proof.md). Since the final whole-system review (`90e6f85`..`3d9d49c`
-  here, `670e4911`..`917fe882` in agents_memory; three rounds, 158 findings, none refuted, all fixed or on the board:
+  here, `670e4911`..`917fe882` in agents_memory; three rounds, 158 findings and four notes (162 rows), none refuted, all fixed or on the board:
   [its changelog](changelogs/2026-11-27-final-whole-system-review.md)), no path offers Codex: the service refuses a Codex
   seat whatever `AD_ENABLE_CODEX` says and the in-process provider refuses until a Codex read canary prints REFUSED (ruling
   F35, built; the canary is unbuilt, I-082); the in-process engine asks the read canary before it starts a Claude Code
@@ -178,7 +178,7 @@ Current state of the repository for whoever picks it up next. Replace the
 ## Recent slices
 
 | Date | Slice | Records |
-| 2026-11-27 | Final whole-system review of the rescue (goal condition 6): three rounds over both repositories, 158 findings, none refuted, their fixes on both branches and both gates on the merged trees; board rows I-072, I-074, I-075, I-014 and I-016 closed, I-077 to I-086 opened; no ruling needed | [changelog](changelogs/2026-11-27-final-whole-system-review.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
+| 2026-11-27 | Final whole-system review of the rescue (goal condition 6): three rounds over both repositories, 158 findings and four notes (162 rows), none refuted, their fixes on both branches and both gates on the merged trees; board rows I-072, I-074, I-075, I-014 and I-016 closed, I-077 to I-086 opened; no ruling needed | [changelog](changelogs/2026-11-27-final-whole-system-review.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
 | 2026-11-26 | Rescue Wave 10 acceptance: the live proof of goal conditions 4 and 5 (`scripts/live_proof.sh`): condition 5, and condition 4 but its local Claude Code seat, which is blocked on the owner's login; the lane's review fixed nine findings; nine board rows opened (I-068 to I-076) | [changelog](changelogs/2026-11-26-rescue-live-proof.md) · [evidence](review/2026-11-21-three-layer-review/live-proof/README.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-26 | Rescue wave K: the gaps the join row and row 10.5 left (K.M1 to K.M3 in agents_memory, K.1.1 to K.1.15 and K.2 to K.8), merged onto the review branch with its review fixes, the second pass and the merge fix; 22 board rows closed; rulings F85-F96 | [changelog](changelogs/2026-11-26-rescue-wave-k-deferred-gaps.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
 | 2026-11-24 | Rescue row 10.5: Chinese mirrors of the README, install guide and user guide (D4), rule 4, the user guide, the mirror test, two demo videos of the web app and their recorder, merged onto the review branch with its review fixes; rulings F83-F84 | [changelog](changelogs/2026-11-24-rescue-row-10-5-mirrors-and-demo.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) |
