@@ -29,14 +29,36 @@ def test_literal_environment_reads_are_documented():
         r"(?:os|_os)\.environ\[\s*['\"]([A-Z][A-Z0-9_]*)",
     )
     referenced = set().union(*(set(re.findall(pattern, source)) for pattern in patterns))
-    # The legacy modes document in .env.example; the Wave 4 services in secrets.env.example.
+
+    assert referenced <= template_variables()
+
+
+def template_variables() -> set[str]:
+    """Every variable the two templates list: the legacy modes in .env.example, the Wave 4
+    services in config/secrets.env.example."""
     template = "\n".join(
         Path(name).read_text(encoding="utf-8")
         for name in (".env.example", "config/secrets.env.example")
     )
-    documented = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
+    return set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
 
-    assert referenced <= documented
+
+def test_every_template_variable_is_read():
+    """The reverse of the test above: a variable a template lists that no source of the product
+    or of its scripts names is a setting an operator sets for nothing (``AD_PUBLIC_URL`` stood
+    in the secrets template with no reader, R2 lenses:CRITIC-6)."""
+    read: set[str] = set()
+    for root in (Path("agents_debate"), Path("examples"), Path("scripts")):
+        for path in root.rglob("*"):
+            if path.suffix not in {".py", ".sh"} or "locales" in path.parts:
+                continue  # the catalogues name variables in their messages only
+            read.update(
+                re.findall(
+                    r"\b[A-Z][A-Z0-9_]*\b", path.read_text(encoding="utf-8", errors="ignore")
+                )
+            )
+
+    assert template_variables() <= read
 
 
 def test_optional_env_template_variables_have_user_facing_documentation():
