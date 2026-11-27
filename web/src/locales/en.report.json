@@ -30,7 +30,7 @@
   "report.outcome_AGENT_FAILED": "The seat did not give a speech.",
   "report.outcome_AGENT_NEEDS_INPUT": "The remote agent asked for input instead of giving a speech.",
   "report.outcome_AGENT_NOT_VERIFIED": "The remote agent has not passed its check, or its card changed.",
-  "report.outcome_AGENT_OFFLINE": "Nobody took this turn within 60 seconds.",
+  "report.outcome_AGENT_OFFLINE": "Nobody could take this turn: a connected seat left it unclaimed for 60 seconds, or the human seat had no holder.",
   "report.outcome_AGENT_REJECTED": "The remote agent rejected this turn.",
   "report.outcome_AGENT_TIMEOUT": "The seat did not answer before the turn's deadline.",
   "report.outcome_AGENT_UNREACHABLE": "The remote agent could not be reached.",

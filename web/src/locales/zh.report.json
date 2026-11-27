@@ -30,7 +30,7 @@
   "report.outcome_AGENT_FAILED": "该席位没有给出发言。",
   "report.outcome_AGENT_NEEDS_INPUT": "远程智能体要求补充输入，而没有给出发言。",
   "report.outcome_AGENT_NOT_VERIFIED": "远程智能体尚未通过检查，或它的卡片已变化。",
-  "report.outcome_AGENT_OFFLINE": "60 秒内无人领取本回合。",
+  "report.outcome_AGENT_OFFLINE": "没有人能接下本回合：接入席位 60 秒内无人领取，或真人席位已无人就座。",
   "report.outcome_AGENT_REJECTED": "远程智能体拒绝了这次发言。",
   "report.outcome_AGENT_TIMEOUT": "该席位未在回合截止前回答。",
   "report.outcome_AGENT_UNREACHABLE": "无法连接远程智能体。",

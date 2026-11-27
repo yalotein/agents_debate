@@ -6,7 +6,8 @@ turn row becomes ``offered`` with the instruction, the system prompt and a deadl
 ``turns.submit`` or ``turns.decline``; the runner reads the row once a second, in a short
 transaction each time, so it holds no database connection and no CLI slot while it waits (E7).
 A connected seat nobody claims within 60 s is ``AGENT_OFFLINE``; a person gets the whole
-deadline. A turn past its deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
+deadline, unless the seat has no holder any more: its turn fails at once (ADENG-25). A turn
+past its deadline is ``AGENT_TIMEOUT``. A turn already offered or submitted
 before a resume is waited on again with its own deadline (B17). An ``a2a`` seat's turn is made
 by the runner itself, like a local CLI's: ``bind_remotes`` gives its provider the registered
 agent and its load caps (section 9.2).
@@ -147,7 +148,10 @@ def _result(text: str | None, code: str | None) -> AgentResult:
 
 
 def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> AgentResult:
-    """Offer the driver's open turn and wait for its holder's answer."""
+    """Offer the driver's open turn and wait for its holder's answer. The offer counts as made
+    once its commit landed: a refused commit leaves the turn unoffered, and the next round
+    offers it again (ADENG-20). A human seat nobody holds any more fails its turn at once
+    (ADENG-25)."""
     turn, claim = driver.turn, driver.claim
     assert turn is not None and driver.engine is not None
     # What the instruction told the seat to answer (design 11 4.3), labels and letters only.
@@ -156,7 +160,8 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
     while True:
         try:
             with store.held(claim) as conn:
-                if not offered:
+                left = _unheld(conn, turn["id"], kind)
+                if not offered and not left:
                     row = conn.execute(
                         "UPDATE agents_debate.turns SET status = 'offered', instruction = %s,"
                         " system_prompt = %s, policy = %s::jsonb, obligations = %s::jsonb,"
@@ -174,8 +179,11 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
                              "obligations": json.loads(told)},
                             round_=turn["round"], seat_id=turn["seat_id"],
                         )  # fmt: skip
-                    offered = True
-                done = _look(conn, turn["id"], kind, time.monotonic() - started)
+                done = (
+                    _result(None, "AGENT_OFFLINE") if left and _left_turn(conn, turn["id"])
+                    else _look(conn, turn["id"], kind, time.monotonic() - started)
+                )  # fmt: skip
+            offered = True  # the commit landed (ADENG-20)
             if done is not None:
                 return done
         except LeaseLost:
@@ -185,6 +193,34 @@ def offer(driver: Driver, kind: str, instruction: str, system_prompt: str) -> Ag
             pass  # the next look decides; the holder keeps the text and retries (B17)
         if driver.cancel.wait(WAIT_SECONDS):
             return _result(None, "STOPPED")
+
+
+def _unheld(conn: psycopg.Connection, turn_id: str, kind: str) -> bool:
+    """A human seat's turn nobody can take: its holder left the seat (``seats.assign`` with
+    ``release`` clears ``user_id``, and puts a claimed turn back on offer) and nobody claimed
+    the turn (ADENG-25). Other kinds have no holder to lose."""
+    if kind != "human":
+        return False
+    row = conn.execute(
+        "SELECT s.user_id IS NULL AND t.claimed_at IS NULL FROM agents_debate.turns t"
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.id = %s",
+        (turn_id,),
+    ).fetchone()
+    assert row is not None  # the turn's row and its seat's
+    return bool(row[0])
+
+
+def _left_turn(conn: psycopg.Connection, turn_id: str) -> bool:
+    """Fail the turn of a seat nobody holds, from whichever open state its row is in, as a
+    connected turn nobody claimed fails (the accept transaction stores the failure); False
+    when a holder claimed the turn between the read and this write."""
+    return bool(
+        conn.execute(
+            "UPDATE agents_debate.turns SET error_code = 'AGENT_OFFLINE' WHERE id = %s"
+            " AND error_code IS NULL AND claimed_at IS NULL",
+            (turn_id,),
+        ).rowcount
+    )
 
 
 def _look(conn: psycopg.Connection, turn_id: str, kind: str, waited: float) -> AgentResult | None:

@@ -5,8 +5,8 @@ terminal (CRIT-CON-03: no seat reads the server's terminal any more); the test p
 connected seat over HTTP with its seat token while a real runner runs the debate, and ``run``
 exits 0 with the result on stdout, published to memory with its credential. The wait rules of
 ``runner/seats.py`` are read against real turn rows: a submitted turn gives its text, a
-declined one its code, a connected turn nobody claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), and a turn past its deadline
-``AGENT_TIMEOUT``. ``agents-debate seat --once`` takes a connected seat's turn with the local CLI
+declined one its code, a connected turn nobody claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), a turn past its deadline
+``AGENT_TIMEOUT``, and a human seat's turn fails at once once nobody holds the seat (ADENG-25). ``agents-debate seat --once`` takes a connected seat's turn with the local CLI
 and its speech is accepted (W5-06). Gate tier 2 only.
 """
 
@@ -78,7 +78,10 @@ def test_run_follows_a_debate_and_takes_the_creators_human_seat_from_the_termina
     assert [row[0] for row in said] == ["First words.", "Second words.", "Last words."]
 
 
-def _turn(conn, status: str, deadline: str, claimed: bool = False, **extra) -> str:
+def _turn(
+    conn, status: str, deadline: str, claimed: bool = False, kind: str = "connected",
+    holder: str | None = None, **extra,
+) -> str:  # fmt: skip
     owner = new_user()
     tenant = make_team(owner)
     debate = conn.execute(
@@ -87,9 +90,9 @@ def _turn(conn, status: str, deadline: str, claimed: bool = False, **extra) -> s
         (tenant, owner),
     ).fetchone()[0]
     seat = conn.execute(
-        "INSERT INTO agents_debate.seats (tenant, debate_id, position, name, stance, kind)"
-        " VALUES (%s, %s, 0, 'S', 'support', 'connected') RETURNING id",
-        (tenant, debate),
+        "INSERT INTO agents_debate.seats (tenant, debate_id, position, name, stance, kind,"
+        " user_id) VALUES (%s, %s, 0, 'S', 'support', %s, %s) RETURNING id",
+        (tenant, debate, kind, holder),
     ).fetchone()[0]
     return conn.execute(
         "INSERT INTO agents_debate.turns (tenant, debate_id, seat_id, round, stage, status,"
@@ -124,6 +127,66 @@ def test_the_runner_reads_an_answer_a_decline_a_no_show_and_a_late_turn():
             ([waiting, late],),
         ).fetchall()
     assert [c[0] for c in codes] == ["AGENT_OFFLINE", "AGENT_TIMEOUT"]  # turns.submit is closed
+
+
+def test_a_human_seat_nobody_holds_fails_its_turn_and_other_turns_wait():
+    """R2 lenses:ADENG-25: read against real rows. A human seat's turn fails at once once its
+    holder left the seat and nobody claimed the turn; a seat still held, a connected seat's
+    turn (no holder to lose) and a claimed turn are left to wait."""
+    from agents_debate.runner.seats import _left_turn, _unheld
+
+    with connect("owner") as conn:
+        unheld = _turn(conn, "offered", "5 minutes", kind="human")
+        pending = _turn(conn, "pending", "5 minutes", kind="human")
+        held = _turn(conn, "offered", "5 minutes", kind="human", holder=new_user())
+        claimed = _turn(conn, "claimed", "5 minutes", True, kind="human")
+        connected = _turn(conn, "offered", "5 minutes")
+        assert _unheld(conn, unheld, "human") is True
+        assert _unheld(conn, pending, "human") is True
+        assert _unheld(conn, held, "human") is False
+        assert _unheld(conn, claimed, "human") is False
+        assert _unheld(conn, connected, "connected") is False
+        assert _left_turn(conn, unheld) is True and _left_turn(conn, pending) is True
+        assert _left_turn(conn, unheld) is False  # its code is on the row already
+        codes = conn.execute(
+            "SELECT error_code FROM agents_debate.turns WHERE id = ANY(%s::uuid[])",
+            ([unheld, pending, held, claimed, connected],),
+        ).fetchall()
+    assert [c[0] for c in codes] == ["AGENT_OFFLINE", "AGENT_OFFLINE", None, None, None]
+
+
+def test_a_human_seat_released_mid_run_fails_its_next_turn_without_the_wait(room, tmp_path):
+    """R2 lenses:ADENG-25: the host leaves a human seat during a running debate; its offered
+    turn fails ``AGENT_OFFLINE`` within seconds, not after its 900 s deadline."""
+    api, a, _b, team = room
+    body = {"topic": "Who speaks after the host leaves a seat?", "start": True,
+            "seats": [{"name": "Lin", "stance": "support", "kind": "human"},
+                      {"name": "Bo", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"rounds": 3, "web_search": False}}  # fmt: skip
+    made = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()
+    debate, seat = made["id"], next(s["id"] for s in made["seats"] if s["name"] == "Lin")
+    runner = start_runner(fake_cli(tmp_path, seconds=0.1), tmp_path / "runner.log")
+    try:
+        wait_until(lambda: events(debate, "turn.offered") == 1, 60, "the human seat's turn")
+        left = api.put(f"/ad/v1/w/{team}/debates/{debate}/seats/{seat}/assignee",
+                       json={"release": True}, headers=auth(a.token))  # fmt: skip
+        assert left.status_code == 200
+        wait_until(
+            lambda: one(
+                "SELECT count(*) FROM agents_debate.events WHERE debate_id = %s"
+                " AND type = 'speech.failed' AND payload->>'code' = 'AGENT_OFFLINE'", debate,
+            )[0] == 1, 30, "the turn of the seat nobody holds to fail",  # fmt: skip
+        )
+    finally:
+        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+    turn = one(
+        "SELECT t.status, t.error_code, now() < t.deadline_at FROM agents_debate.turns t"
+        " JOIN agents_debate.seats s ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Lin'",
+        debate,
+    )  # fmt: skip
+    assert turn == ("failed", "AGENT_OFFLINE", True)  # long before its deadline
 
 
 def test_a_stop_cancels_an_offered_turn_so_nobody_can_take_it_later(room, tmp_path):
