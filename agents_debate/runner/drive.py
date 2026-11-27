@@ -295,6 +295,7 @@ class Driver:
                 if opened.get("paused"):
                     return
                 turn["id"] = opened["id"]
+                self._current_deadline(state, opened.get("deadline_at"))
                 self.turn = turn
         self.persist(
             lambda conn, _r: ending.finish(conn, self.claim, state, self.logged, self.letters)
@@ -312,8 +313,10 @@ class Driver:
         # running, and the release then left it running with no runner and no lease. Locked, one
         # of the two waits: the resume queues what was let go, or the runner opens the turn of the
         # debate that came back to it.
+        # The same read carries the row's deadline: a resume during a turn moves it, and _steps
+        # hands it to the engine at each boundary (ADENG-26).
         status = conn.execute(
-            "SELECT status, round FROM agents_debate.debates WHERE id = %s FOR UPDATE",
+            "SELECT status, round, deadline_at FROM agents_debate.debates WHERE id = %s FOR UPDATE",
             (self.claim.debate_id,),
         ).fetchone()
         assert status is not None
@@ -368,7 +371,17 @@ class Driver:
             turn["seat"]: [dict(zip(("id", "sender", "kind", "text", "targeted"), w))
                            for w in waiting]  # fmt: skip
         }
-        return {"id": row[0]}
+        return {"id": row[0], "deadline_at": status[2]}
+
+    def _current_deadline(self, state: Any, stored: Any) -> None:
+        """Hand the engine the row's deadline at this turn boundary (ADENG-26). The engine's
+        copy was read once, in load(); a resume during a move of the debate moved the row's by
+        the pause's length (``control.resume``), and the engine would have ended the debate
+        ``time_limit`` that much early. A pause limit keeps the deadline load() gave it."""
+        if self.deadline[1] != "time_limit" or stored is None:
+            return
+        self.deadline = (stored, "time_limit")
+        state["config"]["termination"]["deadline_at"] = stored.isoformat()
 
 
 def _stage(state: dict) -> str:
