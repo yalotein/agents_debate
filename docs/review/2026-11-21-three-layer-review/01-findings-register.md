@@ -91,6 +91,8 @@ Not executed: DSEC-03 and DISC-03 (the Codex debater has a shell) are confirmed 
 ## Full register (severity as the skeptics left it)
 
 
+Each finding below carries its root cause's status from the table above: 47 of 48 root causes are closed, and RC-01 (the credentials in git history, I-001) waits on the owner. The six findings deferred with the frozen relay (EXCH-11, EXCH-03, EXCH-05, EXCH-12, MIFC-01 and the demo half of ARCH-03, under RC-19) are agents_memory's issue `docs/issues/2026-11-22-frozen-a2a-relay.md`. (Dated note of the final whole-system review, 2026-11-27.)
+
 - Unique findings: 215 (duplicates merged: 0; dropped: 0)
 - Register rows: 215 — Critical 2 · High 45 · Medium 146 · Low 22
 - Verdicts applied: 83 — Confirmed 45 · Downgraded 38 · Refuted 0 · Unverified 0

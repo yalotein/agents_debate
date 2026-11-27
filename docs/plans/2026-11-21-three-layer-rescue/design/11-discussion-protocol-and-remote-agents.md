@@ -235,7 +235,7 @@ Lands in: Wave 3 (the judge runs on a debater CLI and returns the `synthesis` sh
 | Topic | Rule |
 |---|---|
 | What it is | A seat with stance `judge`, kind `claude_code` or `codex`, web search off, same sandbox as any debater. One turn, stage `judge`, after closing. |
-| What it reads | Topic and brief; each seat's final position; the claim map with states and replies; open questions; blind spots; the evidence table; the closing speeches. Before Wave 7: the transcript. Everything written by an agent or a person is fenced. |
+| What it reads | Topic and brief; each seat's final position; the claim map with states and replies; open questions; blind spots; the evidence table; the closing speeches. Before Wave 7: the transcript. Everything written by an agent or a person is fenced. Dated 2026-11-27: the judge is given the whole transcript as `{history}` and the whole ledger text as `{ledger}`, uncapped, with no evidence table and no blind spots (`engine/judge.py:344-346`); I-079. |
 | What it may do | Write a verdict and add `judge_note` blind spots. It cannot change a claim's state, add claims or remove a blind spot. |
 | When it runs | Always, also after a stop by a limit or an early stop. Not after a `failed` debate with no accepted speech. |
 

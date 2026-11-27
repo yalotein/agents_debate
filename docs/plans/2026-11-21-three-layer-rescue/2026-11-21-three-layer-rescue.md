@@ -1,6 +1,6 @@
 # Rescue and harden the three-layer system
 
-**Status:** proposed, 2026-11-21. Not started. Owner decisions D1 to D7 are open; the plan proceeds on the recommended default of each.
+**Status:** in progress, 2026-11-27: every plan row is done (Waves 1 to 10, the join row J.1 to J.9, row 10.5 and wave K) and the final whole-system review is made (three rounds, 158 findings, none refuted, their fixes on both branches: NEW-530 to NEW-691, the [changelog](../changelogs/2026-11-27-final-whole-system-review.md)); what remains is the owner's (Wave 0, the live checks of rows 10.1 and 10.2, the ninth clause of row 10.A and the live read canary of condition 3, which wait on the debater's login), the clean-environment gates, the final records and the pull requests. The plan proceeds on the recommended default of each owner decision; D1 to D6 are the owner's to confirm (I-038). This line read "proposed, 2026-11-21. Not started" until the records of 2026-11-27 dated it.
 **Scope:** `agents_debate` (called AD here; the discussion layer and, from now on, the information exchange layer) and `agents_memory` (AM; the memory layer and the identity provider).
 **Source:** [2026-11-21 three-layer review](../../review/2026-11-21-three-layer-review/README.md): 17 reviewers and 3 critics, 215 findings in 48 root causes (RC-01 to RC-34 in AD or across both repos, RC-40 to RC-53 in AM or across both), every High and Critical re-checked by a skeptic, twelve results measured by running the code.
 **Tracker:** [track.yaml](2026-11-21-three-layer-rescue.track.yaml). **Design:** [design/](design/README.md).
@@ -90,7 +90,7 @@ Each wave ships alone and ends with a check anyone can run. "Closes" names root 
 | 0.1 | Rotate the Firecrawl key and both Feishu app secrets at the providers. Confirm in [issues](../../issues/README.md) I-001. Then add the dead blobs to the history-scan allow file so the history scan in the local gate passes | RC-01 |
 | 0.2 | Answer D1 to D6 (silence = default) | |
 | 0.3 | Hand over what [design/50-keys-and-secrets.md](design/50-keys-and-secrets.md) lists under "what the owner hands over" | |
-| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5 |
+| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5. Dated 2026-11-27: the login alone opens nothing. Codex is offered nowhere in this version until a Codex read canary is written and prints REFUSED (ruling F35); the canary is unbuilt work (I-082, the dev worker's) and comes before the login. |
 
 **Check:** the `secrets` job on PR #2 is green; I-001 is closed with the date.
 
@@ -151,7 +151,7 @@ About −8,000 / +1,200 lines. After this wave there is one way to run a debate 
 | 3.6 | Debate language as a field; one engine text catalogue (`locales/en.json`, `zh.json`) for system lines, stage text, the judge prompt and CLI text; Chinese-aware convergence measure | RC-26 (part), RC-27 |
 | 3.7 | Nodes and orchestrator move to `engine/`, split by job; `tests/test_file_sizes.py` fails on any own source file over 500 lines | D4 lead, house rule |
 
-**Check:** a live debate with no API key set ends with a judge synthesis; `grep -rn "DebateAgent\|MODERATOR_LLM" agents_debate/` prints nothing; a debate created with language `zh` has no English system line in its transcript; with D6 on, one debate mixes a Claude Code seat and a Codex seat.
+**Check:** a live debate with no API key set ends with a judge synthesis; `grep -rn "DebateAgent\|MODERATOR_LLM" agents_debate/` prints nothing; a debate created with language `zh` has no English system line in its transcript; with D6 on, one debate mixes a Claude Code seat and a Codex seat. Dated 2026-11-27: the mixed-seat clause stays unrun until a Codex read canary exists and prints REFUSED (ruling F35; the canary is unbuilt work, I-082); its evidence is in the tracker.
 
 ### Wave 4 · Tenant store, identity, one service layer, three generated faces (AD)
 

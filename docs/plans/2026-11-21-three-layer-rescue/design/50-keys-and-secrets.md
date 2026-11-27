@@ -101,7 +101,7 @@ Lands in Wave 4 (API), Wave 5 (runner, seats) and Wave 10 (bridge). It keeps DSE
 |---|---|---|
 | `agents-debate provision` (run once, by hand) | `AM_PG_OWNER_DSN`, the three `AD_*_PASSWORD` | |
 | `agents-debate migrate` | `AD_MIGRATE_DSN` | the rest |
-| `agents-debate serve` (API) | `AD_DSN`, `AD_SECRET_KEY` (from Wave 9), `AD_PLATFORM_URL`, `AD_PUBLIC_URL`, `AD_TRUSTED_PROXIES` | `AD_RUNNER_DSN`, `AD_MIGRATE_DSN`, the owner DSN |
+| `agents-debate serve` (API) | `AD_DSN`, `AD_SECRET_KEY` (from Wave 9), `AD_PLATFORM_URL`, `AD_TRUSTED_PROXIES`. Dated 2026-11-27: `AD_PUBLIC_URL` left this row, since nothing read it (`7df6b2b`) | `AD_RUNNER_DSN`, `AD_MIGRATE_DSN`, the owner DSN |
 | `agents-debate runner` | `AD_RUNNER_DSN`, `AD_SECRET_KEY` (from Wave 9), `AD_ENABLE_CODEX` | `AD_DSN`, `AD_MIGRATE_DSN`, any `ams_` or `sk_am_` credential (must-not-ship 5) |
 | Debater CLI child | the allow-list in 3.4 | every `AD_*`, every DSN, every key |
 | `agents-debate seat` on a seat host | a seat token in `AGENTS_DEBATE_SEAT_TOKEN` (section 5) | a member's `sk_am_` key (B5) |
@@ -182,14 +182,14 @@ AD_PLATFORM_URL=
 # [YOU PROVIDE off loopback] [NOT SECRET] Public origin people open, with https://.
 # Sets the Secure flag on the session cookie and the links the product prints.
 # Empty = loopback development.
-AD_PUBLIC_URL=
+# Dated 2026-11-27: AD_PUBLIC_URL= stood here until nothing that read it was found; dropped from the templates in 7df6b2b.
 # [OPTIONAL] [NOT SECRET] Addresses of the TLS proxies whose X-Forwarded-For is trusted.
 # Comma-separated IPs or CIDRs. Empty = loopback only.
 AD_TRUSTED_PROXIES=
 
 ### 4. OPT-INS ########################################################################
-# [OPTIONAL] [NOT SECRET] 1 = this runner may offer Codex seats, and only if the read
-# canary is refused at start. Empty = Codex off.
+# [OPTIONAL] [NOT SECRET] Dated 2026-11-27: no runner offers Codex seats. 1 = the in-process
+# Codex provider's switch, and it opens nothing until a Codex read canary prints REFUSED (F35; I-082). Empty = Codex off.
 AD_ENABLE_CODEX=
 # [OPTIONAL] [NOT SECRET] 1 = remote agents on private addresses are allowed.
 # Development and tests only. Never set on a shared host.
@@ -249,9 +249,9 @@ Tags: YP = you provide. GEN = generated. AM = reused from AM (it lives in AM's `
 | `AD_DSN`, `AD_RUNNER_DSN`, `AD_MIGRATE_DSN` | built at load time | 4, 5, 4 | The three connection strings | Nobody stores them |
 | `AD_PG_ADDR` | DEF | 4 | Where Postgres is (`host:port/database`) | Operator |
 | `AD_PLATFORM_URL` | DEF on loopback, YP elsewhere | 4 | Every identity call (`/am/v1/me`, sign-in, teams, keys) and, from Wave 8, memory tools | Operator |
-| `AD_PUBLIC_URL` | YP off loopback | 4 (cookie), 5 (remote people) | Secure cookie; printed links | Operator |
+| `AD_PUBLIC_URL` | YP off loopback | 4 (cookie), 5 (remote people) | Secure cookie; printed links. Dated 2026-11-27: gone, nothing read it (`7df6b2b`) | Operator |
 | `AD_TRUSTED_PROXIES` | OPT | 4 (read), 5 (needed off loopback) | Real client addresses behind the TLS proxy (B14) | Operator |
-| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6) | Operator of that runner |
+| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6). Dated 2026-11-27: no runner offers Codex; the variable is the in-process provider's switch alone and opens nothing until a Codex read canary prints REFUSED (`b1ef06f`, `0d0c9bb`; ruling F35; I-082) | Operator of that runner |
 | `AD_A2A_ALLOW_LOOPBACK` | OPT, development only | 9 | A2A tests against a loopback agent | Developer |
 | `AGENTS_DEBATE_LANG` | OPT | 4 | CLI language when `--lang` is absent | Each person |
 | `AGENTS_DEBATE_URL` | OPT | 4 | Where the CLI and the stdio MCP server find the debate API. Default `http://127.0.0.1:8010` | Each person |
@@ -361,7 +361,7 @@ Prepare these once. Nothing here is sent by chat or mail; values go straight int
 2. **Wave 1.** Nothing new. The Claude Code CLI login already on the development host is enough.
 3. **Wave 2 (AM).** Nothing secret. Decide the four `RATE_LIMIT_*` values for a team deployment, or accept the new defaults.
 4. **Wave 4.** The owner DSN of AM's Postgres, typed once for `agents-debate provision` (`AM_PG_OWNER_DSN`). The internal URL of the AM platform (`AD_PLATFORM_URL`). One AM account per person (`am admin users create --email <email>`); each person then makes their own `sk_am_` key.
-5. **Wave 5.** A public host name and a TLS certificate for it. `AD_PUBLIC_URL`. The proxy's address for `AD_TRUSTED_PROXIES` and for AM's `AGENT_TRUSTED_PROXIES`. A dedicated OS user for the runner, logged in to Claude Code. Each seat holder logs in to their own CLI on their own machine.
+5. **Wave 5.** A public host name and a TLS certificate for it. (Dated 2026-11-27: `AD_PUBLIC_URL`, named here, was dropped since nothing read it, `7df6b2b`.) The proxy's address for `AD_TRUSTED_PROXIES` and for AM's `AGENT_TRUSTED_PROXIES`. A dedicated OS user for the runner, logged in to Claude Code. Each seat holder logs in to their own CLI on their own machine.
 6. **Wave 6.** Mail, if invites should arrive by mail: `MAIL_BACKEND`, `MAIL_FROM`, and `RESEND_API_KEY` or the `SMTP_*` lines, in AM's file. `AM_AUTH_LINK_BASE` set to the public origin. Without mail, the operator prints links.
 7. **Wave 8.** Optional, for semantic recall: the RAGFlow and DashScope lines in AM's file. The default recall needs none.
 8. **Wave 9.** For each remote agent: its card URL and its credential, typed by a workspace owner at registration.

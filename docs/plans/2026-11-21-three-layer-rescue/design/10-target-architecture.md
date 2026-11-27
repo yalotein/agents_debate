@@ -55,7 +55,7 @@ Check: `agents-debate serve --with-runner --host 0.0.0.0; echo $?` prints a non-
 
 | Process | Holds | Must never hold |
 |---|---|---|
-| AD API | `AD_DSN` (role `ad_app`), `AD_PLATFORM_URL`, `AD_PUBLIC_URL`. The caller's bearer, in memory, for one request. Presence and stream fan-out, in memory. From Wave 9: `AD_SECRET_KEY`, to seal a remote agent's credential on write and to open it for an owner's probe turn (F45). | An agent CLI login. A child process on a bind that is not loopback. A model API key. A stored user credential or memory key. `AD_RUNNER_DSN`. Any grant on a memory table. |
+| AD API | `AD_DSN` (role `ad_app`), `AD_PLATFORM_URL`. Dated 2026-11-27: `AD_PUBLIC_URL` left this row, since nothing read it (`7df6b2b`). The caller's bearer, in memory, for one request. Presence and stream fan-out, in memory. From Wave 9: `AD_SECRET_KEY`, to seal a remote agent's credential on write and to open it for an owner's probe turn (F45). | An agent CLI login. A child process on a bind that is not loopback. A model API key. A stored user credential or memory key. `AD_RUNNER_DSN`. Any grant on a memory table. |
 | AD runner | `AD_RUNNER_DSN` (role `ad_runner`). The Claude Code and Codex logins. Scratch folders. From Wave 9: `AD_SECRET_KEY`, to open a credential for one outbound call. | An inbound port. A user's bearer, an `sk_am_` key or any memory credential. `AD_DSN`, `AD_MIGRATE_DSN`. It runs as its own OS user, `ad-runner`. |
 | AM platform | Accounts, sessions, teams, invites, keys, mail, memory tools. | Debate tables or debate logic. |
 | Postgres | All durable state of both layers. | A role with `BYPASSRLS`. `FORCE ROW LEVEL SECURITY` on a debate table. |
@@ -190,7 +190,7 @@ Check: `agents-debate migrate && pytest tests/store/test_accept_once.py tests/st
 | `0002_run.sql` | 5 | run and lease columns on `debates`; `turns`, `interventions`, `agents` (kind `connected`), `seat_tokens`, `runners`, `results`; the runner functions |
 | `0003_ledger.sql` | 7 | `claims`, `replies`, `questions`, `blind_spots` |
 | `0004_memory.sql` | 8 | `debates.memory jsonb` (what was recalled, what was published) |
-| `0005_a2a.sql` | 9 | A2A columns on `agents` (card, pinned hash, sealed credential), kind `a2a` allowed |
+| `0005_a2a.sql` | 9 | A2A columns on `agents` (card, pinned hash, sealed credential), kind `a2a` allowed. Dated 2026-11-27: three more followed, each with a rollback twin: `0006_bridge.sql` (row 10.1), `0007_doctor_runners.sql` (join row J.1) and `0008_seat_holder_left.sql` (the final review, `6df1d66`: the definer `ad_seat_holder_left(uuid)`, which answers whether a human seat's holder is still a live member; EXECUTE for `ad_runner` alone) |
 
 | Table | Wave | Columns | Keys and grants |
 |---|---|---|---|
@@ -270,7 +270,7 @@ Fencing means a write checks the epoch, so a runner that lost its claim cannot w
 
 | Step | Rule |
 |---|---|
-| Start | `agents-debate runner [--kinds claude_code,codex]`. For each kind it runs the read canary (`tests/acceptance/scripts/canary_read_probe.py`, added in Wave 1). It offers a kind only when the canary was refused (E13). Codex also needs `AD_ENABLE_CODEX=1` (D6). It writes its `runners` row every 15 s. |
+| Start | `agents-debate runner [--kinds claude_code,codex]`. For each kind it runs the read canary (`tests/acceptance/scripts/canary_read_probe.py`, added in Wave 1). It offers a kind only when the canary was refused (E13). Codex also needs `AD_ENABLE_CODEX=1` (D6). It writes its `runners` row every 15 s. Dated 2026-11-27: the canary script is `tests/acceptance/scripts/claude_debater_read_canary.py`; the runner runs Claude's canary alone and refuses `codex` until a Codex read canary exists (ruling F35; unbuilt, I-082). |
 | Claim | `ad_claim_debate(runner, kinds, 45)`: a definer function, for `ad_runner` only. It takes one debate that is `queued`, or `running` with a lease that ran out, whose `local_kinds` are all in `kinds`, with `FOR UPDATE SKIP LOCKED`. It sets `running`, `runner_id`, `lease_until`, `lease_epoch + 1`. Taking a `running` debate adds 1 to `reclaims`. |
 | Context | `ad_set_runner_context(debate, runner, epoch)`: definer, for `ad_runner` only. It raises 42501 unless the runner and epoch match the row. It writes the context row for that debate's workspace with role `runner`. A runner without a lease can read nothing. |
 | Heartbeat | Every 15 s `ad_renew_lease(debate, runner, epoch, 45)`. False means the lease is lost. |
@@ -339,7 +339,7 @@ Server-sent events (SSE) means one long HTTP response that the server keeps writ
 | Edge limits (B14) | 1 MiB body cap before parsing on every route. A rate limit per credential on the turn and intervention routes. The client address is taken from a forwarded header only when a listed proxy sent it. |
 | Time limits | `config.limits`: speech deadline per kind (local CLI 180 s, `connected` 300 s, `a2a` 300 s, `human` 900 s), `max_duration_minutes` 120, `max_pause_minutes` 1,440. The moderator tests the wall clock at each turn boundary. When a limit is hit the rounds end with a named `status_reason` and the judge seat still runs. A limit never looks like a crash (DTR-07). A sweep in the runner turns a pause that is too long into `queued` with reason `pause_limit`; the runner that claims it ends it through the judge. |
 | Step budget | Interventions no longer add graph steps: they ride inside the next instruction. The LangGraph step limit is worked out from seats and rounds alone, and each resume starts a fresh count. This removes the cause of DTR-01. The stop-gap in Wave 1 only raises the fixed number at `AD/agents_debate/orchestrator.py:57`. |
-| Size limits | 2 running and 10 queued debates per workspace (`WORKSPACE_RUN_LIMIT`). 2 to 8 debater seats and at most one judge seat. 3 to 20 rounds. A speech is at most 64 KiB; a human speech at most 8,000 characters. |
+| Size limits | 2 running and 10 queued debates per workspace (`WORKSPACE_RUN_LIMIT`). 2 to 8 debater seats and at most one judge seat. 3 to 20 rounds. A speech is at most 64 KiB; a human speech at most 8,000 characters. Dated 2026-11-27: ten queued is enforced, at a start and at a resume back to the queue (`afdfd20`, `b868711`); two running is not held, since the store's claim function counts nothing per workspace (I-077). |
 
 ---
 
@@ -367,7 +367,7 @@ Check: `pytest tests/test_file_sizes.py -q`; after Wave 6, `grep -rn "MessageGat
 | `agents/feishu_agent.py` (288), `feishu_provider_agent.py` (414) | hardened, then deleted | Wave 1: one `InterruptException`, recalled memory passed on. Deleted when live rooms ship (D2, E10). | 1, 5 | RC-22 (DCQ-04, DCQ-05, ARCH-06, ARCH-07, DISC-06, EXCH-07) |
 | `providers/base.py` (124) | kept, changed | `call_agent(..., turn=None)` (`:42`) stays the one contract (B7). `readiness()` moves up to the base class; today it exists only on the two providers (`claude_code_provider.py:175`, `codex_provider.py:87`). | 3 | EXCH-01 |
 | `providers/claude_code_provider.py` (592) | kept, split | Child-process handling moves to `providers/process.py`, shared by both CLIs. Allow-list flags (Wave 1). | 1, 3 | RC-07 (DSEC-02, DISC-02, ADV-02), DTR-04, B20 |
-| `providers/codex_provider.py` (249) | kept, gated | Off unless `AD_ENABLE_CODEX=1` and the canary was refused on that runner (D6). Uses `providers/process.py`. | 1, 3 | RC-08 (DSEC-03, DISC-03), RC-09 |
+| `providers/codex_provider.py` (249) | kept, gated | Off unless `AD_ENABLE_CODEX=1` and the canary was refused on that runner (D6). Uses `providers/process.py`. Dated 2026-11-27, as built (`0d0c9bb`): the provider refuses until a Codex read canary prints REFUSED, whatever `AD_ENABLE_CODEX` says, as F35 rules; there is none yet (I-082). | 1, 3 | RC-08 (DSEC-03, DISC-03), RC-09 |
 | `providers/__init__.py` (43), `research_status.py` (128) | kept | The factory (`:31`) gains `offered` (Wave 5) and `a2a` (Wave 9). | 5, 9 | EXCH-01, RC-19 |
 | `providers/feishu_provider.py` (560), `feishu_longpoll_client.py` (688), `feishu_message_content.py` (74) | hardened, then deleted | Wave 1: chat allow-list, 300 s freshness, strict tokens. Deleted in Wave 5. Feishu returns in Wave 10 as `bridges/feishu.py`, an ordinary client of the API. | 1, 5, 10 | RC-21, EXCH-06, EXCH-08 |
 | `server/webhook_server.py` (574) | hardened, then deleted | Wave 1: tokens on every bind; control routes answer 409 when no debate is live. Wave 5: `debates.pause`, `resume`, `stop` replace `/api/control/*`. | 1, 5 | RC-21, DIFC-01, DIFC-07, DIFC-11, EXCH-09 |

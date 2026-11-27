@@ -1,6 +1,6 @@
 # Design documents for the three-layer rescue
 
-**Status:** proposed, 2026-11-21. **Plan:** [../2026-11-21-three-layer-rescue.md](../2026-11-21-three-layer-rescue.md). **Review:** [2026-11-21 three-layer review](../../../review/2026-11-21-three-layer-review/README.md).
+**Status:** ruled and built as cited (2026-11-27; proposed 2026-11-21): rulings F1 to F96 are current, and a dated note in a file says where the tree differs from its text. **Plan:** [../2026-11-21-three-layer-rescue.md](../2026-11-21-three-layer-rescue.md). **Review:** [2026-11-21 three-layer review](../../../review/2026-11-21-three-layer-review/README.md).
 
 Names used in every file here: **AD** = agents_debate, the discussion layer and, from now on, the information exchange layer. **AM** = agents_memory, the memory layer and the identity provider. Finding ids (DISC-02, MSEC-07) and root causes (RC-01 ...) point into the review's [findings register](../../../review/2026-11-21-three-layer-review/01-findings-register.md). Wave numbers point into the plan.
 

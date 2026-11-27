@@ -17,7 +17,7 @@ A root cause with rows in more than one wave gets a stop-gap first and its real 
 | 0.1 | Rotate the Firecrawl key and both Feishu app secrets at the providers. Confirm in [issues](../../issues/README.md) I-001. Then add the dead blobs to the history-scan allow file so the history scan in the local gate passes | RC-01 |
 | 0.2 | Answer D1 to D6 (silence = default) |  |
 | 0.3 | Hand over what [design/50-keys-and-secrets.md](../../plans/2026-11-21-three-layer-rescue/design/50-keys-and-secrets.md) lists under "what the owner hands over" |  |
-| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5 |
+| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5. Dated 2026-11-27: the login alone opens nothing. Codex is offered nowhere in this version until a Codex read canary is written and prints REFUSED (ruling F35); the canary is unbuilt work (I-082, the dev worker's) and comes before the login. |
 
 ## Wave 1 · Make PR #2 green and safe (AD, no rebuild)
 

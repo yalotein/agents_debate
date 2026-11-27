@@ -1,6 +1,6 @@
 # 2026-09-04 · Modules exceed the 500-line rule (five as of 2026-10-04)
 
-Status: open, deferred · Priority: P3 · Owner: unassigned
+Status: closed 2026-11-27 · Priority: P3 · Owner: unassigned
 Source: [review M-05](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#medium)
 · Plan: [M6](../plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
 
@@ -63,3 +63,7 @@ Home, Configure, Live, Result and Feishu shows no change.
 - [Durable checkpoint issue](2026-09-04-durable-checkpoint-store.md)
 - [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m5-m6|harden-and-fix M5-M6 changelog]]
 - [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]]
+
+## Closed
+
+The [board](README.md) moved I-014 to Closed on 2026-11-27, when the final review's records re-tested it item by item: every file it named is deleted or under the 500-line rule on the final tree, and `tests/test_file_sizes.py` fails on any own source file over 500 lines.

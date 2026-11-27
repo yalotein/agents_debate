@@ -1,6 +1,6 @@
 # 2026-10-05 · Legacy provider fields still on `DebateConfig`
 
-Status: open, deferred · Priority: P3 · Owner: unassigned
+Status: closed (the 2026-11-21 rescue plan, Wave 3 row 3.2, `ab4d1ad`) · Priority: P3 · Owner: unassigned
 Source: [close-review-gaps plan M4.8](../plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps.md) ·
 [M4 changelog deferral](../changelogs/2026-10-05-m4-hardening.md) ·
 independent review of the M4/M5 milestone commits (2026-10-05)
@@ -50,3 +50,7 @@ debate-wide fields as the zero-config default.
 - [M5 features changelog](../changelogs/2026-10-05-m5-features.md)
 - [[apps/agents_debate/docs/plans/2026-10-05-close-review-gaps/2026-10-05-close-review-gaps|close-review-gaps plan]]
 - [[apps/agents_debate/docs/changelogs/2026-10-05-m4-m5-review-fixes|M4/M5 review-fixes changelog]]
+
+## Closed
+
+The [board](README.md) closed I-026 when the 2026-11-21 rescue plan's Wave 3, row 3.2, deleted the fields with the flow-control model; this status line was set to match the board on 2026-11-27.

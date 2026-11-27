@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-27 | [Final whole-system review of the rescue: three rounds over both repositories, 158 findings, the fixes on both branches](2026-11-27-final-whole-system-review.md) | security, fix, docs, test |
 | 2026-11-26 | [Rescue Wave 10 acceptance: the live proof of goal conditions 4 and 5](2026-11-26-rescue-live-proof.md) | test, fix, docs |
 | 2026-11-26 | [Rescue wave K: the gaps the join row and row 10.5 left](2026-11-26-rescue-wave-k-deferred-gaps.md) | feature, security, fix, i18n, docs, test |
 | 2026-11-24 | [Rescue row 10.5: Chinese mirrors (D4) and the demo videos](2026-11-24-rescue-row-10-5-mirrors-and-demo.md) | docs, i18n, media, test |

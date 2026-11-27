@@ -47,7 +47,7 @@ The one other Chinese document is [引用来源与状态说明](resource_citatio
   - [2026-10-04 multi-role re-review](review/2026-10-04-multi-role-repo-review/README.md) — ten seats, re-checks the 2026-09-04 fixes, reproduced findings, remediation waves
   - [2026-09-04 multi-role repository review](review/2026-09-04-multi-role-repo-review/README.md) — five roles, ten dimensions, verified findings, remediation plan
   - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
-- [plans/](plans/README.md) — plans board; proposed: [2026-11-21 rescue and harden the three-layer system](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) with its [target design](plans/2026-11-21-three-layer-rescue/design/README.md)
+- [plans/](plans/README.md) — plans board; in progress, every plan row done and the owner's items open: [2026-11-21 rescue and harden the three-layer system](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) with its [target design](plans/2026-11-21-three-layer-rescue/design/README.md)
 - [learning/](learning/README.md) — post-mortems and debugging notes
 - [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release
   - [2026-09-04 review lessons](learning/2026-09-04-review-lessons.md)

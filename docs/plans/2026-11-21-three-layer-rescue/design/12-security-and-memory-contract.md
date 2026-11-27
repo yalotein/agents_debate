@@ -146,7 +146,7 @@ Numbers for AD are starting values. A refused call answers `RATE_LIMITED` with `
 | Turn routes | Per credential: `turns.next` 30 a minute, `turns.submit` and `turns.decline` 20 a minute | AD | B14 | 5 |
 | Interventions | 10 a minute per user; 50 undelivered per debate (`INTERVENTION_QUEUE_FULL`); 2,000 characters | AD | B14, RC-20 | 5 |
 | Live streams | 50 per debate, 5 per user, waiting long polls counted with them; a reader 256 events behind is cut with `reset{slow}`. `events.list` (stream form included) 60 a minute per credential (ruling F37) | AD | B12 | 5 |
-| Runs | 2 running and 10 queued per workspace (`WORKSPACE_RUN_LIMIT`) | AD | RC-23 | 5 |
+| Runs | 2 running and 10 queued per workspace (`WORKSPACE_RUN_LIMIT`). Dated 2026-11-27: ten queued is enforced, at a start and at a resume back to the queue (`afdfd20`, `b868711`); two running is not held (I-077) | AD | RC-23 | 5 |
 | Speech and reply size | Speech 64 KiB; A2A response 256 KiB; human turn 8,000 characters | AD | TB7 | 5, 9 |
 | AM: caller limits | Probes exempt above both limiters; the shared bucket off by default; signed-in traffic counted per credential hash; the statistics route needs a credential | AM | MCQ-01, MSEC-04, MSEC-09 | 2 |
 | AM: settings reach the container | Four `RATE_LIMIT_*` lines in the compose file | AM | MTO-03 | 2 |
@@ -186,7 +186,7 @@ Which process gets which key, and the full allow-list, are in [50-keys-and-secre
 | Child environment allow-list | The lists exist (`AD/agents_debate/providers/claude_code_provider.py:28-63`, `AD/agents_debate/providers/codex_provider.py:23-34`). The three model key names leave them when model keys leave the product (A11). No `AD_*`, no `AGENTS_MEMORY_*`, no connection string | DSEC-10, DSEC-05 | 3 |
 | History scan | `scan_secrets.py --history` is a gate step, with an allow file for dead blobs after D7 | RC-01 | 1 |
 
-Check: `pytest tests/security/test_no_secret_leaks.py -q`. It runs one scripted debate with marker values as bearer, seat token, agent credential and role password, then searches every event payload, the engine snapshot, both exports, the audit log and the captured log output for the markers. The child allow-list has its own test, `tests/test_secrets_pattern.py -k child_env` ([50-keys-and-secrets.md](50-keys-and-secrets.md), section 3.7).
+Check: `pytest tests/security/test_no_secret_leaks.py -q`. It runs one scripted debate with marker values as bearer, seat token, agent credential and role password, then searches every event payload, the engine snapshot, both exports, the audit log and the captured log output for the markers. The child allow-list has its own test, `tests/test_secrets_pattern.py -k child_env` ([50-keys-and-secrets.md](50-keys-and-secrets.md), section 3.7). Dated 2026-11-27: that file holds the filter's unit cases alone; the sweep it describes is `tests/integration/test_no_secret_leaks_live.py` (gate tier 2, `83231f9`), on real services.
 
 ## 7. Inbound human channels
 
@@ -231,7 +231,7 @@ Acts inside a debate are already in `events` (pause, stop, intervention, publish
 
 | Action | Recorded when | Wave |
 |---|---|---|
-| `key.minted`, `key.revoked`, `key.password_check_failed` | A key call passes through AD. The key itself is never recorded | 4 |
+| `key.minted`, `key.revoked`, `key.password_check_failed` | A key call passes through AD. The key itself is never recorded. Dated 2026-11-27: none of the three acts is written by anything (the `audit_log` writers are `agents.py`, `control.py`, `debates.py`, `publish.py` and `turns.py` alone); they stay in the design until the owner rules on the three decisions I-078 names | 4 |
 | `debate.deleted` | The call succeeds | 4 |
 | `debate.exported` | Out since 2026-11-24 (ruling F74): an export is a client-side composition of four reads a member may make unaudited, so a row on it alone would record one path and none of the others. Listed here until then | 4 |
 | `tenant.denied` | A gate raises 42501. At most one row per user and workspace a minute | 4 |
@@ -257,7 +257,7 @@ Argument names checked against `AM/extensions/memory/server_tools_investigations
 | Tool (line) | Called by | Arguments AD sends | AD reads |
 |---|---|---|---|
 | `list_investigations` (`:280-284`) | `debates.start` | `workspace_id`, `limit` (exists after row 4 of section 11) | `investigations[].id, title, finding_count, last_activity` |
-| `search_memory` (memory file `:170-175`) | `debates.start` | `query`, `top_k`, `workspace_id` | `degraded`, `results[].metadata.namespace, thread_id` |
+| `search_memory` (memory file `:170-175`) | `debates.start` | `query`, `top_k`, `workspace_id` | `degraded`, `results[].metadata.namespace, thread_id`. Dated 2026-11-27: the platform's guard deletes `degraded` and reports a bad index as `warnings[]`; recall trusts an answer with a `results` list and neither flag, and waits 1.5 s at most (`120c9cd`) |
 | `recall_investigation` (`:175-181`) | `debates.start`, at most 3 calls | `investigation_id`, `budget_chars` (1,000,000, enough for everything AM fetches of the investigation; 4,000 until wave K), `narrative` (false), `with_items` (true; since wave K. An AM whose tool takes no `with_items` fails the handshake of 9.9 with `MEMORY_CONTRACT_MISMATCH`, `missing_argument`), `workspace_id` | `decided[]`, `still_open[]` (a still-open line is its summary alone) and `items.still_open[]` (`summary`, `gap`: why each still-open line is open, `no_provenance` or `weak_evidence`; a code is found for a line by its text, never by its place). Not read: `what_matters_now`, `why`, `items.what_matters_now`, `items.decided` and `budget`. Since wave K AM packs the coded items first under the one `budget_chars` and the four lists last, so AD asks a budget that holds everything and keeps the lines itself to 4,000 characters an investigation (ruling F95; 9.8 step 3; corrected 2026-11-26) |
 | `start_investigation` (`:38-43`) | `memory.publish` | `investigation_id`, `title`, `workspace_id`, `idempotency_key` | `investigation_id` |
 | `record_finding` (`:73-80`) | `memory.publish` | `investigation_id`, `summary`, `detail`, `status`, `workspace_id`, `idempotency_key` | `event_id` |
@@ -276,7 +276,7 @@ Never sent: `quote`, `locator`, `source_version`, `patent_claim_no`, `confidence
 | Claim that ended `agreed` | `record_finding` | `decided` | `ad:<id>:claim:<label>` |
 | Claim that ended `contested` or `unanswered` | `record_finding` | `open` | `ad:<id>:claim:<label>` |
 | Claim that ended `conceded` (`conceded[]`) | `record_ruled_out` | | `ad:<id>:conceded:<label>` |
-| Claim still `open` at close | not written as a claim; its `unexamined_claim` blind spot is | | |
+| Claim still `open` at close | not written as a claim; its `unexamined_claim` blind spot is. Dated 2026-11-27, as built (`517edd1`): a claim another seat examined, and that stays open, is an open finding written with the `contested` group and its sources as provenance; only a claim nobody replied to stays with its blind spot alone | | |
 | Question that ended `unanswered` (`open_questions[]`) | `record_finding` | `open` | `ad:<id>:question:<Qn>` |
 | Blind spot (`blind_spots[]`, any source) | `record_finding` | `open` | `ad:<id>:blind_spot:<position in the list>` |
 | Source in `evidence[].supports` for a written claim | `record_claim_provenance` | `support` | `ad:<id>:source:<label>:support:<Sn>` |
@@ -292,7 +292,7 @@ Never sent: `quote`, `locator`, `source_version`, `patent_claim_no`, `confidence
 | `blind_spot` | `[blind spot: <source>] <text>` |
 | `verdict` | `[verdict, judge seat] <recommendation>`; the verdict text goes in `detail.text` |
 
-`claim` in `record_claim_provenance` is the bare claim text. AM links a source to a finding when one text contains the other (`AM/extensions/memory/recall_select.py:232-239`), which holds here for English and for Chinese.
+`claim` in `record_claim_provenance` is the bare claim text. AM links a source to a finding when one text contains the other (`AM/extensions/memory/recall_select.py:232-239`), which holds here for English and for Chinese. Dated 2026-11-27: a labelled source attaches to the finding of its label first (agents_memory `3ef13fb6`, migration 0026); the text match is the fallback.
 
 The `detail` object of `record_finding`, then `source_metadata`, then the `reason` of a ruled-out row:
 
@@ -367,7 +367,7 @@ Flipping D3 to automatic publish for team workspaces needs all of this: a team-p
 `debates.start` runs recall with the starting host's bearer, 5 s in total. Any failure starts the debate without recall and says why.
 
 1. Title match, the default. `list_investigations`, drop rows with `finding_count = 0` and the debate's own id, keep rows whose title shares at least two tokens with the topic, newest first (AM already sorts by last activity, `AM/extensions/memory/repo_reads.py:168`), take three. Tokens come from the one word splitter in AD, `agents_debate/utils/text_tokens.py` ([40-i18n.md](40-i18n.md), section 6; I18N-01): Latin words, plus any two neighbouring characters inside a run of Chinese characters. For this match, Latin words shorter than three letters and stop words are dropped first.
-2. Semantic search replaces step 1 only when `search_memory` answers with `degraded` false and at least one hit in namespace `investigation`. Recall never depends on it alone (E18).
+2. Semantic search replaces step 1 only when `search_memory` answers with `degraded` false and at least one hit in namespace `investigation`. Recall never depends on it alone (E18). Dated 2026-11-27: `search_memory` never answers `degraded`; recall runs the search in a pool of its own, waits 1.5 s at most, and trusts an answer with a `results` list and no warning (`120c9cd`); a case on services with a search index is still to write (I-086).
 3. For each of the three: `recall_investigation` with `narrative = false` (model prose for three recalls could outrun the 5 s; NEW-299) and `with_items = true`. Why a line is still open is the `gap` code of its item, never words on the line (I-048 a, I18N-10): AM sends the line as its summary alone and `items.still_open` beside it, and a code is found for a line by its text. Only `decided` and `still_open` lines are used. The budget: AM packs the coded items first under the one `budget_chars` and the four string lists last, so AD asks for `budget_chars = 1,000,000`, enough for everything AM fetches, and keeps the lines itself, counted as AM counts a line, while they fit 4,000 characters an investigation: the still-open lines first, each with its code, then the decided lines; a line that does not fit is dropped whole and a shorter one after it is kept. The decided lines come first in the opening instruction and on the screen, the still-open ones after them. AM's two sentences for an empty axis ("Nothing settled yet." and "No evidence gaps — every open finding has supporting provenance.") are not findings and are not shown. (Until wave K this step said `budget_chars = 4000`, no items and the lines as AM packed them; ruling F95, corrected 2026-11-26.)
 4. The lines go into the opening instruction inside the fence, under the header "unverified claims from earlier debates", each with the earlier debate's title and date. The label that publish wrote gives speaker, stance and final state. A line with no such label was written by someone else in the workspace and is marked "unlabelled". Only `agreed` and `verdict` lines are worded as settled.
 5. `memory.share_with_remote` is false by default: `a2a` seats get no recalled lines.
@@ -434,7 +434,7 @@ Rows 1 to 8 are B26 and land in Wave 2, before AD's Wave 4. Rows 9 to 13 are the
 
 | Failure | What stops it | What stays open |
 |---|---|---|
-| Removed member | The next transaction fails in the gate, with no cache. AM revokes that member's team keys. Seat tokens are checked against the owner's live membership. Streams check again every 60 s and close with `reset{auth}` | A revoked personal credential is accepted for up to 30 s on routes that touch no workspace. What the member already said stays in the log |
+| Removed member | The next transaction fails in the gate, with no cache. AM revokes that member's team keys. Seat tokens are checked against the owner's live membership. Streams check again every 60 s and close with `reset{auth}`. Dated 2026-11-27, as built (`c72b475`, `6df1d66`): a member removed from the workspace, or leaving it by any road, loses the human seats they hold in its live debates and a turn they still held fails at once (migration 0008's `ad_seat_holder_left`); a leave the platform refuses changes nothing (`5770d36`) | A revoked personal credential is accepted for up to 30 s on routes that touch no workspace. What the member already said stays in the log |
 | Hostile remote agent | Owner-only registration, pinned card, probe turn, egress guard, size and time caps, strict footer, hub-assigned labels, the fence, B15, no recalled memory, one turn in flight | It reads the transcript by design. It can argue in bad faith or stall to each deadline until the breaker mutes it; the ledger shows both |
 | Hostile web page read through WebSearch | Allow-list sandbox with no file, shell or MCP tool (R10), no secret in the child environment, scratch folder, the fence, images never loaded, publish needs a host | It can steer that one debater's speech. `grounded` says a URL came from search, not that it is true. The flags are proven on one CLI version |
 | Recalled poison | Only result items are stored, never raw speech. Trust labels, the "unverified" header, the fence. Not sent to `a2a` seats. Recalled lines are never written back. The event keeps what was shown | A claim every debater wrongly accepted is stored as `decided`. Other tools in the workspace can write lines with no label |
