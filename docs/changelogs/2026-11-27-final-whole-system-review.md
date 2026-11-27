@@ -84,19 +84,19 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-573 | R1 lenses:AMMEM-4 | A team's retention window never reaches a published debate: findings, ruled-out lines, sources and their content rows … | Medium | not read | fixed `f4860974` |
 | NEW-574 | R1 lenses:AMMEM-5 | test_forget_memory_redacts_content never reads the content, so it passes with the redaction removed, which is how … | Low | not read | fixed `6763b7c1` |
 | NEW-575 | R1 lenses:TRUTH-1 | The README, its Chinese mirror, the install guide, the user guide, the deployment and environment docs tell the … | Medium | not read | fixed `b1ef06f` |
-| NEW-576 | R1 lenses:TRUTH-2 | The records hold Codex seats as blocked on the owner's codex login alone (NEW-157 'blocked on owner row 0.4'; I-028 … | Low | not read | the records commit |
-| NEW-577 | R1 lenses:TRUTH-3 | The handoff says the review branch is 'on top of PR #2 (3ae56bf)', but 3ae56bf is this branch's own commit 'Wave 10 … | Low | not read | the records commit |
-| NEW-578 | R1 lenses:TRUTH-4 | The plan's status line still reads 'proposed, 2026-11-21. Not started' and the docs index calls the plan 'proposed' … | Low | not read | the records commit |
+| NEW-576 | R1 lenses:TRUTH-2 | The records hold Codex seats as blocked on the owner's codex login alone (NEW-157 'blocked on owner row 0.4'; I-028 … | Low | not read | the records commit `dadce00` |
+| NEW-577 | R1 lenses:TRUTH-3 | The handoff says the review branch is 'on top of PR #2 (3ae56bf)', but 3ae56bf is this branch's own commit 'Wave 10 … | Low | not read | the records commit `dadce00` |
+| NEW-578 | R1 lenses:TRUTH-4 | The plan's status line still reads 'proposed, 2026-11-21. Not started' and the docs index calls the plan 'proposed' … | Low | not read | the records commit `dadce00` |
 | NEW-579 | R1 lenses:TRUTH-5 | agents_memory's handoff still lists as owner actions and open issues four things that the same file and its issue … | Low | not read | the agents_memory records commit `6b0e1cf9` |
-| NEW-580 | R1 lenses:CRITIC-1 | Condition 3's clause "the read canary refused" has no run on the final tree, and no record holds it as blocked on the … | Medium | not read | the records commit |
+| NEW-580 | R1 lenses:CRITIC-1 | Condition 3's clause "the read canary refused" has no run on the final tree, and no record holds it as blocked on the … | Medium | not read | the records commit `dadce00` |
 | NEW-581 | R1 lenses:CRITIC-2 | Codex is promised with `AD_ENABLE_CODEX=1`, but no Codex read canary exists: the runner never offers Codex, the API … | Medium | DOWNGRADED | fixed `b1ef06f` |
 | NEW-582 | R1 lenses:CRITIC-3 | The Workbench browser suite was rewritten for the restyle, but no record on either branch shows it run, and every … | Medium | not read | open:  |
 | NEW-583 | R1 lenses:CRITIC-4 | The README quick start keeps a login check the product's own code says is none, and a capacity limit only the … | Low | not read | fixed `2eb901c` |
-| NEW-584 | R1 lenses:CRITIC-5 | Three board rows stay "open, deferred" for work the final tree has done or deleted, and the files of two closed rows … | Low | not read | the records commit |
-| NEW-585 | R1 lenses:CRITIC-6 | The plan's own status line still says "proposed, 2026-11-21. Not started" while every plan row is done. | Low | not read | the records commit |
+| NEW-584 | R1 lenses:CRITIC-5 | Three board rows stay "open, deferred" for work the final tree has done or deleted, and the files of two closed rows … | Low | not read | the records commit `dadce00` |
+| NEW-585 | R1 lenses:CRITIC-6 | The plan's own status line still says "proposed, 2026-11-21. Not started" while every plan row is done. | Low | not read | the records commit `dadce00` |
 | NEW-586 | R1 lenses:CRITIC-7 | agents_memory's plans board has no row and no plan file for the three-layer rescue, so this repository's half of the … | Low | not read | the agents_memory records commit `6b0e1cf9` |
 | NEW-587 | R1 lenses:CRITIC-8 | The wave K check's agents_memory half is recorded as passed with no gate output in any record. | Low | not read | the agents_memory records commit `0fba169e` |
-| NEW-588 | R1 lenses:CRITIC-9 | The register's per-finding Status column holds the skeptic's verdict, not a closure status: 132 rows read "—" and six … | Low | not read | the records commit |
+| NEW-588 | R1 lenses:CRITIC-9 | The register's per-finding Status column holds the skeptic's verdict, not a closure status: 132 rows read "—" and six … | Low | not read | the records commit `dadce00` |
 
 ### Round 1, the reader of the fixes
 
@@ -143,7 +143,7 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-618 | R2 lenses:ADWEB-22 | ADWEB-8's fix dropped a late answer but never cleared the band already on screen, so after a workspace switch the … | Low | not read | fixed `21cef15` |
 | NEW-619 | R2 lenses:ADWEB-23 | A Pause, Resume or Stop whose request never answered kept the controls disabled with no error: the 10-second rule of … | Low | not read | fixed `fcf96f7` |
 | NEW-620 | R2 lenses:ADWEB-24 | The class of ADWEB-15 was not gone: settings.members still put the noun after the count, so a team's Settings page … | Low | not read | fixed `3a23e0f` |
-| NEW-621 | R2 lenses:ADWEB-25 | The design still recorded one flat catalogue file per locale for the web (decision 22, design 31 rule 5, design 40 … | Low | not read | the records commit |
+| NEW-621 | R2 lenses:ADWEB-25 | The design still recorded one flat catalogue file per locale for the web (decision 22, design 31 rule 5, design 40 … | Low | not read | the records commit `dadce00` and `0b889df`, `c87f397` |
 | NEW-622 | R2 lenses:ADWEB-26 | Two lines of design 34 section 9.6 are built nowhere and no record deferred them: the timers do not stop and show "as … | Low | not read | open: I-081 |
 | NEW-623 | R2 lenses:ADWEB-27 | ADWEB-12's idempotency key was minted again on every press of the follow-up dialog's primary button, so the retry … | Low | not read | fixed `b7f9632` |
 | NEW-624 | R2 lenses:AMMEM-2 | The tier-2 memory contract suite still had no sourced open claim under a two-word seat name, the case AMMEM-2's fix … | Low | not read | fixed `1845222` |
@@ -152,10 +152,10 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-627 | R2 lenses:AMDOOR-4 | The breaker module's own docstring and comment still stated the rule 5c04b070 removed: that the platform passes 'the … | Low | not read | fixed `6043b5bd` |
 | NEW-628 | R2 lenses:TRUTH-2 | The in-process CodexProvider still started Codex debaters on AD_ENABLE_CODEX=1 alone, with no read canary, which … | Medium | not read | fixed `0d0c9bb`, `60a9b4d` |
 | NEW-629 | R2 lenses:TRUTH-3 | api.md still said the debate language's texts 'live in agents_debate/locales/en.json and zh.json', but since c87f397 … | Low | not read | fixed `a878200` |
-| NEW-630 | R2 lenses:TRUTH-4 | The records still held open three board rows and two findings for work the fix range built (I-072 in 90e6f85, I-074 … | Low | not read | the records commit and `6b0e1cf9` |
-| NEW-631 | R2 lenses:TRUTH-5 | Three promises of the design that the final tree did not keep were recorded nowhere as open: two debates running per … | Low | not read | the records commit |
+| NEW-630 | R2 lenses:TRUTH-4 | The records still held open three board rows and two findings for work the fix range built (I-072 in 90e6f85, I-074 … | Low | not read | the records commit `dadce00` and `6b0e1cf9` |
+| NEW-631 | R2 lenses:TRUTH-5 | Three promises of the design that the final tree did not keep were recorded nowhere as open: two debates running per … | Low | not read | the records commit `dadce00` |
 | NEW-632 | R2 lenses:CRITIC-2 | The in-process CodexProvider still started Codex debaters on AD_ENABLE_CODEX=1 alone, which the goal's hard rule and … | High | CONFIRMED | fixed `0d0c9bb` |
-| NEW-633 | R2 lenses:CRITIC-3 | No full gate had run on either fix tree and nothing recorded it: the records' gate lines still cited 726ba45 … | Medium | not read | the records commit |
+| NEW-633 | R2 lenses:CRITIC-3 | No full gate had run on either fix tree and nothing recorded it: the records' gate lines still cited 726ba45 … | Medium | not read | the records commit `dadce00` and `3d9d49c`, `917fe882` |
 | NEW-634 | R2 lenses:CRITIC-4 | The per-workspace queue limit that afdfd20 added was checked in debates.start alone; debates.resume put a paused … | Low | not read | fixed `b868711` |
 | NEW-635 | R2 lenses:CRITIC-5 | AMMEM-2's fix asked for a sourced open claim under a two-word seat name in the memory contract test; the test on the … | Low | not read | fixed `1845222` |
 | NEW-636 | R2 lenses:CRITIC-6 | The secrets template asked the operator for AD_PUBLIC_URL as the public origin "used for the links the product … | Low | not read | fixed `7df6b2b` |
@@ -188,7 +188,7 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-649 | R3 lenses:ADSEC-5 | The Codex fix corrected the guide lines that named `AD_ENABLE_CODEX` and its outcome said every guide then stated … | Low | not read | fixed `1f1d7fa` |
 | NEW-650 | R3 lenses:ADSEC-6 | 517edd1 made `memory.publish` write every open claim another seat replied to under the `contested` group, but the … | Low | not read | fixed `b99bd7c` |
 | NEW-651 | R3 lenses:ADSEC-7 | ADENG-25's fix failed a human seat's turn at once only when `seats.user_id` was NULL; a holder removed from the … | Low | not read | fixed `c72b475` |
-| NEW-652 | R3 lenses:ADSEC-8 | The open board row I-028 still recorded 'Codex stays off unless AD_ENABLE_CODEX=1', the statement the round-2 fix … | Low | not read | the records commit |
+| NEW-652 | R3 lenses:ADSEC-8 | The open board row I-028 still recorded 'Codex stays off unless AD_ENABLE_CODEX=1', the statement the round-2 fix … | Low | not read | the records commit `dadce00` |
 | NEW-653 | R3 lenses:ADENG-3 | The ADENG-22 fix answered a retried `turns.submit` as stored but not a retried `turns.decline`: `agents-debate run` … | Low | not read | fixed `8a895b5` |
 | NEW-654 | R3 lenses:ADENG-4 | After the ADENG-21 fix a tick of the publish group `contested` also wrote every open claim another seat examined, but … | Low | not read | fixed `b99bd7c` |
 | NEW-655 | R3 lenses:ADENG-5 | The ADENG-25 fix failed a human seat's turn at once only when `seats.user_id` was NULL: a holder who was removed from … | Low | not read | fixed `c72b475` |
@@ -208,14 +208,14 @@ code and no test; the register row says what was written. The finding column is 
 | NEW-669 | R3 lenses:TRUTH-3-4 | ADENG-24 gave the open state one Chinese word on the server and the web, but the keys beside it in the server's … | Low | not read | fixed `bda85df` |
 | NEW-670 | R3 lenses:TRUTH-3-5 | api.md presented the result's five claim lists as "by final state" and named the open one `unexamined`, although … | Low | not read | fixed `bda85df` |
 | NEW-671 | R3 lenses:TRUTH-3-6 | The acceptance guide was the one guide the Codex statement of 0d0c9bb did not reach: it still presented Codex-backed … | Low | not read | fixed `41b5a13` |
-| NEW-672 | R3 lenses:TRUTH-3-7 | The plan's status line still said "proposed … Not started" and the docs index called the plan "proposed", against the … | Low | not read | the records commit |
+| NEW-672 | R3 lenses:TRUTH-3-7 | The plan's status line still said "proposed … Not started" and the docs index called the plan "proposed", against the … | Low | not read | the records commit `dadce00` |
 | NEW-673 | R3 lenses:CRITIC-3-1 | ADWEB-20's fix put right only a reserved name and a Codex seat: a follow-up of a parent whose connected or a2a seat … | Medium | not read | fixed `b197d2e` |
 | NEW-674 | R3 lenses:CRITIC-3-2 | ADENG-22's fix covered `turns.submit` only: in `agents-debate run` a decline (an empty line) whose answer was lost … | Low | not read | fixed `8a895b5` |
 | NEW-675 | R3 lenses:CRITIC-3-3 | ADENG-24's fix left one Chinese line: the guide's verdict section still named the "Limited by" open claims 未经质询的主张 … | Low | not read | fixed `bda85df` |
-| NEW-676 | R3 lenses:CRITIC-3-4 | The records put Wave 3's Codex clause, I-028 and NEW-157 on the owner's `codex login` alone, and I-028's status still … | Low | not read | the records commit |
-| NEW-677 | R3 lenses:CRITIC-3-5 | Three Low findings accepted as limits (NEW-182, NEW-196, NEW-205) were recorded only as "ruled" rows and a code … | Low | not read | the records commit |
-| NEW-678 | R3 lenses:CRITIC-3-6 | Plan row 6.0 asked that the frontend spec and the token sheet be agreed with the owner before a screen was built … | Low | not read | the records commit |
-| NEW-679 | R3 lenses:CRITIC-3-7 | The plan's own status line still said "proposed, 2026-11-21. Not started" and the design README's said "proposed" … | Low | not read | the records commit |
+| NEW-676 | R3 lenses:CRITIC-3-4 | The records put Wave 3's Codex clause, I-028 and NEW-157 on the owner's `codex login` alone, and I-028's status still … | Low | not read | the records commit `dadce00` |
+| NEW-677 | R3 lenses:CRITIC-3-5 | Three Low findings accepted as limits (NEW-182, NEW-196, NEW-205) were recorded only as "ruled" rows and a code … | Low | not read | the records commit `dadce00` |
+| NEW-678 | R3 lenses:CRITIC-3-6 | Plan row 6.0 asked that the frontend spec and the token sheet be agreed with the owner before a screen was built … | Low | not read | the records commit `dadce00` |
+| NEW-679 | R3 lenses:CRITIC-3-7 | The plan's own status line still said "proposed, 2026-11-21. Not started" and the design README's said "proposed" … | Low | not read | the records commit `dadce00` |
 
 ### Round 3, the reader of the fixes
 
@@ -551,6 +551,8 @@ Run by the records step on the trees named; the gates themselves were not run by
   - 60 passed in 3.22s after the first records commit's edits, and 60 passed in 3.11s after the second's (the gate itself was not run)
 - From `<both checkouts>`: `the redact scan's patterns and the lane worktrees' names, run by hand over every changed file`
   - the new changelog, the two indexes, docs/README.md, the four issue files, the handoff, the board and the agents_memory records hold none; what it found was already committed before this step (example addresses and ids, screenshot and attribute names, and two older register rows that name three lane worktrees and a throwaway image tag), left as found
+- From `<both>`: `the redact scan, the privacy test, the secrets scan, the two generators and the tracker's parse, again, after the first records commit`
+  - the same answers: files 65 hits 766 (760 uuid, 6 ip); 5 passed; No credential-shaped strings in tracked files.; `691 findings 14 open 26 Critical/High`; **47 of 48 root causes closed.**; the tracker parses
 
 ## Notes
 
