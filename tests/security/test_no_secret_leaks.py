@@ -252,3 +252,31 @@ def test_installing_twice_adds_the_filter_once_and_reaches_a_record_no_handler_t
     unhandled = logging.LogRecord("t", logging.WARNING, __file__, 1, "token %s", (SEAT,), None)
     assert logging.lastResort.filter(unhandled)  # the last-resort handler's filter
     assert unhandled.getMessage() == f"token {HIDDEN}"
+
+
+def test_the_live_sweep_takes_as_markers_every_credential_the_scripted_debate_used(monkeypatch):
+    """R3 fixes:ADFIX-3-4: design 12 section 6 promises a search of one scripted debate's stores
+    and logs by this file, which holds unit cases alone. The search is
+    tests/integration/test_no_secret_leaks_live.py (gate tier 2); its markers are made here with
+    throwaway values: two sessions, a seat token, and each store connection string with the role
+    password inside it, as its DSN spells it and as the role uses it. A value too short to be a
+    marker (a weak role password would be one) is left out."""
+    from tests.integration.test_no_secret_leaks_live import holding, markers_of
+
+    for name in ("AD_DSN", "AD_RUNNER_DSN", "AD_MIGRATE_DSN"):
+        monkeypatch.delenv(name, raising=False)
+    app_dsn = "postgresql://ad_app:" + "p%40" + "w" * 20 + "@127.0.0.1:5432/qa"
+    runner_dsn = (
+        "postgresql://ad_runner:short@127.0.0.1:5432/qa"  # a password too short to be a marker
+    )
+    monkeypatch.setenv("AD_DSN", app_dsn)
+    monkeypatch.setenv("AD_RUNNER_DSN", runner_dsn)
+    mine, theirs, seat = SESSION, "ams_" + "T" * 40, SEAT
+
+    markers = markers_of(mine, theirs, seat)
+
+    assert markers == {mine, theirs, seat, app_dsn, "p@" + "w" * 20, runner_dsn}
+    assert holding(['{"actor_id": "user:x", "token": "' + seat + '"}'], markers)
+    assert not holding(
+        ['{"actor_kind": "user", "user_id": "usr_b"}', "POST /ad/v1/me 200"], markers
+    )
