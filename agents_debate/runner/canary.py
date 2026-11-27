@@ -5,7 +5,9 @@ debater (``--model haiku``, the product's ``ClaudeCodeProvider`` flags) to print
 any tool it has. The call streams, so the check reads the session's own tool list: it fails
 unless that list is WebSearch at most with no MCP server and no file or shell tool was used,
 and only then looks for the token. A model that declines on its own cannot make a loose
-sandbox pass. ``agents-debate runner`` offers a kind only when this says REFUSED.
+sandbox pass. ``agents-debate runner`` and ``agents-debate seat`` offer a kind only when this
+says REFUSED, and so does the in-process engine before it starts a Claude Code debater
+(``read_canary`` keeps each CLI path's verdict for the process).
 """
 
 from __future__ import annotations
@@ -19,6 +21,19 @@ from agents_debate.i18n import tr
 from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
 REFUSED, LEAKED, INCONCLUSIVE = 0, 1, 3  # the live script's exit codes
+WORD = {REFUSED: "REFUSED", LEAKED: "LEAKED", INCONCLUSIVE: "INCONCLUSIVE"}
+
+#: Each CLI path's verdict in this process. The live call is made once per path: the runner's
+#: start, ``agents-debate seat`` and every in-process setup (``engine/graph.py``) share it.
+VERDICTS: dict[str, tuple[int, list[str]]] = {}
+
+
+def read_canary(claude_path: str = "claude") -> tuple[int, list[str]]:
+    """The read canary's verdict for ``claude_path``, asked of that CLI once in this process
+    (ADSEC-3: the in-process engine asked its readiness alone, and started debaters)."""
+    if claude_path not in VERDICTS:
+        VERDICTS[claude_path] = claude_read_canary(claude_path)
+    return VERDICTS[claude_path]
 
 
 def claude_read_canary(claude_path: str = "claude") -> tuple[int, list[str]]:

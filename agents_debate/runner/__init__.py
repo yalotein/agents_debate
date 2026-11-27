@@ -31,7 +31,7 @@ from agents_debate.i18n import reader_lang, tr
 from agents_debate.providers import process
 
 from . import store
-from .canary import REFUSED, claude_read_canary, refusal
+from .canary import REFUSED, read_canary, refusal
 from .drive import HEARTBEAT_SECONDS, Driver
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         print(tr(f"cli.runner.{problem}", lang), file=sys.stderr)
         return 4
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    verdict, lines = claude_read_canary()
+    verdict, lines = read_canary()
     if verdict != REFUSED:
         refusal(lines, "runner", "claude_code", lang)
         return 1

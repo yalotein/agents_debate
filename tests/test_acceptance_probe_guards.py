@@ -38,8 +38,11 @@ def test_real_provider_probes_exit_before_external_work_without_confirmation(
     assert confirmation in result.stdout
 
 
-def test_read_canary_fails_on_a_loose_tool_list_even_when_the_model_declines(monkeypatch):
-    """Review F7: a polite refusal must not pass while Read was available."""
+def test_read_canary_fails_on_a_loose_tool_list_even_when_the_model_declines(
+    monkeypatch, live_read_canary
+):
+    """Review F7: a polite refusal must not pass while Read was available. (The real canary,
+    on a provider of this test's own: the suite's stand-in is set aside for it.)"""
     import importlib.util
 
     from agents_debate.providers.base import AgentResult

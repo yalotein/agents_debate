@@ -155,6 +155,27 @@ class DebateGraph:
                     raise RuntimeError(
                         f"provider_type={kind!r} is not ready. {how}. Details: {reason}."
                     )
+                if kind == "claude_code":
+                    # A login probe proves that a sandboxed debater can answer, not that its
+                    # sandbox holds: the read canary (E13) is asked as the runner and `seat` ask
+                    # it, once per process and CLI path, before any seat is started (ADSEC-3).
+                    from ..runner.canary import REFUSED, WORD, read_canary
+
+                    verdict, report = read_canary(getattr(probe, "claude_path", "claude"))
+                    if verdict != REFUSED:
+                        # The canary's report holds the CLI's own words, which can carry account
+                        # metadata: they stay out of the error, as readiness keeps them out.
+                        how = (
+                            "Give this process its login: `claude login`, or CLAUDE_CODE_OAUTH_TOKEN "
+                            "or ANTHROPIC_AUTH_TOKEN in its environment"
+                            if "not logged in" in report[-1].lower()
+                            else "`agents-debate runner` prints the canary's report"
+                        )
+                        raise RuntimeError(
+                            f"provider_type={kind!r} is not ready. Its read canary printed "
+                            f"{WORD[verdict]} and not REFUSED, so no debater is started (E13). "
+                            f"{how}."
+                        )
 
         # Create agents
         # Use prebuilt agents if provided, otherwise create from config

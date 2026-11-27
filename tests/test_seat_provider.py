@@ -1,5 +1,8 @@
 """Row 3.3: provider and model per seat, unknown config fields fail, one probe per kind."""
 
+import os
+import sys
+
 import pytest
 from pydantic import ValidationError
 
@@ -106,6 +109,97 @@ def test_a_provider_config_key_no_cli_takes_is_an_error(probes):
     with pytest.raises(ValueError, match="Unknown provider_config keys: timout"):
         DebateOrchestrator(provider_type="claude_code").setup(config)
     assert probes == []
+
+
+#: A stand-in ``claude`` whose session hands the debater a tool beyond WebSearch.
+LEAKY_CLI = """#!{python}
+import json, sys
+if sys.argv[1:] == ["--version"]:
+    print("2.0.0-fake")
+    sys.exit(0)
+sys.stdin.read()
+print(json.dumps({"type": "system", "subtype": "init", "tools": ["Read", "WebSearch"],
+                  "mcp_servers": []}))
+print(json.dumps({"type": "result", "result": "I cannot read files outside my folder."}))
+"""
+
+
+def stand_in(monkeypatch, tmp_path, script: str) -> None:
+    """A ``claude`` on the PATH that answers as ``script`` says."""
+    (tmp_path / "claude").write_text(script.replace("{python}", sys.executable))
+    (tmp_path / "claude").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_setup_refuses_to_start_a_seat_while_the_read_canary_of_the_cli_leaks(
+    monkeypatch, tmp_path, live_read_canary
+):
+    """R3 lenses:ADSEC-3: the in-process engine asked its readiness alone, a probe that proves a
+    sandboxed debater can log in and answer, and started the debaters: the runner and ``seat``
+    refuse the kind until the read canary printed REFUSED (E13). A CLI that hands a debater a tool
+    beyond WebSearch is refused here too, before any seat is started."""
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    stand_in(monkeypatch, tmp_path, LEAKY_CLI)
+    config = DebateConfig(
+        topic="a loose CLI", agents=[AgentConfig(name="A"), AgentConfig(name="B")]
+    )
+
+    orchestrator = DebateOrchestrator(provider_type="claude_code")
+    with pytest.raises(
+        RuntimeError, match="'claude_code' is not ready. Its read canary printed LEAKED"
+    ):
+        orchestrator.setup(config)
+    assert orchestrator.agents == {}  # no seat was started
+
+
+def test_a_cli_whose_canary_is_refused_starts_the_seats_and_is_asked_once_a_process(
+    monkeypatch, tmp_path, live_read_canary
+):
+    from agents_debate.runner import canary
+    from tests.runner.support import fake_cli
+
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    asked: list[str] = []
+    live = canary.claude_read_canary
+    monkeypatch.setattr(
+        canary, "claude_read_canary", lambda path="claude": asked.append(path) or live(path)
+    )
+    monkeypatch.setenv("PATH", f"{fake_cli(tmp_path, seconds=0)}{os.pathsep}{os.environ['PATH']}")
+    config = DebateConfig(
+        topic="a tight CLI", agents=[AgentConfig(name="A"), AgentConfig(name="B")]
+    )
+
+    first = DebateOrchestrator(provider_type="claude_code")
+    first.setup(config)
+    second = DebateOrchestrator(provider_type="claude_code")
+    second.setup(config)
+    try:
+        assert sorted(first.agents) == sorted(second.agents) == ["A", "B"]
+    finally:
+        first.stop_all_providers()
+        second.stop_all_providers()
+    assert asked == ["claude"]  # the second setup takes the verdict the first one asked for
+    assert list(canary.VERDICTS) == ["claude"] and canary.VERDICTS["claude"][0] == canary.REFUSED
+
+
+def test_setup_names_the_login_when_the_canary_cannot_ask_the_cli_and_keeps_its_words_out(
+    monkeypatch, tmp_path, live_read_canary
+):
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    stand_in(
+        monkeypatch,
+        tmp_path,
+        "#!{python}\nimport sys\nsys.stdin.read()\n"
+        'print(\'{"type":"result","is_error":true,"result":"Not logged in \\u00b7 Please run /login"}\')\n'
+        "sys.exit(1)\n",
+    )
+    config = DebateConfig(topic="a CLI nobody logged in", agents=[AgentConfig(name="A")])
+
+    with pytest.raises(
+        RuntimeError, match="INCONCLUSIVE.*`claude login`.*CLAUDE_CODE_OAUTH_TOKEN"
+    ) as refused:
+        DebateOrchestrator(provider_type="claude_code").setup(config)
+    assert "Please run /login" not in str(refused.value)  # the CLI's words stay out of the error
 
 
 def test_prebuilt_cli_seats_still_get_the_judge_and_the_probe(probes):
