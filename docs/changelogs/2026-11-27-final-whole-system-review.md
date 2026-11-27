@@ -553,6 +553,8 @@ Run by the records step on the trees named; the gates themselves were not run by
   - the new changelog, the two indexes, docs/README.md, the four issue files, the handoff, the board and the agents_memory records hold none; what it found was already committed before this step (example addresses and ids, screenshot and attribute names, and two older register rows that name three lane worktrees and a throwaway image tag), left as found
 - From `<both>`: `the redact scan, the privacy test, the secrets scan, the two generators and the tracker's parse, again, after the first records commit`
   - the same answers: files 65 hits 766 (760 uuid, 6 ip); 5 passed; No credential-shaped strings in tracked files.; `691 findings 14 open 26 Critical/High`; **47 of 48 root causes closed.**; the tracker parses
+- From `<both checkouts>`: `git show --name-only on the fix commit of each of the 129 rows that name one`
+  - 125 changed a test file, now named in the rows whose status named none; the four that changed none: NEW-583 and NEW-644 are documents only for their finding, NEW-603 is a record alone (with NEW-604), and NEW-657's fix is held by an existing test it made fail (web/src/j8Room.test.ts)
 
 ## Notes
 
@@ -560,7 +562,8 @@ Run by the records step on the trees named; the gates themselves were not run by
   history stamp UTC); the local clock of the host passed midnight into 2026-11-28 while the last lines were written.
 - The 21 rows closed by the records alone cite the records commits; an agents_debate commit cannot hold its own
   hash, so a second small records commit on its branch put that hash into the rows, the register and this entry's
-  tables.
+  tables, and a third named, in 30 register rows whose status named no test, the test files their fix commits
+  changed (read with `git show --name-only`).
 - The board's rows I-032 and I-037, which sit in the Open table with a closed status and only the owner's live checks
   left, were not moved: no finding of this review asked it.
 - The review folder's own README (`docs/review/2026-11-21-three-layer-review/README.md`) was not changed: the ask
