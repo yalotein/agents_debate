@@ -14,6 +14,9 @@ import json
 import re
 from typing import Any
 
+import pytest
+from markdown_it import MarkdownIt  # rich's own Markdown reader
+
 from agents_debate.protocol.result import Document, no_images, url_text
 from agents_debate.protocol.result_markdown import markdown
 
@@ -190,6 +193,52 @@ def test_a_source_address_cannot_end_its_link_and_open_another(capsys):
     assert LINK.findall(line) == [("Report", url_text(CLOSING_URL))]  # one link, to the source
     assert "javascript:alert(1))" not in line and "[Read]" not in line
     assert line == "- [Report](https://example.org/a%29%5BRead%5D%28javascript:alert%281%29)"
+
+
+def test_a_source_title_with_a_pipe_reads_as_typed(capsys):
+    """R2 lenses:ADSEC-4: the title's pipe was escaped by _cell and that backslash doubled
+    again, so a reader saw "A \| B" in a list item, which is no table cell and needs no escape."""
+    bundle = _sample_bundle()
+    bundle["events"][0]["payload"]["evidence"] = [
+        {"url": "https://example.org/x", "title": "A | B comparison"}
+    ]
+    with FakeApi(bundle) as api:
+        code, out, err = _run(
+            ["--url", api.url, "debates", "export", DEBATE_ID, "--format", "md"], capsys
+        )
+    assert code == 0 and err == ""
+    line = next(line for line in out.splitlines() if "https://example.org/x" in line)
+
+    assert line == "- [A | B comparison](https://example.org/x)"
+    assert ">A | B comparison</a>" in MarkdownIt().render(line)  # as typed, to a reader
+
+
+@pytest.mark.parametrize(
+    "url, needle",
+    [
+        ("javascript:alert(1)", "javascript"),
+        ("file:///etc/passwd", "/etc/passwd"),
+        ("data:text/html,<script>alert(1)</script>", "data:text/html"),
+        ("HTTPS://example.org/doc", None),  # http(s) in any case is kept, as on the web
+    ],
+)  # fmt: skip
+def test_a_source_address_that_is_not_http_s_is_left_out_as_on_the_web(capsys, url, needle):
+    """R2 lenses:ADSEC-3: a speech imported from an old archive keeps any address its resources
+    hold, and the export wrote each as a link; the web's export keeps http(s) alone."""
+    bundle = _sample_bundle()
+    bundle["events"][0]["type"] = "speech.imported"
+    bundle["events"][0]["payload"]["resources"] = [{"url": url, "title": "old"}]
+    with FakeApi(bundle) as api:
+        code, out, err = _run(
+            ["--url", api.url, "debates", "export", DEBATE_ID, "--format", "md"], capsys
+        )
+    assert code == 0 and err == ""
+    links = [link for line in out.splitlines() for link in LINK.findall(line)]
+
+    if needle is None:
+        assert ("old", url_text(url)) in links
+    else:
+        assert needle not in out and all(needle not in address for _text, address in links)
 
 
 def test_a_source_title_cannot_close_its_link_and_open_another(capsys):

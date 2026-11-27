@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,9 @@ from .cli_format import _when, format_result_markdown
 from .term import _clean, _lines
 
 LETTERS = "ABCDEFGH"
+#: An address that may be written as a link: http(s) in any case, as the web's export keeps it
+#: (web/src/pages/report/record.ts). A speech imported from an old archive holds any address.
+WEB_ADDRESS = re.compile(r"^https?://", re.IGNORECASE)
 
 
 def add(parent: Any, t: Any) -> None:
@@ -75,16 +79,21 @@ def _all_events(client: Any, debate_id: str, workspace: str | None) -> tuple[int
     return 200, items
 
 
-def _cell(value: Any) -> str:
+def _one_line(value: Any) -> str:
     text = "-" if value is None or value == "" else str(value)
-    return " ".join(_clean(text).split()).replace("|", "\\|")
+    return " ".join(_clean(text).split())
+
+
+def _cell(value: Any) -> str:
+    return _one_line(value).replace("|", "\\|")
 
 
 def _link_text(value: Any) -> str:
     """A source's title as the text of a Markdown link: one line, its backslashes and brackets
     written escaped, so a title a seat wrote cannot close the link and open one of its own with
-    another address (ADSEC-2)."""
-    return _cell(value).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+    another address (ADSEC-2). A pipe stays as typed: a list item's link is no table cell, and
+    escaping it here doubled the backslash (ADSEC-4)."""
+    return _one_line(value).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
 
 
 def _quote(text: str) -> list[str]:
@@ -146,6 +155,8 @@ def _stage_label(stage: str | None, lang: str) -> str:
 
 
 def _sources_from(payload: dict[str, Any]) -> list[tuple[str, str]]:
+    """A speech's sources as ``(title, address)``: an address that is not http(s) is left out,
+    never written as a link (ADSEC-3)."""
     found: list[tuple[str, str]] = []
     seen: set[str] = set()
     for key in ("evidence", "resources"):
@@ -153,7 +164,7 @@ def _sources_from(payload: dict[str, Any]) -> list[tuple[str, str]]:
             if not isinstance(item, dict):
                 continue
             url = str(item.get("url") or "").strip()
-            if not url or url in seen:
+            if not WEB_ADDRESS.match(url) or url in seen:
                 continue
             seen.add(url)
             found.append((_link_text(item.get("title") or url), url_text(url)))
