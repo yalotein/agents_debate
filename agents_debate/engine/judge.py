@@ -254,6 +254,7 @@ class JudgeNode:
         consensus = measured_consensus(state)
 
         output = None
+        started = False  # whether the judge CLI was asked (its model is the one it started with)
         if self._stopped():
             reason = "STOPPED"  # a stop ends the debate with no synthesis (design 10)
         elif not has_accepted_speech(state):
@@ -261,6 +262,7 @@ class JudgeNode:
         elif self.provider is None:
             reason = "JUDGE_ABSENT"
         else:
+            started = True
             output = self._ask_judge(self._prompt(state))
             reason = "STOPPED" if self._stopped() else "JUDGE_FAILED"
 
@@ -305,11 +307,13 @@ class JudgeNode:
             agent_name="Judge", content=conclusion, state=state, role=MessageRole.MODERATOR
         )
         # The model the judge was started with (None: the CLI's own default), so the result
-        # names the model the verdict was written on, not a seat's (ADENG-1).
+        # names the model the verdict was written on, not a seat's (ADENG-1); None when the node
+        # started no judge (a stop, no accepted speech, no judge seat), as the API's own stop
+        # names none (ADENG-23).
         conclusion_message["metadata"] = {
             "synthesis": synthesis,
             "blind_spots": blind_spots,
-            "judge_model": getattr(self.provider, "model", None),
+            "judge_model": getattr(self.provider, "model", None) if started else None,
         }
         # The ledger closes after the last round; the judge's notes join it as blind spots.
         ledger = list(state.get("ledger") or [])

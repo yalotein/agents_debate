@@ -259,6 +259,30 @@ def test_the_judge_message_keeps_the_model_the_judge_was_started_with():
     assert judge_message(ScriptedJudge(DECIDED_OUTPUT))["metadata"]["judge_model"] is None
 
 
+def test_the_judge_message_names_no_model_when_no_judge_was_started():
+    """R2 lenses:ADENG-23: the node wrote judge_model on its message also when it started no
+    judge (a stop, a debate with no accepted speech), so a debate the runner stopped named in
+    method.judge a model no judge ran on, while the same stop through the API named null. The
+    model is named when the judge was started, a failed call included: it was started with it."""
+
+    class OnModel(ScriptedJudge):
+        model = "opus"
+
+    stopped = threading.Event()
+    stopped.set()
+    for started_none in (
+        judge_message(OnModel(), stop=stopped),
+        judge_message(OnModel(), state=debate_state(speak=False)),
+    ):
+        assert started_none["metadata"]["judge_model"] is None
+        assert started_none["metadata"]["synthesis"]["method"] == "none"
+    assert OnModel().calls == []  # the judge CLI was never asked in either
+
+    failed = OnModel(None, None)  # started, and each of its calls failed
+    message = judge_message(failed)
+    assert message["metadata"]["judge_model"] == "opus" and len(failed.calls) == JUDGE_ATTEMPTS
+
+
 def test_a_debate_in_which_every_speech_failed_never_calls_the_judge():
     """R1 lenses:ADENG-4: a failed speech is a transcript line with the agent role, so the
     guard counted such lines as speeches and asked for a verdict over a debate nobody spoke in."""
