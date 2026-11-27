@@ -8,16 +8,19 @@ This directory contains repeatable test code and fixtures for the project. It in
 - `specs/feature-plan.md`: reusable feature families and release acceptance criteria.
 - `specs/web-cases.md`: the real-browser actions written for the removed Streamlit GUI; the web app's are in `tests/web/`.
 
-The regular automated suite remains `pytest tests/ -q`. Scripts in `scripts/` are not auto-run by pytest. Read each script's module docstring first. Scripts marked live may call Codex, Feishu, a configured memory service, or systemd; run them only against an explicitly selected test environment and with the required confirmation flag. They must not be pointed at production data unless the operator has approved that run.
+The regular automated suite remains `pytest tests/ -q`. Scripts in `scripts/` are not auto-run by pytest. Read each script's module docstring first. Scripts marked live may call the Claude Code CLI, the Codex CLI, Feishu, a configured memory service, or systemd; run them only against an explicitly selected test environment and with the required confirmation flag. They must not be pointed at production data unless the operator has approved that run.
 
-Codex-backed opt-in probes resolve tools without machine-specific defaults:
+Three opt-in probes exercise the Codex CLI itself, against local replies and one synthetic injection. They start no Codex debater: Codex is offered nowhere in this version (ruling F35). They resolve their tools without machine-specific defaults:
 
 ```bash
 export AGENTS_DEBATE_CODEX_ADAPTER=/path/to/authorized/codex-backed-claude-adapter
 export CODEX_CLI_PATH=/path/to/codex
-export PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome  # only for browser probes
-python tests/acceptance/scripts/run_live_e03.py --confirm-live
+python tests/acceptance/scripts/d08_codex_http_failure_probe.py --confirm-local
+python tests/acceptance/scripts/d08_codex_local_http_status_probe.py --confirm-local
+python tests/acceptance/scripts/p05_codex_prompt_boundary_probe.py --confirm-live
 ```
+
+The Claude Code CLI has two checks of its own: `run_live_e03.py --confirm-live` (a two-agent, five-stage debate on the authenticated Claude Code CLI) and `claude_debater_read_canary.py --confirm-live`.
 
 Each probe documents its own `--confirm-live` or `--confirm-local` flag. Never set these paths to a native Claude CLI when the intended test is the Codex adapter.
 

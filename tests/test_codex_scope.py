@@ -6,6 +6,7 @@ host, whatever ``AD_ENABLE_CODEX`` says, and there is none. So the service, the 
 says it opens nothing.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -62,7 +63,10 @@ def test_no_guide_documents_a_codex_command_to_run():
     (ruling F35): a guide documents no such command to run, and a line that names one says it
     is refused."""
     root = Path(__file__).resolve().parents[1]
-    docs = [root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md"))]
+    docs = [
+        root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md")),
+        root / "tests" / "acceptance" / "README.md",  # the acceptance guide names its probes (TRUTH-3-6)
+    ]  # fmt: skip
     bad = [
         f"{path.name}: {line.strip()}"
         for path in docs
@@ -70,6 +74,40 @@ def test_no_guide_documents_a_codex_command_to_run():
         if "--provider codex" in line and "refused" not in line
     ]
     assert bad == []
+
+
+#: The opt-in probes and the flag each needs (``tests/test_acceptance_probe_guards.py``).
+PROBES = (
+    ("d08_codex_http_failure_probe.py", "--confirm-local"),
+    ("d08_codex_local_http_status_probe.py", "--confirm-local"),
+    ("p05_codex_prompt_boundary_probe.py", "--confirm-live"),
+    ("claude_debater_read_canary.py", "--confirm-live"),
+    ("run_live_e03.py", "--confirm-live"),
+)
+#: The three that exercise the Codex CLI itself; the other two are checks of the Claude Code CLI.
+ON_CODEX = {name for name, _flag in PROBES[:3]}
+
+
+def test_the_acceptance_guide_names_its_probes_and_no_variable_no_script_reads():
+    """R3 lenses:TRUTH-3-6: the acceptance guide told a reader to export a browser path no script
+    reads (PLAYWRIGHT_CHROMIUM_PATH), under a block whose one command was run_live_e03.py, a
+    Claude Code check, presented as a Codex-backed probe. Every variable it names is read by a
+    probe, each probe is named with its flag, and the Codex block holds the Codex probes alone."""
+    root = Path(__file__).resolve().parents[1]
+    scripts = root / "tests" / "acceptance" / "scripts"
+    guide = (root / "tests" / "acceptance" / "README.md").read_text(encoding="utf-8")
+    code = "\n".join(path.read_text(encoding="utf-8") for path in sorted(scripts.glob("*.py")))
+
+    for name in re.findall(r"^export ([A-Z_]+)=", guide, flags=re.M):
+        assert f'"{name}"' in code, name  # a probe reads it
+    for probe, flag in PROBES:
+        line = next((line for line in guide.splitlines() if probe in line), "")
+        assert f"{probe} {flag}" in line, probe  # named, with the flag it needs
+        if probe not in ON_CODEX:
+            assert "Claude Code CLI" in line, probe  # never presented as a Codex probe
+    block = guide.split("```bash")[1].split("```")[0]  # what the one block runs
+    assert {probe for probe, _flag in PROBES if probe in block} == ON_CODEX
+    assert "offered nowhere" in guide  # the one statement of ruling F35
 
 
 #: Every guide and template that names the switch (R2 lenses:ADSEC-2).
