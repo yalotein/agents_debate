@@ -90,7 +90,7 @@ Each wave ships alone and ends with a check anyone can run. "Closes" names root 
 | 0.1 | Rotate the Firecrawl key and both Feishu app secrets at the providers. Confirm in [issues](../../issues/README.md) I-001. Then add the dead blobs to the history-scan allow file so the history scan in the local gate passes | RC-01 |
 | 0.2 | Answer D1 to D6 (silence = default) | |
 | 0.3 | Hand over what [design/50-keys-and-secrets.md](design/50-keys-and-secrets.md) lists under "what the owner hands over" | |
-| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5. Dated 2026-11-27: the login alone opens nothing. Codex is offered nowhere in this version until a Codex read canary is written and prints REFUSED (ruling F35); the canary is unbuilt work (I-082, the dev worker's) and comes before the login. |
+| 0.4 | Optional: `codex login` on the development host, so Codex seats can be tested (D6) | unblocks the test of row 1.5. Dated 2026-11-27: the login alone opens nothing. Codex is offered nowhere in this version until a Codex read canary is written and prints REFUSED (ruling F35); the canary is unbuilt work (I-082, the dev worker's) and comes before the login. Dated 2026-11-29: the canary is written (wave L row L.5, `tests/acceptance/scripts/codex_debater_read_canary.py`) and the gates read its verdict; on the development host it prints INCONCLUSIVE, the CLI answering `401 Unauthorized`, so the login is what is waited for. |
 
 **Check:** the `secrets` job on PR #2 is green; I-001 is closed with the date.
 
@@ -151,7 +151,7 @@ About −8,000 / +1,200 lines. After this wave there is one way to run a debate 
 | 3.6 | Debate language as a field; one engine text catalogue (`locales/en.json`, `zh.json`) for system lines, stage text, the judge prompt and CLI text; Chinese-aware convergence measure | RC-26 (part), RC-27 |
 | 3.7 | Nodes and orchestrator move to `engine/`, split by job; `tests/test_file_sizes.py` fails on any own source file over 500 lines | D4 lead, house rule |
 
-**Check:** a live debate with no API key set ends with a judge synthesis; `grep -rn "DebateAgent\|MODERATOR_LLM" agents_debate/` prints nothing; a debate created with language `zh` has no English system line in its transcript; with D6 on, one debate mixes a Claude Code seat and a Codex seat. Dated 2026-11-27: the mixed-seat clause stays unrun until a Codex read canary exists and prints REFUSED (ruling F35; the canary is unbuilt work, I-082); its evidence is in the tracker.
+**Check:** a live debate with no API key set ends with a judge synthesis; `grep -rn "DebateAgent\|MODERATOR_LLM" agents_debate/` prints nothing; a debate created with language `zh` has no English system line in its transcript; with D6 on, one debate mixes a Claude Code seat and a Codex seat. Dated 2026-11-27: the mixed-seat clause stays unrun until a Codex read canary exists and prints REFUSED (ruling F35; the canary is unbuilt work, I-082); its evidence is in the tracker. Dated 2026-11-29: the canary exists (wave L row L.5) and prints INCONCLUSIVE on the development host, the CLI not being logged in; the clause stays unrun until a host prints REFUSED.
 
 ### Wave 4 · Tenant store, identity, one service layer, three generated faces (AD)
 

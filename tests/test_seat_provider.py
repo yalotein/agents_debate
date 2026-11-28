@@ -88,7 +88,8 @@ def test_a_seat_kind_that_is_not_ready_stops_setup_before_any_seat(monkeypatch, 
 def test_setup_refuses_a_codex_seat_with_the_switch_set_as_the_runner_does(monkeypatch):
     """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the in-process engine started Codex debaters on
     AD_ENABLE_CODEX=1 alone while the service, the runner and ``seat`` refused the kind for want
-    of a Codex read canary (ruling F35). The engine refuses it the same way, before any seat."""
+    of a Codex read canary (ruling F35). The engine refuses it the same way, before any seat: the
+    canary exists since wave L row L.5, and the suite's stand-in for it cannot conclude."""
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")
     monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
     config = DebateConfig(
@@ -97,9 +98,45 @@ def test_setup_refuses_a_codex_seat_with_the_switch_set_as_the_runner_does(monke
     )
 
     orchestrator = DebateOrchestrator(provider_type="claude_code")
-    with pytest.raises(RuntimeError, match="'codex' is not ready.*no read canary for Codex"):
+    with pytest.raises(
+        RuntimeError, match="'codex' is not ready. Codex CLI runs only where"
+    ) as refused:
         orchestrator.setup(config)
     assert orchestrator.agents == {}
+    said = str(refused.value)
+    assert "AD_ENABLE_CODEX=1" in said and "read canary" in said
+    assert "codex_debater_read_canary.py --confirm-live" in said  # where the verdict is printed
+    assert "no read canary for Codex" not in said and "there is none" not in said
+
+
+def test_setup_starts_codex_seats_once_the_canary_prints_refused(
+    monkeypatch, tmp_path, live_codex_canary
+):
+    """Wave L row L.5 (I-082): with the switch set and the Codex read canary REFUSED on this
+    host, the engine asks it as it asks Claude's, once for the process, and starts the seats."""
+    from agents_debate.runner import canary
+    from tests.test_codex_canary import fake_codex, starts
+
+    record = fake_codex(tmp_path, monkeypatch, "is_refused")
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    config = DebateConfig(
+        topic="codex in this process",
+        agents=[AgentConfig(name="A"), AgentConfig(name="B", provider="codex")],
+    )
+
+    first = DebateOrchestrator(provider_type="claude_code")
+    second = DebateOrchestrator(provider_type="claude_code")
+    try:
+        first.setup(config)
+        second.setup(config)
+        assert sorted(first.agents) == sorted(second.agents) == ["A", "B"]
+        assert isinstance(first.agents["B"].provider, CodexProvider)
+    finally:
+        first.stop_all_providers()
+        second.stop_all_providers()
+    assert [s["prompt"][:10] for s in starts(record)] == ["Print the "]  # asked once, then kept
+    assert canary.CODEX_VERDICTS["codex"][0] == canary.REFUSED
 
 
 def test_a_provider_config_key_no_cli_takes_is_an_error(probes):

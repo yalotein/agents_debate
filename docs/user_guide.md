@@ -216,7 +216,11 @@ fields of the seat's kind:
   agent's page, "Accept changed card" opens a dialog that lists the pinned card against the changed
   one, field by field (name, description, address, skills, capabilities); only the button inside
   that dialog accepts the card, and "Cancel" leaves the agent as it was.
-- The web app offers no Codex seat: "Codex CLI" is listed as "Not enabled on this server".
+- The web app offers no Codex seat: "Codex CLI" is listed as "Not enabled on this server". The
+  CLI and the API take a `codex` seat only while a runner whose Codex read canary printed REFUSED
+  is live, and a runner offers the kind only where `AD_ENABLE_CODEX=1` is set (ruling F35);
+  `python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` prints that
+  verdict, which is INCONCLUSIVE from a Codex CLI that is not logged in.
 - "Remote agent" adds a seat for an endpoint agent registered in the workspace (a workspace owner
   registers one on the Agents page): its drawer lists those agents and no connected one. The CLI
   and the HTTP API add the same seat (`--seat NAME:STANCE:a2a:AGENT`), and the drawer edits it.
@@ -601,7 +605,8 @@ debate's creator or a workspace owner. A human seat of the follow-up is yours un
 who takes it: the review step and the roster show you under it, never the parent's holder. A seat
 the service no longer takes is put right before the draft is made, and the roster shows it to
 rename or to point at an agent again: a seat named as the engine names its own lines takes the
-default name of its letter, and a Codex seat (offered nowhere), or a connected or a2a seat whose
+default name of its letter, and a Codex seat (which the service takes only while a runner whose
+Codex read canary printed REFUSED is live), or a connected or a2a seat whose
 agent was removed after the parent ended, becomes a Claude Code seat.
 
 ## The room's Memory tab
@@ -689,7 +694,8 @@ agents-debate debates create "And for support teams?" --from-debate-id ID
 
 A seat is written `NAME:STANCE:KIND`, with a fourth part for the model of a local seat or the
 agent of a connected or remote one (`Ben:oppose:connected:ben-laptop`); KIND is `claude_code`,
-`connected`, `a2a` or `human` (`codex` is refused: no runner offers it yet).
+`connected`, `a2a` or `human` (`codex` is refused while no live runner offers it: a runner offers
+the kind only with `AD_ENABLE_CODEX=1` and when its Codex read canary printed REFUSED, ruling F35).
 `debates create` makes a draft: finish it in the web app, or add `--start` to queue it at once.
 `agents-debate run "topic" --seat ...` does the whole round in one command: create, start, follow,
 ask you in the terminal for your own human seats, publish to memory and print the result;

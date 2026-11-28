@@ -82,9 +82,9 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 - **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
 - **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
-- **[Claude Code CLI](https://claude.ai/code)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）。服务暂不运行 Codex 席位：见下文
+- **[Claude Code CLI](https://claude.ai/code)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）。Codex 席位只在运行器的 Codex 读取探测打印 REFUSED 的地方运行：见下文
 
-除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。本版本不提供 Codex（裁定 F35）：在出现打印 REFUSED 的 Codex 读取探测之前，没有运行器提供 Codex，服务拒绝 Codex 席位（`NO_RUNNER_FOR_KIND`），进程内引擎的 `CodexProvider`（Python API）也一律拒绝它，无论是否设置 `AD_ENABLE_CODEX=1`；它的沙箱只阻止写入、不阻止读取。
+除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。只有在设置了 `AD_ENABLE_CODEX=1` 且 Codex 读取探测在本机打印 REFUSED 的地方才提供 Codex（裁定 F35），因为它的沙箱只阻止写入、不阻止读取：运行器启动时运行该探测，只在它打印 REFUSED 时提供该种类；服务只在这样的运行器在线时接受 Codex 席位（否则回答 `NO_RUNNER_FOR_KIND`）；进程内引擎的 `CodexProvider`（Python API）在启动辩手前也会询问它。`python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` 打印该结论（0 REFUSED、1 LEAKED、3 INCONCLUSIVE）；Codex CLI 未登录时结论为 INCONCLUSIVE，因此在所有者登录 Codex 且该主机证明沙箱成立之前，没有 Codex 席位会运行。
 
 ### 启动步骤（安装与启动顺序）
 
@@ -121,7 +121,7 @@ agents-debate doctor
 
 **资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；一个运行器最多同时持有 20 场辩论，并同时运行 2 个 CLI 子进程；启动只是把辩论排入队列，只有在该空间已有 10 场排队时才会被拒绝（`WORKSPACE_RUN_LIMIT`）。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
-**预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前的运行器支持 Claude Code；尚无运行器提供 Codex）；耗时取决于提供方、模型和辩论设置。每条被接受的发言都会立即存储，运行器中途退出时由另一个运行器接着完成辩论。
+**预计耗时：** 每次发言都会运行一轮 CLI 提供方（当前的运行器支持 Claude Code；Codex 只在其读取探测打印 REFUSED 的地方提供）；耗时取决于提供方、模型和辩论设置。每条被接受的发言都会立即存储，运行器中途退出时由另一个运行器接着完成辩论。
 
 <details>
 <summary><b>无界面运行 / 编程调用</b></summary>
@@ -205,7 +205,7 @@ flowchart TB
     MEM --> AM
 ```
 
-**辩手 ≠ LLM 调用**：每次辩手发言都通过辩手的 CLI 执行（Claude Code；本版本不提供 Codex，裁定 F35）；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
+**辩手 ≠ LLM 调用**：每次辩手发言都通过辩手的 CLI 执行（Claude Code；Codex 只在设置了 `AD_ENABLE_CODEX=1` 且其读取探测打印 REFUSED 的地方提供，裁定 F35）；可用的检索工具取决于提供方和具体配置。智能体会被提示搜索支持性来源，
 提取出的引用除了正则格式检查之外，还会做一次有上限的 URL 响应检查（HEAD，失败时回退到单字节的 range GET，5 秒超时，每次发言最多 4 次探测；超出上限或遇到网络错误的链接记为“未检查”，从不记为失败；`AGENTS_DEBATE_CITATION_CHECK=0` 可关闭）。
 每个来源带有 `verified`（URL 有响应，未核实内容）和 `format_valid`（定位符格式正确）。搜索活动单独报告，与引用状态分开。
 完整架构见 [docs/architecture.md](docs/architecture.md)。
@@ -222,7 +222,7 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 ## 🗺️ 路线图
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
-- [x] Codex CLI 提供方 — 已写好，但本版本无处提供（裁定 F35）：它的沙箱只阻止写入、不阻止读取，所以在出现打印 REFUSED 的 Codex 读取探测之前，没有运行器提供它，进程内引擎也一律拒绝它
+- [x] Codex CLI 提供方 — 已写好，并带有读取探测（wave L 第 L.5 行）；只有在设置了 `AD_ENABLE_CODEX=1` 且该探测在本机打印 REFUSED 的地方才提供（裁定 F35），因为它的沙箱只阻止写入、不阻止读取
 - [ ] v0.2 — 更丰富的记忆检索
 - [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 

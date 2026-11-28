@@ -86,11 +86,16 @@ HELD_PLACES = (
 
 
 def _refuse_kinds(seats: list[Seat] | None) -> None:
-    """A Codex seat is refused: no runner offers the kind, there being no Codex read canary
-    (D6, ruling F35). ``AD_ENABLE_CODEX`` opens no Codex debater anywhere: with it set, the
-    API used to queue a debate that no runner ever claimed (TRUTH-1, CRITIC-2), and the
-    in-process provider used to run one with no read canary (ADSEC-2)."""
-    if any(seat.kind == "codex" for seat in seats or ()):
+    """A Codex seat is refused while no live runner offers the kind (design 20: ``codex`` is
+    refused with ``NO_RUNNER_FOR_KIND`` unless a runner offers it). A runner offers it only where
+    ``AD_ENABLE_CODEX=1`` is set and its Codex read canary printed REFUSED on its host (D6,
+    rulings F35 and F98), and that verdict is the runner's: the service reads it as the doctor
+    does, from the kinds the live runners publish, because it holds no agent CLI login and asks
+    no CLI (design 10). ``AD_ENABLE_CODEX`` in the service's own environment opens nothing here
+    (TRUTH-1, CRITIC-2: with it set, the API once queued a debate that no runner ever claimed)."""
+    from . import doctor
+
+    if any(seat.kind == "codex" for seat in seats or ()) and not doctor.kind_offered("codex"):
         raise ApiError("NO_RUNNER_FOR_KIND", {"kind": "codex"})
 
 

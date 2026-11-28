@@ -39,7 +39,7 @@ def run_provider_debate(
         )
     )
 
-    # Check the selected CLI provider; a refusal says why (Codex is offered nowhere: F35)
+    # Check the selected CLI provider; a refusal says why (Codex needs the switch and a REFUSED canary: F35)
     provider = create_provider(provider_type)
     ready, reason = provider.readiness()
     if not ready:
@@ -108,8 +108,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=["claude_code", "codex"],
         default="claude_code",
         help=(
-            "Debater CLI provider (default: claude_code; codex is refused in this version: "
-            "there is no Codex read canary yet, ruling F35)"
+            "Debater CLI provider (default: claude_code; codex runs only with AD_ENABLE_CODEX=1 "
+            "and where its read canary prints REFUSED, ruling F35)"
         ),
     )
     parser.add_argument(

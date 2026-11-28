@@ -190,6 +190,8 @@ AD_TRUSTED_PROXIES=
 ### 4. OPT-INS ########################################################################
 # [OPTIONAL] [NOT SECRET] Dated 2026-11-27: no runner offers Codex seats. 1 = the in-process
 # Codex provider's switch, and it opens nothing until a Codex read canary prints REFUSED (F35; I-082). Empty = Codex off.
+# Dated 2026-11-29 (wave L row L.5): the canary exists; a runner offers codex with the switch
+# only when that canary printed REFUSED on its host (F35, F99).
 AD_ENABLE_CODEX=
 # [OPTIONAL] [NOT SECRET] 1 = remote agents on private addresses are allowed.
 # Development and tests only. Never set on a shared host.
@@ -251,7 +253,7 @@ Tags: YP = you provide. GEN = generated. AM = reused from AM (it lives in AM's `
 | `AD_PLATFORM_URL` | DEF on loopback, YP elsewhere | 4 | Every identity call (`/am/v1/me`, sign-in, teams, keys) and, from Wave 8, memory tools | Operator |
 | `AD_PUBLIC_URL` | YP off loopback | 4 (cookie), 5 (remote people) | Secure cookie; printed links. Dated 2026-11-27: gone, nothing read it (`7df6b2b`) | Operator |
 | `AD_TRUSTED_PROXIES` | OPT | 4 (read), 5 (needed off loopback) | Real client addresses behind the TLS proxy (B14) | Operator |
-| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6). Dated 2026-11-27: no runner offers Codex; the variable is the in-process provider's switch alone and opens nothing until a Codex read canary prints REFUSED (`b1ef06f`, `0d0c9bb`; ruling F35; I-082) | Operator of that runner |
+| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6). Dated 2026-11-27: no runner offers Codex; the variable is the in-process provider's switch alone and opens nothing until a Codex read canary prints REFUSED (`b1ef06f`, `0d0c9bb`; ruling F35; I-082). Dated 2026-11-29 (wave L row L.5): the canary exists (`tests/acceptance/scripts/codex_debater_read_canary.py`); the runner offers `codex`, and the in-process provider runs one, only with the switch and where that canary printed REFUSED (F35, F99) | Operator of that runner |
 | `AD_A2A_ALLOW_LOOPBACK` | OPT, development only | 9 | A2A tests against a loopback agent | Developer |
 | `AGENTS_DEBATE_LANG` | OPT | 4 | CLI language when `--lang` is absent | Each person |
 | `AGENTS_DEBATE_URL` | OPT | 4 | Where the CLI and the stdio MCP server find the debate API. Default `http://127.0.0.1:8010` | Each person |

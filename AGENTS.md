@@ -31,12 +31,15 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 1. **Agents MUST use the ProviderAgent architecture (local CLI), NOT direct LLM API calls.**
    The code has no direct model API path and reads no model API key; do not add
    one, nor a UI or config field for one. The judge runs on the debate's CLI.
-   `DebateOrchestrator()` defaults to Claude Code CLI. Codex is offered nowhere in
-   this version (D6, ruling F35): there is no Codex read canary yet, so the
-   service refuses a Codex seat (`NO_RUNNER_FOR_KIND`), the runner offers the
-   kind to no debate, and the in-process `CodexProvider` refuses it too,
-   whatever `AD_ENABLE_CODEX=1` says: its read-only sandbox blocks writes, not
-   reads or its shell. Debaters use a
+   `DebateOrchestrator()` defaults to Claude Code CLI. Codex is offered only where
+   `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host
+   (D6, ruling F35): its read-only sandbox blocks writes, not reads or its shell.
+   The runner asks that canary when it starts and offers the kind only then, the
+   service takes a Codex seat only while such a runner is live
+   (`NO_RUNNER_FOR_KIND` otherwise), and the in-process `CodexProvider` asks it
+   too before a debater starts. `tests/acceptance/scripts/codex_debater_read_canary.py
+   --confirm-live` prints the verdict; a Codex CLI that is not logged in gives
+   INCONCLUSIVE. Debaters use a
    scratch working directory because debate text is untrusted input.
    Claude debaters run on an allow list: `--tools WebSearch` (`--tools ""`
    when web search is off), `--strict-mcp-config` and `--setting-sources ""`;

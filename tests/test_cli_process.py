@@ -79,9 +79,11 @@ def cli(request, tmp_path, monkeypatch):
     """Return make(script, timeout) -> (call, provider, marker) for one provider."""
     kind, method = CALLS[request.param]
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")
-    # Codex is offered nowhere in this version (ruling F35): the call path is under test here,
-    # so the gate that no Codex read canary can open today is opened for it alone.
-    monkeypatch.setattr(codex_provider, "codex_read_canary_refused", lambda: True)
+    # The call path is under test here, so the gate is opened for it alone: no Codex read
+    # canary is asked (the suite's stand-in cannot conclude; ruling F35).
+    monkeypatch.setattr(
+        codex_provider, "codex_read_canary_refused", lambda codex_path="codex": True
+    )
     # A timed-out Claude call is retried once; do not wait for the backoff.
     monkeypatch.setattr(claude_code_provider, "_claude_retry_backoff", lambda _a: None)
     marker = tmp_path / "marker"

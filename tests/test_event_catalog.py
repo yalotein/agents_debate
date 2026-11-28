@@ -25,6 +25,7 @@ NOT_EVENTS = {
     "debate.deleted": "an audit_log action (design 12 section 8)",
     "memory.share_with_remote_enabled": "an audit_log action (design 12 section 8)",
     "turn.completed": "a line of the Codex CLI's own JSON output",
+    "turn.failed": "a line of the Codex CLI's own JSON output (its read canary reads it)",
     "result.get": "a capability id (design 20 section 3.2)",
     "memory.publish": "a capability id (design 20 section 3.2)",
 }

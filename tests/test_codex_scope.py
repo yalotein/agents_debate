@@ -1,9 +1,12 @@
-"""The Codex CLI provider is registered beside Claude Code CLI, and offered nowhere.
+"""The Codex CLI provider is registered beside Claude Code CLI, and offered only where its read
+canary prints REFUSED.
 
 Ruling F35 (D6, E13): no Codex debater runs until a Codex read canary prints REFUSED on the
-host, whatever ``AD_ENABLE_CODEX`` says, and there is none. So the service, the runner,
-``seat`` and the in-process provider all refuse the kind, and every guide that names the switch
-says it opens nothing.
+host, whatever ``AD_ENABLE_CODEX`` says. Since wave L row L.5 (I-082) that canary exists and the
+runner, the service and the in-process provider read its verdict, with the switch (rulings F98
+and F99); ``seat`` still refuses the kind. Every guide that names the switch says both, and
+none says again that the switch alone lets a debater run, that one face still offers Codex, or
+that no canary exists.
 """
 
 import re
@@ -55,13 +58,14 @@ def test_provider_example_offers_both_cli_backends():
 
     assert "Can easily switch to Codex Provider (to be implemented)" not in example
     assert 'choices=["claude_code", "codex"]' in example
+    assert "no Codex read canary yet" not in example  # the canary exists since wave L row L.5
 
 
 def test_no_guide_documents_a_codex_command_to_run():
     """Review F12 asked every documented `--provider codex` command to name the switch, which
-    then let the provider run (R2 lenses:ADSEC-2). Codex is offered nowhere in this version
-    (ruling F35): a guide documents no such command to run, and a line that names one says it
-    is refused."""
+    then let the provider run (R2 lenses:ADSEC-2). Codex runs only where its read canary prints
+    REFUSED (ruling F35): a guide documents no such command to run, and a line that names one
+    says it is refused."""
     root = Path(__file__).resolve().parents[1]
     docs = [
         root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md")),
@@ -82,9 +86,11 @@ PROBES = (
     ("d08_codex_local_http_status_probe.py", "--confirm-local"),
     ("p05_codex_prompt_boundary_probe.py", "--confirm-live"),
     ("claude_debater_read_canary.py", "--confirm-live"),
+    ("codex_debater_read_canary.py", "--confirm-live"),
     ("run_live_e03.py", "--confirm-live"),
 )
-#: The three that exercise the Codex CLI itself; the other two are checks of the Claude Code CLI.
+#: The three that exercise the Codex CLI against local replies, in the guide's one block; the
+#: Codex read canary is a live call of its own outside it, and the other two check Claude Code.
 ON_CODEX = {name for name, _flag in PROBES[:3]}
 
 
@@ -107,7 +113,7 @@ def test_the_acceptance_guide_names_its_probes_and_no_variable_no_script_reads()
             assert "Claude Code CLI" in line, probe  # never presented as a Codex probe
     block = guide.split("```bash")[1].split("```")[0]  # what the one block runs
     assert {probe for probe, _flag in PROBES if probe in block} == ON_CODEX
-    assert "offered nowhere" in guide  # the one statement of ruling F35
+    assert "a Codex read canary prints REFUSED" in guide  # the one statement of ruling F35
 
 
 #: Every guide and template that names the switch (R2 lenses:ADSEC-2).
@@ -143,16 +149,37 @@ STILL_OFFERED = (
     "只在进程内引擎中",
     "提供方（进程内引擎）",
 )
+#: Nor that no canary exists or that Codex is offered nowhere: both were true before wave L row
+#: L.5 (2026-11-29) and are not since (I-082).
+NO_CANARY = (
+    "offered nowhere",
+    "no Codex read canary",
+    "REFUSED, and there is none",
+    "no such canary",
+    "offered by no runner",
+    "本版本不提供 Codex",
+    "本版不再提供",
+    "无处提供",
+    "一律拒绝",
+    "尚无运行器提供",
+)
+#: The one statement in each language: the switch and the canary, both.
+OPENS = {
+    "en": "a Codex read canary prints REFUSED",
+    "zh": "Codex 读取探测",  # ... 打印 REFUSED
+}
+ZH_GUIDES = ("README_zh.md", "docs/installation_zh.md")
 
 
 @pytest.mark.parametrize("guide", GUIDES)
-def test_a_guide_that_names_the_switch_says_it_opens_no_codex_debater(guide):
+def test_a_guide_that_names_the_switch_says_the_canary_must_print_refused_too(guide):
     """R2 lenses:ADSEC-2, TRUTH-2, CRITIC-2: the guides said the in-process CodexProvider runs
     on AD_ENABLE_CODEX=1 alone. Ruling F35: never offered, even with the switch, until a Codex
-    read canary prints REFUSED, and there is none. R3 lenses:ADSEC-5: no guide puts Codex back
-    into the in-process engine, where it is refused like everywhere else."""
+    read canary prints REFUSED. R3 lenses:ADSEC-5: no guide puts Codex back into the in-process
+    engine alone. Since wave L row L.5 the canary exists, so no guide says there is none."""
     text = (ROOT / guide).read_text(encoding="utf-8")
     assert "AD_ENABLE_CODEX" in text
-    assert "offered nowhere" in text or "一律拒绝" in text  # the one statement, English or Chinese
-    for claimed in SWITCH_ALONE + STILL_OFFERED:
+    statement = OPENS["zh" if guide in ZH_GUIDES else "en"]
+    assert statement in text and "REFUSED" in text, statement  # the switch and the canary, both
+    for claimed in SWITCH_ALONE + STILL_OFFERED + NO_CANARY:
         assert claimed not in text, claimed

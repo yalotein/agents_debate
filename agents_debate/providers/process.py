@@ -144,6 +144,20 @@ def _result_text(stdout: bytes) -> str:
     return ""
 
 
+def _failed_turn_text(stdout: bytes) -> str:
+    """The message of the last failed turn or error event on stdout (the Codex CLI's own JSONL),
+    or "": the words a failed call leaves where Claude leaves a result event."""
+    for line in reversed(stdout.decode(errors="replace").splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") in ("turn.failed", "error"):
+            error = event.get("error")
+            return str(error.get("message") if isinstance(error, dict) else error or "")
+    return ""
+
+
 class CliProcess:
     """Runs one CLI call at a time for a provider and can stop it from any thread."""
 
@@ -289,7 +303,9 @@ class CliProcess:
                     "%s stderr tail: %s", self.label, bytes(stderr_tail).decode(errors="replace")
                 )
                 error = f"{self.label} exited with status {proc.returncode}"
-                said = _result_text(bytes(stdout_buffer))  # "Not logged in" comes here, not stderr
+                said = _result_text(bytes(stdout_buffer)) or _failed_turn_text(
+                    bytes(stdout_buffer)
+                )  # "Not logged in" comes here, not stderr
                 return None, f"{error}; it said {cli_said(said)}" if said else error
             try:
                 return bytes(stdout_buffer).decode("utf-8"), None

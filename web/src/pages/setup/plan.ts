@@ -113,11 +113,12 @@ export function estimate(seats: DraftSeat[], rounds: number) {
 
 /** A parent's seats as its follow-up may create them: what the service refuses is put right
  * before the first create, so the draft is made and the roster step shows the seat to rename or
- * to point at an agent again (ADWEB-20, ADWEB-30). A Codex seat, offered nowhere, and a connected
- * or a2a seat whose agent is gone (the parent answers none for it once the agent was removed)
- * become Claude Code seats on the CLI's default model unless the model is a Claude one; a seat
- * named as the engine names its own lines takes the default name of its letter, made unique in
- * the roster. */
+ * to point at an agent again (ADWEB-20, ADWEB-30). A Codex seat (the web app offers none; the
+ * service takes one only while a runner whose Codex read canary printed REFUSED is live), and
+ * a connected or a2a seat whose agent is gone (the parent answers none for it once the agent
+ * was removed) become Claude Code seats on the CLI's default model unless the model is a Claude
+ * one; a seat named as the engine names its own lines takes the default name of its letter,
+ * made unique in the roster. */
 export function inherited(seats: DraftSeat[], names: Defaults): DraftSeat[] {
   const letters = seats.filter((seat) => seat.stance !== 'judge').map((_, n) => letter(n))
   const taken = new Set(seats.filter((seat) => !reservedName(seat.name, seat.stance)).map((seat) => seat.name.trim().toLowerCase()))

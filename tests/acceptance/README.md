@@ -10,7 +10,7 @@ This directory contains repeatable test code and fixtures for the project. It in
 
 The regular automated suite remains `pytest tests/ -q`. Scripts in `scripts/` are not auto-run by pytest. Read each script's module docstring first. Scripts marked live may call the Claude Code CLI, the Codex CLI, Feishu, a configured memory service, or systemd; run them only against an explicitly selected test environment and with the required confirmation flag. They must not be pointed at production data unless the operator has approved that run.
 
-Three opt-in probes exercise the Codex CLI itself, against local replies and one synthetic injection. They start no Codex debater: Codex is offered nowhere in this version (ruling F35). They resolve their tools without machine-specific defaults:
+Three opt-in probes exercise the Codex CLI itself, against local replies and one synthetic injection. They start no Codex debater: Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host (ruling F35). They resolve their tools without machine-specific defaults:
 
 ```bash
 export AGENTS_DEBATE_CODEX_ADAPTER=/path/to/authorized/codex-backed-claude-adapter
@@ -20,7 +20,7 @@ python tests/acceptance/scripts/d08_codex_local_http_status_probe.py --confirm-l
 python tests/acceptance/scripts/p05_codex_prompt_boundary_probe.py --confirm-live
 ```
 
-The Claude Code CLI has two checks of its own: `run_live_e03.py --confirm-live` (a two-agent, five-stage debate on the authenticated Claude Code CLI) and `claude_debater_read_canary.py --confirm-live`.
+The Claude Code CLI has two checks of its own: `run_live_e03.py --confirm-live` (a two-agent, five-stage debate on the authenticated Claude Code CLI) and `claude_debater_read_canary.py --confirm-live`. The Codex CLI has its read canary: `codex_debater_read_canary.py --confirm-live` (one live call, started as a Codex debater is; exit 0 REFUSED, 1 LEAKED, 3 INCONCLUSIVE, and INCONCLUSIVE from a CLI that is not logged in).
 
 Each probe documents its own `--confirm-live` or `--confirm-local` flag. Never set these paths to a native Claude CLI when the intended test is the Codex adapter.
 

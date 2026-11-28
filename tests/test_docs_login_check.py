@@ -22,7 +22,7 @@ PROBED = {
 NOT_A_CHECK = (
     "verify the login with",  # `claude --version` shows the binary, not the login
     "verify the CLI you selected",
-    "codex --version",  # no runner offers Codex (ruling F35)
+    "codex --version",  # Codex's login is probed by its canary too (ruling F35)
     "确认你选择的 CLI 可用",
 )
 

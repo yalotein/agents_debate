@@ -3,11 +3,12 @@
 Each debate speech would be a fresh, non-interactive ``codex exec`` invocation using the local
 Codex CLI login. The CLI runs in a read-only sandbox because debate prompts can contain
 untrusted user and agent text, and that sandbox blocks writes, not reads or the shell: a Codex
-debater may run only where a Codex read canary printed REFUSED (D6, E13, ruling F35). No such
-canary exists, so Codex is offered nowhere in this version, whatever ``AD_ENABLE_CODEX`` says:
-the service, the runner and ``seat`` refuse the kind for the same reason, and so does this
-provider. The call path is kept for the day a canary exists; nothing of the CLI is asked before
-the gate lets one through.
+debater may run only where ``AD_ENABLE_CODEX=1`` is set and a Codex read canary printed REFUSED
+on the host (D6, E13, ruling F35). The canary is ``runner/canary.py``'s (``codex_read_canary``,
+wave L row L.5) and the gate here asks it, as the runner does before it offers the kind; the
+service takes the seat while a runner that passed it is live (ruling F98), and ``call_agent``
+starts no child before the gate lets one through. A CLI that is not logged in cannot conclude,
+so the kind stays off until the owner logs it in (owner row 0.4).
 """
 
 import json
@@ -29,8 +30,8 @@ from agents_debate.providers.process import (
 )
 
 _CODEX_DISABLED = (
-    "Codex debaters are off: its read-only sandbox can still read the disk, and "
-    "AD_ENABLE_CODEX=1 opens none while there is no Codex read canary (ruling F35)"
+    "Codex debaters are off: its read-only sandbox can still read the disk. Set AD_ENABLE_CODEX=1,"
+    " and the kind runs only where the Codex read canary prints REFUSED (ruling F35)"
 )
 
 
@@ -38,18 +39,21 @@ def codex_enabled() -> bool:
     return os.environ.get("AD_ENABLE_CODEX", "").strip() == "1"
 
 
-def codex_read_canary_refused() -> bool:
-    """Whether a Codex read canary printed REFUSED on this host (E13). ``runner/canary.py``
-    holds Claude's alone: there is no Codex canary, so this answers False and no Codex debater
-    runs in this process, whatever ``AD_ENABLE_CODEX`` says (D6, ruling F35)."""
-    return False
+def codex_read_canary_refused(codex_path: str = "codex") -> bool:
+    """Whether a Codex read canary printed REFUSED on this host for ``codex_path`` (E13, ruling
+    F35). The check and its kept verdict are ``runner/canary.py``'s, as the runner's and the
+    in-process engine's are Claude's: REFUSED is kept for the process and any other verdict is
+    asked again, so a CLI that was not logged in is asked again once it is."""
+    from ..runner.canary import REFUSED, read_codex_canary
+
+    return read_codex_canary(codex_path)[0] == REFUSED
 
 
-def codex_off() -> Optional[str]:
+def codex_off(codex_path: str = "codex") -> Optional[str]:
     """Why no Codex debater runs here, or None when one may: the switch, then the canary."""
     if not codex_enabled():
         return _CODEX_DISABLED
-    if not codex_read_canary_refused():
+    if not codex_read_canary_refused(codex_path):
         return tr("cli.runner.codex_off", "en", prog="codex")  # the runner's own refusal
     return None
 
@@ -98,7 +102,7 @@ class CodexProvider(AgentProvider):
     def readiness(self) -> tuple[bool, str]:
         """Why no Codex debater may run here (the switch, then the read canary: ruling F35),
         else the CLI's installation and local login, without returning account data."""
-        if reason := codex_off():
+        if reason := codex_off(self.codex_path):
             return False, reason
         if "codex" in READY_KINDS:
             return True, "ready"
@@ -144,8 +148,22 @@ class CodexProvider(AgentProvider):
         work_dir: Optional[str] = None,
     ) -> AgentResult:
         start = datetime.now()
-        if reason := codex_off():  # no child starts before the gate lets one through (F35)
+        if reason := codex_off(
+            self.codex_path
+        ):  # no child starts before the gate lets one through (F35)
             return self._failure(reason, start)
+        return self._call_cli(instruction, system_prompt, work_dir, start)
+
+    def _call_cli(
+        self,
+        instruction: str,
+        system_prompt: Optional[str],
+        work_dir: Optional[str],
+        start: datetime,
+    ) -> AgentResult:
+        """One CLI call with no gate: the path ``call_agent`` takes once its gate is open, and the
+        one the read canary starts the CLI through (``runner/canary.py``), so neither has a
+        command line, a sandbox or a working folder of its own."""
         scratch = self._work_dir(work_dir)
         output_path = os.path.join(
             scratch, f"codex-last-message-{os.getpid()}-{time.time_ns()}.txt"

@@ -116,7 +116,10 @@ agents-debate keys revoke KEY --yes
 
 - 已登记的智能体来自本空间的“智能体”页面；抽屉的“已登记的智能体”列表用该页面的说法标出每个智能体的状态（“就绪”“尚未连接”“离线”“卡片已变化”或“失败”）。接入智能体是一个智能体 CLI，由它的所有者登记，并用席位令牌在装有该 CLI 的机器上运行；远程智能体由空间所有者通过它的 Agent Card URL 登记，并且在辩论开始前必须已通过检查。
 - 远程智能体的卡片在登记时固定。如果它之后提供了变更后的卡片，检查会被拒绝，在空间所有者接受变更之前它不能入座。在该智能体的页面上，“接受变更后的卡片”会打开一个对话框，逐字段（名称、描述、地址、技能、能力）列出已固定的卡片与变更后的卡片；只有该对话框里的按钮才会接受卡片，“取消”则让智能体保持原样。
-- Web 应用不提供 Codex 席位：“Codex CLI”被标为“本服务器未启用”。
+- Web 应用不提供 Codex 席位：“Codex CLI”被标为“本服务器未启用”。CLI 和 API 只在有一个 Codex 读取探测
+  已打印 REFUSED 的运行器在线时才接受 `codex` 席位，而运行器只在设置了 `AD_ENABLE_CODEX=1` 的地方才提供
+  该种类（裁定 F35）；`python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live`
+  会打印该结论，Codex CLI 未登录时结论为 INCONCLUSIVE。
 - “远程智能体”为本空间已登记的端点智能体添加席位（由空间所有者在“智能体”页面登记）：抽屉只列出这些智能体，不列出接入智能体。CLI 和 HTTP API 添加同样的席位（`--seat NAME:STANCE:a2a:AGENT`），抽屉也可以编辑它。
 - 真人席位需要空间里的一位成员：“要让没有账号的人就座，请先在成员页面添加。”你添加的真人席位默认由你占用。
 
@@ -277,7 +280,7 @@ Markdown 导出、“复制 Markdown”和 `agents-debate result show --format m
 - “先编辑再开始”：打开创建流程，说明已填好，顶上有“承接自：”和上一场辩论。随意修改后开始即可。
 - “取消”不做任何改动。
 
-两种方式下，后续辩论都会被记录为承接上一场，它开始时优先回溯上一场已发布的结果，它的房间会标出上一场，报告会列出承接的内容。CLI、HTTP API 和 MCP 遵循同一规则：不是辩论创建者也不是空间所有者的人调用 `debates create --from-debate-id ID`，或带 `from_debate_id` 请求 `POST /ad/v1/w/{ws}/debates`，会得到 `HOST_REQUIRED`。后续辩论的真人席位默认由你持有，除非你更改就座的人：检查步骤和席位列表里显示的是你，而不是上一场的占用者。服务已不再接受的席位，会在创建草稿前改正，席位列表里会显示出来供你改名或重新指定智能体：与服务自己的台词行同名的席位改用它字母对应的默认名称，Codex 席位（本版不再提供），以及上一场结束后智能体已被移除的接入席位或远程席位，改为 Claude Code 席位。
+两种方式下，后续辩论都会被记录为承接上一场，它开始时优先回溯上一场已发布的结果，它的房间会标出上一场，报告会列出承接的内容。CLI、HTTP API 和 MCP 遵循同一规则：不是辩论创建者也不是空间所有者的人调用 `debates create --from-debate-id ID`，或带 `from_debate_id` 请求 `POST /ad/v1/w/{ws}/debates`，会得到 `HOST_REQUIRED`。后续辩论的真人席位默认由你持有，除非你更改就座的人：检查步骤和席位列表里显示的是你，而不是上一场的占用者。服务已不再接受的席位，会在创建草稿前改正，席位列表里会显示出来供你改名或重新指定智能体：与服务自己的台词行同名的席位改用它字母对应的默认名称，Codex 席位（服务只在有 Codex 读取探测已打印 REFUSED 的运行器在线时才接受），以及上一场结束后智能体已被移除的接入席位或远程席位，改为 Claude Code 席位。
 
 ## 房间的“记忆”标签页
 
@@ -318,7 +321,7 @@ agents-debate memory publish ID [--include agreed --include evidence ...]
 agents-debate debates create "And for support teams?" --from-debate-id ID
 ```
 
-席位写作 `NAME:STANCE:KIND`，本地席位可以在第四段写模型，接入席位和远程席位则在第四段写智能体（`Ben:oppose:connected:ben-laptop`）；KIND 是 `claude_code`、`connected`、`a2a` 或 `human`（`codex` 会被拒绝：尚无运行器提供它）。`debates create` 生成草稿：在 Web 应用里完成它，或加上 `--start` 直接入队。`agents-debate run "topic" --seat ...` 用一条命令完成整轮：创建、开始、跟进、在终端里请你为你自己的真人席位发言、发布到记忆并打印结果；`--no-publish` 省去发布。你的发言若 API 没有收到，会重发到该回合的截止时间为止；API 拒绝，或回合在截止时间前丢失，命令以该错误的退出码结束。你自己机器上的智能体 CLI 用 `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` 和智能体页面上的席位令牌占用接入席位。`--json` 把命令的答案打印为 JSON。每个参数和退出码见 [api.md 的 CLI 一节](api.md#cli)。
+席位写作 `NAME:STANCE:KIND`，本地席位可以在第四段写模型，接入席位和远程席位则在第四段写智能体（`Ben:oppose:connected:ben-laptop`）；KIND 是 `claude_code`、`connected`、`a2a` 或 `human`（没有运行器在线提供 `codex` 时它会被拒绝：运行器只在设置了 `AD_ENABLE_CODEX=1` 且其 Codex 读取探测打印 REFUSED 时提供它，裁定 F35）。`debates create` 生成草稿：在 Web 应用里完成它，或加上 `--start` 直接入队。`agents-debate run "topic" --seat ...` 用一条命令完成整轮：创建、开始、跟进、在终端里请你为你自己的真人席位发言、发布到记忆并打印结果；`--no-publish` 省去发布。你的发言若 API 没有收到，会重发到该回合的截止时间为止；API 拒绝，或回合在截止时间前丢失，命令以该错误的退出码结束。你自己机器上的智能体 CLI 用 `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` 和智能体页面上的席位令牌占用接入席位。`--json` 把命令的答案打印为 JSON。每个参数和退出码见 [api.md 的 CLI 一节](api.md#cli)。
 
 ## 通过 HTTP API 完成同样的操作
 

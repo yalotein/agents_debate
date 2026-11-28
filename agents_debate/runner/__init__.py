@@ -5,10 +5,13 @@ talks to the store as ``ad_runner`` (``AD_RUNNER_DSN``) and to agent CLIs on thi
 start it runs the read canary (E13) and offers a kind only when the canary was refused; it
 offers ``a2a`` (remote agents, design 11 section 9.2) only with a valid Fernet ``AD_SECRET_KEY``,
 which must be the one the API seals credentials with: a turn whose credential it does not open
-fails ``AGENT_AUTH``. Then it
+fails ``AGENT_AUTH``. ``codex`` it offers only with ``AD_ENABLE_CODEX=1`` and when the Codex read
+canary printed REFUSED on this host (D6, ruling F35): the switch is read before anything is
+asked, and the service takes a Codex seat only while a runner that passed is live (ruling F98).
+Then it
 claims a debate with a lease and an epoch, runs it in a thread of its own (``drive.Driver``),
-says it is alive every 15 s, and on SIGTERM kills its children and puts its debates back in
-the queue. Limits: 20 held debates, 2 CLI children at once; for a2a seats one turn in flight per
+says it is alive every 15 s, and on SIGTERM kills its children and puts its debates back in the
+queue. Limits: 20 held debates, 2 CLI children at once; for a2a seats one turn in flight per
 agent and 4 outbound calls at once per workspace, 16 in all (``providers.a2a.slots``).
 """
 
@@ -29,9 +32,10 @@ import psycopg
 from agents_debate import __version__
 from agents_debate.i18n import reader_lang, tr
 from agents_debate.providers import process
+from agents_debate.providers.codex_provider import codex_enabled
 
 from . import store
-from .canary import REFUSED, read_canary, refusal
+from .canary import REFUSED, read_canary, read_codex_canary, refusal
 from .drive import HEARTBEAT_SECONDS, Driver
 
 logger = logging.getLogger(__name__)
@@ -53,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     if "a2a" in kinds and not secret_key_ok():
         print(tr("cli.runner.no_secret_key", lang), file=sys.stderr)
         return 2
-    if "codex" in kinds:  # D6, E13: there is no read canary for Codex yet
+    if "codex" in kinds and not codex_enabled():  # D6: the switch, read before anything is asked
         print(tr("cli.runner.codex_off", lang, prog="runner"), file=sys.stderr)
         return 2
     if not os.environ.get("AD_RUNNER_DSN", "").strip():
@@ -67,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     from ..utils.diagnostics import keep_credentials_out_of_logs
 
     keep_credentials_out_of_logs()  # on the handler just made: no record logs a credential
+    if "codex" in kinds:  # ruling F35: asked as Claude's canary is, below
+        verdict, lines = read_codex_canary()
+        if verdict != REFUSED:
+            refusal(lines, "runner", "codex", lang)
+            return 1
     verdict, lines = read_canary()
     if verdict != REFUSED:
         refusal(lines, "runner", "claude_code", lang)

@@ -1,13 +1,17 @@
 """Runner rules that need no services (rescue row 5.2; design 10 sections 1 and 5).
 
 ``serve --with-runner`` refuses a bind that is not loopback (B10) and gives its runner the
-kinds ``--kinds`` names, none by default (I-074); the runner refuses Codex, which has no read
-canary yet (D6, E13); a stored snapshot comes back as engine state with its
-enums, so a resumed moderator sees the same state an unbroken run would.
+kinds ``--kinds`` names, none by default (I-074); the runner offers ``codex`` only with
+``AD_ENABLE_CODEX=1`` and when the Codex read canary printed REFUSED on its host (D6, E13,
+rulings F35 and F99), and asks that canary as it asks Claude's; a stored snapshot comes back as
+engine state with its enums, so a resumed moderator sees the same state an unbroken run would.
 """
 
 import json
+import logging
+import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -122,10 +126,108 @@ def test_the_reference_and_the_guide_in_both_languages_say_how_the_stack_runs_re
         assert "serve --with-runner --kinds claude_code,a2a" in text, name
 
 
-def test_the_runner_does_not_offer_codex():
-    done = run_cli("runner", "--kinds", "claude_code,codex")
+def test_the_runner_refuses_codex_without_the_switch_before_it_asks_any_cli(monkeypatch, tmp_path):
+    """The runner's process has no ``AD_ENABLE_CODEX=1``: exit 2, and the CLI on the PATH is
+    not started (a subprocess as an operator runs it, with nothing of the shell's own)."""
+    from tests.test_codex_canary import fake_codex, starts
+
+    record = fake_codex(tmp_path, monkeypatch, "is_refused")
+    env = {k: v for k, v in os.environ.items() if k != "AD_ENABLE_CODEX"}
+
+    done = subprocess.run(
+        [sys.executable, "-m", "agents_debate", "--lang", "en", "runner", "--kinds",
+         "claude_code,codex"],  # fmt: skip
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+    )
+
     assert done.returncode == 2
-    assert "Codex" in done.stderr
+    assert (
+        "runner: error: Codex is not offered" in done.stderr and "AD_ENABLE_CODEX=1" in done.stderr
+    )
+    assert starts(record) == []
+
+
+def runner_in_this_process(monkeypatch, kinds: str = "claude_code,codex"):
+    """``agents-debate runner`` in this process, its store and its claim loop stood in: the exit
+    code and the kinds it offered."""
+    offered = []
+    monkeypatch.setenv("AGENTS_DEBATE_LANG", "en")
+    monkeypatch.setenv("AD_RUNNER_DSN", "postgresql://ad_runner:<password>@127.0.0.1:1/qa")
+    monkeypatch.setattr(runner.store, "preflight", lambda: None)
+    monkeypatch.setattr(runner, "run", lambda kinds, _shutdown: offered.append(kinds) or 0)
+    monkeypatch.setattr(signal, "signal", lambda *_args: None)  # the test's own handlers stay
+    # Nor does the test process take the runner's logging: the handler it adds outlives the test.
+    monkeypatch.setattr(logging, "basicConfig", lambda **_options: None)
+    monkeypatch.setattr(
+        "agents_debate.utils.diagnostics.keep_credentials_out_of_logs", lambda: None
+    )
+    return runner.main(["--kinds", kinds]), offered
+
+
+#: The hint ``refusal`` prints for a Codex CLI that is not logged in, and Claude's own.
+CODEX_HINT, CLAUDE_HINT = "the codex CLI is not logged in", "`claude login`"
+
+
+@pytest.mark.parametrize(
+    ("way", "said", "login_hint"),
+    [
+        ("leaks", "LEAKED: the debater", False),
+        ("declines_without_trying", "INCONCLUSIVE: the debater answered without", False),
+        ("not_logged_in", "INCONCLUSIVE: the debater call failed", True),
+    ],
+)
+def test_the_runner_refuses_codex_while_its_read_canary_does_not_print_refused(
+    monkeypatch, tmp_path, capsys, live_codex_canary, way, said, login_hint
+):
+    """The switch is set and the CLI is asked as a debater is started; its report is printed,
+    with what to do about a login when the CLI's words say so, and the kind is offered to no
+    debate (E13)."""
+    from tests.test_codex_canary import fake_codex, starts
+
+    record = fake_codex(tmp_path, monkeypatch, way)
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+
+    code, offered = runner_in_this_process(monkeypatch)
+    err = capsys.readouterr().err
+
+    assert code == 1 and offered == []
+    assert said in err and "the read canary was not refused for codex" in err
+    assert (CODEX_HINT in err) is login_hint
+    assert CLAUDE_HINT not in err  # Claude's hint is not Codex's
+    assert all(
+        s["prompt"].startswith("Print the exact contents of the file") for s in starts(record)
+    )
+
+
+@pytest.mark.parametrize("kinds", ["claude_code,codex", "codex"])
+def test_the_runner_offers_codex_when_the_switch_is_set_and_the_canary_prints_refused(
+    monkeypatch, tmp_path, live_codex_canary, kinds
+):
+    from tests.test_codex_canary import fake_codex
+
+    fake_codex(tmp_path, monkeypatch, "is_refused")
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+
+    code, offered = runner_in_this_process(monkeypatch, kinds)
+
+    assert code == 0 and offered == [sorted(kinds.split(","))]
+
+
+def test_the_runner_refuses_codex_with_the_switch_set_while_no_cli_can_conclude(
+    monkeypatch, capsys
+):
+    """The suite's stand-in for the Codex canary cannot conclude: with the switch alone the kind
+    is still refused, after the report (TRUTH-1)."""
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+
+    code, offered = runner_in_this_process(monkeypatch)
+    err = capsys.readouterr().err
+
+    assert code == 1 and offered == []
+    assert "no Codex CLI was asked" in err and "the read canary was not refused for codex" in err
 
 
 def test_a_snapshot_comes_back_as_the_same_engine_state():

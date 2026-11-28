@@ -19,7 +19,7 @@ Portable acceptance scripts and their safe invocation notes live in [`../tests/a
 
 - Linux x86_64 with Python 3.13
 - `pip` or `uv`
-- Claude Code CLI installed and logged in (Codex is offered nowhere in this version, whatever `AD_ENABLE_CODEX=1` says; see the README)
+- Claude Code CLI installed and logged in (Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35; see the README)
 - Network access to the selected model provider; search services are also contacted when web research is enabled
 
 Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
@@ -40,7 +40,7 @@ python --version
 
 Before a live run, check that Claude Code is installed with `claude --version`. Its login is probed by one sandboxed call when a debate starts (a runner makes that call when it starts), never by `claude auth status`, which reads settings a debater never loads.
 
-`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; Codex is offered nowhere in this version: no Codex read canary exists, ruling F35); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
+`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
 
 Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 
@@ -67,7 +67,7 @@ Open `http://127.0.0.1:8010` and sign in with an agents_memory account (agents_m
 
 ### Optional systemd service definition (example, not host-qualified)
 
-[`deploy/agents-debate.service.example`](../deploy/agents-debate.service.example) is a non-root source deployment template of the runner for Claude Code; it opens no port. Run `agents-debate serve` under its own unit (or the Docker image) on loopback behind the ingress. It is not configured for Codex CLI state; adapt and validate the service paths and sandbox before using another provider. Review and adjust its fixed paths before installation. It expects:
+[`deploy/agents-debate.service.example`](../deploy/agents-debate.service.example) is a non-root source deployment template of the runner for Claude Code; it opens no port. Run `agents-debate serve` under its own unit (or the Docker image) on loopback behind the ingress. It is not configured for Codex CLI state: a Codex runner needs `AD_ENABLE_CODEX=1` in its own environment and a Codex read canary that prints REFUSED on its host (`python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live`; on the development host it printed INCONCLUSIVE on 2026-11-29, the CLI not being logged in); adapt and validate the service paths and sandbox before using another provider. Review and adjust its fixed paths before installation. It expects:
 
 - a dedicated `agents-debate` user/group;
 - the source checkout and Python 3.13 virtual environment at `/srv/agents-debate`;

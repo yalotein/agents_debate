@@ -175,28 +175,41 @@ def public_memory_url() -> str | None:
 _public_memory_url = public_memory_url
 
 
-def runners_status(window_s: int = RUNNER_WINDOW_S) -> RunnersStatus:
-    """Online runners seen via ``ad_runners`` (no hostnames or ids); empty when store is down."""
+def runner_rows(window_s: int = RUNNER_WINDOW_S) -> list[tuple]:
+    """The rows of ``ad_runners`` (kinds, version, started_at, last_seen_at; no hostnames or
+    ids), or none when the store does not answer: a caller that reads them fails closed."""
     import psycopg
 
     from .. import db
 
-    rows: list[tuple] = []
     try:
         with db.connect() as conn:
-            rows = conn.execute(
+            return conn.execute(
                 "SELECT kinds, version, started_at, last_seen_at"
                 " FROM agents_debate.ad_runners(%s)",
                 (window_s,),
             ).fetchall()
     except (ApiError, psycopg.Error):
-        rows = []
+        return []
 
+
+def kind_offered(kind: str) -> bool:
+    """Whether a live runner offers ``kind`` (ruling F98). A runner offers ``codex`` only where
+    ``AD_ENABLE_CODEX=1`` is set and its Codex read canary printed REFUSED on its host (ruling
+    F35), so this is that verdict as the service can read it: the service holds no agent CLI
+    login and asks no CLI (design 10)."""
+    return any(kind in (row[0] or ()) for row in runner_rows())
+
+
+def runners_status(window_s: int = RUNNER_WINDOW_S) -> RunnersStatus:
+    """Online runners seen via ``ad_runners`` (no hostnames or ids); empty when store is down."""
+    rows = runner_rows(window_s)
     enabled = {
         "claude_code": True,
-        # No runner offers Codex (no Codex read canary, ruling F35) and the service refuses its
-        # seats: the report never says it is on, whatever AD_ENABLE_CODEX is (TRUTH-1, CRITIC-2).
-        "codex": False,
+        # The service takes a codex seat only while a live runner offers the kind, which one does
+        # only where its Codex read canary printed REFUSED (rulings F35, F98): the report says
+        # what the service does, whatever AD_ENABLE_CODEX is (TRUTH-1, CRITIC-2).
+        "codex": any("codex" in (r[0] or ()) for r in rows),
         "a2a": _secret_key_ok(),
     }
     by_kind: dict[str, RunnerKindStatus] = {}

@@ -321,8 +321,8 @@ def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
     from ..runner.canary import REFUSED, read_canary, refusal
     from .cli import Client, _url
 
-    if ns.provider == "codex":  # D6, E13: there is no read canary for Codex yet
-        _say("cli.runner.codex_off", lang, prog="seat")
+    if ns.provider == "codex":  # a turn is run on the Claude Code CLI alone (``_speak``)
+        _say("cli.seat.codex_off", lang)
         return 2
     token = seat_token(ns, lang)
     if token is None:
