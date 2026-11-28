@@ -4,13 +4,15 @@ Design 10 section 5. Each accepted speech is committed in one transaction: the f
 statement, the accept-once update on its turn, the ``speech.accepted`` event and the engine
 snapshot (``engine_state``). A reclaimed debate starts the engine from that snapshot at the
 moderator; a turn its dead runner had open is expired with ``RUNNER_LOST``. A write that fails
-for the store's sake is tried again without asking the model again (B17); when the store stays
-away the debate is paused with ``store_unavailable``; a write it refuses for good (a CHECK) ends
-the debate ``failed`` with ``store_rejected``. The lease is renewed only while it lives (I-087):
-a runner silent for longer than one lease, and one cut off from the store for that long, gives
-the debate up as it does for any lost lease and leaves it as a crash leaves it. A stop or a lost
-lease kills the turn's CLI child through the debate's cancel event, which nothing clears
-(NEW-022). At each turn boundary the seat gets every intervention waiting for it, in order; they
+for the store's sake is tried again every 5 s without asking the model again (B17): the commit
+six times, then one write that stores what was produced and pauses the debate with
+``store_unavailable``. Each of them asks a lease that still lives (I-087), so all of them run
+inside the lease, more than 28 s of which is left when an outage begins: an outage that outlasts
+it leaves the debate as a crash leaves it, and the next claim asks the seat again. A write the
+store refuses for good (a CHECK) ends the debate ``failed`` with ``store_rejected``. A runner
+silent for longer than one lease gives the debate up the same way. A stop or a lost lease kills
+the turn's CLI child through the debate's cancel event, which nothing clears (NEW-022). At each
+turn boundary the seat gets every intervention waiting for it, in order; they
 are marked delivered in the transaction that stores the speech carrying them, and the ones still
 waiting when the debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses
 not counted) and a pause that went on too long (``pause_limit``) end the rounds at the judge with
@@ -43,7 +45,13 @@ logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 2.0  # how soon a stop or a lost lease reaches the turn in flight
 HEARTBEAT_SECONDS = 15.0
-STORE_TRIES, STORE_GAP, PAUSE_GAP = 6, 10.0, 30.0  # B17: 6 tries over about 60 s, then pause
+#: B17 inside one lease (I-087, ruling F102): a write every ``STORE_GAP`` seconds from the first
+#: failure on, the commit ``STORE_TRIES`` times and then the pause, each only while the lease
+#: lives. A lease has more than 28 s left when an outage begins (one lease, less a heartbeat and
+#: a poll at most), so the pause writes start at 25 s, and an outage that ends more than one gap
+#: before the lease runs out is caught by a write that lands; one that ends within a gap of it,
+#: or after it, is left as a crash leaves it.
+STORE_TRIES, STORE_GAP = 6, 5.0
 MAX_DURATION_MINUTES = 120
 
 
@@ -72,25 +80,25 @@ class Driver:
     # -- store -------------------------------------------------------------------------------
 
     def persist(self, work: Callable[[psycopg.Connection, Optional[str]], Any]) -> bool:
-        """Commit ``work`` (B17). After six failed tries ``work`` gets the pause reason, commits
-        what was produced and pauses the debate itself; then the result is False."""
-        for _ in range(STORE_TRIES):
+        """Commit ``work`` (B17): one write every ``STORE_GAP`` seconds from the first failure on,
+        the commit ``STORE_TRIES`` times and then the pause (``work`` stores what was produced
+        and pauses the debate), until one lands; the result says whether it was the commit. Each
+        write keeps to that clock, a try that took its time to be refused costs the next its
+        wait, because none of them outlives the lease: one that finds it run out is ``LeaseLost``,
+        like any other (I-087)."""
+        tries = 0
+        while True:
+            pause = None if tries < STORE_TRIES else "store_unavailable"
+            started = time.monotonic()
             try:
                 with store.held(self.claim) as conn:
-                    work(conn, None)
-                return True
+                    work(conn, pause)
+                return pause is None
             except psycopg.OperationalError as exc:
                 logger.warning("store write failed, trying again: %s", type(exc).__name__)
-            if self.abandoned.wait(STORE_GAP):
+            if self.abandoned.wait(max(0.0, STORE_GAP - (time.monotonic() - started))):
                 raise Abandoned
-        while True:  # no new turn now: commit what was produced and pause, until it lands
-            try:
-                with store.held(self.claim) as conn:
-                    work(conn, "store_unavailable")
-                return False
-            except psycopg.OperationalError:
-                if self.abandoned.wait(PAUSE_GAP):
-                    raise Abandoned from None
+            tries += 1
 
     def load(self) -> tuple[dict, list[dict], Optional[dict]]:
         with store.held(self.claim) as conn:

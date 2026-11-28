@@ -102,11 +102,12 @@ def test_a_stop_kills_the_turns_cli_child_and_ends_the_debate_stopped(tmp_path):
 
 
 def test_a_store_that_stays_away_pauses_the_debate_and_keeps_the_speech(tmp_path, monkeypatch):
+    """The schedule itself, with the production constants against the lease, is tier 1
+    (``test_store_outage.py``); here the real store is kept away past the commit tries."""
     bin_dir = fake_cli(tmp_path, seconds=3)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(drive, "STORE_TRIES", 2)
     monkeypatch.setattr(drive, "STORE_GAP", 0.2)
-    monkeypatch.setattr(drive, "PAUSE_GAP", 0.5)
     debate = first_in_queue(queue_debate())
     claim = store.claim("test-runner-pause", ["claude_code"])
     assert claim is not None and claim.debate_id == debate
