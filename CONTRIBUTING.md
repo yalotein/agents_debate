@@ -63,7 +63,7 @@ current work, and the branch they are against.
 ## Conventions
 
 - **Keep the docs true** — update documentation when you change architecture or functionality.
-- **No secrets** in code, docs, or commits. Use `.env` file for local development (see `.env.example`).
+- **No secrets** in code, docs, or commits. The Python examples load a repository `.env` when there is one (the template `.env.example` names one variable, `DEBATE_DEBUG`; see [ENVIRONMENT.md](ENVIRONMENT.md)), and the service and the runner never read `.env`: they take their settings from `secrets.env` ([docs/usage/secrets.md](docs/usage/secrets.md)). Both files are git-ignored and are never committed.
 - **Translation** — every document is written in English. The README, the install guide and the user guide also keep a Chinese mirror (`README_zh.md`, `docs/installation_zh.md`, `docs/user_guide_zh.md`) in step with their source. The one other Chinese document is the older `docs/resource_citations_zh.md`, a short note of its own and not a mirror.
 
 ## Project structure

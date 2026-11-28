@@ -22,7 +22,7 @@ Portable acceptance scripts and their safe invocation notes live in [`../tests/a
 - Claude Code CLI installed and logged in (Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35; see the README)
 - Network access to the selected model provider; search services are also contacted when web research is enabled
 
-Other operating systems and Python versions are not release-qualified by the standard CI workflow; operators must validate them in the target environment before relying on them.
+Other operating systems and Python versions are not release-qualified: this repository has no CI (ruling F12), and the local gate (`scripts/gate_local.sh`) proves only the host it runs on. Operators must validate them in the target environment before relying on them.
 
 ### Install and preflight
 
@@ -46,11 +46,7 @@ Do not publish raw CLI authentication/status output in an issue or test report; 
 
 ### Optional configuration
 
-```bash
-cp .env.example .env
-```
-
-A core debate does not require `.env`. Only add the integrations you use. `.env` is git-ignored and must never be committed. The authoritative variable names and security notes are in [`.env.example`](../.env.example); deployment guides do not duplicate that list. Database passwords and per-host settings of the tenant store live in `secrets.env` instead; see [secrets](usage/secrets.md).
+A core debate does not require `.env`: the service and the runner never read `.env`. They take their settings from `secrets.env`: `./scripts/gen_secrets.sh` makes it and `source scripts/secrets.sh` exports it to `agents-debate serve` and `agents-debate runner`; see [secrets](usage/secrets.md). The Python examples load a repository `.env` when there is one (`examples/quick_start.py`, `examples/run_provider_debate.py`; each runs without one), and the template [`.env.example`](../.env.example) names one variable, `DEBATE_DEBUG`, the debug-log switch, and no integration to add. `.env` is git-ignored and must never be committed.
 
 ### Start the API, the web app and a runner
 
@@ -187,7 +183,7 @@ agents_memory is a required prerequisite: it owns sign-in, workspaces and keys, 
 - agents_debate has no account system of its own: sign-in, workspaces and keys are agents_memory's. Network exposure is still decided at the tested ingress.
 - Provider speech duration is measured in minutes, not HTTP-request latency.
 - Debates are retained without an application-level age/count limit or automatic pruning. Monitor the database size and set an operator-owned capacity alert and retention policy appropriate for the deployment. Before any manual pruning, take and verify a backup, confirm the retention decision with the data owner, and test restoration.
-- Standard CI does not certify 24x7 operation, deployment concurrency, backup/restore, upgrade, or disaster recovery. Validate each claim in the target environment before relying on it.
+- The local gate does not certify 24x7 operation, deployment concurrency, backup/restore, upgrade, or disaster recovery. Validate each claim in the target environment before relying on it.
 
 ### Operator incident checklist (local/source deployment)
 

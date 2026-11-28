@@ -100,7 +100,7 @@ pip install -r requirements.txt
 pnpm -C web install --frozen-lockfile && pnpm -C web build
 
 # 3. 确认辩手引擎可用。它的登录状态在辩论开始时由一次沙箱内的调用探测；
-#    `claude auth status` 读取的是辩手不会加载的设置。
+#    `claude auth status` 读取的是辩手不会加载的设置，不能用来确认。
 claude --version
 
 # 4. 生成密钥，配置指向 agents_memory 的 AD_PG_ADDR / AD_PLATFORM_URL，并执行一次初始化与迁移
@@ -230,7 +230,7 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 
 - 📖 完整文档：[`docs/README.md`](docs/README.md)
 - 🏗️ 架构说明：[`docs/architecture.md`](docs/architecture.md) · API：[`docs/api.md`](docs/api.md)
-- 📁 仓库地图：Python 包 [`agents_debate/`](agents_debate/README.md) · Web 应用 [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · 智能体设置 [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
+- 📁 仓库地图：Python 包 [`agents_debate/`](agents_debate/README.md) · Web 应用 [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · 智能体设置 [`.claude/`](.claude/README.md) · GitHub 元数据 [`.github/`](.github/README.md)
 - 🐛 问题反馈：先搜索 [GitHub Issues](https://github.com/yalotein/agents_debate/issues)；安全敏感问题的报告中不得包含凭据、私密辩论内容或原始认证输出
 
 贡献来自 Yalotein 的开发 worker 与协作者。流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。

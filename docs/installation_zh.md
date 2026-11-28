@@ -6,7 +6,7 @@ agents_debate 的详细安装步骤。快速上手请看[主 README](../README_z
 
 ## 环境要求
 
-- **Python 3.13** —— 包元数据和 CI 都以这个版本为下限。
+- **Python 3.13** —— 包元数据以这个版本为下限（`pyproject.toml` 中的 `requires-python = ">=3.13"`）。
 - **Claude Code CLI**（`claude`）—— 请安装并登录：通过服务运行的辩手发言由它驱动。（只有在设置了 `AD_ENABLE_CODEX=1` 且 Codex 读取探测在本机打印 REFUSED 的地方才提供 Codex，裁定 F35：运行器启动时运行该探测，服务只在这样的运行器在线时接受 Codex 席位，进程内的 `CodexProvider` 也会询问它；Codex CLI 未登录时结论为 INCONCLUSIVE，所以 Claude Code 席位不需要安装 `Codex CLI`。）CLI 辩手不需要单独的 LLM API Key。辩手运行时带有 `--setting-sources ""`，所以只保存在 `~/.claude/settings.json` 里的登录状态不会生效：请在启动 agents_debate 的 shell 中导出该 CLI 的登录变量（`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`），或用 `claude setup-token` 设置 `CLAUDE_CODE_OAUTH_TOKEN`。就绪检查会运行一次沙箱内的 `claude -p` 调用（每个进程一次），无法登录时会报告未就绪。在有运行器提供 Codex 之前，服务会拒绝 `codex` 席位（见 README）。[Claude Code](https://claude.ai/code) · [Codex CLI](https://developers.openai.com/codex/cli)
 - **agents_memory** —— 辩论 API 用它验证用户的登录；记忆只通过它的 HTTP API 访问，这里不需要为它安装任何东西
 

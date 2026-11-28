@@ -4,6 +4,11 @@
 settings, which a debater never loads: neither is the product's login check. The login is probed
 by one sandboxed call, the read canary (``runner/canary.py``), when a debate starts. Three guides
 used to send the reader to those commands, and the environment guide listed one in its preflight.
+
+Both READMEs are held too (issue I-092): the quick start's step 3 of each is the install guide of
+its language, sentence for sentence, so a README names the command as its guide does. The English
+pair says ``never loads`` and the Chinese pair 不能用来确认: the command is named only as what it
+is not, in the words of the guide of that language.
 """
 
 from pathlib import Path
@@ -14,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 #: The sentence of each guide that says how the login is probed.
 PROBED = {
     "ENVIRONMENT.md": "its login is probed by one sandboxed call when a debate starts",
+    "README.md": "Its login is probed by one sandboxed call when a debate starts",
+    "README_zh.md": "由一次沙箱内的调用探测",
     "docs/DEPLOYMENT.md": "Its login is probed by one sandboxed call when a debate starts",
     "docs/installation.md": "Its login is probed by one sandboxed call when a debate starts",
     "docs/installation_zh.md": "由一次沙箱内的调用探测",

@@ -231,7 +231,7 @@ bash scripts/gate_local.sh --tier 2                            # the whole gate,
 
 - 📖 Full docs: [`docs/README.md`](docs/README.md)
 - 🏗️ Architecture: [`docs/architecture.md`](docs/architecture.md) · API: [`docs/api.md`](docs/api.md)
-- 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web app [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · CI [`.github/`](.github/README.md)
+- 📁 Repository map: Python package [`agents_debate/`](agents_debate/README.md) · web app [`web/`](web/README.md) · [`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) · agent settings [`.claude/`](.claude/README.md) · GitHub metadata [`.github/`](.github/README.md)
 - 🐛 Issues: search [GitHub Issues](https://github.com/yalotein/agents_debate/issues) first; security-sensitive reports must not contain credentials, private debate text, or raw authentication output
 
 Contributions come from the Yalotein dev worker and collaborators. Workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).

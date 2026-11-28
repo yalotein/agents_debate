@@ -43,7 +43,7 @@ The Vue app in `web/` needs Node 20 or newer and pnpm (`corepack enable pnpm`). 
 - `server` and `dev` extras are declared in `pyproject.toml`. There is no memory extra:
   agents_debate reaches agents_memory over HTTP only and never installs or imports it
 
-Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; CI installs the declared requirements and runs a dependency vulnerability audit against that resolution.
+Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; the local gate's `dependency-audit` step runs `pip-audit` on the installed packages (`scripts/gate_local.sh`).
 
 ## Preflight
 
@@ -57,7 +57,7 @@ Debaters and the judge need the local CLI, Claude Code, logged in (Codex only wh
 
 ## Runtime environment variables
 
-`.env.example` is the template of the current modes; copy it to `.env` for source-based runs. The tenant store and the services that arrive from Wave 4 on read `secrets.env` instead, made from `config/secrets.env.example`; see [docs/usage/secrets.md](docs/usage/secrets.md). Only the one uncommented safe default (`DEBATE_DEBUG=0`) is loaded by default. Uncomment optional credentials only for integrations you intend to use.
+`.env.example` is the template of the in-process examples, and it names one variable, `DEBATE_DEBUG` (`0`, off, by default). The Python examples load a repository `.env` when there is one (`examples/quick_start.py`, `examples/run_provider_debate.py`) and run without one. To reach the tenant store, the service and the runner never read `.env`: they take their settings from `secrets.env` instead, made from `config/secrets.env.example` and exported by `source scripts/secrets.sh`; see [docs/usage/secrets.md](docs/usage/secrets.md). `.env` is git-ignored and is never committed.
 
 | Variables | Purpose and scope |
 | --- | --- |
