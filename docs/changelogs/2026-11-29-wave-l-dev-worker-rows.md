@@ -584,8 +584,10 @@ author; and, as before, F79 to F82 and F84, and F85 to F96.
 - **The tier-2 driver does not build the app.** `tests/web/test_room_live.py` asserts the built app exists, so a run
   after a web change needs `pnpm -C web build` first (row L.4's note); the gate's web step builds it.
 - **Two files at their ceiling.** `web/src/stores/room.ts` and `web/src/pages/room/Room.vue` have 470 lines each, the
-  limit the size rule keeps for a file a review split; rows L.3 and L.4 kept their changes out of them for that reason.
-  It is dated on I-081's row, which is the row that asks for the split.
+  limit the size rule keeps for a file a review split (`LIMIT` less `ROOM`: 500 less 30); row L.3 kept its changes out
+  of them for that reason, and row L.4 out of `room.ts` and, in `Room.vue`, to one comment line (`540b7a0`, line 67
+  now), which took the file from 469 lines to the limit: the row's size test failed once on a two-line comment of its
+  own (row L.4, "Tests"). It is dated on I-081's row, which is the row that asks for the split.
 - **A plan row that is not a number.** The plan's generator reads rows whose id is a number and a number; the ids of
   wave L (`L.1` to `L.7`) are not matched, so the register of root causes and the remediation plan take no row of
   wave L. The remediation plan changed one line only, its row 0.4, for the reason given under "The records this step
@@ -595,8 +597,8 @@ author; and, as before, F79 to F82 and F84, and F85 to F96.
 - **The seven conditions** are restated in the handoff's State block as this wave leaves them; none changed its state.
   Condition 1 holds with the new counts; condition 2 holds but for the owner's items, two of which are now wave L's
   own (I-082's verdict and I-086's run); condition 3 does not hold for the same three parts, on the new tree;
-  condition 7 holds by these records, which had no independent read when this line was written; one read them later
-  and found five errors of record, corrected in the last section, none in a count or a state.
+  condition 7 holds by these records, which had no independent read when this line was written; two read them later
+  and found nine errors of record (five, then four), corrected in the last two sections, none in a count or a state.
 - **One hash of a lane in an older step of the tracker, seen by this step's token check and left as it was.** The Wave
   9 step's evidence (the tracker's line 69) opens with the lane's own head for that wave, a commit that is not an
   ancestor of the review branch (`git merge-base --is-ancestor` answers no); the same evidence names the review
@@ -763,3 +765,68 @@ any line not of its two known shapes, and by eye for all that are not a uuid.
 - The board and the register
   - 29 open rows of six cells and 68 closed rows of three, five rows changed; the register's eight rows on their own
     lines, 730 lines before and after.
+
+## Corrected after a second independent read
+
+A second independent reader read these records on 2026-11-29, after the first correction was committed, and found four
+errors (RV2-1 to RV2-4). Each was read again in the tree, or in this checkout's refs, before it was corrected. No
+status, count or state moved: the register's count line is as it was. The errors of a records step get no `NEW` id.
+
+- **RV2-1. A note said rows L.3 and L.4 kept their changes out of the two files at their ceiling.** Row L.4 kept its out
+  of `room.ts` but not of `Room.vue`: `540b7a0` added one comment line to `web/src/pages/room/Room.vue` (line 67 now),
+  which took the file from 469 lines to 470, the limit the size rule keeps for a file a review had to split (`LIMIT`
+  less `ROOM`, `tests/test_file_sizes.py`; the row's size test failed once on a two-line comment of its own: row L.4,
+  "Tests"). `2ca817a` touched neither file, and `git log f9addbd..598f31b -- web/src/pages/room/Room.vue
+  web/src/stores/room.ts` names `540b7a0` alone. Changed in place: the note "Two files at their ceiling" above.
+- **RV2-2. Board row I-081's dated note carried the same clause,** two clauses before its own statement that `540b7a0`
+  put one line above the clock tick. Changed in place.
+- **RV2-3. The plan's row L.5 dated four register rows; one was dated.** Its Closes cell read "NEW-157, NEW-576,
+  NEW-652 and NEW-676 (built 2026-11-29; the live verdict is the owner's: blocked)". The records step had dated NEW-157
+  alone ("New findings" above). The three others, fixed as records only by `dadce00`, still described a tree without
+  the canary as that records step had read it (`agents_debate/runner/canary.py` with Claude's canary alone;
+  `agents_debate/runner/__init__.py:56-57` refusing `codex`): true of `dadce00`, not of the wave's tree. The data was
+  wrong, so it was corrected and the register regenerated: the three statuses in `status_override.json` (107 keys,
+  three more) carry a dated clause saying on which tree they were read and that the canary is built since `6eb733b` on
+  its three paths (`codex_read_canary`, `agents_debate/runner/canary.py:183`; the runner,
+  `agents_debate/runner/__init__.py:74-78`; the in-process provider, `codex_off` at
+  `agents_debate/providers/codex_provider.py:52`; the service, `doctor.kind_offered` at
+  `agents_debate/service/doctor.py:196`), with I-082's live part the owner's. `python3 gen_new_findings.py` printed
+  `719 findings 24 open 26 Critical/High` (exit 0); three rows moved, 730 lines before and after. The plan's cell now
+  says what the four rows have in common: the canary each row names is built since `6eb733b`.
+- **RV2-4. The handoff described the pushed head two ways.** Its State block said each pull request "holds the commit
+  before the records that name it (`8ab7b6d` here, …)" and, two lines later, that the review branch's head on the
+  remote is `f9addbd`. The reflog of this checkout's remote-tracking ref shows three pushes: `8ab7b6d`, then `0949a29`,
+  then `f9addbd`; `8ab7b6d..f9addbd` holds `89001ef`, `0949a29` and `f9addbd`. The first sentence was true of the
+  first push only. Changed in place: the passage says what each pull request held at the first push, what pull request
+  #3 holds by the remote-tracking ref, and that what agents_memory's holds since is not known to this repository. The
+  changelog of 2026-11-28, whose section on the push says the same of the first push, has a dated line to the same
+  effect.
+
+**The other records.** The plan: row L.5's Closes cell, and its status line, which says the wave's records have had two
+independent reads. The handoff: the passage on the pull requests, and condition 7 (two reads, nine errors of record).
+The board: row I-081. The tracker: `updated_at` is the time of the history's 36th line (`records-corrected`); no
+step's status, evidence or `blocked_on` changed.
+
+**Checks run for this correction.** Run by the records step before this paragraph was written and once more after it
+was; the gates were not run by it. Every output was read: the redaction scan's 767 lines through a script that refuses
+any line not of its two known shapes, and by eye for all that are not a uuid.
+
+- From `<tmp>`: `python3 redact_scan.py`
+  - files 65 hits 766, the files, lines, counts and shapes of the earlier runs (760 uuid; 6 ip, example addresses on
+    the three lines named under "Checks run while writing these records"); no other pattern (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`
+  - No credential-shaped strings in tracked files. (exit 0)
+- From `<tmp>`: `python3 gen_register_plan.py <agents_debate checkout>/docs/review/2026-11-21-three-layer-review`
+  (the plan file is its input, and it changed)
+  - exit 0; the register, the remediation plan and the two fix lists came out byte for byte as committed.
+- A script of the records step over every line this correction adds to its eight files
+  - no hit under the scanner's eight patterns with its exemption, the lane worktree's name, or a home directory other
+    than the service one. Of 16 distinct commit-shaped tokens, 15 are commits on the review branch and one
+    (`c11abba5`) is agents_memory's commit, which this repository's object store does not hold and was not looked up
+    there: it stood in the handoff's sentence as committed. Three relative links, each resolving to its file.
+- The records
+  - the board keeps 29 open rows of six cells and 68 closed rows of three, one row changed; the register 730 lines,
+    three rows moved; the tracker parses (16 steps, `updated_at` equal to the time of the history's 36th line), and
+    its history is ASCII with the keys of the line before, its first 35 lines as committed.

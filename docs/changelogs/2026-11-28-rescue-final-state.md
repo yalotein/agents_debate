@@ -560,6 +560,10 @@ Checks run for the second correction:
   [#16](https://github.com/yalotein/agents_memory/pull/16); nobody has been asked to review them. Each holds the commit before the records that name it,
   `8ab7b6d` and `c11abba5`; the records commits follow on the same branches. Nothing was tagged or released, and no
   history was rewritten.
+- Dated 2026-11-29: this branch was pushed twice more after that push (`0949a29`, the correction of these records, and
+  `f9addbd`, the plan's wave L section), and by the remote-tracking ref of the review checkout pull request #3's head
+  is `f9addbd`: it holds the records and the plan, and not wave L's nine commits nor the records after them. What
+  agents_memory's pull request holds since its first push is not recorded in this repository.
 - The pre-push hook was not installed on the machine that pushed (`git config core.hooksPath` unset in both checkouts,
   and their hooks folders hold samples only), so no local gate ran at a push. The gates' results are those of the
   clean-environment run above. After them came the records commits: documents and the tracker only.

@@ -39,8 +39,8 @@ Current state of the repository for whoever picks it up next. Replace the
      with its board row.
   7. *The records describe the true final state, every blocked owner item named.* **Holds by the records of 2026-11-28**,
      which an independent reader read twice (seven errors of record, all Low, are corrected: the changelog's two last
-      sections), **and by those of wave L** (2026-11-29), which an independent reader has read once since (five errors of
-      record, corrected in the changelog's last section; none moved a count or a state).
+      sections), **and by those of wave L** (2026-11-29), which independent readers have read twice since (nine errors of
+      record, corrected in the changelog's two last sections; none moved a count or a state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -70,11 +70,13 @@ Current state of the repository for whoever picks it up next. Replace the
   review, neither merged, and nobody has been asked to review them:
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
-  against `main`; each holds the commit before the records that name it (`8ab7b6d` here, `c11abba5` in
-  agents_memory). The pre-push hook was not installed on the machine that pushed, so no local gate ran at a
-  push: the gates' results are the recorded runs. By the remote-tracking ref of this checkout the review branch's head
-  on the remote is `f9addbd` (the plan's wave L section), so the nine commits of the wave and the records after them
-  are not in the pull request, and nothing was pushed for them.
+  against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and by the remote-tracking ref of this
+  checkout the review branch's head on the remote is `f9addbd` (the plan's wave L section): pull request #3 holds
+  `8ab7b6d`, the records `89001ef`, their correction `0949a29` and `f9addbd`, and not the nine commits of the wave nor
+  the records after them, for which nothing was pushed. What agents_memory's pull request holds after its first push is
+  not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
+  installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
 - **Done:** Waves 1 to 10 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), in both
   repositories, and the join row (`J.1` to `J.9` and its Check), with agents_memory's remainder
