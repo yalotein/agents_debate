@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // The seat editor (design 32 section 7.4): name, stance, what to examine, and the part that depends on
-// the kind. A local agent picks its CLI and model; Codex is listed but not offered until its read
-// canary passes on a runner (ruling F35). A connected agent is one registered in this workspace. A
-// human seat goes to a member of the workspace. Per-seat rules and per-seat web research have no
-// request field yet, so they are not drawn (7.0); the "Advanced" panel arrives with them.
+// the kind. A local agent picks its CLI and model: Claude Code from the model list, Codex on its CLI's
+// own model (the web names no Codex model). Codex is offered while the doctor says a live runner
+// offers the kind, as the Agents page reads it (ruling F103), and listed disabled with its line
+// otherwise (ruling F35). A connected agent is one registered in this workspace. A human seat goes to
+// a member of the workspace. Per-seat rules and per-seat web research have no request field yet, so
+// they are not drawn (7.0); the "Advanced" panel arrives with them.
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../../api/client'
 import { agents_list, type Agent } from '../../api/debates'
@@ -15,7 +17,7 @@ import Modal from '../../components/Modal.vue'
 import { useSession } from '../../stores/session'
 import { useDraft } from './draft'
 import { health } from '../agents/agent'
-import { limits, MODELS, reservedName, STANCES, type DraftSeat } from './plan'
+import { claudeModel, limits, MODELS, reservedName, STANCES, type DraftSeat } from './plan'
 
 const props = defineProps<{ seat: DraftSeat; taken: string[] }>()
 const emit = defineEmits<{ save: [seat: DraftSeat]; close: [] }>()
@@ -31,8 +33,24 @@ const members = ref<Member[] | null>(null)
 const loadError = ref<ApiError | null>(null)
 const team = computed(() => workspaces.value?.find((w) => w.workspaceId === draft.ws)?.kind === 'team')
 const local = computed(() => form.value.kind === 'claude_code' || form.value.kind === 'codex')
+/** "Codex CLI", or the line that says the kind is not enabled, as the Agents page words it. */
+const codexLine = computed(() =>
+  t('debate.product_codex') + (draft.codexOffered ? '' : ` - ${t('setup.not_enabled')}`),
+)
 /** A remote agent is one registered in this workspace, of the seat's own kind (connected, or an endpoint agent). */
 const remote = computed(() => form.value.kind === 'connected' || form.value.kind === 'a2a')
+/** The models the seat may take: Claude Code's list, or for Codex the model the seat already has
+ * beside the CLI's own default (the web names no Codex model; one made over the API stays). */
+const models = computed((): readonly string[] =>
+  form.value.kind === 'codex' ? (form.value.model ? [form.value.model] : []) : MODELS,
+)
+watch(
+  () => form.value.kind,
+  (kind) => {
+    // A Claude Code model chosen before the seat turned Codex is not a Codex seat's.
+    if (kind === 'codex' && claudeModel(form.value.model)) form.value.model = null
+  },
+)
 const name = computed(() => form.value.name.trim())
 const nameError = computed(() =>
   !name.value ? t('setup.name_required')
@@ -93,14 +111,14 @@ function close(value: boolean) {
           <span class="label">{{ t('setup.product') }}</span>
           <select v-model="form.kind" class="input">
             <option value="claude_code">{{ t('debate.product_claude_code') }}</option>
-            <option value="codex" disabled>{{ t('debate.product_codex') }} - {{ t('setup.not_enabled') }}</option>
+            <option value="codex" :disabled="!draft.codexOffered">{{ codexLine }}</option>
           </select>
         </label>
         <label class="flex flex-col gap-2">
           <span class="label">{{ t('setup.model') }}</span>
           <select v-model="form.model" class="input">
             <option :value="null">{{ t('setup.model_default') }}</option>
-            <option v-for="model in MODELS" :key="model" :value="model">{{ model }}</option>
+            <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
           </select>
         </label>
       </template>

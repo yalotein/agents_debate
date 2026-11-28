@@ -75,6 +75,12 @@ describe('the create flow', () => {
     ]
     expect(problems(bad, 'Q').errors).toEqual(['names_unique', 'agent_missing', 'codex_off'])
     expect(problems(bad, 'Q').warnings).toEqual(['one_side', 'no_judge'])
+    // A Codex seat is taken as the service takes it: while a live runner offers the kind (what
+    // the doctor says, as the Agents page reads it; WL-1, ruling F103). A report that says
+    // nothing of the kind, or could not be read, is the same as none offering it.
+    expect(problems(bad, 'Q', true).errors).toEqual(['names_unique', 'agent_missing'])
+    expect(problems(bad, 'Q', undefined).errors).toContain('codex_off')
+    expect(problems(bad, 'Q', false).errors).toContain('codex_off')
   })
 
   it('refuses a seat named as the engine names its own lines, in any case, but lets the judge seat be Judge', () => {
@@ -114,6 +120,17 @@ describe('the create flow', () => {
     expect(inherited(fine, names)).toEqual(fine) // nothing the service refuses: as they were
     const claudeModel: DraftSeat[] = [{ name: 'Ada', stance: 'support', kind: 'codex', role: '', model: 'opus' }]
     expect(inherited(claudeModel, names)[0]).toMatchObject({ kind: 'claude_code', model: 'opus' })
+    // While a live runner offers the kind, a parent's Codex seats are its follow-up's, as they
+    // are: the seat's own model with them, the judge on Codex too (WL-1). Only the name the
+    // service refuses is put right.
+    expect(inherited(old, names, true).map((s) => [s.name, s.stance, s.kind, s.model, s.agent])).toEqual([
+      ['Agent A', 'support', 'human', null, undefined],
+      ['Agent B 2', 'oppose', 'codex', 'gpt-5', undefined],
+      ['Agent B', 'neutral', 'claude_code', 'opus', undefined],
+      ['Judge', 'judge', 'codex', null, undefined],
+    ])
+    expect(problems(inherited(old, names, true), 'Q', true).errors).toEqual([])
+    expect(problems(inherited(old, names, true), 'Q').errors).toEqual(['codex_off']) // the kind gone meanwhile
   })
 
   it('makes a connected or a2a seat whose agent is gone a Claude Code seat (ADWEB-30)', () => {

@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '../../api/client'
+import { system_doctor } from '../../api/agents'
 import {
   debates_create,
   debates_get,
@@ -17,7 +18,7 @@ import {
 import type { Member } from '../../api/identity'
 import { loadMemberNames, recordName, resolveName } from '../../components/names'
 import { useSession } from '../../stores/session'
-import { inherited, limits, toRequest, type Defaults, type DraftSeat } from './plan'
+import { codexOffered as offered, inherited, limits, toRequest, type Defaults, type DraftSeat } from './plan'
 
 export type Language = 'auto' | 'en' | 'zh'
 
@@ -86,6 +87,20 @@ export const useDraft = defineStore('draft', () => {
     for (const member of list) recordName(names.value, member.userId, member.email)
   }
 
+  /** Whether a live runner offers `codex` now, as the Agents page reads it (`system.doctor`; ruling
+   * F103): false until the report says so, and when the report cannot be read. The roster offers the
+   * kind exactly while this is true; the service refuses the seat when the draft is created or its
+   * roster is saved and no runner offers the kind, whatever this was when the roster was read. */
+  const codexOffered = ref(false)
+
+  async function readOffered(): Promise<void> {
+    try {
+      codexOffered.value = offered(await system_doctor())
+    } catch {
+      codexOffered.value = false // not read: the kind stays listed disabled, as with no runner
+    }
+  }
+
   const nameOf = (userId: string | null | undefined) => resolveName(names.value, useSession().me, userId)
 
   /** A new debate starts from the default seats, which the roster step then edits. */
@@ -125,7 +140,7 @@ export const useDraft = defineStore('draft', () => {
     parentDebate.value = null
     savedAt.value = null
     saveError.value = null
-    const [parent] = await Promise.all([debates_get(workspace, parentId), loadNames(workspace)])
+    const [parent] = await Promise.all([debates_get(workspace, parentId), loadNames(workspace), readOffered()])
     if (mine !== parentTicket) return
     parentDebate.value = parent
     fromDebateId.value = parent.id
@@ -141,9 +156,10 @@ export const useDraft = defineStore('draft', () => {
     // (I-056).
     const me = useSession().me?.userId ?? null
     seats.value = seats.value.map((seat) => (seat.kind === 'human' ? { ...seat, holder: me } : seat))
-    // What the service refuses (a reserved name, a Codex seat) is put right before the first
-    // create: the draft is made, and the roster step shows the seat to rename (ADWEB-20).
-    seats.value = inherited(seats.value, defaults)
+    // What the service refuses (a reserved name, a Codex seat while no live runner offers the kind)
+    // is put right before the first create: the draft is made, and the roster step shows the seat
+    // to rename (ADWEB-20). A parent's Codex seat is kept while the kind is offered (F103).
+    seats.value = inherited(seats.value, defaults, codexOffered.value)
   }
 
   function fillSeats(found: Debate) {
@@ -238,5 +254,6 @@ export const useDraft = defineStore('draft', () => {
   return {
     ws, debate, id, fromDebateId, parentDebate, topic, title, brief, language, seats, config, savedAt, saveError, names,
     carried, carry, uncarry, begin, beginFromParent, load, create, save, saveSeats, rememberMembers, nameOf,
+    codexOffered, readOffered,
   }
 })

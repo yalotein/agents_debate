@@ -201,6 +201,7 @@ fields of the seat's kind:
 | Seat kind | In the app | Who speaks | The drawer asks |
 | --- | --- | --- | --- |
 | `claude_code` | Local agent | An agent CLI started by the debate server's runner | "Agent CLI" (Claude Code CLI) and "Model" |
+| `codex` | Local agent · Codex CLI | A Codex CLI started by the debate server's runner, offered only where its read canary passed (below) | "Agent CLI" (Codex CLI) |
 | `connected` | Connected agent | An agent CLI on a member's own machine | "Registered agent" |
 | `a2a` | Remote agent | A remote A2A server that the runner calls over HTTPS | "Registered agent" |
 | `human` | Human seat | A member of the workspace | "Who takes this seat" |
@@ -216,9 +217,14 @@ fields of the seat's kind:
   agent's page, "Accept changed card" opens a dialog that lists the pinned card against the changed
   one, field by field (name, description, address, skills, capabilities); only the button inside
   that dialog accepts the card, and "Cancel" leaves the agent as it was.
-- The web app offers no Codex seat: "Codex CLI" is listed as "Not enabled on this server". The
-  CLI and the API take a `codex` seat only while a runner whose Codex read canary printed REFUSED
-  is live, and a runner offers the kind only where `AD_ENABLE_CODEX=1` is set (ruling F35);
+- A Codex seat is offered as the server takes it (ruling F103): "Codex CLI" is in the drawer's
+  "Agent CLI" list, and in the judge's list, while the Agents page shows Codex "Ready" (the
+  server's report says a runner whose Codex read canary printed REFUSED is live), and is listed
+  disabled as "Not enabled on this server" otherwise. The service takes a `codex` seat only while
+  such a runner is live, and a runner offers the kind only where `AD_ENABLE_CODEX=1` is set (ruling
+  F35); a draft made while the kind was offered is refused, at its create or when its roster is
+  saved, with `NO_RUNNER_FOR_KIND` once no such runner is live. The web app names no Codex model: a
+  Codex seat runs on its CLI's own model, unless the debate it follows gave it one.
   `python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` prints that
   verdict, which is INCONCLUSIVE from a Codex CLI that is not logged in.
 - "Remote agent" adds a seat for an endpoint agent registered in the workspace (a workspace owner
@@ -605,8 +611,9 @@ debate's creator or a workspace owner. A human seat of the follow-up is yours un
 who takes it: the review step and the roster show you under it, never the parent's holder. A seat
 the service no longer takes is put right before the draft is made, and the roster shows it to
 rename or to point at an agent again: a seat named as the engine names its own lines takes the
-default name of its letter, and a Codex seat (which the service takes only while a runner whose
-Codex read canary printed REFUSED is live), or a connected or a2a seat whose
+default name of its letter, and a Codex seat while no runner whose Codex read canary printed
+REFUSED is live (the same report the Agents page reads; the seat is kept as the parent had it,
+its model with it, while such a runner is live), or a connected or a2a seat whose
 agent was removed after the parent ended, becomes a Claude Code seat.
 
 ## The room's Memory tab

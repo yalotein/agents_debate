@@ -20,12 +20,19 @@ const { me } = storeToRefs(useSession())
 const { seats, topic } = storeToRefs(draft)
 const editing = ref<{ seat: DraftSeat; index: number | null } | null>(null)
 const people = computed(() => debaters(seats.value))
-const found = computed(() => problems(seats.value, topic.value))
+const found = computed(() => problems(seats.value, topic.value, draft.codexOffered))
+/** "Codex CLI", or the line that says the kind is not enabled, as the seat drawer words it. */
+const codexLine = computed(() =>
+  t('debate.product_codex') + (draft.codexOffered ? '' : ` - ${t('setup.not_enabled')}`),
+)
 const judge = computed({
-  get: () => (judgeOf(seats.value) ? 'claude_code' : 'none'),
+  get: () => {
+    const found = judgeOf(seats.value)
+    return !found ? 'none' : found.kind === 'codex' ? 'codex' : 'claude_code'
+  },
   set: (value: string) => {
     const rest = debaters(seats.value)
-    seats.value = value === 'none' ? rest : [...rest, { name: t('setup.judge_name'), stance: 'judge', kind: 'claude_code', role: '' }]
+    seats.value = value === 'none' ? rest : [...rest, { name: t('setup.judge_name'), stance: 'judge', kind: value as Kind, role: '' }]
     save()
   },
 })
@@ -108,6 +115,8 @@ function three() {
       <span class="label">{{ t('setup.judge') }}</span>
       <select v-model="judge" class="input" :disabled="!online">
         <option value="claude_code">{{ t('debate.product_claude_code') }}</option>
+        <!-- As the seat drawer lists it (ruling F103): offered while a live runner offers the kind. -->
+        <option value="codex" :disabled="!draft.codexOffered">{{ codexLine }}</option>
         <option value="none">{{ t('setup.no_judge') }}</option>
       </select>
       <span class="small text-secondary">{{ t('setup.judge_help') }}</span>

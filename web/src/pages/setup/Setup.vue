@@ -37,7 +37,7 @@ const workspace = computed(() => workspaces.value?.find((item) => item.workspace
 const host = computed(() => !debate.value || debate.value.createdBy === me.value?.userId || workspace.value?.role === 'owner')
 const step = computed<Step>(() => (host.value ? ((route.params.step as Step) ?? 'topic') : 'review'))
 const index = computed(() => STEPS.indexOf(step.value))
-const found = computed(() => problems(seats.value, topic.value))
+const found = computed(() => problems(seats.value, topic.value, draft.codexOffered))
 const sum = computed(() => estimate(seats.value, config.value.rounds))
 const error = ref<ApiError | null>(null)
 const loadingParent = ref(false)
@@ -56,14 +56,17 @@ async function load() {
       if (fromQuery.value) {
         loadingParent.value = true
         try {
+          // It reads the doctor's report itself: a parent's Codex seat is kept or put right by it.
           await draft.beginFromParent(ws.value, fromQuery.value, starting())
         } finally {
           loadingParent.value = false
         }
         return
       }
+      void draft.readOffered() // whether a live runner offers `codex` (F103): the roster reads it
       return draft.begin(ws.value, typeof route.query.topic === 'string' ? route.query.topic : '', starting().seats)
     }
+    void draft.readOffered()
     await draft.load(ws.value, debateId.value)
     if (debate.value?.status !== 'draft') await router.replace(`${base.value}/${debateId.value}`)
   } catch (caught) {

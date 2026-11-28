@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // One seat, read the same way everywhere (design 31 section 2.5): letter, stance tile and word, the
-// name, then its kind. A judge has the scale icon and no tile. An imported seat (ruling F30) says
-// which provider the archive named. Names and providers are text from other people: interpolated,
-// never HTML.
+// name, then its kind. A judge has the scale icon and no tile. A Codex seat names its product beside
+// the kind's word: two local agents read alike otherwise, and the web seats both (ruling F103). An
+// imported seat (ruling F30) says which provider the archive named. Names and providers are text from
+// other people: interpolated, never HTML.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Seat, SeatOut } from '../api/debates'
@@ -26,7 +27,7 @@ const provider = computed(() => ('importedProvider' in props.seat ? props.seat.i
     <span class="label">{{ t(`debate.stance_${seat.stance}`) }}</span>
     <span class="name">{{ seat.name }}</span>
     <span v-if="!compact" class="badge label kind" :class="{ remote: seat.kind === 'connected' || seat.kind === 'a2a' }">
-      <component :is="kindIcon" v-if="kindIcon" :size="14" aria-hidden="true" />{{ t(`debate.kind_${seat.kind}`) }}
+      <component :is="kindIcon" v-if="kindIcon" :size="14" aria-hidden="true" />{{ t(`debate.kind_${seat.kind}`) }}<template v-if="seat.kind === 'codex'"> · {{ t('debate.product_codex') }}</template>
     </span>
     <span v-if="!compact && seat.model" class="small text-secondary">{{ seat.model }}</span>
     <span v-if="!compact && holder" class="small text-secondary holder">{{ holder }}</span>
