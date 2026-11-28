@@ -15,8 +15,8 @@ and `4a980994` (agents_memory, `rescue/2026-11-21-memory-hardening`). They recor
 2026-11-27 (`3cb49f0`) could not: what was closed after the final whole-system review (its remainder), both gates as a
 clean environment ran them on the final trees, and, condition by condition, where the goal stands and what waits on the
 owner. The records step ran no gate, no tier-2 test and no live check; what it ran itself is in "Checks run while
-writing these records", and what the correction ran in the section after it. Every commit named here is the one its
-review branch carries.
+writing these records", and what its two corrections ran in the two sections after it. Every commit named here is the
+one its review branch carries.
 
 ## The remainder: what was closed after the final review, before these records
 
@@ -124,8 +124,9 @@ The goal's "Done when" list, in its order. Each state is followed by its evidenc
    or a High.
 7. **docs/HANDOFF.md, the plans board, the issue list, the changelog and the tracker describe the true final state,
    including every blocked owner item. Holds by these records**, which close NEW-695 and are listed under "The records
-   this step wrote". An independent reader has read them once: four errors of record, all Low, corrected in the commit
-   after the first, under "Corrected after an independent reader read these records"; the scans found nothing.
+   this step wrote". An independent reader has read them twice: four errors of record in the first read (FR-1 to FR-4)
+   and three in the second (REVERIFY-3 to REVERIFY-5), all Low, each corrected in the commit after it, under the two
+   "Corrected" sections at the end of this entry; the scans found nothing both times.
 
 ## Every blocked owner item
 
@@ -189,9 +190,11 @@ F96 (wave K) are product choices the owner may flip on the pull request.
 
 ## Both gates as run in the clean environment
 
-The coordinator's script ran both on 2026-11-28, on the trees its summaries name. The summaries are its record's,
-each without its last line, the folder of the step logs on the host that ran it, and the second without the indented
-lines of its e2e step's skips, which are counted below. agents_debate (`tier: 2`):
+The coordinator's script ran both on 2026-11-28, on the trees its summaries name. The summaries are the gate's own
+summary blocks, as the coordinator's record holds them (its script slices each from the gate's output between the two
+marker lines and hands it on: `clean_gates.dwf.ts`, lines 134 to 137 and 305 to 306); the indented lines the second
+block spends on its e2e step's skips are left out here and counted below, from the step's log. agents_debate
+(`tier: 2`):
 
 ```
 == gate_local summary ==
@@ -376,9 +379,12 @@ of wave K, stays the last.
   of this entry put it "in the clean-environment gate" and "on the final tree", and the board's row I-068, the handoff's
   Agent CLI login bullet and the tracker's `main.next_evidence` said the same (FR-1, under "Corrected after an
   independent reader read these records").
-- **The e2e skip lines.** The record's copy of agents_memory's summary lists 31 of the step's 32 lines marked SKIPPED;
-  the step's log holds the thirty-second, `tests/extensions/test_ragflow_cross_tenant_live.py:235`. The counts above
-  are the log's.
+- **The e2e skip lines.** The step's log holds 32 lines marked SKIPPED, and the counts above are its. The gate prints
+  every SKIPPED line of that log in its summary, indented under the step (`scripts/gate_local.sh:290` in
+  agents_memory), and the coordinator's record holds that summary, so all 32 are there too,
+  `tests/extensions/test_ragflow_cross_tenant_live.py:235` the thirteenth, in the log's order. The first version of
+  this note said the record listed 31 and the log alone held the thirty-second, and the paragraph under "Both gates"
+  said the record came without the indented lines: both were the records step's misreading of the record (REVERIFY-4).
 - **The chance of NEW-698.** The ask that ordered these records says "about one run in ninety"; the fix commit's
   message says "about once in seventy runs". Both are in the register row, with this step's own count over the test:
   two requests a run, each with a request id that is a canonical UUID (`agents_memory/platform/error_handlers.py:141`),
@@ -486,3 +492,61 @@ Checks run for the correction:
   correction adds, and over its commit message: no hit; the five documentation test files print `40 passed`;
   `scan_secrets.py` prints `No credential-shaped strings in tracked files.`; and in agents_memory, its tree unchanged,
   the three documentation test files print `60 passed`.
+
+## Corrected after a second read
+
+An independent reader read these records again, after `4ca2060`, and found three places, all Low (REVERIFY-3 to
+REVERIFY-5); the scans found nothing. One data file of the findings was wrong this time (REVERIFY-5: the evidence of
+NEW-699), so its row was corrected in the coordinator's `new_extra_remainder.json` and the new-findings file was
+generated again: the generator printed `700 findings 12 open 26 Critical/High`, and only NEW-699's line changed. The
+register, the remediation plan and the two fix lists came out byte for byte as committed. The correction was written
+on 2026-11-28, in a third records commit on the same branch. agents_memory's records (`c11abba5`) hold none of the
+three and are unchanged.
+
+- **REVERIFY-3: the plan's status line still placed the debater's login among the gates' parts.** It said "three of
+  their parts wait on the owner (the rotation, the debater's login and Docker's engine)": FR-1's placement, in an
+  eighth place that the first correction did not touch. Neither gate has a step that needs the login. By both
+  summaries, the parts of agents_debate's gate that wait are `secrets-history` (the rotation) and, for Docker's engine,
+  `container-audit` and the runner image test of `tier2`; the part of agents_memory's is `image`; and
+  `grep -n -i canary scripts/gate_local.sh` prints no line. The line says now that two of the gates' parts wait on the
+  owner (the rotation and Docker's engine) and that the read canary of condition 3, which is no step of either gate,
+  waits on the debater's login. The other sentences that name the login with the rotation and Docker's engine (the
+  handoff's State heading, the plans board, the tracker's `main.status`) are about condition 3, whose clause the canary
+  is, and stand.
+- **REVERIFY-4: a note about the coordinator's record that the record does not bear out.** The note on the e2e skip
+  lines said the record's copy of agents_memory's summary lists 31 of the step's 32 lines, and the handoff said the
+  same in a parenthesis; the paragraph under "Both gates" said the record's second summary came without the indented
+  lines of the skips. Read again for the correction: the gate prints every SKIPPED line of its e2e log in its summary,
+  indented under the step (`scripts/gate_local.sh:290` in agents_memory), and the coordinator's script slices the
+  gate's summary block from its output and hands it on as the record (`clean_gates.dwf.ts`, lines 134 to 137 and 305
+  to 306). The reader, who held the record, found all 32 lines there, `tests/extensions/test_ragflow_cross_tenant_live.py:235`
+  the thirteenth, in the log's order. The records step cannot read the record again, and says so: its "31" and its
+  "without the indented lines" were its misreading of it, and both sentences are withdrawn. The counts (32: one, four,
+  and 27 of which four) were the step log's and stand.
+- **REVERIFY-5: the hours of NEW-699's failing run were the commit message's, not the log's.** The row's evidence,
+  quoting `2f33031`'s message, dated the failing tier-2 run "08:12 to 08:32 by the host's clock". The run was the
+  gate's on `5ff14df`: its `tier2.log` was last written at 08:25:26, and its last line reads `2 failed, 189 passed, 1297
+  deselected in 1166.66s (0:19:26)`, its two failures `test_two_browsers_every_page_and_the_keyboard` (at line 141)
+  and `test_the_runner_image_completes_a_debate_with_the_cli_on_its_path`; its setup logs were written at 08:05:45 to
+  08:05:58. So the step ran from about 08:06 to 08:25. The host's gate folders hold two tier-2 logs of that day, this
+  one and the run on `2f33031` (about 09:26 to 09:47), and neither at the message's hours. The row names the log's hours
+  and keeps the message's as its own.
+
+Checks run for the second correction:
+
+- From `<tmp>`: `python3 gen_new_findings.py`, after the data changed
+  - 700 findings 12 open 26 Critical/High (exit 0); `git diff` of the generated file: one line, NEW-699's.
+- From `<tmp>`: `python3 gen_register_plan.py <agents_debate checkout>/docs/review/2026-11-21-three-layer-review`
+  - the register, the remediation plan and the two fix lists byte for byte as committed.
+- The logs: `grep -c SKIPPED` on the e2e log of the memory gate's run on `4a980994` prints 32, and its thirteenth
+  SKIPPED line is `tests/extensions/test_ragflow_cross_tenant_live.py:235`; `stat` and `tail` on the tier-2 logs of
+  the debate gate's run on `5ff14df` print the times and the last line above; the debate gate folders with a tier-2
+  log written that day number two.
+- The tracker: the review venv's yaml module parses it (version 2, 15 steps); its history has 30 lines, the last of
+  the action `records-corrected`, with the keys of the line before and the time of the tracker's `updated_at`.
+- Step C, as "Checks run while writing these records" lists its commands, run again on the corrected tree, every
+  output read in full: `python3 redact_scan.py` prints `files 65 hits 766`, the same lines as before both corrections
+  (760 uuid, 759 of them the ids in the live-proof bundle; 6 ip, example addresses); the same patterns by hand over
+  every line the correction adds, and over its commit message: no hit; the five documentation test files print
+  `40 passed`; `scan_secrets.py` prints `No credential-shaped strings in tracked files.`; and in agents_memory, its
+  tree unchanged, the three documentation test files print `60 passed`.

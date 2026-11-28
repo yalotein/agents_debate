@@ -33,8 +33,8 @@ Current state of the repository for whoever picks it up next. Replace the
   6. *The final whole-system review round found no new Critical or High.* **Holds:** its third round found 41 in its
      two parts (the lenses' 33 and the reader of the fixes' 8), six Medium and 35 Low; what came after the review, the
      independent read of the remainder and the gates' two chance failures, is nine rows, two Medium and seven Low.
-  7. *The records describe the true final state, every blocked owner item named.* **Holds by these records**, read once
-     by an independent reader: four errors of record, all Low, are corrected (the changelog's last section).
+  7. *The records describe the true final state, every blocked owner item named.* **Holds by these records**, read twice
+     by an independent reader: seven errors of record, all Low, are corrected (the changelog's two last sections).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -189,12 +189,12 @@ Current state of the repository for whoever picks it up next. Replace the
   Its `image` step does not run in `--fast` mode (I-089); the full mode's last run is on `917fe882`, and no product
   source changed between `917fe882` and `4a980994`. Its e2e step's 32 skips, counted in the gate's e2e log: one test
   for the A2A fleet's keys unset, the four `tests/ui` browser suites (I-090) and 27 disposable-RAGFlow QA opt-ins,
-  four of them also naming the QA DSN. (The summary the coordinator's record holds lists 31 of the 32 skip lines; the
-  log holds the thirty-second.) The same two gates on the trees before the remainder, on the coordinator's host, are in
-  [the final review's changelog](changelogs/2026-11-27-final-whole-system-review.md): agents_debate's on `3d9d49c` passed
-  every step but `secrets-history`; agents_memory's full gate on `917fe882` passed every step, `image` among them. The
-  records step ran neither gate. Install the hook once: `git config core.hooksPath scripts/hooks`. `uv sync --all-extras`
-  installs every gate tool. agents_debate needs agents_memory `3ef13fb6` or later, on
+  four of them also naming the QA DSN. (The gate's summary, which the coordinator's record holds, lists each of them
+  under the step, as the log does.) The same two gates on the trees before the remainder, on the coordinator's host,
+  are in [the final review's changelog](changelogs/2026-11-27-final-whole-system-review.md): agents_debate's on
+  `3d9d49c` passed every step but `secrets-history`; agents_memory's full gate on `917fe882` passed every step, `image`
+  among them. The records step ran neither gate. Install the hook once: `git config core.hooksPath scripts/hooks`.
+  `uv sync --all-extras` installs every gate tool. agents_debate needs agents_memory `3ef13fb6` or later, on
   `rescue/2026-11-21-memory-hardening` (deploy it first): for the rule that a labelled source attaches to the finding of
   its label, a platform that carries migration 0026, as `3ef13fb6` and every later commit do (an older one, such as
   `a9c1f205`, matches a source by its text); the front door's handshake also names `with_items`, in the platform since
