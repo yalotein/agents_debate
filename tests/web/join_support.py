@@ -257,8 +257,15 @@ def speak(
 
 
 def in_order(page, sentences: list[str]) -> None:
-    """The stream shows each of ``sentences``, each in a speech of its own, in this order."""
-    texts = page.locator("article.speech").all_inner_texts()
+    """The stream shows each of ``sentences``, each in a speech of its own, in this order.
+
+    By text content, not ``innerText`` (NEW-699): the stream's items are ``content-visibility:
+    auto``, and the browser paints an item's contents in the frame after the item arrives, not when
+    it lands; until then, and again once it is far from the window, a speech has an empty
+    ``innerText`` though its text is in the DOM. Each sentence lies within one line of its speech,
+    where the two are the same words.
+    """
+    texts = page.locator("article.speech").all_text_contents()
     places = [
         next((i for i, text in enumerate(texts) if sentence in text), None)
         for sentence in sentences

@@ -50,7 +50,19 @@ def debate(api: httpx.Client, team: str, holder: str, interventions: str = "all"
 
 
 def messages(page) -> list[str]:
-    return [text.strip() for text in page.locator(".message .prose").all_inner_texts()]
+    """The text of each message the room's stream shows, in its order.
+
+    By text content, not ``innerText`` (NEW-699). The stream's items are ``content-visibility:
+    auto`` (``Transcript.vue``), and the browser paints the contents of an item in the frame after
+    the item arrives, not when it lands: until then, and again once it is far from the window,
+    Chromium gives the item an empty ``innerText`` while its text is in the DOM. ``has_text`` reads
+    that text and ``to_be_visible`` asks for a box, which the item has from the start, so neither
+    waits for the paint, and a reader of ``innerText`` on the next line reads a note that has just
+    landed as blank unless that frame has run (the gate's tier 2 of 2026-11-28 read the second note
+    as ``''``). ``textContent`` puts no line between a message's paragraphs and keeps the spacing as
+    typed; the messages compared here are one line.
+    """
+    return [text.strip() for text in page.locator(".message .prose").all_text_contents()]
 
 
 def test_two_browsers_share_one_live_room(tmp_path):
