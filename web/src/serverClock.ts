@@ -1,0 +1,55 @@
+// The server's clock, as far as the browser can know it (design 34 section 9.3 step 4; I-080).
+//
+// Every timestamp the server sends, a turn's deadline, an event's time, a last poll, is on the
+// server's clock, and the browser's own may stand minutes from it. The API client reads the `Date`
+// header of each answer (`api/client.ts`): the two are the same origin, and the server that
+// answers writes its own time there (uvicorn's default header; a reverse proxy in front may write
+// its host's instead, which on the accepted topology is the same host). No stream frame carries a
+// time, and a stream's headers cannot be read, so the stream measures nothing.
+//
+// The header names the second and no fraction of it, and the server re-reads its clock once a
+// second (uvicorn's default header): the offset is kept in whole seconds and the browser's own
+// fraction is kept, so the room's clock turns second by second as before, on the server's seconds.
+// A measure reads at worst two seconds behind the server's clock and one ahead of it.
+//
+// Measured at connect and again on each later answer: a browser's clock that is corrected while
+// the page is open is followed at the next answer. A measure that stands within a second of the
+// kept one leaves it, being the header's own rounding: followed, it would move a clock that is
+// right back and forth by a second at every answer. So an offset that moved by less than two
+// seconds stays as it was, for at most a second of it. Until a measure is had, the browser's clock
+// stands in for the server's.
+//
+// The offset is plain state, not a ref: the room's clocks are worked out again at each tick
+// (`Room.vue` reads `now` every second), and a measure is had before the room draws.
+
+const SECOND = 1000
+
+/** How far the server's clock stands from the browser's, in whole seconds; 0 until a measure is had. */
+let offset = 0
+let measured = false
+
+/** The `Date` header of an answer, as `headers.get` gives it. None, or one that does not read,
+ * measures nothing: the last measure stands. `browserNow` is the browser's clock as the answer came. */
+export function noteServerDate(date: string | null, browserNow = Date.now()): void {
+  const server = date === null ? Number.NaN : Date.parse(date)
+  if (Number.isNaN(server)) return
+  const found = server - Math.floor(browserNow / SECOND) * SECOND
+  if (!measured || Math.abs(found - offset) > SECOND) offset = found
+  measured = true
+}
+
+/** A moment of the browser's clock, on the server's. */
+export function serverTime(browserNow: number): number {
+  return browserNow + offset
+}
+
+/** Now, on the server's clock. */
+export function serverNow(): number {
+  return serverTime(Date.now())
+}
+
+/** What a test runs after itself: no measure, the browser's clock again. */
+export function resetServerClock(): void {
+  offset = 0
+  measured = false
+}

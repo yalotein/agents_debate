@@ -12,6 +12,7 @@ import { seats_assign, seats_release, type SeatOut } from '../../api/debates'
 import ErrorBlock from '../../components/ErrorBlock.vue'
 import SeatLine from '../../components/SeatLine.vue'
 import { absolute, when } from '../../format'
+import { serverTime } from '../../serverClock'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { mutedSeats, type Turn } from './live'
@@ -37,6 +38,9 @@ const shown = computed(() => presence.value.slice(0, 30))
 /** A connected agent's last poll of `turns.next`, from `agents.list`, by the agent's id (the
  * seat's `agent` is its name); blank until that is known. */
 const lastSeen = (seat: SeatOut): string | null => (seat.kind === 'connected' && seat.agentId ? (agentSeen.value.get(seat.agentId) ?? null) : null)
+/** That last poll in relative words, against the server's clock: `lastSeenAt` is the server's time,
+ * and the browser's own clock may stand minutes from it (`serverClock.ts`; I-080). */
+const seenAgo = (at: string) => when(at, serverTime(props.now ?? Date.now()))
 
 function state(seat: SeatOut): string {
   if (props.turn?.seat.id === seat.id) return props.turn.offered ? t('room.state_offered') : t('room.state_turn')
@@ -76,7 +80,7 @@ async function take(seat: SeatOut, release: boolean) {
             </template>
             <template v-else-if="seat.kind === 'human'"> - {{ t('room.open_seat') }}</template>
             <template v-else-if="lastSeen(seat)">
-              - <time :datetime="lastSeen(seat)!" :title="absolute(lastSeen(seat)!)" data-testid="seat-last-seen">{{ t('room.seat_last_seen', { when: when(lastSeen(seat)!, now) }) }}</time>
+              - <time :datetime="lastSeen(seat)!" :title="absolute(lastSeen(seat)!)" data-testid="seat-last-seen">{{ t('room.seat_last_seen', { when: seenAgo(lastSeen(seat)!) }) }}</time>
             </template>
           </span>
         </div>

@@ -64,6 +64,7 @@ const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates/${id.val
 // The debate's one link (design 30 section 1), with what the room's link names: it opens the room,
 // or the report once the debate has ended, as this reader sees it.
 const link = computed(() => `${window.location.origin}${base.value}${route.fullPath.slice(route.path.length)}`)
+// The browser's clock, ticked each second: a helper that holds a server timestamp against it reads it on the server's (`serverClock.ts`, I-080).
 const now = ref(Date.now())
 const tick = setInterval(() => (now.value = Date.now()), 1000)
 const prefill = ref<ComposerPrefill | null>(null)

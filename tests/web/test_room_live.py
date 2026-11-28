@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 import signal
+import time
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -218,4 +220,96 @@ def test_the_room_says_why_a_queued_debate_waits(tmp_path):
                     " AND status IN ('queued', 'running', 'paused')",
                     ([waiting, *taken],),
                 )
+            browser.close()
+
+
+def test_the_rooms_timer_follows_the_servers_clock(tmp_path):
+    """I-080 (NEW-557): the room's timer reads the server's clock. The offset between the server's
+    clock and the browser's is measured from the ``Date`` header of the room's answers, so a
+    browser whose own clock stands 90 seconds from the server's shows the turn as every other
+    reader sees it. A real runner offers the human seat's turn; the browser's clock is set 90
+    seconds ahead of the server's, then 90 behind, then thirty seconds before the turn's deadline,
+    and each time the room is opened anew (the measure is taken at connect): the strip counts the
+    turn on the server's clock alone, and says nothing of time left with more than a minute of it.
+    The arithmetic and the words are ``web/src/turnTimer.test.ts`` and ``web/src/serverClock.test.ts``.
+    """
+    from tests.store.support import connect
+    from tests.web.test_two_browsers_live import session
+
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        debate_id = debate(api, team, b.user_id)
+        path = f"/ad/v1/w/{team}/debates/{debate_id}"
+        lin = next(s["id"] for s in api.get(path).json()["seats"] if s["kind"] == "human")
+        runner = start_runner(fake_cli(tmp_path, seconds=2.0), tmp_path / "runner.log")
+        browser = pw.chromium.launch()
+        try:
+            offered = None
+            for _ in range(120):  # the runner speaks for Ana, then the turn is offered to Lin
+                events = api.get(f"{path}/events", params={"after_seq": 0}).json()["items"]
+                offered = next(
+                    (e for e in events if e["type"] == "turn.offered" and e["seat_id"] == lin),
+                    None,
+                )
+                if offered:
+                    break
+                time.sleep(0.5)
+            assert offered, "the human seat's turn was not offered"
+            at = datetime.fromisoformat(offered["at"])
+            deadline = datetime.fromisoformat(offered["payload"]["deadline_at"])
+            assert deadline - at == timedelta(seconds=900)  # a human seat's speech limit
+
+            host = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                storage_state=session(browser, base, a.email),
+            ).new_page()  # fmt: skip
+            room = f"{base}/w/{team}/debates/{debate_id}/room"
+            ahead, behind = timedelta(seconds=90), timedelta(seconds=-90)
+            clocks = [
+                ("90 seconds ahead of the server's", lambda: datetime.now(UTC) + ahead),
+                ("90 seconds behind the server's", lambda: datetime.now(UTC) + behind),
+                ("thirty seconds before the deadline", lambda: deadline - timedelta(seconds=30)),
+            ]
+            for said, browser_clock in clocks:
+                host.clock.set_fixed_time(browser_clock())  # Date alone: the page's timers run on
+                host.goto(room)
+                expect(host.get_by_text("Waiting for Lin")).to_be_visible(timeout=15000)
+                read = re.fullmatch(
+                    r"(\d+):(\d\d) / (\d+):(\d\d)",
+                    host.locator(".timer .mono").text_content().strip(),
+                )
+                assert (
+                    read
+                ), f"the strip's timer, with the browser's clock {said}: {host.locator('.timer').text_content()}"
+                used = int(read[1]) * 60 + int(read[2])
+                served = (
+                    datetime.now(UTC) - at
+                ).total_seconds()  # how long the turn has been open, by the server
+                assert (
+                    abs(used - served) <= 5
+                ), f"the strip read {read[0]} with the browser's clock {said}; the server's count is {served:.0f}"
+                expect(host.locator(".timer")).not_to_contain_text(
+                    "left"
+                )  # a quarter of an hour is left
+                expect(host.get_by_test_id("time-up")).to_have_count(0)
+
+            assert api.post(f"{path}/stop").status_code == 200
+            expect(host.get_by_role("link", name="Read the report").first).to_be_visible(
+                timeout=30000
+            )
+        finally:
+            runner.send_signal(signal.SIGTERM)
+            runner.wait(timeout=60)
+            if api.get(path).json()["status"] not in ("completed", "stopped", "failed"):
+                with connect("owner") as conn:  # a failed run leaves no debate running
+                    conn.execute(
+                        "UPDATE agents_debate.debates SET status = 'failed', runner_id = NULL,"
+                        " lease_until = NULL, ended_at = now() WHERE id = %s"
+                        " AND status IN ('queued', 'running', 'paused')",
+                        (debate_id,),
+                    )
             browser.close()

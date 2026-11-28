@@ -2,6 +2,7 @@
 import type { Agent, CardChanged, CardFacts, CardSkill } from '../../api/agents'
 import type { ApiError } from '../../api/client'
 import type { Status } from '../../api/debates'
+import { serverNow } from '../../serverClock'
 
 /** A seat polls `turns.next` at least every 25 s (`agents-debate seat`), and each poll stamps it. */
 export const ONLINE_S = 60
@@ -14,10 +15,12 @@ export interface BlockingDebate {
   status: Status
 }
 
-/** Derive health & verification state for both connected and remote A2A agents. */
+/** Derive health & verification state for both connected and remote A2A agents. `lastSeenAt` is the
+ * server's time, so "now" is the server's clock too, as measured from an answer (`serverClock.ts`;
+ * I-080): against the browser's own, a clock minutes ahead read every agent offline. */
 export function health(
   agent: Pick<Agent, 'lastSeenAt'> & Partial<Pick<Agent, 'kind' | 'status' | 'lastErrorCode'>>,
-  now = Date.now(),
+  now = serverNow(),
 ): Health {
   if (agent.kind === 'a2a') {
     if (agent.status === 'healthy') return 'ready'

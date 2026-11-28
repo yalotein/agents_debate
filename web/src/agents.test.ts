@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { call } from './api/client'
 import { health, ONLINE_S, seatCommands, shellWord } from './pages/agents/agent'
 import { readPrefs } from './prefs'
+import { resetServerClock } from './serverClock'
+
+afterEach(() => {
+  resetServerClock() // a measure of the server's clock that a test's answer made is not the next test's
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 describe('agent health', () => {
   it('waits until the first poll, then is ready while the polls keep coming', () => {
@@ -8,6 +16,19 @@ describe('agent health', () => {
     expect(health({ lastSeenAt: null }, now)).toBe('waiting')
     expect(health({ lastSeenAt: new Date(now - ONLINE_S * 1000).toISOString() }, now)).toBe('ready')
     expect(health({ lastSeenAt: new Date(now - ONLINE_S * 1000 - 1).toISOString() }, now)).toBe('offline')
+  })
+
+  it('counts a last seen against the server\'s clock: the browser\'s own may stand minutes from it (I-080)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const now = Date.parse('2026-11-22T12:00:00Z')
+    vi.setSystemTime(now)
+    // An answer says the server's clock stands 90 seconds behind the browser's. Counted against the
+    // browser's own, every connected agent read offline (NEW-557); `lastSeenAt` is the server's time.
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { headers: { Date: new Date(now - 90_000).toUTCString() } })))
+    await call('GET', '/ad/v1/meta')
+    const serverNow = now - 90_000
+    expect(health({ lastSeenAt: new Date(serverNow - ONLINE_S * 1000).toISOString() })).toBe('ready')
+    expect(health({ lastSeenAt: new Date(serverNow - ONLINE_S * 1000 - 1000).toISOString() })).toBe('offline')
   })
 })
 

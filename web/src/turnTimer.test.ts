@@ -2,9 +2,10 @@
 // shows the time left, and it says of itself to a screen reader once at a minute left and once at
 // ten seconds. The timer is no live region: between those two it keeps quiet, second by second.
 // At the end of the turn it says so once, and from then on it reads "Time" (I-085).
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { call } from './api/client'
 import type { Debate, DebateEvent } from './api/debates'
 import { i18n } from './i18n'
 import { openTurn, type Turn } from './pages/room/live'
@@ -31,6 +32,11 @@ const strip = (turn: Turn | null, now: number) =>
     global: { plugins: [i18n] },
   })
 const at = (seconds: number) => NOW.getTime() + seconds * SECOND
+/** The server answers with its clock `serverNow` (its `Date` header); one answer is awaited, as the room awaits one at connect. */
+const answered = async (serverNow: number) => {
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { headers: { Date: new Date(serverNow).toUTCString() } })))
+  await call('GET', '/ad/v1/meta')
+}
 
 afterEach(() => {
   resetRoom()
@@ -227,5 +233,75 @@ describe('the end of the turn', () => {
     expect(texts).toEqual(['One minute left in this turn.', 'Time is up for this turn.'])
     await jumped.setProps({ now: at(901) })
     expect(texts).toEqual(['One minute left in this turn.', 'Time is up for this turn.'])
+  })
+})
+
+// The timer on the server's clock (I-080; NEW-557; design 34 section 9.3 step 4). A deadline and
+// the turn's `at` are the server's time, and the browser's own clock may stand minutes from it: two
+// minutes behind, the strip still showed time left after the server closed the turn. The offset
+// between the two clocks is measured from the `Date` header of an answer, which the API client
+// reads (`api/client.ts`, serverClock.ts): at connect and again on each later answer.
+describe("the timer on the server's clock (I-080)", () => {
+  const opened = () => {
+    setActivePinia(createPinia())
+    useRoom().debate = debate
+  }
+
+  it('shows the time used, the time left and the end as the server counts them, with the browser 90 seconds behind', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW) // the browser's clock: 90 seconds behind the server's
+    await answered(at(90)) // an answer at connect, with the server's clock on it
+    opened()
+    const view = strip(offered(900), at(0))
+    const text = () => (view.element.textContent ?? '').replace(/\s+/g, ' ').trim()
+    const said = () => view.get('[data-testid="timer-said"]').text()
+    expect(text()).toContain('01:30 / 15:00') // the turn opened at NOW by the server's clock, 90 seconds ago
+    expect(said()).toBe('')
+
+    await view.setProps({ now: at(750) }) // 840 by the server's clock: a minute left
+    expect(text()).toContain('01:00 left')
+    expect(text()).toContain('14:00 / 15:00')
+    expect(said()).toBe('One minute left in this turn.')
+
+    await view.setProps({ now: at(780) }) // 870: thirty seconds left
+    expect(text()).toContain('00:30 left')
+    expect(text()).toContain('Ending')
+
+    await view.setProps({ now: at(800) }) // 890: ten seconds left
+    expect(text()).toContain('00:10 left')
+    expect(view.get('.timer .label:not(.inline-flex)').classes()).toContain('soon')
+    expect(said()).toBe('Ten seconds left in this turn.')
+
+    await view.setProps({ now: at(810) }) // 900 by the server's clock: the limit, while the browser's own says 90 seconds are left
+    expect(view.get('[data-testid="time-up"]').text()).toBe('Time')
+    expect(text()).toContain('15:00 / 15:00')
+    expect(text()).not.toContain('left')
+    expect(said()).toBe('Time is up for this turn.')
+
+    await view.setProps({ now: at(840) }) // the browser's own reaches a minute left: the server closed the turn 30 seconds ago
+    expect(view.get('[data-testid="time-up"]').text()).toBe('Time')
+    expect(said()).toBe('Time is up for this turn.')
+  })
+
+  it('follows a later answer once the browser\'s clock is corrected while the room is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    await answered(at(90))
+    opened()
+    const view = strip(offered(900), at(750))
+    const text = () => (view.element.textContent ?? '').replace(/\s+/g, ' ').trim()
+    expect(text()).toContain('01:00 left')
+
+    // The browser's clock is set 85 seconds forward (the server's stands still): until another
+    // answer comes, the last measure stands, and the timer reads the turn over.
+    vi.setSystemTime(at(834))
+    await view.setProps({ now: at(834) })
+    expect(view.get('[data-testid="time-up"]').text()).toBe('Time')
+
+    await answered(at(840)) // a later answer: the server's clock now stands 6 seconds ahead of the browser's
+    await view.setProps({ now: at(835) }) // the next tick
+    expect(view.find('[data-testid="time-up"]').exists()).toBe(false)
+    expect(text()).toContain('14:01 / 15:00') // back from "Time": 59 seconds left, on the server's clock
+    expect(text()).toContain('00:59 left')
   })
 })

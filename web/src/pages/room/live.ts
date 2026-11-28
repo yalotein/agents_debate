@@ -4,6 +4,7 @@
 // next two speakers are a forecast, from the order rule of ruling 35 A5.
 import type { Debate, DebateEvent, SeatOut } from '../../api/debates'
 import { parseObligations, type Obligation } from '../../components/ledgerModel'
+import { serverTime } from '../../serverClock'
 import { stagesFor, speechSeconds } from '../setup/plan'
 import { STAGES } from '../report/record'
 
@@ -130,10 +131,12 @@ export function messageStates(events: DebateEvent[]): Map<string, MessageState> 
   return states
 }
 
-/** Seconds the debate has run: from its start, without the time it spent paused. */
+/** Seconds the debate has run: from its start, without the time it spent paused. `now` is the
+ * browser's clock; the start, the end and the events' times are the server's, read against the
+ * server's clock, which stands measured from the browser's (`serverClock.ts`; I-080). */
 export function runSeconds(debate: Debate, events: DebateEvent[], now: number): number {
   if (!debate.startedAt) return 0
-  const end = debate.endedAt ? Date.parse(debate.endedAt) : now
+  const end = debate.endedAt ? Date.parse(debate.endedAt) : serverTime(now)
   let paused = 0
   let since: number | null = null
   for (const event of events) {
@@ -156,13 +159,14 @@ export interface Progress {
   received: number
 }
 
-/** Time used of the turn's limit, in seconds: an offered seat's from its deadline, a local one's from the server's count. */
+/** Time used of the turn's limit, in seconds: an offered seat's from its deadline, a local one's from the server's count. `now` and `progress.received` are the browser's clock, whose difference is a plain duration; a deadline and the turn's `at` are the server's time, read on the server's clock as measured from the browser's (`serverClock.ts`; I-080). */
 export function turnClock(turn: Turn, progress: Progress | null, now: number): { used: number; limit: number } {
   const limit = speechSeconds(turn.seat.kind)
+  const at = serverTime(now)
   let used: number
-  if (turn.deadlineAt) used = limit - (Date.parse(turn.deadlineAt) - now) / 1000
+  if (turn.deadlineAt) used = limit - (Date.parse(turn.deadlineAt) - at) / 1000
   else if (progress?.turnId === turn.turnId) used = progress.elapsedS + (now - progress.received) / 1000
-  else used = (now - Date.parse(turn.at)) / 1000
+  else used = (at - Date.parse(turn.at)) / 1000
   return { used: Math.min(limit, Math.max(0, Math.floor(used))), limit }
 }
 

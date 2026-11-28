@@ -1,6 +1,8 @@
 // The one door to the server (design 20 section 7). Every call sends `X-AD-Client: web` (the cookie
 // session needs it on writes) and `X-AD-Lang`; bodies go out in snake_case and come back in camelCase;
 // the error envelope becomes one typed ApiError. The session cookie is HttpOnly: no script reads it.
+// Each answer's `Date` header measures the server's clock (serverClock.ts; I-080).
+import { noteServerDate } from '../serverClock'
 
 type CamelKey<S extends string> = S extends `${infer H}_${infer T}` ? `${H}${Capitalize<CamelKey<T>>}` : S
 /** A server shape with its keys in camelCase, as the client hands it to pages. */
@@ -72,6 +74,9 @@ export async function call<T>(method: string, path: string, options: CallOptions
   } catch {
     throw new ApiError(OFFLINE, '')
   }
+  // Read as the answer's head arrives, against the browser's clock at that moment: at connect, and
+  // again on each later answer. A refusal answers too; an answer with no header measures nothing.
+  noteServerDate(response.headers.get('Date'))
   const text = await response.text()
   let data: unknown = null
   try {

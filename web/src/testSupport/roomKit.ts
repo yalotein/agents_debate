@@ -8,6 +8,7 @@ import { i18n, setLang } from '../i18n'
 import Room from '../pages/room/Room.vue'
 import { REST_MS } from '../pages/room/follow'
 import { prefs } from '../prefs'
+import { resetServerClock } from '../serverClock'
 import { useRoom } from '../stores/room'
 import { useSession } from '../stores/session'
 import { toasts } from '../toast'
@@ -53,7 +54,13 @@ export class FakeSource {
   }
 }
 
-export const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+/** An answer as the service gives it. With `serverAheadMs` it carries a `Date` header that names the
+ * server's clock that far ahead of the browser's, as an answer of the real service does (I-080). */
+export const ok = (body: unknown, status = 200, serverAheadMs?: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: serverAheadMs === undefined ? undefined : { Date: new Date(Date.now() + serverAheadMs).toUTCString() },
+  })
 
 /** The clock of every room test: the sample debate is two minutes old. */
 export const NOW = new Date('2026-11-23T08:03:00Z')
@@ -188,6 +195,8 @@ export interface RoomOptions {
   narrow?: boolean | 'tablet'
   /** A reader who turned "follow the newest speech" off opens at the top (the default follows). */
   follow?: boolean
+  /** How far the server's clock stands ahead of the browser's: every answer's `Date` header says so (I-080); none, and no answer carries one, so the browser's clock stands in. */
+  ahead?: number
   onFetch?: (method: string, path: string, body?: unknown) => Response | null
 }
 
@@ -200,6 +209,7 @@ export function resetRoom() {
   toasts.value = []
   vi.unstubAllGlobals()
   vi.useRealTimers()
+  resetServerClock() // a measure of the server's clock that a test's answers made is not the next test's
   setLang('en')
 }
 
@@ -219,15 +229,16 @@ export async function mountRoom(opts: RoomOptions = {}) {
   session.me = { userId, email: `${userId}@example.test`, authMethod: 'session', keyKind: null }
   session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'team', role }]
 
+  const answer = (body: unknown) => ok(body, 200, opts.ahead)
   vi.stubGlobal('fetch', (url: URL, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = `${url.pathname}${url.search}`
     const parsed = init?.body ? JSON.parse(String(init.body)) : undefined
     const custom = opts.onFetch?.(method, path, parsed)
     if (custom) return Promise.resolve(custom)
-    if (path.endsWith('/workspaces')) return Promise.resolve(ok({ workspaces: [{ workspace_id: 'team_1', name: 'Lab', kind: 'team', role }] }))
+    if (path.endsWith('/workspaces')) return Promise.resolve(answer({ workspaces: [{ workspace_id: 'team_1', name: 'Lab', kind: 'team', role }] }))
     if (path.includes('/members')) {
-      return Promise.resolve(ok({
+      return Promise.resolve(answer({
         members: [
           { user_id: 'u-host', email: 'diana@example.test', status: 'active', role: 'owner', added_at: '' },
           { user_id: 'u-lin', email: 'lin@example.test', status: 'active', role: 'member', added_at: '' },
@@ -235,15 +246,15 @@ export async function mountRoom(opts: RoomOptions = {}) {
         next_cursor: null,
       }))
     }
-    if (path.includes('/agents')) return Promise.resolve(ok(sampleAgents()))
+    if (path.includes('/agents')) return Promise.resolve(answer(sampleAgents()))
     if (path.includes('/events')) {
       const after = Number(url.searchParams.get('after_seq') ?? '0')
-      return Promise.resolve(ok({ items: eventsData.filter((event) => Number(event.seq) > after), last_seq: eventsData.at(-1)?.seq ?? 0 }))
+      return Promise.resolve(answer({ items: eventsData.filter((event) => Number(event.seq) > after), last_seq: eventsData.at(-1)?.seq ?? 0 }))
     }
-    if (path.includes('/ledger')) return Promise.resolve(ok(ledgerData))
-    if (path.endsWith('/debates/d1')) return Promise.resolve(ok({ ...debateData, last_seq: eventsData.at(-1)?.seq ?? 0 }))
-    if (path.endsWith('/auth/session')) return Promise.resolve(ok({ user_id: userId, email: `${userId}@example.test`, expires_at: '2026-12-01T00:00:00Z' }))
-    if (path.endsWith('/me')) return Promise.resolve(ok({ user_id: userId, email: `${userId}@example.test`, auth_method: 'session', key_kind: null }))
+    if (path.includes('/ledger')) return Promise.resolve(answer(ledgerData))
+    if (path.endsWith('/debates/d1')) return Promise.resolve(answer({ ...debateData, last_seq: eventsData.at(-1)?.seq ?? 0 }))
+    if (path.endsWith('/auth/session')) return Promise.resolve(answer({ user_id: userId, email: `${userId}@example.test`, expires_at: '2026-12-01T00:00:00Z' }))
+    if (path.endsWith('/me')) return Promise.resolve(answer({ user_id: userId, email: `${userId}@example.test`, auth_method: 'session', key_kind: null }))
     return Promise.reject(new Error(`unexpected ${method} ${path}`))
   })
 
