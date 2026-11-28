@@ -6,7 +6,7 @@ Documentation for the agents_debate multi-agent debate platform.
 
 | Document | Content |
 |---|---|
-| [Installation](installation.md) | Requirements, pip/Docker install, the web app, optional integrations |
+| [Installation](installation.md) | Requirements, the README's quick start step by step (agents_memory first, then `secrets.env`, provision and migrate), one debate in-process without the service, the web app, Docker |
 | [User guide](user_guide.md) | For the people who use the product: sign in, teams, members, invites and access keys, create and follow a debate in the web app, take a human seat, read the result, publish to memory and start a follow-up, the Feishu page; then the same from the CLI, the HTTP API and MCP |
 | [Architecture](architecture.md) | Components, debate lifecycle, people in the room and memory design |
 | [API Reference](api.md) | Python API, configuration models, CLI, the debate API |

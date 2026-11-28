@@ -12,25 +12,55 @@ Detailed installation instructions for agents_debate. For a quick start, see the
 
 ## Standard Installation
 
+These are the steps of the [README's quick start](../README.md#-quick-start), in
+the same order and with the same files. agents_memory comes first: it provides
+the sign-in, the Postgres database that hosts the `agents_debate` schema, and the
+platform API the debate API calls at `AD_PLATFORM_URL`. Step 4 makes
+`secrets.env`, the one file with this host's values; no `.env` is part of these
+steps ([usage/secrets.md](usage/secrets.md)).
+
 ```bash
-# 1. Clone the repository
+# 1. Install, migrate and start agents_memory FIRST (required: Postgres + platform API)
+#    Follow https://github.com/yalotein/agents_memory — ensure Postgres has agents_memory
+#    migration 0022+ applied and the platform API answers at AD_PLATFORM_URL (default http://127.0.0.1:8009).
+
+# 2. Clone and install agents_debate, and build the web app
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
-
-# 2. Install dependencies
 pip install -r requirements.txt
+pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 3. Configure environment
-cp .env.example .env
-# (a plain debate works with no extra configuration)
+# 3. Verify the debater engine. Its login is probed by one sandboxed call when a debate starts;
+#    `claude auth status` reads settings a debater never loads.
+claude --version
 
-# 4. Run one debate in this process with the selected CLI (real provider calls)
-python examples/quick_start.py --confirm-live --provider claude_code
+# 4. Generate secrets, point AD_PG_ADDR / AD_PLATFORM_URL at agents_memory, and provision/migrate once
+./scripts/gen_secrets.sh
+$EDITOR secrets.env                    # set AD_PG_ADDR and AD_PLATFORM_URL if not defaults
+source scripts/secrets.sh
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@127.0.0.1:5432/agents_memory' \
+    agents-debate provision
+agents-debate migrate
+
+# 5. Start the API and a runner, then verify with doctor
+agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
+# In another shell (after signing in with `agents-debate auth login` or setting AGENTS_MEMORY_API_KEY):
+agents-debate doctor
 ```
 
-To run debates a team shares, start the debate API and a runner (`agents-debate serve --with-runner` on your own machine, after `agents-debate provision` and `migrate`; see [usage/secrets.md](usage/secrets.md)) and use `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`; see [api.md](api.md). The old `agents-debate legacy` modes are gone.
+Open **http://127.0.0.1:8010** and sign in with your agents_memory account. To start a debate a team shares from the terminal, use `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`; see [api.md](api.md). The old `agents-debate legacy` modes are gone.
 
-Before starting, check that Claude Code is installed with `claude --version`. Its login is probed by one sandboxed call when a debate starts, never by `claude auth status`, which reads settings a debater never loads.
+### In-process engine, without the service
+
+`examples/quick_start.py` runs one debate in the current process on the in-process engine, not the service. It reaches no agents_memory and no store, uses no runner, and writes no file. What it needs is Python 3.13 with the dependencies installed, and the Claude Code CLI installed and logged in: its login is probed by one sandboxed call before the debate starts, never by `claude auth status`, which reads settings a debater never loads. The calls are real, so it starts only with `--confirm-live`. It needs no `.env`: the script loads one when the repository has it ([ENVIRONMENT.md](../ENVIRONMENT.md)) and runs without one.
+
+```bash
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
+pip install -r requirements.txt
+claude --version
+python examples/quick_start.py --confirm-live --provider claude_code
+```
 
 ## Web app
 

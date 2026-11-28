@@ -61,6 +61,8 @@ black agents_debate/
 mypy agents_debate/
 ```
 
+Branches and pull requests: feature branches only, the local gate before a push and a pull request against the branch the owner names, which the owner merges and the author of the branch does not merge; see ["Before you push"](CONTRIBUTING.md#before-you-push) in CONTRIBUTING.md.
+
 ## Configuration
 
 **CLI-backed debaters need no model API key.** They use the selected

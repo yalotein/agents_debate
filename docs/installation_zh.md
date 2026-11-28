@@ -12,25 +12,50 @@ agents_debate 的详细安装步骤。快速上手请看[主 README](../README_z
 
 ## 标准安装
 
+这里就是 [README 快速开始](../README_zh.md#-快速开始)的步骤，顺序相同，文件也相同。agents_memory 必须先装好：它提供登录、承载 `agents_debate` schema 的 Postgres 数据库，以及辩论 API 通过 `AD_PLATFORM_URL` 调用的平台 API。第 4 步生成 `secrets.env`，即本主机上唯一存放真实值的文件；这些步骤里没有 `.env`（[usage/secrets.md](usage/secrets.md)）。
+
 ```bash
-# 1. 克隆仓库
+# 1. 先安装、迁移并启动 agents_memory（必需：Postgres 与平台 API）
+#    参照 https://github.com/yalotein/agents_memory —— 确保 Postgres 已应用 agents_memory
+#    迁移 0022 及以上，且平台 API 已在 AD_PLATFORM_URL（默认 http://127.0.0.1:8009）响应。
+
+# 2. 克隆并安装 agents_debate，构建 Web 应用
 git clone https://github.com/yalotein/agents_debate.git
 cd agents_debate
-
-# 2. 安装依赖
 pip install -r requirements.txt
+pnpm -C web install --frozen-lockfile && pnpm -C web build
 
-# 3. 配置环境
-cp .env.example .env
-# （运行一场普通辩论无需额外配置）
+# 3. 确认辩手引擎可用。它的登录状态在辩论开始时由一次沙箱内的调用探测；
+#    `claude auth status` 读取的是辩手不会加载的设置，不能用来确认。
+claude --version
 
-# 4. 用所选 CLI 在当前进程中运行一场辩论（会真实调用提供方）
-python examples/quick_start.py --confirm-live --provider claude_code
+# 4. 生成密钥，配置指向 agents_memory 的 AD_PG_ADDR / AD_PLATFORM_URL，并执行一次初始化与迁移
+./scripts/gen_secrets.sh
+$EDITOR secrets.env                    # 如非默认地址，填写 AD_PG_ADDR 与 AD_PLATFORM_URL
+source scripts/secrets.sh
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@127.0.0.1:5432/agents_memory' \
+    agents-debate provision
+agents-debate migrate
+
+# 5. 启动 API 与运行器，并用 doctor 验证连通性
+agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
+# 在另一个终端（先执行 `agents-debate auth login` 或设置 AGENTS_MEMORY_API_KEY）：
+agents-debate doctor
 ```
 
-要运行团队共享的辩论，请启动辩论 API 和一个运行器（在自己的机器上执行 `agents-debate serve --with-runner`，之前需先完成 `agents-debate provision` 和 `migrate`；见 [usage/secrets.md](usage/secrets.md)），并使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
+打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录。要在终端发起一场团队共享的辩论，请使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
 
-开始之前，请用 `claude --version` 确认 Claude Code 已安装。它的登录状态在辩论开始时由一次沙箱内的调用探测；`claude auth status` 读取的是辩手不会加载的设置，不能用来确认。
+### 引擎在进程内运行，不经过服务
+
+`examples/quick_start.py` 用进程内引擎在当前进程里运行一场辩论，不经过服务。它不访问 agents_memory，也不访问存储，不使用运行器，并且不写任何文件。它需要的是：装好依赖的 Python 3.13，以及已安装并登录的 Claude Code CLI：辩论开始之前，它的登录状态由一次沙箱内的调用探测；`claude auth status` 读取的是辩手不会加载的设置，不能用来确认。调用是真实的，所以只有加上 `--confirm-live` 才会启动。它不需要 `.env`：仓库里有 `.env` 时脚本会加载它（[ENVIRONMENT.md](../ENVIRONMENT.md)），没有也能运行。
+
+```bash
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
+pip install -r requirements.txt
+claude --version
+python examples/quick_start.py --confirm-live --provider claude_code
+```
 
 ## Web 应用
 

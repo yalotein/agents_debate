@@ -59,3 +59,5 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
 ## Commands
 
 See the command block in [`CLAUDE.md`](CLAUDE.md).
+
+Branches and pull requests: feature branches only, the local gate before a push and a pull request against the branch the owner names, which the owner merges and the author of the branch does not merge; see ["Before you push"](CONTRIBUTING.md#before-you-push) in CONTRIBUTING.md.

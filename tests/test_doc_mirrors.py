@@ -5,6 +5,10 @@ same code in its fenced blocks, line for line (a comment and the label of a diag
 translated); and every relative link in the mirror resolves. A missing mirror, or a heading or a
 code block on one side only, fails here. Each document of a pair names the other on a line of its
 own before its first section (I-064).
+
+The install guide of a language runs what the README of that language runs (I-027): its quick
+block is the README's quick start, step for step, and the block that runs the in-process engine
+names no dotenv file and runs only lines the README runs.
 """
 
 import re
@@ -163,6 +167,49 @@ def test_each_document_names_its_counterpart_on_a_line_of_its_own_at_the_top(
         assert alone and [(ROOT / name).parent / LINK.findall(line)[0] for line in alone] == [
             ROOT / other
         ], (name, alone)
+
+
+#: Of one language, the README whose quick start is the steps and the guide that gives them again.
+INSTALL = [("README.md", "docs/installation.md"), ("README_zh.md", "docs/installation_zh.md")]
+#: The dotenv file named as a file (``.env``, ``.env.example``): not the end of ``secrets.env``.
+DOTENV = re.compile(r"(?:^|[\s'\"])\.env(?:\.example)?(?:$|\s)")
+
+
+def _bash(name: str) -> list[tuple[str, ...]]:
+    """The code of each ``bash`` block of a document, a line for a line."""
+    return [lines for language, lines in _blocks(_read(name)) if language == "bash"]
+
+
+@pytest.mark.parametrize("readme, guide", INSTALL)
+def test_the_install_guides_quick_block_runs_what_the_readmes_quick_start_runs(readme, guide):
+    """I-027: the guide gave a second set of steps for the path the README gives: it copied
+    ``.env.example`` and named no ``secrets.env``, ``provision`` or ``migrate``. The first block of
+    each is the quick start, and they are the same, step for step."""
+    expected, found = _bash(readme)[0], _bash(guide)[0]
+    if expected != found:
+        pytest.fail(
+            f"{guide} does not run what {readme} runs:\n"
+            + "\n".join(
+                f"  {readme}: {a or '-'}   |   {guide}: {b or '-'}"
+                for a, b in zip_longest(expected, found)
+                if a != b
+            )
+        )
+
+
+@pytest.mark.parametrize("readme, guide", INSTALL)
+def test_the_guide_names_no_dotenv_file_and_its_in_process_block_runs_what_the_readme_runs(
+    readme, guide
+):
+    """I-027: ``examples/quick_start.py`` is a supported path, the in-process engine and not the
+    service, and it needs no dotenv file (``tests/test_quick_start_example_smoke.py`` runs it with
+    none). No block of the guide copies or names ``.env``, and each line of the block that runs the
+    example is a line the README runs."""
+    blocks = _bash(guide)
+    assert [line for lines in blocks for line in lines if DOTENV.search(line)] == []
+    runs = {line for lines in _bash(readme) for line in lines}
+    block = next(lines for lines in blocks if any("quick_start.py" in line for line in lines))
+    assert [line for line in block if line not in runs] == []
 
 
 def test_a_block_s_code_is_compared_and_only_what_is_translated_is_left_out():

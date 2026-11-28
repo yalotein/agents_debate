@@ -26,9 +26,10 @@ See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed environment information.
 
 ## Before you push
 
-This repo has no CI; the local gate is the gate. It runs tests, ruff, black,
-mypy, the three secret-scan modes, the dependency and container audits and the
-wheel build, and ends with a summary:
+Work on a feature branch only; a branch lands through a pull request (the last
+paragraph of this section). This repo has no CI; the local gate is the gate. It
+runs tests, ruff, black, mypy, the three secret-scan modes, the dependency and
+container audits and the wheel build, and ends with a summary:
 
 ```bash
 bash scripts/gate_local.sh            # tier 1, no services
@@ -39,7 +40,8 @@ Tier 2 needs a container runtime (Apple Container or `C=docker`) and an
 agents_memory checkout with its own `.venv` at `AD_GATE_AM_ROOT` (default
 `../agents_memory`); see [docs/usage/secrets.md](docs/usage/secrets.md#gate-tier-2).
 
-Install the pre-push hook once per clone so every push runs it:
+The pre-push hook, `scripts/hooks/pre-push`, runs the gate (tier 1) before every
+push. Install it once per clone: without it a push runs no gate at all.
 
 ```bash
 git config core.hooksPath scripts/hooks
@@ -51,6 +53,12 @@ missing prints `SKIPPED: <step>` and the result is `INCOMPLETE`, not `PASS`.
 Until the leaked credentials are rotated (issue I-001), `secrets-history` fails
 by name; after rotation the owner adds the dead blobs to
 `config/secrets-history-allow.txt`.
+
+Push the branch and open a pull request against the branch the owner names:
+`main`, or the integration branch they give you. The owner reviews and merges it;
+the author of a branch does not merge it. The State block of
+[docs/HANDOFF.md](docs/HANDOFF.md) names the branch and the pull requests of the
+current work, and the branch they are against.
 
 ## Conventions
 
