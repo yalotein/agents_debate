@@ -63,7 +63,10 @@ Design: [12-security-and-memory-contract.md](plans/2026-11-21-three-layer-rescue
      `results` list and no warning (AM's guard drops `degraded`: a search with no index, RAGFlow
      down or the workspace's dataset not ready comes back with a `warnings` entry) and a hit in
      namespace `investigation` that step 1's rules keep. The search is waited for 1.5 s at most;
-     past that its answer is not read and the title match stands on its own.
+     past that its answer is not read and the title match stands on its own. The gate's platform
+     has no index, so its tier-2 recall files show the title match; the step on a real index is
+     `tests/service/test_recall_index_live.py`, opt-in on the owner's search stack
+     (`AD_SEARCH_INDEX_LIVE=1`; `tests/README.md`; I-086).
   3. `recall_investigation` (`budget_chars` 1,000,000, enough for the whole investigation, as
      AM's Workbench asks; `narrative` false, so AM's model never words the three recalls inside
      the 5 s; and `with_items` true) for each; only its `decided` and `still_open` lines are
