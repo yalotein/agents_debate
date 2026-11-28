@@ -305,6 +305,25 @@ The rows the join row and row 10.5 left on the [board](../../issues/README.md): 
 
 **Check:** the wave's live Checks on the tier-2 stack, seven files in `tests/web/`: `test_gap_pages_live.py` (the roster's remote-agent button, a follow-up's roster, the two Chinese words read off the screen, a question asked in an opening with two browsers, the workspace memory page), `test_gap_fields_live.py` (the Memory tab's concession reason in the debate's language, the Invites tab and the accept page, the Access keys page), `test_agent_card_live.py` (the changed-card dialog), `test_shell_live.py` (the account menu and the app bar at tablet widths), `test_room_layout_live.py` and `test_room_editor_live.py` (the column layout and the band's floor), and `test_followup_lineage_live.py` (the shared links, the follow-up dialog and the Lineage tab). Every web test of the lane passed before the merge. On the merged tree `3da4be0` `gate_local.sh --tier 2` passes every step but `secrets-history` (tests 1068 passed, 171 skipped; tier2 171 passed), so its result is FAIL until I-001 is rotated; agents_memory's full gate on `e6a06df8` passes every step. The wave closes when the board holds no row of the join row or of row 10.5 but the owner's (I-060, I-065).
 
+### Wave L · The dev worker's open rows (agents_debate)
+
+The rows the final records of 2026-11-28 left on the [board](../../issues/README.md) for the dev worker, none of which
+waits on an owner's decision: I-027, I-079, I-080, I-082, I-086, I-087 and I-088. I-083 keeps its three rulings: nothing
+is built until the event that reopens each. Started on 2026-11-28 in one lane, `rescue/wave-l`, from the review branch;
+each row is one commit with its test, the test first.
+
+| # | Change | Closes |
+|---|---|---|
+| L.1 | CONTRIBUTING's "Before you push" names the branch and pull-request model and the local gate; the install guide's quick block, with its Chinese mirror, agrees with the README's quick start on `.env`, `secrets.env`, `provision` and `migrate` | I-027 |
+| L.2 | A runner's heartbeat renews a lease only while it lives: a lease that ran out is lost to its runner, as any other lost lease, so a workspace never runs more than two debates after a stall | I-087; NEW-696 |
+| L.3 | A queued debate names why it waits, in its output on HTTP, CLI and MCP alike: the workspace's two running places are held, or no runner has taken it; the room says so in both languages | I-088; NEW-697 |
+| L.4 | The room's clocks run on the server's time: the offset between the two clocks is measured and kept, and every timer of the room reads it (design 34 line 86) | I-080; NEW-557 |
+| L.5 | A Codex read canary beside Claude's, and the gates that read its verdict: a Codex seat is offered only where that canary prints REFUSED (ruling F35); the live verdict is the owner's `codex login` | I-082; NEW-157, NEW-576, NEW-652, NEW-676 (built; the live verdict is the owner's) |
+| L.6 | One tier-2 case of the semantic recall on services with a search index, opt-in: it runs only with the owner's search stack up and prints `SKIPPED: <key>` elsewhere | I-086; NEW-691 (written; its run is the owner's) |
+| L.7 | The judge's instruction is bounded, and the judge reads the evidence table and the blind spots (design 11 section 7) | I-079; NEW-544 |
+
+**Check:** to be recorded at the close.
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
