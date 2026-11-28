@@ -550,3 +550,34 @@ Checks run for the second correction:
   every line the correction adds, and over its commit message: no hit; the five documentation test files print
   `40 passed`; `scan_secrets.py` prints `No credential-shaped strings in tracked files.`; and in agents_memory, its
   tree unchanged, the three documentation test files print `60 passed`.
+
+## Pushed and on review (2026-11-28, after the second read)
+
+- Both branches were pushed on 2026-11-28, at 11:44 by the host's clock: agents_debate's
+  `review/2026-11-21-three-layer-review` (338 commits over PR #2's branch, `codex/sync-local-updates-2026-11-14`) and
+  agents_memory's `rescue/2026-11-21-memory-hardening` (80 commits over `main`). They are on review in two pull
+  requests, neither merged: agents_debate [#3](https://github.com/yalotein/agents_debate/pull/3) and agents_memory [#16](https://github.com/yalotein/agents_memory/pull/16). Nothing was tagged or
+  released, and no history was rewritten.
+- The pre-push hook was not installed on the machine that pushed (`git config core.hooksPath` unset in both checkouts,
+  and their hooks folders hold samples only), so no gate ran at a push. The gates' results are those of the
+  clean-environment run above. After them came the three records commits and this one: documents and the tracker only.
+- Before the push, every blob of both branches was read with the repository's own scanner (`scripts/scan_secrets.py`,
+  its `scan_text`, no path skipped), against everything the remote holds outside these two branches: agents_debate's
+  6229 objects hold one credential-shaped value and agents_memory's 2237 hold fourteen, each already held by the
+  remote, so the push added none. The blobs I-001 tracks are in the history the branch shares with its base.
+- This commit also corrects the sentences that said nothing was pushed: the handoff's "Where the work is" and "Next",
+  the tracker's `main.status` (with one history line), the plan's status line, the plans board, and in agents_memory
+  its handoff, its plans board, its plan file and its rescue changelog.
+
+Checks run for this commit, on the working tree it changed, each output read in full:
+
+- The redaction scan of the coordinator's tooling printed `files 65 hits 766`: the 760 example uuid hits and the 6
+  example ip hits of before, and no other pattern.
+- In the review checkout, `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py
+  tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py` printed
+  `40 passed`; `.venv/bin/python scripts/scan_secrets.py` printed `No credential-shaped strings in tracked files.`
+- The tracker parses (15 steps), and its history has 31 lines: the last is of the action `pushed-and-on-review`, with
+  the keys of the line before it and the time of the tracker's `updated_at`.
+- The 339 relative links of the eight documents this commit and agents_memory's changed (inline code left out) each
+  resolve to their file.
+- No gate and no test with services ran for this commit: it changed documents and the tracker only.

@@ -58,8 +58,11 @@ Current state of the repository for whoever picks it up next. Replace the
   commits, each the same patch as its source) with their records (`6b0e1cf9`, `0fba169e`), came its
   remainder: `4a319deb` (NEW-689: three tests; no product code), its records (`4c41b4b7`),
   `1c74a5bf` (REM-3: tests only) and `4a980994` (NEW-698: tests only); no product source changed
-  there after `917fe882`. Neither branch has an upstream and no remote-tracking ref holds their
-  commits (read on 2026-11-28 without a fetch): nothing is pushed or merged yet.
+  there after `917fe882`. Both branches were pushed on 2026-11-28 and are on review, neither merged:
+  this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
+  (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
+  against `main`. The pre-push hook was not installed on the machine that pushed, so no gate ran at a
+  push: the gates' results are the recorded runs.
 - **Done:** Waves 1 to 10 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), in both
   repositories, and the join row (`J.1` to `J.9` and its Check), with agents_memory's remainder
@@ -272,7 +275,8 @@ Current state of the repository for whoever picks it up next. Replace the
   history scan; the live stack of agents_memory (I-090, and I-086's case once it is written); the answers and the keys
   of I-038; the live checks of the Feishu bridge and of row 10.2 (I-033, I-037); the decisions of I-078, I-081, I-084,
   I-065 and I-091; a real remote agent (I-071) and a second machine (I-060); `codex login` (plan row 0.4), which opens
-  nothing until I-082's canary exists. Then the dev worker's rows below, and the pull requests (nothing is pushed).
+  nothing until I-082's canary exists. Then the dev worker's rows below. The two pull requests are open for the
+  owner's review (agents_debate #3, agents_memory #16); nothing is merged.
   On the [board](issues/README.md) the Open table holds 28 rows: 27 that wait, and I-032, which is listed there with a
   closed status. Each that waits, with why it is open and whose it is:
   - **the owner's:** I-001 (the rotation, until which `secrets-history` fails); I-038 (D1 to D6 and the keys); I-060 (a
