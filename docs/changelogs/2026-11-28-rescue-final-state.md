@@ -14,8 +14,9 @@ final state is. They were written on 2026-11-28 on `2f33031` (agents_debate, `re
 and `4a980994` (agents_memory, `rescue/2026-11-21-memory-hardening`). They record three things the records of
 2026-11-27 (`3cb49f0`) could not: what was closed after the final whole-system review (its remainder), both gates as a
 clean environment ran them on the final trees, and, condition by condition, where the goal stands and what waits on the
-owner. The records step ran no gate, no tier-2 test and no live check; what it ran itself is in the last section. Every
-commit named here is the one its review branch carries.
+owner. The records step ran no gate, no tier-2 test and no live check; what it ran itself is in "Checks run while
+writing these records", and what the correction ran in the section after it. Every commit named here is the one its
+review branch carries.
 
 ## The remainder: what was closed after the final review, before these records
 
@@ -62,15 +63,16 @@ The goal's "Done when" list, in its order. Each state is followed by its evidenc
    **47 of 48 root causes closed.** RC-01 (the credentials in git history; plan rows 0.1 and 1.14) reads "done 1.14;
    blocked: owner 0.1": its code half is done, and the rotation is the owner's, with its open row I-001, until which the
    gate's `secrets-history` step fails. The generator prints `700 findings 12 open 26 Critical/High`, and the register of
-   new findings reads "700 new findings; 688 fixed, 12 open". By their statuses, 633 rows start with "fixed" and name
-   the commit that fixed them, 44 are ruled (each naming its ruling; 17 of the statuses also name a commit), 11 read
-   "doc fixed" or "closed" (a document fixed by a commit; a finding closed as no defect or as already done; NEW-689 by
-   its trace and tests; NEW-695 and NEW-700 by these records), and 12 are open, each with its written reason and an
-   open row: NEW-150 (I-060), NEW-445 (I-065), NEW-529
-   (I-076), NEW-534 (I-078), NEW-544 (I-079), NEW-557 (I-080), NEW-622 (I-081), NEW-691 (I-086), NEW-696 (I-087),
-   NEW-697 (I-088), NEW-582 (I-090, and agents_memory's issue `workbench-browser-suite-never-run`) and NEW-690 (I-091,
-   and agents_memory's issue `breaker-ignores-dead-index-and-model`). A ruled row is closed by its ruling and a
-   doc-fixed one by a document; the generator counts each as fixed, as it did before this step, and whether a closed
+   new findings reads "700 new findings; 688 fixed, 12 open". By their statuses, 633 rows start with "fixed" (627 name
+   the commit that fixed them; six, NEW-021, NEW-192, NEW-292, NEW-347, NEW-385 and NEW-428, a records commit without
+   its hash), 44 are ruled (39 name their ruling by its F number and five in words; 19 of the statuses also name a
+   commit), and 11 read "doc fixed" or "closed" (a document fixed by a commit; a finding closed as no defect or as
+   already done; NEW-689 by its trace and tests; NEW-695 and NEW-700 by these records). Twelve are open, each with its
+   written reason and an open row: NEW-150 (I-060), NEW-445 (I-065), NEW-529 (I-076), NEW-534 (I-078), NEW-544 (I-079),
+   NEW-557 (I-080), NEW-622 (I-081), NEW-691 (I-086), NEW-696 (I-087), NEW-697 (I-088), NEW-582 (I-090, and
+   agents_memory's issue `workbench-browser-suite-never-run`) and NEW-690 (I-091, and agents_memory's issue
+   `breaker-ignores-dead-index-and-model`). A ruled row is closed by its ruling and a doc-fixed one by a
+   document; the generator counts each as fixed, as it did before this step, and whether a closed
    row names a test is in its own status.
 2. **Every wave's Check in the plan has been run and passes, or is marked SKIPPED or blocked with the named owner item.
    Holds but for the owner's items.** The tracker's fifteen steps carry each Check and its gate. Waves 1, 2, 4, 6, 7, 8
@@ -78,10 +80,10 @@ The goal's "Done when" list, in its order. Each state is followed by its evidenc
    clause (no Codex read canary exists, I-082; then the owner's `codex login`, plan row 0.4); Wave 5's two-machine seat
    run (I-060); Wave 10's live Feishu group check (row 10.1, I-033) and its headless runner check and real Linux systemd
    start (row 10.2, I-037); row 10.A's ninth clause (I-068); and the final review's live read canary, which the
-   clean-environment gate ran and found INCONCLUSIVE (I-068). The gates of the clean environment add their own: three
-   parts have no passing run on the final trees for want of Docker's engine (I-089), and two checks with no run on the
-   final tree need the owner's live stack, the Workbench browser suite of agents_memory (I-090) and the recall case with
-   a search index (I-086).
+   coordinator's named check ran and found INCONCLUSIVE (I-068; the gate itself has no step for it). The gates of the
+   clean environment add their own: three parts have no passing run on the final trees for want of Docker's engine
+   (I-089), and two checks with no run on the final tree need the owner's live stack, the Workbench browser suite of
+   agents_memory (I-090) and the recall case with a search index (I-086).
 3. **Both repositories' full local gates pass in a clean environment: pytest reports 0 failed, lint and format clean,
    the parity test and the EN/zh catalogue tests green, the read canary refused. Does not hold on the final trees**,
    by three parts, each an owner item:
@@ -92,10 +94,14 @@ The goal's "Done when" list, in its order. Each state is followed by its evidenc
      steps (1266, 1218 with the rehearsal's 12, 1283 and 14 passed); one failure in agents_debate's tier-2 step (190
      passed, 1 failed: `test_the_runner_image_completes_a_debate_with_the_cli_on_its_path`, `tests/runner/test_runner_image.py:94`,
      "the runner image test needs Docker"; I-089).
-   - *The read canary refused.* On the final tree it was run in the clean-environment gate and was BLOCKED ON THE OWNER,
-     INCONCLUSIVE and not REFUSED: the debater's call failed and the CLI said it is not logged in (I-068). The parts that
-     hold: lint and format are clean in both (ruff, black, mypy; ruff and the lock), and the coordinator's named checks
-     of the same run have the parity test at 7 passed and 1 skipped and the EN and zh catalogue tests at 40 passed.
+   - *The read canary refused.* The coordinator's record of the clean-environment run lists it among its seven named
+     checks, which name no tree (the record's `head` field reads `5ff14df`; its tier-1 check took 216.95s, where the
+     gate's own `tests` step took 207.15s in its run on `5ff14df` and 224.61s in its run on `2f33031`); the gate itself
+     has no step for it (`scripts/gate_local.sh` names none, and `tests/README.md` says the acceptance scripts are not
+     run by pytest). Run there, it was BLOCKED ON THE OWNER, INCONCLUSIVE and not REFUSED: the debater's call failed and
+     the CLI said it is not logged in (I-068). The clause has no passing run on a named tree. The parts that hold: lint
+     and format are clean in both (ruff, black, mypy; ruff and the lock), and the coordinator's named checks of the same
+     run have the parity test at 7 passed and 1 skipped and the EN and zh catalogue tests at 40 passed.
 4. **Two browsers signed in as two members follow one live debate that has a local Claude Code seat, a connected seat on
    a second machine or process and a remote A2A seat; the debate ends in a `debate-result/1` document with claims,
    evidence, concessions, open questions and blind spots; a second debate recalls that result from memory. Holds but for
@@ -111,12 +117,15 @@ The goal's "Done when" list, in its order. Each state is followed by its evidenc
    steps, the watch's 78 events), `faces/http_api.json` and `http-stream.json` (six steps, 119 frames) and
    `faces/mcp.json` (nine steps, 22 tools), with one pause, one resume and one intervention from each face in
    `debate-1.events.json`.
-6. **The final whole-system review round found no new Critical or High. Holds.** The review's third round found 33
-   findings, 5 Medium and 28 Low ([its changelog](2026-11-27-final-whole-system-review.md)). What came after it is nine
-   rows, 2 Medium and 7 Low (the table above).
+6. **The final whole-system review round found no new Critical or High. Holds.** The review's third round found 41
+   findings in its two parts, 6 Medium and 35 Low: the lenses' 33 (5 Medium, 28 Low) and the reader of the fixes' 8
+   (1 Medium, 7 Low; NEW-680 to NEW-687), in [its changelog](2026-11-27-final-whole-system-review.md). What came after
+   the review is nine rows, 2 Medium and 7 Low (the table above): 50 rows since the third round began, none a Critical
+   or a High.
 7. **docs/HANDOFF.md, the plans board, the issue list, the changelog and the tracker describe the true final state,
    including every blocked owner item. Holds by these records**, which close NEW-695 and are listed under "The records
-   this step wrote". No independent reader has read them yet.
+   this step wrote". An independent reader has read them once: four errors of record, all Low, corrected in the commit
+   after the first, under "Corrected after an independent reader read these records"; the scans found nothing.
 
 ## Every blocked owner item
 
@@ -255,10 +264,10 @@ agents_debate (`3d9d49c`; tier2 183 passed, container-audit PASS) and every step
 ## What was not run
 
 - **The live Checks that wait on the owner.** The live proof on the final tree (I-068: the debater's login), whose run
-  of 2026-11-26 is on the script of `726ba45`; the live read canary of condition 3, run in the clean-environment gate
-  and INCONCLUSIVE on the same login; agents_memory's Workbench browser suite (I-090); the recall case with a search
-  index, which is unwritten (I-086); the live Feishu group check (I-033); and the Codex read canary with Wave 3's
-  mixed-seat clause (I-082).
+  of 2026-11-26 is on the script of `726ba45`; the live read canary of condition 3, run by the coordinator's named
+  check, on no named tree, and INCONCLUSIVE on the same login; agents_memory's Workbench browser suite (I-090); the
+  recall case with a search index, which is unwritten (I-086); the live Feishu group check (I-033); and the Codex read
+  canary with Wave 3's mixed-seat clause (I-082).
 - **The headless and the systemd checks** of row 10.2 (I-037): the `docker run` of the runner image with the owner's
   token, and the start of `agents-debate.service` on a real Linux host.
 - **A second machine** (I-060, NEW-150): the proof's connected seat ran in a second process on one host, which
@@ -301,7 +310,7 @@ closed status. Each that waits, with why it is open and whose it is:
 
 Moved to Closed by these records: I-077 (`9c8d012`) and I-085 (`b3e2b38`). Opened: I-087 (NEW-696), I-088 (NEW-697),
 I-089 (Docker's engine), I-090 (agents_memory's Workbench browser suite, NEW-582) and I-091 (three decisions on open
-issues of agents_memory). Dated: I-068 (the canary's answer in the clean-environment gate), I-033 (the command of the
+issues of agents_memory). Dated: I-068 (the canary's answer in the coordinator's named check), I-033 (the command of the
 live group check), I-037 (its two commands) and I-086 (that its case is unwritten and needs the owner's search stack).
 
 ## The records this step wrote
@@ -343,8 +352,9 @@ of wave K, stays the last.
 
 - The generator prints `700 findings 12 open 26 Critical/High`, and the register's own line reads "700 new findings;
   688 fixed, 12 open". It counts every row whose status does not start with "open" as fixed. By the statuses
-  themselves: 633 start with "fixed", 44 with "ruled" (each naming its ruling; 17 of the statuses also name a commit),
-  11 with "doc fixed" or "closed", and 12 are open.
+  themselves: 633 start with "fixed" (627 naming their commit; six a records commit without its hash), 44 with "ruled"
+  (39 naming their ruling by its number, five in words; 19 also name a commit), 11 with "doc fixed" or "closed", and 12
+  are open.
 - This step's nine rows (NEW-692 to NEW-700) are 2 Medium and 7 Low: five name the commit that fixed them (NEW-692,
   NEW-693, NEW-694, NEW-698, NEW-699), two are closed by the records commit alone (NEW-695, NEW-700) and two are open
   (NEW-696, NEW-697).
@@ -360,7 +370,12 @@ of wave K, stays the last.
   `commit: 2f3303130b4e... dirty=no` in the gate's own summary. The summary, the name of the step logs' folder
   (`ad_gate_local.2f3303130b4e`, written from 09:24 to 09:47 by the host's clock, after `2f33031` was committed at
   09:18) and agents_memory's `ad-contract` line agree: the gate ran on `2f33031`, and these records say so. The seven
-  named checks of that record name no tree.
+  named checks of that record name no tree, and they are not the gate's steps: their tier-1 check took 216.95s, where
+  the gate's own `tests` step took 207.15s in its run on `5ff14df` and 224.61s in its run on `2f33031`. So the read
+  canary's answer (INCONCLUSIVE) belongs to that named check alone, and no tree is named for its run: the first version
+  of this entry put it "in the clean-environment gate" and "on the final tree", and the board's row I-068, the handoff's
+  Agent CLI login bullet and the tracker's `main.next_evidence` said the same (FR-1, under "Corrected after an
+  independent reader read these records").
 - **The e2e skip lines.** The record's copy of agents_memory's summary lists 31 of the step's 32 lines marked SKIPPED;
   the step's log holds the thirty-second, `tests/extensions/test_ragflow_cross_tenant_live.py:235`. The counts above
   are the log's.
@@ -410,3 +425,64 @@ themselves were not run by it.
   - the tracker parses (version 2, 15 steps); the history's 28th line has the keys of the line before and the time of the tracker's `updated_at`
 - From `<agents_debate checkout>`: `a script of the records step over the changed and added files: every commit-shaped token, and every relative link`
   - 539 commit-shaped tokens in the changed files and 28 in this step's thirteen register rows (NEW-692 to NEW-700 and the four whose statuses changed), each a commit on one of the two review branches; 399 relative links in the changed and added documents, inline code left out, each resolving to its file and, where it has one, its heading; before the plan's status line was mended, one of them did not, as "The records this step wrote" says
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records after they were committed (`021111c`) and found four places wrong, all Low
+(FR-1 to FR-4); the scans found nothing. No data file of the findings was wrong, so nothing was built again: the four
+are words in this entry, the handoff, the board and the tracker. The correction was written on 2026-11-28, in a second
+records commit on the same branch. agents_memory's records (`c11abba5`) were read again for the same four: their eight
+files hold none of them, and nothing there changed.
+
+- **FR-1: the live read canary's run was placed in the gate and on the final tree.** Condition 3's third bullet said
+  "On the final tree it was run in the clean-environment gate"; condition 2, the list of what was not run and the
+  dated note on I-068 under "What stays open" said the gate ran it; and so did three records beside this entry: the
+  board's row I-068 ("in the clean-environment gate on `2f33031`"), the handoff's Agent CLI login bullet and the
+  tracker's `main.next_evidence` (1). Read again for the correction: `scripts/gate_local.sh` names no canary;
+  `tests/README.md` says of `acceptance/` that it is "Not run by pytest" and that its scripts are opt-in probes; the
+  gate's step logs of the run on `2f33031` hold no INCONCLUSIVE ("canary" is in `wheel.log` alone, as the packaged file
+  `agents_debate/runner/canary.py`). The canary is the seventh of the coordinator's seven named checks, which name no
+  tree (the record's `head` field reads `5ff14df`), and those checks are not the gate's steps: their tier-1 took
+  216.95s, where the gate's own `tests` step took 207.15s in its run on `5ff14df` and 224.61s in its run on `2f33031`.
+  The outcome stands: BLOCKED ON THE OWNER, INCONCLUSIVE and not REFUSED (I-068), and the clause has no passing run on
+  a named tree. The seven places say so now.
+- **FR-2: an undercount of the ruled statuses that name a commit.** Condition 1 and The tally said "17 of the statuses
+  also name a commit". Counted again three ways, over the rows' data (each token read with `git rev-parse` on the two
+  review branches), over the committed table split on its unescaped pipes, and with awk over the same lines: 19 of the
+  44 statuses that start with "ruled" name a commit (NEW-157, NEW-164, NEW-165, NEW-176, NEW-200, NEW-201, NEW-227,
+  NEW-228, NEW-244, NEW-280, NEW-295, NEW-296, NEW-300, NEW-301, NEW-303, NEW-304, NEW-314, NEW-434 and NEW-444), the
+  same 19 in the commit before the records. Both places say 19, with what the first version left out beside it: 39 of
+  the 44 name their ruling by its F number and five in words (NEW-120, NEW-205, NEW-182, NEW-196 and NEW-275), and six
+  of the 633 "fixed" statuses name a records commit without its hash (NEW-021, NEW-192, NEW-292, NEW-347, NEW-385 and
+  NEW-428). The final review's changelog said "most a commit that built it" of the same 44 in its tally; it says 19
+  there now, dated.
+- **FR-3: the third round's count was one part of the round.** Condition 6 said "The review's third round found 33
+  findings, 5 Medium and 28 Low", and the handoff's condition 6 said "found 33". The final review's changelog has the
+  round in two parts: "Round 3, the lenses" (33 findings: 5 Medium, 28 Low) and "Round 3, the reader of the fixes"
+  (8 findings: 1 Medium, 7 Low; NEW-680 to NEW-687). Together 41 findings, 6 Medium and 35 Low, and no Critical or
+  High; with the nine rows that came after the review, 50 rows since the round began, where the first version's two
+  counts read as 42. Both places say so now. Condition 6's state stands.
+- **FR-4: the board's row I-060 named the thing and not the command.** The row said the two-machine run needs a second
+  machine, and its command was in the changelog's item 10, the handoff's bullet and the tracker's `main.next_evidence`
+  (9) alone. The row names it now, as the user guide shows it ("The same things from the CLI":
+  `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin`, its options at
+  `agents_debate/faces/compose.py:62-67`) and as `AGENTS_DEBATE_URL` names the first machine's service: from the second
+  machine, in a debate hosted on the first, with a seat token from the Agents page. Every owner row that has a command
+  names it now.
+
+Checks run for the correction:
+
+- The gate and its logs: `grep -n -i canary scripts/gate_local.sh` prints no line; `grep -l -i "canary\|INCONCLUSIVE"`
+  over the step logs of the run on `2f33031` prints `wheel.log` alone; the last lines of `tests.log` in the two runs'
+  folders read `1297 passed, 191 skipped, 2 warnings in 207.15s (0:03:27)` (`ad_gate_local.5ff14df04a67`) and
+  `1297 passed, 191 skipped, 2 warnings in 224.61s (0:03:44)` (`ad_gate_local.2f3303130b4e`).
+- The counts of FR-2: the three passes print 19, 19 and 19 of 44, and every hex token in a status is a commit on one
+  of the two review branches.
+- The tracker: the review venv's yaml module parses it (version 2, 15 steps); its history has 29 lines, the last of the
+  action `records-corrected`, with the keys of the line before and the time of the tracker's `updated_at`.
+- Step C, as "Checks run while writing these records" lists its commands, run again after the correction, every output
+  read in full: `python3 redact_scan.py` prints `files 65 hits 766`, the same lines as before the correction (760 uuid,
+  759 of them the ids in the live-proof bundle; 6 ip, example addresses); the same patterns by hand over every line the
+  correction adds, and over its commit message: no hit; the five documentation test files print `40 passed`;
+  `scan_secrets.py` prints `No credential-shaped strings in tracked files.`; and in agents_memory, its tree unchanged,
+  the three documentation test files print `60 passed`.

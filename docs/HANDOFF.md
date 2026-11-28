@@ -22,19 +22,19 @@ Current state of the repository for whoever picks it up next. Replace the
      `4a980994` passes in `--fast` mode, where its image step does not run (I-089), so its full mode has no run on the
      final tree. pytest reports 0 failed in both tier-1 suites and in agents_memory's database steps, and one failure
      in agents_debate's tier-2 step (the runner image's test); lint and format are clean; the parity test and the EN and
-     zh catalogue tests are green; the read canary is INCONCLUSIVE, not REFUSED, because no debater can log in on this
-     host (I-068).
+     zh catalogue tests are green; the read canary, run by the coordinator's named check and not by the gate, on no
+     named tree, is INCONCLUSIVE, not REFUSED, because no debater can log in on this host (I-068).
   4. *Two browsers follow one live debate with a local Claude Code seat, a connected seat and a remote A2A seat; the
      result document; a second debate's recall.* **Holds but for its local Claude Code seat**, which waits on the
      owner's login (I-068): eight of the nine clauses of the proof were run true on 2026-11-26, with a scripted
      stand-in in that seat and with the script of `726ba45`; no run is on the final tree.
   5. *The same debate created, followed, steered and read from the CLI, the HTTP API and MCP.* **Holds** (the same run:
      `cli`, `http_api` and `mcp` true in its `summary.json`).
-  6. *The final whole-system review round found no new Critical or High.* **Holds:** its third round found 33, five
-     Medium and 28 Low; what came after, the independent read of the remainder and the gates' two chance failures, is
-     nine rows, two Medium and seven Low.
-  7. *The records describe the true final state, every blocked owner item named.* **Holds by these records**, which no
-     independent reader has read yet.
+  6. *The final whole-system review round found no new Critical or High.* **Holds:** its third round found 41 in its
+     two parts (the lenses' 33 and the reader of the fixes' 8), six Medium and 35 Low; what came after the review, the
+     independent read of the remainder and the gates' two chance failures, is nine rows, two Medium and seven Low.
+  7. *The records describe the true final state, every blocked owner item named.* **Holds by these records**, read once
+     by an independent reader: four errors of record, all Low, are corrected (the changelog's last section).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -206,8 +206,9 @@ Current state of the repository for whoever picks it up next. Replace the
   environment of the runner or seat process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a
   check for it. This is what the live proof's ninth clause waits on (I-068), and the live read canary of goal condition 3
   waits on the same login: `.venv/bin/python tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live`,
-  exit 0, was run in the clean-environment gate of 2026-11-28 and answered INCONCLUSIVE, not REFUSED, because no debater
-  can log in on this host; it has no passing run on the final tree.
+  exit 0, was run on 2026-11-28 by the coordinator's named check (one of seven that name no tree; the gate itself has
+  no step for it) and answered INCONCLUSIVE, not REFUSED, because no debater can log in on this host; it has no passing
+  run on a named tree.
 - **Blocked on the owner:** every item, with the one command the owner runs after it (the changelog's list has each
   with what is needed):
   - **The debater's login** (I-068; it also closes condition 3's read canary and I-069 and I-070): a debater on this

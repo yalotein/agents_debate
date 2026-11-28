@@ -517,8 +517,8 @@ the owner's `codex login` alone are corrected to what F35 rules (I-028, I-082).
 
 - The generator prints `691 findings 14 open 26 Critical/High`, and the register's own line reads "691 new findings;
   677 fixed, 14 open". It counts every row whose status does not start with "open" as fixed. By the statuses
-  themselves: 625 start with "fixed", 44 with "ruled" (each naming its ruling, and most a commit that built it), 8
-  with "doc fixed" or "closed", and 14 are open.
+  themselves: 625 start with "fixed", 44 with "ruled" (39 name their ruling by number and five in words; 19 of the 44
+  name a commit; corrected 2026-11-28, in the final records' changelog), 8 with "doc fixed" or "closed", and 14 are open.
 - This review's 162 rows are 158 findings and the fixers' four notes (NEW-688 to NEW-691, all Low): 130 name the
   commit that fixed them, 21 are closed by the records commits alone, and 11 are open. Over the 162 rows, 8 High,
   39 Medium and 115 Low after the skeptic; over the 158 findings, 8 High, 39 Medium and 111 Low. No Critical.
