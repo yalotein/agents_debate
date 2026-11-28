@@ -340,6 +340,24 @@ which must exit 0), and L.6, the recall index case's run on the owner's search s
 `AD_SEARCH_INDEX_KEY` set). I-027, I-079, I-080, I-087 and I-088 are closed; I-082 and I-086 are built and stay open
 for the owner's part; I-083 keeps its three rulings; the notes the rows left opened I-092 to I-097 on the board.
 
+### Wave M · The notes of wave L (agents_debate)
+
+The notes wave L's builders left on the [board](../../issues/README.md), where they are the dev worker's: I-092, I-093,
+I-095, I-096 and I-097, and one limit of I-094 (NEW-710). The other three limits of I-094 stay accepted with their
+reasons, and NEW-704 (a Codex that cannot read outside its working root on a REFUSED host) is the owner's decision and
+build. Started on 2026-11-29 in one lane, `rescue/wave-m`, from the review branch; each row is one commit with its
+test, the test first.
+
+| # | Change | Closes |
+|---|---|---|
+| M.1 | The guides' residue: no "CI" where the repository has none; `docs/DEPLOYMENT.md`, CONTRIBUTING, CLAUDE.md, AGENTS.md and ENVIRONMENT.md say what the services and the examples read (`.env` with its one variable, `secrets.env`); the login-check test's list covers every Chinese guide that gives the check | I-092; NEW-705 to NEW-708 |
+| M.2 | Two test files show what they should not: the turn timer's test mounts the strip with a router, and a failing live test's report prints no part of a session token | I-097; NEW-718, NEW-719 |
+| M.3 | Relative times outside the room read the server's clock; Feishu's own time is the one exception | I-095; NEW-714 |
+| M.4 | A connected seat can run on Codex under the canary's verdict (`agents-debate seat --provider codex`); a runner asks only the canaries of the kinds it offers | I-093 (NEW-709); NEW-710 of I-094 |
+| M.5 | Three lines of a design that the build differs from, each settled by a ruling the owner may overturn: the judge reads each seat's final position; the debaters' cut names its part; the design's sample copy for the turn strip is the built copy | I-096; NEW-715 to NEW-717 |
+
+**Check:** to be recorded at the close.
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
