@@ -71,10 +71,10 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and by the remote-tracking ref of this
-  checkout the review branch's head on the remote is `f9addbd` (the plan's wave L section): pull request #3 holds
-  `8ab7b6d`, the records `89001ef`, their correction `0949a29` and `f9addbd`, and not the nine commits of the wave nor
-  the records after them, for which nothing was pushed. What agents_memory's pull request holds after its first push is
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and once again on 2026-11-29, at 06:45 by the host's clock: the
+  review branch's head on the remote is `b5a9eb7`, and pull request #3 holds everything to it (the records `89001ef`,
+  their correction `0949a29`, the plan's wave L section `f9addbd`, the nine commits of the wave and the records after
+  them). What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
 - **Done:** Waves 1 to 10 of the

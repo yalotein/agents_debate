@@ -576,7 +576,10 @@ author; and, as before, F79 to F82 and F84, and F85 to F96.
 - **The pushed head.** By the remote-tracking ref in this checkout, the review branch's head on the remote is `f9addbd`
   (the plan's wave L section), so the two records commits after `8ab7b6d` and the plan's section are in the pull
   request by that ref, and the nine commits of the wave and this one are not. This step pushed nothing, and installed
-  no hook (`git config core.hooksPath` is unset in this checkout).
+  no hook (`git config core.hooksPath` is unset in this checkout). Dated 2026-11-29, 06:45 by the host's clock: the
+  branch was pushed after these records and their two corrections, as a fast-forward; the review branch's head on the
+  remote is `b5a9eb7`, and pull request #3 holds the wave, its records and the corrections. No hook is installed, so no
+  local gate ran at that push either; the gate's result is the run above, on the same tree.
 - **`AD_SEARCH_INDEX_LIVE` in the gate's shell.** The gate's tier-2 step selects the tests marked tier 2
   (`scripts/gate_tier2.sh:130`) and fails on a skipped one; with the opt-in exported it would select the recall index
   case and fail it on the gate's platform, which has no index. Nothing in the gate sets the variable. It is on I-086's
