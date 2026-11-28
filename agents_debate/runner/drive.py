@@ -6,12 +6,15 @@ snapshot (``engine_state``). A reclaimed debate starts the engine from that snap
 moderator; a turn its dead runner had open is expired with ``RUNNER_LOST``. A write that fails
 for the store's sake is tried again without asking the model again (B17); when the store stays
 away the debate is paused with ``store_unavailable``; a write it refuses for good (a CHECK) ends
-the debate ``failed`` with ``store_rejected``. A stop or a lost lease kills the turn's
-CLI child through the debate's cancel event, which nothing clears (NEW-022). At each turn
-boundary the seat gets every intervention waiting for it, in order; they are marked delivered
-in the transaction that stores the speech carrying them, and the ones still waiting when the
-debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses not counted) and
-a pause that went on too long (``pause_limit``) end the rounds at the judge with that reason.
+the debate ``failed`` with ``store_rejected``. The lease is renewed only while it lives (I-087):
+a runner silent for longer than one lease, and one cut off from the store for that long, gives
+the debate up as it does for any lost lease and leaves it as a crash leaves it. A stop or a lost
+lease kills the turn's CLI child through the debate's cancel event, which nothing clears
+(NEW-022). At each turn boundary the seat gets every intervention waiting for it, in order; they
+are marked delivered in the transaction that stores the speech carrying them, and the ones still
+waiting when the debate ends are dropped. The run's deadline (``max_duration_minutes``, pauses
+not counted) and a pause that went on too long (``pause_limit``) end the rounds at the judge with
+that reason.
 A ``connected`` or ``human`` seat's turn opens ``pending`` and is offered to its holder; the
 runner waits on its row (``seats.offer``) and accepts the submitted text in the same
 transaction as any other speech: the accept transaction is ``accepted.py``, and how a
@@ -146,11 +149,7 @@ class Driver:
                         (self.claim.debate_id,),
                     ).fetchone()
                     if time.monotonic() - renewed >= HEARTBEAT_SECONDS:
-                        conn.execute(
-                            "UPDATE agents_debate.debates"
-                            " SET lease_until = now() + make_interval(secs => %s) WHERE id = %s",
-                            (store.LEASE_SECONDS, self.claim.debate_id),
-                        )
+                        store.renew(conn, self.claim)  # no row once the lease ran out: LeaseLost
                         renewed = time.monotonic()
             except LeaseLost:
                 self.abandon()

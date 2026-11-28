@@ -3,8 +3,10 @@
 A runner sees nothing until it holds a lease. :func:`held` opens one transaction whose first
 statement is ``ad_set_runner_context(debate, runner, epoch)``, and :func:`append` starts every
 event write with the fenced ``seq`` statement, so a runner whose lease was taken writes nothing
-(``LeaseLost``). Each transaction takes its own short connection: no connection is held while
-a debater thinks, and a broken one is never reused.
+(``LeaseLost``). The same goes for one whose lease ran out (I-087): the runner has two statements
+that renew the lease, ``append`` and the heartbeat's :func:`renew`, and both ask ``LIVE`` of the
+row, a lease that still lives among it. Each transaction takes its own short connection: no
+connection is held while a debater thinks, and a broken one is never reused.
 """
 
 from __future__ import annotations
@@ -24,10 +26,20 @@ LEASE_SECONDS = 45
 LOCAL_KINDS = ("claude_code", "codex")
 RUNNER_KINDS = (*LOCAL_KINDS, "a2a")  # seats whose turn the runner itself makes
 OPEN = "('pending', 'offered', 'claimed', 'submitted')"  # the open states of a turn
+#: What each of the runner's two statements that renew the lease asks of the debate's row (I-087,
+#: ruling F97): the runner and the epoch the gate looked at, a debate still running or paused, and
+#: a lease that still lives. One that ran out is lost: its runner holds no place in the claim's
+#: count (migration 0009), which asks ``lease_until > now()``, so a renew that asked nothing would
+#: take a place back with no claim.
+LIVE = (
+    "id = %s AND runner_id = %s AND lease_epoch = %s"
+    " AND status IN ('running', 'paused') AND lease_until > now()"
+)
 
 
 class LeaseLost(Exception):
-    """Another runner holds the debate now; write nothing more for it (B11)."""
+    """Another runner holds the debate now, or this one's lease ran out: write nothing more for
+    it (B11, I-087)."""
 
 
 @dataclass(frozen=True)
@@ -98,6 +110,19 @@ def held(c: Claim) -> Iterator[psycopg.Connection]:
             raise LeaseLost from None
 
 
+def renew(conn: psycopg.Connection, c: Claim) -> None:
+    """The heartbeat (``Driver.watch``) renews the lease, only while it lives (I-087). A runner
+    whose heartbeat was silent for longer than one lease, stalled or cut off from the store, finds
+    no row: ``LeaseLost``, and it gives the debate up as it does for any lost lease."""
+    renewed = conn.execute(
+        "UPDATE agents_debate.debates SET lease_until = now() + make_interval(secs => %s)"
+        f" WHERE {LIVE} RETURNING lease_until",
+        (LEASE_SECONDS, c.debate_id, c.runner_id, c.epoch),
+    ).fetchone()
+    if renewed is None:
+        raise LeaseLost
+
+
 def append(
     conn: psycopg.Connection,
     c: Claim,
@@ -108,11 +133,11 @@ def append(
     seat_id: Optional[str] = None,
 ) -> int:
     """One stored event; the ``seq`` statement checks the epoch and the status (an ended debate
-    takes no more events) and renews the lease."""
+    takes no more events) and renews the lease, each only as ``LIVE`` says: no row once the lease
+    is taken or has run out."""
     row = conn.execute(
         "UPDATE agents_debate.debates SET next_seq = next_seq + 1,"
-        " lease_until = now() + make_interval(secs => %s)"
-        " WHERE id = %s AND runner_id = %s AND lease_epoch = %s AND status IN ('running', 'paused')"
+        f" lease_until = now() + make_interval(secs => %s) WHERE {LIVE}"
         " RETURNING next_seq - 1",
         (LEASE_SECONDS, c.debate_id, c.runner_id, c.epoch),
     ).fetchone()

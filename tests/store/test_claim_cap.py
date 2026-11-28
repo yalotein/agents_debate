@@ -6,7 +6,9 @@ takes for its whole call, the debates a live runner still holds, and takes no qu
 workspace at ``control.RUNNING_LIMIT``: the claim goes on to another workspace's debate or to
 nothing, and the debate waits until a place is free. What holds a place is a debate ``running`` or
 ``paused`` whose runner's lease stands; one whose lease ran out holds none, so the workspace's own
-debate is taken back as before. Gate tier 2 only.
+debate is taken back as before. The runner keeps the count honest after a stall (I-087): its
+heartbeat and its writes renew a lease only while it lives, so a runner that was silent for longer
+than one lease gives its debate up instead of taking a place back. Gate tier 2 only.
 """
 
 import threading
@@ -16,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from agents_debate import migrate
-from agents_debate.runner import store
+from agents_debate.runner import drive, store
 from agents_debate.service import control
 from tests.runner.support import events, one, status, wait_until
 from tests.store.support import connect, make_team, new_user
@@ -133,6 +135,20 @@ def takes_none_of(*debates: str) -> None:
     assert claim is None or claim.debate_id not in debates
 
 
+def stalls(debate: str) -> None:
+    """What a runner's heartbeat silent for longer than one lease leaves: the lease ran out, and
+    nothing else changed."""
+    run(
+        "UPDATE agents_debate.debates SET lease_until = now() - interval '1 second' WHERE id = %s",
+        debate,
+    )
+
+
+def leased(debate: str):
+    """When the debate's lease runs out."""
+    return one("SELECT lease_until FROM agents_debate.debates WHERE id = %s", debate)[0]
+
+
 def test_a_workspace_runs_two_debates_then_the_claim_takes_another_workspace_s(rooms):
     """I-077: three debates queued in one workspace and one in another. The claims take the first
     two of the workspace and then the other workspace's; when one of the two ends, the third is
@@ -210,6 +226,65 @@ def test_a_debate_whose_lease_ran_out_holds_no_place(rooms):
     third = store.claim("cap-runner", KINDS)
     assert third is not None and third.debate_id == two_of_two
     assert status(orphan) == ("running", None)  # untouched: this runner offers no a2a seat
+
+
+def test_a_stalled_runner_s_heartbeat_renews_no_lease_that_ran_out(rooms, monkeypatch):
+    """I-087: a runner's heartbeat renews its lease only while the lease lives. Its runner was
+    silent for longer than one lease, so the lease ran out and the debate holds no place: a
+    second runner's claims take the workspace's two queued debates meanwhile. Waking, the
+    heartbeat does not renew the lease: the runner gives the debate up as it does for any lost
+    lease, the row stays as a crash leaves it, and the workspace runs two, not three. Before the
+    change the heartbeat renewed the lease with no check."""
+    older = [seed(rooms, order, kinds=OTHER_KINDS[0]) for order in range(control.RUNNING_LIMIT)]
+    stalled = seed(rooms, 2)  # the only debate a runner offering KINDS alone meets
+    claim = store.claim("stalled-runner", KINDS)
+    assert claim is not None and claim.debate_id == stalled
+    monkeypatch.setattr(drive, "HEARTBEAT_SECONDS", 0.2)  # each poll of the watcher renews
+    driver = drive.Driver(claim, threading.Event())
+    watcher = threading.Thread(target=driver.watch, daemon=True)
+    watcher.start()
+    try:
+        born = leased(stalled)
+        wait_until(lambda: leased(stalled) > born, 10, "a heartbeat while the lease lives")
+        stalls(stalled)
+        ran_out = leased(stalled)
+        both = KINDS + OTHER_KINDS
+        taken = [store.claim("second-runner", both) for _ in range(control.RUNNING_LIMIT)]
+        assert [c.debate_id for c in taken] == older  # while it stalled, both places went to claims
+        watcher.join(10)  # the runner wakes: its next heartbeat finds the lease gone
+        assert not watcher.is_alive() and driver.abandoned.is_set()  # the debate is given up
+    finally:
+        driver.done.set()
+        watcher.join(10)
+
+    assert leased(stalled) == ran_out  # not renewed
+    assert status(stalled) == ("running", None)  # and otherwise as a crash leaves it
+    assert held(rooms.mine) == control.RUNNING_LIMIT  # two, not three
+    takes_none_of(stalled)  # at two, the stalled debate waits for a place
+    ends(older[0])
+    back = store.claim("second-runner", both)
+    assert back is not None and back.debate_id == stalled  # a place free: taken back, as before
+    assert one("SELECT reclaims FROM agents_debate.debates WHERE id = %s", stalled) == (1,)
+
+
+def test_a_stalled_runner_s_write_after_its_lease_ran_out_takes_no_place_back(rooms):
+    """I-087, the other road to three: the stalled runner wakes and stores an event, as every
+    write of its accept transaction does, with the statement that renews the lease. It lands only
+    while the lease lives: refused with nothing stored, and the workspace runs two, not three."""
+    older = [seed(rooms, order, kinds=OTHER_KINDS[0]) for order in range(control.RUNNING_LIMIT)]
+    stalled = seed(rooms, 2)
+    claim = store.claim("stalled-runner", KINDS)
+    assert claim is not None and claim.debate_id == stalled
+    stalls(stalled)
+    both = KINDS + OTHER_KINDS
+    taken = [store.claim("second-runner", both) for _ in range(control.RUNNING_LIMIT)]
+    assert [c.debate_id for c in taken] == older
+
+    with pytest.raises(store.LeaseLost), store.held(claim) as conn:  # the runner wakes and writes
+        store.append(conn, claim, "round.started", {"stage": "opening"}, round_=1)
+
+    assert events(stalled, "round.started") == 0
+    assert held(rooms.mine) == control.RUNNING_LIMIT  # two, not three
 
 
 def test_a_paused_debate_its_runner_has_not_let_go_keeps_the_place(rooms):
