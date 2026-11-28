@@ -9,12 +9,15 @@ or unanswered; an item a footer cannot apply is dropped and counted, never fatal
 
 Seats are named by letter (``A`` to ``H``), written by the hub; labels are written by the hub.
 Every text here is untrusted agent or room text: it only ever reaches a prompt inside a fence
-(:func:`ledger_text`); the obligations line holds labels and seat letters only (B15).
+(:func:`ledger_text`, :func:`evidence_text`, :func:`blind_spots_text`); the obligations line
+holds labels and seat letters only (B15).
 """
 
 from __future__ import annotations
 
 from typing import Any, Iterable, Optional
+
+from .evidence import contradicted, merge
 
 FINAL = ("conceded", "agreed", "unanswered")
 MAX_OBLIGATIONS = 8
@@ -339,11 +342,10 @@ def _spot(source: str, text: str, basis: list[str]) -> dict:
             "created_by": "hub"}  # fmt: skip
 
 
-def ledger_text(log: list[dict], first: Iterable[str] = ()) -> str:
-    """The ledger as data for a prompt; the caller fences it and may cut its end (design 11
-    section 11). So a cut drops the least needed items: the labels in ``first`` (a seat's
-    duties) and the claims their questions test come first, then open and contested items
-    oldest first, then settled ones newest first."""
+def ledger_items(log: list[dict], first: Iterable[str] = ()) -> list[str]:
+    """The ledger's items as data for a prompt, in the order :func:`ledger_text` writes them:
+    each claim with its replies, then each question, one item each, so a caller may cut the end
+    by whole items."""
     v = view(log)
     duty = set(first)
     duty |= {q["claim"] for q in v["questions"].values() if q["label"] in duty and q["claim"]}
@@ -358,7 +360,99 @@ def ledger_text(log: list[dict], first: Iterable[str] = ()) -> str:
         by = "the room" if q["from"] == "room" else f'seat {q["from"]}'
         line = f'{q["label"]} [{q["status"]}] asked by {by} of {to}: {q["text"]}'
         items.append(_rank(q, q["status"] != "open", duty, line))
-    return "\n".join(text for *_, text in sorted(items))
+    return [text for *_, text in sorted(items)]
+
+
+def ledger_text(log: list[dict], first: Iterable[str] = ()) -> str:
+    """The ledger as data for a prompt; the caller fences it and may cut its end (design 11
+    section 11). So a cut drops the least needed items: the labels in ``first`` (a seat's
+    duties) and the claims their questions test come first, then open and contested items
+    oldest first, then settled ones newest first."""
+    return "\n".join(ledger_items(log, first))
+
+
+def _line(text: Any) -> str:
+    """Untrusted text as one line that breaks no column: a run of whitespace is one space, and a
+    pipe is written ``%7C``, as an address encodes it (``result.url_text``)."""
+    return " ".join(str(text).split()).replace("|", "%7C")
+
+
+def evidence_text(log: list[dict]) -> str:
+    """The evidence table as data for a prompt (design 11 section 6): one line per source the
+    ledger holds for a claim or for a reply to one, numbered ``S1``, ``S2`` ... in the order of
+    first citation (the result document's ids), with the states the hub measured; then one line
+    naming the claims that hold none. A source cited more than once is one line, its states
+    merged as the result document merges them (:func:`evidence.merge`), and ``contradicted`` is
+    computed from the replies as ``service/ledger.py`` computes it. One line per item, so the
+    caller may cut its end; the caller fences it."""
+    v = view(log)
+    rows: dict[str, dict] = {}
+
+    def cite(items: list[dict], by: str, label: str, side: Optional[str], flag: bool) -> None:
+        for e in items:
+            key = e["url"].rstrip("/")
+            row = rows.get(key)
+            if row is None:
+                row = rows[key] = {
+                    "id": f"S{len(rows) + 1}", "url": e["url"], "title": e.get("title") or "",
+                    "by": [], "supports": [], "against": [], "reachable": e.get("reachable"),
+                    "grounded": e.get("grounded"), "contradicted": False,
+                }  # fmt: skip
+            row["title"] = row["title"] or e.get("title") or ""
+            row["reachable"] = merge(row["reachable"], e.get("reachable"))
+            row["grounded"] = merge(row["grounded"], e.get("grounded"))
+            row["contradicted"] |= flag
+            if by not in row["by"]:
+                row["by"].append(by)
+            if side and label not in row[side]:
+                row[side].append(label)
+
+    def state(value: Any, unknown: str) -> str:
+        """A measured state as one word: what was not measured is the ``unknown`` word, never no."""
+        return "yes" if value is True else "no" if value is False else unknown
+
+    for c in v["claims"].values():
+        said = [
+            (r["seat"], r["move"], r["withdrawn_round"], r.get("evidence")) for r in c["replies"]
+        ]
+        own = c.get("evidence") or []
+        cite(own, c["seat"], c["label"], "supports", contradicted(c["seat"], said))
+        for r in c["replies"]:
+            side = (
+                "supports"
+                if r["seat"] == c["seat"]
+                else "against" if r["move"] == "rebut" else None
+            )
+            cite(r.get("evidence") or [], r["seat"], c["label"], side, False)
+    lines = []
+    for row in rows.values():
+        joined = {side: ", ".join(row[side]) or "-" for side in ("supports", "against")}
+        lines.append(
+            f"{row['id']} {_line(row['url'])} | {_line(row['title']) or '-'} | cited by"
+            f" {', '.join(row['by'])} | supports {joined['supports']} | against"
+            f" {joined['against']} | reachable {state(row['reachable'], 'not checked')} | grounded"
+            f" {state(row['grounded'], 'unknown')} | contradicted"
+            f" {'yes' if row['contradicted'] else 'no'}"
+        )
+    held = {
+        label for row in rows.values() for side in ("supports", "against") for label in row[side]
+    }
+    bare = [label for label in v["claims"] if label not in held]
+    if bare:
+        lines.append("Claims with no source in the ledger: " + ", ".join(bare))
+    return "\n".join(lines)
+
+
+def blind_spots_text(log: list[dict]) -> str:
+    """The hub's blind spots as data for a prompt (design 11 section 4.4): one line each, in the
+    order the ledger gained them, its source and the labels it rests on (both written by the
+    hub) before its text. One line per item, so the caller may cut its end; the caller fences
+    it."""
+    lines = []
+    for s in view(log)["blind_spots"]:
+        basis = ", ".join(_line(b) for b in s.get("basis") or [])
+        lines.append(f"{s['source']}" + (f" [{basis}]" if basis else "") + f": {_line(s['text'])}")
+    return "\n".join(lines)
 
 
 def _rank(item: dict, settled: bool, duty: set, text: str) -> tuple[int, int, str]:

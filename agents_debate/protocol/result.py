@@ -20,6 +20,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from .carried import NOT_EXAMINED, own_state
+from .evidence import merge
 
 LETTERS = "ABCDEFGH"
 #: The claim map: list name -> the ledger state its claims ended in (design 11 section 4.1).
@@ -246,11 +247,6 @@ class Document(_Doc):
     carried: list[Carried] = []  # a follow-up's open items from its parent; added in Wave 8
 
 
-def _merge(old: Optional[bool], new: Optional[bool]) -> Optional[bool]:
-    """One URL measured more than once: a true anywhere wins, then a false, else not checked."""
-    return True if True in (old, new) else False if False in (old, new) else None
-
-
 #: ``build`` was not told what the judge ran on (a document rebuilt from old rows alone).
 JUDGE_MODEL_UNKNOWN: Any = object()
 
@@ -304,8 +300,8 @@ def build(
                     grounded=e.get("grounded"), contradicted=False,
                 )  # fmt: skip
             s.title = s.title or e.get("title") or ""
-            s.reachable = _merge(s.reachable, e.get("reachable"))
-            s.grounded = _merge(s.grounded, e.get("grounded"))
+            s.reachable = merge(s.reachable, e.get("reachable"))
+            s.grounded = merge(s.grounded, e.get("grounded"))
             s.contradicted = s.contradicted or bool(e.get("contradicted"))
             for field, value in (("cited_by", by), (side, claim)):
                 if field and value not in getattr(s, field):

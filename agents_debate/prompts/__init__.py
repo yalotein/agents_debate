@@ -50,6 +50,21 @@ The hub's record of every claim (label, state, seat letter), reply and question,
 last round. States are computed in code; you cannot change them.
 {ledger}
 
+## Evidence Table
+The hub's table of every source the ledger holds for a claim or for a reply to one, one line per
+source. "reachable": the hub fetched the address and got an answer, or "not checked". "grounded":
+the seat's own search returned the address in that turn, or "unknown" (the hub cannot see that
+seat's search). "contradicted": a rebut that cites a source of its own stands against a claim this
+source supports. A state the hub did not measure is never a finding.
+{evidence}
+
+## Blind Spots
+What the hub found left undone, each with the labels it rests on: "unanswered_attack" (an attack
+its owner was told to answer and did not), "unanswered_question" (left open at the close),
+"unexamined_claim" (no other seat ever replied to it) and "room_flag" (raised by a person in the
+room).
+{blind_spots}
+
 Generate an objective, decision-ready conclusion. Use the human decision brief to understand the
 decision, constraints, priorities, and requested output. Treat facts asserted in the brief and
 debate as claims unless supported by cited evidence; challenge assumptions when needed.

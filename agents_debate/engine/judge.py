@@ -4,10 +4,11 @@ import json
 import logging
 import re
 import threading
-from typing import Any, Dict, Literal, Mapping, Optional, Tuple
+from typing import Any, Dict, Literal, Mapping, Optional, Tuple, cast
 
 from langgraph.types import Command
 
+from agents_debate.agents.provider_agent import INSTRUCTION_CHARS
 from agents_debate.core.state import (
     DebateState,
     MessageRole,
@@ -16,7 +17,13 @@ from agents_debate.core.state import (
 )
 from agents_debate.engine.termination import measured_consensus
 from agents_debate.i18n import state_lang, tr, tr_n
-from agents_debate.protocol.ledger import close, judge_entries, ledger_text
+from agents_debate.protocol.ledger import (
+    blind_spots_text,
+    close,
+    evidence_text,
+    judge_entries,
+    ledger_items,
+)
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
@@ -208,13 +215,116 @@ def _decided_text(prose: str, footer: Dict[str, Any], lang: str) -> str:
     return "\n".join(lines).strip()
 
 
+#: Over the cap, the parts of the judge's instruction give way in this order (I-079): the
+#: transcript's oldest entries first, then the end of the blind spots, of the evidence table and
+#: of the ledger, which the verdict's decisive claims name. The end of the blind spots is the
+#: hub's own, which close the list and repeat the ledger's text, so a room's flag stays longer.
+#: Each part of ``_PART``: which end is left out, the noun of its count (one, many), what it is
+#: part of, and what its block says when the debate has none of it.
+_GIVES_WAY = ("history", "blind_spots", "evidence", "ledger")
+_PART = {
+    "history": ("the oldest {n}", "entry", "entries", "of the transcript", "(No discussion record yet)"),
+    "blind_spots": ("the last {n}", "line", "lines", "of the blind spots", "(none)"),
+    "evidence": ("the last {n}", "line", "lines", "of the evidence table", "(none)"),
+    "ledger": ("the last {n}", "item", "items", "of the claim ledger", "(empty)"),
+}  # fmt: skip
+#: What a block holds when the cap took all of it.
+_LEFT_OUT = "(left out: see the line above)"
+
+
+def _drop(sizes: list[int], over: int, oldest: bool) -> int:
+    """How many items to leave out from the front (``oldest``) or from the end, so that at least
+    ``over`` characters go with them: every one of them when all of them are not enough."""
+    order = sizes if oldest else sizes[::-1]
+    gone = count = 0
+    for size in order:
+        if gone >= over:
+            break
+        gone += size
+        count += 1
+    return count
+
+
+def build_judge_instruction(state: DebateState) -> str:
+    """The judge's instruction (design 11 section 7): the topic, the brief, the transcript, the
+    stances, the closed ledger, the evidence table and the blind spots, every agent- or
+    person-written part fenced; then its duties. The whole stays within ``INSTRUCTION_CHARS``,
+    the debaters' cap: over it, parts give way in the order of ``_GIVES_WAY`` and the instruction
+    names each part it leaves out, never silently (I-079). The topic (2,000 characters), the
+    brief (20,000) and the stances (8 seats × 3,080) are bounded by the config, so what gives
+    way always brings the instruction under the cap."""
+    ledger = list(state.get("ledger") or [])
+    closed = ledger + close(ledger)
+    lang = state_lang(state)
+    items: Dict[str, list] = {
+        "history": [
+            get_debate_history(cast(DebateState, {**state, "messages": [m]}))
+            for m in state["messages"]
+        ],
+        "ledger": ledger_items(closed),
+        "evidence": evidence_text(closed).splitlines(),
+        "blind_spots": blind_spots_text(closed).splitlines(),
+    }
+    left_out: Dict[str, int] = {}
+    stances_summary = []
+    for name, agent_state in state["agents"].items():
+        stance_desc = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}.get(
+            agent_state["stance"], agent_state["stance"]
+        )
+        seat = f"seat {agent_state['letter']}, " if agent_state.get("letter") else ""
+        stances_summary.append(f"- {name}: {seat}{stance_desc} ({agent_state['role']})")
+
+    def block(part: str) -> str:
+        """A part as a fenced input, with the hub's line above it when the cap left part out."""
+        text = "\n".join(items[part]) or (_LEFT_OUT if part in left_out else _PART[part][4])
+        note = ""
+        if part in left_out:
+            n = left_out[part]
+            count = (
+                f"{_PART[part][0].format(n=n)} {_PART[part][1 if n == 1 else 2]} {_PART[part][3]}"
+            )
+            note = (
+                f"[... cut, to keep this instruction within its cap of {INSTRUCTION_CHARS:,}"
+                f" characters: {count}]\n"
+            )
+        return note + external_input_block(text)
+
+    def render() -> str:
+        return CONCLUSION_PROMPT_TEMPLATE.format(
+            topic=external_input_block(state["topic"]),
+            decision_brief=(
+                decision_brief_block(state.get("description") or "")
+                if state.get("description")
+                else "(No decision brief supplied; summarize the debate topic directly.)"
+            ),
+            history=block("history"),
+            stances=external_input_block("\n".join(stances_summary)),
+            ledger=block("ledger"),
+            evidence=block("evidence"),
+            blind_spots=block("blind_spots"),
+            language_rule=tr("prompt.rule.judge_language", lang),
+        )
+
+    instruction = render()
+    for part in _GIVES_WAY:
+        while len(instruction) > INSTRUCTION_CHARS and items[part]:
+            sizes = [len(item) + 1 for item in items[part]]
+            n = _drop(sizes, len(instruction) - INSTRUCTION_CHARS, part == "history")
+            items[part] = items[part][n:] if part == "history" else items[part][:-n]
+            left_out[part] = left_out.get(part, 0) + n
+            instruction = render()
+    return instruction
+
+
 class JudgeNode:
     """Judge Node
 
     The judge is a seat on the debate's own agent CLI with web search off
-    (B19). It writes a verdict with a JSON footer; the node stores the fixed
-    ``synthesis`` shape on the Judge message. With no verdict the message is
-    the honest "no synthesis" line plus computed facts, never a template.
+    (B19). It is given one instruction (:func:`build_judge_instruction`): fenced
+    parts, bounded like a debater's. It writes a verdict with a JSON footer; the
+    node stores the fixed ``synthesis`` shape on the Judge message. With no
+    verdict the message is the honest "no synthesis" line plus computed facts,
+    never a template.
     """
 
     def __init__(
@@ -263,7 +373,7 @@ class JudgeNode:
             reason = "JUDGE_ABSENT"
         else:
             started = True
-            output = self._ask_judge(self._prompt(state))
+            output = self._ask_judge(build_judge_instruction(state))
             reason = "STOPPED" if self._stopped() else "JUDGE_FAILED"
 
         blind_spots: list = []
@@ -321,28 +431,4 @@ class JudgeNode:
         return Command(
             update={"messages": state["messages"] + [conclusion_message], "ledger": ledger},
             goto="__end__",
-        )
-
-    @staticmethod
-    def _prompt(state: DebateState) -> str:
-        """The conclusion prompt; every agent- or person-written part is fenced."""
-        ledger = list(state.get("ledger") or [])
-        stances_summary = []
-        for name, agent_state in state["agents"].items():
-            stance_desc = {"support": "Support", "oppose": "Oppose", "neutral": "Neutral"}.get(
-                agent_state["stance"], agent_state["stance"]
-            )
-            seat = f"seat {agent_state['letter']}, " if agent_state.get("letter") else ""
-            stances_summary.append(f"- {name}: {seat}{stance_desc} ({agent_state['role']})")
-        return CONCLUSION_PROMPT_TEMPLATE.format(
-            topic=external_input_block(state["topic"]),
-            decision_brief=(
-                decision_brief_block(state.get("description") or "")
-                if state.get("description")
-                else "(No decision brief supplied; summarize the debate topic directly.)"
-            ),
-            history=external_input_block(get_debate_history(state)),
-            stances=external_input_block("\n".join(stances_summary)),
-            ledger=external_input_block(ledger_text(ledger + close(ledger)) or "(empty)"),
-            language_rule=tr("prompt.rule.judge_language", state_lang(state)),
         )

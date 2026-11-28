@@ -24,6 +24,12 @@ logger = logging.getLogger(__name__)
 SEARCH_SOURCES = 20
 
 
+def merge(old: Optional[bool], new: Optional[bool]) -> Optional[bool]:
+    """One address measured more than once: ``true`` anywhere wins, then ``false``, else not
+    checked (``None``). The result document's evidence table and the judge's share this rule."""
+    return True if True in (old, new) else False if False in (old, new) else None
+
+
 def _grounded(url: str, research: Optional[dict]) -> Optional[bool]:
     if research is None:  # the hub cannot see this seat's tools
         return None
