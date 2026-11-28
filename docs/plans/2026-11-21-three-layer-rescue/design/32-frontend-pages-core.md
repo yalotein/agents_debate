@@ -265,7 +265,7 @@ Step 4, Review and start (the lobby):
 | Add, edit or remove a seat; Check all | the host | The seat drawer opens or the seat goes; checks re-run. |
 | Take this seat (on an open human seat) | any member | The member is assigned and becomes a debater. "Leave the seat" releases it. |
 | Copy the link | all | Copies the debate URL; the toast says who can open it ("Anyone in Yalotein Lab"). |
-| Start the debate | the host | Enabled when no blocking check fails. The debate is queued and everyone on this page moves to the room. If two debates are already running in the workspace it waits its turn and the room says so. |
+| Start the debate | the host | Enabled when no blocking check fails. The debate is queued and everyone on this page moves to the room. If two debates are already running in the workspace it waits its turn and the room says so. Dated 2026-11-28: the room does not say so: since migration `0009_claim_running_cap.sql` a queued debate also waits while its workspace's two places are held, and the room shows one line for every queued debate, `Waiting for a runner to start the debate.` (`web/src/pages/room/TurnStrip.vue`), because the API does not say why a queued debate waits (NEW-697, I-088) |
 | Save and close | the host | Returns to the debates list; the draft stays. |
 | Delete the draft | the host | Destructive dialog; the draft is removed. |
 
