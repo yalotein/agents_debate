@@ -17,7 +17,7 @@
   "cap.bridges.unbind.summary": "Remove the binding of one Feishu sender (owner only).",
   "cap.debates.create.summary": "Create a debate as a draft: topic, seats and settings.",
   "cap.debates.delete.summary": "Delete a debate that is not running.",
-  "cap.debates.get.summary": "Show one debate: its settings, seats and status.",
+  "cap.debates.get.summary": "Show one debate: its settings, seats and status, and what it waits for while queued.",
   "cap.debates.list.summary": "List the debates of a workspace, newest first.",
   "cap.debates.pause.summary": "Pause a debate at the next turn boundary (host only).",
   "cap.debates.resume.summary": "Resume a paused debate (host only).",
@@ -93,6 +93,7 @@
   "cli.field.status": "status",
   "cli.field.title": "title",
   "cli.field.topic": "topic",
+  "cli.field.waiting_for": "waiting for",
   "cli.flag.accept_card": "Trust the agent's card although it changed since it was pinned (workspace owners)",
   "cli.flag.after_seq": "Only events after this sequence number (default 0: from the start)",
   "cli.flag.agent": "The registered agent this seat token belongs to",
@@ -251,5 +252,7 @@
   "cli.table.title": "TITLE",
   "cli.tree.description": "agents-debate: debates between agent CLIs and people, shared in a workspace.",
   "cli.usage.error": "Usage error: {detail}",
-  "cli.usage.hint": "Run agents-debate --help for the commands."
+  "cli.usage.hint": "Run agents-debate --help for the commands.",
+  "cli.waiting_for.runner": "a runner to start the debate",
+  "cli.waiting_for.workspace_running_cap": "a free running place (two debates of this workspace are already running)"
 }

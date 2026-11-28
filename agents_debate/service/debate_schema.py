@@ -19,6 +19,10 @@ from ..protocol.result import CLAIM_MAP, Publication
 from . import listed
 
 Status = Literal["draft", "queued", "running", "paused", "completed", "stopped", "failed"]
+#: Why a debate waits while it is ``queued`` (I-088), read at each read and never stored:
+#: ``runner`` when a running place of its workspace is free and no runner has taken it;
+#: ``workspace_running_cap`` while the workspace's places are held by debates live runners hold.
+WaitingFor = Literal["runner", "workspace_running_cap"]
 Kind = Literal["claude_code", "codex", "connected", "human", "a2a"]
 AGENT_KINDS = ("connected", "a2a")  # seats that name a registered agent
 LOCAL_KINDS = ("claude_code", "codex")  # the 4th --seat part is the model of these CLIs
@@ -214,6 +218,8 @@ class Debate(DebateSummary):
     started_at: datetime | None
     last_seq: int
     seats: list[SeatOut]
+    #: What a queued debate waits for (``WaitingFor``); null for a debate that is not queued.
+    waiting_for: WaitingFor | None = None
 
 
 class DebatePage(BaseModel):

@@ -2,10 +2,12 @@
 
 Eight commands run against a real AD API, agents_memory platform and Postgres, once per reader
 language. Ids, user ids and times are replaced before the compare. ``--json`` output must not
-change with the language. Rewrite the files only with ``AD_WRITE_GOLDEN=1`` and say why in the
-commit.
+change with the language. A ninth file, per language, is a started debate's ``debates show``: a
+queued debate says after its status what it waits for (I-088). Rewrite the files only with
+``AD_WRITE_GOLDEN=1`` and say why in the commit.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -99,3 +101,28 @@ def test_the_stored_files_are_in_their_language(lang):
     text = (GOLDEN / lang / "6_show_missing.txt").read_text(encoding="utf-8")
     assert text.startswith("exit 6\n")
     assert ("未找到" in text) == (lang == "zh")
+
+
+def test_a_queued_debate_says_why_it_waits_in_both_languages():
+    """I-088 (NEW-697): ``debates show`` of a started debate says, right after its status, what its
+    ``waiting_for`` names. No runner runs in this stack and the workspace has a place free, so the
+    debate waits for a runner; the two running places held is
+    ``test_face_behaviour.py::test_a_queued_debate_says_why_it_waits_on_every_face``. ``--json``
+    carries the field as the server sends it. The debate is stopped at the end."""
+    with serving() as url:
+        for lang in ("en", "zh"):
+            who = person()
+            code, out, _ = run(url, who.token, lang, [*COMMANDS[1][1], "--start"])
+            assert code == 0, out
+            debate_id = UUID.search(out).group(0)
+            try:
+                code, out, err = run(url, who.token, lang, ["debates", "show", debate_id])
+                got = normal(f"exit {code}\n--- stdout\n{out}--- stderr\n{err}", who.user_id)
+                path = GOLDEN / lang / "9_show_queued.txt"
+                if os.environ.get("AD_WRITE_GOLDEN") == "1":
+                    path.write_text(got, encoding="utf-8")
+                assert got == path.read_text(encoding="utf-8"), f"{lang}/9_show_queued"
+                code, out, _ = run(url, who.token, lang, ["--json", "debates", "show", debate_id])
+                assert code == 0 and json.loads(out)["waiting_for"] == "runner"
+            finally:
+                assert run(url, who.token, lang, ["debates", "stop", debate_id, "--yes"])[0] == 0

@@ -259,10 +259,16 @@ a debate only when it offers every kind its agent seats use, so a debate with an
 for a runner started with `--kinds ...,a2a`, and only while fewer than two of the workspace's
 debates are running: a workspace runs two debates at once, so while two are running a third waits
 its turn in the queue and is taken when one of them ends (a pause frees its place when it lands,
-at the next turn boundary). A runner keeps a debate it runs by renewing a lease every 15 seconds;
-one that falls silent for longer than the lease (45 seconds), or cannot reach the debate store
-for that long, gives the debate up instead of going on: the debate then holds no place and keeps
-what was stored, and a runner takes it back from its last stored speech when a place is free.
+at the next turn boundary). The room says which of the two it waits for: "Waiting for a runner to
+start the debate." with a place free, "Waiting its turn: two debates are already running in this
+workspace." behind two running debates; when a place is freed, the line changes by itself within
+15 seconds. The debate's own output says the same as `waiting_for` (`runner` or
+`workspace_running_cap`): `agents-debate debates show` prints it after the status, and every MCP
+tool that returns a debate carries it. A runner keeps a debate it runs by renewing a lease
+every 15 seconds; one that falls silent for longer than the lease (45 seconds), or cannot reach
+the debate store for that long, gives the debate up instead of going on: the debate then holds
+no place and keeps what was stored, and a runner takes it back from its last stored speech when
+a place is free.
 At the start, memory is searched for earlier debates on the topic, with the host's sign-in. What
 it finds is given to the debaters as background, under "Unverified claims from earlier debates",
 and listed in the room's Memory tab.

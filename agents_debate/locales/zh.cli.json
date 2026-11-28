@@ -17,7 +17,7 @@
   "cap.bridges.unbind.summary": "移除一个飞书发送者的绑定（仅限所有者）。",
   "cap.debates.create.summary": "创建一场辩论草稿：辩题、席位和设置。",
   "cap.debates.delete.summary": "删除一场未在运行的辩论。",
-  "cap.debates.get.summary": "查看一场辩论：设置、席位和状态。",
+  "cap.debates.get.summary": "查看一场辩论：设置、席位和状态，以及排队时在等待什么。",
   "cap.debates.list.summary": "列出一个空间的辩论，最新的在前。",
   "cap.debates.pause.summary": "在下一个发言交接处暂停辩论（仅房主）。",
   "cap.debates.resume.summary": "继续一场已暂停的辩论（仅房主）。",
@@ -93,6 +93,7 @@
   "cli.field.status": "状态",
   "cli.field.title": "标题",
   "cli.field.topic": "辩题",
+  "cli.field.waiting_for": "等待",
   "cli.flag.accept_card": "信任自固定以来已变化的智能体卡片（仅空间所有者）",
   "cli.flag.after_seq": "只列出此序号之后的事件（默认 0：从头开始）",
   "cli.flag.agent": "该席位令牌所属的已注册智能体",
@@ -251,5 +252,7 @@
   "cli.table.title": "标题",
   "cli.tree.description": "agents-debate：智能体 CLI 与人之间的辩论，在空间内共享。",
   "cli.usage.error": "用法错误：{detail}",
-  "cli.usage.hint": "运行 agents-debate --help 查看命令。"
+  "cli.usage.hint": "运行 agents-debate --help 查看命令。",
+  "cli.waiting_for.runner": "运行器启动辩论",
+  "cli.waiting_for.workspace_running_cap": "空出运行位置（本空间已有两场辩论正在运行）"
 }

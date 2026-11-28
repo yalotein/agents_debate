@@ -124,6 +124,10 @@ def _show(cap: Cap, body: Any, lang: str) -> None:
             value = _when(body[name]) if name == "created_at" else body[name]
             shown = value if value not in (None, "") else "-"
             print(t("cli.line", label=t("cli.field." + name), value=shown))
+            if name == "status" and body.get("waiting_for"):
+                # A queued debate says why it waits, right after its status (I-088).
+                print(t("cli.line", label=t("cli.field.waiting_for"),
+                        value=t("cli.waiting_for." + body["waiting_for"])))  # fmt: skip
         print(t("cli.line", label=t("cli.field.seats"), value="").rstrip())
         for seat in body["seats"]:
             kind = ", ".join(filter(None, (seat["stance"], seat["kind"], seat["model"])))

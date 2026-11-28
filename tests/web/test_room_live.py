@@ -160,3 +160,62 @@ def test_two_browsers_share_one_live_room(tmp_path):
         assert api.post(f"/ad/v1/w/{team}/debates/{quiet}/stop").status_code == 200
         expect(host.get_by_role("link", name="Read the report").first).to_be_visible(timeout=30000)
         browser.close()
+
+
+def test_the_room_says_why_a_queued_debate_waits(tmp_path):
+    """I-088 (NEW-697): a debate queued behind two running ones of its workspace says so in the
+    room, in English and in Chinese, where every queued debate read "Waiting for a runner to start
+    the debate."; and when a place is freed the room says the runner by itself within its 15
+    seconds, with no event of the waiting debate to tell it. The words and the reading itself, with
+    nothing between the store and the strip, are ``web/src/roomWaiting.test.ts``."""
+    from tests.store.support import connect
+    from tests.web.test_two_browsers_live import session
+
+    assert (DIST / "index.html").is_file(), "run `pnpm -C web build` (the gate's web step does)"
+    a, b = person(), person()
+    team = new_team(a)
+    join(a, team, b)
+    with serving() as base, playwright.sync_playwright() as pw:
+        api = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {a.token}"})
+        waiting = debate(api, team, b.user_id)
+        taken = [debate(api, team, b.user_id) for _ in range(2)]
+        # Two are taken by runners, as a claim leaves a workspace at its cap.
+        with connect("owner") as conn:
+            conn.execute(
+                "UPDATE agents_debate.debates SET status = 'running', runner_id = 'room-runner',"
+                " lease_until = now() + interval '10 minutes', started_at = now()"
+                " WHERE id = ANY(%s)",
+                (taken,),
+            )
+        browser = pw.chromium.launch()
+        try:
+            host = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            room = f"{base}/w/{team}/debates/{waiting}/room"
+            host.goto(room)
+            sign_in(host, None, a.email)
+            at_cap = "Waiting its turn: two debates are already running in this workspace."
+            for_runner = "Waiting for a runner to start the debate."
+            expect(host.get_by_text(at_cap)).to_be_visible()
+            expect(host.get_by_text(for_runner)).to_have_count(0)
+            reader = browser.new_context(
+                locale="zh-CN", viewport={"width": 1440, "height": 900},
+                storage_state=session(browser, base, b.email),
+            ).new_page()  # fmt: skip
+            reader.goto(room)
+            expect(reader.get_by_text("等待轮到：本空间已有两场辩论正在运行。")).to_be_visible()
+
+            path = f"/ad/v1/w/{team}/debates/{taken[0]}"
+            assert api.post(f"{path}/pause").status_code == 200
+            assert api.post(f"{path}/stop").status_code == 200  # a paused one ends: a place is free
+            expect(host.get_by_text(for_runner)).to_be_visible(timeout=25000)
+            expect(host.get_by_text(at_cap)).to_have_count(0)
+        finally:
+            # The seeded runner ends its debates: none is left waiting.
+            with connect("owner") as conn:
+                conn.execute(
+                    "UPDATE agents_debate.debates SET status = 'failed', runner_id = NULL,"
+                    " lease_until = NULL, ended_at = now() WHERE id = ANY(%s)"
+                    " AND status IN ('queued', 'running', 'paused')",
+                    ([waiting, *taken],),
+                )
+            browser.close()

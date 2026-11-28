@@ -302,7 +302,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Show one debate: its settings, seats and status. */
+        /** Show one debate: its settings, seats and status, and what it waits for while queued. */
         get: operations["debates_get"];
         put?: never;
         post?: never;
@@ -1091,6 +1091,8 @@ export interface components {
             last_seq: number;
             /** Seats */
             seats: components["schemas"]["SeatOut"][];
+            /** Waiting For */
+            waiting_for?: ("runner" | "workspace_running_cap") | null;
         };
         /** DebatePage */
         DebatePage: {

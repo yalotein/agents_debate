@@ -78,6 +78,8 @@ If the service later sends speech text in pieces, the turn block fills in as the
 | The lobby (review step): who is here, seats taken, the start | Agents directory: loaded on open; health refreshes every 60 seconds while the page is visible |
 | Workspace home and the app bar's LIVE counter: every 15 seconds by polling, and on focus | |
 
+One line of the room is also read on a timer (I-088, dated 2026-11-29): why a queued debate waits (`waiting_for`: `runner`, or `workspace_running_cap` behind the workspace's two running places). Its reason is the state of the workspace's other debates, which write no event of this debate (the claim leaves a debate at its cap with no event), so the turn strip has the store read the debate again every 15 seconds while the debate is queued, the page is seen and the room is neither full nor signed out. A runner that takes the debate is its own `debate.started`, which the store already reads the summary again on. The line is true at each read, and at most 15 seconds behind a change.
+
 ### 9.3 How a late joiner catches up
 
 1. The client loads the debate summary (`debates.get`: status, round, seats, the current turn, the last `seq`), then opens the stream from the start. The server sends the stored events first and switches to live with no gap.

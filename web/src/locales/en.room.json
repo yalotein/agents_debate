@@ -16,6 +16,7 @@
   "room.time_up_label": "Time",
   "room.judging": "{name} is writing the synthesis.",
   "room.waiting_runner": "Waiting for a runner to start the debate.",
+  "room.waiting_cap": "Waiting its turn: two debates are already running in this workspace.",
   "room.between_turns": "Between turns.",
   "room.next": "Next",
   "room.people": "People",

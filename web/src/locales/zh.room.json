@@ -16,6 +16,7 @@
   "room.time_up_label": "已超时",
   "room.judging": "{name} 正在撰写综合结论。",
   "room.waiting_runner": "等待运行器启动辩论。",
+  "room.waiting_cap": "等待轮到：本空间已有两场辩论正在运行。",
   "room.between_turns": "回合之间。",
   "room.next": "接下来",
   "room.people": "人员",

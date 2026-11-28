@@ -42,6 +42,7 @@ from .debate_schema import (
     Strict,
     Text,
     UpdateRequest,
+    WaitingFor,
     reserved_names,
 )
 
@@ -70,6 +71,17 @@ SUMMARY = (
 KINDS = (
     "(SELECT coalesce(jsonb_object_agg(kind, n), '{}'::jsonb) FROM (SELECT kind, count(*) AS n"
     " FROM agents_debate.seats s WHERE s.debate_id = d.id GROUP BY kind) k)"
+)
+#: How many running places of the debate's workspace other debates hold: the claim's count
+#: (``ad_claim_debate``, migration ``0009_claim_running_cap.sql``), which leaves a queued debate
+#: waiting and writes no event. What holds a place is a debate running or paused that a live runner
+#: still holds, and the debate itself is left out as the claim leaves out the debate it takes. It
+#: rides in the statement that reads the debate (``HELD_PLACES``), so a debate's status and what it
+#: waits for are one read of the store (I-088); the list reads none, its rows being summaries.
+HELD_PLACES = (
+    "(SELECT count(*) FROM agents_debate.debates h WHERE h.tenant = d.tenant AND h.id <> d.id"
+    " AND h.status IN ('running', 'paused')"
+    " AND h.runner_id IS NOT NULL AND h.lease_until > now())"
 )
 
 
@@ -164,9 +176,21 @@ def _locked(ctx: Ctx, debate_id: UUID) -> tuple[str, str]:
     return row[0], row[1]
 
 
+def _waiting_for(status: str, held: int) -> WaitingFor | None:
+    """What a debate in ``status`` waits for, given how many of its workspace's running places
+    other debates hold: nothing unless it is queued; the workspace's cap while they hold all
+    ``control.RUNNING_LIMIT`` of them, else a runner."""
+    from .control import RUNNING_LIMIT  # control reads debates back: not at the top
+
+    if status != "queued":
+        return None
+    return "workspace_running_cap" if held >= RUNNING_LIMIT else "runner"
+
+
 def read(ctx: Ctx, debate_id: UUID) -> Debate:
     row = ctx.conn.execute(
-        f"SELECT {COLUMNS} FROM agents_debate.debates WHERE id = %s", (debate_id,)
+        f"SELECT {COLUMNS}, {HELD_PLACES} FROM agents_debate.debates d WHERE d.id = %s",
+        (debate_id,),
     ).fetchone()
     if row is None:
         raise _not_found()
@@ -197,6 +221,7 @@ def read(ctx: Ctx, debate_id: UUID) -> Debate:
         imported=row[15],
         from_debate_id=row[16],
         rounds=row[17],
+        waiting_for=_waiting_for(status, row[18]),
         seats_by_kind=dict(Counter(s[5] for s in seats)),
         seats=[
             SeatOut(id=s[0], position=s[1], status=s[2], name=s[3], stance=s[4], kind=s[5],

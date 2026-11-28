@@ -2,20 +2,22 @@
 // The current-speaker card (design 32 section 7.5, DUI-07, ruling 35 A8): the seat with the turn,
 // its phase, the time used of its limit with a bar (the time left in the last minute, ENDING in
 // the last 30 seconds, TIME once the time is up), and the next two speakers. Between turns, paused,
-// starting and judging it says so; at the end it becomes the end strip with the report link.
+// starting and judging it says so, and a queued debate says why it waits; at the end it becomes
+// the end strip with the report link.
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SeatOut } from '../../api/debates'
 import SeatLine from '../../components/SeatLine.vue'
 import { useRoom } from '../../stores/room'
 import { meaning } from '../../ui/meaning'
 import { duration, timeMark, turnClock, type Turn } from './live'
+import { SNAPSHOT_MS } from './stream'
 
 const props = defineProps<{ turn: Turn | null; next: SeatOut[]; judging: boolean; letters: Map<string, string>; now: number; pausedBy: string }>()
 const { t, te } = useI18n()
 const room = useRoom()
-const { debate, progress, ended } = storeToRefs(room)
+const { debate, progress, ended, full, signedOut } = storeToRefs(room)
 const clock = computed(() => (props.turn ? turnClock(props.turn, progress.value, props.now) : null))
 const left = computed(() => (clock.value ? clock.value.limit - clock.value.used : null))
 const ending = computed(() => Boolean(left.value !== null && left.value <= 30))
@@ -56,6 +58,29 @@ const outcome = computed(() => {
   return code && te(`report.ended_${code}`) ? t(`report.ended_${code}`) : t(`debate.status_${debate.value?.status ?? 'completed'}`)
 })
 const base = computed(() => `/w/${encodeURIComponent(room.ws)}/debates/${room.id}`)
+// What a queued debate waits for (design 32 section 7.4, the row "Start the debate"; I-088): the debate's
+// own `waitingFor` says it, read with its status. The cap comes first: a debate waiting behind two
+// running ones of its workspace is not waiting for a runner.
+const waiting = computed(() =>
+  debate.value?.waitingFor === 'workspace_running_cap' ? t('room.waiting_cap') : t('room.waiting_runner'),
+)
+// Why a queued debate waits is the state of its workspace's other debates, and they write no event of
+// this one (the claim leaves a debate at its cap with no event, migration 0009): a place freed, or
+// taken, changes the line with nothing on the stream to say so. While the debate waits, the strip has
+// the store read the debate again as often as a full room refreshes its snapshot, while the page is
+// seen; a runner that takes the debate is its own `debate.started`, which the store reads again already.
+let again: ReturnType<typeof setInterval> | undefined
+watch(
+  [() => debate.value?.status, full, signedOut],
+  ([status, isFull, signedOutNow]) => {
+    clearInterval(again)
+    again = status === 'queued' && !isFull && !signedOutNow
+      ? setInterval(() => document.visibilityState === 'visible' && void room.refresh(), SNAPSHOT_MS)
+      : undefined
+  },
+  { immediate: true },
+)
+onUnmounted(() => clearInterval(again))
 </script>
 
 <template>
@@ -90,7 +115,7 @@ const base = computed(() => `/w/${encodeURIComponent(room.ws)}/debates/${room.id
       <component :is="meaning.judge" :size="20" aria-hidden="true" />
       <span>{{ t('room.judging', { name: next[0]?.name ?? '' }) }}</span>
     </template>
-    <span v-else>{{ debate?.status === 'queued' ? t('room.waiting_runner') : t('room.between_turns') }}</span>
+    <span v-else>{{ debate?.status === 'queued' ? waiting : t('room.between_turns') }}</span>
     <span class="sr-only" aria-live="polite" data-testid="timer-said">{{ announcement }}</span>
     <span v-if="!ended && next.length && !judging" class="next small" data-testid="next-speakers">
       <span class="label">{{ t('room.next') }}</span>

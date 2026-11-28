@@ -189,3 +189,85 @@ def test_one_scenario_through_each_face(tmp_path):
                 "WORKSPACE_NOT_AVAILABLE"
             ), name
         assert faces["http"]("debates.get", a, team, debate_id=ids["mcp"])["id"] == ids["mcp"]
+
+
+async def stdio_get(env: dict, workspace: str, debate_id: str) -> dict:
+    """``debate_get`` over ``agents-debate mcp serve`` (stdio), a thin client of the HTTP API."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    server = StdioServerParameters(
+        command=sys.executable, args=["-m", "agents_debate", "mcp", "serve"], env=env
+    )
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.call_tool(
+                "debate_get", {"workspace_id": workspace, "debate_id": debate_id}
+            )
+            assert not result.isError, result.content
+            return result.structuredContent
+
+
+def test_a_queued_debate_says_why_it_waits_on_every_face(tmp_path):
+    """I-088 (NEW-697): two debates running in a workspace and a third queued. The third's output
+    names the cap on HTTP, the CLI and MCP alike (both MCP transports), from the count the claim
+    keeps (migration 0009): a place is a debate running or paused that a live runner holds. A
+    pause does not free the place while the runner holds the debate; the stop of the paused one
+    ends it there, and the next read of the queued debate names a runner. A running and a paused
+    debate name nothing. Every debate is ended at the end: none is left for a later runner test."""
+    from tests.store.support import connect
+
+    a = person()
+    team = new_team(a)
+    with serving() as url:
+        faces = {"http": http_face(url), "cli": cli_face(url, tmp_path), "mcp": mcp_face(url)}
+        env = {**os.environ, "AGENTS_DEBATE_URL": url, "AGENTS_MEMORY_API_KEY": a.token}
+        made = [
+            faces["http"]("debates.create", a, team, topic=f"Queued behind {n}?", seats=SEATS)
+            for n in range(3)
+        ]
+        try:
+            for debate in made:  # a place is free: each waits for a runner alone
+                started = faces["http"]("debates.start", a, team, debate_id=debate["id"])
+                assert (started["status"], started["waiting_for"]) == ("queued", "runner")
+            with connect("owner") as conn:  # two taken by runners: held by a lease that stands
+                conn.execute(
+                    "UPDATE agents_debate.debates SET status = 'running', runner_id = %s,"
+                    " lease_until = now() + interval '10 minutes', started_at = now()"
+                    " WHERE id = ANY(%s)",
+                    ("face-runner", [debate["id"] for debate in made[:2]]),
+                )
+            third = {"debate_id": made[2]["id"]}
+            for name, face in faces.items():
+                waiting = face("debates.get", a, team, **third)
+                assert (waiting["status"], waiting["waiting_for"]) == (
+                    "queued", "workspace_running_cap"
+                ), name  # fmt: skip
+                running = face("debates.get", a, team, debate_id=made[0]["id"])
+                assert (running["status"], running["waiting_for"]) == ("running", None), name
+            over_stdio = anyio.run(stdio_get, env, team, third["debate_id"])
+            assert over_stdio["waiting_for"] == "workspace_running_cap"
+            answers = [face("debates.get", a, team, **third) for face in faces.values()]
+            assert all(bare(answer) == bare(over_stdio) for answer in answers)
+
+            paused = faces["http"]("debates.pause", a, team, debate_id=made[1]["id"])
+            assert (paused["status"], paused["waiting_for"]) == ("paused", None)
+            # The runner has not let go of the paused one: its place is held.
+            assert faces["mcp"]("debates.get", a, team, **third)["waiting_for"] == (
+                "workspace_running_cap"
+            )
+            assert faces["cli"]("debates.stop", a, team, debate_id=made[1]["id"])["status"] == (
+                "stopped"
+            )  # a paused one ends now
+            for name, face in faces.items():
+                assert face("debates.get", a, team, **third)["waiting_for"] == "runner", name
+        finally:
+            # The seeded runner ends its debate, as the store sees it.
+            with connect("owner") as conn:
+                conn.execute(
+                    "UPDATE agents_debate.debates SET status = 'failed', runner_id = NULL,"
+                    " lease_until = NULL, ended_at = now() WHERE id = ANY(%s)"
+                    " AND status IN ('queued', 'running', 'paused') RETURNING id",
+                    ([debate["id"] for debate in made],),
+                )

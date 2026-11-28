@@ -232,3 +232,31 @@ def test_a_command_own_flag_text_names_a_capability_and_one_of_its_request_field
         cap = BY_ID.get(f"{group}.{leaf}")
         assert cap is not None and cap.cli, key
         assert field in cap.req.model_fields, key
+
+
+def test_show_says_why_a_queued_debate_waits_right_after_its_status_in_both_languages(capsys):
+    """I-088 (NEW-697): a queued debate waits for a runner or for a running place of its workspace,
+    and ``debates show`` printed ``status: queued`` for both. The line after the status names which
+    one the debate's ``waiting_for`` says, in the reader's language; a debate that is not queued
+    prints no such line. ``--json`` prints the field as the server sends it. The values are the
+    field's two (``service/test_waiting_for``); each has its word in both languages."""
+    queued = {
+        "id": "d1", "title": "Adopt X", "topic": "Should we adopt X?", "status": "queued",
+        "language": "en", "created_by": "u", "created_at": None, "seats": [],
+    }  # fmt: skip
+    for lang in LANGS:
+        texts = catalogue(lang)
+        line = texts["cli.line"]
+        for value in ("runner", "workspace_running_cap"):
+            _show(BY_ID["debates.get"], {**queued, "waiting_for": value}, lang)
+            shown = capsys.readouterr().out.splitlines()
+            status = shown.index(line.format(label=texts["cli.field.status"], value="queued"))
+            assert shown[status + 1] == line.format(
+                label=texts["cli.field.waiting_for"], value=texts[f"cli.waiting_for.{value}"]
+            ), (lang, value)  # fmt: skip
+        _show(BY_ID["debates.get"], {**queued, "status": "running", "waiting_for": None}, lang)
+        assert texts["cli.field.waiting_for"] not in capsys.readouterr().out
+    assert (
+        catalogue("en")["cli.waiting_for.workspace_running_cap"]
+        != catalogue("zh")["cli.waiting_for.workspace_running_cap"]
+    )
