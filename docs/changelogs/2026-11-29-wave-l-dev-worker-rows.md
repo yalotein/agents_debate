@@ -170,12 +170,21 @@ review commit was compared with its source in the lane by `git patch-id --stable
   Codex that cannot read outside its working root, which nobody has built (NEW-704). The stream's completed items were
   read in the CLI's public source and in no logged-in run; the check reads a shape it does not know as having run, so it
   fails towards LEAKED.
-- **Tests.** Red first on the tree before the change: six files `44 failed, 67 passed in 8.28s`. Green: the row's ten
-  files `201 passed in 60.47s`; the lane's tier 1 `1365 passed, 199 deselected` (a first run failed one test outside
-  the row, the event catalogue, on `turn.failed`, a line of the CLI's own stream: added beside `turn.completed` in
-  `NOT_EVENTS`); through the driver five tier-2 files `13 passed, 12 deselected in 34.20s` (a first run failed three:
-  the new test's teardown left its codex runner row seen; the teardown is now a committed fixture); ruff, black and
-  mypy (`99 source files`) clean.
+- **Tests.** By the row's account. Red first on the tree before the change, on six files (`tests/test_codex_canary.py`,
+  `tests/test_codex_provider.py`, `tests/test_codex_seats_refused.py`, `tests/runner/test_runner_rules.py`,
+  `tests/test_seat_provider.py` and `tests/test_acceptance_probe_guards.py`): `44 failed, 67 passed in 8.28s`. Green: the
+  row's ten files, the six with `tests/test_codex_scope.py`, `tests/test_cli_process.py`,
+  `tests/test_contract_validator.py` and `tests/test_pull_seats.py`, `201 passed in 60.47s`; the lane's tier 1 `1365
+  passed, 199 deselected` (a first run failed one test outside the row, the event catalogue, on `turn.failed`, a line of
+  the CLI's own stream: added beside `turn.completed` in `NOT_EVENTS`); through the driver five tier-2 files
+  (`tests/runner/test_codex_offer_live.py`, `tests/service/test_debates_live.py`, `tests/service/test_join_leftovers.py`,
+  `tests/web/test_agents_live.py` and `tests/web/test_debates_live.py`) `13 passed, 12 deselected in 34.20s` (a first run
+  failed three: the new test's teardown left its codex runner row seen; the teardown is now a committed fixture); ruff,
+  black and mypy (`99 source files`) clean. The commit changed eight of the ten files and one of the five
+  (`git show --name-status 6eb733b -- tests`: `tests/test_codex_canary.py` and `tests/runner/test_codex_offer_live.py` are
+  new); `tests/test_contract_validator.py`, `tests/test_pull_seats.py` and the four tier-2 files beside the new one are
+  files the wave did not touch. It changed also `tests/conftest.py`, `tests/test_event_catalog.py` and
+  `tests/test_docs_login_check.py`.
 - **Documents and dated notes.** Thirteen guides held by `tests/test_codex_scope.py` to the one statement (the switch
   and the canary): `README.md`, `README_zh.md`, `AGENTS.md`, `CLAUDE.md`, `ENVIRONMENT.md`, `.env.example`,
   `config/secrets.env.example`, `docs/installation.md` and its mirror, `docs/DEPLOYMENT.md`, `docs/architecture.md`,
@@ -557,7 +566,11 @@ author; and, as before, F79 to F82 and F84, and F85 to F96.
   fixer's answer disagree, and the gate's tier-2 step is what settles it ("Review and fixes").
 - **Line numbers** are those of the tree at `598f31b`, read by the records step, unless a line says the tree it names.
   Some of the rows' own numbers moved under later commits of the wave: `AGENTS.md`'s "Use `.env` file" line (46 in the
-  note of row L.1, 49 now) and the user guide's paragraphs.
+  note of row L.1, 49 now) and the user guide's paragraphs. Design 34 moved under row L.3's `2ca817a`, which put two
+  lines above its section 9.3: step 4, the server's clock, was line 86 on the tree before the wave and is line 88 now
+  (row L.4's note, the plan's row and board row I-080 called it 86), and the two lines board row I-081 cites were 118 and
+  120 and are 120 and 122. Row L.4's `540b7a0` put one line above `Room.vue`'s clock tick (67-68 then, 68-69 now). The
+  strip's "Waiting for {name}" line, which I-081 cites as `TurnStrip.vue:39`, was 51 on the tree before the wave and is 53.
 - **A row that names no hash.** NEW-703 is closed by this records commit, which cannot hold its own hash. This entry,
   its line in the changelog index and the commit's subject are how a reader finds it.
 - **The pushed head.** By the remote-tracking ref in this checkout, the review branch's head on the remote is `f9addbd`
@@ -582,7 +595,8 @@ author; and, as before, F79 to F82 and F84, and F85 to F96.
 - **The seven conditions** are restated in the handoff's State block as this wave leaves them; none changed its state.
   Condition 1 holds with the new counts; condition 2 holds but for the owner's items, two of which are now wave L's
   own (I-082's verdict and I-086's run); condition 3 does not hold for the same three parts, on the new tree;
-  condition 7 holds by these records, which have had no independent read when this is written.
+  condition 7 holds by these records, which had no independent read when this line was written; one read them later
+  and found five errors of record, corrected in the last section, none in a count or a state.
 - **One hash of a lane in an older step of the tracker, seen by this step's token check and left as it was.** The Wave
   9 step's evidence (the tracker's line 69) opens with the lane's own head for that wave, a commit that is not an
   ancestor of the review branch (`git merge-base --is-ancestor` answers no); the same evidence names the review
@@ -638,3 +652,114 @@ not of its two known shapes, and by eye for all that are not a uuid.
     were caught by its own checks before the commit and corrected: a step heading written twice in the tracker (which
     YAML read as a seventeenth step), an unescaped pipe in a board row, a header paragraph with no blank line before
     it, the scanner's example addresses quoted in this section, and a lane's hash repeated in a note.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records on 2026-11-29, after they were committed, against the tree at `598f31b`, and
+found five errors (RV-1 to RV-5). Each was read again in the tree before it was corrected. Correcting them, the records
+step printed every citation of the register's nineteen wave L rows (NEW-701 to NEW-719) beside the lines it names, on
+the tree each row names, and read them: more cells of the same kind came out, listed after the reader's, and one figure
+that no file holds. No status, count or state moved; the register's count line is as it was. The lines above keep their
+words except where this section says a line was changed in place. The errors of a records step get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV-1. The plan's row L.4 cited design 34 by a line that had moved.** The row read "(design 34 line 86)". Step 4 of
+  design 34's section 9.3, the server's clock, was line 86 on the tree before the wave; row L.3's `2ca817a` put two lines
+  above it (`git diff -U0 f9addbd 598f31b` on the file: the hunk `@@ -80,0 +81,2 @@`, then `@@ -86 +88 @@`, row L.4's
+  own dated note), and line 86 is step 2 now. Changed in place: the plan's row gives both numbers.
+- **RV-2. Board row I-081 cited two lines of design 34 by their numbers before the wave.** Its Source cell said "design
+  34 lines 118 and 120"; the same two lines of `2ca817a` moved them to 120 and 122. The row's Issue cell cites two more
+  places, one moved and one stale: `Room.vue:67-68` for the clock tick, at 68-69 since row L.4's `540b7a0` put one line
+  above it, and `TurnStrip.vue:39` for the strip's "Waiting for {name}", which is line 53 (51 on the tree before the
+  wave: that number was stale before the wave began). Changed in place: the Source cell gives both pairs of numbers; the
+  dated note of 2026-11-29 on the row gives the three places as they are and says again that both lines are unbuilt
+  (the strip has no line with "as of" or saying that a human debater is disconnected; the locale's
+  `room.stop_disconnected` is the room's stop button's text while its connection is locked, `Room.vue:138`, another
+  line). The Issue cell is left as the row was filed. In the register NEW-622, the
+  finding behind the row, has a dated clause to the same effect in its Status; its Finding column is left as its reader
+  wrote it, on the tree of its round.
+- **RV-3. NEW-710's evidence, and board row I-094 with it, cited `agents_debate/runner/__init__.py` five lines low.**
+  The evidence gave `:79-83` for the Codex canary and `:84-87` for Claude's, the Where was `:81`, the board `:79-87`.
+  The file is as row L.5 left it (`git log f9addbd..598f31b -- agents_debate/runner/__init__.py` names `6eb733b`
+  alone): `if "codex" in kinds:` is line 74 and `read_codex_canary()` with its verdict 75-78; `verdict, lines =
+  read_canary()` is line 79 and its verdict 80-82; 83-86 set the shutdown handler and start the runner. Changed: the
+  row's Where (`:79`) and Evidence (`:74-78`, `:79-82`); the board row (`:74-82`).
+- **RV-4. NEW-719's Where and Evidence, and board row I-097, stopped one line short of the field.** The row's Where was
+  `tests/service/support.py:33` and its Evidence `:29-33`, the board the same. `Person` is lines 30-34 (`:30`
+  `@dataclass(frozen=True)`, `:31` `class Person:`, `:34` `token: str`), and line 29 is blank; the file has not changed
+  in the wave. Changed: the row's Where (`:34`), its Finding, which carried the same range, and its Evidence; the board
+  row.
+- **RV-5. Row L.5's tests were counted and not named.** This entry, the tracker's Wave L evidence and board row I-082
+  said "six files", "the row's ten files" and "five tier-2 files". Changed: the three name the files (this entry under
+  row L.5, "Tests"). The commit's own list (`git show --name-status 6eb733b -- tests`) says which of them it changed:
+  eight of the ten and one of the five; the others are files the wave did not touch.
+
+**Found by the records step's second read, while correcting these.**
+
+- **NEW-715's evidence** cited `agents_debate/protocol/result.py:285-291` for `positions`. The dictionary is made at
+  line 275 and filled at 282-287, and written into the document at 371. The cell says so now.
+- **NEW-718's Where** was `web/src/turnTimer.test.ts:31` and its evidence gave the mount as `:30-34`; the mount is lines
+  30-33 (the plugin is given at 32). The Where is `:32`, the evidence and the finding name the four lines; board row
+  I-097 said `:31` and says `:30-33`.
+- **NEW-719's Finding** carried the range of RV-4. It is `:30-34`.
+- **NEW-706's finding and evidence**, and board row I-092 with the first. The finding cited `docs/DEPLOYMENT.md:48-53`
+  for a block it calls "Optional configuration": the heading is line 47. The evidence cited `docs/usage/secrets.md:14-21`
+  for "the one file with real values": those words are on line 11, and 14-21 say which services read `secrets.env` and
+  how it is made. Both say so now; the board row gives `:47-53`.
+- **NEW-716's evidence** said `tests/protocol/test_stages.py:210-225` "expects about 90,000 characters of history". The
+  figure stood in no file of the tree, in no note and in no commit message, and the records step cannot say where it
+  took it from: it is out. The test builds four rounds of three speeches of 30,000 characters and asserts that the
+  instruction is within 120,000 characters, holds `[... cut]` and keeps the newest speech (`:217-225`); the cell says
+  that.
+- **NEW-711's evidence** said `agents_debate/faces/stream.py:153` "joins one waiter per debate". The line joins the
+  reader to the hub under the debate's own id; it says so now.
+- **NEW-622's Status** said "a dated note on lines 118 and 120" with no word on the wave. A dated clause gives the lines
+  as they are (120 and 122) and `Room.vue`'s clock tick (68-69), and says again that both lines are unbuilt.
+
+**The data and the generators.** Two of the coordinator's data files changed, and the register was regenerated after
+each change. `new_extra_wave_l.json`: thirteen cells of seven rows (NEW-706, NEW-710, NEW-711, NEW-715, NEW-716,
+NEW-718, NEW-719). `status_override.json`: NEW-622's status, one key of its 104, the count as before. From `<tmp>`:
+`python3 gen_new_findings.py` printed `719 findings 24 open 26 Critical/High` after each run (exit 0), the line it
+printed before the correction. `git diff` of the generated file against the records commit: eight rows, each on its own
+line (NEW-622, NEW-706, NEW-710, NEW-711, NEW-715, NEW-716, NEW-718, NEW-719), 14 cells, 8 insertions and 8 deletions,
+730 lines before and after. The plan's generator was not run: its input is the plan's numbered rows, which did not
+change.
+
+**The other records.** The board: rows I-081, I-082, I-092, I-094 and I-097 (29 open rows of six cells and 68 closed
+rows of three, as before). The plan: row L.4 and one clause of the status line. The tracker: the Wave L step's evidence
+names row L.5's files; no step's status or `blocked_on` changed; `updated_at` is the time of the history's 35th line
+(`records-corrected`). The handoff: condition 7 says the wave's records have been read once since. The changelog's index
+line and the plans board's row needed no change: neither names a line that moved or a test file.
+
+**Checks run for this correction.** Run by the records step before this paragraph was written and once more after it
+was; the gates were not run by it. Every output was read: the redaction scan's 767 lines through a script that refuses
+any line not of its two known shapes, and by eye for all that are not a uuid.
+
+- From `<tmp>`: `python3 redact_scan.py`
+  - files 65 hits 766, the files, lines, counts and shapes of the run recorded under "Checks run while writing these
+    records": 760 uuid (759 the ids
+    of the throwaway run in the live-proof bundle and one in design 40 line 178) and 6 ip (example addresses on the
+    three lines named under "Checks run while writing these records"; their values are not repeated here); no other
+    pattern (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`
+  - No credential-shaped strings in tracked files. (exit 0)
+- A script of the records step over every line this correction adds to its seven files: the scanner's eight patterns
+  with the scanner's own exemption for slugs and paths, the lane worktree's name, and a home directory other than the
+  service one
+  - no hit. Every commit-shaped token on those lines, 11 distinct, is a commit on the review branch (the records
+    commit `f6b01ae` and `f9addbd` among them): none is a commit of a lane's branch alone. Four relative links on those
+    lines, each resolving to its file.
+- A script of the records step over the final data file: every citation of the nineteen wave L rows beside the lines it
+  names, on the tree at `598f31b` and, for NEW-701 and NEW-702, which say so, on the tree at `6eb733b`
+  - 76 citations, 64 with a path and 12 by a file's name alone, each in bounds; all were read beside their lines, and
+    the prose facts that cite no line were read in the tree.
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history)
+  - the tracker parses (version 2, 16 steps, `updated_at` equal to the time of the history's 35th line); the history's
+    35 lines are JSON with the keys and the types of the line before, ASCII, in order of time, and its first 34 lines
+    are as committed.
+- The board and the register
+  - 29 open rows of six cells and 68 closed rows of three, five rows changed; the register's eight rows on their own
+    lines, 730 lines before and after.
