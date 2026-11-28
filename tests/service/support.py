@@ -14,7 +14,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from agents_debate.identity import Platform
@@ -31,7 +31,10 @@ PASSWORD = f"throwaway-{uuid.uuid4().hex}"
 class Person:
     user_id: str
     email: str
-    token: str  # an ams_ session
+    # An ams_ session, kept out of the repr (I-097, NEW-719): a failing test's report names the
+    # arguments of every frame by their repr, and a session must not reach a report. The user id
+    # and the email still tell two persons apart there.
+    token: str = field(repr=False)
 
 
 def am_root() -> Path:

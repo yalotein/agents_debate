@@ -2,15 +2,17 @@
 // shows the time left, and it says of itself to a screen reader once at a minute left and once at
 // ten seconds. The timer is no live region: between those two it keeps quiet, second by second.
 // At the end of the turn it says so once, and from then on it reads "Time" (I-085).
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { call } from './api/client'
 import type { Debate, DebateEvent } from './api/debates'
 import { i18n } from './i18n'
 import { openTurn, type Turn } from './pages/room/live'
 import TurnStrip from './pages/room/TurnStrip.vue'
 import { resetRoom, NOW, sampleDebate, sampleEvents } from './testSupport/roomKit'
+import { failOnVueWarn } from './testSupport/vueWarn'
 import { useRoom } from './stores/room'
 
 const SECOND = 1000
@@ -26,10 +28,14 @@ const offered = (limit: number, id = 't1'): Turn =>
     } as DebateEvent,
   ])!
 
+// Mounted with a memory router, as web/src/roomWaiting.test.ts mounts it: the strip resolves
+// RouterLink on every render (its end branch renders one), and without a router each warns.
 const strip = (turn: Turn | null, now: number) =>
   mount(TurnStrip, {
     props: { turn, next: [], judging: false, letters: new Map(), now, pausedBy: '' },
-    global: { plugins: [i18n] },
+    global: {
+      plugins: [i18n, createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })],
+    },
   })
 const at = (seconds: number) => NOW.getTime() + seconds * SECOND
 /** The server answers with its clock `serverNow` (its `Date` header); one answer is awaited, as the room awaits one at connect. */
@@ -38,7 +44,14 @@ const answered = async (serverNow: number) => {
   await call('GET', '/ad/v1/meta')
 }
 
+// Every mount of this file is held to a console Vue never warned on (I-097, NEW-718): a warning
+// printed on each render would hide the next real one.
+let unwarned: () => void
+beforeEach(() => {
+  unwarned = failOnVueWarn()
+})
 afterEach(() => {
+  unwarned()
   resetRoom()
 })
 
