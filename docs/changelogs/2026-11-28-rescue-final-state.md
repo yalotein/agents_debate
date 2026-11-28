@@ -551,33 +551,66 @@ Checks run for the second correction:
   `40 passed`; `scan_secrets.py` prints `No credential-shaped strings in tracked files.`; and in agents_memory, its
   tree unchanged, the three documentation test files print `60 passed`.
 
-## Pushed and on review (2026-11-28, after the second read)
+## Pushed; the two pull requests are open (2026-11-28, after the second read)
 
 - Both branches were pushed on 2026-11-28, at 11:44 by the host's clock: agents_debate's
   `review/2026-11-21-three-layer-review` (338 commits over PR #2's branch, `codex/sync-local-updates-2026-11-14`) and
-  agents_memory's `rescue/2026-11-21-memory-hardening` (80 commits over `main`). They are on review in two pull
-  requests, neither merged: agents_debate [#3](https://github.com/yalotein/agents_debate/pull/3) and agents_memory [#16](https://github.com/yalotein/agents_memory/pull/16). Nothing was tagged or
-  released, and no history was rewritten.
+  agents_memory's `rescue/2026-11-21-memory-hardening` (80 commits over `main`). Each is in a pull request, open and
+  awaiting the owner's review, neither merged: agents_debate [#3](https://github.com/yalotein/agents_debate/pull/3) and agents_memory
+  [#16](https://github.com/yalotein/agents_memory/pull/16); nobody has been asked to review them. Each holds the commit before the records that name it,
+  `8ab7b6d` and `c11abba5`; the records commits follow on the same branches. Nothing was tagged or released, and no
+  history was rewritten.
 - The pre-push hook was not installed on the machine that pushed (`git config core.hooksPath` unset in both checkouts,
-  and their hooks folders hold samples only), so no gate ran at a push. The gates' results are those of the
-  clean-environment run above. After them came the three records commits and this one: documents and the tracker only.
-- Before the push, every blob of both branches was read with the repository's own scanner (`scripts/scan_secrets.py`,
-  its `scan_text`, no path skipped), against everything the remote holds outside these two branches: agents_debate's
-  6229 objects hold one credential-shaped value and agents_memory's 2237 hold fourteen, each already held by the
-  remote, so the push added none. The blobs I-001 tracks are in the history the branch shares with its base.
-- This commit also corrects the sentences that said nothing was pushed: the handoff's "Where the work is" and "Next",
-  the tracker's `main.status` (with one history line), the plan's status line, the plans board, and in agents_memory
-  its handoff, its plans board, its plan file and its rescue changelog.
+  and their hooks folders hold samples only), so no local gate ran at a push. The gates' results are those of the
+  clean-environment run above. After them came the records commits: documents and the tracker only.
+- Before the push, every text blob of both branches was read with agents_debate's scanner (`scripts/scan_secrets.py`,
+  its `scan_text`), and each value it flags was looked for in the blobs of the remote's other tracking refs.
+  agents_debate's branch: 3670 blobs, no path skipped, 13 that are not text left out; one value flagged, an assigned
+  placeholder of earlier versions of the `.env.example` file. agents_memory's branch: 1626 blobs, with the three its
+  path rule skips (two lock files) and the three that are not text left out; fourteen values flagged, ten hostnames
+  under the scanner's endpoint rule and four assigned test values (three in test files, one in the test compose file).
+  Read again against the remote's own heads, from `git ls-remote`, the branch itself left out (eight heads in
+  agents_debate, fifteen in agents_memory), the same one and fourteen were found there: the push added none. The first
+  count compared with the remote's tracking refs of the two checkouts at their last fetch, which is not the same set:
+  two of them are of branches merged and since removed, and the pattern left out `rescue/2026-11-19`. The blobs
+  I-001 tracks are in the history the branch shares with its base.
+- The first commit of this section corrected the sentences that said nothing was pushed: the handoff's "Where the
+  work is" and "Next", the tracker's `main.status` (with one history line), the plan's status line, the plans board,
+  and in agents_memory its handoff, its plans board, its plan file and its rescue changelog.
 
-Checks run for this commit, on the working tree it changed, each output read in full:
+### Corrected after an independent read
 
-- The redaction scan of the coordinator's tooling printed `files 65 hits 766`: the 760 example uuid hits and the 6
-  example ip hits of before, and no other pattern.
-- In the review checkout, `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py
-  tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py` printed
-  `40 passed`; `.venv/bin/python scripts/scan_secrets.py` printed `No credential-shaped strings in tracked files.`
-- The tracker parses (15 steps), and its history has 31 lines: the last is of the action `pushed-and-on-review`, with
-  the keys of the line before it and the time of the tracker's `updated_at`.
-- The 339 relative links of the eight documents this commit and agents_memory's changed (inline code left out) each
-  resolve to their file.
-- No gate and no test with services ran for this commit: it changed documents and the tracker only.
+A reader checked the first commit of this section (`89001ef`) and agents_memory's (`4e5da64e`) against git and GitHub
+before they were pushed. Every fact reproduced: the two pull requests' states and heads, the counts of 338 and 80,
+the time of the push, no tag and no release, the hook not installed, the scanner's counts and every number of the
+checks. Eight faults of wording and of record were found, and are corrected here:
+
+- "On review" became "open and awaiting the owner's review": no reviewer is requested on either pull request.
+- The history scan is described as it ran: agents_memory's blobs were read with agents_debate's scanner (its own has
+  another interface), with its path rule and its non-text blobs left out; the counts were objects, trees included,
+  and are blobs now; its fourteen values are ten hostnames and four assigned test values, not fourteen credentials.
+- The comparison's "remote" is named for what it was, and the second read against the remote's own heads is recorded.
+- The pushed heads (`8ab7b6d`, `c11abba5`) are named: the pull requests hold the commits before the records.
+- The tracker's `main.next_evidence` still ended with "then the PRs", as work to come; it says now that both are open.
+- The redaction scan's 760 uuid hits are 759 identifiers recorded in the live-proof evidence files and one placeholder,
+  and the scan's targets leave out two of the four documents the first commit changed here and all four in
+  agents_memory: its patterns were run over every line both commits added, and over this commit's, with no hit.
+- In agents_memory's handoff, a line outside the rescue said the branch `chore/root-layout` was "not pushed yet"; it
+  was merged as pull request #15 on 2026-11-21.
+
+Checks for this correction, on the working tree it changed, each output read in full:
+
+- `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py
+  tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py` printed `40 passed`;
+  `.venv/bin/python scripts/scan_secrets.py` printed `No credential-shaped strings in tracked files.`
+- The redaction scan of the coordinator's tooling printed `files 65 hits 766`, as before. Its patterns were run over
+  every line added since the pushed heads in both repositories, this commit's included: no hit.
+- The tracker parses (15 steps); its history has 32 lines, the last of the action `records-corrected`, with the keys
+  of the line before and the time of `updated_at`.
+- The counts of the history scan were taken again, with a second script, against the remote's own heads, and are the
+  ones the bullet above gives: 6229 objects, 3670 blobs and 2559 trees, 3657 text blobs read and 13 left out, one
+  value; 2237 objects, 1626 blobs and 611 trees, 1620 text blobs read, 3 skipped by the path rule and 3 left out,
+  fourteen values, each found again in the blobs of the remote's fifteen other heads.
+- The 291 relative links of the six documents this correction changed in the two repositories (inline code left out)
+  each resolve to their file.
+- No gate and no test with services ran: documents and the tracker only.

@@ -58,10 +58,12 @@ Current state of the repository for whoever picks it up next. Replace the
   commits, each the same patch as its source) with their records (`6b0e1cf9`, `0fba169e`), came its
   remainder: `4a319deb` (NEW-689: three tests; no product code), its records (`4c41b4b7`),
   `1c74a5bf` (REM-3: tests only) and `4a980994` (NEW-698: tests only); no product source changed
-  there after `917fe882`. Both branches were pushed on 2026-11-28 and are on review, neither merged:
+  there after `917fe882`. Both branches were pushed on 2026-11-28 and wait in two pull requests for the owner's
+  review, neither merged, and nobody has been asked to review them:
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
-  against `main`. The pre-push hook was not installed on the machine that pushed, so no gate ran at a
+  against `main`; each holds the commit before the records that name it (`8ab7b6d` here, `c11abba5` in
+  agents_memory). The pre-push hook was not installed on the machine that pushed, so no local gate ran at a
   push: the gates' results are the recorded runs.
 - **Done:** Waves 1 to 10 of the
   [rescue plan](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), in both
