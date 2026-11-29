@@ -19,12 +19,12 @@ a hygiene wave of its own). The wave was built in one lane (branch `rescue/wave-
 in two commits, O.2 in three and O.3 in two, cherry-picked onto `review/2026-11-21-three-layer-review` as `c1873e2` to
 `b420678`, each the same patch as its source. The wave ended with two reviews, the lane's own (two findings, both Low) and a
 whole-system review of everything since the last one's end (`e3c4b3d`), which found eight (one Medium and seven Low) and no
-Critical or High, and with two fix commits, cherry-picked as `46f98fb` and `576c5d0`, each the same patch as its source:
-nine commits in all. These records were written on 2026-11-30 by the host's clock (CST, UTC+8; in UTC the evening of
-2026-11-29) on `576c5d0`. They record five things: what each row closed, the two reviews and their fixes, the Check (the
-gate with tier 2 on the wave's tree) and what stays open. The records step ran no gate, no tier-2 test and no live check;
-what it ran itself is in "Checks run while writing these records". Every commit named here is the one its review branch
-carries.
+Critical or High, both ended on 2026-11-29 by the host's clock, and with two fix commits, cherry-picked as `46f98fb` and
+`576c5d0`, each the same patch as its source: nine commits in all. These records were written on 2026-11-30 by the host's
+clock (CST, UTC+8; in UTC the evening of 2026-11-29) on `576c5d0`. They record five things: what each row closed, the two
+reviews and their fixes, the Check (the gate with tier 2 on the wave's tree) and what stays open. The records step ran no
+gate, no tier-2 test and no live check; what it ran itself is in "Checks run while writing these records". Every commit
+named here is the one its review branch carries.
 
 The plan says of this wave that it is the last opened for Low notes, and that what its builders note beyond its rows is
 recorded with a row and a reason. What that leaves, plainly: fourteen notes were written beyond the rows (NEW-769 to
@@ -183,8 +183,9 @@ agents_memory.
   50 in a stage that shows speeches, where nothing of the history stays and its place is the cut's marker, 116 characters
   on that tree, which the parts above do not name; in the opening with the recall block from 32, 157,864 at 50; corrected
   2026-11-30 after an independent read, by a probe of the records step on both trees, the entry's last section: on
-  `576c5d0`, the marker being `the whole` since WS-4's fix, 120,318 and 145,434; the opening's from 32 holds with a ledger
-  section past its cut, and its 157,864 reproduces on neither tree). The stance line is in the system prompt
+  `576c5d0`, the marker being `the whole` since WS-4's fix, 120,318 and 145,434; the opening's from 32 holds with
+  questions waiting, each one a duty in the ledger, and its 157,864 at 50 is one character from what the path builds on
+  the tree of `4730f7f`: the entry's two last sections). The stance line is in the system prompt
   (`_build_system_prompt`), which the cap does not read.
 - **Tests.** By the row's account. Red first, on the tree before the spec changed (`4730f7f` on this branch):
   `tests/test_docs_gate_and_env.py -k "names_what_a_plan_row_deleted or offers_codex or in_place_of_the_legacy_cli"`
@@ -759,9 +760,9 @@ F109's call (wave O); and, as before, F79 to F82 and F84, F85 to F96, F97 to F10
 - **The seven conditions** are restated in the handoff's State block as this wave leaves them. Condition 1 holds with the
   new counts; condition 2 holds but for the owner's items, which are the same as before the wave (no row of this wave adds a
   live part); condition 3 does not hold for the same three parts, on the new tree; condition 6 holds, this wave's
-  whole-system review having found no Critical or High; condition 7 holds by these records, which an independent reader
-  has read once since (six errors of record, all Low, corrected in the last section; none moved a status, a count or a
-  state).
+  whole-system review having found no Critical or High; condition 7 holds by these records, which independent readers
+  have read twice since (eight errors of record, all Low, corrected in the two last sections; none moved a status, a
+  count or a state).
 
 ## Checks run while writing these records
 
@@ -897,10 +898,12 @@ The errors of a records step get no `NEW` id.
     discussion history` with its newline, 116 characters on that tree, which the note's parts do not name;
   - on `576c5d0`, where that marker is `the whole of the discussion history` since WS-4's fix (`46f98fb`), 110 characters
     with its newline, the instruction is 120,318 at 38 and 145,434 at 50: the note's totals are six over;
-  - in the opening with a recall block, "from 32" holds where the ledger section is past its cut, which an opener has when
-    the waiting notes are questions (`with_room` hands them to the ledger, and `blind` keeps the room's): 120,033 at 32
-    and 157,707 at 50 on `576c5d0` (157,797 there on the tree of `4730f7f`); with comments alone the opening's ledger is
-    55 characters and the cap is over from 39 (144,893 at 50). The note's 157,864 at 50 reproduces on neither tree.
+  - in the opening with a recall block, "from 32" holds where the waiting notes are questions (`with_room` hands them
+    to the ledger, and `blind` keeps the room's), and with comments alone from 39. This opening's figures were first
+    given here from a stand-in ledger and comment-kind notes, inputs the entry did not name; through
+    `generate_response` itself they are 120,083 at 32 and 157,775 at 50 with questions and 145,015 at 50 with comments
+    on `576c5d0`, and on the tree of `4730f7f` 157,865 at 50 with questions, one character from the note's 157,864 (the
+    section after this one).
 
   Every conclusion the note draws stands: the cap is not held from 38 waiting interventions in a stage that shows speeches,
   from 32 in the opening with questions waiting, and the longest entry is kept in part from 7. Changed in place: this
@@ -942,3 +945,78 @@ its text, the file being append-only.
 - The probe, kept outside the repository, run with the review venv's python on each tree: the lines under RV-6 are its
   output; the tree of `4730f7f` was read from an export of the package at that commit, the checkout being untouched, and
   nothing was written in the checkout by it.
+
+## Corrected after a second independent read
+
+A second independent reader read these records and their first correction on 2026-11-30, after they were committed
+(`95f8232`), and found two errors (RV2-1 and RV2-2), both made by the records step itself; the scans found nothing. Each
+was measured or read again in the tree before it was corrected. No status, count or state moved: the register's count line
+is as it was, and one row changed in its text alone. The lines above keep their words except where this section says a
+line was changed in place. The errors of a records step get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV2-1. The first correction's figures for the opening stood on inputs the entry did not name.** Under RV-6 the first
+  correction said that the note's 157,864 at 50 in the opening "reproduces on neither tree", giving 157,797 on the tree
+  of `4730f7f` and, on `576c5d0`, 157,707 at 50, 120,033 at 32 with questions and 144,893 with comments. Those were a
+  probe's figures for an opening built from a stand-in ledger of 12,869 characters and notes of the kind `comment`, and
+  the entry named neither; the same sentence stood in F106's and F109's dated notes, design 11 line 197, board row I-116
+  and NEW-775's Finding. Measured again through `generate_response` itself, on the path the speaker node takes (`with_room`
+  puts the room's notes into the ledger, then the call), with a blind opening and no entry, seat A, round 20, a
+  `FOOTER_MISSING` reminder, the research guidance on, notes of 2,000 characters by a sender of 80, and a recall block of
+  12,000 characters, a probe of the records step, in no commit, on both trees:
+  - a question costs 2,094 characters in the mention block, its kind being one letter longer than `comment`, and becomes a
+    duty in the ledger (`room_entries`), where its text is cut at 600 characters; the ledger section the path builds is
+    12,765 characters with fifty questions and 55 with comments, which add nothing to it;
+  - on `576c5d0`: with questions 117,989 at 31, 120,083 at 32 and 157,775 at 50, the cap being over from 32; with
+    comments 119,899 at 38, 121,992 at 39 and 145,015 at 50, over from 39;
+  - on the tree of `4730f7f`, whose caller still cut an opener with no entry (WS-4's departure, built since in
+    `46f98fb`), 90 characters more at each count: 120,173 at 32 and 157,865 at 50 with questions, and 145,105 at 50
+    with comments.
+
+  So the note's figure for the opening stands within one character on the tree it measured, and the first correction's
+  "on neither tree" was wrong; which input of the row's differs by that character I did not find. Changed in place: this
+  entry under row O.2 and under RV-6, F106's and F109's dated notes in the design README, design 11 line 197, board row
+  I-116, and the coordinator's `new_extra_wave_o.json` (NEW-775's Finding), the register regenerated. The tracker's history
+  keeps its 49th line, which carries the withdrawn figures, the file being append-only; its 50th line says what is true.
+- **RV2-2. The handoff dated wave O's reviews to two days.** Its condition 6 said "wave O's reviews (2026-11-29 and
+  2026-11-30)". Every finding of both reviews is fixed in `46f98fb` and `576c5d0`, whose author dates are 2026-11-29
+  23:35:52 and 23:36:50 by the host's clock (`git log --format='%h %ad' --date='format-local:%Y-%m-%d %H:%M:%S %z'
+  c1873e2~1..576c5d0`; their dates of 2026-11-30 are the committer's, the cherry-pick), so both reviews ended on
+  2026-11-29, as the board's and the design rows' notes date them. Changed in place: the handoff's condition 6 says
+  2026-11-29 for both, and this entry's account of the wave says when its reviews ended.
+
+The handoff's condition 7, the plan's status line and the tracker's `main.status` say that these records have been read
+twice by independent readers; the tracker's history has one line more, its 50th, `records-corrected`.
+
+**Checks, run on the final text of this correction** (before this block was written and again after it):
+
+- From `<tmp>`: `python3 gen_new_findings.py`, after the data file changed: `783 findings 34 open 26 Critical/High`
+  (exit 0); one row changed against the committed file, NEW-775, and the count line as it was.
+- From `<tmp>`: `python3 gen_register_plan.py <agents_debate checkout>/docs/review/2026-11-21-three-layer-review`, after the
+  plan file changed: the JSON line as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0,
+  UNVERIFIED 0; exit 0), and its four files byte for byte as committed.
+- From `<tmp>`: `python3 redact_scan.py`, its whole output read: files 65 hits 766 (760 uuid, 6 ip; exit 0), byte for byte
+  the output the first commit's runs read; nothing this correction added is flagged, no hit sits on a line it added, and
+  the scanner's own patterns find no hit in the three files it does not read.
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.32s before this block was written (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`, with the nine files staged
+  - No credential-shaped strings in tracked files. (exit 0) Its two other modes, as extras: `--candidate`, No
+    credential-shaped strings in candidate paths. (exit 0); `--self-test`, scan_secrets.py self-test passed (exit 0).
+- Two extra runs of pytest, since this correction edits the handoff, which the scope guard reads, and design 11 and the
+  design README, which the docs gate's file reads: `tests/test_codex_scope.py`, 39 passed in 0.04s (exit 0);
+  `tests/test_docs_gate_and_env.py`, 22 passed in 0.28s (exit 0).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history): it parses (version 2, 19 steps, no
+  step's status or evidence changed, `main.status` and `updated_at` alone of it); the history's 50th line has the keys of
+  the 49th and its `blocked_owner`, `new_findings` and `root_causes_closed`, is ASCII, in order of time, and its `at` is
+  the tracker's `updated_at`; its first 49 lines are as committed.
+- A script of the records step over the added lines of the nine files: 20 distinct hex tokens, each a commit on the review
+  branch and none a commit of a lane's branch alone; no lane hash anywhere in the tree's tracked text; no worktree's name,
+  no local path, no user's name; 7 relative links, each resolving; 147 distinct citations of a path and a line in 56
+  files, none ambiguous, none unresolved, none out of bounds.
+- The probe, kept outside the repository and run with the review venv's python on each tree: the lines under RV2-1 are its
+  output; the tree of `4730f7f` was read from an export of the package at that commit, and nothing was written in the
+  checkout by it.
+- The dates under RV2-2: `git log --format='%h %ad' --date='format-local:%Y-%m-%d %H:%M:%S %z' c1873e2~1..576c5d0` prints
+  the author dates of the nine commits, 2026-11-29 18:50:22 to 23:36:50 by the host's clock.

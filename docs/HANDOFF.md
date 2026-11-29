@@ -42,7 +42,7 @@ Current state of the repository for whoever picks it up next. Replace the
      rows left seventeen Low notes, each with its board row; wave N's reviews (the same day) found two Mediums and five
      Lows in the whole-system review of everything since `2f33031` and three Lows in the lane's own, no Critical and no
      High found or left open, the Mediums fixed in `8ad0cf5`, and the notes they and the rows left are eleven Low, each
-     with its board row; wave O's reviews (2026-11-29 and 2026-11-30) found one Medium and seven Low in the whole-system
+     with its board row; wave O's reviews (2026-11-29, both) found one Medium and seven Low in the whole-system
      review of everything since `e3c4b3d` and two Low in the lane's own, no Critical and no High found or left open, all
      ten fixed, and the notes its rows left are thirteen Low, each with its board row.
   7. *The records describe the true final state, every blocked owner item named.* **Holds by the records of 2026-11-28**,
@@ -53,8 +53,8 @@ Current state of the repository for whoever picks it up next. Replace the
       changelog's last section; none moved a count or a state); **and by those of wave N** (2026-11-29), which
       independent readers have read twice since (nine errors of record, all Low, corrected in the changelog's two last
       sections; none moved a finding's status, the register's count line or a state); **and by those of wave O**
-      (2026-11-30), which an independent reader has read once since (six errors of record, all Low, corrected in the
-      changelog's last section; none moved a status, a count or a state).
+      (2026-11-30), which independent readers have read twice since (eight errors of record, all Low, corrected in the
+      changelog's two last sections; none moved a status, a count or a state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
