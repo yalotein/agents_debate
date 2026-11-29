@@ -213,7 +213,8 @@ def test_what_the_acceptance_spec_names_in_place_of_the_legacy_cli_is_in_the_tre
     def help_of(*words: str) -> str:
         parser = build_parser("en")
         for word in words:
-            parser = parser._subparsers._group_actions[0].choices[word]
+            # argparse has no public reader of its subparsers; the one it keeps is typed loosely.
+            parser = parser._subparsers._group_actions[0].choices[word]  # type: ignore[union-attr, index]
         return "".join(parser.format_help().split())
 
     assert callable(quick_debate) and (ROOT / "examples/quick_start.py").is_file()

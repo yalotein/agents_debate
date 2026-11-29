@@ -83,7 +83,7 @@ A person takes a seat through the runner: a `human` seat's turn is offered on it
 
 ### People in the room
 
-People reach a debate through the API, never through the engine's process. A message to the room (`interventions.post`) is stored; at each turn boundary the runner hands the seat every message waiting for it, in order, and marks them delivered with the speech that carried them; a message never cuts a speech off (design 10 section 6). The transcript keeps the person's own words, and `get_debate_history` fences them as data when it builds an agent's prompt. Pause, resume and stop are `debates.pause|resume|stop`: the runner sees them on the debate row; a stop sets the engine's `stop` event and its cancel event kills the CLI child in flight.
+People reach a debate through the API, never through the engine's process. A message to the room (`interventions.post`) is stored; at each turn boundary the runner hands the seat every message waiting for it, in order, and marks them delivered with the speech that carried them; a message never cuts a speech off (design 10 section 6). The transcript keeps the person's own words, and `history_entries` (`agents_debate/core/state.py`) fences them as data when it makes an entry of a message; the judge (`agents_debate/engine/judge.py`) and a debater's `stage_view` (`agents_debate/agents/provider_agent.py`) join those entries into their prompts, and `get_debate_history` builds none. Pause, resume and stop are `debates.pause|resume|stop`: the runner sees them on the debate row; a stop sets the engine's `stop` event and its cancel event kills the CLI child in flight.
 
 ### Memory (`memory.py`)
 

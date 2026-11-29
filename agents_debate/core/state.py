@@ -289,7 +289,9 @@ def history_entries(messages: List[DebateMessage]) -> List[str]:
 
 
 def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
-    """Get debate history summary"""
+    """The transcript's entries joined by a line break, or its fixed line when there is no message.
+    No prompt in the package is built through it: the judge and a debater's ``stage_view`` read
+    ``history_entries`` and fence the entries as data where they build their own."""
     messages = state["messages"]
     if max_messages:
         messages = messages[-max_messages:]

@@ -19,9 +19,11 @@ beforeEach(beforeFeishu)
 afterEach(afterFeishu)
 
 describe("the Feishu page's own clock (I-095)", () => {
-  it('dates its check on the browser\'s clock while every answer says the server\'s stands 90 seconds ahead', async () => {
-    const warned = failOnVueWarn()
-    vi.useFakeTimers({ toFake: ['Date'] })
+  // Both clocks are held: the browser's, and the monotonic one the page's clock is carried on between
+  // two answers (`serverClock.ts`), with the interval that reads it. Time passing must move both, as a
+  // step of the browser's own alone moves nothing.
+  const ownerOnThePage = async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] })
     vi.setSystemTime(NOW) // the browser's clock
     const answer = (body: unknown) => ok(body, 200, 90_000) // the `Date` header names the server's clock
     api({
@@ -31,18 +33,37 @@ describe("the Feishu page's own clock (I-095)", () => {
     })
     const page = mountPage(await signedIn('owner'))
     await flushPromises()
-    // "Checked" is the moment this browser asked, a time of the browser's own: now by its clock. Read on
-    // the server's, as measured, it would be a minute ago.
     const checked = () => page.get('[data-testid="feishu-checked-at"] time')
     expect(checked().text()).toBe('Checked now')
     expect(checked().attributes('datetime')).toBe(NOW.toISOString())
-    // Three minutes on, by the browser's clock, the page draws again (the steps are folded): three minutes
-    // ago. On the server's clock, as measured, it would be four.
-    vi.setSystemTime(NOW.getTime() + 3 * 60_000)
-    await page.get('[data-testid="feishu-steps-toggle"]').trigger('click')
+    return { page, checked }
+  }
+
+  it('dates its check on the browser\'s clock while every answer says the server\'s stands 90 seconds ahead', async () => {
+    const warned = failOnVueWarn()
+    const { page, checked } = await ownerOnThePage()
+    // "Checked" is the moment this browser asked, a time of the browser's own: now by its clock. Read on
+    // the server's, as measured, it would be a minute ago.
+    // Three minutes on, on both clocks, three minutes ago. On the server's clock, as measured, four.
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
     expect(checked().text()).toBe('Checked 3 minutes ago')
+    expect(checked().attributes('datetime')).toBe(NOW.toISOString()) // the moment of the check stands
     warned()
     page.unmount()
+  })
+
+  it('draws its check again as the clock turns, with no click and no focus, and its clock stops when the page goes', async () => {
+    const warned = failOnVueWarn()
+    // WS-2: the line was drawn once, with the browser's clock as it stood at the draw, so it kept its
+    // first age for as long as nothing else redrew the page, under the bindings' line that ticked.
+    const { page, checked } = await ownerOnThePage()
+    await vi.advanceTimersByTimeAsync(60_000) // a minute turns, on both clocks
+    expect(checked().text()).toBe('Checked 1 minute ago')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(checked().text()).toBe('Checked 2 minutes ago')
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's own clock and the bindings' are cleared with it
+    warned()
   })
 })
 

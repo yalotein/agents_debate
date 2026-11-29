@@ -99,7 +99,8 @@ def human_interrupt_message(raw: str, state: DebateState):
     """A human interrupt as a transcript message.
 
     The transcript keeps the human's own words, in the debate's language;
-    get_debate_history fences them as data when it builds a prompt.
+    ``history_entries`` fences them as data when it makes an entry of a message, and the judge
+    and a debater's ``stage_view`` join those entries into their prompts.
     """
     message = create_message(agent_name="Human", content=raw, state=state)
     message["metadata"]["interrupt"] = True

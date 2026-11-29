@@ -50,11 +50,11 @@ logger = logging.getLogger(__name__)
 LEDGER_CHARS = 12_000  # a fenced block is cut here, with a visible marker (design 11 section 11)
 INSTRUCTION_CHARS = 120_000  # an instruction's cap; the oldest history goes first (section 5)
 #: The markers of the debaters' two cuts, each naming what it cut (I-096; ruling F106): the end of
-#: the ledger at its 12,000 characters, and the oldest history, its entries counted, by the cap.
+#: the ledger at its 12,000 characters, and by the cap what went of the history, ``{what}``.
 LEDGER_CUT = "[... cut, at 12,000 characters: the end of the claim ledger]"
 HISTORY_CUT = (
     f"[... cut, to keep this instruction within its cap of {INSTRUCTION_CHARS:,} characters:"
-    " the oldest {what} of the discussion history]\n"
+    " {what} of the discussion history]\n"
 )
 
 
@@ -78,18 +78,18 @@ def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[l
 def history_under_cap(entries: list[str], over: int) -> str:
     """The history where the instruction is ``over`` the cap: whole entries give way, the fewest
     that bring it within the cap, as the judge's transcript does (I-104), and the marker counts
-    them; the entry the cut falls inside is left out whole. Only where no whole entry fits the
-    room does the newest one's end stay, cut by character as before this row: the cap is held
-    and the seat keeps some history to answer."""
+    them, the entry the cut falls inside left out whole. Where no whole entry fits the room, the
+    newest's end stays by character, the cap held; where no character does, the whole went."""
     gone = 0
     for n in range(1, len(entries)):
         gone += len(entries[n - 1]) + 1  # the entry and the line break after it
-        marker = HISTORY_CUT.format(what="1 entry" if n == 1 else f"{n} entries")
+        marker = HISTORY_CUT.format(what=f"the oldest {n} " + ("entry" if n == 1 else "entries"))
         if gone >= over + len(marker):  # the marker's own characters are counted
             return marker + "\n".join(entries[n:])
-    marker = HISTORY_CUT.format(what="part")
+    marker = HISTORY_CUT.format(what="the oldest part")
     start = over + len(marker) - gone  # where the room ends, in the newest entry
-    return marker + entries[-1][max(start, 0) :] if entries else marker
+    whole = not entries or start >= len(entries[-1])  # nothing of the newest entry stays
+    return HISTORY_CUT.format(what="the whole") if whole else marker + entries[-1][max(start, 0) :]
 
 
 def ledger_section(
@@ -270,7 +270,7 @@ class ProviderAgent(BaseAgent):
 
         instruction = build("\n".join(entries) or "(No discussion record yet)")
         over = len(instruction) - INSTRUCTION_CHARS
-        if over > 0:  # the oldest entries go first, whole ones, with a marker that counts them
+        if over > 0 and entries:  # the oldest go first, whole; no entry, nothing to cut
             instruction = build(history_under_cap(entries, over))
 
         # Build system prompt (for setting persona)

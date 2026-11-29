@@ -21,11 +21,18 @@
 // (`loadAgents` reads only for a `connected` seat), so every timer moved by the step until the
 // reader posted or the stream reconnected. The next answer places the two clocks together again
 // and trims what the monotonic clock drifted or, on a system that suspends it, slept through: that
-// is the bound that remains. A measure that stands within a second of the kept one leaves it, being
-// the header's own rounding: followed, it would move a clock that is right back and forth by a
-// second at every answer. So an offset that moved by less than two seconds stays as it was, for at
-// most a second of it, and its anchor with it. Until a measure is had, the browser's clock stands
-// in for the server's.
+// is the bound that remains, and it ends at the next answer, whatever its offset. Dated
+// 2026-11-29 (the whole-system review of wave O, WS-5): until then the anchor moved only with the
+// offset, and after a sleep the server's clock had moved with the browser's, so every answer found
+// the offset it kept and the anchor stood: the carried moment stayed behind by the time slept
+// through every later answer, until a reload or an answer more than a second slow, and with it
+// every timer and every relative line. A measure that stands within a second of the kept one
+// leaves the offset, being the header's own rounding: followed, it would move a clock that is
+// right back and forth by a second at every answer. So an offset that moved by less than two
+// seconds stays as it was, for at most a second of it; the anchor follows the browser's clock at
+// every answer, so a correction of the browser's clock under that moves the carried moment by as
+// much, at the answer and no sooner. Until a measure is had, the browser's clock stands in for
+// the server's.
 //
 // The offset is plain state, not a ref: the room's clocks are worked out again at each tick
 // (`useSteadyNow`, the page clock `Room.vue` holds, reads `steadyNow` every second), and a measure is
@@ -41,16 +48,15 @@ let anchoredAt = 0
 let monotonicAt = 0
 
 /** The `Date` header of an answer, as `headers.get` gives it. None, or one that does not read,
- * measures nothing: the last measure stands. `browserNow` is the browser's clock as the answer came. */
+ * measures nothing: the last measure stands. `browserNow` is the browser's clock as the answer came.
+ * Every measured answer moves the anchor; the offset only when it moved by more than a second. */
 export function noteServerDate(date: string | null, browserNow = Date.now()): void {
   const server = date === null ? Number.NaN : Date.parse(date)
   if (Number.isNaN(server)) return
   const found = server - Math.floor(browserNow / SECOND) * SECOND
-  if (!measured || Math.abs(found - offset) > SECOND) {
-    offset = found
-    anchoredAt = browserNow
-    monotonicAt = performance.now()
-  }
+  if (!measured || Math.abs(found - offset) > SECOND) offset = found
+  anchoredAt = browserNow
+  monotonicAt = performance.now()
   measured = true
 }
 

@@ -17,6 +17,7 @@ import pytest
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
 from agents_debate.engine import DebateOrchestrator
+from agents_debate.engine.accept import room_context
 from agents_debate.engine.moderator import ModeratorNode
 from agents_debate.protocol.ledger import apply_footer, blind, obligations, room_entries
 from agents_debate.protocol.stages import early_stop, misses
@@ -321,3 +322,67 @@ def test_where_no_whole_entry_fits_the_room_the_newest_one_s_end_stays_under_the
     kept = history[len(marker) :]
     assert kept.endswith(" tail </1>") and "<1> head " not in kept  # the newest entry's end
     assert len(sent) == 120_000  # the most that fits: the cap held to its last character
+
+
+WHOLE = (
+    "[... cut, to keep this instruction within its cap of 120,000 characters: "
+    "the whole of the discussion history]\n"
+)
+PART = WHOLE.replace("the whole of", "the oldest part of")
+
+
+def waiting(count, size=2_000):
+    """What the runner hands one seat: every intervention waiting for it, each at its most."""
+    return room_context(
+        [{"id": f"i{n}", "sender": "ana", "kind": "comment", "text": "x" * size} for n in range(count)]
+    )  # fmt: skip
+
+
+def test_where_no_character_of_the_newest_entry_stays_the_marker_says_the_whole_history_went():
+    """WS-4 (the whole-system review of wave O): where the room the cap left was smaller than the
+    marker itself (ruling F109's corner: 50 waiting interventions of 2,000 characters and a brief at
+    its most), the newest entry's end was empty and the marker still said the oldest ``part`` went:
+    the seat was told a part was cut and found an empty fence. It names the whole history now, and
+    a room a few characters wider still keeps what fits of the newest entry's end."""
+    from agents_debate.agents.provider_agent import history_under_cap
+    from agents_debate.core.state import create_initial_state, create_message
+
+    provider = ByRound()
+    agent = ProviderAgent("Ann", "p", provider=provider)
+    state = create_initial_state("T?", [{"name": "Ann"}, {"name": "Ben"}], {})
+    state["current_stage"], state["current_round"] = R, 2
+    state["description"] = "d" * 20_000  # the most a brief may be
+    state["messages"].append(create_message("Ben", "a short older speech", state))
+    state["messages"].append(
+        create_message("Ben", "<1> head " + "y" * 116_000 + " tail </1>", state))  # fmt: skip
+    agent.generate_response(state, extra_context=waiting(50))
+    assert history_sent(provider.instructions[0]) == WHOLE  # the marker alone: nothing after it
+
+    entries = ["a" * 100, "b" * 65_625]
+    assert history_under_cap(entries, 65_625) == WHOLE  # a room no wider than the marker itself
+    assert history_under_cap(["b" * 65_625], 65_625) == WHOLE  # one entry, gone whole
+    # A few characters more: what fits of the newest entry's end stays, after the part's marker.
+    whole = sum(map(len, entries)) + len(entries) - 1  # the history's own length
+    room = len(PART) + 12
+    assert history_under_cap(entries, whole - room) == PART + "b" * 12
+
+
+def test_an_opener_with_no_history_cuts_nothing_however_much_the_room_has_to_say():
+    """WS-4: an opener whose view holds no entry, with a brief, recalled lines and waiting
+    interventions that put its instruction over the cap: nothing is cut, there being no history to
+    give (ruling F109), and the fence keeps the line it always had, where it read the marker that
+    said a part of a history went."""
+    from agents_debate.core.state import create_initial_state
+
+    provider = ByRound()
+    state = create_initial_state("T?", [{"name": "Ann"}, {"name": "Ben"}], {})
+    state["current_stage"], state["current_round"] = OP, 1
+    state["description"] = "d" * 20_000
+    ProviderAgent("Ann", "p", provider=provider).generate_response(
+        state, memory_context="AGREED | an earlier debate | 2026-11-01 | " + "r" * 12_000,
+        extra_context=waiting(50))  # fmt: skip
+    sent = provider.instructions[0]
+    assert len(sent) > 120_000  # over its cap, as F109 dates: no cut makes room
+    assert "[... cut" not in sent
+    at = sent.index("## Recent Discussion History")  # the history's fence ends before the recall's
+    assert sent[at : sent.index("<<<END", at)].endswith("(No discussion record yet)\n")

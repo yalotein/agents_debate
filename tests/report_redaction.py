@@ -39,11 +39,15 @@ The shapes, each read from the code that makes the value and never from a real o
 Left alone (what a scrubber of shapes cannot know; dated 2026-11-29, wave O row O.1): a bare token
 with no prefix and no name (a turn token outside the frames and the bodies that name it ``token``;
 a role's password on its own); a value under a name nobody listed (``bearer``, ``credential``, a
-dict of passwords by role) or not in quotes (``password=None``); a value whose name pytest's cut
-took; fewer than eight characters of a credential after an ellipsis, or eight to fifteen of its
-letters with no digit, where the cut took the prefix; a skip's reason; a collection error before
-the root conftest is loaded, at pytest's start; ``-s`` and the live log, which are no report; a
-warning raised before this module is loaded.
+dict of passwords by role, the bridge's ``settings_from`` locals ``secret`` and ``key``; a session
+under ``access_token`` is caught by its shape alone), with a dot before it (an attribute's, or the
+last part of a dotted catalogue key) or not in quotes (``password=None``); a value whose name
+pytest's cut took; fewer than eight characters of a credential after an ellipsis, or eight to
+fifteen of its letters with no digit, where the cut took the prefix; a skip's reason; a collection
+error before the root conftest is loaded, at pytest's start; an internal error's traceback under
+``--full-trace``, where every frame's arguments print and no report is made for the hooks below to
+see (a conftest's or a plugin's hook that raises; not the gate's flags); ``-s`` and the live log,
+which are no report; a warning raised before this module is loaded.
 """
 
 from __future__ import annotations
@@ -71,11 +75,12 @@ UNNAMED = "<credential>"
 #: the seat token by name in ``agents_debate/``; ``provision``'s three role passwords and the owner
 #: DSN, ``PASSWORDS`` and ``read_settings`` in ``agents_debate/provision.py``, the names
 #: ``docs/usage/secrets.md`` gives them; the Feishu bridge's, ``FEISHU`` in
-#: ``agents_debate/bridges/__init__.py``); a session or a turn token in a frame (``Person.token``,
-#: ``tests/service/support.py``; ``token = secrets.token_urlsafe(32)``, which has no prefix,
-#: ``agents_debate/service/turns.py``); and a password outside a connection string
-#: (``scram_sha256(password, ...)``, the bodies' ``password``, and the tests' ``PASSWORD``).
-#: ``test_report_redaction_reach.py`` holds this list to the code.
+#: ``agents_debate/bridges/__init__.py``); the same bridge's own names for the same values, its
+#: built ``Settings`` and the body it sends Feishu (``agents_debate/bridges/feishu.py``); a session
+#: or a turn token in a frame (``Person.token``, ``tests/service/support.py``; ``token =
+#: secrets.token_urlsafe(32)``, which has no prefix, ``agents_debate/service/turns.py``); and a
+#: password outside a connection string (``scram_sha256(password, ...)``, the bodies' ``password``,
+#: and the tests' ``PASSWORD``). ``test_report_redaction_reach.py`` holds this list to the code.
 NAMES = (
     "AD_APP_PASSWORD",
     "AD_RUNNER_PASSWORD",
@@ -90,6 +95,9 @@ NAMES = (
     "FEISHU_APP_SECRET",
     "FEISHU_VERIFICATION_TOKEN",
     "FEISHU_ENCRYPT_KEY",
+    "tenant_access_token",
+    "app_secret",
+    "encrypt_key",
     "token",
     "password",
     "PASSWORD",
@@ -113,10 +121,11 @@ _BEARER = re.compile(r"\bbearer\s+", re.IGNORECASE)
 #: A value under one of the names, in quotes: a frame's argument and a locals line write
 #: ``name = 'value'`` (``ReprFuncArgs`` and ``ReprLocal``, ``_pytest/_code/code.py``), a captured
 #: or a logged line ``name="value"`` or ``"name": "value"``, a command line ``--name="value"``.
-#: The name ends where the word ends; the value at its own quote, and holds the other quote and an
-#: escaped character.
+#: The name ends where the word ends, and begins where a word does: a dot before it is no
+#: credential's name but the last part of a dotted key (``cli.auth.password``, a catalogue label).
+#: The value ends at its own quote, and holds the other quote and an escaped character.
 _ASSIGNED = re.compile(
-    rf"(?<!\w)(?P<name>{'|'.join(sorted(NAMES, key=len, reverse=True))})"
+    rf"(?<![\w.])(?P<name>{'|'.join(sorted(NAMES, key=len, reverse=True))})"
     rf"(?P<lead>['\"]?\s*[=:]\s*)(?P<quote>['\"])"
     r"(?P<value>(?:\\.|(?:(?!(?P=quote))[^\\\n]))+)(?P=quote)"
 )

@@ -4,7 +4,8 @@
 // API client reads (`api/client.ts`): at connect and again on each later answer. Until one is
 // measured, the browser's clock stands in. Between two answers the server's moment is carried on
 // the browser's monotonic clock (`steadyNow`, the room's tick): a browser's clock corrected while
-// the page is open moves no timer (WS-2), and the next answer places the two clocks together again.
+// the page is open moves no timer (WS-2), and the next answer places the two clocks together again,
+// after a step of the browser's clock or a sleep of the system's (WS-5).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { call } from './api/client'
 import { noteServerDate, resetServerClock, serverNow, serverTime, steadyNow } from './serverClock'
@@ -95,6 +96,22 @@ describe('the server clock', () => {
     expect(serverNow()).toBe(NOW + 120_000)
     noteServerDate(header(NOW + 118_000))
     expect(serverNow()).toBe(NOW + 118_000)
+  })
+
+  it('is placed on the browser\'s clock again by the first answer after a sleep, its offset the same', () => {
+    // A system that suspends its monotonic clock (WebKit's bug 225610, on Darwin): through a sleep
+    // the browser's clock and the server's move on and `performance.now()` stands still. The server's
+    // clock has moved with the browser's, so the next answer finds the offset it kept (WS-5).
+    noteServerDate(header(NOW + 90_000))
+    vi.advanceTimersByTime(10_000) // ten seconds awake, on both clocks
+    expect(serverNow()).toBe(NOW + 100_000)
+    vi.setSystemTime(NOW + 3_610_000) // an hour asleep: the browser's clock moved, the monotonic one not
+    expect(serverNow()).toBe(NOW + 100_000) // behind by the hour, until an answer
+    noteServerDate(header(NOW + 3_700_000))
+    expect(serverNow()).toBe(NOW + 3_700_000) // placed again: not an hour behind through every later answer
+    vi.advanceTimersByTime(1000)
+    expect(serverNow()).toBe(NOW + 3_701_000)
+    expect(serverTime(NOW + 3_611_000)).toBe(NOW + 3_701_000) // the offset it kept: 90 seconds
   })
 
   it('measures nothing from an answer without a Date header, or with one that does not read', () => {

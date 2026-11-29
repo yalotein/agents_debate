@@ -21,6 +21,7 @@ import { absolute, when } from '../../format'
 import { online } from '../../online'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
+import { useSteadyNow } from '../../useSteadyNow'
 import Bindings from './Bindings.vue'
 import { checks, GUIDE, ready, refusal, STEPS, unChecked } from './feishu'
 import ServerVariables from './ServerVariables.vue'
@@ -50,9 +51,11 @@ const drawn = computed(() => list.value.filter((check) => check.set !== undefine
 const isReady = computed(() => ready(list.value))
 /** A member's badge: nothing could be checked, so it says so and reads neither READY nor NOT READY. */
 const nothingChecked = computed(() => unChecked(list.value))
-/** How long ago the page asked, on the browser's clock: `load()` takes `checkedAt` from this browser's
- * own clock, where every time the server sent is read on the server's (`format.ts`; I-095). */
-const checkedAgo = (at: Date) => when(at, Date.now())
+/** The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+ * page lives: "Checked" is drawn again as the clock turns, with the bindings' line under it (WS-2),
+ * and it is the browser's clock, where `load()` takes `checkedAt`, not the server's (`format.ts`; I-095). */
+const now = useSteadyNow()
+const checkedAgo = (at: Date) => when(at, now.value)
 
 /**
  * The server's status, and for an owner the bindings the check needs, read together; each fails on its
