@@ -4,6 +4,13 @@ import pytest
 
 from agents_debate.runner.canary import codex_read_canary as REAL_CODEX_CANARY
 
+# The report scrubber's hooks (tests/report_redaction.py): pytest finds a hook by its name in
+# this module, and this is the one conftest every test under tests/ has in common (I-098).
+from tests.report_redaction import (  # noqa: F401
+    pytest_collection_modifyitems,
+    pytest_runtest_makereport,
+)
+
 
 @pytest.fixture(autouse=True)
 def fresh_readiness_cache():

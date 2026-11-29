@@ -33,8 +33,8 @@ class Person:
     email: str
     # An ams_ session, kept out of the repr (I-097, NEW-719): a failing test's report names the
     # arguments of a frame by their repr, and a session must not reach a report. The user id
-    # and the email still tell two persons apart there. A plain string is not reached: ruling
-    # F104.
+    # and the email still tell two persons apart there. A session handed on as a plain string
+    # is the scrubber's, on every report (tests/report_redaction.py; ruling F104, option (a)).
     token: str = field(repr=False)
 
 

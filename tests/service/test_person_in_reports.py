@@ -7,7 +7,9 @@ printed it, cut in the middle by pytest: ``ams_`` and then the session's last ch
 on the gate's throwaway stack; on the owner's live stack a failed test would write part of a real
 credential to a terminal or a log. The ``repr`` leaves the session out, and a user id and an email
 still tell two persons apart. What a ``repr`` does not reach, a session handed on as a plain
-string, is ruling F104's and not this file's.
+string, is the scrubber's (``tests/report_redaction.py`` and its test), which stands behind this
+file too: were the session put back into the ``repr``, the report would show ``token='<session>'``
+and this file's three tests would still fail.
 
 ``person_in_reports_module.py`` is collected and run by the venv's pytest in a subprocess, as the
 gate runs the suite. Its sessions are fake: nothing here makes an account.
