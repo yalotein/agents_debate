@@ -17,9 +17,11 @@ import PageHeader from '../../components/PageHeader.vue'
 import Skeleton from '../../components/Skeleton.vue'
 import { absolute, when } from '../../format'
 import { online } from '../../online'
+import { serverTime } from '../../serverClock'
 import { useSession } from '../../stores/session'
 import { toast } from '../../toast'
 import { meaning } from '../../ui/meaning'
+import { useSteadyNow } from '../../useSteadyNow'
 import { agentHost, health, healthBadgeClass } from './agent'
 import RegisterAgent from './RegisterAgent.vue'
 
@@ -39,6 +41,10 @@ const checkError = ref<{ agent: Agent; error: ApiError } | null>(null)
 const checking = ref<string | null>(null)
 const registering = ref(false)
 let loadTicket = 0
+// The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+// page lives: the runners' and the agents' "Seen" lines are drawn again as the clock turns, not as
+// first drawn (I-111), and read on the server's as they are drawn, as the health beside them is.
+const now = useSteadyNow()
 
 function runnerOf(kind: string) {
   const byKind = doctor.value?.runners?.byKind
@@ -144,7 +150,7 @@ watch(ws, () => {
         <template v-if="claudeRunner.lastSeenAt">
           ·
           <time :datetime="claudeRunner.lastSeenAt" :title="absolute(claudeRunner.lastSeenAt)">
-            {{ t('agents.seen', { when: when(claudeRunner.lastSeenAt) }) }}
+            {{ t('agents.seen', { when: when(claudeRunner.lastSeenAt, serverTime(now)) }) }}
           </time>
         </template>
       </p>
@@ -206,7 +212,7 @@ watch(ws, () => {
         {{ t(`agents.health_${health(agent)}`) }}
       </span>
       <span class="small text-secondary">
-        <time v-if="agent.lastSeenAt" :datetime="agent.lastSeenAt" :title="absolute(agent.lastSeenAt)">{{ t('agents.seen', { when: when(agent.lastSeenAt) }) }}</time>
+        <time v-if="agent.lastSeenAt" :datetime="agent.lastSeenAt" :title="absolute(agent.lastSeenAt)">{{ t('agents.seen', { when: when(agent.lastSeenAt, serverTime(now)) }) }}</time>
         <template v-else-if="agent.kind === 'a2a'">{{ t('agents.unverified_short') }}</template>
         <template v-else>{{ t('agents.waiting') }}</template>
       </span>

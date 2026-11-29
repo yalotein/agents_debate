@@ -25,11 +25,11 @@ import { roomObligations, viewFromLedger } from '../../components/ledgerLive'
 import type { ViewClaim } from '../../components/ledgerModel'
 import { online } from '../../online'
 import { prefs } from '../../prefs'
-import { steadyNow } from '../../serverClock'
 import { named, reportTab } from '../../sharedLink'
 import { useRoom } from '../../stores/room'
 import { useSession } from '../../stores/session'
 import { meaning } from '../../ui/meaning'
+import { useSteadyNow } from '../../useSteadyNow'
 import { fileName, toMarkdown, transcript } from '../report/record'
 import Transcript from '../report/Transcript.vue'
 import { letter } from '../setup/plan'
@@ -65,8 +65,7 @@ const base = computed(() => `/w/${encodeURIComponent(ws.value)}/debates/${id.val
 // The debate's one link (design 30 section 1), with what the room's link names: it opens the room,
 // or the report once the debate has ended, as this reader sees it.
 const link = computed(() => `${window.location.origin}${base.value}${route.fullPath.slice(route.path.length)}`)
-const now = ref(steadyNow()) // ticked each second: a helper that holds a server timestamp against it reads it on the server's (`serverClock.ts`, I-080)
-const tick = setInterval(() => (now.value = steadyNow()), 1000)
+const now = useSteadyNow() // ticked each second: a helper that holds a server timestamp against it reads it on the server's (`serverClock.ts`, I-080)
 const prefill = ref<ComposerPrefill | null>(null)
 const catchUpDismissed = ref(false)
 // The room's column and its bands; the band between the turn strip and the composer is the one that
@@ -235,7 +234,6 @@ watch(signedOut, (value) => {
   if (value) stopping.value = false // one dialog over the room at a time
 })
 onBeforeUnmount(() => {
-  clearInterval(tick)
   narrowQuery?.removeEventListener('change', onNarrow)
   room.leave()
 })

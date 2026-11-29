@@ -3,7 +3,7 @@
 // mint (F1) and shows the key once; revoke needs the key's name typed. Rotate stays in the memory
 // Workbench (35 B2). A session signed in with a key cannot mint (F13), so Create is not offered.
 import { storeToRefs } from 'pinia'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
 import { keys_list, keys_revoke, type Key } from '../api/identity'
@@ -15,10 +15,11 @@ import Skeleton from '../components/Skeleton.vue'
 import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { absolute, when } from '../format'
 import { online } from '../online'
-import { serverTime, steadyNow } from '../serverClock'
+import { serverTime } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
+import { useSteadyNow } from '../useSteadyNow'
 import ConnectHelp from './ConnectHelp.vue'
 import KeyCreate from './KeyCreate.vue'
 
@@ -60,12 +61,10 @@ async function revoke() {
   await load()
 }
 
-// The browser's clock as its monotonic one carries it (`steadyNow`, `serverClock.ts`), ticked each
-// second while the page lives: a key's "Created" and "Last used" lines are drawn again as the clock
-// turns, not as first drawn (I-101), and read on the server's as they are drawn. The room keeps its own.
-const now = ref(steadyNow())
-const tick = setInterval(() => (now.value = steadyNow()), 1000)
-onBeforeUnmount(() => clearInterval(tick))
+// The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+// page lives: a key's "Created" and "Last used" lines are drawn again as the clock turns, not as first
+// drawn (I-101), and read on the server's as they are drawn.
+const now = useSteadyNow()
 
 onMounted(() => {
   session.loadWorkspaces().catch(() => undefined)

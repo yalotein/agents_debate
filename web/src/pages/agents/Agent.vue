@@ -27,9 +27,11 @@ import Skeleton from '../../components/Skeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import { absolute, when } from '../../format'
 import { online } from '../../online'
+import { serverTime } from '../../serverClock'
 import { useSession } from '../../stores/session'
 import { toast } from '../../toast'
 import { meaning } from '../../ui/meaning'
+import { useSteadyNow } from '../../useSteadyNow'
 import {
   CARD_FIELDS,
   blockingDebates,
@@ -61,6 +63,10 @@ const minted = ref<string | null>(null)
 const revoking = ref<SeatToken | null>(null)
 const removing = ref(false)
 let loadTicket = 0
+// The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+// page lives: the agent's seen and registered times and its tokens' are drawn again as the clock
+// turns, not as first drawn (I-111), and read on the server's as they are drawn, as the health is.
+const now = useSteadyNow()
 
 const isA2a = computed(() => agent.value?.kind === 'a2a')
 const isOwner = computed(() => workspaces.value?.find((item) => item.workspaceId === ws.value)?.role === 'owner')
@@ -244,7 +250,7 @@ watch(agentRef, () => {
             {{ t(`agents.health_${health(agent)}`) }}
           </span>
           <time v-if="agent.lastSeenAt" class="small text-secondary" :datetime="agent.lastSeenAt" :title="absolute(agent.lastSeenAt)">
-            {{ t('agents.seen', { when: when(agent.lastSeenAt) }) }}
+            {{ t('agents.seen', { when: when(agent.lastSeenAt, serverTime(now)) }) }}
           </time>
           <span v-else-if="isA2a" class="small text-secondary">{{ t('agents.unverified_short') }}</span>
           <span v-else class="small text-secondary">{{ t('agents.waiting') }}</span>
@@ -269,7 +275,7 @@ watch(agentRef, () => {
         <dt class="label w-full text-secondary sm:w-48">{{ t('agents.registered') }}</dt>
         <dd>
           {{ t('agents.registered_by', { name: owner }) }} ·
-          <time :datetime="agent.createdAt" :title="absolute(agent.createdAt)">{{ when(agent.createdAt) }}</time>
+          <time :datetime="agent.createdAt" :title="absolute(agent.createdAt)">{{ when(agent.createdAt, serverTime(now)) }}</time>
         </dd>
       </div>
     </dl>
@@ -284,9 +290,9 @@ watch(agentRef, () => {
           <div class="min-w-0 flex-1">
             <p class="mono">sk_ad_seat_{{ token.prefix }}…</p>
             <p class="small text-secondary">
-              <time :datetime="token.createdAt" :title="absolute(token.createdAt)">{{ t('keys.created', { when: when(token.createdAt) }) }}</time>
+              <time :datetime="token.createdAt" :title="absolute(token.createdAt)">{{ t('keys.created', { when: when(token.createdAt, serverTime(now)) }) }}</time>
               ·
-              <time v-if="token.lastUsedAt" :datetime="token.lastUsedAt" :title="absolute(token.lastUsedAt)">{{ t('agents.token_used', { when: when(token.lastUsedAt) }) }}</time>
+              <time v-if="token.lastUsedAt" :datetime="token.lastUsedAt" :title="absolute(token.lastUsedAt)">{{ t('agents.token_used', { when: when(token.lastUsedAt, serverTime(now)) }) }}</time>
               <template v-else>{{ t('agents.token_unused') }}</template>
             </p>
           </div>

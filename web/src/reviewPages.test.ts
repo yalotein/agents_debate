@@ -96,6 +96,27 @@ describe('the debate list', () => {
     page.unmount()
   })
 
+  it('draws the list\'s own time cell as a time element with the absolute time in its tooltip: the created time, and the archive\'s ended time (I-111; design 31 section 4.14 rule 14)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.parse('2026-11-22T10:20:00Z')) // the debate began twenty minutes ago
+    const home = await openList('/w/team_1', [row({ id: 'd1', status: 'draft', round: 0 })])
+    const time = home.page.get('tbody time') // the cell's own time, not the live card's
+    expect(time.attributes('datetime')).toBe('2026-11-22T10:00:00Z')
+    // The tooltip is the formatted absolute time, not the server's raw string.
+    expect(time.attributes('title')).toBe(absolute('2026-11-22T10:00:00Z'))
+    expect(time.attributes('title')).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/)
+    expect(time.text()).toBe('20 minutes ago')
+    home.page.unmount()
+
+    // The archive's column is the time it prints, the ended one: the same cell, that time.
+    const archive = await openList('/w/team_1/archive', [row({ id: 'd2', status: 'completed', ended_at: '2026-11-22T10:05:00Z' })])
+    const ended = archive.page.get('tbody time')
+    expect(ended.attributes('datetime')).toBe('2026-11-22T10:05:00Z')
+    expect(ended.attributes('title')).toBe(absolute('2026-11-22T10:05:00Z'))
+    expect(ended.text()).toBe('15 minutes ago')
+    archive.page.unmount()
+  })
+
   it('shows each debate\'s seats by kind and its round, and names the time column for what it prints', async () => {
     const { page } = await openList('/w/team_1', [
       row({ id: 'd1', status: 'running' }),

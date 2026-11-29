@@ -28,7 +28,8 @@
 // in for the server's.
 //
 // The offset is plain state, not a ref: the room's clocks are worked out again at each tick
-// (`Room.vue` reads `steadyNow` every second), and a measure is had before the room draws.
+// (`useSteadyNow`, the page clock `Room.vue` holds, reads `steadyNow` every second), and a measure is
+// had before the room draws.
 
 const SECOND = 1000
 

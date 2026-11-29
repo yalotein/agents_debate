@@ -80,6 +80,10 @@ const seats = (item: ListedDebate) => {
 }
 // A draft has planned rounds and none played: no round to show.
 const round = (item: ListedDebate) => (item.rounds && item.round ? t('debates.round_of', { n: item.round, max: item.rounds }) : '-')
+/** The time the list's column prints. The list carries no updated time, where the design's column says
+ * UPDATED (design 32 section 7.3), so the header names what is printed: the archive's ended time, else
+ * when the debate was created. */
+const dated = (item: ListedDebate) => (archive.value && item.endedAt) || item.createdAt
 
 let ticket = 0 // only the newest load() fills the list: an older answer can arrive last
 
@@ -237,9 +241,11 @@ onBeforeUnmount(() => {
         <td class="label" data-testid="seats">{{ seats(item) || '-' }}</td>
         <td class="label" data-testid="round">{{ round(item) }}</td>
         <td class="label">{{ item.language ? t(`debate.language_${item.language}`) : '-' }}</td>
-        <!-- The list carries no updated time: the column names the time it prints. -->
-        <td class="small" :title="absolute((archive && item.endedAt) || item.createdAt)">
-          {{ when((archive && item.endedAt) || item.createdAt) }}
+        <!-- The cell's time as the other pages draw one (design 31 section 4.14 rule 14): the server's
+             timestamp in `datetime`, the formatted absolute time in the tooltip, relative under 24 hours.
+             It is drawn again each time the list is read (every 15 seconds while the page is seen). -->
+        <td class="small">
+          <time :datetime="dated(item)" :title="absolute(dated(item))">{{ when(dated(item)) }}</time>
         </td>
         <td class="text-right">
           <button v-if="deletable(item)" type="button" class="btn btn-small btn-danger" :disabled="!online" @click="removing = item">

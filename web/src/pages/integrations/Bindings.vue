@@ -15,9 +15,11 @@ import { loadMemberNames, resolveName } from '../../components/names'
 import Skeleton from '../../components/Skeleton.vue'
 import { absolute, when } from '../../format'
 import { online } from '../../online'
+import { serverTime } from '../../serverClock'
 import { useSession } from '../../stores/session'
 import { toast } from '../../toast'
 import { meaning } from '../../ui/meaning'
+import { useSteadyNow } from '../../useSteadyNow'
 import BindSender from './BindSender.vue'
 
 const props = defineProps<{ ws: string; owner: boolean; items: Binding[] | null; error: ApiError | null }>()
@@ -29,6 +31,10 @@ const { me, workspaces } = storeToRefs(session)
 const names = ref(new Map<string, string>())
 const bindingOpen = ref(false)
 const unbinding = ref<Binding | null>(null)
+// The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+// page lives: a binding's bound time is drawn again as the clock turns, not only when the Feishu page
+// reads its list again, on focus (I-111), and it is read on the server's clock as it is drawn.
+const now = useSteadyNow()
 
 function person(userId: string): string {
   return resolveName(names.value, me.value, userId)
@@ -97,7 +103,7 @@ async function unbind() {
               · {{ t('feishu.binding_via', { name: person(binding.bridgeUserId) }) }}
               ·
               <time :datetime="binding.createdAt" :title="absolute(binding.createdAt)">
-                {{ t('feishu.binding_bound', { when: when(binding.createdAt), name: person(binding.createdBy) }) }}
+                {{ t('feishu.binding_bound', { when: when(binding.createdAt, serverTime(now)), name: person(binding.createdBy) }) }}
               </time>
             </p>
           </div>

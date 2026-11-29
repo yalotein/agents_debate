@@ -1,8 +1,16 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import type { Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { call } from './api/client'
+import { i18n, setLang } from './i18n'
 import { health, ONLINE_S, seatCommands, shellWord } from './pages/agents/agent'
+import AgentPage from './pages/agents/Agent.vue'
+import AgentsPage from './pages/agents/Agents.vue'
 import { readPrefs } from './prefs'
 import { resetServerClock } from './serverClock'
+import { useSession } from './stores/session'
 
 afterEach(() => {
   resetServerClock() // a measure of the server's clock that a test's answer made is not the next test's
@@ -61,5 +69,92 @@ describe('room preferences', () => {
     expect(readPrefs('{"follow":"no","speechSize":72}')).toEqual({ follow: true, speechSize: 16 })
     expect(readPrefs('not json')).toEqual({ follow: true, speechSize: 16 })
     expect(readPrefs('null')).toEqual({ follow: true, speechSize: 16 })
+  })
+})
+
+// The two pages that draw relative times are mounted in j7AgentsReport.test.ts, which is at the
+// house limit's edge; their clock is read here, in the folder's own test file.
+describe('the clock of the Agents and Agent pages (I-111)', () => {
+  /** The browser's clock; the server's stands 90 seconds ahead of it, as every answer's `Date` header says. */
+  const NOW = Date.parse('2026-11-23T00:03:00Z')
+  /** By the server's clock (00:04:30) two minutes ago; by the browser's own (00:03:00), half a minute. */
+  const SEEN = '2026-11-23T00:02:30Z'
+  const agent = {
+    id: 'ag-1', name: 'lin-laptop', kind: 'connected', owner_user_id: 'u-owner', status: 'healthy',
+    last_seen_at: SEEN, created_at: SEEN, last_error_code: null,
+  }
+  /** What the server answers, by path: the agent, the runner last seen at `SEEN`, and one token of the agent's. */
+  const ANSWERS: Record<string, unknown> = {
+    '/ad/v1/w/team_1/agents': { items: [agent], next_cursor: null },
+    '/ad/v1/doctor': {
+      ok: true, version: '0.9.1', user_id: 'u-owner', checks: [],
+      runners: {
+        online: 1, kinds: ['claude_code'], last_seen_at: SEEN,
+        by_kind: { claude_code: { kind: 'claude_code', enabled: true, online: 1, last_seen_at: SEEN } },
+      },
+      memory: { ok: true, cause: null, contract_tools: 7, handshake_ok: true, public_url: null },
+      bridges: { channels: [], mode: 'api_client' },
+    },
+    '/ad/v1/w/team_1/agents/ag-1': agent,
+    '/ad/v1/w/team_1/agents/ag-1/tokens': {
+      items: [{ id: 't-1', prefix: 'ab12', created_at: SEEN, last_used_at: SEEN, expires_at: null, revoked_at: null }],
+    },
+  }
+
+  /** The clock held and the server stood: both of the browser's clocks, because the page's own is carried on
+   * the monotonic one between two answers (`serverClock.ts`; WS-2), so time passing moves both. */
+  const hold = () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] })
+    vi.setSystemTime(NOW)
+    vi.stubGlobal('fetch', (url: URL) => {
+      const body = ANSWERS[url.pathname]
+      if (body === undefined) return Promise.reject(new Error(`unexpected ${url.pathname}`))
+      const headers = { Date: new Date(Date.now() + 90_000).toUTCString() }
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers }))
+    })
+    setActivePinia(createPinia())
+    setLang('en')
+    const session = useSession()
+    session.me = { userId: 'u-owner', email: 'owner@example.test', authMethod: 'session', keyKind: null }
+    session.workspaces = [{ workspaceId: 'team_1', name: 'Lab', kind: 'personal', role: 'owner' }]
+  }
+
+  /** One of the two pages on its route, read to the end. */
+  const open = async (path: string, component: Component) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/agents/:agentId?', component },
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(path)
+    await router.isReady()
+    const page = mount(component, { global: { plugins: [i18n, router] } })
+    await flushPromises()
+    return page
+  }
+
+  it('the Agents page draws the runner\'s and the agent\'s seen time again as the clock turns, and stops its clock when the page goes', async () => {
+    hold()
+    const page = await open('/w/team_1/agents', AgentsPage)
+    const runner = () => page.get('[data-testid="runner-claude-code"] time').text()
+    const row = () => page.get('[data-testid="agent-row-lin-laptop"] time').text()
+    expect([runner(), row()]).toEqual(['Seen 2 minutes ago', 'Seen 2 minutes ago'])
+    await vi.advanceTimersByTimeAsync(60_000) // a minute turns, on both clocks
+    expect([runner(), row()]).toEqual(['Seen 3 minutes ago', 'Seen 3 minutes ago'])
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it
+  })
+
+  it('the Agent page draws its seen, registered and token times again as the clock turns, and stops its clock when the page goes', async () => {
+    hold()
+    const page = await open('/w/team_1/agents/ag-1', AgentPage)
+    const times = () => page.findAll('time').map((node) => node.text())
+    expect(times()).toEqual(['Seen 2 minutes ago', '2 minutes ago', 'Created 2 minutes ago', 'last used 2 minutes ago'])
+    await vi.advanceTimersByTimeAsync(60_000) // a minute turns, on both clocks
+    expect(times()).toEqual(['Seen 3 minutes ago', '3 minutes ago', 'Created 3 minutes ago', 'last used 3 minutes ago'])
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it
   })
 })

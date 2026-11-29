@@ -6,7 +6,7 @@
 // Rulings 35 B1, B2, B5: sessions are "Sign out" only, the password changes through the reset link,
 // and ownership transfer and deleting a workspace stay in the memory Workbench.
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { system_doctor, type DoctorReport } from '../api/agents'
@@ -23,10 +23,11 @@ import { useCurrentWorkspace } from '../components/workspace'
 import { absolute, when } from '../format'
 import { online } from '../online'
 import { prefs, SIZES } from '../prefs'
-import { serverTime, steadyNow } from '../serverClock'
+import { serverTime } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
+import { useSteadyNow } from '../useSteadyNow'
 
 const { t, te } = useI18n()
 /** A runner kind in the reader's words (design 31 section 4.3); the raw code only where the catalogue has none. */
@@ -86,13 +87,11 @@ async function signOut() {
   }
 }
 
-// The browser's clock as its monotonic one carries it (`steadyNow`, `serverClock.ts`), ticked each
-// second while the page lives: the runners' "Seen" line is drawn again as the clock turns, not as
-// first drawn (I-101), and read on the server's as it is drawn (the offset is measured by the
-// answers, after this clock starts). The room keeps its own clock.
-const now = ref(steadyNow())
-const tick = setInterval(() => (now.value = steadyNow()), 1000)
-onBeforeUnmount(() => clearInterval(tick))
+// The browser's clock as its monotonic one carries it (`useSteadyNow`), ticked each second while the
+// page lives: the runners' "Seen" line is drawn again as the clock turns, not as first drawn (I-101),
+// and read on the server's as it is drawn (the offset is measured by the answers, after this clock
+// starts).
+const now = useSteadyNow()
 
 watch(() => route.fullPath, load, { immediate: true })
 </script>

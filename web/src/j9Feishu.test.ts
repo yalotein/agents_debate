@@ -46,6 +46,37 @@ describe("the Feishu page's own clock (I-095)", () => {
   })
 })
 
+describe('the bound time of a binding (I-111)', () => {
+  it('is drawn again as the clock turns, on the server\'s clock, and the page\'s clock stops when the page goes', async () => {
+    const warned = failOnVueWarn()
+    // Both clocks are held: the page's clock is carried on the browser's monotonic one between two
+    // answers (`serverClock.ts`), so time passing must move both, as a step of the browser's own
+    // alone is what moves nothing (WS-2).
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] })
+    vi.setSystemTime(NOW.getTime()) // the browser's clock, 08:03:00
+    const answer = (body: unknown) => ok(body, 200, 90_000) // the `Date` header names a server 90 seconds ahead
+    api({
+      'GET /ad/v1/doctor': () => answer(doctorWire()),
+      [BINDINGS]: () => answer({ items: [bindingWire({ created_at: '2026-11-23T08:02:30Z' })] }),
+      [MEMBERS]: () => answer(membersWire),
+    })
+    const page = mountPage(await signedIn('owner'))
+    await flushPromises()
+    // The binding was bound at 08:02:30 by the server's clock, which stands on 08:04:30: two minutes
+    // ago. The browser's own stands on 08:03:00, where it is half a minute ago.
+    const bound = () => page.get('[data-testid="feishu-binding-ou_ann"] time')
+    expect(bound().attributes('datetime')).toBe('2026-11-23T08:02:30Z')
+    expect(bound().text()).toBe('bound 2 minutes ago by owner')
+    await vi.advanceTimersByTimeAsync(60_000) // a minute turns, on both clocks
+    expect(bound().text()).toBe('bound 3 minutes ago by owner')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(bound().text()).toBe('bound 4 minutes ago by owner')
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it
+    warned()
+  })
+})
+
 describe('the Feishu page: not set up, ready, and the owner-only drawer', () => {
   it('shows an integration that is not set up as NOT READY in a neutral badge, unticked checks and the steps expanded', async () => {
     const warned = failOnVueWarn()
