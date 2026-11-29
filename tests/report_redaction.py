@@ -5,12 +5,15 @@ by their ``repr``, prints what the test and its fixtures captured, and names a p
 by the value of its parameter. A ``repr`` cannot reach a session, a key or a password that is
 itself a plain string in a frame (``bearer=owner.token``, a bearer header handed on as a dict, a
 password in a body), so :func:`scrub` replaces each credential's shape in a report with a
-placeholder that names it and holds no part of the value. ``tests/conftest.py`` carries the three
+placeholder that names it and holds no part of the value. ``tests/conftest.py`` carries the four
 hooks: a failed report's ``longrepr`` becomes its scrubbed text when the text holds a credential
 (a clean report keeps pytest's own rendering), every report's captured sections are scrubbed, an
 id built from a credential takes the placeholder, and a warning's text is scrubbed before the
 terminal prints it in the warnings summary: a thread that died, an unraisable exception and any
 ``warnings.warn`` are printed whole there, whole traceback and all, and a warning is no report.
+A collection error's report is cleaned the same way, as a failing test's is (I-108): a module that
+raises at import prints under the gate's own flags what it wrote before it failed, in the report's
+captured section, and under ``--tb=long`` or ``--full-trace`` the arguments of its frames.
 
 The shapes, each read from the code that makes the value and never from a real one:
 
@@ -21,18 +24,26 @@ The shapes, each read from the code that makes the value and never from a real o
   prefix and eight or more characters; the value after ``Bearer``; the password of a connection
   string. Each is named by its prefix below.
 - The tests' password: ``throwaway-`` and its 32 hexadecimal characters (``PASSWORD``,
-  ``tests/service/support.py``). ``throwaway-credential`` and the Feishu fake's ``throwaway-...``
-  values are not secrets and are not touched.
+  ``tests/service/support.py``). A bare ``throwaway-credential`` and the Feishu fake's bare
+  ``throwaway-...`` values are not secrets and are not touched.
 - What pytest's cut of a value leaves: ``saferepr`` keeps a head and a tail around ``...``
   (``_ellipsize``, ``_pytest/_io/saferepr.py``; 240 characters for a frame's arguments and its
   locals, 30 for an assertion's summary under ``-q``). A credential whose prefix is in the head
   is named by it; one whose prefix the cut took is ``<credential>``.
+- A value under a credential's name (:data:`NAMES`), in quotes after ``=`` or ``:``: a frame's
+  argument and a locals line (``password = '...'``), a captured or a logged line (``password=...``,
+  ``"password": "..."``). Whatever its shape, the name in angle brackets takes its place
+  (``password = '<password>'``, ``AD_DSN = '<AD_DSN>'``); a value a shape above already names
+  keeps that name (``token = '<session>'``, and a DSN its lead, host and database).
 
-Left alone: a credential of a shape nobody listed that is not a bearer header's value (a turn
-token has no prefix); fewer than eight characters of a credential after an ellipsis, or eight to
-fifteen of its letters with no digit, where the cut took the prefix; a collection error's report;
-a skip's reason; ``-s`` and the live log, which are no report; a warning raised before this
-module is loaded, at pytest's start.
+Left alone (what a scrubber of shapes cannot know; dated 2026-11-29, wave O row O.1): a bare token
+with no prefix and no name (a turn token outside the frames and the bodies that name it ``token``;
+a role's password on its own); a value under a name nobody listed (``bearer``, ``credential``, a
+dict of passwords by role) or not in quotes (``password=None``); a value whose name pytest's cut
+took; fewer than eight characters of a credential after an ellipsis, or eight to fifteen of its
+letters with no digit, where the cut took the prefix; a skip's reason; a collection error before
+the root conftest is loaded, at pytest's start; ``-s`` and the live log, which are no report; a
+warning raised before this module is loaded.
 """
 
 from __future__ import annotations
@@ -55,6 +66,35 @@ PREFIXES = {
 #: nobody listed.
 UNNAMED = "<credential>"
 
+#: The names a credential goes by, each read where the code reads or makes the value and never
+#: from a real one: the settings the entry points read (the DSNs, ``AD_SECRET_KEY``, an AM key and
+#: the seat token by name in ``agents_debate/``; ``provision``'s three role passwords and the owner
+#: DSN, ``PASSWORDS`` and ``read_settings`` in ``agents_debate/provision.py``, the names
+#: ``docs/usage/secrets.md`` gives them; the Feishu bridge's, ``FEISHU`` in
+#: ``agents_debate/bridges/__init__.py``); a session or a turn token in a frame (``Person.token``,
+#: ``tests/service/support.py``; ``token = secrets.token_urlsafe(32)``, which has no prefix,
+#: ``agents_debate/service/turns.py``); and a password outside a connection string
+#: (``scram_sha256(password, ...)``, the bodies' ``password``, and the tests' ``PASSWORD``).
+#: ``test_report_redaction_reach.py`` holds this list to the code.
+NAMES = (
+    "AD_APP_PASSWORD",
+    "AD_RUNNER_PASSWORD",
+    "AD_MIGRATE_PASSWORD",
+    "AD_DSN",
+    "AD_RUNNER_DSN",
+    "AD_MIGRATE_DSN",
+    "AM_PG_OWNER_DSN",
+    "AD_SECRET_KEY",
+    "AGENTS_MEMORY_API_KEY",
+    "AGENTS_DEBATE_SEAT_TOKEN",
+    "FEISHU_APP_SECRET",
+    "FEISHU_VERIFICATION_TOKEN",
+    "FEISHU_ENCRYPT_KEY",
+    "token",
+    "password",
+    "PASSWORD",
+)
+
 #: The tests' password, exactly: ``throwaway-`` and ``uuid4().hex``.
 _THROWAWAY = re.compile(r"(?<![\w-])throwaway-[0-9a-f]{32}")
 #: A credential pytest cut in the middle, its prefix still in the head: named by it whatever is
@@ -70,6 +110,16 @@ _CUT = re.compile(
 _TAIL = re.compile(r"(?<=\.\.\.)(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{8,}", re.ASCII)
 #: What the product's bearer shape starts with; the value is what follows it.
 _BEARER = re.compile(r"\bbearer\s+", re.IGNORECASE)
+#: A value under one of the names, in quotes: a frame's argument and a locals line write
+#: ``name = 'value'`` (``ReprFuncArgs`` and ``ReprLocal``, ``_pytest/_code/code.py``), a captured
+#: or a logged line ``name="value"`` or ``"name": "value"``, a command line ``--name="value"``.
+#: The name ends where the word ends; the value at its own quote, and holds the other quote and an
+#: escaped character.
+_ASSIGNED = re.compile(
+    rf"(?<!\w)(?P<name>{'|'.join(sorted(NAMES, key=len, reverse=True))})"
+    rf"(?P<lead>['\"]?\s*[=:]\s*)(?P<quote>['\"])"
+    r"(?P<value>(?:\\.|(?:(?!(?P=quote))[^\\\n]))+)(?P=quote)"
+)
 
 
 def _cut_named(found: re.Match[str]) -> str:
@@ -93,25 +143,35 @@ def _named(found: re.Match[str]) -> str:
     return "Bearer <key>" if _BEARER.match(text) else UNNAMED
 
 
-def scrub(text: str) -> str:
-    """``text`` with every credential replaced by the placeholder that names it."""
-    text = _CUT.sub(_cut_named, text)  # first: a whole credential on either side of the ellipsis
+def _by_name(found: re.Match[str]) -> str:
+    """A value under a credential's name: scrubbed by its shape where a shape names it, else the
+    name in angle brackets, whatever its shape."""
+    name, lead, quote, value = found.group("name", "lead", "quote", "value")
+    shaped = _shapes(value)
+    return f"{name}{lead}{quote}{shaped if shaped != value else f'<{name}>'}{quote}"
+
+
+def _shapes(text: str) -> str:
+    """The shapes of the text, in their order: a whole credential on either side of an ellipsis
+    first, what is left after one last."""
+    text = _CUT.sub(_cut_named, text)
     text = _THROWAWAY.sub("<password>", text)
     text = CREDENTIAL.sub(_named, text)
-    return _TAIL.sub(UNNAMED, text)  # last: what is left is a tail with no head to name it
+    return _TAIL.sub(UNNAMED, text)
 
 
-@pytest.hookimpl(wrapper=True, trylast=True)
-def pytest_runtest_makereport(item, call):
+def scrub(text: str) -> str:
+    """``text`` with every credential replaced by the placeholder that names it."""
+    # First a value under a credential's name, whatever its shape; then the shapes.
+    text = _ASSIGNED.sub(_by_name, text)
+    return _shapes(text)
+
+
+def _scrubbed(report):
     """A failed report's ``longrepr`` becomes its scrubbed text when the text holds a credential,
     so what the terminal, the junit and a gate's log file print hold none; a clean report keeps
     pytest's own ``longrepr`` object. The captured sections are scrubbed on every report, a passed
-    teardown's too: the terminal prints those under a test that failed.
-
-    ``trylast`` makes this the innermost wrapper (pluggy runs the first registered one nearest
-    the report, ``_multicall``): it sees an xfail's failure before the skipping plugin turns the
-    report into a skipped one, whose text ``--xfail-tb`` prints."""
-    report = yield
+    teardown's too: the terminal prints those under a test that failed."""
     if report.failed and report.longrepr is not None:
         shown = str(report.longrepr)
         clean = scrub(shown)
@@ -119,6 +179,32 @@ def pytest_runtest_makereport(item, call):
             report.longrepr = clean
     report.sections = [(name, scrub(content)) for name, content in report.sections]
     return report
+
+
+@pytest.hookimpl(wrapper=True, trylast=True)
+def pytest_runtest_makereport(item, call):
+    """A failing test's report (:func:`_scrubbed`).
+
+    ``trylast`` makes this the innermost wrapper (pluggy hands the first of its list the result
+    first, nearest the report: ``_multicall``): it sees an xfail's failure before the skipping
+    plugin turns the report into a skipped one, whose text ``--xfail-tb`` prints."""
+    report = yield
+    return _scrubbed(report)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_make_collect_report(collector):
+    """A collection error's report, as a failing test's is (I-108): a module that raises at import
+    makes one, with the arguments of its frames under ``--tb=long`` and ``--full-trace``, and what
+    the module wrote at import in its captured sections.
+
+    ``tryfirst`` makes this the outermost wrapper (pluggy hands the last of its list the result
+    last, ``_multicall``): the capture plugin's own wrapper of this hook has appended what the
+    module wrote to ``sections`` before this one reads them (``_pytest/capture.py``), as has a
+    wrapper of a conftest loaded after the root one, which a plain wrapper sits inside. The test
+    report's hook is the innermost for its own reason, above."""
+    report = yield
+    return _scrubbed(report)
 
 
 @pytest.hookimpl(tryfirst=True)

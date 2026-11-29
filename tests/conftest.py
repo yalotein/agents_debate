@@ -8,6 +8,7 @@ from agents_debate.runner.canary import codex_read_canary as REAL_CODEX_CANARY
 # this module, and this is the one conftest every test under tests/ has in common (I-098).
 from tests.report_redaction import (  # noqa: F401
     pytest_collection_modifyitems,
+    pytest_make_collect_report,
     pytest_runtest_makereport,
     pytest_warning_recorded,
 )

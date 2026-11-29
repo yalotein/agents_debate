@@ -9,7 +9,8 @@ credential's shape with a placeholder that names it: in the report's text, in it
 sections and in the ids of the collected tests, and in the text of a warning, which pytest prints
 whole in its warnings summary (a thread that died, a ``warnings.warn``) and which is no report.
 Because it changes the report itself, what the terminal prints and what the junit or the log file
-of a gate writes hold the cleaned text.
+of a gate writes hold the cleaned text. A collection error's report and a value under a
+credential's name are ``tests/test_report_redaction_reach.py``'s (I-108).
 
 The probe is a small module this file writes under ``tests/``, so the suite's own conftest applies
 to it, and the venv's pytest runs it in a subprocess as the gate runs the suite. Its folder starts
@@ -159,11 +160,14 @@ def probe():
     shutil.rmtree(PROBE, ignore_errors=True)
 
 
-def run_pytest(*options: str, out: Path | None = None) -> subprocess.CompletedProcess[str]:
-    """The venv's pytest on the probe, from the checkout, quietly and writing no cache, as the
-    gate runs the suite (``scripts/gate_local.sh``, ``scripts/gate_tier2.sh``). With ``out`` its
-    terminal text goes to that file, as ``gate_tier2.sh`` writes ``pytest.out``."""
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *options, MODULE]
+def run_pytest(
+    *options: str, out: Path | None = None, module: str = MODULE
+) -> subprocess.CompletedProcess[str]:
+    """The venv's pytest on ``module`` (the probe's, by default), from the checkout, quietly and
+    writing no cache, as the gate runs the suite (``scripts/gate_local.sh``,
+    ``scripts/gate_tier2.sh``). With ``out`` its terminal text goes to that file, as
+    ``gate_tier2.sh`` writes ``pytest.out``."""
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *options, module]
     if out is None:
         return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
     with out.open("w", encoding="utf-8") as log:
@@ -179,11 +183,11 @@ def pieces(value: str, size: int = 8) -> list[str]:
     return [value[start:start + size] for start in range(len(value) - size + 1)]  # fmt: skip
 
 
-def assert_holds_no_credential(shown: str) -> None:
-    """No piece of eight characters of any credential the probe holds, so a shortened one and the
-    last characters of one both fail here (as ``tests/service/test_person_in_reports.py`` reads
-    a session)."""
-    for value in CREDENTIALS:
+def assert_holds_no_credential(shown: str, credentials: tuple[str, ...] = CREDENTIALS) -> None:
+    """No piece of eight characters of any credential the probe holds (``credentials``), so a
+    shortened one and the last characters of one both fail here (as
+    ``tests/service/test_person_in_reports.py`` reads a session)."""
+    for value in credentials:
         leaked = [piece for piece in pieces(value) if piece in shown]
         assert not leaked, f"{shown}\n--- pieces of a credential are in it: {leaked[:4]}"
 
@@ -357,9 +361,12 @@ def test_what_pytests_cut_of_a_credential_leaves():
     )
 
 
-def through_the_hook(report):
-    """``report`` as the wrapper hands it on."""
-    wrapper = report_redaction.pytest_runtest_makereport(item=None, call=None)
+def through_the_hook(report, hook=report_redaction.pytest_runtest_makereport, **arguments):
+    """``report`` as ``hook``, a wrapper, hands it on: the test report's, whose ``item`` and
+    ``call`` are None, or another one named with the arguments it takes."""
+    if not arguments:
+        arguments = {"item": None, "call": None}
+    wrapper = hook(**arguments)
     next(wrapper)
     try:
         wrapper.send(report)
