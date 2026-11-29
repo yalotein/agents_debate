@@ -4,7 +4,8 @@ The judge runs on the debate's own agent CLI with web search off and returns
 the fixed ``synthesis`` shape. These tests force each outcome with a scripted
 provider: a parsed footer is decided; a broken footer keeps the text but is
 not decided; a judge that fails twice, a missing judge, a debate with no
-speech or a stopped debate gives the honest "no synthesis" result.
+speech or a stopped debate gives the honest "no synthesis" result. The
+instruction the node builds takes the transcript's entries in one call.
 """
 
 import json
@@ -103,6 +104,43 @@ def test_parsed_footer_is_a_decided_synthesis():
     [(instruction, system_prompt)] = judge.calls
     assert system_prompt == JUDGE_SYSTEM_PROMPT
     assert "Blind spots" in instruction and "```json" in instruction
+
+
+def test_the_judges_transcript_is_built_in_one_call(monkeypatch):
+    """I-113 (NEW-757): the instruction's transcript entries were built a message at a time,
+    ``get_debate_history`` once per message; ``history_entries`` is asked once for the whole
+    transcript and says what it said, the line of an empty record included."""
+    from agents_debate.core import state as state_module
+    from agents_debate.engine import judge as judge_module
+
+    calls = []
+    entries = state_module.history_entries
+
+    def counted(messages):
+        calls.append(len(messages))
+        return entries(messages)
+
+    # Asked by either name: ``get_debate_history`` reads the state module's, the judge may hold its own.
+    monkeypatch.setattr(state_module, "history_entries", counted)
+    monkeypatch.setattr(judge_module, "history_entries", counted, raising=False)
+
+    state = debate_state()  # one speech
+    for seat, text in (("Con", "The full run catches more."), ("Pro", "Then split it.")):
+        state["messages"].append(create_message(seat, text, state))
+    judge = ScriptedJudge(DECIDED_OUTPUT)
+    judge_message(judge, state=state)
+    instruction, _ = judge.calls[0]
+    assert calls == [3]  # once, for the whole transcript
+    history = instruction[instruction.index("## Discussion So Far") :]
+    for speech in ("A pilot is cheap.", "The full run catches more.", "Then split it."):
+        assert speech in history  # each speech is there, as it was
+
+    # The node asks no judge of a debate with no speech, so the builder is asked directly.
+    calls.clear()
+    instruction = judge_module.build_judge_instruction(debate_state(speak=False))
+    assert calls == [0]  # asked once still, for no message
+    assert instruction.count("(No discussion record yet)") == 1  # the line it always had
+    assert "[... cut" not in instruction  # an empty record is nothing the cap leaves out
 
 
 @pytest.mark.parametrize(

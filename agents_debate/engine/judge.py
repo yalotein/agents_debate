@@ -4,7 +4,7 @@ import json
 import logging
 import re
 import threading
-from typing import Any, Dict, Literal, Mapping, Optional, Tuple, cast
+from typing import Any, Dict, Literal, Mapping, Optional, Tuple
 
 from langgraph.types import Command
 
@@ -13,7 +13,7 @@ from agents_debate.core.state import (
     DebateState,
     MessageRole,
     create_message,
-    get_debate_history,
+    history_entries,
 )
 from agents_debate.engine.termination import measured_consensus
 from agents_debate.i18n import state_lang, tr, tr_n
@@ -260,11 +260,11 @@ def build_judge_instruction(state: DebateState) -> str:
     ledger = list(state.get("ledger") or [])
     closed = ledger + close(ledger)
     lang = state_lang(state)
+    # The transcript's entries in one call (I-113), the list ``get_debate_history`` joins: one entry
+    # per message, whatever line breaks its text holds. Not that function's own string, which for no
+    # message is its fixed line: an empty list leaves the line to ``block`` and nothing for the cap to cut.
     items: Dict[str, list] = {
-        "history": [
-            get_debate_history(cast(DebateState, {**state, "messages": [m]}))
-            for m in state["messages"]
-        ],
+        "history": history_entries(state["messages"]),
         "positions": positions_text(state["messages"], state["agents"]),
         "ledger": ledger_items(closed),
         "evidence": evidence_text(closed).splitlines(),
