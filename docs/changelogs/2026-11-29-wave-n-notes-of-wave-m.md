@@ -770,7 +770,7 @@ flagged `RULING NEEDED`; and, as before, F79 to F82 and F84, F85 to F96, F97 to 
   new counts; condition 2 holds but for the owner's items, which are the same as before the wave (no row of this wave adds a
   live part); condition 3 does not hold for the same three parts, on the new tree; condition 6 holds, this wave's
   whole-system review having found no Critical or High; condition 7 holds by these records, which had no independent read
-  when this line was written and have had one since (the last section).
+  when this line was written and have had two since (the two last sections).
 
 ## Checks run while writing these records
 
@@ -832,10 +832,12 @@ were not run by it.
     rows, 24 name a row of the Open table in their Status (I-060, I-065, I-076, I-078, I-081, I-082, I-086, I-094, I-102,
     I-103 and I-106 to I-113) and the other two (NEW-582 and NEW-690, whose issue rows are in agents_memory) are named by
     the Source cells of I-090 and I-091. Every `NEW` id a board row names is a row of the register.
-- A script of the records step over the added lines: every commit-shaped token, every relative link, and every citation
-  of a path and a line
-  - 40 distinct tokens are commit-shaped, and each is a commit on the review branch: none is a commit of a lane's branch
-    alone. 47 relative links on the added lines, each resolving to its file.
+- A script of the records step over the added lines: every hex token of seven to forty characters, every relative link,
+  and every citation of a path and a line
+  - 46 distinct tokens are hex, seven to forty characters: 41 are commits on the review branch (the 40 of seven
+    characters and `98ecba29`), none a commit of a lane's branch alone; `4a980994`, `a9c1f205`, `c11abba5` and
+    `e6a06df8` are agents_memory's, which the handoff and the plans board name, and no object of this repository; and one
+    is a tree id. 47 relative links on the added lines, each resolving to its file.
   - Every citation of a path and a line in this entry, in the register's twenty rows and sixteen statuses and in the
     board's added lines was printed beside the lines it names on the tree at `e3c4b3d` and read: 191 distinct citations
     in this repository's files, each in bounds (a short form a sentence gives a file it named before, `Keys.vue` or
@@ -934,9 +936,10 @@ the scanner's line shape, and by eye for all that are not a uuid.
 - A script of the records step over every line this correction adds to its eight files (this entry whole)
   - the scanner's eight patterns with the scanner's own exemption for slugs and paths, the two worktrees' names, a home
     directory other than the service one, and the lane's name: no hit, over 874 lines before this section was written and
-    990 with it. Every commit-shaped token on those lines, 33 distinct (`d6cd71e`, the records commit, among
-    them), is a commit on the review branch: none is a commit of a lane's branch alone. 39 relative links on those lines,
-    each resolving to its file.
+    990 with it. Of the 35 distinct hex tokens of seven to forty characters on those lines, the 33 of seven characters
+    (`d6cd71e`, the records commit, among them) are each a commit on the review branch, none a commit of a lane's branch
+    alone; `4a980994`, which the plans board's row and this entry name, is agents_memory's and no object of this
+    repository; and one is a tree id, `e3c4b3d`'s. 39 relative links on those lines, each resolving to its file.
 - A script of the records step over every path and line on the lines this correction adds
   - 88 distinct citations in this repository's files on the tree at `e3c4b3d`, each in bounds (a short form a sentence
     gives a file it named before resolved to its path), and four in the venv's pytest, read there. All but one were read
@@ -957,3 +960,75 @@ the scanner's line shape, and by eye for all that are not a uuid.
     (`git diff --quiet e3c4b3d HEAD -- tests/test_codex_scope.py`). `git log --oneline 2f33031..a6c567e` prints 36 and
     `2f33031..e3c4b3d` 38, the two being `8ad0cf5` and `e3c4b3d`; `git show --stat 021111c`: 15 files, all under `docs/`
     but `tests/README.md`.
+
+## Corrected after a second independent read
+
+A second independent reader read these records and their first correction on 2026-11-29, after that correction was
+committed (`81d54f5`), and found one error (RV2-1), Low; the scans found nothing. It was read again in the tree before it
+was corrected, with a script that counts what the first script did not. No status, count or state moved: the register's
+count line is as it was, and no data file changed. No plan row's record changed. The errors of a records step get no
+`NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV2-1. Two check records said every commit-shaped token is a commit on the review branch; the script behind them
+  read seven-character tokens alone.** The first correction's record said so of 33 distinct tokens on its 990 lines, and
+  the records commit's record of 40 on its 1,049. Counted again from seven to forty characters, each token asked of `git
+  cat-file -t`: the first correction's line set holds 35, the 33 of seven characters commits on the review branch, then
+  `4a980994`, the agents_memory commit the plans board's row and this entry name, which is no object of this repository
+  (`git rev-parse --verify --quiet '4a980994^{commit}'` exits 1), and `e3c4b3d`'s tree id, a tree; the records commit's
+  line set holds 46, its 40 and `98ecba29` (Wave 3's row 3.1, named by a register row's `git blame`) commits on the
+  review branch, `4a980994`, `a9c1f205`, `c11abba5` and `e6a06df8` agents_memory's, which the handoff and the plans board
+  name, and a tree id. That none is a commit of a lane's branch alone holds on both line sets, as both records said.
+  Changed in place: both records, and the lead of the records commit's bullet, which now names the scope its count has.
+- **Not changed, and named for whoever owns it:** the same sentence form stands in the records of the final state and of
+  waves L and M, in five commits this step read the tokens of (`f6b01ae`, `e41e279`, `b5a9eb7`, `c3783fc` and `219a7d6`),
+  each over a line set that holds agents_memory's commits and a tree id besides its seven-character tokens. They are other
+  steps' records: this step counted the tokens on each and read none of their sentences, and changed none of them.
+
+**The data and the generators.** No data file was wrong, so the register's generator was not run and its file is as
+committed. The plan's generator was run, since the plan's status line changed: its JSON line is as before (findings 215,
+clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0), and `git status` names the same five
+files before and after it: it rewrote none.
+
+**The other records.** The handoff: condition 7 says the wave's records have been read twice since. The plan: its status
+line says the same. The tracker: `updated_at` is the time of the history's 45th line (`records-corrected`); `main.status`
+and the Wave N step's `status` say two reads since, and the step's evidence names this entry's two last sections; the
+step's other text, its `step`, `owner` and `blocked_on`, the other 17 steps, `dependencies` and `main.next_evidence` are
+as committed. The history's 45th line has no row in its `rows`, no plan row's record having changed. The history's first
+44 lines are as committed. This entry's Notes say two reads since. The board, the plans board and the register needed no
+change.
+
+**Checks run for this correction.** Run by the records step before this section was written and once more after it was;
+the gates were not run by it. Every output was read: the redaction scan's 767 lines through a script that matches each to
+the scanner's line shape, and by eye for all that are not a uuid.
+
+- From `<tmp>`: `python3 redact_scan.py`
+  - files 65 hits 766 (exit 0): 760 uuid (759 in the eight files of the live-proof bundle and one in design 40 line 178)
+    and 6 ip (example addresses: one in the register's line 328, three in `43-new-findings.md`'s line 33 and two in its line
+    133; their values are not repeated here); no other pattern. The output is byte for byte the run recorded under "Checks
+    run while writing these records" (`cmp` of the two outputs: no byte).
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed (exit 0): in 0.37s, and in 0.29s once more after this section was written.
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`, with every file of this correction staged
+  - No credential-shaped strings in tracked files. (exit 0)
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_codex_scope.py`, an extra
+  check, since this correction edits `docs/HANDOFF.md`
+  - 39 passed in 0.04s (exit 0): the handoff's three lines that name the command hold "refused" on the line.
+- A script of the records step over every hex token of seven to forty characters on every line this correction adds to
+  its five files (this entry whole), each asked of `git cat-file -t`
+  - 971 lines before this section was written and 1,043 with it; 40 distinct tokens before it and
+    43 with it, the three more being commits of the review branch that this section names: the 34 of
+    seven characters before it, and the 37 with it, are commits on the review branch, none a commit of a lane's branch
+    alone; `98ecba29` is a commit on the review branch; `4a980994`, `a9c1f205`, `c11abba5` and `e6a06df8` are no object
+    of this repository; and one is a tree. The same script on the two earlier line sets, as committed, gives the counts
+    RV2-1 names: 990 lines and 35 tokens, 1,049 and 46.
+- The older script's other patterns, over the same lines: the scanner's eight patterns with the scanner's own exemption for
+  slugs and paths, the two worktrees' names, a home directory other than the service one and the lane's name
+  - no hit. 20 relative links on those lines, each resolving to its file. 68 distinct citations in this repository's files
+    on the tree at `e3c4b3d`, each in bounds, and four in the venv's pytest; none of them is new in this correction.
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history)
+  - the tracker parses (version 2, 18 steps, the Wave N step the last); `updated_at` is the time of the history's 45th
+    line (`records-corrected`); the history's 45 lines are JSON with the keys and the types of the line before, ASCII, in
+    order of time, and its first 44 lines are as committed (`diff` of the committed file against the working file's first
+    44 lines: no line).

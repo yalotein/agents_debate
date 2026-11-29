@@ -47,9 +47,9 @@ Current state of the repository for whoever picks it up next. Replace the
       sections), **and by those of wave L** (2026-11-29), which independent readers have read twice since (nine errors of
       record, corrected in the changelog's two last sections; none moved a count or a state); **and by those of wave M**
       (2026-11-29), which an independent reader has read once since (three errors of record, all Low, corrected in the
-      changelog's last section; none moved a count or a state); **and by those of wave N** (2026-11-29), which an
-      independent reader has read once since (eight errors of record, all Low, corrected in the changelog's last section;
-      none moved a finding's status, the register's count line or a state).
+      changelog's last section; none moved a count or a state); **and by those of wave N** (2026-11-29), which
+      independent readers have read twice since (nine errors of record, all Low, corrected in the changelog's two last
+      sections; none moved a finding's status, the register's count line or a state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
