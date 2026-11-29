@@ -5,6 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
+| 2026-11-29 | [Rescue wave M: the notes of wave L closed, with the wave's review and its Check](2026-11-29-wave-m-notes-of-wave-l.md) | fix, i18n, docs, test |
 | 2026-11-29 | [Rescue wave L: the dev worker's open rows closed, with the wave's review and its Check](2026-11-29-wave-l-dev-worker-rows.md) | fix, feature, security, i18n, docs, test |
 | 2026-11-28 | [Final records of the three-layer rescue: the seven conditions, every owner item with its command, the clean-environment gates and the remainder's rows](2026-11-28-rescue-final-state.md) | docs, plan, fix, test |
 | 2026-11-27 | [Final whole-system review of the rescue: three rounds over both repositories, 158 findings and four notes, the fixes on both branches](2026-11-27-final-whole-system-review.md) | security, fix, docs, test |

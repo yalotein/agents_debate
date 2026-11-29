@@ -3,28 +3,29 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-29, after wave L: the dev worker's open rows are closed, five on the board and two built with their live part the owner's; before it the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28 and those of wave L)
+## State (as of 2026-11-29, after wave M: the notes of wave L that were the dev worker's are closed, five on the board, one of them as built with its live verdict the owner's, and one row keeps three limits; before it wave L, the dev worker's open rows closed, five on the board and two built with their live part the owner's, and before that the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28 and those of waves L and M)
 
 - **The seven conditions** (the goal's "Done when" list; the
   [changelog](changelogs/2026-11-28-rescue-final-state.md) gives each its evidence):
   1. *Every root cause and every NEW finding closed, or deferred with a written reason and an open issue row.*
      **Holds.** 47 of 48 root causes are closed; RC-01 is the owner's rotation, blocked at plan row 0.1 with its open
-     row (I-001). 719 new findings: 695 fixed and 24 open, each open one with its written reason and an open row.
+     row (I-001). 738 new findings: 709 fixed and 29 open, each open one with its written reason and an open row.
   2. *Every wave's Check run and passing, or marked SKIPPED or blocked with the named owner item.* **Holds but for the
-     owner's items:** wave L's Check is the gate on the wave's tree, failing for the owner's two items; Wave 3's
-     mixed-seat clause (I-082: its canary is written since wave L; then the owner's `codex login` and the verdict), Wave
+     owner's items:** wave M's Check is the gate on the wave's tree, failing for the owner's two items; Wave 3's
+     mixed-seat clause and the live verdict of every Codex gate, the connected seat's included (I-082: its canary is
+     written since wave L and the seat asks it since wave M; then the owner's `codex login` and the verdict), Wave
      5's two-machine run (I-060), the live checks of rows 10.1 and 10.2 (I-033, I-037), row 10.A's ninth clause (I-068),
      the live read canary (I-068), the runner image's test in the gate (I-089), the Workbench browser suite of
      agents_memory (I-090) and the recall case with a search index (I-086, written in wave L and unrun until the owner's
      search stack is up).
   3. *Both repositories' full local gates passing in a clean environment; the read canary refused.* **Does not hold on
-     the trees of record.** agents_debate's gate on the tree of wave L (the coordinator's run of 2026-11-29, on the tree
-     that `598f31b` carries) answers FAIL, as it did on `2f33031` the day before: `secrets-history` waits on the owner's
+     the trees of record.** agents_debate's gate on the tree of wave M (the coordinator's run of 2026-11-29, on the tree
+     that `9936491` carries) answers FAIL, as it did on `2f33031` the day before and on wave L's tree: `secrets-history` waits on the owner's
      rotation (I-001), and `container-audit` and one tier-2 test wait on Docker's engine (I-089). agents_memory's gate on
      `4a980994` passes in `--fast` mode, where its image step does not run (I-089), so its full mode has no run on that
-     tree, and nothing of agents_memory changed since. pytest reports 0 failed in both tier-1 suites (1379 passed, 201
+     tree, and nothing of agents_memory changed since. pytest reports 0 failed in both tier-1 suites (1429 passed, 203
      skipped in agents_debate's) and in agents_memory's database steps, and one failure in agents_debate's tier-2 step
-     (198 passed; the runner image's test); lint and format are clean; the parity test and the EN and zh catalogue tests are green; the read canary, run by the coordinator's named check and not by the gate, on no
+     (200 passed; the runner image's test); lint and format are clean; the parity test and the EN and zh catalogue tests are green; the read canary, run by the coordinator's named check and not by the gate, on no
      named tree, is INCONCLUSIVE, not REFUSED, because no debater can log in on this host (I-068).
   4. *Two browsers follow one live debate with a local Claude Code seat, a connected seat and a remote A2A seat; the
      result document; a second debate's recall.* **Holds but for its local Claude Code seat**, which waits on the
@@ -36,11 +37,13 @@ Current state of the repository for whoever picks it up next. Replace the
      two parts (the lenses' 33 and the reader of the fixes' 8), six Medium and 35 Low; what came after the review, the
      independent read of the remainder and the gates' two chance failures, is nine rows, two Medium and seven Low; wave
      L's review (2026-11-29) found two Mediums and nothing higher, both fixed, and its rows left sixteen Low notes, each
-     with its board row.
+     with its board row; wave M's review (the same day) found one Low and nothing higher, fixed by its record, and its
+     rows left seventeen Low notes, each with its board row.
   7. *The records describe the true final state, every blocked owner item named.* **Holds by the records of 2026-11-28**,
      which an independent reader read twice (seven errors of record, all Low, are corrected: the changelog's two last
       sections), **and by those of wave L** (2026-11-29), which independent readers have read twice since (nine errors of
-      record, corrected in the changelog's two last sections; none moved a count or a state).
+      record, corrected in the changelog's two last sections; none moved a count or a state); **and by those of wave M**
+      (2026-11-29), which no independent reader had read when this line was written.
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -60,8 +63,10 @@ Current state of the repository for whoever picks it up next. Replace the
   `0009_claim_running_cap.sql`), `b3e2b38` (I-085: the turn timer's end and "Time" label), `5ff14df`
   (REM-1 and REM-2: tests only) and `2f33031` (NEW-699: tests only). After them the plan's wave L section (`f9addbd`)
   and wave L itself, the lane `rescue/wave-l`'s nine commits on the review branch as `c09eb97`..`598f31b`, each the same
-  patch as its source (the seven rows and their review's two fixes), `598f31b` being the last commit that changed
-  anything but records. In agents_memory, after wave K (`a9c1f205`..`e6a06df8`),
+  patch as its source (the seven rows and their review's two fixes). After them the plan's wave M section (`d081571`) and
+  wave M itself, the lane `rescue/wave-m`'s six commits on the review branch as `706e993`..`9936491`, each the same patch
+  as its source (the five rows and their review's one fix), `9936491` being the last commit that changed anything but
+  records. In agents_memory, after wave K (`a9c1f205`..`e6a06df8`),
   its remainder (`e305c85b`, `4e6b8ccd`) and the final review's fixes (`670e4911`..`917fe882`, 15
   commits, each the same patch as its source) with their records (`6b0e1cf9`, `0fba169e`), came its
   remainder: `4a319deb` (NEW-689: three tests; no product code), its records (`4c41b4b7`),
@@ -71,10 +76,12 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and once again on 2026-11-29, at 06:45 by the host's clock: the
-  review branch's head on the remote is `b5a9eb7`, and pull request #3 holds everything to it (the records `89001ef`,
-  their correction `0949a29`, the plan's wave L section `f9addbd`, the nine commits of the wave and the records after
-  them). What agents_memory's pull request holds after its first push is
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and three times on 2026-11-29 (the reflog
+  of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
+  to `d081571`, the plan's wave M section. The review branch's head on the remote is `d081571`, and pull request #3 holds
+  everything to it (the records `89001ef` and `0949a29`, the plan's wave L section `f9addbd`, the nine commits of the
+  wave, its records `f6b01ae` and their two corrections), and not the six commits of wave M nor the records after them.
+  What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
 - **Done:** Waves 1 to 10 of the
@@ -134,7 +141,9 @@ Current state of the repository for whoever picks it up next. Replace the
   [its changelog](changelogs/2026-11-27-final-whole-system-review.md)), no path offers Codex until a Codex read canary
   prints REFUSED (ruling F35): since wave L (`6eb733b`) the canary exists, the runner and the in-process provider ask
   it, the service and the doctor read the offer of a runner that passed it (ruling F98), the web app seats Codex as the
-  service takes it (`598f31b`, ruling F103), and no host has printed REFUSED (I-082); the in-process engine asks the read canary before it starts a Claude Code
+  service takes it (`598f31b`, ruling F103), since wave M (`01fe465`) `agents-debate seat --provider codex` asks it in
+  its own process and runs a connected turn on Codex under its verdict, and no host has printed REFUSED (I-082); the
+  in-process engine asks the read canary before it starts a Claude Code
   debater; a start is refused while the workspace already has ten debates queued (`WORKSPACE_RUN_LIMIT`); both Markdown
   exports keep an agent's source title inside its own link and write only http(s) addresses as links; a workspace switch
   leaves nothing of the earlier workspace on the screen; the judge takes its seat's model and is not asked for a verdict
@@ -163,19 +172,27 @@ Current state of the repository for whoever picks it up next. Replace the
   says so in both languages; the room's clocks count on the server's time, the offset measured from each answer's `Date`
   header; a Codex read canary stands beside Claude's; the judge's instruction is capped like a debater's and names what
   it leaves out, and the judge reads the evidence table and the blind spots; and one opt-in case of the semantic recall
-  on a platform with a search index is written, its run the owner's. 47 of 48 root causes are closed (status column in the
-  [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)); RC-01 waits on the owner.
+  on a platform with a search index is written, its run the owner's. Since wave M
+  (`706e993`..`9936491`; [its changelog](changelogs/2026-11-29-wave-m-notes-of-wave-l.md)): no guide says a CI exists
+  where the repository has none, and every guide that names `.env` says what reads it; the turn timer's test mounts its
+  strip with a router and fails on a Vue warning, and a `Person`'s `repr` keeps its session out of pytest's reports, at
+  the board's scope (a session handed on as a plain string still prints: I-098); relative times outside the room read
+  the server's clock, the Feishu page's own "Checked" excepted; `agents-debate seat --provider codex` runs a connected
+  seat on the Codex CLI under the canary's verdict, and a runner asks only the canaries of the kinds it offers; the
+  judge reads each seat's final position and the debaters' two cuts name their part; under rulings F104 to F107, each
+  flagged RULING NEEDED by its author. 47 of 48 root causes are closed (status column in the
+ [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)); RC-01 waits on the owner.
 - **The gate:** no CI. `bash scripts/gate_local.sh` is the only gate. agents_debate's gate ran on 2026-11-29 on the tree
-  of wave L (the coordinator's run, in the lane, on the tree that `598f31b` carries on this branch; the summary's line
+  of wave M (the coordinator's run, in the lane, on the tree that `9936491` carries on this branch; the summary's line
   that named the lane's head says where the tree is instead, and its last line, the folder of the step logs, is left
   out). agents_debate, `bash scripts/gate_local.sh --tier 2` on that tree:
 
   ```
-  commit: <the lane's head of 2026-11-29; its tree is the review branch's `598f31b`'s> dirty=no
+  commit: <the lane's head of 2026-11-29; its tree is the review branch's `9936491`'s> dirty=no
   tier: 2
-  tests: PASS 1379 passed, 201 skipped, 2 warnings in 223.16s (0:03:43)
+  tests: PASS 1429 passed, 203 skipped, 2 warnings in 219.17s (0:03:39)
   ruff: PASS All checks passed!
-  black: PASS 323 files would be left unchanged.
+  black: PASS 327 files would be left unchanged.
   mypy: PASS Success: no issues found in 99 source files
   web: PASS src/api/limits.json matches /openapi.json
   secrets-self-test: PASS scan_secrets.py self-test passed
@@ -184,16 +201,18 @@ Current state of the repository for whoever picks it up next. Replace the
   dependency-audit: PASS agents-debate distribution marked as editable
   container-audit: SKIPPED docker not running
   wheel: PASS wheel imports cleanly: 0.1.0
-  tier2: FAIL 1 failed, 198 passed, 1381 deselected in 1340.82s (0:22:20)
+  tier2: FAIL 1 failed, 200 passed, 1431 deselected in 1276.81s (0:21:16)
   result: FAIL
   ```
 
   Three steps do not pass, the same three as on `2f33031` the day before (tests 1297 passed, 191 skipped; tier2 190
-  passed), each for the owner's: `secrets-history` (I-001), and `container-audit` with the one tier-2 failure,
+  passed) and on wave L's tree (1379 passed, 201 skipped; 198 passed), each for the owner's: `secrets-history` (I-001),
+  and `container-audit` with the one tier-2 failure,
   `test_the_runner_image_completes_a_debate_with_the_cli_on_its_path` (`tests/runner/test_runner_image.py`: the
-  runner image test needs Docker; every other tier-2 test passed, 198), both for want of Docker's engine (I-089). The
-  82 tests and the eight tier-2 tests more are wave L's; of the 201 skips, two are the recall index case's, which the
-  tier-2 step does not select without its opt-in. agents_debate's summary of 2026-11-28, on `2f33031`, is in [the
+  runner image test needs Docker; every other tier-2 test passed, 200), both for want of Docker's engine (I-089). The
+  50 tests and the two tier-2 tests more are wave M's (the web step's unit tests are 394 in 54 files); of the 203
+  skips, two are the recall index case's, which the tier-2 step does not select without its opt-in. agents_debate's
+  summary of 2026-11-28, on `2f33031`, is in [the
   final records](changelogs/2026-11-28-rescue-final-state.md). agents_memory's last run is the clean-environment one
   of that day, `bash scripts/gate_local.sh --fast` on `4a980994`, and nothing of agents_memory changed since:
 
@@ -275,8 +294,10 @@ Current state of the repository for whoever picks it up next. Replace the
   - **Decisions** (no command): the three on the key audit acts (I-078); building design 34's two unbuilt lines after
     a split or amending the design (I-081); row 6.0's agreement of the frontend spec and the token sheet, never obtained
     (I-084); the demo videos' sign-in placeholder and loopback sources (I-065); three open issues of agents_memory,
-    the breaker's scope, the retention window's reach and the forgotten notes' tags (I-091); three lines of a design
-    that the build differs from (I-096); and the seven rulings of wave L and its review (F97 to F103), each flagged
+    the breaker's scope, the retention window's reach and the forgotten notes' tags (I-091); the owner's choice in
+    I-098 (ruling F104: how far a failing test's report is scrubbed of a session) and in I-100 (four lines of two
+    designs that the build differs from); and the seven rulings of wave L and its review (F97 to F103) and the four of
+    wave M and its review (F104 to F107), each flagged
     RULING NEEDED by its author, to confirm or overturn on the pull request.
   - **A real remote agent** for the A2A seat (I-071): its card URL and credential, typed by a workspace owner at
     registration.
@@ -286,7 +307,9 @@ Current state of the repository for whoever picks it up next. Replace the
   - **The Codex read canary's verdict** (I-082; plan row 0.4; the canary exists since wave L, `6eb733b`; ruling F35):
     `codex login` on the host that will run Codex, as the user that runs the canary, then
     `.venv/bin/python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` must exit 0 (REFUSED); with
-    it and `AD_ENABLE_CODEX=1` a runner offers the kind and Wave 3's mixed-seat clause runs. No host has printed
+    it and `AD_ENABLE_CODEX=1` a runner offers the kind, `agents-debate seat --provider codex` (which asks the same
+    canary in its own process since wave M, `01fe465`) takes a connected turn on Codex, and Wave 3's mixed-seat
+    clause runs. No host has printed
     REFUSED, and by the code's own account an ordinary logged-in host is expected to print LEAKED (exit 1): a REFUSED
     host needs a Codex that cannot read outside its working root, which nobody has built (NEW-704).
   The rulings of the join row and of row 10.5 (F79 to F82, F84) are product choices the owner may flip; the rulings of
@@ -296,7 +319,10 @@ Current state of the repository for whoever picks it up next. Replace the
   RULING NEEDED by its author: what a runner's writes ask of their lease, and where they run through a store outage
   (F97, F102); how the service reads the Codex canary's verdict, and what the canary prints when the debater answers
   without trying (F98, F99); how the recall index case reaches the services (F100); what the judge reads under the cap
-  (F101); and a Codex seat in the web app (F103).
+  (F101); and a Codex seat in the web app (F103). Wave M and its review needed four, F104 to F107, each the builder's
+  and flagged RULING NEEDED by its author: how far a failing test's report is kept free of a session (F104); each
+  seat's final position as the judge's input (F105); how the debaters' cuts are marked, and whether the history is cut
+  at 12,000 characters (F106); and the turn strip's copy in the design (F107).
 - **agents_memory:** its package is `agents_memory` since row 10.6; this repository's gate and tests call
   `agents_memory.*` (`3049289`). agents_memory is required (owner ruling F57): no standalone mode. Its branch
   `rescue/2026-11-21-memory-hardening` carries the rows this product waits on: the remainder (`e305c85b`, `4e6b8ccd`),
@@ -311,34 +337,39 @@ Current state of the repository for whoever picks it up next. Replace the
   clear (a one-off maintenance statement, and the owner's decision on the tags); and a replay after a purge, resolved on
   2026-11-28 (NEW-689). The plan and its findings register live here
   (`docs/plans/2026-11-21-three-layer-rescue/`).
-- **Next:** every plan row is done, wave L included (2026-11-29): the dev worker's open rows are closed, built on this
-  branch and gated on its tree. What remains is the owner's, in this order: the debater's login and its two runs (I-068);
-  Docker's engine restarted, then the two gates (I-089); the rotation of I-001, with the history scan; the live stack of
-  agents_memory (I-090) and, with the search service up, the run of I-086's case; the answers and the keys of I-038; the
-  Codex read canary's verdict (I-082: `codex login`, then its script must exit 0); the live checks of the Feishu bridge
-  and of row 10.2 (I-033, I-037); the decisions of I-078, I-081, I-084, I-065, I-091 and I-096, and the seven rulings of
-  wave L to confirm or overturn; a real remote agent (I-071) and a second machine (I-060). Then the dev worker's six rows
-  below, none of which blocks a release, and I-083's three rulings. The two pull requests are open for the owner's
-  review (agents_debate #3, agents_memory #16); nothing is merged, and the review branch has grown since the push.
-  On the [board](issues/README.md) the Open table holds 29 rows: 28 that wait, and I-032, which is listed there with a
-  closed status. Each that waits, with why it is open and whose it is:
+- **Next:** every plan row is done, wave M included (2026-11-29): the notes of wave L that were the dev worker's are
+  closed, built on this branch and gated on its tree. What remains is the owner's, in this order: the debater's login
+  and its two runs (I-068); Docker's engine restarted, then the two gates (I-089); the rotation of I-001, with the
+  history scan; the live stack of agents_memory (I-090) and, with the search service up, the run of I-086's case; the
+  answers and the keys of I-038; the Codex read canary's verdict (I-082: `codex login`, then its script must exit 0),
+  which the connected Codex seat shares; the live checks of the Feishu bridge and of row 10.2 (I-033, I-037); the
+  decisions of I-078, I-081, I-084, I-065 and I-091, the owner's choice in I-098 and I-100, and the rulings of wave L
+  (F97 to F103) and of wave M (F104 to F107) to confirm or overturn; a real remote agent (I-071) and a second machine
+  (I-060). Then the dev worker's six rows below, none of which blocks a release, and I-083's three rulings. The two
+  pull requests are open for the owner's review (agents_debate #3, agents_memory #16); nothing is merged, and the
+  review branch has grown since the last push. On the [board](issues/README.md) the Open table holds 32 rows: 31 that
+  wait, and I-032, which is listed there with a closed status. Each that waits, with why it is open and whose it is:
   - **the owner's:** I-001 (the rotation, until which `secrets-history` fails); I-038 (D1 to D6 and the keys); I-060 (a
     second machine); I-065 (the demo videos' call); I-068 (the debater's login); I-071 (a real remote agent); I-084
     (row 6.0's agreement); I-089 (Docker's engine); I-090 (the live stack for agents_memory's browser suite); I-091
     (three decisions on agents_memory's issues);
   - **the owner's decision, then the dev worker's:** I-078 (three decisions on the key audit acts); I-081 (the choice
-    between a split and amending design 34; two files of the room stand at their ceiling); I-096 (three lines of a
-    design that the build differs from);
-  - **built in wave L, blocked on the owner's live part:** I-082 (the Codex read canary's verdict: `codex login`, then
-    the canary's script must print REFUSED; no host has); I-086 (the run of the recall index case on the owner's search
-    stack);
-  - **the dev worker's:** I-083 (three limits accepted as rulings, none built); I-092 (the guides' residue found while
-    I-027 was closed: four document fixes and one test list); I-093 (a connected seat cannot run on Codex); I-095
-    (relative times outside the room still read the browser's clock); I-097 (two test files: one prints a warning 1906
-    times over, one shows part of a session token in a failing report);
-  - **limits accepted in wave L:** I-094 (four, each with the event that reopens it: the runner asks Claude's canary for
-    every kind list, the room's 15-second read of a queued debate, a clock corrected while the room is open, and no Codex
-    model in the web app);
+    between a split and amending design 34; two files of the room stand at their ceiling); I-098 (ruling F104, RULING
+    NEEDED: a failing live test's report still prints a session that reaches a frame as a plain string); I-100 (four
+    lines of two designs that the build differs from, not dated);
+  - **built in wave L, blocked on the owner's live part:** I-082 (the Codex read canary's verdict, which the connected
+    Codex seat of wave M shares, I-093 being closed as built: `codex login`, then the canary's script must print
+    REFUSED; no host has); I-086 (the run of the recall index case on the owner's search stack);
+  - **the dev worker's:** I-083 (three limits accepted as rulings, none built); I-099 (the acceptance spec names a CI,
+    a Streamlit GUI and a Feishu webhook); I-101 (the LIVE NOW card's time has no `<time datetime>`; a relative time
+    outside the room does not tick); I-103 (the connected Codex seat's residue: a guard's two English words, nine
+    lines that do not name the seat's gate, the Agents page's fixed command line); I-104 (the judge's positions rule
+    computed twice; the history cut by character); I-105 (a console guard that never runs its check; mypy's four
+    errors in three test files);
+  - **limits accepted:** I-094 (three of wave L, each with the event that reopens it: the room's 15-second read of a
+    queued debate, a clock corrected while the room is open, and no Codex model in the web app, which is the owner's
+    word first) and I-102 (two of wave M: a key's lines read against the debate server's clock, and the doctor's
+    `claude_code` enabled on every host);
   - **the live checks that wait on the owner:** I-028 (Codex: the owner's login, then the canary's verdict); I-033 (the
     live Feishu group check); I-037 (row 10.2's headless run and systemd start);
   - **the live proof's own:** I-069 and I-070 (the connected seat's second process and the judge on the real CLI: both
@@ -346,19 +377,21 @@ Current state of the repository for whoever picks it up next. Replace the
     the proof takes a language and a theme of its own); I-076 (a stopped-CLI failure seen once and not reproduced: kept
     so that a recurrence has a row).
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (719, 24 open: NEW-150 at I-060 and
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (738, 29 open: NEW-150 at I-060 and
   NEW-445 at I-065, the owner's; NEW-529 at I-076; NEW-534 at I-078; NEW-622 at I-081; NEW-691 at I-086; NEW-582 at
-  I-090 and NEW-690 at I-091, with their issue rows in agents_memory; and the sixteen wave L left open: NEW-704 at
-  I-082, NEW-705 to NEW-708 at I-092, NEW-709 at I-093, NEW-710 to NEW-713 at I-094, NEW-714 at I-095, NEW-715 to
-  NEW-717 at I-096, NEW-718 and NEW-719 at I-097). Rulings F1-F103 are in the
-  [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F97 to F103 came from wave L and its review,
-  F85 to F96 from wave K, F83 and F84 from
+  I-090 and NEW-690 at I-091, with their issue rows in agents_memory; NEW-704 at I-082; NEW-711 to NEW-713 at I-094;
+  and the seventeen wave M left open: NEW-721 at I-098, NEW-723 at I-099, NEW-724, NEW-725, NEW-733 and NEW-734 at
+  I-100, NEW-727 and NEW-728 at I-101, NEW-729 and NEW-735 at I-102, NEW-730 to NEW-732 at I-103, NEW-736 and NEW-737
+  at I-104, and NEW-726 and NEW-738 at I-105). Rulings F1-F107 are in the
+  [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F104 to F107 came from wave M and its review,
+  F97 to F103 from wave L and its review, F85 to F96 from wave K, F83 and F84 from
   row 10.5, F74 to F82 from the join row; the live proof, the final review and its remainder needed no ruling.
 
 ## Recent slices
 
 | Date | Slice | Records |
 |---|---|---|
+| 2026-11-29 | Rescue wave M: the notes of wave L that were the dev worker's (I-092, I-093, I-095, I-096, I-097 and NEW-710 of I-094) built in one lane and cherry-picked onto the review branch with the review's one fix; five board rows closed, one as built with its live verdict the owner's; the gate on the wave's tree failing for the owner's two items as before; board rows I-098 to I-105 opened; rulings F104-F107 | [changelog](changelogs/2026-11-29-wave-m-notes-of-wave-l.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
 | 2026-11-29 | Rescue wave L: the dev worker's open rows (I-027, I-079, I-080, I-082, I-086, I-087, I-088) built in one lane and cherry-picked onto the review branch with the review's two fixes; five board rows closed and two built, blocked on the owner's live part; the gate on the wave's tree failing for the owner's two items as before; board rows I-092 to I-097 opened; rulings F97-F103 | [changelog](changelogs/2026-11-29-wave-l-dev-worker-rows.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
 | 2026-11-28 | Final records of the three-layer rescue (goal condition 7): the final review's remainder recorded (I-077 and I-085 closed; REM-1 to REM-3 and the gates' two chance failures, NEW-692 to NEW-699; NEW-700, a design row that named a migration the tree has no file of), the clean-environment gates on the final trees (agents_debate on `2f33031`: three parts not passing, for the owner's rotation and Docker's engine; agents_memory on `4a980994`: PASS in `--fast`), the seven conditions' final state and every owner item with its command; board rows I-087 to I-091 opened | [changelog](changelogs/2026-11-28-rescue-final-state.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
 | 2026-11-27 | Final whole-system review of the rescue (goal condition 6): three rounds over both repositories, 158 findings and four notes (162 rows), none refuted, their fixes on both branches and both gates on the merged trees; board rows I-072, I-074, I-075, I-014 and I-016 closed, I-077 to I-086 opened; no ruling needed | [changelog](changelogs/2026-11-27-final-whole-system-review.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |
