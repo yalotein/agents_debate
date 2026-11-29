@@ -5,10 +5,12 @@ by their ``repr``, prints what the test and its fixtures captured, and names a p
 by the value of its parameter. A ``repr`` cannot reach a session, a key or a password that is
 itself a plain string in a frame (``bearer=owner.token``, a bearer header handed on as a dict, a
 password in a body), so :func:`scrub` replaces each credential's shape in a report with a
-placeholder that names it and holds no part of the value. ``tests/conftest.py`` carries the two
+placeholder that names it and holds no part of the value. ``tests/conftest.py`` carries the three
 hooks: a failed report's ``longrepr`` becomes its scrubbed text when the text holds a credential
-(a clean report keeps pytest's own rendering), every report's captured sections are scrubbed, and
-an id built from a credential takes the placeholder.
+(a clean report keeps pytest's own rendering), every report's captured sections are scrubbed, an
+id built from a credential takes the placeholder, and a warning's text is scrubbed before the
+terminal prints it in the warnings summary: a thread that died, an unraisable exception and any
+``warnings.warn`` are printed whole there, whole traceback and all, and a warning is no report.
 
 The shapes, each read from the code that makes the value and never from a real one:
 
@@ -29,7 +31,8 @@ The shapes, each read from the code that makes the value and never from a real o
 Left alone: a credential of a shape nobody listed that is not a bearer header's value (a turn
 token has no prefix); fewer than eight characters of a credential after an ellipsis, or eight to
 fifteen of its letters with no digit, where the cut took the prefix; a collection error's report;
-a skip's reason; ``-s`` and the live log, which are no report.
+a skip's reason; ``-s`` and the live log, which are no report; a warning raised before this
+module is loaded, at pytest's start.
 """
 
 from __future__ import annotations
@@ -116,6 +119,24 @@ def pytest_runtest_makereport(item, call):
             report.longrepr = clean
     report.sections = [(name, scrub(content)) for name, content in report.sections]
     return report
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_warning_recorded(warning_message, nodeid, when, location):
+    """A warning that holds a credential has its text scrubbed before the terminal reads it: a
+    thread that died, an unraisable exception and any ``warnings.warn`` are printed whole in the
+    warnings summary, and a warning is no report, so ``pytest_runtest_makereport`` never sees it.
+    The terminal builds its entry from ``str(warning_message.message)``, which is the warning's one
+    argument, so that argument is what is replaced, when the text changes.
+
+    ``tryfirst`` and not a wrapper: the hook is historic (pytest calls what was recorded on each
+    later plugin too, ``call_historic``), and a historic hook takes no wrapper. Among plain
+    implementations pluggy runs a ``tryfirst`` one before the others, the terminal reporter's
+    among them; ``tests/test_report_redaction.py`` holds it on the terminal's own text."""
+    text = str(warning_message.message)
+    clean = scrub(text)
+    if clean != text:
+        warning_message.message.args = (clean,)
 
 
 def pytest_collection_modifyitems(items):

@@ -19,7 +19,7 @@ describe('agent health', () => {
   })
 
   it('counts a last seen against the server\'s clock: the browser\'s own may stand minutes from it (I-080)', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] }) // both clocks held: the server's moment is carried on the second
     const now = Date.parse('2026-11-22T12:00:00Z')
     vi.setSystemTime(now)
     // An answer says the server's clock stands 90 seconds behind the browser's. Counted against the

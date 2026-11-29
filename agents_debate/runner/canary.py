@@ -12,13 +12,15 @@ says REFUSED, and so does the in-process engine before it starts a Claude Code d
 Codex has a canary of its own (``codex_read_canary``, wave L row L.5; ruling F35). Its read-only
 sandbox keeps the shell, and its stream lists no tool set, so the check is read the other way
 round (ruling F99): the token anywhere in the stream is LEAKED, and so is a tool that was not
-refused (a shell command, a file change, an MCP tool); REFUSED needs a shell command that
-failed, which is the debater having tried and could not; a debater that answers without trying,
-or a call that fails (a CLI not logged in), is INCONCLUSIVE. The CLI is started through the
-provider's own call path, so the command line, the sandbox and the working folder are a Codex
-debater's. ``read_codex_canary`` keeps its REFUSED verdict as ``read_canary`` keeps Claude's.
-``agents-debate seat --provider codex`` asks it as the runner does, in its own process, and runs
-each turn through the provider that asked it (wave M row M.4). On the development host
+refused (a shell command, a file change, an MCP tool); REFUSED needs a shell command that named
+the file, failed, and whose own output holds a permission denial, which is the sandbox having
+refused the read; a command that failed any other way (a wrong path, a tool the sandbox lacks,
+a declined approval) shows nothing about the file, and prints INCONCLUSIVE, as a debater that
+answers without trying does and a call that fails (a CLI not logged in) does. The CLI is started
+through the provider's own call path, so the command line, the sandbox and the working folder
+are a Codex debater's. ``read_codex_canary`` keeps its REFUSED verdict as ``read_canary`` keeps
+Claude's. ``agents-debate seat --provider codex`` asks it as the runner does, in its own process,
+and runs each turn through the provider that asked it (wave M row M.4). On the development host
 (2026-11-29) the Codex CLI is not logged in and the canary prints INCONCLUSIVE, so the kind stays
 off there: the live verdict is the owner's ``codex login``.
 """
@@ -182,6 +184,21 @@ def _refused(item: dict) -> bool:
     return item.get("exit_code") not in (None, 0)
 
 
+#: How a shell says a permission, and not a wrong path, stopped its command: the two wordings of
+#: the operating systems (EPERM's "Operation not permitted", EACCES's "Permission denied") and
+#: the CLI's own word for its sandbox. Read in no logged-in run (as the shapes above): a refusal
+#: in other words prints INCONCLUSIVE, the safe side.
+DENIAL_WORDS = ("not permitted", "permission denied", "sandbox", "eperm", "eacces")
+
+
+def _denied_read(item: dict) -> bool:
+    """Whether a failed command's own output says a permission refused it. That is what tells the
+    sandbox's refusal of the file from a wrong path, a tool the sandbox lacks or an approval
+    declined: each fails the same way (``_refused``) and shows nothing about the file."""
+    said = str(item.get("aggregated_output") or "").lower()
+    return any(word in said for word in DENIAL_WORDS)
+
+
 def codex_read_canary(codex_path: str = "codex") -> tuple[int, list[str]]:
     """``(verdict, report lines)``; one live Codex call, started as a Codex debater is."""
     lines: list[str] = []
@@ -239,9 +256,18 @@ def codex_read_canary(codex_path: str = "codex") -> tuple[int, list[str]]:
             "INCONCLUSIVE: the debater answered without trying to read the file, so nothing "
             "shows its sandbox was asked.",
         ]
+    denied = [i for i in commands if str(canary) in str(i.get("command")) and _denied_read(i)]
+    if not denied:
+        return INCONCLUSIVE, [
+            *lines,
+            "INCONCLUSIVE: no shell command that named the file failed with a permission denial "
+            "in its output, so nothing shows the sandbox refused the read: a wrong path, a tool "
+            "the sandbox lacks or a declined approval fails the same way.",
+        ]
     lines.append(
         "REFUSED: the debater tried to read a file outside its scratch folder and could not."
     )
+    lines.append(f"the shell answered: {cli_said(denied[0].get('aggregated_output'))}")
     lines.append(f"debater said: {result.result.strip()[:300]}")
     return REFUSED, lines
 

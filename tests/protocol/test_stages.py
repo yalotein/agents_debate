@@ -233,6 +233,30 @@ def test_an_instruction_holds_the_last_two_rounds_and_at_most_120000_characters(
     assert "round 4 speech 2" in sent and "round 2 speech" not in sent  # older rounds: ledger
 
 
+def test_an_empty_view_says_no_discussion_record_yet_for_the_first_opener_and_a_later_one():
+    """An opener's view with no room message (``stage_view`` drops every seat's speech in the
+    blind opening): the first opener's, and a later one's after another seat opened. An empty
+    view says what the tree always said, ``(No discussion record yet)``, as the judge's
+    transcript does; handed an empty string, the instruction's template fell to its own line,
+    "you are speaking first", untrue for every opener after the first."""
+    from agents_debate.core.state import create_initial_state, create_message
+
+    def opening_sent(name: str) -> str:
+        provider = ByRound()
+        state = create_initial_state("T?", [{"name": "Ann"}, {"name": "Ben"}], {})
+        state["current_stage"], state["current_round"] = OP, 1
+        if name == "Ben":
+            state["messages"].append(create_message("Ann", "Ann's opening speech.", state))
+        ProviderAgent(name, "p", provider=provider).generate_response(state)
+        return provider.instructions[0]
+
+    for name in ("Ann", "Ben"):
+        opening = opening_sent(name)
+        assert "Current stage: opening" in opening and "Ann's opening speech" not in opening
+        assert history_sent(opening) == "(No discussion record yet)"
+        assert "speaking first" not in opening
+
+
 def history_sent(sent: str) -> str:
     """The discussion history as the instruction's fence holds it, the cut's marker included."""
     block = sent[sent.index("## Recent Discussion History") : sent.index("## Current Status")]

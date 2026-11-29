@@ -331,17 +331,19 @@ describe("I-095 (NEW-714): a relative time outside the room reads the server's c
   })
 
   it("draws the runners' last seen again as the clock turns, and stops its clock when the page goes (I-101)", async () => {
-    const page = await opened('2026-11-23T08:04:10Z', ['Date', 'setInterval', 'clearInterval'])
+    // The browser's monotonic clock is held too: the page's clock is carried on it between two
+    // answers (`serverClock.ts`), so time passing must move both clocks, as a step of the browser's
+    // own alone is what moves nothing (WS-2).
+    const page = await opened('2026-11-23T08:04:10Z', ['Date', 'setInterval', 'clearInterval', 'performance'])
     const seen = () => page.get('[data-testid="doctor-runners"] time').text()
     expect(seen()).toBe('Seen 20 seconds ago')
-    /** The browser's clock stands `ms` past its start, and the page's own clock has turned once. */
+    /** `ms` of time passes: on the browser's clock and on its monotonic one, the page's turning with them. */
     const turned = async (ms: number) => {
-      vi.setSystemTime(NOW + ms)
-      await vi.advanceTimersByTimeAsync(1000)
+      await vi.advanceTimersByTimeAsync(ms)
     }
     await turned(50_000) // a minute and ten seconds after the last poll, by the server's clock
     expect(seen()).toBe('Seen 1 minute ago')
-    await turned(110_000)
+    await turned(60_000) // two minutes and ten
     expect(seen()).toBe('Seen 2 minutes ago')
     page.unmount()
     expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it

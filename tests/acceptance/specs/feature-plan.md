@@ -362,6 +362,8 @@ The final denominator comes from M0's source/document inventory. These case fami
 
 ## 9. Final release hard gates
 
+> Dated 2026-11-29 (the lane's review of wave N, WN-2): this checklist and sections 1, 4.2, 6 (D, H and K) and F still name three things the tree no longer has, and a line that names one of them describes what was retired, not what a release is asked for. The Streamlit GUI is retired, removed by plan row 6.5 (`d06dd2d`; section F's note): "GUI source path" names no path to check, and the web app's evidence is the browser tests under `tests/web/`. The Feishu webhook server is retired, removed with Feishu long-polling by plan row 5.6 (`2a6b2cb`): "every advertised Feishu mode" is the one mode the tree has, the Feishu bridge (`agents-debate bridge feishu`, `docs/usage/feishu-bridge.md`), and the lines of section H that name a webhook challenge, a long-poll login or a webhook root are retired with it. "No unprotected public Streamlit/control/webhook" asks the same of what stands in their place: the web app that `agents-debate serve` serves, on loopback behind the ingress with TLS and access control (`docs/DEPLOYMENT.md`), the Feishu bridge, which listens on one route for Feishu's events and answers nothing that fails its signature or token check (`docs/usage/feishu-bridge.md`), and the runner, which opens no port.
+
 The verdict may become `RELEASE_READY` only when all are true:
 
 - [ ] Each of the three source requirements has frozen-candidate evidence.

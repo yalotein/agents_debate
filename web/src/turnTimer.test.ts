@@ -10,6 +10,7 @@ import { call } from './api/client'
 import type { Debate, DebateEvent } from './api/debates'
 import { i18n } from './i18n'
 import { openTurn, type Turn } from './pages/room/live'
+import { steadyNow } from './serverClock'
 import TurnStrip from './pages/room/TurnStrip.vue'
 import { resetRoom, NOW, sampleDebate, sampleEvents } from './testSupport/roomKit'
 import { failOnVueWarn } from './testSupport/vueWarn'
@@ -253,7 +254,9 @@ describe('the end of the turn', () => {
 // the turn's `at` are the server's time, and the browser's own clock may stand minutes from it: two
 // minutes behind, the strip still showed time left after the server closed the turn. The offset
 // between the two clocks is measured from the `Date` header of an answer, which the API client
-// reads (`api/client.ts`, serverClock.ts): at connect and again on each later answer.
+// reads (`api/client.ts`, serverClock.ts): at connect and again on each later answer; between two,
+// the room's tick is carried on the browser's monotonic clock, so a correction of the browser's own
+// moves no timer (WS-2).
 describe("the timer on the server's clock (I-080)", () => {
   const opened = () => {
     setActivePinia(createPinia())
@@ -296,25 +299,27 @@ describe("the timer on the server's clock (I-080)", () => {
     expect(said()).toBe('Time is up for this turn.')
   })
 
-  it('follows a later answer once the browser\'s clock is corrected while the room is open', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
-    await answered(at(90))
+  it('reads a tick that a correction of the browser\'s clock does not move, and follows a later answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // the monotonic clock is the real one: no time passes in this case
+    vi.setSystemTime(at(750)) // the browser's clock; the server's stands 90 seconds ahead of it
+    await answered(at(840))
     opened()
-    const view = strip(offered(900), at(750))
+    const view = strip(offered(900), steadyNow()) // the room's tick, as Room.vue reads it
     const text = () => (view.element.textContent ?? '').replace(/\s+/g, ' ').trim()
     expect(text()).toContain('01:00 left')
 
-    // The browser's clock is set 85 seconds forward (the server's stands still): until another
-    // answer comes, the last measure stands, and the timer reads the turn over.
+    // The browser's clock is set 84 seconds forward (the server's stands still): the room's tick is
+    // carried on the clock that does not step, so until another answer comes the timer reads what it
+    // did, and not the turn over (WS-2).
     vi.setSystemTime(at(834))
-    await view.setProps({ now: at(834) })
-    expect(view.get('[data-testid="time-up"]').text()).toBe('Time')
+    await view.setProps({ now: steadyNow() })
+    expect(view.find('[data-testid="time-up"]').exists()).toBe(false)
+    expect(text()).toContain('01:00 left')
 
     await answered(at(840)) // a later answer: the server's clock now stands 6 seconds ahead of the browser's
     await view.setProps({ now: at(835) }) // the next tick
     expect(view.find('[data-testid="time-up"]').exists()).toBe(false)
-    expect(text()).toContain('14:01 / 15:00') // back from "Time": 59 seconds left, on the server's clock
+    expect(text()).toContain('14:01 / 15:00') // one second on: 59 seconds left, on the server's clock
     expect(text()).toContain('00:59 left')
   })
 })

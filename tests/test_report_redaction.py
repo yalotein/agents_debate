@@ -6,8 +6,10 @@ A ``repr`` cannot reach a session, a key or a password that is itself a plain st
 (``bearer=owner.token``, a bearer header handed on as a dict, a password in a body). The scrubber
 on every report (``tests/report_redaction.py``, hooked from ``tests/conftest.py``) replaces each
 credential's shape with a placeholder that names it: in the report's text, in its captured
-sections and in the ids of the collected tests. Because it changes the report itself, what the
-terminal prints and what the junit or the log file of a gate writes hold the cleaned text.
+sections and in the ids of the collected tests, and in the text of a warning, which pytest prints
+whole in its warnings summary (a thread that died, a ``warnings.warn``) and which is no report.
+Because it changes the report itself, what the terminal prints and what the junit or the log file
+of a gate writes hold the cleaned text.
 
 The probe is a small module this file writes under ``tests/``, so the suite's own conftest applies
 to it, and the venv's pytest runs it in a subprocess as the gate runs the suite. Its folder starts
@@ -122,6 +124,25 @@ def test_a_cut_in_the_middle():
     session and takes its prefix with it (_ellipsize, _pytest/_io/saferepr.py)."""
     wide = {"X-Note": "n" * 90, "Authorization": f"Bearer {SESSION}", "Y-Note": "y" * 80}
     call("GET", "/me", headers=wide)
+
+
+def test_a_thread_that_dies_holding_a_session():
+    """The test passes. Its thread dies with a session in its message, and a warning carries one
+    too: neither is a report, and pytest prints both in the warnings summary."""
+    import threading
+    import warnings
+
+    def refuse():
+        raise RuntimeError(f"the platform refused {SESSION}")
+
+    thread = threading.Thread(target=refuse, name="a-seat")
+    thread.start()
+    thread.join()  # dead before the next test's setup collects what the thread left
+    warnings.warn(f"the session is {SESSION}")
+
+
+def test_after_the_thread():
+    assert True
 '''
 
 
@@ -192,6 +213,13 @@ def test_the_terminal_and_the_log_file_of_a_gate_hold_no_credential(probe, tmp_p
     # What pytest's cut left of the session after its ellipsis, its prefix cut away.
     assert "<credential>" in shown, shown
 
+    # The warnings summary, which is no report: a thread that died with a session in its message,
+    # and a warning that carries one, print there with the whole traceback or text (WN-3).
+    assert "warnings summary" in shown and "3 passed, 1 skipped" in shown, shown
+    assert "PytestUnhandledThreadExceptionWarning: Exception in thread a-seat" in shown, shown
+    assert "RuntimeError: the platform refused <session>" in shown, shown
+    assert "UserWarning: the session is <session>" in shown, shown
+
     # The skip's reason still prints as pytest writes it (its longrepr stays a tuple).
     assert "SKIPPED [1]" in shown and "a probe's skip" in shown, shown
     assert "INTERNALERROR" not in shown, shown
@@ -213,7 +241,7 @@ def test_the_ids_of_the_collected_tests_hold_no_session(probe):
     shown = done.stdout + done.stderr
     assert done.returncode == 0, shown
     ids = [line for line in done.stdout.splitlines() if line.startswith(f"{MODULE}::")]
-    assert "11 tests collected" in shown, shown
+    assert "13 tests collected" in shown, shown
     # The value of a string parameter is its id, the one way a session reaches an id without a
     # repr (the other is row M.2's, an ``ids`` callable).
     assert f"{MODULE}::test_an_id[<session>]" in ids, ids

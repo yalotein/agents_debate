@@ -268,7 +268,7 @@ class ProviderAgent(BaseAgent):
                 ),
             )
 
-        instruction = build("\n".join(entries))
+        instruction = build("\n".join(entries) or "(No discussion record yet)")
         over = len(instruction) - INSTRUCTION_CHARS
         if over > 0:  # the oldest entries go first, whole ones, with a marker that counts them
             instruction = build(history_under_cap(entries, over))

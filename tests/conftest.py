@@ -9,6 +9,7 @@ from agents_debate.runner.canary import codex_read_canary as REAL_CODEX_CANARY
 from tests.report_redaction import (  # noqa: F401
     pytest_collection_modifyitems,
     pytest_runtest_makereport,
+    pytest_warning_recorded,
 )
 
 

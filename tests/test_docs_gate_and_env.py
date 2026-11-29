@@ -9,10 +9,13 @@ take their settings from the environment that ``scripts/secrets.sh`` exports fro
 
 The acceptance spec is held as the guides are on the gate (issue I-099): no test under
 ``tests/acceptance/`` reads a spec, so its release checklist is read here. It names CI only to
-say there is none, and the criterion a release is held to names the local gate's script.
+say there is none, the criterion a release is held to names the local gate's script, and the
+section opens with a dated note of what the tree no longer has, the Streamlit GUI, the Feishu
+webhook server and Feishu long-polling, which its lines still name (WN-2).
 """
 
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -80,6 +83,41 @@ def test_the_acceptance_spec_holds_a_release_to_the_local_gate():
     (criterion,) = [line for line in text.splitlines() if line.startswith("- [ ]") and GATE in line]
     assert "on the target commit" in criterion, criterion
     assert (ROOT / GATE).is_file()
+
+
+#: What the spec still names and the tree no longer has: the plan row that removed each, and its
+#: commit (WN-2, the lane's review of wave N).
+RETIRED = {
+    "Streamlit": ("row 6.5", "d06dd2d"),  # the GUI
+    "webhook": ("row 5.6", "2a6b2cb"),  # the Feishu webhook server
+    "long-poll": ("row 5.6", "2a6b2cb"),  # the Feishu long-polling client
+}
+
+
+def test_the_acceptance_spec_says_at_its_release_checklist_what_was_retired():
+    """WN-2: the spec names the Streamlit GUI, the Feishu webhook server and Feishu long-polling
+    in about twenty lines, three of them in this checklist ("GUI source path", "every advertised
+    Feishu mode", "no unprotected public Streamlit/control/webhook"), and plan rows 6.5 and 5.6
+    deleted the three. A release held to section 9 asked for a GUI source path and a webhook that
+    do not exist. One dated note opens the section before its first criterion and says of each
+    that it is retired, by which plan row and in which commit, and each commit is in the tree's
+    history; a criterion of the checklist that names one of the three names one the note does."""
+    text = _read(SPEC)
+    section = text.split("## 9. Final release hard gates\n", 1)[1].split("\n## ", 1)[0]
+    note, _, rest = section.strip().partition("\n\n")
+    assert note.startswith("> Dated "), note
+    criteria = [line for line in rest.splitlines() if line.startswith("- [ ]")]
+    assert criteria and note in section.split(criteria[0], 1)[0]  # the note comes first
+    named = [name for name in RETIRED if any(name.lower() in line.lower() for line in criteria)]
+    assert set(named) == {"Streamlit", "webhook"}, named  # the three criteria the review found
+    for name, (row, commit) in RETIRED.items():
+        assert name.lower() in note.lower() and row in note and commit in note, (name, note)
+    assert "retired" in note
+    for _name, (_row, commit) in RETIRED.items():
+        assert (
+            subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT).returncode
+            == 0
+        )
 
 
 @pytest.mark.parametrize("guide", ("docs/installation.md", "docs/installation_zh.md"))

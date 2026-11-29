@@ -23,7 +23,7 @@ import { useCurrentWorkspace } from '../components/workspace'
 import { absolute, when } from '../format'
 import { online } from '../online'
 import { prefs, SIZES } from '../prefs'
-import { serverTime } from '../serverClock'
+import { serverTime, steadyNow } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
@@ -86,12 +86,12 @@ async function signOut() {
   }
 }
 
-// The browser's clock, ticked each second while the page lives: the runners' "Seen" line is drawn
-// again as the clock turns, not as first drawn (I-101), and read on the server's as it is drawn
-// (`serverClock.ts`: the offset is measured by the answers, after this clock starts). The room
-// keeps its own clock.
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
+// The browser's clock as its monotonic one carries it (`steadyNow`, `serverClock.ts`), ticked each
+// second while the page lives: the runners' "Seen" line is drawn again as the clock turns, not as
+// first drawn (I-101), and read on the server's as it is drawn (the offset is measured by the
+// answers, after this clock starts). The room keeps its own clock.
+const now = ref(steadyNow())
+const tick = setInterval(() => (now.value = steadyNow()), 1000)
 onBeforeUnmount(() => clearInterval(tick))
 
 watch(() => route.fullPath, load, { immediate: true })

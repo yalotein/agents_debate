@@ -1,10 +1,9 @@
-// The room store (design 34 section 9): the debate summary plus its stored events, applied in seq
-// order, fed by the server-sent stream. An event already applied is ignored; a gap stops the
-// reducer and reloads from the last good seq. The browser resumes a dropped stream by itself with
-// `Last-Event-ID`; when it gives up, the store reopens it after 1, 2, 4, 8, then every 15 seconds
-// (20 percent jitter), and at once when the browser is back online or the tab is shown again. A
-// reload loads what is stored and follows on from the last event. Nothing is queued while the
-// stream is down: the composer and the controls lock (section 9.6).
+// The room store (design 34 section 9): the debate summary plus its stored events, applied in seq order,
+// fed by the server-sent stream. An event already applied is ignored; a gap stops the reducer and reloads
+// from the last good seq. The browser resumes a dropped stream by itself with `Last-Event-ID`; when it
+// gives up, the store reopens it after 1, 2, 4, 8, then every 15 seconds (20 percent jitter), and at once
+// when the browser is back online or the tab is shown again. A reload loads what is stored and follows on
+// from the last event. Nothing is queued while the stream is down: the composer and the controls lock (9.6).
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/client'
@@ -21,6 +20,7 @@ import { backoffSeconds, gaveUp, sessionEnded } from '../pages/room/reconnect'
 import {
   HISTORY, LEDGER_EVENTS, type Connection, type RestoredNotice, SILENT_MS, SNAPSHOT_MS, SUMMARY,
 } from '../pages/room/stream'
+import { steadyNow } from '../serverClock'
 import { useSession } from './session'
 
 export interface Pending {
@@ -217,7 +217,7 @@ export const useRoom = defineStore('room', () => {
       rawPresence.value = data.users
       for (const user of data.users) recordName(names.value, user.userId, user.displayName)
     } else if (data.type === 'turn.progress') {
-      progress.value = { turnId: data.turnId, phase: data.phase, elapsedS: data.elapsedS, received: Date.now() }
+      progress.value = { turnId: data.turnId, phase: data.phase, elapsedS: data.elapsedS, received: steadyNow() } // the room's clock, as the tick it is read against (serverClock.ts)
     } else if (data.type === 'reset') {
       if (data.reason === 'slow') {
         // slow: the browser reconnects by itself with Last-Event-ID and replays what was missed

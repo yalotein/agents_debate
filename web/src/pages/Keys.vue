@@ -15,7 +15,7 @@ import Skeleton from '../components/Skeleton.vue'
 import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { absolute, when } from '../format'
 import { online } from '../online'
-import { serverTime } from '../serverClock'
+import { serverTime, steadyNow } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
@@ -60,11 +60,11 @@ async function revoke() {
   await load()
 }
 
-// The browser's clock, ticked each second while the page lives: a key's "Created" and "Last used"
-// lines are drawn again as the clock turns, not as first drawn (I-101), and read on the server's
-// as they are drawn (`serverClock.ts`). The room keeps its own clock.
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
+// The browser's clock as its monotonic one carries it (`steadyNow`, `serverClock.ts`), ticked each
+// second while the page lives: a key's "Created" and "Last used" lines are drawn again as the clock
+// turns, not as first drawn (I-101), and read on the server's as they are drawn. The room keeps its own.
+const now = ref(steadyNow())
+const tick = setInterval(() => (now.value = steadyNow()), 1000)
 onBeforeUnmount(() => clearInterval(tick))
 
 onMounted(() => {

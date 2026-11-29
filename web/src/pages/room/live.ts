@@ -155,11 +155,11 @@ export interface Progress {
   turnId: string
   phase: string
   elapsedS: number
-  /** Client time the frame arrived. */
+  /** Client time the frame arrived, on the clock the room ticks by (`steadyNow`, `serverClock.ts`), as `now` is. */
   received: number
 }
 
-/** Time used of the turn's limit, in seconds: an offered seat's from its deadline, a local one's from the server's count. `now` and `progress.received` are the browser's clock, whose difference is a plain duration; a deadline and the turn's `at` are the server's time, read on the server's clock as measured from the browser's (`serverClock.ts`; I-080). */
+/** Time used of the turn's limit, in seconds: an offered seat's from its deadline, a local one's from the server's count. `now` and `progress.received` are the room's clock (`steadyNow`), whose difference is a plain duration no step of the browser's own moves; a deadline and the turn's `at` are the server's time, read on the server's clock as measured from the browser's (`serverClock.ts`; I-080). */
 export function turnClock(turn: Turn, progress: Progress | null, now: number): { used: number; limit: number } {
   const limit = speechSeconds(turn.seat.kind)
   const at = serverTime(now)

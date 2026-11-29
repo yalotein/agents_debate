@@ -42,6 +42,20 @@ The opt-in is ``AD_SEARCH_INDEX_LIVE=1``. Without it the file prints
 ``SKIPPED: AD_SEARCH_INDEX_LIVE`` and carries no ``tier2`` mark, so the gate's tier-2 step,
 which fails on a skipped marked test, does not select it.
 
+Make the run with the runner stopped. A live runner that offers ``claude_code`` claims the case's
+debates within a second of their start (it polls the queue every second,
+``agents_debate/runner/__init__.py``, ``IDLE_SECONDS``), the seats being ``claude_code``: a claimed
+debate runs on the owner's host (a readiness probe and the read canary, then a real Claude Code
+child on its first turn) until the case's stop reaches its runner, which kills the child; and the
+no-index control, which asks ``stop`` about a hundred milliseconds after its start and reads
+``stopped`` at once, fails on a claimed debate, which is ``running`` until its runner ends it
+(WS-3). The teardown stands a claim (``clean_up``): each debate is stopped, read until it is no
+longer queued, running or paused (bounded, ``END_SECONDS``), then deleted, and every debate and
+the team archive are tried whatever one answered, the failures raised together at the end; before,
+the first refused delete stopped the teardown and the team was never archived. Its logic is read
+on a stand-in API in ``tests/test_recall_index_cleanup.py``. A run that is killed runs no teardown
+at all: its team, its debates and their lines in memory stay for the owner's retention run.
+
 What the first run must confirm:
 
 - that ``search_memory`` answers in full for the team (``results`` and ``workspace_id``, no
@@ -56,9 +70,9 @@ What the first run must confirm:
   the title match and the event says ``title``; a failure says how long the direct ask took;
 - that the topic's ten hits hold the earlier debate's lines beside the new debate's own (recall
   asks ``top_k=10`` and no minimum score);
-- the cleanup: the debates are deleted through AD's face and the team is archived through
-  agents_memory's (``DELETE /am/v1/teams/{id}``), as agents_memory's browser suite cleans up;
-  the next retention run purges an archived team's memory.
+- the cleanup: the debates are stopped, deleted through AD's face once ended, and the team is
+  archived through agents_memory's (``DELETE /am/v1/teams/{id}``), as agents_memory's browser
+  suite cleans up; the next retention run purges an archived team's memory.
 """
 
 import os
@@ -72,6 +86,9 @@ from fastapi.testclient import TestClient
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
 from agents_debate.memory import MemoryFrontDoor
+from agents_debate.service.debate_schema import (
+    LIVE as LIVE_STATUSES,
+)  # not the opt-in ``LIVE`` below
 from agents_debate.service.recall import LISTED, SEARCH_SECONDS, by_search, by_title, topic_tokens
 from tests.service.support import Person, new_team, person
 from tests.tier2 import QA_DSN
@@ -107,6 +124,10 @@ OWN = {
 NO_INDEX = {"code": "RAGFLOW_UNCONFIGURED", "message": "No index.", "details": {}}
 INDEX_SECONDS = 180  # how long the case waits for the platform to copy both debates into the index
 ASK_EVERY = 2
+#: The teardown's wait for a debate a runner claimed: a runner ends a stopped debate within
+#: seconds of seeing the stop, and a lease runs out within about half a minute.
+END_SECONDS = 60
+POLL_EVERY = 0.5
 
 
 def auth(who) -> dict:
@@ -194,18 +215,55 @@ def api():
         yield client
 
 
+def waited_ended(api, who, team: str, debate: str, *, clock, sleep) -> None:
+    """Read ``debate`` until it is no longer queued, running or paused, and so may be deleted.
+    Bounded by ``END_SECONDS``: a runner that claimed the debate ends it within seconds of the stop,
+    where a debate no runner holds ends at the stop (``control.stop``)."""
+    deadline = clock() + END_SECONDS
+    while True:
+        found = api.get(f"/ad/v1/w/{team}/debates/{debate}", headers=auth(who)).json()["status"]
+        if found not in LIVE_STATUSES:
+            return
+        if clock() >= deadline:
+            raise AssertionError(f"after {END_SECONDS} s the debate {debate} is still {found}")
+        sleep(POLL_EVERY)
+
+
+def clean_up(api, who, team: str, made: list, archive, *, clock=time.monotonic, sleep=time.sleep):
+    """The teardown: each debate stopped, waited for until it is no longer live, then deleted, and
+    the team archived (``archive``). Every debate and the archive are tried whatever the step
+    before answered, and what was left behind is raised once at the end: before, the first refused
+    delete stopped the teardown and the team was never archived (WS-3). Its logic is read on a
+    stand-in API in ``tests/test_recall_index_cleanup.py``."""
+    left = []
+    for debate in made:
+        try:
+            api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(who))
+            waited_ended(api, who, team, debate, clock=clock, sleep=sleep)
+            deleted = api.delete(f"/ad/v1/w/{team}/debates/{debate}", headers=auth(who))
+            assert deleted.status_code == 204, f"the debate {debate}: {deleted.text}"
+        except Exception as error:  # named and raised below with the rest
+            left.append(repr(error))
+    try:
+        archive()
+    except Exception as error:
+        left.append(f"the team {team}: {error!r}")
+    assert not left, "the cleanup left behind: " + "; ".join(left)
+
+
 @pytest.fixture
 def workspace(api):
     """The person, their team, and the debates the test starts: each deleted afterwards, then
-    the team archived, so nothing of the case stays in the owner's debate store or memory."""
+    the team archived, so nothing of the case stays in the owner's debate store or memory
+    (``clean_up``)."""
     who = host()
     team = new_team(who)
     made = []
     yield SimpleNamespace(who=who, team=team, made=made)
-    for debate in made:
-        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(who))  # queued: stop first
-        assert api.delete(f"/ad/v1/w/{team}/debates/{debate}", headers=auth(who)).status_code == 204
-    Platform().call("DELETE", f"/teams/{team}", bearer=who.token, json={"confirm_name": team})
+    clean_up(
+        api, who, team, made,
+        lambda: Platform().call("DELETE", f"/teams/{team}", bearer=who.token, json={"confirm_name": team}),
+    )  # fmt: skip
 
 
 @pytest.fixture
