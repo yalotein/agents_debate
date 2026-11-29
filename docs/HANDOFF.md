@@ -77,11 +77,13 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and three times on 2026-11-29 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and four times on 2026-11-29 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
-  to `d081571`, the plan's wave M section. The review branch's head on the remote is `d081571`, and pull request #3 holds
-  everything to it (the records `89001ef` and `0949a29`, the plan's wave L section `f9addbd`, the nine commits of the
-  wave, its records `f6b01ae` and their two corrections), and not the six commits of wave M nor the records after them.
+  to `d081571`, the plan's wave M section, and, at 12:19, after wave M's records and their correction, to `219a7d6`, a
+  fast-forward. Pull request #3 holds everything to `219a7d6` (the records `89001ef` and `0949a29`, the plan's wave L
+  section `f9addbd`, the nine commits of wave L, its records `f6b01ae` and their two corrections, the plan's wave M
+  section `d081571`, the six commits of wave M, its records `c3783fc` and their correction `219a7d6`), and this line,
+  which is pushed after it in the same way and names no hash of its own.
   What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.

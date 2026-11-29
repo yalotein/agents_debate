@@ -606,6 +606,17 @@ author; and, as before, F79 to F82 and F84, F85 to F96, and F97 to F103.
   `d081571`, the plan's wave M section. The head on the remote is `d081571`, so pull request #3 holds everything to it,
   and the six commits of the wave and these records are not in it. The handoff said `b5a9eb7`; it says `d081571` now.
   This step pushed nothing, and installed no hook (`git config core.hooksPath` is unset in this checkout).
+- **The push, dated 2026-11-29.** After these records and their correction were read, the review branch was pushed at
+  12:19 by the host's clock, as a fast-forward from `d081571` to `219a7d6`; the remote-tracking ref and a `git ls-remote`
+  of the branch name `219a7d6` after it. Before the push the coordinator read the range `d081571..219a7d6` with the
+  repository's scanner against the remote's heads, as the handoff describes the history scan: 82 blobs, all text, none
+  skipped, no value flagged. The redaction scanner's patterns over the 2,245 added lines found one made-up turn id, a
+  UUID constant of `tests/test_seat_codex.py`. `scripts/scan_secrets.py` was clean on the tree. No hook is installed in
+  the checkout (`git config core.hooksPath` is unset), so no gate ran at the push: the gate's result is the Check above,
+  run on the lane's tree, which is the tree `9936491` carries; the two commits after it changed records only (documents,
+  the register and the tracker). Pull request #3 is open, not merged, and nobody has been asked to review it. It holds
+  the six commits of the wave, these records and their correction, and the commit that holds this line, which is pushed
+  after it and names no hash of its own.
 - **`pnpm -C web test -- turnTimer` runs every web test file on this host.** By row M.2's account, pnpm 10.29.2 hands the
   `--` on and vitest then takes no filter; `pnpm -C web test turnTimer` or `pnpm -C web test src/turnTimer.test.ts` runs
   the one file. The row's count command still held: all 1915 lines sat under a `stderr | src/turnTimer.test.ts` header.
