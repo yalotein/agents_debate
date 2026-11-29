@@ -754,6 +754,17 @@ F109's call (wave O); and, as before, F79 to F82 and F84, F85 to F96, F97 to F10
   and at 18:15, to `db953cb`, the plan's wave O section. The head on the remote is `db953cb`, so pull request #3 holds
   everything to it, and the nine commits of the wave and these records are not in it. The handoff said `82cb1e2`; it says
   `db953cb` now. This step pushed nothing, and installed no hook (`git config core.hooksPath` is unset in this checkout).
+- **The push, dated 2026-11-30.** After these records and their two corrections were read, the review branch was pushed at
+  02:18 by the host's clock on 2026-11-30, as a fast-forward from `db953cb` to `890c8fe`: the nine commits of the wave and
+  the records with their two corrections; the remote-tracking ref and a `git ls-remote` of the branch name `890c8fe` after
+  it. Before the push the coordinator read the range `db953cb..890c8fe` with the repository's scanner against the remote's
+  heads: 79 blobs, all text, none skipped, no value flagged. The redaction scanner's patterns over the 2,368 added lines
+  found one made-up database URL of the scrubber's own test (`tests/test_report_redaction_reach.py`).
+  `scripts/scan_secrets.py` was clean on the tree. No hook is installed in the checkout (`git config core.hooksPath` is
+  unset), so no gate ran at the push: the gate's result is the Check above, run on the lane's tree, which is the tree
+  `576c5d0` carries; the three commits after it changed records only. Pull request #3 is open, not merged, and nobody has
+  been asked to review it. It holds everything to `890c8fe`, and the commit that holds this line, which is pushed after it
+  and names no hash of its own.
 - **The wave's own hashes.** Each of the nine commits was cherry-picked from the lane, and a document of this repository
   names the commit the review branch carries, never the lane's. Six places where the fix's records and one row's note
   named a lane's commit are corrected here ("The records this step wrote").

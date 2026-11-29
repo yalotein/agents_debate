@@ -93,7 +93,7 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29 and once on 2026-11-30 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
@@ -103,9 +103,10 @@ Current state of the repository for whoever picks it up next. Replace the
   push, and the plan's wave N section), and, at 18:09, after wave N's records and their two corrections, to `82cb1e2`, a
   fast-forward: the eight commits of wave N (six of rows and two of the reviews' fixes), its records `d6cd71e` and their
   two corrections `81d54f5` and `82cb1e2`; then at 18:11 to `e21142b`, the record of that wave's push, and at 18:15 to
-  `db953cb`, the plan's wave O section, both fast-forwards. Pull request #3 holds everything to `db953cb`, and the nine
-  commits of wave O and these records are not in it. This line is pushed after it in the same way and names no hash of
-  its own.
+  `db953cb`, the plan's wave O section, both fast-forwards; and, at 02:18 on 2026-11-30, after wave O's records and their
+  two corrections, to `890c8fe`, a fast-forward: the nine commits of wave O (seven of rows and two of the reviews' fixes),
+  its records `c3f372c` and their two corrections `95f8232` and `890c8fe`. This line is pushed after it in the same way
+  and names no hash of its own.
   What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
