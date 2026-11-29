@@ -37,7 +37,9 @@ Guidance for any AI coding agent working in this repository (tool-agnostic). It 
    The runner asks that canary when it starts and offers the kind only then, the
    service takes a Codex seat only while such a runner is live
    (`NO_RUNNER_FOR_KIND` otherwise), and the in-process `CodexProvider` asks it
-   too before a debater starts. `tests/acceptance/scripts/codex_debater_read_canary.py
+   too before a debater starts. `agents-debate seat --provider codex` is refused while the canary
+   prints other than REFUSED: it asks it in its own process, before its first turn.
+   `tests/acceptance/scripts/codex_debater_read_canary.py
    --confirm-live` prints the verdict; a Codex CLI that is not logged in gives
    INCONCLUSIVE. Debaters use a
    scratch working directory because debate text is untrusted input.

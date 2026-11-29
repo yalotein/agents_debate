@@ -144,8 +144,9 @@ Current state of the repository for whoever picks it up next. Replace the
   [its changelog](changelogs/2026-11-27-final-whole-system-review.md)), no path offers Codex until a Codex read canary
   prints REFUSED (ruling F35): since wave L (`6eb733b`) the canary exists, the runner and the in-process provider ask
   it, the service and the doctor read the offer of a runner that passed it (ruling F98), the web app seats Codex as the
-  service takes it (`598f31b`, ruling F103), since wave M (`01fe465`) `agents-debate seat --provider codex` asks it in
-  its own process and runs a connected turn on Codex under its verdict, and no host has printed REFUSED (I-082); the
+  service takes it (`598f31b`, ruling F103), since wave M (`01fe465`)
+  `agents-debate seat --provider codex` asks it in its own process, is refused while it prints other than REFUSED,
+  and runs a connected turn on Codex under its verdict, and no host has printed REFUSED (I-082); the
   in-process engine asks the read canary before it starts a Claude Code
   debater; a start is refused while the workspace already has ten debates queued (`WORKSPACE_RUN_LIMIT`); both Markdown
   exports keep an agent's source title inside its own link and write only http(s) addresses as links; a workspace switch
@@ -180,8 +181,9 @@ Current state of the repository for whoever picks it up next. Replace the
   where the repository has none, and every guide that names `.env` says what reads it; the turn timer's test mounts its
   strip with a router and fails on a Vue warning, and a `Person`'s `repr` keeps its session out of pytest's reports, at
   the board's scope (a session handed on as a plain string still prints: I-098); relative times outside the room read
-  the server's clock, the Feishu page's own "Checked" excepted; `agents-debate seat --provider codex` runs a connected
-  seat on the Codex CLI under the canary's verdict, and a runner asks only the canaries of the kinds it offers; the
+  the server's clock, the Feishu page's own "Checked" excepted; `agents-debate seat --provider codex`, refused while
+  its canary prints other than REFUSED, runs a connected seat on the Codex CLI under the canary's verdict, and a
+  runner asks only the canaries of the kinds it offers; the
   judge reads each seat's final position and the debaters' two cuts name their part; under rulings F104 to F107, each
   flagged RULING NEEDED by its author. 47 of 48 root causes are closed (status column in the
  [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)); RC-01 waits on the owner.
@@ -310,8 +312,9 @@ Current state of the repository for whoever picks it up next. Replace the
   - **The Codex read canary's verdict** (I-082; plan row 0.4; the canary exists since wave L, `6eb733b`; ruling F35):
     `codex login` on the host that will run Codex, as the user that runs the canary, then
     `.venv/bin/python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` must exit 0 (REFUSED); with
-    it and `AD_ENABLE_CODEX=1` a runner offers the kind, `agents-debate seat --provider codex` (which asks the same
-    canary in its own process since wave M, `01fe465`) takes a connected turn on Codex, and Wave 3's mixed-seat
+    it and `AD_ENABLE_CODEX=1` a runner offers the kind, and `agents-debate seat --provider codex`, refused while its
+    canary prints other than REFUSED (it asks the same canary in its own process since wave M, `01fe465`), takes a
+    connected turn on Codex, and Wave 3's mixed-seat
     clause runs. No host has printed
     REFUSED, and by the code's own account an ordinary logged-in host is expected to print LEAKED (exit 1): a REFUSED
     host needs a Codex that cannot read outside its working root, which nobody has built (NEW-704).
