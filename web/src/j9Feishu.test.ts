@@ -5,7 +5,7 @@
 // read; bind and unbind with their errors shown where they happened. The route, the guide and the two links
 // to the page are in j9FeishuRoute.test.ts; the server they both show is in testSupport/feishuKit.ts.
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLang } from './i18n'
 import { toasts } from './toast'
 import { failOnVueWarn } from './testSupport/vueWarn'
@@ -13,9 +13,38 @@ import {
   afterFeishu, api, beforeFeishu, BINDINGS, bindingWire, button, dialog, doctorWire, MEMBERS, membersWire,
   mountPage, NAMES, ok, refused, retry, signedIn,
 } from './testSupport/feishuKit'
+import { NOW } from './testSupport/roomKit'
 
 beforeEach(beforeFeishu)
 afterEach(afterFeishu)
+
+describe("the Feishu page's own clock (I-095)", () => {
+  it('dates its check on the browser\'s clock while every answer says the server\'s stands 90 seconds ahead', async () => {
+    const warned = failOnVueWarn()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW) // the browser's clock
+    const answer = (body: unknown) => ok(body, 200, 90_000) // the `Date` header names the server's clock
+    api({
+      'GET /ad/v1/doctor': () => answer(doctorWire()),
+      [BINDINGS]: () => answer({ items: [] }),
+      [MEMBERS]: () => answer(membersWire),
+    })
+    const page = mountPage(await signedIn('owner'))
+    await flushPromises()
+    // "Checked" is the moment this browser asked, a time of the browser's own: now by its clock. Read on
+    // the server's, as measured, it would be a minute ago.
+    const checked = () => page.get('[data-testid="feishu-checked-at"] time')
+    expect(checked().text()).toBe('Checked now')
+    expect(checked().attributes('datetime')).toBe(NOW.toISOString())
+    // Three minutes on, by the browser's clock, the page draws again (the steps are folded): three minutes
+    // ago. On the server's clock, as measured, it would be four.
+    vi.setSystemTime(NOW.getTime() + 3 * 60_000)
+    await page.get('[data-testid="feishu-steps-toggle"]').trigger('click')
+    expect(checked().text()).toBe('Checked 3 minutes ago')
+    warned()
+    page.unmount()
+  })
+})
 
 describe('the Feishu page: not set up, ready, and the owner-only drawer', () => {
   it('shows an integration that is not set up as NOT READY in a neutral badge, unticked checks and the steps expanded', async () => {

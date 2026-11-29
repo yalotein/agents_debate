@@ -13,7 +13,9 @@ import Settings from './pages/Settings.vue'
 import { useDraft } from './pages/setup/draft'
 import StepProtocol from './pages/setup/StepProtocol.vue'
 import Workspaces from './pages/Workspaces.vue'
+import { resetServerClock } from './serverClock'
 import { useSession } from './stores/session'
+import { ok as serverAnswer } from './testSupport/roomKit'
 import { workspacesLanding } from './router'
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -29,6 +31,8 @@ afterEach(() => {
   document.documentElement.className = 'dark'
   delete document.documentElement.dataset.theme
   setLang('en')
+  vi.useRealTimers() // a case that held the browser's clock gives it back
+  resetServerClock() // a measure of the server's clock that a case's answers made is not the next case's
 })
 
 describe('F59 (NEW-249): invites.mine on Workspaces and /workbench#/workspaces landing', () => {
@@ -261,6 +265,66 @@ describe('NEW-264 & NEW-260: Settings loading skeleton and system.doctor status'
     expect(page.get('[data-testid="doctor-memory"]').text()).toContain('7 contract tools verified')
     expect(page.get('[data-testid="doctor-remote-protocol"]').text()).toContain('a2a/1.0 HTTP+JSON')
     expect(page.get('[data-testid="workbench-link"]').attributes('href')).toBe('https://mem.example/workbench#/w/team_1/members')
+    page.unmount()
+  })
+})
+
+describe("I-095 (NEW-714): a relative time outside the room reads the server's clock", () => {
+  const NOW = Date.parse('2026-11-23T08:03:00Z') // the browser's clock
+  const AHEAD = 90_000 // how far every answer's `Date` header says the server's clock stands ahead of it
+  /** `system.doctor` with two runners whose last poll is `lastSeenAt`, or with none online and no last poll. */
+  const doctor = (lastSeenAt: string | null) => ({
+    ok: true,
+    version: '0.9.1',
+    user_id: 'u1',
+    checks: [],
+    runners:
+      lastSeenAt === null
+        ? { online: 0, kinds: [], last_seen_at: null, by_kind: {} }
+        : { online: 2, kinds: ['claude_code'], last_seen_at: lastSeenAt, by_kind: { claude_code: { kind: 'claude_code', enabled: true, online: 2, last_seen_at: lastSeenAt } } },
+    memory: { ok: true, cause: null, contract_tools: 7, handshake_ok: true, public_url: null },
+    bridges: { channels: ['feishu'], mode: 'api_client' },
+  })
+  /** A workspace's Settings on a server whose clock stands `AHEAD` ahead of the browser's, its doctor read. */
+  const opened = async (lastSeenAt: string | null) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    vi.stubGlobal('fetch', (url: URL) => {
+      const path = url.pathname
+      if (path === '/ad/v1/workspaces') return Promise.resolve(serverAnswer({ workspaces: [{ workspace_id: 'team_1', name: 'Lab', kind: 'team', role: 'owner' }] }, 200, AHEAD))
+      if (path === '/ad/v1/w/team_1/members') return Promise.resolve(serverAnswer({ members: [], next_cursor: null }, 200, AHEAD))
+      if (path === '/ad/v1/doctor') return Promise.resolve(serverAnswer(doctor(lastSeenAt), 200, AHEAD))
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    useSession().me = { userId: 'u1', email: 'a@example.test', authMethod: 'session', keyKind: null }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/w/:ws/settings', component: Settings },
+        { path: '/account/settings', component: Settings },
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/w/team_1/settings')
+    const page = mount(Settings, { global: { plugins: [i18n, router] } })
+    await flushPromises()
+    return page
+  }
+
+  it("dates the runners' last seen on the server's clock, with the browser's standing 90 seconds behind", async () => {
+    // The runners last polled at 08:04:10 by the server's clock, which stands on 08:04:30: twenty
+    // seconds ago. The browser's own stands on 08:03:00, where that moment is a minute ahead still.
+    const page = await opened('2026-11-23T08:04:10Z')
+    expect(page.get('[data-testid="doctor-runners"]').text()).toContain('Seen 20 seconds ago')
+    page.unmount()
+  })
+
+  it('draws no last-seen time for a server that sends none, on a skewed clock as on a right one', async () => {
+    const page = await opened(null)
+    const runners = page.get('[data-testid="doctor-runners"]')
+    expect(runners.text()).toContain('No runners online')
+    expect(runners.text()).not.toContain('Seen')
+    expect(runners.find('time').exists()).toBe(false)
     page.unmount()
   })
 })

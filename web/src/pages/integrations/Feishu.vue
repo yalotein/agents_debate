@@ -50,6 +50,9 @@ const drawn = computed(() => list.value.filter((check) => check.set !== undefine
 const isReady = computed(() => ready(list.value))
 /** A member's badge: nothing could be checked, so it says so and reads neither READY nor NOT READY. */
 const nothingChecked = computed(() => unChecked(list.value))
+/** How long ago the page asked, on the browser's clock: `load()` takes `checkedAt` from this browser's
+ * own clock, where every time the server sent is read on the server's (`format.ts`; I-095). */
+const checkedAgo = (at: Date) => when(at, Date.now())
 
 /**
  * The server's status, and for an owner the bindings the check needs, read together; each fails on its
@@ -159,7 +162,7 @@ watch(ws, () => {
     </ul>
     <p class="small mt-2 text-secondary" data-testid="feishu-scope">{{ t('feishu.scope') }}</p>
     <p v-if="checkedAt" class="small mt-1 text-secondary" data-testid="feishu-checked-at">
-      <time :datetime="checkedAt.toISOString()" :title="absolute(checkedAt)">{{ t('feishu.checked', { when: when(checkedAt) }) }}</time>
+      <time :datetime="checkedAt.toISOString()" :title="absolute(checkedAt)">{{ t('feishu.checked', { when: checkedAgo(checkedAt) }) }}</time>
     </p>
   </section>
 

@@ -8,6 +8,7 @@ import type { Role } from '../api/identity'
 import { i18n, setLang } from '../i18n'
 import Feishu from '../pages/integrations/Feishu.vue'
 import Settings from '../pages/Settings.vue'
+import { resetServerClock } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toasts } from '../toast'
 import { ok } from './roomKit'
@@ -93,12 +94,14 @@ export function beforeFeishu(): void {
   setLang('en')
 }
 
-/** What a case leaves behind is dropped: the stubbed server, toasts, the language, the page's dialogs. */
+/** What a case leaves behind is dropped: the stubbed server, toasts, the language, the page's dialogs, and the clocks a case held (the browser's clock, and the measure of the server's its answers made). */
 export function afterFeishu(): void {
   vi.unstubAllGlobals()
   toasts.value = []
   setLang('en')
   document.body.innerHTML = ''
+  vi.useRealTimers()
+  resetServerClock() // a measure of the server's clock that a case's answers made is not the next case's
 }
 
 /** `role` signed in, on the Feishu page's route, with the settings route beside it. */
