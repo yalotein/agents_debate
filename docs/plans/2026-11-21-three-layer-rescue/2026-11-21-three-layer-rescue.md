@@ -419,6 +419,27 @@ the recall index case's run (I-086) are the two rows of wave L's, as before. I-0
 are closed (I-098 under F104 and I-100 under F108, each RULING NEEDED); I-103 is closed in its documents and its guard and
 keeps its web line; I-094 keeps three limits, the third narrowed; I-102 keeps two.
 
+### Wave O · The last small notes of waves M and N (agents_debate)
+
+The notes that are small, the dev worker's and need no decision: I-108's collection report, I-109's spec lines, I-111's
+time cells, and two notes of I-113 (F106's figure; the judge's transcript in one call). Left open on purpose, each with its
+reason on the [board](../../issues/README.md): I-106 (to refuse a DSN a process must never get changes how a process is
+started, since `scripts/secrets.sh` puts every DSN into the shell: the owner's deployment decision, with the shape proposed
+on its row), I-107 and I-110 (the owner's call under ruling F108), I-112 (a limit of the guard's kind), NEW-754 (the split
+of `agents_debate/agents/provider_agent.py` when a change next adds to it) and NEW-755 (mypy over `tests/`: a hygiene wave
+of its own). This is the last wave opened for Low notes: what its builders note beyond these rows is recorded with a row
+and a reason. Started on 2026-11-29 in one lane, `rescue/wave-o`, from the review branch; each row is one commit with its
+test, the test first; the wave ends with the whole-system review of everything since the last one's end (`e3c4b3d`), a
+skeptic for every High or Critical and a completeness critic, before the Check.
+
+| # | Change | Closes |
+|---|---|---|
+| O.1 | A collection error's report is scrubbed as a failing test's is; the scrubber's docstring and the F104 note name what it still leaves alone | I-108; NEW-749 |
+| O.2 | The acceptance spec's other stale lines say what the tree has or are dated; F106's figure counts the mention block | I-109; NEW-750; NEW-756 of I-113 |
+| O.3 | The Debates list's time is a time element, and the bindings, Agents and Agent pages draw a relative time on the clock that does not step; the judge's transcript is built in one call | I-111; NEW-752; NEW-757 of I-113 |
+
+**Check:** to be recorded at the close, after the whole-system review of everything since `e3c4b3d`.
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
