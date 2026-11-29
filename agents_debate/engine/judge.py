@@ -24,6 +24,7 @@ from agents_debate.protocol.ledger import (
     judge_entries,
     ledger_items,
 )
+from agents_debate.protocol.result import positions_text
 from agents_debate.providers.base import AgentProvider, enforce_agent_result_contract
 from agents_debate.prompts import CONCLUSION_PROMPT_TEMPLATE, JUDGE_SYSTEM_PROMPT
 from agents_debate.utils.diagnostics import log_failure
@@ -217,16 +218,19 @@ def _decided_text(prose: str, footer: Dict[str, Any], lang: str) -> str:
 
 #: Over the cap, the parts of the judge's instruction give way in this order (I-079): the
 #: transcript's oldest entries first, then the end of the blind spots, of the evidence table and
-#: of the ledger, which the verdict's decisive claims name. The end of the blind spots is the
-#: hub's own, which close the list and repeat the ledger's text, so a room's flag stays longer.
-#: Each part of ``_PART``: which end is left out, the noun of its count (one, many), what it is
-#: part of, and what its block says when the debate has none of it.
-_GIVES_WAY = ("history", "blind_spots", "evidence", "ledger")
+#: of the ledger, which the verdict's decisive claims name, and the final positions last (I-096):
+#: at most eight lines of under a thousand characters, which the cap reaches only after every
+#: other part is gone. The end of the blind spots is the hub's own, which close the list and
+#: repeat the ledger's text, so a room's flag stays longer. Each part of ``_PART``: which end is
+#: left out, the noun of its count (one, many), what it is part of, and what its block says when
+#: the debate has none of it.
+_GIVES_WAY = ("history", "blind_spots", "evidence", "ledger", "positions")
 _PART = {
     "history": ("the oldest {n}", "entry", "entries", "of the transcript", "(No discussion record yet)"),
     "blind_spots": ("the last {n}", "line", "lines", "of the blind spots", "(none)"),
     "evidence": ("the last {n}", "line", "lines", "of the evidence table", "(none)"),
     "ledger": ("the last {n}", "item", "items", "of the claim ledger", "(empty)"),
+    "positions": ("the last {n}", "line", "lines", "of the final positions", "(none)"),
 }  # fmt: skip
 #: What a block holds when the cap took all of it.
 _LEFT_OUT = "(left out: see the line above)"
@@ -247,12 +251,12 @@ def _drop(sizes: list[int], over: int, oldest: bool) -> int:
 
 def build_judge_instruction(state: DebateState) -> str:
     """The judge's instruction (design 11 section 7): the topic, the brief, the transcript, the
-    stances, the closed ledger, the evidence table and the blind spots, every agent- or
-    person-written part fenced; then its duties. The whole stays within ``INSTRUCTION_CHARS``,
-    the debaters' cap: over it, parts give way in the order of ``_GIVES_WAY`` and the instruction
-    names each part it leaves out, never silently (I-079). The topic (2,000 characters), the
-    brief (20,000) and the stances (8 seats × 3,080) are bounded by the config, so what gives
-    way always brings the instruction under the cap."""
+    stances, each seat's final position, the closed ledger, the evidence table and the blind
+    spots, every agent- or person-written part fenced; then its duties. The whole stays within
+    ``INSTRUCTION_CHARS``, the debaters' cap: over it, parts give way in the order of
+    ``_GIVES_WAY`` and the instruction names each part it leaves out, never silently (I-079). The
+    topic (2,000 characters), the brief (20,000) and the stances (8 seats × 3,080) are bounded by
+    the config, so what gives way always brings the instruction under the cap."""
     ledger = list(state.get("ledger") or [])
     closed = ledger + close(ledger)
     lang = state_lang(state)
@@ -261,6 +265,7 @@ def build_judge_instruction(state: DebateState) -> str:
             get_debate_history(cast(DebateState, {**state, "messages": [m]}))
             for m in state["messages"]
         ],
+        "positions": positions_text(state["messages"], state["agents"]),
         "ledger": ledger_items(closed),
         "evidence": evidence_text(closed).splitlines(),
         "blind_spots": blind_spots_text(closed).splitlines(),
@@ -299,6 +304,7 @@ def build_judge_instruction(state: DebateState) -> str:
             ),
             history=block("history"),
             stances=external_input_block("\n".join(stances_summary)),
+            positions=block("positions"),
             ledger=block("ledger"),
             evidence=block("evidence"),
             blind_spots=block("blind_spots"),

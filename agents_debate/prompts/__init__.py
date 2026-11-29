@@ -45,6 +45,13 @@ CONCLUSION_PROMPT_TEMPLATE = """## Topic
 ## Participant Perspectives
 {stances}
 
+## Final Positions
+Each seat's final position: what it stated in the last speech footer of its own that the hub
+could read, with the round it was said in, the confidence it gave and what it said would change
+its mind. A seat named with none stated no position the hub could read. The positions are the
+seats' own words, not verified facts.
+{positions}
+
 ## Claim Ledger
 The hub's record of every claim (label, state, seat letter), reply and question, closed after the
 last round. States are computed in code; you cannot change them.

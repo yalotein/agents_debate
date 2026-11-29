@@ -182,9 +182,13 @@ def test_a_seats_duties_stay_inside_the_fence_when_the_ledger_is_cut():
     told = obligations(log, "A")
     assert told == [{"label": "Q1", "by": "B"}]
     block = ledger_section("A", log, told)
-    assert "[... cut]" in block
+    # The 12,000-character cut names its part (I-096; ruling F106): the marker is the ledger's
+    # last line inside the fence.
+    marker = "[... cut, at 12,000 characters: the end of the claim ledger]"
+    assert block.count("[... cut") == 1 and marker in block
     fence = block[block.index("<<<BEGIN") :]
     assert "QUESTION TEXT" in fence and "A1 [open] seat A" in fence
+    assert fence.splitlines()[-2] == marker
 
 
 def test_an_opener_cannot_reply_to_or_ask_about_a_claim_it_was_not_shown():

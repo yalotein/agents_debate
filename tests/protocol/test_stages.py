@@ -221,5 +221,12 @@ def test_an_instruction_holds_the_last_two_rounds_and_at_most_120000_characters(
             state["messages"].append(create_message("Ben", text, state))
     agent.generate_response(state)
     sent = provider.instructions[0]
-    assert len(sent) <= 120_000 and "[... cut]" in sent
+    # The cut by the whole instruction names its part, as the judge's does (I-096; ruling F106).
+    marker = (
+        "[... cut, to keep this instruction within its cap of 120,000 characters: "
+        "the oldest part of the discussion history]\n"
+    )
+    assert len(sent) <= 120_000 and sent.count("[... cut") == 1 and marker in sent
+    history = sent[sent.index("## Recent Discussion History") : sent.index("## Current Status")]
+    assert history.index(marker) > history.index("<<<BEGIN")  # at the cut, in the history's fence
     assert "round 4 speech 2" in sent and "round 2 speech" not in sent  # older rounds: ledger

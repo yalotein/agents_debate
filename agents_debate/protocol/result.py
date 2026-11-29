@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 import re
-from typing import Any, Literal, Optional
+from typing import Any, Iterable, Literal, Mapping, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -396,3 +396,39 @@ def build(
                  for item in recalled.get("carried") or []
                  for state, label in (own_state(ledger, item),)],  # fmt: skip
     )  # fmt: skip
+
+
+def positions_text(
+    messages: Iterable[Mapping[str, Any]], seats: Mapping[str, Mapping[str, Any]]
+) -> list[str]:
+    """Each seat's final position as one line for a prompt (design 11 section 7): ``positions``
+    as ``build`` reads it, here from the transcript (``messages``, an accepted speech keeping its
+    parsed footer in ``metadata``) and the engine's ``seats``. A line holds the position a seat
+    stated in the last footer of its own that parsed, the round it was said in, the confidence it
+    gave and what it said would change its mind; a seat that never spoke, or whose footers never
+    parsed, is named as having none. The transcript keeps a speech's prose alone, so the judge
+    reads a footer nowhere else. One line per seat, in seat order, whatever line breaks its texts
+    hold; the texts are the seat's own, so the caller fences the block and may cut its end."""
+    last: dict[str, tuple[Any, dict[str, Any]]] = {}
+    lines: list[str] = []
+    for message in messages:
+        footer = (message.get("metadata") or {}).get("footer")
+        if footer and message.get("agent_name") in seats:
+            last[message["agent_name"]] = (message.get("round_number"), footer)
+    for name, seat in seats.items():
+        stance = getattr(seat["stance"], "value", seat["stance"])
+        who = f"{seat.get('letter') or name} {stance}: "
+        if name not in last:
+            lines.append(f"{who}(no final position)")
+            continue
+        round_, footer = last[name]
+        sure = (
+            f", confidence {footer['confidence']}" if footer.get("confidence") is not None else ""
+        )
+        move = (
+            f" Would change its mind: {' '.join(footer['would_change_my_mind'].split())}"
+            if footer.get("would_change_my_mind")
+            else ""
+        )
+        lines.append(f"{who}{' '.join(footer['position'].split())} (round {round_}{sure}){move}")
+    return lines

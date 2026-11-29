@@ -3,8 +3,10 @@
 The judge's instruction is bounded like a debater's, and what the cap leaves out is named in it.
 Beside the transcript and the closed claim ledger it carries two more inputs, each built by one
 function of ``protocol/ledger.py``: the evidence table (each source the ledger holds for a claim
-or for a reply to one, with the states the hub measured) and the hub's blind spots. Every text an
-agent or a person wrote sits inside a fence.
+or for a reply to one, with the states the hub measured) and the hub's blind spots. A third input
+is each seat's final position (``positions_text`` in ``protocol/result.py``): what a seat stated
+in the last footer of its own that parsed, which the transcript does not carry, since a speech is
+stored as its prose. Every text an agent or a person wrote sits inside a fence.
 """
 
 import re
@@ -20,6 +22,7 @@ HEADINGS = (
     "## Human decision brief",
     "## Discussion So Far",
     "## Participant Perspectives",
+    "## Final Positions",
     "## Claim Ledger",
     "## Evidence Table",
     "## Blind Spots",
@@ -101,6 +104,11 @@ def debate(mark="") -> dict:
     for name, text in (("Ana", "Split by layer."), ("Bo", "The full run catches more."),
                        ("Cy", "Measure it first.")):  # fmt: skip
         state["messages"].append(create_message(t(name), t(text), state))
+    # Ana's parsed footer, as an accepted speech keeps it (``engine/accept.py``).
+    state["messages"][0]["metadata"]["footer"] = {
+        "position": t("Split by layer, priced first."), "confidence": 0.7,
+        "would_change_my_mind": t("A full run under five minutes."),
+    }  # fmt: skip
     state["ledger"] = ledger(mark)
     return state
 
@@ -115,16 +123,64 @@ def asked(state) -> str:
 def test_the_judge_is_given_the_evidence_table_and_the_blind_spots():
     instruction = asked(debate())
     at = [instruction.index(heading) for heading in HEADINGS]
-    assert at == sorted(at)  # the two tables follow the ledger and come before the duties
-    table = instruction[at[5] :]
+    assert at == sorted(at)  # the final positions follow the stances, the two tables the ledger
+    positions = instruction[at[4] : at[5]]
+    assert "A support: Split by layer, priced first. (round 3, confidence 0.7)" in positions
+    assert "Would change its mind: A full run under five minutes." in positions
+    assert "B oppose: (no final position)" in positions  # a speech with no footer that parsed
+    table = instruction[at[6] :]
     assert S1 in table.splitlines() and S2 in table.splitlines()
     assert "Claims with no source in the ledger: A2, B1" in table
-    spots = instruction[at[6] :]
+    spots = instruction[at[7] :]
     assert "room_flag: Nobody priced it." in spots
     assert "unexamined_claim [C1]: Measure first." in spots
     assert "unanswered_question [Q1]: Which suite?" in spots
     # Under the cap nothing is left out: the oldest speech is there and no part is named as cut.
     assert "Split by layer." in instruction and "[... cut" not in instruction
+
+
+def test_the_judge_is_given_each_seats_final_position_and_a_seat_with_none_is_named():
+    """Design 11 line 238's "each seat's final position": the last footer of a seat's speeches that
+    parsed, as the result document's ``positions`` reads it (design 11 section 8). The transcript
+    keeps a speech's prose alone, so the judge reads a footer nowhere else. Ann's round-2 footer
+    is its last; Ben's round-2 speech carries none, so its round-1 footer stands; Cy gave no
+    confidence and said nothing of what would change its mind; Dee never spoke."""
+    from agents_debate.agents.provider_agent import ProviderAgent
+    from agents_debate.core.state import DebateStage
+    from agents_debate.engine.speaker import create_agent_node
+    from tests.protocol.test_ledger import Scripted, speech, step
+
+    a = Scripted(
+        speech(position="Remote work raises output.", confidence=0.7),
+        speech(position="Meetings cost more than offices do.", confidence=0.6,
+               would_change_my_mind="A trial with few meetings."),
+    )  # fmt: skip
+    b = Scripted(speech(position="The commute costs hours.", confidence=0.8), "No footer here.")
+    c = Scripted(speech(position="Measure the baseline first."))
+    seats = [("Ann", a, "support"), ("Ben", b, "oppose"), ("Cy", c, "neutral"),
+             ("Dee", Scripted(), "support")]  # fmt: skip
+    state = create_initial_state(
+        "Remote work?", [{"name": n, "stance": s} for n, _, s in seats], {}
+    )
+    nodes = {n: create_agent_node(ProviderAgent(n, "p", provider=p)) for n, p, _ in seats}
+    for stage, round_, names in ((DebateStage.OPENING, 1, ("Ann", "Ben", "Cy")),
+                                 (DebateStage.REBUTTAL, 2, ("Ann", "Ben"))):  # fmt: skip
+        state["current_stage"], state["current_round"] = stage, round_
+        for name in names:
+            state = step(state, nodes[name])
+
+    instruction = asked(state)
+    at = [instruction.index(heading) for heading in HEADINGS]
+    section = instruction[at[4] : at[5]]  # "## Final Positions" up to "## Claim Ledger"
+    said = [line for line in section.splitlines() if re.match(r"[A-D] \w+: ", line)]
+    assert said == [
+        "A support: Meetings cost more than offices do. (round 2, confidence 0.6)"
+        " Would change its mind: A trial with few meetings.",
+        "B oppose: The commute costs hours. (round 1, confidence 0.8)",
+        "C neutral: Measure the baseline first. (round 1)",
+        "D support: (no final position)",
+    ]
+    assert "Meetings cost more than offices do." not in instruction[at[2] : at[4]]  # prose only
 
 
 def test_the_judge_of_the_scripted_debate_of_design_11_is_given_its_three_blind_spots():
@@ -273,18 +329,95 @@ def test_over_the_cap_the_blind_spots_then_the_evidence_then_the_ledger_give_way
     ]
 
 
+def test_over_the_cap_the_final_positions_give_way_last_and_are_named():
+    """Eight seats, each at the footer's own bounds (a position of 300 characters and 600 of what
+    would change its mind), beside a brief no config allows: the transcript, the blind spots, the
+    evidence table and the ledger give way first, as in any long debate, and only when the cap
+    still reaches the final positions does their end go, whole lines, named above the fence."""
+    from agents_debate.protocol.ledger import (
+        blind_spots_text,
+        close,
+        evidence_text,
+        ledger_items,
+    )
+
+    state = create_initial_state("T?", [{"name": f"Seat {s}"} for s in "ABCDEFGH"], {})
+    for s in "ABCDEFGH":
+        message = create_message(f"Seat {s}", f"speech {s}", state)
+        message["metadata"]["footer"] = {
+            "position": f"{s} stands here " + "p" * 285,
+            "confidence": 0.5,
+            "would_change_my_mind": f"{s} would move " + "w" * 585,
+        }
+        state["messages"].append(message)
+    state["ledger"] = ledger()
+    state["description"] = "b" * 108_000  # about half the positions give way at this size
+    instruction = asked(state)
+
+    assert len(instruction) <= INSTRUCTION_CHARS
+    kept = [s for s in "ABCDEFGH" if f"{s} stands here" in instruction]
+    # whole lines, and the first seats' that stay
+    assert 0 < len(kept) < 8 and kept == list("ABCDEFGH")[: len(kept)]
+    closed = ledger() + close(ledger())
+    gone = (
+        ("the oldest 8 entries", "transcript"),
+        (f"the last {8 - len(kept)} lines", "final positions"),
+        (f"the last {len(ledger_items(closed))} items", "claim ledger"),
+        (f"the last {len(evidence_text(closed).splitlines())} lines", "evidence table"),
+        (f"the last {len(blind_spots_text(closed).splitlines())} lines", "blind spots"),
+    )
+    assert re.findall(r"\[\.\.\. cut[^\n]*\]", instruction) == [
+        "[... cut, to keep this instruction within its cap of 120,000 characters:"
+        f" {what} of the {part}]"
+        for what, part in gone
+    ]
+
+
 def test_every_text_an_agent_or_a_person_wrote_is_inside_a_fence():
     mark = "ZZ-UNFENCED"
     instruction = asked(debate(mark))
     for part in ("Split the test suite?", "Decide by Friday.", "Ana", "advocate",
                  "Split by layer.", "CI time halves.", "Only unit tests.", "Which suite?",
-                 "Nobody priced it.", "CI report"):  # fmt: skip
+                 "Nobody priced it.", "CI report", "Split by layer, priced first.",
+                 "A full run under five minutes."):  # fmt: skip
         assert f"{mark} {part}" in instruction, part  # it reached the judge ...
     assert f"{mark}-x" in instruction and f"{mark}-y" in instruction
     fences = list(FENCE.finditer(instruction))
     assert instruction.count("<<<BEGIN") == len(fences) == instruction.count("<<<END")
     found = [m.start() for m in re.finditer(re.escape(mark), instruction)]
     assert all(any(f.start(2) <= at < f.end(2) for f in fences) for at in found)  # ... in a fence
+
+
+def test_a_seats_final_position_is_one_line_whatever_its_texts():
+    """A footer's texts are the seat's, and may break lines: each line of the list is still one
+    line, with the hub's own letter and stance first; a message of no seat, the room's, is no
+    seat's position."""
+    from agents_debate.protocol.result import positions_text
+
+    def seat(letter, stance):
+        return {"letter": letter, "stance": stance}
+
+    def said(name, round_, **footer):
+        return {"agent_name": name, "round_number": round_,
+                "metadata": {"footer": {"position": "p", **footer}}}  # fmt: skip
+
+    cy = said("Cy", 2, position="Measure\n  it   first.", confidence=0.4,
+              would_change_my_mind="A priced\ntrial.")  # fmt: skip
+    dee = said("Dee", 3, position="Split\nby layer.")
+    human = {"agent_name": "Human", "round_number": 3, "metadata": {"footer": {"position": "p"}}}
+    seats = {"Cy": seat("C", "neutral"), "Dee": seat("D", "support"), "En": seat("E", "oppose")}
+
+    assert positions_text([human, cy, dee], seats) == [
+        "C neutral: Measure it first. (round 2, confidence 0.4)"
+        " Would change its mind: A priced trial.",
+        "D support: Split by layer. (round 3)",
+        "E oppose: (no final position)",
+    ]
+    assert positions_text([human], seats) == [
+        "C neutral: (no final position)",
+        "D support: (no final position)",
+        "E oppose: (no final position)",
+    ]
 
 
 def test_the_evidence_table_is_one_line_per_source_with_the_states_the_hub_measured():
