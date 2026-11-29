@@ -4,7 +4,9 @@ canary prints REFUSED.
 Ruling F35 (D6, E13): no Codex debater runs until a Codex read canary prints REFUSED on the
 host, whatever ``AD_ENABLE_CODEX`` says. Since wave L row L.5 (I-082) that canary exists and the
 runner, the service and the in-process provider read its verdict, with the switch (rulings F98
-and F99); ``seat`` still refuses the kind. Every guide that names the switch says both, and
+and F99); since wave M row M.4 (I-093) ``seat --provider codex`` reads it too, in its own
+process, refused without the switch and while the canary prints other than REFUSED
+(``tests/test_seat_codex.py``). Every guide that names the switch says both, and
 none says again that the switch alone lets a debater run, that one face still offers Codex, or
 that no canary exists.
 """
@@ -64,8 +66,11 @@ def test_provider_example_offers_both_cli_backends():
 def test_no_guide_documents_a_codex_command_to_run():
     """Review F12 asked every documented `--provider codex` command to name the switch, which
     then let the provider run (R2 lenses:ADSEC-2). Codex runs only where its read canary prints
-    REFUSED (ruling F35): a guide documents no such command to run, and a line that names one
-    says it is refused."""
+    REFUSED (ruling F35): a line that names such a command says it is refused. Since wave M row
+    M.4 one is offered under the two gates, `agents-debate seat --provider codex`, and each line
+    that names it says when it is refused (without the switch; while the canary prints other than
+    REFUSED). This read sees two English words only: the Chinese guides say the refusal in their
+    own (拒绝), which it does not read."""
     root = Path(__file__).resolve().parents[1]
     docs = [
         root / "README.md", root / "README_zh.md", *sorted((root / "docs").glob("*.md")),

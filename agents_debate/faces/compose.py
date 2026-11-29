@@ -13,14 +13,16 @@ ends with the result: the ``result.get`` body on stdout with ``--json``. Exit 0 
 JSON lines with ``--json``, resuming after ``SEQ``; it exits 0 when the debate ends, and at once
 after the newest event when it had already ended.
 
-``seat --agent NAME --provider claude_code [--once]`` seats the agent CLI logged in on this
+``seat --agent NAME --provider claude_code|codex [--once]`` seats an agent CLI logged in on this
 machine in a connected seat. It holds a seat token only (``sk_ad_seat_``, ruling B5), read from
 ``--seat-token-stdin``, a ``--seat-token-file`` nobody else may read (mode 600), or
-``AGENTS_DEBATE_SEAT_TOKEN``; it refuses any other credential. It runs the read canary first
-(E13), then loops: ``turns.next`` (25 s long poll, also the heartbeat), the local CLI in a
-scratch folder with the product's sandbox flags, ``turns.submit`` (retried on a network error
-until the deadline) or ``turns.decline`` with the CLI's error code. Exit 0 when stopped by the
-user or after one turn with ``--once``. No ``--model`` (ruling F4): the CLI's own default.
+``AGENTS_DEBATE_SEAT_TOKEN``; it refuses any other credential. It runs the read canary of its
+CLI first (E13; ``codex`` only with ``AD_ENABLE_CODEX=1``, ruling F35, and refused with the
+runner's words and exit codes), then loops: ``turns.next`` (25 s long poll, also the heartbeat),
+the local CLI through the engine's provider for ``--provider`` (its class, its sandbox, a scratch
+folder of its own), ``turns.submit`` (retried on a network error until the deadline) or
+``turns.decline`` with the CLI's error code. Exit 0 when stopped by the user or after one turn
+with ``--once``. No ``--model`` (ruling F4): the CLI's own default.
 """
 
 from __future__ import annotations
@@ -318,16 +320,20 @@ def seat_token(ns: argparse.Namespace, lang: str) -> str | None:
 
 
 def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
-    from ..runner.canary import REFUSED, read_canary, refusal
+    from ..providers.codex_provider import codex_enabled
+    from ..runner.canary import REFUSED, read_canary, read_codex_canary, refusal
     from .cli import Client, _url
 
-    if ns.provider == "codex":  # a turn is run on the Claude Code CLI alone (``_speak``)
-        _say("cli.seat.codex_off", lang)
+    codex = ns.provider == "codex"
+    if codex and not codex_enabled():  # D6: the switch, read before anything is asked
+        print(tr("cli.runner.codex_off", lang, prog="seat"), file=sys.stderr)
         return 2
     token = seat_token(ns, lang)
     if token is None:
         return 2
-    verdict, lines = read_canary()
+    # The read canary of the CLI the seat runs (E13; ruling F35 for Codex), refused as the runner
+    # refuses: the report, then its own words under the seat's name, exit 1.
+    verdict, lines = read_codex_canary() if codex else read_canary()
     if verdict != REFUSED:
         refusal(lines, "seat", ns.provider, lang)
         return 1
@@ -346,21 +352,24 @@ def seat(ns: argparse.Namespace, _parser: Any, lang: str) -> int:
                 return exit_code(turn["error"]["code"], status)
             if status == 204 or turn is None:
                 continue
-            _speak(client, turn, workspace, lang)
+            _speak(client, turn, workspace, lang, ns.provider)
             if ns.once:
                 return 0
     except KeyboardInterrupt:
         return 0
 
 
-def _speak(client: Any, turn: dict, workspace: str | None, lang: str) -> None:
-    from ..providers.claude_code_provider import ClaudeCodeProvider
+def _speak(client: Any, turn: dict, workspace: str | None, lang: str, kind: str) -> None:
+    from ..providers import create_provider
 
     _say("cli.seat.turn", lang, turn=turn["turn_id"], round=turn["round"], stage=turn["stage"])
     deadline = datetime.fromisoformat(turn["deadline_at"])
     left = int((deadline - datetime.now(UTC)).total_seconds())
-    provider = ClaudeCodeProvider(
-        web_search=bool(turn["policy"].get("web_search")), timeout=max(10, left - 10)
+    # The engine's own class for the kind (``PROVIDERS``, as ``create_provider_agent`` takes it):
+    # a Codex turn gets the ``CodexProvider``'s read-only sandbox and scratch folder as a runner's
+    # Codex debater does (wave M row M.4), and no model is named (ruling F4).
+    provider = create_provider(
+        kind, web_search=bool(turn["policy"].get("web_search")), timeout=max(10, left - 10)
     )
     try:
         result = provider.call_agent(turn["instruction"], turn["system_prompt"] or None)

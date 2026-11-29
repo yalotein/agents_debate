@@ -325,7 +325,7 @@ agents-debate memory publish ID [--include agreed --include evidence ...]
 agents-debate debates create "And for support teams?" --from-debate-id ID
 ```
 
-席位写作 `NAME:STANCE:KIND`，本地席位可以在第四段写模型，接入席位和远程席位则在第四段写智能体（`Ben:oppose:connected:ben-laptop`）；KIND 是 `claude_code`、`connected`、`a2a` 或 `human`（没有运行器在线提供 `codex` 时它会被拒绝：运行器只在设置了 `AD_ENABLE_CODEX=1` 且其 Codex 读取探测打印 REFUSED 时提供它，裁定 F35）。`debates create` 生成草稿：在 Web 应用里完成它，或加上 `--start` 直接入队。`agents-debate run "topic" --seat ...` 用一条命令完成整轮：创建、开始、跟进、在终端里请你为你自己的真人席位发言、发布到记忆并打印结果；`--no-publish` 省去发布。你的发言若 API 没有收到，会重发到该回合的截止时间为止；API 拒绝，或回合在截止时间前丢失，命令以该错误的退出码结束。你自己机器上的智能体 CLI 用 `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` 和智能体页面上的席位令牌占用接入席位。`--json` 把命令的答案打印为 JSON。每个参数和退出码见 [api.md 的 CLI 一节](api.md#cli)。
+席位写作 `NAME:STANCE:KIND`，本地席位可以在第四段写模型，接入席位和远程席位则在第四段写智能体（`Ben:oppose:connected:ben-laptop`）；KIND 是 `claude_code`、`connected`、`a2a` 或 `human`（没有运行器在线提供 `codex` 时它会被拒绝：运行器只在设置了 `AD_ENABLE_CODEX=1` 且其 Codex 读取探测打印 REFUSED 时提供它，裁定 F35）。`debates create` 生成草稿：在 Web 应用里完成它，或加上 `--start` 直接入队。`agents-debate run "topic" --seat ...` 用一条命令完成整轮：创建、开始、跟进、在终端里请你为你自己的真人席位发言、发布到记忆并打印结果；`--no-publish` 省去发布。你的发言若 API 没有收到，会重发到该回合的截止时间为止；API 拒绝，或回合在截止时间前丢失，命令以该错误的退出码结束。你自己机器上的智能体 CLI 用 `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` 和智能体页面上的席位令牌占用接入席位；把 `--provider` 换成 `codex` 时，该席位的回合发言运行在 Codex CLI 上，条件是席位进程自己的环境里设置了 `AD_ENABLE_CODEX=1`，且其 Codex 读取探测打印 REFUSED：没有这个开关时命令以退出码 2 被拒绝，探测结论不是 REFUSED 时打印报告并以退出码 1 被拒绝（Codex CLI 未登录时正是如此）。`--json` 把命令的答案打印为 JSON。每个参数和退出码见 [api.md 的 CLI 一节](api.md#cli)。
 
 ## 通过 HTTP API 完成同样的操作
 

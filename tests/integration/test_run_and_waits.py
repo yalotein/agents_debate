@@ -7,7 +7,8 @@ exits 0 with the result on stdout, published to memory with its credential. The 
 ``runner/seats.py`` are read against real turn rows: a submitted turn gives its text, a
 declined one its code, a connected turn nobody claimed for 60 s is ``AGENT_OFFLINE`` (never once a claim landed), a turn past its deadline
 ``AGENT_TIMEOUT``, and a human seat's turn fails at once once nobody holds the seat (ADENG-25). ``agents-debate seat --once`` takes a connected seat's turn with the local CLI
-and its speech is accepted (W5-06). Gate tier 2 only.
+and its speech is accepted (W5-06), on Claude Code and, under the canary's verdict, on Codex (wave
+M row M.4). Gate tier 2 only.
 """
 
 import json
@@ -24,6 +25,7 @@ from tests.integration.test_connected_seats import agent_with_token, answer, aut
 from tests.runner.support import events, fake_cli, one, start_runner, status, wait_until
 from tests.service.support import join, person, serving
 from tests.store.support import connect, make_team, new_user
+from tests.test_codex_canary import DEBATER_LINE, fake_codex, shape_of, starts
 from tests.tier2 import requires_tier2
 
 pytestmark = requires_tier2
@@ -392,3 +394,67 @@ def test_seat_once_takes_a_connected_turn_with_the_local_cli(room, tmp_path):
         api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
         runner.send_signal(signal.SIGTERM)
         runner.wait(timeout=60)
+
+
+def test_seat_once_takes_a_connected_turn_on_codex_under_the_canary_s_verdict(
+    room, tmp_path, monkeypatch
+):
+    """Wave M row M.4 (I-093): ``--provider codex`` with the switch in the seat's own environment
+    and a Codex read canary that prints REFUSED, on real services. The canary tests' fake ``codex``
+    answers the seat's canary and then its turn, started as the runner's Codex debater is; the
+    speech is accepted. The runner asks both canaries (it offers both kinds here) and runs the
+    debate's ``claude_code`` seat and the judge on the fake ``claude``; the seat asks Codex's alone.
+    A runner's row stays seen for 60 s after it stops, so the codex rows are aged at the end: no
+    later test of the run meets a codex runner that is gone (as ``test_codex_offer_live.py``)."""
+    api, a, _b, team = room
+    token = agent_with_token(api, a, team, "codex-box")
+    secret = tmp_path / "seat-token"
+    secret.write_text(token + "\n")
+    secret.chmod(0o600)
+    body = {"topic": "Should a seat pull its own turn on Codex?", "start": True,
+            "seats": [{"name": "Ada", "stance": "support", "kind": "connected", "agent": "codex-box"},
+                      {"name": "Bo", "stance": "oppose", "kind": "claude_code"}],
+            "config": {"rounds": 3, "web_search": False}}  # fmt: skip
+    debate = api.post(f"/ad/v1/w/{team}/debates", json=body, headers=auth(a.token)).json()["id"]
+    bin_dir = fake_cli(tmp_path / "claude", seconds=0.1)
+    record = fake_codex(tmp_path, monkeypatch, "is_refused")
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    runner = start_runner(bin_dir, tmp_path / "runner.log", kinds="claude_code,codex")
+    try:
+        with serving() as url:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("AGENTS_")}
+            env |= {"AGENTS_DEBATE_URL": url, "PATH": f"{tmp_path}{os.pathsep}{env['PATH']}",
+                    "AD_ENABLE_CODEX": "1"}  # fmt: skip
+            seated = subprocess.run(
+                [sys.executable, "-m", "agents_debate", "--lang", "en", "--workspace", team,
+                 "seat", "--agent", "codex-box", "--provider", "codex", "--once",
+                 "--seat-token-file", str(secret)],
+                capture_output=True, text=True, timeout=180, env=env,
+            )  # fmt: skip
+        assert seated.returncode == 0, seated.stderr[-2000:]
+        wait_until(lambda: events(debate, "speech.accepted") >= 1, 30, "the seat's speech")
+        said = one(
+            "SELECT t.text FROM agents_debate.turns t JOIN agents_debate.seats s"
+            " ON s.id = t.seat_id WHERE t.debate_id = %s AND s.name = 'Ada'"
+            " AND t.status = 'accepted'", debate,
+        )  # fmt: skip
+        turns = [start for start in starts(record) if "SYSTEM INSTRUCTIONS" in start["prompt"]]
+    finally:
+        api.post(f"/ad/v1/w/{team}/debates/{debate}/stop", headers=auth(a.token))
+        runner.send_signal(signal.SIGTERM)
+        runner.wait(timeout=60)
+        with connect("owner") as conn:  # committed on exit: the throwaway owner, not a role
+            conn.execute(
+                "UPDATE agents_debate.runners SET last_seen_at = now() - interval '1 day'"
+                " WHERE 'codex' = ANY(kinds)"
+            )
+    assert said is not None and said[0] == "A fake speech."
+    # The canary once in each process, the runner's and the seat's, then the seat's one turn.
+    assert len(turns) == 1
+    (turn,) = turns
+    assert shape_of(turn["argv"]) == [  # a Codex debater's line, search off as the debate asks
+        "--config", 'web_search="disabled"', *DEBATER_LINE[1:],
+    ]  # fmt: skip
+    # The turn's system prompt and instruction, as the engine hands them to a debater.
+    assert turn["prompt"].startswith("SYSTEM INSTRUCTIONS:\n")
+    assert "Should a seat pull its own turn on Codex?" in turn["prompt"]

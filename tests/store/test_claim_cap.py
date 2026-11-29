@@ -205,6 +205,41 @@ def test_a_workspace_s_own_debate_whose_lease_ran_out_is_taken_back_and_no_queue
     assert place is not None and place.debate_id == waiting
 
 
+def test_a_runner_claims_only_the_debates_whose_local_kinds_it_offers(rooms):
+    """NEW-710 (wave M row M.4): a runner asked for ``codex`` alone, or ``a2a`` alone, asks no
+    Claude canary, so nothing may hand it a debate with a ``claude_code`` seat. The claim takes a
+    debate only while its ``local_kinds`` (what ``debates.start`` wrote: the kinds of its local and
+    a2a seats) are among the runner's kinds, the oldest first; ``debate.started`` names the runner
+    and its epoch, and no kind. A debate whose seats need no local kind (connected, human) is
+    every runner's."""
+    claude, codex, mixed = (
+        seed(rooms, order, kinds=kinds)
+        for order, kinds in enumerate(("claude_code", "codex", "claude_code,codex"), 1)
+    )
+    pulled = seed(rooms, 4, kinds="")
+
+    def takes(kinds: list[str]) -> str | None:
+        claim = store.claim("kinds-runner", kinds)
+        if claim is None:
+            return None
+        (started,) = one(
+            "SELECT payload FROM agents_debate.events WHERE debate_id = %s"
+            " AND type = 'debate.started'",
+            claim.debate_id,
+        )
+        assert started == {"runner_id": "kinds-runner", "epoch": claim.epoch}
+        ends(claim.debate_id)  # its place is free for the next claim
+        return claim.debate_id
+
+    assert takes(["codex"]) == codex  # the claude_code debate, older, waits for another runner
+    assert takes(["codex"]) == pulled
+    assert takes(["codex"]) is None and status(claude) == status(mixed) == ("queued", None)
+    assert takes(["a2a"]) is None
+    assert takes(["claude_code"]) == claude
+    assert takes(["claude_code"]) is None  # the mixed one holds a codex seat
+    assert takes(["claude_code", "codex"]) == mixed
+
+
 def test_a_debate_whose_lease_ran_out_holds_no_place(rooms):
     """What counts for the cap is a lease that stands. A debate still ``running`` whose runner's
     lease ran out holds no place, whoever offers its kinds: the workspace's queued debates are

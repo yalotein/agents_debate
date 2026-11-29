@@ -82,9 +82,9 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 
 - **[agents_memory](https://github.com/yalotein/agents_memory)（必需，请先安装并启动）：** 提供账号登录、空间、承载 `agents_debate` schema 的 Postgres 数据库，以及跨场共享记忆。没有脱离 `agents_memory` 的单机模式；当 `agents_memory` 或其数据库不可达时，`agents-debate serve`、`agents-debate runner` 和 `agents-debate doctor` 会直接输出明确报错并退出。
 - **Python 3.13+**（构建 Web 应用需要 **Node 20+ 与 pnpm**）
-- **[Claude Code CLI](https://claude.ai/code)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）。Codex 席位只在运行器的 Codex 读取探测打印 REFUSED 的地方运行：见下文
+- **[Claude Code CLI](https://claude.ai/code)** 已安装并登录（辩手与裁判由本机 CLI 驱动，无需任何模型 API Key）。Codex 席位只在其主机的 Codex 读取探测打印 REFUSED 的地方运行：见下文
 
-除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。只有在设置了 `AD_ENABLE_CODEX=1` 且 Codex 读取探测在本机打印 REFUSED 的地方才提供 Codex（裁定 F35），因为它的沙箱只阻止写入、不阻止读取：运行器启动时运行该探测，只在它打印 REFUSED 时提供该种类；服务只在这样的运行器在线时接受 Codex 席位（否则回答 `NO_RUNNER_FOR_KIND`）；进程内引擎的 `CodexProvider`（Python API）在启动辩手前也会询问它。`python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` 打印该结论（0 REFUSED、1 LEAKED、3 INCONCLUSIVE）；Codex CLI 未登录时结论为 INCONCLUSIVE，因此在所有者登录 Codex 且该主机证明沙箱成立之前，没有 Codex 席位会运行。
+除非有人停止，辩论会跑完全部轮次；只有主张账本收敛（发言脚注全部可读、没有待答事项，且账本不为空）时才会提前进入总结轮。裁判始终在本场辩论的 CLI 上运行（关闭联网搜索）；若未写出可读的裁决，结果会如实标明“未生成综合结论”，而不是使用模板。辩手使用的 CLI 必须已安装并登录。CLI 辩手默认启用联网搜索，可通过 `--no-web-search` 关闭；Codex 搜索不会赋予超出其只读沙箱策略的文件写权限。只有在设置了 `AD_ENABLE_CODEX=1` 且 Codex 读取探测在本机打印 REFUSED 的地方才提供 Codex（裁定 F35），因为它的沙箱只阻止写入、不阻止读取：运行器启动时运行该探测，只在它打印 REFUSED 时提供该种类；服务只在这样的运行器在线时接受 Codex 席位（否则回答 `NO_RUNNER_FOR_KIND`）；进程内引擎的 `CodexProvider`（Python API）在启动辩手前也会询问它，`agents-debate seat` 以 `codex` 作为 `--provider` 时，在进入循环前也会询问它（接入席位的回合发言在席位持有者的机器上运行，开关设在席位进程自己的环境里；没有设置这个开关，或探测未打印 REFUSED 时，该命令被拒绝）。`python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` 打印该结论（0 REFUSED、1 LEAKED、3 INCONCLUSIVE）；Codex CLI 未登录时结论为 INCONCLUSIVE，因此在所有者登录 Codex 且该主机证明沙箱成立之前，没有 Codex 席位会运行。
 
 ### 启动步骤（安装与启动顺序）
 

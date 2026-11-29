@@ -2,7 +2,9 @@
 
 Design 10 section 5, ruling B10. The runner opens no port and holds no user credential: it
 talks to the store as ``ad_runner`` (``AD_RUNNER_DSN``) and to agent CLIs on this machine. At
-start it runs the read canary (E13) and offers a kind only when the canary was refused; it
+start it runs the read canary of each kind it was asked for (E13) and offers a kind only when its
+canary was refused; a kind ``--kinds`` does not name is neither offered nor asked for, so a runner
+for ``codex`` or ``a2a`` alone needs no Claude Code CLI (NEW-710). It
 offers ``a2a`` (remote agents, design 11 section 9.2) only with a valid Fernet ``AD_SECRET_KEY``,
 which must be the one the API seals credentials with: a turn whose credential it does not open
 fails ``AGENT_AUTH``. ``codex`` it offers only with ``AD_ENABLE_CODEX=1`` and when the Codex read
@@ -71,15 +73,20 @@ def main(argv: list[str] | None = None) -> int:
     from ..utils.diagnostics import keep_credentials_out_of_logs
 
     keep_credentials_out_of_logs()  # on the handler just made: no record logs a credential
+    # Each kind's read canary is asked for that kind alone (NEW-710): a runner asked for `codex`
+    # or `a2a` alone needs no Claude Code CLI. The claim hands it no debate with a seat of a kind
+    # it does not offer (`ad_claim_debate`, `local_kinds <@ kinds`), and the judge it starts is a
+    # judge seat's kind or a local debater's, so no CLI of a kind not asked for is started.
     if "codex" in kinds:  # ruling F35: asked as Claude's canary is, below
         verdict, lines = read_codex_canary()
         if verdict != REFUSED:
             refusal(lines, "runner", "codex", lang)
             return 1
-    verdict, lines = read_canary()
-    if verdict != REFUSED:
-        refusal(lines, "runner", "claude_code", lang)
-        return 1
+    if "claude_code" in kinds:
+        verdict, lines = read_canary()
+        if verdict != REFUSED:
+            refusal(lines, "runner", "claude_code", lang)
+            return 1
     shutdown = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: shutdown.set())

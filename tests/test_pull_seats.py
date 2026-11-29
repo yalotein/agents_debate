@@ -1,7 +1,9 @@
 """Pull seats without services (rescue row 5.5; design 11 sections 2 and 9.3, ruling B5).
 
 ``agents-debate seat`` takes a seat token only, from stdin, a file nobody else may read, or
-``AGENTS_DEBATE_SEAT_TOKEN``, and refuses a member's key and Codex before it calls anything. A
+``AGENTS_DEBATE_SEAT_TOKEN``, and refuses a member's key before it calls anything; with
+``--provider codex`` and no ``AD_ENABLE_CODEX=1`` it refuses before any CLI is asked (the seat on
+Codex is ``tests/test_seat_codex.py``). A
 ``connected`` seat names its agent in the fourth ``--seat`` part. The engine seats connected and
 human seats on ``OfferedProvider``, which fails when no runner bound it, and builds no judge
 when nothing runs a CLI (ruling F20), and marks a human seat human in the engine state, so the

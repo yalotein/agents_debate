@@ -3,8 +3,10 @@
 ``serve --with-runner`` refuses a bind that is not loopback (B10) and gives its runner the
 kinds ``--kinds`` names, none by default (I-074); the runner offers ``codex`` only with
 ``AD_ENABLE_CODEX=1`` and when the Codex read canary printed REFUSED on its host (D6, E13,
-rulings F35 and F99), and asks that canary as it asks Claude's; a stored snapshot comes back as
-engine state with its enums, so a resumed moderator sees the same state an unbroken run would.
+rulings F35 and F99), and asks that canary as it asks Claude's; it asks only the canaries of the
+kinds ``--kinds`` names, so ``codex`` or ``a2a`` alone needs no Claude Code CLI (NEW-710); a
+stored snapshot comes back as engine state with its enums, so a resumed moderator sees the same
+state an unbroken run would.
 """
 
 import json
@@ -18,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 
 from agents_debate import runner
 from agents_debate.core.state import (
@@ -29,6 +32,8 @@ from agents_debate.core.state import (
 )
 from agents_debate.runner.drive import _stage
 from agents_debate.runner.store import restore, snapshot
+from tests.runner.support import fake_cli
+from tests.test_codex_canary import fake_codex
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess:
@@ -228,6 +233,90 @@ def test_the_runner_refuses_codex_with_the_switch_set_while_no_cli_can_conclude(
 
     assert code == 1 and offered == []
     assert "no Codex CLI was asked" in err and "the read canary was not refused for codex" in err
+
+
+@pytest.fixture
+def asked_canaries(monkeypatch, live_read_canary):
+    """Both read canaries real, on the fakes a test puts first on the PATH, and each ask recorded
+    by the canary's name: which kinds the runner asked for."""
+    from agents_debate.runner import canary
+
+    asked: list[str] = []
+    for name in ("claude_read_canary", "codex_read_canary"):
+
+        def asked_then_checked(*args, _name=name, _real=getattr(canary, name), **options):
+            asked.append(_name)
+            return _real(*args, **options)
+
+        monkeypatch.setattr(canary, name, asked_then_checked)
+    return asked
+
+
+def both_clis_refused(tmp_path, monkeypatch) -> None:
+    """A ``codex`` and a ``claude`` first on the PATH whose read canaries print REFUSED, the
+    fakes of ``tests/test_codex_canary.py`` and ``tests/runner/support.py``."""
+    fake_codex(tmp_path, monkeypatch, "is_refused")
+    bin_dir = fake_cli(tmp_path / "claude", seconds=0)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+
+def codex_seated(monkeypatch) -> None:
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    monkeypatch.setenv("AD_SECRET_KEY", Fernet.generate_key().decode())  # a2a's, thrown away
+
+
+#: ``--kinds`` and the canaries asked for it: Claude's for ``claude_code``, Codex's for ``codex``,
+#: none for ``a2a`` alone, and both for the two (Codex first, as the switch is read first).
+KINDS_AND_CANARIES = [
+    ("claude_code", ["claude_read_canary"]),
+    ("codex", ["codex_read_canary"]),
+    ("a2a", []),
+    ("claude_code,codex", ["codex_read_canary", "claude_read_canary"]),
+]
+
+
+@pytest.mark.parametrize(
+    ("kinds", "asked"), KINDS_AND_CANARIES, ids=[kinds for kinds, _ in KINDS_AND_CANARIES]
+)
+def test_the_runner_asks_only_the_canaries_of_the_kinds_it_offers(
+    monkeypatch, tmp_path, asked_canaries, kinds, asked
+):
+    """NEW-710: Claude's canary was asked whatever ``--kinds`` named. Each kind's own canary is
+    asked for that kind alone, and ``a2a`` alone asks neither."""
+    both_clis_refused(tmp_path, monkeypatch)
+    codex_seated(monkeypatch)
+
+    code, offered = runner_in_this_process(monkeypatch, kinds)
+
+    assert code == 0 and offered == [sorted(kinds.split(","))]
+    assert asked_canaries == asked
+
+
+@pytest.mark.parametrize("kinds", ["codex", "a2a"])
+def test_a_runner_that_offers_no_claude_code_seat_starts_where_claude_is_not_logged_in(
+    monkeypatch, tmp_path, capsys, asked_canaries, kinds
+):
+    """NEW-710: the runner needed a Claude Code CLI that passed the canary whatever it offered,
+    so ``--kinds codex`` and ``--kinds a2a`` did not start on a host without one. They start, and
+    no Claude CLI is asked: nothing hands them a debate with a ``claude_code`` seat, which the
+    claim leaves to a runner that offers the kind (``tests/store/test_claim_cap.py``)."""
+    fake_codex(tmp_path, monkeypatch, "is_refused")
+    claude = tmp_path / "claude"
+    claude.write_text(
+        "#!/bin/sh\ncat >/dev/null\n"
+        'echo \'{"type":"result","is_error":true,"result":"Not logged in"}\'\n'
+        "exit 1\n",  # fmt: skip
+        encoding="utf-8",
+    )
+    claude.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    codex_seated(monkeypatch)
+
+    code, offered = runner_in_this_process(monkeypatch, kinds)
+
+    assert code == 0 and offered == [kinds.split(",")]
+    assert "claude_read_canary" not in asked_canaries
+    assert "claude_code" not in capsys.readouterr().err
 
 
 def test_a_snapshot_comes_back_as_the_same_engine_state():

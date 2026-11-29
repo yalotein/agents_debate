@@ -280,6 +280,7 @@ agents-debate [--json] [--lang en|zh] [--url URL] [--workspace ID] [--api-key-st
   compositions: client-side chains of the commands above, with no logic of their own
   run TOPIC [create flags] [--no-publish] [--timeout S]      create --start, watch, memory publish, result show
   seat --agent NAME --provider claude_code|codex [--once]    loop: turns next -> local CLI in the sandbox -> turns submit
+                                                             (dated 2026-11-29, wave M row M.4, I-093: codex is built; the seat gates the kind as the runner does, in its own process: exit 2 without AD_ENABLE_CODEX=1, exit 1 while a Codex read canary prints other than REFUSED; a turn runs through the engine's CodexProvider, as a debater's does)
   debates export ID [--format md|json] [-o PATH]             debates get, events list (paged), result get, ledger get, then Markdown or a JSON bundle
                                                              (a composition, not a capability: ruling F75; the HTTP route and the MCP tool named here before 2026-11-24 are out)
 

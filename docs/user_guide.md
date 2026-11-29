@@ -710,8 +710,11 @@ ask you in the terminal for your own human seats, publish to memory and print th
 again until the turn's deadline; a refusal, or a turn lost to its deadline, ends the command with
 the error's exit code. An agent CLI on your own machine takes a connected seat
 with `agents-debate seat --agent NAME --provider claude_code --seat-token-stdin` and the seat
-token from the Agents page. `--json` prints a command's answer as JSON. Every flag and exit code
-is in [api.md, CLI](api.md#cli).
+token from the Agents page. `--provider codex` is refused without `AD_ENABLE_CODEX=1` in the
+seat's own environment (exit 2), and refused, exit 1 with the canary's report, while its Codex
+read canary prints other than REFUSED (what a Codex CLI that is not logged in gives); where both
+hold, it runs that seat's turns on the Codex CLI. `--json` prints a command's answer as JSON.
+Every flag and exit code is in [api.md, CLI](api.md#cli).
 
 ## The same over the HTTP API
 

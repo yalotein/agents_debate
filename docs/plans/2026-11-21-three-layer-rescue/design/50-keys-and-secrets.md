@@ -104,7 +104,7 @@ Lands in Wave 4 (API), Wave 5 (runner, seats) and Wave 10 (bridge). It keeps DSE
 | `agents-debate serve` (API) | `AD_DSN`, `AD_SECRET_KEY` (from Wave 9), `AD_PLATFORM_URL`, `AD_TRUSTED_PROXIES`. Dated 2026-11-27: `AD_PUBLIC_URL` left this row, since nothing read it (`7df6b2b`) | `AD_RUNNER_DSN`, `AD_MIGRATE_DSN`, the owner DSN |
 | `agents-debate runner` | `AD_RUNNER_DSN`, `AD_SECRET_KEY` (from Wave 9), `AD_ENABLE_CODEX` | `AD_DSN`, `AD_MIGRATE_DSN`, any `ams_` or `sk_am_` credential (must-not-ship 5) |
 | Debater CLI child | the allow-list in 3.4 | every `AD_*`, every DSN, every key |
-| `agents-debate seat` on a seat host | a seat token in `AGENTS_DEBATE_SEAT_TOKEN` (section 5) | a member's `sk_am_` key (B5) |
+| `agents-debate seat` on a seat host | a seat token in `AGENTS_DEBATE_SEAT_TOKEN` (section 5). Dated 2026-11-29 (wave M row M.4): `AD_ENABLE_CODEX` too, which `--provider codex` reads before any CLI is asked | a member's `sk_am_` key (B5) |
 | CLI or MCP client of a person | `AGENTS_MEMORY_API_KEY`, or the session saved by `agents-debate auth login` | server secrets |
 | Feishu bridge (Wave 10) | `FEISHU_*`, its own `sk_am_` key | DSNs, `AD_SECRET_KEY` |
 
@@ -253,7 +253,7 @@ Tags: YP = you provide. GEN = generated. AM = reused from AM (it lives in AM's `
 | `AD_PLATFORM_URL` | DEF on loopback, YP elsewhere | 4 | Every identity call (`/am/v1/me`, sign-in, teams, keys) and, from Wave 8, memory tools | Operator |
 | `AD_PUBLIC_URL` | YP off loopback | 4 (cookie), 5 (remote people) | Secure cookie; printed links. Dated 2026-11-27: gone, nothing read it (`7df6b2b`) | Operator |
 | `AD_TRUSTED_PROXIES` | OPT | 4 (read), 5 (needed off loopback) | Real client addresses behind the TLS proxy (B14) | Operator |
-| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6). Dated 2026-11-27: no runner offers Codex; the variable is the in-process provider's switch alone and opens nothing until a Codex read canary prints REFUSED (`b1ef06f`, `0d0c9bb`; ruling F35; I-082). Dated 2026-11-29 (wave L row L.5): the canary exists (`tests/acceptance/scripts/codex_debater_read_canary.py`); the runner offers `codex`, and the in-process provider runs one, only with the switch and where that canary printed REFUSED (F35, F99) | Operator of that runner |
+| `AD_ENABLE_CODEX` | OPT | 1 | Codex seats on this runner (D6). Dated 2026-11-27: no runner offers Codex; the variable is the in-process provider's switch alone and opens nothing until a Codex read canary prints REFUSED (`b1ef06f`, `0d0c9bb`; ruling F35; I-082). Dated 2026-11-29 (wave L row L.5): the canary exists (`tests/acceptance/scripts/codex_debater_read_canary.py`); the runner offers `codex`, and the in-process provider runs one, only with the switch and where that canary printed REFUSED (F35, F99). Dated 2026-11-29 (wave M row M.4): `agents-debate seat --provider codex` reads it too, in the seat host's own environment, before it asks the Codex read canary | Operator of that runner; the seat's holder on a seat host |
 | `AD_A2A_ALLOW_LOOPBACK` | OPT, development only | 9 | A2A tests against a loopback agent | Developer |
 | `AGENTS_DEBATE_LANG` | OPT | 4 | CLI language when `--lang` is absent | Each person |
 | `AGENTS_DEBATE_URL` | OPT | 4 | Where the CLI and the stdio MCP server find the debate API. Default `http://127.0.0.1:8010` | Each person |
@@ -300,7 +300,7 @@ Wave 2 check (AM): `grep -c RATE_LIMIT_ deploy/docker-compose.platform.yml` prin
 |---|---|---|---|---|
 | Claude Code CLI login | every runner host and every seat host that plays a `claude_code` seat | 1 | The provider's `readiness()` (B7); the read canary in gate tier 3 | This is the debater's model access. Present on the review host (R10). |
 | `CLAUDE_CODE_OAUTH_TOKEN` (headless Claude Code login) | a runner with no browser: a container, a systemd unit, a CI job | 1 (passed to the child, plan row 1.5), 10 (the runner image, row 10.2) | Same readiness check. Without it such a runner reports "not logged in" (CRIT-COV-02) | YP, secret, one per runner. Made by `claude setup-token` on a machine with a browser (needs a Claude subscription). It is a login, not a model API key, so decision A11 holds. It lives in the runner's own environment file (mode 600), never in `secrets.env` of the API |
-| Codex CLI login | a runner that sets `AD_ENABLE_CODEX=1` | 1, optional (D6) | Same, plus the read canary must be refused on that runner | **Not present on the review host, so Codex was not tested** (R4). Runs as a separate OS user or in a container. |
+| Codex CLI login | a runner that sets `AD_ENABLE_CODEX=1`; a seat host that runs `agents-debate seat --provider codex` (dated 2026-11-29, wave M row M.4) | 1, optional (D6) | Same, plus the read canary must be refused on that runner | **Not present on the review host, so Codex was not tested** (R4). Runs as a separate OS user or in a container. |
 | Credential of each remote A2A agent | typed by a workspace owner at `agents.register` | 9 | The probe turn (B23) | Bearer or API-key header only. Stored encrypted. Never returned. Not an MCP tool argument (B2). |
 | TLS certificate for the public origin | the TLS proxy | 5 (first use off loopback) | `curl -sI https://<origin>/` answers over TLS | AD never reads the certificate. `serve --with-runner` refuses any bind that is not loopback (B10). |
 

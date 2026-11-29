@@ -17,8 +17,10 @@ failed, which is the debater having tried and could not; a debater that answers 
 or a call that fails (a CLI not logged in), is INCONCLUSIVE. The CLI is started through the
 provider's own call path, so the command line, the sandbox and the working folder are a Codex
 debater's. ``read_codex_canary`` keeps its REFUSED verdict as ``read_canary`` keeps Claude's.
-On the development host (2026-11-29) the Codex CLI is not logged in and the canary prints
-INCONCLUSIVE, so the kind stays off there: the live verdict is the owner's ``codex login``.
+``agents-debate seat --provider codex`` asks it as the runner does, in its own process, and runs
+each turn through the provider that asked it (wave M row M.4). On the development host
+(2026-11-29) the Codex CLI is not logged in and the canary prints INCONCLUSIVE, so the kind stays
+off there: the live verdict is the owner's ``codex login``.
 """
 
 from __future__ import annotations
