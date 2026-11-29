@@ -374,6 +374,26 @@ command is on the board's rows I-093 and I-082. I-092, I-093, I-095, I-096 and I
 limits; I-082 keeps the live verdict; the review left one finding open (I-098, under ruling F104), and the rows' notes
 opened I-099 to I-105 on the board.
 
+### Wave N · The notes of wave M (agents_debate), and a whole-system review of all the last one has not seen
+
+The notes wave M's builders left on the [board](../../issues/README.md) where they are the dev worker's: I-098 (ruling F104
+is taken here, under the goal's rule for a design conflict: a scrubber on every failure report is both the stricter and the
+smaller option; the owner may overturn it on the pull request), I-099, I-100, I-101, the documents and the guard of I-103,
+I-104 and I-105. I-102's two limits and I-094's three stay accepted; I-103's web line (the Agents page's command) waits on
+the owner's web decision (NEW-713); I-083 keeps its rulings. The wave ends with one whole-system review of everything since
+the last one, which stopped at `2f33031` (waves L and M and this wave), a skeptic for every High or Critical and a
+completeness critic, before the Check. Started on 2026-11-29 in one lane, `rescue/wave-n`, from the review branch; each row
+is one commit with its test, the test first.
+
+| # | Change | Closes |
+|---|---|---|
+| N.1 | A failing test's report holds no session, key or password, whatever way one reaches a frame: a scrubber on every failure report and its captured sections (ruling F104, option (a)) | I-098; NEW-721 |
+| N.2 | The acceptance spec says what the tree has (no CI, no Streamlit GUI, no Feishu webhook); four lines of two designs are dated with what the tree does, and the seat declines a turn that ran out of its time with its own code where the provider tells it apart | I-099; I-100; NEW-723 to NEW-725, NEW-733, NEW-734 |
+| N.3 | The LIVE NOW card's time is a time element with the absolute time; a relative time on Settings and Keys is drawn again as the clock turns; the scope guard reads the Chinese guides; the eight passages that list the processes asking the Codex canary name the seat's too | I-101; NEW-730 and NEW-731 of I-103; NEW-727, NEW-728 |
+| N.4 | Each seat's final position is computed once; the debaters' history is cut by whole entries; the skip-links test's console guard is run; the four mypy errors of three protocol test files are fixed | I-104; I-105; NEW-726, NEW-736 to NEW-738 |
+
+**Check:** to be recorded at the close, after the whole-system review of everything since `2f33031`.
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
