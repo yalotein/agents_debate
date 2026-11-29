@@ -14,8 +14,9 @@ The records of wave N, the notes wave M's builders left on the board where they 
 taken here), I-099, I-100, I-101, the documents and the guard of I-103, I-104 and I-105. I-103 keeps its web line for the
 owner's web decision; I-102's two limits and I-094's three stay accepted with their reasons, the third of I-094's narrowed by
 a review's fix; NEW-704 stays the owner's decision and build; I-083 keeps its rulings. The wave was built in one lane
-(branch `rescue/wave-n`) on 2026-11-29, each row one commit with its test, the test first; its six commits were cherry-picked
-onto `review/2026-11-21-three-layer-review` as `e38992c` to `a6c567e`, each the same patch as its source. The wave ended
+(branch `rescue/wave-n`) on 2026-11-29, each row one commit or two with its test, the test first (N.3 and N.4 in two); its
+six commits were cherry-picked onto `review/2026-11-21-three-layer-review` as `e38992c` to `a6c567e`, each the same patch as
+its source. The wave ended
 with two reviews, the lane's own and a whole-system review of everything since the last one, which stopped at `2f33031`,
 and with two fix commits, cherry-picked as `8ad0cf5` and `e3c4b3d`, each the same patch as its source: eight commits in
 all. These records were written on 2026-11-29 by the host's clock (CST, UTC+8; in UTC the afternoon of 2026-11-29) on
@@ -165,8 +166,8 @@ of the wave touches agents_memory.
   DSN it must never get is not refused, and design 50 section 3.3's check for it was never written (NEW-745 at I-106, which
   the whole-system review's WS-5 named too). The spec's other stale lines, beyond the three the board named (NEW-750 at
   I-109). The reason a seat sends is stored and read by no face (NEW-751 at I-110). No guide said to restart the runner or
-  the seat after a CLI update: the whole-system review's WS-6, fixed in `e3c4b3d` (NEW-746), its letter at I-107. And the
-  baseline red, NEW-748.
+  the seat after a CLI update: the whole-system review's WS-6, its guides written in `e3c4b3d` (NEW-746, open and dated;
+  a verdict asked again per CLI version is I-107). And the baseline red, NEW-748.
 - **Not run by the row:** the gate; the tier-2 stack (no test file of the row needs it); the web's pnpm checks (no API model
   changed, so no `gen:api`).
 
@@ -185,7 +186,7 @@ of the wave touches agents_memory.
 - **(b) The guard reads both languages.** `tests/test_codex_scope.py:66-81`: a line that names `--provider codex`, as typed
   or within a few words as the Chinese guides write it (以 `codex` 作为 `--provider`, 把 `--provider` 换成 `codex`), holds
   REFUSED, refused or 拒绝 (`offered_without_the_verdict`); `:84-107`: the guard through the function, over the guides and
-  the READMEs, `docs/*.md` and the acceptance guide, a line reported by path and number; `:110-154`: thirteen cases.
+  the READMEs, `docs/*.md` and the acceptance guide, a line reported by path and number; `:110-154`: twelve cases.
   Following the guard's other rules, both languages' words are named in the test module itself.
 - **(b) The eight passages name the seat's gate too**, each true to `agents_debate/faces/compose.py`'s `seat` command (the
   switch, the token, the canary with exit 1 while it prints other than REFUSED, then the loop whose first call asks for a
@@ -294,12 +295,14 @@ of the wave touches agents_memory.
 One review of everything since the last whole-system review, which stopped at `2f33031`: the final records of 2026-11-28,
 their three corrections and the record of their push; the plan's wave L section, the nine commits of wave L, its records,
 their two corrections and the record of its push; the plan's wave M section, its six commits, its records, their correction
-and the record of its push; the plan's wave N section; and this wave's six. That is 38 commits on the review branch since `2f33031` (counted by
-the records step with `git log --oneline 2f33031..e3c4b3d`); the review's own list holds the 22 that changed
-anything but records and plans, and each name on it is a commit the review branch carries: the final records commit
-`021111c`; wave L's `c09eb97`, `b3c99de`, `2ca817a`, `540b7a0`, `6eb733b`, `7ddc5fd`, `204f9cf` and its review's fixes
-`a26c1ce`, `598f31b`; wave M's `706e993`, `d284663`, `c819e86`, `01fe465`, `bd1a83c` and its review's fix `9936491`; and this
-wave's `e38992c`, `c3dad19`, `e157417`, `90077f4`, `9f5ac7d` and `a6c567e`.
+and the record of its push; the plan's wave N section; and this wave's six. That is 36 commits on the review branch since
+`2f33031` when the review ran (counted by the records step with `git log --oneline 2f33031..a6c567e`); the two fix commits
+came after it, and `git log --oneline 2f33031..e3c4b3d`, which counts them too, prints 38. The review's own list holds 22
+names, each a commit the review branch carries: the final records commit `021111c` (15 files, all under `docs/` but
+`tests/README.md`), and the 21 that changed anything but records and plans: wave L's `c09eb97`, `b3c99de`, `2ca817a`,
+`540b7a0`, `6eb733b`, `7ddc5fd`, `204f9cf` and its review's fixes `a26c1ce`, `598f31b`; wave M's `706e993`, `d284663`,
+`c819e86`, `01fe465`, `bd1a83c` and its review's fix `9936491`; and this wave's `e38992c`, `c3dad19`, `e157417`,
+`90077f4`, `9f5ac7d` and `a6c567e`.
 
 - **Its findings: seven, two Medium and five Low, and no Critical or High.**
   - **WS-1, Medium (NEW-742):** the Codex read canary printed REFUSED (exit 0) when the debater's shell commands merely
@@ -330,7 +333,7 @@ wave's `e38992c`, `c3dad19`, `e157417`, `90077f4`, `9f5ac7d` and `a6c567e`.
   (it is WS-4's subject). GAP-3: F108 says twice that it leaves something "for the board" and neither the round nor the
   board held it: the unrefused DSN and the kept verdict (WS-5 and WS-6). GAP-4: three open board rows cite lines the delta
   moved, and I-076 lost its premise (WS-7).
-- **What the second pass found.** It read the four gaps as four faults already in the list: GAP-1 a fault (WS-3, Medium),
+- **What the second pass found.** It read the four gaps as five faults already in the list: GAP-1 a fault (WS-3, Medium),
     GAP-2 a fault in the sentence and none in the mapping (WS-4, Low), GAP-3 two faults (WS-5 and WS-6, both Low), GAP-4 a
     fault (WS-7, Low); its list of findings is those five, WS-3 to WS-7. Of WS-2 it wrote that the first round's finding
     restates a limit the board already holds as NEW-712 in row I-094, so it is read as that row's evidence and not as a new
@@ -338,7 +341,8 @@ wave's `e38992c`, `c3dad19`, `e157417`, `90077f4`, `9f5ac7d` and `a6c567e`.
 - **So, the goal's condition 6, plainly.** The round found no Critical and no High, and it left none open: **the round ended
   with no Critical or High, found or left open.** Its two Mediums are fixed in `8ad0cf5`. What it left open is Low: three
   findings, two whose build is a row's (WS-5, WS-6) and one whose subject is a limit already on the board (WS-2, narrowed by
-  its fix), and the notes the rows left; each has its board row, I-106 to I-113.
+  its fix), and the notes the rows left; each has its board row, the findings and the notes at I-106 to I-113, and WS-2 at
+  I-094, where NEW-712 is.
 - **The recheck.** The review's recheck list is empty: after its fixes no independent reader read them. What holds the two
   fix commits is that the gate ran on the tree that carries both (below), and that each fix names its test, red first.
 - **The fixes.** WS-1, WS-2 and WS-3 in `8ad0cf5`; WS-4, WS-5, WS-6 and WS-7 in `e3c4b3d` (the fixer's account, read in the
@@ -766,7 +770,7 @@ flagged `RULING NEEDED`; and, as before, F79 to F82 and F84, F85 to F96, F97 to 
   new counts; condition 2 holds but for the owner's items, which are the same as before the wave (no row of this wave adds a
   live part); condition 3 does not hold for the same three parts, on the new tree; condition 6 holds, this wave's
   whole-system review having found no Critical or High; condition 7 holds by these records, which had no independent read
-  when this line was written.
+  when this line was written and have had one since (the last section).
 
 ## Checks run while writing these records
 
@@ -837,3 +841,119 @@ were not run by it.
     in this repository's files, each in bounds (a short form a sentence gives a file it named before, `Keys.vue` or
     `drive.py`, resolved to its path and counted among them), and four in the venv's pytest 9.1.1 (`_pytest/python.py:1726-1736`,
     `_pytest/_io/saferepr.py:29-34`, `_pytest/runner.py:388` and `_pytest/terminal.py:1172-1188`), read there.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records on 2026-11-29, after they were committed (`d6cd71e`), against the tree at
+`e3c4b3d`, and found eight errors (RV-1 to RV-8), all Low; the scans found nothing. Each was read again in the tree before
+it was corrected: the counts RV-2 and RV-3 rest on are a collection's, a syntax tree's and `git log`'s now, not a row's
+note. Searching its eight files for every passage of each kind, the records step found two more of the RV-4 kind; they are
+corrected here and named under RV-4. No status, count or state moved: the register's count line is as it was, and NEW-730
+stays fixed and NEW-753 open, their text now saying twelve. The lines above keep their words except where this section says a
+line was changed in place. The errors of a records step get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV-1. The plan's row N.2 named neither its own commit nor two of the rows it left.** Its Change cell gave the two fixes
+  and not `c3dad19`, and its Closes cell said "the two rows of its own are I-106 and I-107". The row left four: NEW-745,
+  NEW-746, NEW-750 and NEW-751 each say "the note of row N.2" in the register, and their board rows are I-106, I-107, I-109
+  and I-110, as this entry says under row N.2 and the handoff's Next lists. Changed in place: the plan's row, both cells.
+- **RV-2. The scope guard's line test has twelve cases, not thirteen.** This entry under row N.3, NEW-730's Status, NEW-753's
+  Evidence and board row I-103 said thirteen: the row's note's count, repeated by the records step without a count of its
+  own. The parametrize decorator of `test_a_line_that_names_the_command_says_the_verdict_in_either_language`
+  (`tests/test_codex_scope.py:110-153`) holds twelve cases, five held and seven waived; a collection gives 12 under that
+  name and 39 for the file (5, 12, 1, 13 and 8 by test); and the row's `14 failed, 25 passed` on the tree before the change
+  reads as five of the twelve, the eight passages and the guard on the handoff's three lines (NEW-748). The thirteen of the
+  switch rule's GUIDES beside it is another count, and stands (13 collected). Changed in place: this entry under row N.3,
+  board row I-103, and the two data files (below).
+- **RV-3. The whole-system review read 36 commits, and 21 of its 22 names changed anything but records and plans.** This
+  entry, the plan's Check and the tracker said the review read 38 commits and that its list holds the 22 that changed
+  anything but records and plans. The enumeration this entry gives makes 36 (5, 1, 9, 4, 1, 6, 3, 1 and 6 by group), which
+  is what `git log --oneline 2f33031..a6c567e` prints; the two fix commits came after the review, and `git log --oneline
+  2f33031..e3c4b3d`, which counts them too, prints 38. One of the 22 names is the final records commit `021111c`, whose 15
+  files are all under `docs/` but `tests/README.md`. Changed in place: this entry's first paragraph on the review, the plan's
+  Check, the tracker's `main.status` and the Wave N step's evidence. The history's 43rd line keeps its text (below).
+- **RV-4. WS-5 and WS-6 are open, not closed.** The plan's Check said "WS-4, WS-5, WS-6 and WS-7 are closed by records in
+  `e3c4b3d`, two of them as board rows (I-106, I-107)", and the tracker's `main.status`, the step's status and its evidence
+  said the same. The register, the board and this entry's "New findings" had it right: WS-4 is closed by records and WS-7 is
+  fixed in `e3c4b3d`; WS-5 and WS-6 are dated there and stay open as NEW-745 and NEW-746 with their board rows I-106 and
+  I-107. Changed in place: the plan's Check and the tracker's three places; and two passages of the same kind, found by the
+  records step: this entry under row N.2, which said WS-6 "fixed in `e3c4b3d`", and the handoff's Recent slice, which said
+  the seven findings fixed. The history's 43rd line keeps its text (below).
+- **RV-5. Four gaps, five faults.** This entry and the plan's Check said the second pass read the four gaps as "four faults
+  already in the list" and then named five, WS-3, WS-4, WS-5, WS-6 and WS-7 (GAP-3 holds two). Changed in place: this
+  entry's "What the second pass found", the plan's Check, the tracker's `main.status`, the step's status and its evidence.
+- **RV-6. WS-2's board row is I-094.** This entry's "condition 6, plainly" said of the three open findings and the notes
+  that "each has its board row, I-106 to I-113"; WS-2 is NEW-712's evidence and NEW-712's row is I-094. The eleven notes are
+  at I-106 to I-113, as the plan's Check says. Changed in place: that bullet's last clause.
+- **RV-7. The plans board put I-099 under a ruling.** Its row said the six closed rows closed "the first two under rulings
+  F104 and F108": I-098 is F104's and I-100 is F108's; I-099 is closed by the spec's correction and under no ruling of the
+  wave. Changed in place: that clause.
+- **RV-8. N.3 and N.4 were built in two commits each.** This entry's first section, the plan's wave N section and the
+  tracker's step status said "each row one commit with its test, the test first". The subjects of `e157417`, `90077f4`,
+  `9f5ac7d` and `a6c567e` say "(1 of 2)" and "(2 of 2)". Changed in place: the three sentences. The same sentence in the
+  plan's and the tracker's wave L and wave M sections stands: their nine and six commits are one per row and the reviews'
+  fixes.
+
+**The data and the generators.** Two of the coordinator's data files were wrong, and the register was regenerated after
+them. `status_override.json`: NEW-730's Status, one key of its 135. `new_extra_wave_n.json`: NEW-753's Evidence, one cell
+of one of its twenty rows. From `<tmp>`: `python3 gen_new_findings.py` printed `758 findings 26 open 26 Critical/High`
+(exit 0), the line it printed before the correction. `git diff` of the generated file against the records commit: two rows,
+each on its own line (NEW-730 and NEW-753), 2 insertions and 2 deletions, one word in each row, 769 lines before and after.
+The plan's generator was run too, since the plan file changed: its JSON line is as before (findings 215, clusters 48,
+verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0), and `git status` names the same eight files before
+and after it: it rewrote none.
+
+**The other records.** The board: row I-103 (34 open rows of six cells and 79 closed rows of three, as before). The handoff:
+condition 7 says the wave's records have been read once since, and the wave's Recent slice says what the reviews fixed and
+what they left open. The plan: its status line says the same of the read. The plans board: the one clause (RV-7). The
+tracker: `updated_at` is the time of the history's 44th line (`records-corrected`); `main.status` says the wave's records
+have been read once since, and in its other changed clauses and the Wave N step's `status` and `evidence` says what RV-3,
+RV-4, RV-5 and RV-8 made true; the step's `step`, `owner` and `blocked_on`, the other 17 steps, `dependencies` and
+`main.next_evidence` are as committed. The history is append-only: its 43rd line (`wave-n-closed`) is as committed and
+keeps its three wrong clauses, and the 44th says what they should have said. The changelog's index line needed no change: it
+names no count or line that moved. This entry's Notes say too that condition 7's records have had a read since.
+
+**Checks run for this correction.** Run by the records step before this section was written and once more after it was;
+the gates were not run by it. Every output was read: the redaction scan's 767 lines through a script that matches each to
+the scanner's line shape, and by eye for all that are not a uuid.
+
+- From `<tmp>`: `python3 redact_scan.py`
+  - files 65 hits 766 (exit 0): 760 uuid (759 in the eight files of the live-proof bundle and one in design 40 line 178)
+    and 6 ip (example addresses: one in the register's line 328, three in `43-new-findings.md`'s line 33 and two in its line
+    133; their values are not repeated here); no other pattern. The output is byte for byte the run recorded under "Checks
+    run while writing these records" (`diff` of the two outputs: no line). The scan reads neither this entry nor the two
+    index files; the next checks cover them.
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed (exit 0): in 0.38s, and in 0.42s once more after this section was written.
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`, with every file of this correction staged
+  - No credential-shaped strings in tracked files. (exit 0)
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_codex_scope.py`, an extra
+  check, since this correction edits `docs/HANDOFF.md`, which the guard reads line by line
+  - 39 passed in 0.04s (exit 0): the handoff's three lines that name the command hold "refused" on the line.
+- A script of the records step over every line this correction adds to its eight files (this entry whole)
+  - the scanner's eight patterns with the scanner's own exemption for slugs and paths, the two worktrees' names, a home
+    directory other than the service one, and the lane's name: no hit, over 874 lines before this section was written and
+    990 with it. Every commit-shaped token on those lines, 33 distinct (`d6cd71e`, the records commit, among
+    them), is a commit on the review branch: none is a commit of a lane's branch alone. 39 relative links on those lines,
+    each resolving to its file.
+- A script of the records step over every path and line on the lines this correction adds
+  - 88 distinct citations in this repository's files on the tree at `e3c4b3d`, each in bounds (a short form a sentence
+    gives a file it named before resolved to its path), and four in the venv's pytest, read there. All but one were read
+    beside their lines for the records commit; the one new, `tests/test_codex_scope.py:110-153` in the history's 44th line
+    and in this section, was read beside its lines now.
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history)
+  - the tracker parses (version 2, 18 steps, the Wave N step the last); `updated_at` is the time of the history's 44th
+    line (`records-corrected`); the history's 44 lines are JSON with the keys and the types of the line before, ASCII, in
+    order of time, and its first 43 lines are as committed (`diff` of the committed file against the working file's first
+    43 lines: no line).
+- The board and the register
+  - 34 open rows of six cells and 79 closed rows of three, one row changed (I-103); the register's two rows on their own
+    lines, 769 lines before and after, its count line as it was; of its 26 open rows 24 name a row of the Open table in
+    their Status and the other two are NEW-582 and NEW-690, as before.
+- For RV-2 and RV-3, from `<agents_debate checkout>`
+  - `git show e3c4b3d:tests/test_codex_scope.py`, read with the `ast` module: the decorator at 110-153 holds 12 elements, 5
+    held and 7 waived, and the file's tests are 5, 12, 1, 13 and 8 by test; the file is the same at the checkout's head
+    (`git diff --quiet e3c4b3d HEAD -- tests/test_codex_scope.py`). `git log --oneline 2f33031..a6c567e` prints 36 and
+    `2f33031..e3c4b3d` 38, the two being `8ad0cf5` and `e3c4b3d`; `git show --stat 021111c`: 15 files, all under `docs/`
+    but `tests/README.md`.
