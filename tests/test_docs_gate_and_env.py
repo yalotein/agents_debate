@@ -6,6 +6,10 @@ floor is the package metadata's (``requires-python``). A guide names CI only to 
 template names one variable, ``DEBATE_DEBUG``); the service and the runner never read ``.env`` and
 take their settings from the environment that ``scripts/secrets.sh`` exports from ``secrets.env``
 (``docs/usage/secrets.md``). A guide that names ``.env`` says both.
+
+The acceptance spec is held as the guides are on the gate (issue I-099): no test under
+``tests/acceptance/`` reads a spec, so its release checklist is read here. It names CI only to
+say there is none, and the criterion a release is held to names the local gate's script.
 """
 
 import re
@@ -47,6 +51,10 @@ SAID = (
     "`secrets.env`",
 )
 RULE_FILES = ("CLAUDE.md", "AGENTS.md")
+#: The acceptance spec; its section 9 is the checklist a release is held to.
+SPEC = "tests/acceptance/specs/feature-plan.md"
+#: The local gate, the one gate the repository has (ruling F12).
+GATE = "scripts/gate_local.sh"
 
 
 def _read(name: str) -> str:
@@ -58,6 +66,20 @@ def test_a_guide_names_ci_only_to_say_there_is_none(guide):
     for line in _read(guide).splitlines():
         if CI.search(line):
             assert "no CI" in line, line
+
+
+def test_the_acceptance_spec_holds_a_release_to_the_local_gate():
+    """I-099 (NEW-723): the spec's release criterion said "GitHub CI is green on the target
+    commit" and its scope listed CI among what a release covers, where the repository has none.
+    As the guides, CI is named only to say there is none; one criterion of the checklist names
+    the local gate's script for the target commit, and the script is in the tree."""
+    text = _read(SPEC)
+    for line in text.splitlines():
+        if CI.search(line):
+            assert "no CI" in line, line
+    (criterion,) = [line for line in text.splitlines() if line.startswith("- [ ]") and GATE in line]
+    assert "on the target commit" in criterion, criterion
+    assert (ROOT / GATE).is_file()
 
 
 @pytest.mark.parametrize("guide", ("docs/installation.md", "docs/installation_zh.md"))

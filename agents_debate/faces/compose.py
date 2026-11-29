@@ -21,8 +21,10 @@ CLI first (E13; ``codex`` only with ``AD_ENABLE_CODEX=1``, ruling F35, and refus
 runner's words and exit codes), then loops: ``turns.next`` (25 s long poll, also the heartbeat),
 the local CLI through the engine's provider for ``--provider`` (its class, its sandbox, a scratch
 folder of its own), ``turns.submit`` (retried on a network error until the deadline) or
-``turns.decline`` with the CLI's error code. Exit 0 when stopped by the user or after one turn
-with ``--once``. No ``--model`` (ruling F4): the CLI's own default.
+``turns.decline`` with the failure's code: the provider's own where the outcome catalogue names
+one, ``AGENT_TIMEOUT`` for a call that ran out of its time, and ``AGENT_FAILED`` for any other
+failure. Exit 0 when stopped by the user or after one turn with ``--once``. No ``--model``
+(ruling F4): the CLI's own default.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ from typing import Any
 from urllib.error import URLError
 
 from ..errors import exit_code
-from ..i18n import tr
+from ..i18n import catalogue, tr
 from ..service.registry import BY_ID
 from .term import _clean
 
@@ -380,7 +382,11 @@ def _speak(client: Any, turn: dict, workspace: str | None, lang: str, kind: str)
         fields["text"] = result.result
         cap = "turns.submit"
     else:
-        fields["reason"] = "AGENT_FAILED"
+        # The provider's own code where the outcome catalogue names one: both CLIs fail a call
+        # that ran out of its time AGENT_TIMEOUT (ADENG-7). Any other failure is AGENT_FAILED;
+        # the CLI's own sentence, which is untrusted, never reaches the reason the hub keeps.
+        code = result.error or ""
+        fields["reason"] = code if f"speech_outcome.{code}" in catalogue("en") else "AGENT_FAILED"
         cap = "turns.decline"
     while datetime.now(UTC) < deadline:  # the speech is kept and sent again (B17)
         status, body = _call(client, cap, fields, workspace)

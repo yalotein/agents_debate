@@ -27,7 +27,7 @@ Strict verdict rules:
 - Python package and public APIs: `agents_debate/`, `agents_debate.__main__`, and the console script.
 - LangGraph debate engine, state, Moderator, Judge, Agent nodes, and termination conditions.
 - Real provider CLI ProviderAgent calls, tool restrictions, process lifecycle, and recovery.
-- CLI, Python API, Streamlit GUI, Feishu webhook, and Feishu long-polling.
+- CLI, Python API, the web app (the Vue app that `agents-debate serve` serves) and the Feishu bridge (`agents-debate bridge feishu`). Dated 2026-11-29 (wave N row N.2; I-099): this line named a Streamlit GUI, a Feishu webhook and Feishu long-polling, all deleted since: the GUI by plan row 6.5 (`d06dd2d`; section F below) and the webhook server with the long-polling client by plan row 5.6 (`2a6b2cb`).
 - HITL interrupt, mention, pause, resume, stop, and ghost mode.
 - Structured argument, round/evidence tags, URL/DOI extraction, and existence checks.
 - JSON export, archives, refresh-time browsing, and error/abort export.
@@ -35,7 +35,7 @@ Strict verdict rules:
 - Debate language (`en`/`zh`, left out: from the topic) for every system line, stage name and the judge's labels.
 - The boundary integration with `agents_memory`.
 - Source install, wheel/sdist, Docker/Compose claims, remote deployment, restart, upgrade, and restore.
-- Configuration, logs, privacy, security, dependencies, licensing, secrets, CI, and GitHub Release artifacts.
+- Configuration, logs, privacy, security, dependencies, licensing, secrets, the local gate (`scripts/gate_local.sh`), and GitHub Release artifacts. Dated 2026-11-29 (wave N row N.2; I-099): "CI" stood here; the repository has no CI (ruling F12).
 - Every verifiable claim in README, README_zh, deployment/API/architecture docs, examples, changelog, and release notes.
 
 ### 2.2 agents_memory boundary
@@ -376,7 +376,7 @@ The verdict may become `RELEASE_READY` only when all are true:
 - [ ] Candidate files/history/refs/wheel/sdist/image (if any) pass secret scan; historical credentials are revoked/rotated.
 - [ ] Dependency vulnerabilities, SBOM, licenses, and supply-chain review have no blocker.
 - [ ] README, README_zh, Quick Start, Deployment, API, Architecture, Examples, and Release Notes match actual behavior.
-- [ ] GitHub CI is green on the target commit; dependency audit cannot silently pass as advisory.
+- [ ] The local gate is green on the target commit: `bash scripts/gate_local.sh`, which the pre-push hook (`scripts/hooks/pre-push`), when one is installed, runs before every push; dependency audit cannot silently pass as advisory. Dated 2026-11-29 (wave N row N.2; I-099): this said "GitHub CI is green on the target commit"; the repository has no CI, and ruling F12 reads a plan's CI job as the same step of the local gate.
 - [ ] Evidence is sanitized; every link resolves; test results identify the candidate and scope accurately.
 - [ ] Test resources are cleaned; release artifacts contain only explicitly selected tracked files.
 

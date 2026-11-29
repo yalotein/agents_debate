@@ -10,12 +10,17 @@ when nothing runs a CLI (ruling F20), and marks a human seat human in the engine
 judge keeps a verdict that may quote a person out of memory. An agent name may not look like an
 agent id. Without a store a seat token opens nothing. The same rules
 with a store and a runner: ``tests/integration/test_connected_seats.py``.
+
+What code the seat declines a failed turn with (design 11 line 391; I-100, NEW-733): the
+provider's own where the outcome catalogue names one, ``AGENT_TIMEOUT`` for a call that ran out
+of its time on either CLI, and ``AGENT_FAILED`` for any other failure.
 """
 
 import os
 import subprocess
 import sys
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,10 +32,22 @@ from agents_debate.engine.graph import DebateGraph
 from agents_debate.faces.cli import _seat, build_parser
 from agents_debate.faces.http import create_app
 from agents_debate.identity import Platform
+from agents_debate.providers import codex_provider, process
 from agents_debate.providers.offered import OfferedProvider
+from agents_debate.providers.process import TIMEOUT_ERROR, cli_said
 from agents_debate.service.agents import AgentRequest
 from agents_debate.service.debates import Seat
 from agents_debate.service.registry import CAPS
+
+#: A connected seat's turn as ``turns.next`` gives it (``Offered``, ``service/turns.py``).
+TURN_ID = "3f0a2c41-0000-4000-8000-000000000001"
+TURN = {
+    "turn_id": TURN_ID, "debate_id": "d1", "seat_id": "s1", "seat": "Ben", "kind": "connected",
+    "round": 1, "stage": "opening", "instruction": "You are seat A. [untrusted: the topic]",
+    "system_prompt": "You are a debater. [untrusted: the seat's persona]",
+    "policy": {"web_search": True}, "obligations": [], "turn_token": "turn-token-throwaway",
+    "deadline_at": (datetime.now(UTC) + timedelta(seconds=300)).isoformat(),
+}  # fmt: skip
 
 
 def seat_cli(*args: str, stdin: str = "", **env: str) -> subprocess.CompletedProcess:
@@ -209,3 +226,63 @@ def test_a_listed_title_with_line_breaks_stays_on_its_row(capsys):
     _table(["id", "title"], [["d1", "First line\nsecond\tline"], ["d2", "ok"]])
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 3 and "First line second line" in lines[1]
+
+
+class Declines:
+    """The API as ``_speak`` calls it: each call is recorded as ``(capability, fields)``."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def call(self, cap, fields: dict, _workspace):
+        self.calls.append((cap.id, fields))
+        return 200, {"turn_id": fields["turn_id"], "status": "submitted"}
+
+
+def child_answering(monkeypatch, answer: str) -> None:
+    """No CLI child runs: ``CliProcess.run`` answers ``answer`` with the report the real one
+    writes for it (``providers/process.py``), and each provider makes of it what it does for a
+    debater (``tests/test_cli_process.py`` holds those reports to the same two outcomes)."""
+
+    def run(self, cmd, text, cwd, timeout):
+        if answer == "ran out of its time":
+            return None, f"{TIMEOUT_ERROR} (exceeded {timeout} seconds)"
+        if answer == "exited 1, not logged in":
+            return None, f"{self.label} exited with status 1; it said {cli_said(NOT_LOGGED_IN)}"
+        return "", None  # a clean exit that printed no result event
+
+    monkeypatch.setattr(process.CliProcess, "run", run)
+
+
+NOT_LOGGED_IN = "Not logged in \u00b7 Please run /login"
+
+
+@pytest.mark.parametrize("kind", ["claude_code", "codex"])
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        ("ran out of its time", "AGENT_TIMEOUT"),
+        ("exited 1, not logged in", "AGENT_FAILED"),
+        ("no final result", "AGENT_FAILED"),
+    ],
+)
+def test_the_seat_declines_a_failed_turn_with_the_code_the_cli_failure_is(
+    monkeypatch, kind, answer, reason
+):
+    """Design 11 line 391: "on a local CLI failure: turns.decline with the error code" (I-100,
+    NEW-733). The seat declined every failure ``AGENT_FAILED``, where both providers fail a call
+    that ran out of its time ``AGENT_TIMEOUT``. The seat now sends the provider's code where the
+    outcome catalogue names one, and ``AGENT_FAILED`` for any other failure, whose sentence
+    never reaches the reason: the CLI's words are untrusted, and the hub keeps the reason."""
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")  # the Codex call path alone: no canary is asked
+    monkeypatch.setattr(
+        codex_provider, "codex_read_canary_refused", lambda codex_path="codex": True
+    )
+    child_answering(monkeypatch, answer)
+    from agents_debate.faces.compose import _speak
+
+    api = Declines()
+    _speak(api, dict(TURN), None, "en", kind)
+
+    fields = {"turn_id": TURN_ID, "turn_token": "turn-token-throwaway", "reason": reason}
+    assert api.calls == [("turns.decline", fields)]
