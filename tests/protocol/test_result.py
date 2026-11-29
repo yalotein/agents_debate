@@ -18,7 +18,7 @@ from agents_debate.protocol.result_markdown import markdown
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "debate-result-1.schema.json"
 A, B, C, J = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(1, 5))
-SEATS = [
+SEATS: list[dict] = [  # in position order, as ``build`` takes them
     {"id": A, "name": "Ada", "stance": "support", "kind": "claude_code", "speeches": 2},
     {"id": B, "name": "Bo", "stance": "oppose", "kind": "connected", "speeches": 1},
     {"id": C, "name": "Cy", "stance": "neutral", "kind": "a2a", "speeches": 1, "failures": 1},

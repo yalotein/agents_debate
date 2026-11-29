@@ -12,7 +12,7 @@ stored as its prose. Every text an agent or a person wrote sits inside a fence.
 import re
 
 from agents_debate.agents.provider_agent import INSTRUCTION_CHARS
-from agents_debate.core.state import create_initial_state, create_message
+from agents_debate.core.state import DebateState, create_initial_state, create_message
 from agents_debate.protocol.ledger import room_entries
 from tests.protocol.test_judge import DECIDED_OUTPUT, ScriptedJudge, judge_message
 
@@ -87,7 +87,7 @@ def ledger(mark=""):
     ]
 
 
-def debate(mark="") -> dict:
+def debate(mark="") -> DebateState:
     """Three seats that have spoken once, with ``ledger(mark)``."""
 
     def t(text):

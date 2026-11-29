@@ -23,11 +23,17 @@ const longDebate = () => [
   ),
 ]
 
+// Every mount of this file is held to a console Vue never warned on (I-105, NEW-726): the check
+// the guard returns alone fails on a warning and restores its spy, so it runs after each test.
+let unwarned: () => void
 beforeEach(() => {
-  failOnVueWarn()
+  unwarned = failOnVueWarn()
   vi.stubGlobal('EventSource', FakeSource)
 })
-afterEach(resetRoom)
+afterEach(() => {
+  unwarned()
+  resetRoom()
+})
 
 describe("the room's skip links", () => {
   it('come right after the way back, before every other stop of a long room', async () => {

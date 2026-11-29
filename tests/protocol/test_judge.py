@@ -9,11 +9,12 @@ speech or a stopped debate gives the honest "no synthesis" result.
 
 import json
 import threading
+from typing import Optional
 
 import pytest
 
 from agents_debate.core.config import AgentConfig, DebateConfig, TerminationConfig
-from agents_debate.core.state import create_initial_state, create_message
+from agents_debate.core.state import DebateState, create_initial_state, create_message
 from agents_debate.engine.judge import (
     JUDGE_ATTEMPTS,
     NO_SYNTHESIS_LINE,
@@ -38,12 +39,14 @@ DECIDED_OUTPUT = f"{VERDICT}\n\n```json\n{json.dumps(FOOTER)}\n```"
 class ScriptedJudge:
     """Answers with the scripted outputs in order; None is a failed call."""
 
-    def __init__(self, *outputs):
+    def __init__(self, *outputs: Optional[str]):  # a speech, or None: a failed call
         self.outputs = list(outputs)
-        self.calls = []
+        self.calls: list[tuple[str, Optional[str]]] = []  # each instruction and its system prompt
         self.cleaned = False
 
-    def call_agent(self, instruction, system_prompt=None, work_dir=None):
+    def call_agent(
+        self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
+    ):
         self.calls.append((instruction, system_prompt))
         output = self.outputs.pop(0)
         if output is None:
@@ -57,7 +60,7 @@ class ScriptedJudge:
         self.cleaned = True
 
 
-def debate_state(speak: bool = True) -> dict:
+def debate_state(speak: bool = True) -> DebateState:
     state = create_initial_state(
         topic="Run a pilot?",
         agents=[
