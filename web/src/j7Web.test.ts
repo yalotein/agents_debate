@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FakeTimersConfig } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import WorkbenchLink from './components/WorkbenchLink.vue'
 import { i18n, setLang } from './i18n'
@@ -285,9 +286,10 @@ describe("I-095 (NEW-714): a relative time outside the room reads the server's c
     memory: { ok: true, cause: null, contract_tools: 7, handshake_ok: true, public_url: null },
     bridges: { channels: ['feishu'], mode: 'api_client' },
   })
-  /** A workspace's Settings on a server whose clock stands `AHEAD` ahead of the browser's, its doctor read. */
-  const opened = async (lastSeenAt: string | null) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+  /** A workspace's Settings on a server whose clock stands `AHEAD` ahead of the browser's, its doctor read.
+   * `toFake` says which of the browser's timers a case holds. */
+  const opened = async (lastSeenAt: string | null, toFake: FakeTimersConfig['toFake'] = ['Date']) => {
+    vi.useFakeTimers({ toFake })
     vi.setSystemTime(NOW)
     vi.stubGlobal('fetch', (url: URL) => {
       const path = url.pathname
@@ -326,5 +328,22 @@ describe("I-095 (NEW-714): a relative time outside the room reads the server's c
     expect(runners.text()).not.toContain('Seen')
     expect(runners.find('time').exists()).toBe(false)
     page.unmount()
+  })
+
+  it("draws the runners' last seen again as the clock turns, and stops its clock when the page goes (I-101)", async () => {
+    const page = await opened('2026-11-23T08:04:10Z', ['Date', 'setInterval', 'clearInterval'])
+    const seen = () => page.get('[data-testid="doctor-runners"] time').text()
+    expect(seen()).toBe('Seen 20 seconds ago')
+    /** The browser's clock stands `ms` past its start, and the page's own clock has turned once. */
+    const turned = async (ms: number) => {
+      vi.setSystemTime(NOW + ms)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    await turned(50_000) // a minute and ten seconds after the last poll, by the server's clock
+    expect(seen()).toBe('Seen 1 minute ago')
+    await turned(110_000)
+    expect(seen()).toBe('Seen 2 minutes ago')
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it
   })
 })

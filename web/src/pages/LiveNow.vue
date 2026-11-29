@@ -5,7 +5,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { debates_list, LIVE, type ListedDebate } from '../api/debates'
 import StatusBadge from '../components/StatusBadge.vue'
-import { when } from '../format'
+import { absolute, when } from '../format'
 
 const props = defineProps<{ ws: string }>()
 const { t } = useI18n()
@@ -40,7 +40,9 @@ defineExpose({ load })
         <div class="flex flex-wrap items-center justify-between gap-2">
           <StatusBadge :status="item.status" />
           <span v-if="item.rounds && item.round" class="small text-secondary" data-testid="live-round">{{ t('debates.round_of', { n: item.round, max: item.rounds }) }}</span>
-          <span class="small text-secondary" :title="item.createdAt">{{ when(item.createdAt) }}</span>
+          <!-- The card's time as the other pages draw one (design 31 section 4.14 rule 14): the server's
+               timestamp in `datetime`, the formatted absolute time in the tooltip, relative under 24 hours. -->
+          <time class="small text-secondary" :datetime="item.createdAt" :title="absolute(item.createdAt)">{{ when(item.createdAt) }}</time>
         </div>
         <h3 class="topic">{{ item.title || item.topic }}</h3>
         <RouterLink :to="`/w/${encodeURIComponent(ws)}/debates/${item.id}`" class="btn btn-primary self-start">

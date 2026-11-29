@@ -3,7 +3,7 @@
 // mint (F1) and shows the key once; revoke needs the key's name typed. Rotate stays in the memory
 // Workbench (35 B2). A session signed in with a key cannot mint (F13), so Create is not offered.
 import { storeToRefs } from 'pinia'
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api/client'
 import { keys_list, keys_revoke, type Key } from '../api/identity'
@@ -15,6 +15,7 @@ import Skeleton from '../components/Skeleton.vue'
 import WorkbenchLink from '../components/WorkbenchLink.vue'
 import { absolute, when } from '../format'
 import { online } from '../online'
+import { serverTime } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
@@ -59,6 +60,13 @@ async function revoke() {
   await load()
 }
 
+// The browser's clock, ticked each second while the page lives: a key's "Created" and "Last used"
+// lines are drawn again as the clock turns, not as first drawn (I-101), and read on the server's
+// as they are drawn (`serverClock.ts`). The room keeps its own clock.
+const now = ref(Date.now())
+const tick = setInterval(() => (now.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(tick))
+
 onMounted(() => {
   session.loadWorkspaces().catch(() => undefined)
   load()
@@ -89,7 +97,7 @@ onMounted(() => {
         </p>
         <p class="small text-secondary">
           {{ pinnedName(key) }} ·
-          <time v-if="key.createdAt" :datetime="key.createdAt" :title="absolute(key.createdAt)">{{ t('keys.created', { when: when(key.createdAt) }) }}</time>
+          <time v-if="key.createdAt" :datetime="key.createdAt" :title="absolute(key.createdAt)">{{ t('keys.created', { when: when(key.createdAt, serverTime(now)) }) }}</time>
           ·
           <!-- When the key was last used, or that it never was (design 33 section 7.13, LAST USED).
                agents_memory dates a use only where a key is verified and keeps a key's shape only from the
@@ -97,7 +105,7 @@ onMounted(() => {
                on a key without a shape is "none recorded", not "never used", and an older agents_memory
                sends no date at all. Then nothing is said, as before, and the separator after it goes with it. -->
           <template v-if="key.lastUsedAt || (key.lastUsedAt === null && maskedKey(key))">
-            <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt) }) }}</time>
+            <time v-if="key.lastUsedAt" :datetime="key.lastUsedAt" :title="absolute(key.lastUsedAt)" data-testid="key-last-used">{{ t('keys.last_used', { when: when(key.lastUsedAt, serverTime(now)) }) }}</time>
             <span v-else data-testid="key-last-used">{{ t('keys.never_used') }}</span>
             ·
           </template>

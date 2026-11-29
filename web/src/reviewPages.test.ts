@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { absolute } from './format'
 import { i18n, setLang } from './i18n'
 import Debates from './pages/Debates.vue'
 import SeatDrawer from './pages/setup/SeatDrawer.vue'
@@ -78,9 +79,23 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   setLang('en')
+  vi.useRealTimers() // a case that held the browser's clock gives it back
 })
 
 describe('the debate list', () => {
+  it('draws the LIVE NOW card\'s time as a time element with the absolute time in its tooltip (I-101; design 31 section 4.14 rule 14)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.parse('2026-11-22T10:20:00Z')) // the card's debate began twenty minutes ago
+    const { page } = await openList('/w/team_1', [row({ id: 'd1', status: 'running' })])
+    const time = page.get('article time') // the card's time, as the thirteen time elements of the other pages
+    expect(time.attributes('datetime')).toBe('2026-11-22T10:00:00Z')
+    // The tooltip is the formatted absolute time, not the server's raw string.
+    expect(time.attributes('title')).toBe(absolute('2026-11-22T10:00:00Z'))
+    expect(time.attributes('title')).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/)
+    expect(time.text()).toBe('20 minutes ago')
+    page.unmount()
+  })
+
   it('shows each debate\'s seats by kind and its round, and names the time column for what it prints', async () => {
     const { page } = await openList('/w/team_1', [
       row({ id: 'd1', status: 'running' }),

@@ -16,6 +16,7 @@ import { i18n, setLang } from './i18n'
 import AcceptInvite from './pages/AcceptInvite.vue'
 import InvitesPanel from './pages/InvitesPanel.vue'
 import Keys from './pages/Keys.vue'
+import { resetServerClock } from './serverClock'
 import { failOnVueWarn } from './testSupport/vueWarn'
 import { useSession } from './stores/session'
 
@@ -75,6 +76,8 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
   setLang('en')
+  vi.useRealTimers() // a case that held the browser's clock gives it back
+  resetServerClock() // a measure of the server's clock that a case's answers made is not the next case's
 })
 
 describe('the invites list (design 33 section 7.11)', () => {
@@ -202,6 +205,28 @@ describe('access keys (design 33 section 7.13)', () => {
     await flushPromises()
     expect(lastUsed(page)[1]).toBe('从未使用')
     page.unmount()
+  })
+
+  it('draws a key\'s Created and Last used lines again as the clock turns, and stops its clock when the page goes (I-101)', async () => {
+    const NOW = Date.parse('2026-11-23T08:03:00Z') // the browser's clock
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(NOW)
+    const page = await mountKeys([
+      amKey({ key_id: 'a', created_at: '2026-11-23T07:58:00Z', key_prefix: 'sk_am_ab12', key_last4: '9f2c', last_used_at: '2026-11-23T08:02:40Z' }),
+    ])
+    const times = () => page.findAll('li.row time').map((node) => node.text())
+    expect(times()).toEqual(['Created 5 minutes ago', 'last used 20 seconds ago'])
+    /** The browser's clock stands `ms` past its start, and the page's own clock has turned once. */
+    const turned = async (ms: number) => {
+      vi.setSystemTime(NOW + ms)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    await turned(50_000)
+    expect(times()).toEqual(['Created 6 minutes ago', 'last used 1 minute ago'])
+    await turned(110_000)
+    expect(times()).toEqual(['Created 7 minutes ago', 'last used 2 minutes ago'])
+    page.unmount()
+    expect(vi.getTimerCount()).toBe(0) // the page's clock is cleared with it
   })
 })
 

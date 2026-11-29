@@ -6,7 +6,7 @@
 // Rulings 35 B1, B2, B5: sessions are "Sign out" only, the password changes through the reset link,
 // and ownership transfer and deleting a workspace stay in the memory Workbench.
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { system_doctor, type DoctorReport } from '../api/agents'
@@ -23,6 +23,7 @@ import { useCurrentWorkspace } from '../components/workspace'
 import { absolute, when } from '../format'
 import { online } from '../online'
 import { prefs, SIZES } from '../prefs'
+import { serverTime } from '../serverClock'
 import { useSession } from '../stores/session'
 import { toast } from '../toast'
 import { meaning } from '../ui/meaning'
@@ -84,6 +85,14 @@ async function signOut() {
     await router.push('/signin')
   }
 }
+
+// The browser's clock, ticked each second while the page lives: the runners' "Seen" line is drawn
+// again as the clock turns, not as first drawn (I-101), and read on the server's as it is drawn
+// (`serverClock.ts`: the offset is measured by the answers, after this clock starts). The room
+// keeps its own clock.
+const now = ref(Date.now())
+const tick = setInterval(() => (now.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(tick))
 
 watch(() => route.fullPath, load, { immediate: true })
 </script>
@@ -179,7 +188,7 @@ watch(() => route.fullPath, load, { immediate: true })
                 :datetime="doctor.runners.lastSeenAt"
                 :title="absolute(doctor.runners.lastSeenAt)"
               >
-                {{ t('agents.seen', { when: when(doctor.runners.lastSeenAt) }) }}
+                {{ t('agents.seen', { when: when(doctor.runners.lastSeenAt, serverTime(now)) }) }}
               </time>
             </p>
             <p v-if="doctor.memory" class="flex flex-wrap items-center gap-2" data-testid="doctor-memory">
