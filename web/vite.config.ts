@@ -36,5 +36,7 @@ export default defineConfig({
   plugins: [vue(), tailwindcss(), usageGuide()],
   server: { proxy: { '/ad': api } },
   build: { outDir: 'dist', emptyOutDir: true },
-  test: { environment: 'jsdom' },
+  // A unit test reaches no server: `src/testSupport/noNetwork.ts` is loaded before every test file
+  // and makes the page's `fetch` one that refuses.
+  test: { environment: 'jsdom', setupFiles: ['./src/testSupport/noNetwork.ts'] },
 })

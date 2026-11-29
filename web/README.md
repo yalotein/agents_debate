@@ -307,6 +307,15 @@ Rules the checks hold:
   converts snake_case and camelCase, and turns the error envelope into `ApiError`); ESLint refuses
   `fetch`, `EventSource` and `XMLHttpRequest` anywhere else. The session is the HttpOnly
   `ad_session` cookie; no script reads a token.
+- A unit test reaches no server. `src/testSupport/noNetwork.ts` is vitest's `setupFiles` entry
+  (loaded before every test file) and makes the page's `fetch` one that refuses: a case stands its
+  own answers in with `vi.stubGlobal('fetch', ...)`, and `vi.unstubAllGlobals()` gives the refusing
+  one back, never the real one. Without it a page still at work once its case was over asked again
+  after the case's unstub, at the page's own origin `http://localhost:3000` (jsdom's page), and
+  where something listens there its answer is real: on 2026-11-29 such an answer's `Date` header
+  moved the server's clock (`src/serverClock.ts`) by six days in the next case, and
+  `src/j7Web.test.ts` failed one run in eight while it passed alone every time.
+  `src/testSupport/noNetwork.test.ts` holds the rule.
 - Colours live only in `src/styles/tokens.css` (a copy of the design token sheet with the font
   stacks of design 40); `tests/test_web_tokens.py` runs the design's contrast script on them and a
   unit test refuses a colour value in any other file. No emoji; icons come from `src/ui/meaning.ts`.
