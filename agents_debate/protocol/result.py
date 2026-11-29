@@ -251,6 +251,22 @@ class Document(_Doc):
 JUDGE_MODEL_UNKNOWN: Any = object()
 
 
+def last_footers(
+    speeches: Iterable[tuple[Any, Any, Optional[dict[str, Any]]]],
+) -> dict[Any, tuple[Any, dict[str, Any]]]:
+    """Each seat's last parsed footer: of a seat's speeches that keep one, the last, with the
+    round it was said in, by the key each speech names its seat by (a ``(key, round, footer)``
+    per speech, a speech without a footer keeping none). The one reading of the rule for the
+    result document's ``positions`` (``build``, from the stored rows, by seat letter) and for the
+    judge's lines (``positions_text``, from the transcript, by seat name): a speech of no seat
+    is kept under its own key for the reader to pass over (I-104)."""
+    last: dict[Any, tuple[Any, dict[str, Any]]] = {}
+    for seat, round_, footer in speeches:
+        if footer:
+            last[seat] = (round_, footer)
+    return last
+
+
 def build(
     debate: dict, seats: list[dict], stages: list[str], speeches: list[dict], ledger: dict,
     synthesis: dict, events: tuple, judge_model: Any = JUDGE_MODEL_UNKNOWN,
@@ -272,19 +288,22 @@ def build(
     def who(seat_id: Any) -> str:
         return letter.get(str(seat_id), "room") if seat_id is not None else "room"
 
-    positions: dict[str, Position] = {}
+    positions: dict[str, Position] = {
+        seat: Position(
+            seat=seat, stance=stance[seat], position=footer["position"],
+            confidence=footer.get("confidence"),
+            would_change_my_mind=footer.get("would_change_my_mind") or "", round=round_,
+        )  # fmt: skip
+        for seat, (round_, footer) in last_footers(
+            ((who(p["seat_id"]), p["round"], p.get("footer")) for p in speeches)
+        ).items()
+        if seat != "room"
+    }
     footers: Counter = Counter()
     misses: Counter = Counter()
     for p in speeches:
         footers[p.get("ledger_parse") or "absent"] += 1
         misses.update((p.get("ledger") or {}).get("misses") or [])
-        footer, seat = p.get("footer"), who(p["seat_id"])
-        if footer and seat != "room":  # each seat's last parsed footer
-            positions[seat] = Position(
-                seat=seat, stance=stance[seat], position=footer["position"],
-                confidence=footer.get("confidence"),
-                would_change_my_mind=footer.get("would_change_my_mind") or "", round=p["round"],
-            )  # fmt: skip
 
     sources: dict[str, Source] = {}
 
@@ -409,12 +428,13 @@ def positions_text(
     parsed, is named as having none. The transcript keeps a speech's prose alone, so the judge
     reads a footer nowhere else. One line per seat, in seat order, whatever line breaks its texts
     hold; the texts are the seat's own, so the caller fences the block and may cut its end."""
-    last: dict[str, tuple[Any, dict[str, Any]]] = {}
+    last = last_footers(
+        (
+            (m.get("agent_name"), m.get("round_number"), (m.get("metadata") or {}).get("footer"))
+            for m in messages
+        )
+    )
     lines: list[str] = []
-    for message in messages:
-        footer = (message.get("metadata") or {}).get("footer")
-        if footer and message.get("agent_name") in seats:
-            last[message["agent_name"]] = (message.get("round_number"), footer)
     for name, seat in seats.items():
         stance = getattr(seat["stance"], "value", seat["stance"])
         who = f"{seat.get('letter') or name} {stance}: "

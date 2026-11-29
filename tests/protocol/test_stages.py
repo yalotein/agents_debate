@@ -221,12 +221,79 @@ def test_an_instruction_holds_the_last_two_rounds_and_at_most_120000_characters(
             state["messages"].append(create_message("Ben", text, state))
     agent.generate_response(state)
     sent = provider.instructions[0]
-    # The cut by the whole instruction names its part, as the judge's does (I-096; ruling F106).
+    # The cut by the whole instruction names its part and counts its whole entries, as the
+    # judge's does (I-096, ruling F106; I-104).
     marker = (
         "[... cut, to keep this instruction within its cap of 120,000 characters: "
-        "the oldest part of the discussion history]\n"
+        "the oldest 3 entries of the discussion history]\n"
     )
     assert len(sent) <= 120_000 and sent.count("[... cut") == 1 and marker in sent
     history = sent[sent.index("## Recent Discussion History") : sent.index("## Current Status")]
     assert history.index(marker) > history.index("<<<BEGIN")  # at the cut, in the history's fence
     assert "round 4 speech 2" in sent and "round 2 speech" not in sent  # older rounds: ledger
+
+
+def history_sent(sent: str) -> str:
+    """The discussion history as the instruction's fence holds it, the cut's marker included."""
+    block = sent[sent.index("## Recent Discussion History") : sent.index("## Current Status")]
+    begin = block.index("<<<BEGIN")
+    return block[block.index("\n", begin) + 1 : block.rindex("\n<<<END")]
+
+
+def test_a_cut_that_falls_inside_an_entry_leaves_whole_entries_only():
+    """I-104 (NEW-737): the oldest ``over`` characters used to go, so the first line after the
+    marker could be the end of a speech with no speaker's name on it. Whole entries give way
+    now, as the judge's transcript does: the entry the cut falls inside is left out whole, the
+    marker sits where the cut was, inside the history's fence, and counts the entries that went;
+    the newest entries stay whole, the fewest go, and the cap is held."""
+    from agents_debate.core.state import create_initial_state, create_message
+
+    provider = ByRound()
+    agent = ProviderAgent("Ann", "p", provider=provider)
+    state = create_initial_state("T?", [{"name": "Ann"}, {"name": "Ben"}], {})
+    state["current_stage"], state["current_round"] = R, 2
+    for n in range(4):
+        text = f"<{n}> speech {n} " + "x" * 40_000 + f" end {n} </{n}>"
+        state["messages"].append(create_message("Ben", text, state))
+    agent.generate_response(state)
+    sent = provider.instructions[0]
+    history = history_sent(sent)
+
+    assert len(sent) <= 120_000  # the cap still held
+    for n in range(4):  # whole or gone: none stays in part
+        assert (f"<{n}> speech {n} " in history, f" end {n} </{n}>" in history) == (
+            n >= 2, n >= 2)  # fmt: skip
+    marker = (
+        "[... cut, to keep this instruction within its cap of 120,000 characters: "
+        "the oldest 2 entries of the discussion history]\n"
+    )
+    assert history.startswith(marker)  # the marker where the cut was: first inside the fence
+    assert len(sent) + len(state["messages"][1]["content"]) > 120_000  # the fewest went
+
+
+def test_where_no_whole_entry_fits_the_room_the_newest_one_s_end_stays_under_the_cap():
+    """The one case whole entries cannot decide (I-104): a newest speech longer than the room the
+    cap leaves. It is not left out, which would leave the seat with no history at all, and the cap
+    is held: the end of the newest entry stays, cut by character as every cut was before, after
+    the marker that says a part of the history went."""
+    from agents_debate.core.state import create_initial_state, create_message
+
+    provider = ByRound()
+    agent = ProviderAgent("Ann", "p", provider=provider)
+    state = create_initial_state("T?", [{"name": "Ann"}, {"name": "Ben"}], {})
+    state["current_stage"], state["current_round"] = R, 2
+    state["messages"].append(create_message("Ben", "a short older speech", state))
+    state["messages"].append(
+        create_message("Ben", "<1> head " + "y" * 116_000 + " tail </1>", state))  # fmt: skip
+    agent.generate_response(state)
+    sent = provider.instructions[0]
+    history = history_sent(sent)
+
+    marker = (
+        "[... cut, to keep this instruction within its cap of 120,000 characters: "
+        "the oldest part of the discussion history]\n"
+    )
+    assert history.startswith(marker) and "a short older speech" not in history
+    kept = history[len(marker) :]
+    assert kept.endswith(" tail </1>") and "<1> head " not in kept  # the newest entry's end
+    assert len(sent) == 120_000  # the most that fits: the cap held to its last character

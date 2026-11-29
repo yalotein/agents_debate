@@ -255,16 +255,11 @@ def append_messages(state: DebateState, *messages: DebateMessage) -> List[Debate
     return list(state["messages"]) + list(messages)
 
 
-def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
-    """Get debate history summary"""
-    messages = state["messages"]
-    if max_messages:
-        messages = messages[-max_messages:]
-
-    if not messages:
-        return "(No discussion record yet)"
-
-    history_parts = []
+def history_entries(messages: List[DebateMessage]) -> List[str]:
+    """One entry per message of the discussion history, as ``get_debate_history`` joins them: a
+    message is one entry whatever line breaks its text holds, so a cut by entry never leaves a
+    speech in part (I-104)."""
+    entries = []
     for msg in messages:
         role_emoji = {
             MessageRole.AGENT: "🗣️",
@@ -289,9 +284,19 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
             if metadata.get("sender"):  # a room intervention names who said it, inside the fence
                 content = f"{metadata['sender']} ({metadata.get('kind', 'comment')}): {content}"
             content = f"[Interrupt] {format_interrupt_text(content)}"
-        history_parts.append(f"{role_emoji}{agent_info}: {content}")
+        entries.append(f"{role_emoji}{agent_info}: {content}")
+    return entries
 
-    return "\n".join(history_parts)
+
+def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
+    """Get debate history summary"""
+    messages = state["messages"]
+    if max_messages:
+        messages = messages[-max_messages:]
+
+    if not messages:
+        return "(No discussion record yet)"
+    return "\n".join(history_entries(messages))
 
 
 def silent_seat_letters(

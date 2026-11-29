@@ -5,7 +5,7 @@ Generate statements through an implemented Provider Agent integration.
 
 import logging
 import re
-from typing import Iterable, List, Optional, Tuple, cast
+from typing import Iterable, List, Optional, Tuple
 
 from agents_debate.agents.base import BaseAgent
 from agents_debate.citations.resources import extract_resources_from_text
@@ -13,7 +13,7 @@ from agents_debate.core.state import (
     DebateState,
     MessageRole,
     Resource,
-    get_debate_history,
+    history_entries,
     silent_seat_letters,
 )
 from agents_debate.i18n import state_lang, tr
@@ -49,19 +49,19 @@ logger = logging.getLogger(__name__)
 
 LEDGER_CHARS = 12_000  # a fenced block is cut here, with a visible marker (design 11 section 11)
 INSTRUCTION_CHARS = 120_000  # an instruction's cap; the oldest history goes first (section 5)
-#: The markers of the debaters' two cuts, each naming the part it cut (I-096; ruling F106): the
-#: end of the ledger at its 12,000 characters, and the oldest history by the instruction's cap.
+#: The markers of the debaters' two cuts, each naming what it cut (I-096; ruling F106): the end of
+#: the ledger at its 12,000 characters, and the oldest history, its entries counted, by the cap.
 LEDGER_CUT = "[... cut, at 12,000 characters: the end of the claim ledger]"
 HISTORY_CUT = (
     f"[... cut, to keep this instruction within its cap of {INSTRUCTION_CHARS:,} characters:"
-    " the oldest part of the discussion history]\n"
+    " the oldest {what} of the discussion history]\n"
 )
 
 
-def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[str, list]:
+def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[list, list]:
     """What a seat is shown (design 11 section 5): the last two rounds of speeches in full (older
-    rounds live on as ledger rows); in the blind opening no speech and no ledger entry of any
-    other seat, only the room's."""
+    rounds live on as ledger rows), as one entry per message; in the blind opening no speech and
+    no ledger entry of any other seat, only the room's."""
     since = state["current_round"] - 1
     messages = [m for m in state["messages"] if m.get("round_number", 0) >= since]
     log = list(state.get("ledger") or [])
@@ -72,7 +72,24 @@ def stage_view(state: DebateState, stage: str, letter: Optional[str]) -> tuple[s
             if not (m["role"] == MessageRole.AGENT and m["agent_name"] in state["agents"])
         ]
         log = blind(log, letter) if letter else []
-    return get_debate_history(cast(DebateState, {**state, "messages": messages})), log
+    return history_entries(messages), log
+
+
+def history_under_cap(entries: list[str], over: int) -> str:
+    """The history where the instruction is ``over`` the cap: whole entries give way, the fewest
+    that bring it within the cap, as the judge's transcript does (I-104), and the marker counts
+    them; the entry the cut falls inside is left out whole. Only where no whole entry fits the
+    room does the newest one's end stay, cut by character as before this row: the cap is held
+    and the seat keeps some history to answer."""
+    gone = 0
+    for n in range(1, len(entries)):
+        gone += len(entries[n - 1]) + 1  # the entry and the line break after it
+        marker = HISTORY_CUT.format(what="1 entry" if n == 1 else f"{n} entries")
+        if gone >= over + len(marker):  # the marker's own characters are counted
+            return marker + "\n".join(entries[n:])
+    marker = HISTORY_CUT.format(what="part")
+    start = over + len(marker) - gone  # where the room ends, in the newest entry
+    return marker + entries[-1][max(start, 0) :] if entries else marker
 
 
 def ledger_section(
@@ -224,7 +241,7 @@ class ProviderAgent(BaseAgent):
         lang = state_lang(state)
         seat = state["agents"].get(self.name)
         letter = seat.get("letter") if seat else None
-        history, log = stage_view(state, current_stage, letter)
+        entries, log = stage_view(state, current_stage, letter)
         if memory_context is None and current_stage == "opening":
             memory_context = self.recalled
         self.last_obligations = obligations(log, letter) if letter else []
@@ -251,10 +268,10 @@ class ProviderAgent(BaseAgent):
                 ),
             )
 
-        instruction = build(history)
+        instruction = build("\n".join(entries))
         over = len(instruction) - INSTRUCTION_CHARS
-        if over > 0:  # the oldest history goes first, with a marker that names it
-            instruction = build(HISTORY_CUT + history[over + len(HISTORY_CUT) :])
+        if over > 0:  # the oldest entries go first, whole ones, with a marker that counts them
+            instruction = build(history_under_cap(entries, over))
 
         # Build system prompt (for setting persona)
         system_prompt = self._build_system_prompt(lang)

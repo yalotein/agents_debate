@@ -120,6 +120,39 @@ def test_positions_dissent_evidence_and_method_are_computed():
         ("A", False, 0), ("B", False, 0), ("C", True, 1), (None, False, 0)]  # fmt: skip
 
 
+def test_one_function_reads_each_seats_final_position_for_the_document_and_the_judge(monkeypatch):
+    """I-104 (NEW-736): ``build`` from the stored rows and ``positions_text`` for the judge each
+    computed each seat's last parsed footer, so a change to the rule had to be made twice. One
+    function reads it (``last_footers``) and each of the two asks it once: A's round-1 footer
+    stands over its round-2 speech that parsed none, in the document and in the judge's line."""
+    from agents_debate.protocol import result
+
+    read = getattr(result, "last_footers", None)
+    assert read is not None, "no one function reads each seat's last parsed footer"
+    asked = []
+
+    def counted(speeches):
+        asked.append(1)
+        return read(speeches)
+
+    monkeypatch.setattr(result, "last_footers", counted)
+    assert [(p.seat, p.position, p.round) for p in document().positions] == [
+        ("A", "Yes.", 1), ("B", "No.", 1)]  # fmt: skip
+    assert len(asked) == 1  # the document asked for the reading once
+    transcript = [  # the same four speeches as the transcript keeps them
+        {"agent_name": name, "round_number": row["round"], "metadata": {"footer": row.get("footer")}}
+        for name, row in zip(("Ada", "Bo", "Cy", "Ada"), SPEECHES)
+    ]  # fmt: skip
+    seats = {"Ada": {"letter": "A", "stance": "support"}, "Bo": {"letter": "B", "stance": "oppose"},
+             "Cy": {"letter": "C", "stance": "neutral"}}  # fmt: skip
+    assert result.positions_text(transcript, seats) == [
+        "A support: Yes. (round 1, confidence 0.7)",
+        "B oppose: No. (round 1) Would change its mind: Data",
+        "C neutral: (no final position)",
+    ]
+    assert len(asked) == 2  # the judge's lines asked for the same reading, once more
+
+
 def test_an_early_stop_is_reported_when_something_else_ended_the_closing_round():
     """W7-09: it was read from status_reason, so a deadline in the closing round hid it."""
     doc = document(status_reason="max_duration", early_stop=True)
