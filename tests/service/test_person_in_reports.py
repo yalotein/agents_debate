@@ -1,11 +1,13 @@
 """What pytest shows of a ``Person`` (I-097, NEW-719): no part of its session.
 
-A failing test's report names the arguments of every frame in its traceback, each by its ``repr``,
-and pytest 9 prints them for every failing test. ``Person`` held its session in its ``repr``, so a
-failing live test that was handed a person printed it, cut in the middle by pytest: ``ams_`` and
-then the session's last characters. Harmless on the gate's throwaway stack; on the owner's live
-stack a failed test would write part of a real credential to a terminal or a log. The ``repr``
-leaves the session out, and a user id and an email still tell two persons apart.
+A failing test's report names the arguments of a frame of its traceback by their ``repr``, and
+pytest 9 prints them for every failing test: under the gate's flags the first frame and the last.
+``Person`` held its session in its ``repr``, so a failing live test that was handed a person
+printed it, cut in the middle by pytest: ``ams_`` and then the session's last characters. Harmless
+on the gate's throwaway stack; on the owner's live stack a failed test would write part of a real
+credential to a terminal or a log. The ``repr`` leaves the session out, and a user id and an email
+still tell two persons apart. What a ``repr`` does not reach, a session handed on as a plain
+string, is ruling F104's and not this file's.
 
 ``person_in_reports_module.py`` is collected and run by the venv's pytest in a subprocess, as the
 gate runs the suite. Its sessions are fake: nothing here makes an account.

@@ -2,13 +2,13 @@
 subprocess (I-097, NEW-719). The suite does not collect it: its name is no ``test_*``, so no step
 of the gate selects it.
 
-A failing test's report names the arguments of every frame in its traceback, each by its ``repr``,
-and pytest 9 prints them for every failing test. The live tests hand their persons over in
-fixtures (a tuple, a namespace), so a failing live test printed each ``Person`` it was handed,
-session and all. Here a ``Person`` reaches a test both ways it can, by a fixture and as a
-parameter, and the parameter is named by pytest's own id and by an ``ids`` callable, the one way
-a value's ``repr`` reaches an id. One test fails on purpose, to give the report its case. The
-sessions are fake and no account is made: nothing here reaches a platform.
+A failing test's report names the arguments of a frame of its traceback by their ``repr``, and
+pytest 9 prints them for every failing test: under the gate's flags the first frame and the last.
+The live tests hand their persons over in fixtures (a tuple, a namespace), so a failing live test
+printed each ``Person`` it was handed, session and all. Here a ``Person`` reaches a test both ways
+it can, by a fixture and as a parameter, and the parameter is named by pytest's own id and by an
+``ids`` callable, the one way a value's ``repr`` reaches an id. One test fails on purpose, to give
+the report its case. The sessions are fake and no account is made: nothing here reaches a platform.
 """
 
 from types import SimpleNamespace

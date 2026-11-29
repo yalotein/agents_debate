@@ -32,8 +32,9 @@ class Person:
     user_id: str
     email: str
     # An ams_ session, kept out of the repr (I-097, NEW-719): a failing test's report names the
-    # arguments of every frame by their repr, and a session must not reach a report. The user id
-    # and the email still tell two persons apart there.
+    # arguments of a frame by their repr, and a session must not reach a report. The user id
+    # and the email still tell two persons apart there. A plain string is not reached: ruling
+    # F104.
     token: str = field(repr=False)
 
 
