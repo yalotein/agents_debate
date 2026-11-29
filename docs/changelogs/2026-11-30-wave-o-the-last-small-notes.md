@@ -179,8 +179,12 @@ agents_memory.
   event's note, which no instruction holds), and up to 50 may wait for one instruction (`WAITING_MAX`,
   `agents_debate/service/interventions.py:23`; `agents_debate/runner/drive.py:376-383`). So the corner row N.4 built is
   reached today, from 7 waiting interventions of 2,000 characters at every other maximum, with the fixed text as it is and
-  no growth of it; and from 38 the cap is not held at all (120,324; 145,440 at 50 in a stage that shows speeches; in the
-  opening with the recall block from 32, 157,864 at 50). The stance line is in the system prompt
+  no growth of it; and from 38 the cap is not held at all (by the row's probe on the tree of `4730f7f`: 120,324; 145,440 at
+  50 in a stage that shows speeches, where nothing of the history stays and its place is the cut's marker, 116 characters
+  on that tree, which the parts above do not name; in the opening with the recall block from 32, 157,864 at 50; corrected
+  2026-11-30 after an independent read, by a probe of the records step on both trees, the entry's last section: on
+  `576c5d0`, the marker being `the whole` since WS-4's fix, 120,318 and 145,434; the opening's from 32 holds with a ledger
+  section past its cut, and its 157,864 reproduces on neither tree). The stance line is in the system prompt
   (`_build_system_prompt`), which the cap does not read.
 - **Tests.** By the row's account. Red first, on the tree before the spec changed (`4730f7f` on this branch):
   `tests/test_docs_gate_and_env.py -k "names_what_a_plan_row_deleted or offers_codex or in_place_of_the_legacy_cli"`
@@ -217,9 +221,9 @@ diagram of section 4.2 and section 4.3's "Path B" (`:76-87` and
   The room's own clock is unchanged, held through the same call; `web/src/pages/room/Room.vue` stands at 468 lines.
 - **The bindings, Agents and Agent pages draw their relative times again as the clock turns**, on the server's clock:
   `Bindings.vue:106`, `Agents.vue:153` and `:215`, `Agent.vue:253`, `:278`, `:293` and `:295`. Proven by
-  `web/src/j9Feishu.test.ts:49` (the bound time, a server 90 seconds ahead, 2 then 3 then 4 minutes, the timer gone on
-  unmount) and `web/src/agents.test.ts:77` (the Agents page's two Seen lines and the Agent page's four times), red first:
-  the lines stayed at their first age.
+  `web/src/j9Feishu.test.ts:70-71` (the bound time, a server 90 seconds ahead, 2 then 3 then 4 minutes, the timer gone on
+  unmount; `:49` on the row's tree, before the reviews' fix added a case above it) and `web/src/agents.test.ts:77` (the
+  Agents page's two Seen lines and the Agent page's four times), red first: the lines stayed at their first age.
 - **The judge's transcript in one call:** `agents_debate/engine/judge.py:267`, `history_entries(state["messages"])`, the
   cast and the import of `get_debate_history` gone. Proven by `tests/protocol/test_judge.py:109`,
   `test_the_judges_transcript_is_built_in_one_call` (one call for three messages, one for none, the empty record's line
@@ -339,8 +343,8 @@ branch carries: `c1873e2`, `4730f7f`, `0e79345`, `fc5e760` and `b420678`. Row O.
     (`agents_debate/engine/accept.py:102-103`) and that of `get_debate_history` (`agents_debate/core/state.py:292-294`)
     name `history_entries`, say the judge and a debater's `stage_view` join the entries into their prompts, and that
     `get_debate_history` builds none. The function is kept, not deleted, the smaller change, so its two direct tests
-    (`tests/test_room_queue.py:122`, `tests/test_interrupt_delimiters.py:132`) are untouched; `git grep get_debate_history
-    -- agents_debate examples` still prints the definition alone.
+    (`tests/test_room_queue.py:122`, `tests/test_interrupt_delimiters.py:132`) are untouched; `git grep -n
+    "get_debate_history(" -- agents_debate examples` still prints the definition alone (`agents_debate/core/state.py:291`).
   - WS-2, fixed: `web/src/pages/integrations/Feishu.vue:57-58` hold `const now = useSteadyNow()` and
     `checkedAgo = (at: Date) => when(at, now.value)`, still the browser's clock. Test first in `web/src/j9Feishu.test.ts`:
     a new case (`:55`) turns the clock by a minute with no click and no focus, red first ("Checked now"), and the I-095
@@ -701,7 +705,8 @@ F109's call (wave O); and, as before, F79 to F82 and F84, F85 to F96, F97 to F10
   fix, written in the lane, cited two commits of the lane's branch in the board (I-081, I-094, I-102) and in those three
   register rows, which resolve only there, as row O.2's note in F106's row cited a third (`design/README.md:252`): the six
   places now name the commits the review branch carries, `fc5e760` and `46f98fb` for the fixes, `4730f7f` for the row.
-- Not changed: the design files (the rows and the fixes wrote their rulings and dated notes there); `tests/README.md`;
+- Not changed then, but the one commit name in F106's row (above): the design files (the rows and the fixes wrote their
+  rulings and dated notes there); `tests/README.md`;
   `web/README.md`; `docs/architecture.md`; the two READMEs; `docs/DEPLOYMENT.md`; the live proof's evidence folder; the
   changelogs of waves L, M and N, which speak of their time.
 
@@ -734,7 +739,9 @@ F109's call (wave O); and, as before, F79 to F82 and F84, F85 to F96, F97 to F10
   The full hash is in the coordinator's record.
 - **Line numbers** are those of the tree at `576c5d0`, read by the records step, unless a line says the tree it names. Some
   of the rows' own numbers moved under the reviews' fixes: the Feishu page's focus listener is
-  `web/src/pages/integrations/Feishu.vue:110` (107 in row O.3's account); `_ASSIGNED` is
+  `web/src/pages/integrations/Feishu.vue:110` (107 in row O.3's account, and 107 on the tree before the row, which I-111's
+  row and NEW-759 name); the bound time's case is `web/src/j9Feishu.test.ts:70-71` (49 on the row's trees, as this entry
+  and NEW-752's status first said: the entry's last section); `_ASSIGNED` is
   `tests/report_redaction.py:127-131` (119 when the lane's review cited it); `help_of`'s typed line is
   `tests/test_docs_gate_and_env.py:217` (216 when the reviews cited it); `noteServerDate` is `web/src/serverClock.ts:53-60`
   (49 when the review cited it); `tests/test_docs_gate_and_env.py` is 261 lines (260 by the row's count, the fix's one line
@@ -752,8 +759,9 @@ F109's call (wave O); and, as before, F79 to F82 and F84, F85 to F96, F97 to F10
 - **The seven conditions** are restated in the handoff's State block as this wave leaves them. Condition 1 holds with the
   new counts; condition 2 holds but for the owner's items, which are the same as before the wave (no row of this wave adds a
   live part); condition 3 does not hold for the same three parts, on the new tree; condition 6 holds, this wave's
-  whole-system review having found no Critical or High; condition 7 holds by these records, which had no independent read
-  when this line was written.
+  whole-system review having found no Critical or High; condition 7 holds by these records, which an independent reader
+  has read once since (six errors of record, all Low, corrected in the last section; none moved a status, a count or a
+  state).
 
 ## Checks run while writing these records
 
@@ -830,3 +838,107 @@ were put in (the tree this commit holds); the gates themselves were not run by i
     statuses and in the other documents' added lines was resolved by a script (from the root, as the one tracked file a
     path is the end of, or as a short form read against the file named before it in the same text) and checked in bounds:
     180 distinct citations in 66 files, none ambiguous, none unresolved, none out of bounds.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records on 2026-11-30, after they were committed (`c3f372c`), against the tree at
+`576c5d0`, and found six errors (RV-1 to RV-6); the scans found nothing. Each was read again in the tree before it was
+corrected, and RV-6's figures are a probe's now, run by the records step on the code of both trees. Searching its files
+for every citation that points into a file the reviews' two fixes touched (130, each read beside the lines it names on
+`576c5d0` and on the row's tree before the fixes), the records step found two more of the RV-1 kind; they are corrected
+here and named under RV-1. No status, count or state moved: the register's count line is as it was, and its five rows
+changed in their text alone. The lines above keep their words except where this section says a line was changed in place.
+The errors of a records step get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV-1. A line number that a fix had moved.** Under row O.3 this entry cited `web/src/j9Feishu.test.ts:49` as the bound
+  time's case, and NEW-752's Status said the same. On `576c5d0` line 49 is the I-095 case's assertion; the bound time's
+  `describe` and `it` are lines 70 and 71, the first fix having added a case above them (on the row's trees, `fc5e760` and
+  `b420678`, they are at 49 and 50). The records step had checked that every citation was in bounds, not that each named
+  the line its claim described. Changed in place: this entry, and the coordinator's `status_override.json` (NEW-752), the
+  register regenerated. Two more of the kind, found by the search named above: board row I-111 cited
+  `web/src/pages/integrations/Feishu.vue:107` for the page's focus listener without naming its tree (it is at 107 on every
+  tree through the row's, and at 110 since the first fix), and the row names the tree before the row now; and NEW-764's
+  Status read its guard's line as a bare short form (":273", in its words) after it had named
+  `tests/protocol/test_stages.py`, so the form read against the wrong file, and it names
+  `agents_debate/agents/provider_agent.py:273` now (the data file, the register regenerated).
+- **RV-2. "Not changed: the design files" was untrue of the step's own commit.** The commit changed one commit name in
+  F106's row (`design/README.md:252`), as the lines above it say. Changed in place: the line says "Not changed then, but
+  the one commit name in F106's row"; and this correction dates F106's and F109's rows and design 11 line 197 (RV-6).
+- **RV-3. A grep that prints three lines, not one.** Under WS-1 this entry said `git grep get_debate_history --
+  agents_debate examples` "still prints the definition alone". Run on `576c5d0`, it prints three lines (a docstring of
+  `agents_debate/core/state.py`, the definition, and a comment of `agents_debate/engine/judge.py`); the register's form,
+  `git grep -n "get_debate_history(" -- agents_debate examples`, prints the definition alone
+  (`agents_debate/core/state.py:291`). Changed in place: the entry gives the register's form and its line.
+- **RV-4. The plan's row O.1 named `576c5d0` among its fixes.** That commit is records only (`git show --stat 576c5d0`:
+  the board and the register): WS-6's three rows (I-081, I-094, I-102; NEW-622, NEW-712, NEW-729), whose lines row O.3's
+  `fc5e760` moved, and WO-1's correction of I-111's row and of NEW-752's status; it touches nothing of O.1's. Changed in
+  place: the plan's three rows name the fixes that are theirs. O.1's is `46f98fb` for WO-2, WS-3 and WS-7 (the
+  scrubber's); O.2's is `46f98fb` for WS-4 (the cap's marker) and WS-8 (a typed line of the docs gate's tests); O.3's are
+  `46f98fb` for WS-1, WS-2, WS-5 and WO-1's note, and `576c5d0` for WS-6 and WO-1's correction of I-111's row.
+- **RV-5. NEW-774's Finding named three warnings as the run's two.** The gate's `tests.log` ends `2 warnings`, its
+  summary naming `tests/test_debate_concurrency_limit.py::test_debate_slot_limit_is_process_local_not_aggregate` twice,
+  and prints no SyntaxWarning, as the row's Evidence said. Changed: the coordinator's `new_extra_wave_o.json`, the register
+  regenerated; the Finding says what the run prints and what it does not (the SyntaxWarning, shown when the file is
+  compiled with every warning shown).
+- **RV-6. F106's totals were 116 over its parts; the part is named now.** F106's dated note (`design/README.md:252`)
+  gives its parts (4,728 + 2,215 + 20,434 + 12,869 = 40,246; 2,521 for the first waiting intervention, 2,093 for each
+  further one) and totals of 120,324 at 38 and 145,440 at 50, which the parts make 120,208 and 145,324; the same totals
+  stood in F109, design 11 line 197, this entry under row O.2, board rows I-113 and I-116 and register rows NEW-764 and
+  NEW-775. A probe of the records step, in no commit, built the instruction by the tree's own builder on the path
+  `generate_response` takes, with the parts at the maxima the note names (the topic and the brief at their bounds, a
+  ledger section of the 12,869 characters the note names, a stand-in of that length since its text moves no difference,
+  closing, round 20, the research guidance on, a footer reminder, notes of 2,000 characters by a sender of 80):
+  - the parts reproduce to the character on both trees: 40,246 of fixed text, 2,521 and 2,093, and the room 79,754,
+    77,233 with one note and 64,675 from the seventh;
+  - on the tree of `4730f7f`, where the row measured, the instruction is 120,324 at 38 and 145,440 at 50: the note's
+    totals. Where nothing of the newest entry stays, the history's place is the cut's marker, `the oldest part of the
+    discussion history` with its newline, 116 characters on that tree, which the note's parts do not name;
+  - on `576c5d0`, where that marker is `the whole of the discussion history` since WS-4's fix (`46f98fb`), 110 characters
+    with its newline, the instruction is 120,318 at 38 and 145,434 at 50: the note's totals are six over;
+  - in the opening with a recall block, "from 32" holds where the ledger section is past its cut, which an opener has when
+    the waiting notes are questions (`with_room` hands them to the ledger, and `blind` keeps the room's): 120,033 at 32
+    and 157,707 at 50 on `576c5d0` (157,797 there on the tree of `4730f7f`); with comments alone the opening's ledger is
+    55 characters and the cap is over from 39 (144,893 at 50). The note's 157,864 at 50 reproduces on neither tree.
+
+  Every conclusion the note draws stands: the cap is not held from 38 waiting interventions in a stage that shows speeches,
+  from 32 in the opening with questions waiting, and the longest entry is kept in part from 7. Changed in place: this
+  entry under row O.2, board rows I-113 and I-116, the register's NEW-756, NEW-764 and NEW-775 (the two data files).
+  Dated, not rewritten, being the row's own notes and true of the tree they measured on: F106's and F109's rows in the
+  design README, and design 11 line 197.
+
+The handoff's condition 7, the plan's status line and the tracker's `main.status` say that these records have been read
+once by an independent reader; the tracker's history has one line more, its 49th, `records-corrected`, and its 48th keeps
+its text, the file being append-only.
+
+**Checks, run on the final text of this correction** (before this block was written and again after it):
+
+- From `<tmp>`: `python3 gen_new_findings.py`, after the two data files changed: `783 findings 34 open 26 Critical/High`
+  (exit 0); five rows changed against the committed file, NEW-752, NEW-756, NEW-764, NEW-774 and NEW-775, and the count
+  line as it was.
+- From `<tmp>`: `python3 gen_register_plan.py <agents_debate checkout>/docs/review/2026-11-21-three-layer-review`, after the
+  plan file changed: the JSON line as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0,
+  UNVERIFIED 0; exit 0), and its four files byte for byte as committed.
+- From `<tmp>`: `python3 redact_scan.py`, its whole output read: files 65 hits 766 (760 uuid, 6 ip; exit 0), byte for byte
+  the output the first commit's runs read; nothing this correction added is flagged, no hit sits on a line it added, and
+  the scanner's own patterns find no hit in the three files it does not read.
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.35s before this block was written (exit 0), the count of the first commit's runs.
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`, with the nine files staged
+  - No credential-shaped strings in tracked files. (exit 0) Its two other modes, as extras: `--candidate`, No
+    credential-shaped strings in candidate paths. (exit 0); `--self-test`, scan_secrets.py self-test passed (exit 0).
+- Two extra runs of pytest, since this correction edits `docs/HANDOFF.md`, which the scope guard reads, and design 11 and
+  the design README, which the docs gate's file reads: `tests/test_codex_scope.py`, 39 passed in 0.04s (exit 0);
+  `tests/test_docs_gate_and_env.py`, 22 passed in 0.36s (exit 0).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history): it parses (version 2, 19 steps, no
+  step's status or evidence changed, `main.status` and `updated_at` alone of it); the history's 49th line has the keys of
+  the 48th and its `blocked_owner`, `new_findings` and `root_causes_closed`, is ASCII, in order of time, and its `at` is
+  the tracker's `updated_at`; its first 48 lines are as committed.
+- A script of the records step over the added lines of the nine files: 23 distinct hex tokens, each a commit on the
+  review branch and none a commit of a lane's branch alone; no lane hash anywhere in the tree's tracked text; no
+  worktree's name, no local path, no user's name; 7 relative links, each resolving; 155 distinct citations of a path and a
+  line in 56 files, none ambiguous, none unresolved, none out of bounds.
+- The probe, kept outside the repository, run with the review venv's python on each tree: the lines under RV-6 are its
+  output; the tree of `4730f7f` was read from an export of the package at that commit, the checkout being untouched, and
+  nothing was written in the checkout by it.
