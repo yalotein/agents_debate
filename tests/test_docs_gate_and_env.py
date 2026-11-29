@@ -11,7 +11,10 @@ The acceptance spec is held as the guides are on the gate (issue I-099): no test
 ``tests/acceptance/`` reads a spec, so its release checklist is read here. It names CI only to
 say there is none, the criterion a release is held to names the local gate's script, and the
 section opens with a dated note of what the tree no longer has, the Streamlit GUI, the Feishu
-webhook server and Feishu long-polling, which its lines still name (WN-2).
+webhook server and Feishu long-polling, which its lines still name (WN-2). Its other lines that
+named what a plan row deleted are dated the same way and say what the tree has: the legacy CLI's
+modes and flags and the flow-control LLM (I-109), and its Codex case offers the seat where the
+README does.
 """
 
 import re
@@ -118,6 +121,114 @@ def test_the_acceptance_spec_says_at_its_release_checklist_what_was_retired():
             subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT).returncode
             == 0
         )
+
+
+#: What the spec named and a plan row deleted (I-109, NEW-750): what each word named, the plan row
+#: that deleted it and the row's commit. "unsupported stub" named Codex, which no row deleted: the
+#: tree offers it on a condition, so that line is corrected, not retired.
+DELETED = {
+    "the legacy CLI": ("plan row 5.6", "2a6b2cb"),  # the wizard, quick and demo modes, their flags
+    "the flow-control LLM": ("plan row 3.2", "ab4d1ad"),
+}
+GONE = {
+    "unsupported stub": None,
+    "interactive command loop": "the legacy CLI",
+    "interactive-mode": "the legacy CLI",
+    "quick mode": "the legacy CLI",
+    "demo mode": "the legacy CLI",
+    "--agents": "the legacy CLI",
+    "--human": "the legacy CLI",
+    "flow LLM": "the flow-control LLM",
+    "flow control": "the flow-control LLM",
+}
+DATED = "Dated 2026-11-29 (wave O row O.2; I-109)"
+#: The cases that asked for the legacy CLI's modes and command loop: retired with them.
+RETIRED_CASES = ("H13", "A01", "A02", "A03")
+
+
+def _case(text: str, case: str) -> str:
+    """The spec's one line of a case family that starts with the case's id."""
+    (line,) = [line for line in text.splitlines() if line.startswith(f"- {case} ")]
+    return line
+
+
+def _in_history(commit: str) -> bool:
+    return (
+        subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT).returncode == 0
+    )
+
+
+def test_a_line_of_the_acceptance_spec_that_names_what_a_plan_row_deleted_is_dated():
+    """I-109 (NEW-750): eight lines said what the tree does not, none dated. H13, A01, A02, A03
+    and A04 named the legacy CLI's command loop, its wizard, quick and demo modes and its
+    ``--agents`` and ``--human`` flags, which plan row 5.6 deleted; A16 and a criterion of the
+    release checklist named the flow-control LLM, which plan row 3.2 deleted; P14 called Codex "an
+    explicit unsupported stub", which the tree offers on a condition. A line that uses one of the
+    words is dated and, where something was deleted, names the plan row and its commit, which is
+    in the tree's history. A case that asked for what was deleted says it is retired; a corrected
+    line keeps the word for its dated clause alone, so nothing is asked of a release in the word."""
+    lines = _read(SPEC).splitlines()
+    named = [line for line in lines if any(word in line for word in GONE)]
+    undated = [line for line in named if DATED not in line]
+    assert not undated, undated
+    for line in named:
+        before, dated, _ = line.partition(DATED)
+        assert dated, line
+        words = [word for word in GONE if word in line]
+        retired = " retired: " in before and "was deleted" in before
+        assert retired or not any(word in before for word in words), line
+        for thing in {GONE[word] for word in words} - {None}:
+            row, commit = DELETED[thing]
+            assert row in line and commit in line, (thing, line)
+            assert _in_history(commit), commit
+    for case in RETIRED_CASES:
+        assert f"- {case} retired:" in _case(_read(SPEC), case), case
+
+
+def test_the_acceptance_spec_offers_codex_where_the_readme_does():
+    """I-109: P14 said Codex "remains an explicit unsupported stub and is not advertised as
+    working". The Codex provider is written (wave L row L.5) and offered only where
+    ``AD_ENABLE_CODEX=1`` is set and its read canary prints REFUSED on the host (rulings F35 and
+    F99), which the README says. P14 asks that, and the provider reads the flag."""
+    before, _, _ = _case(_read(SPEC), "P14").partition(DATED)
+    readme = [
+        line
+        for line in _read("README.md").splitlines()
+        if "AD_ENABLE_CODEX=1" in line and "REFUSED" in line
+    ]
+    assert readme, "the README no longer offers Codex on the flag and the canary"
+    assert "AD_ENABLE_CODEX=1" in before and "REFUSED" in before, before
+    assert "AD_ENABLE_CODEX" in _read("agents_debate/providers/codex_provider.py")
+
+
+def test_what_the_acceptance_spec_names_in_place_of_the_legacy_cli_is_in_the_tree():
+    """The corrected lines say what the tree has: a real debate from the CLI is ``agents-debate
+    run``, which takes ``--rounds`` and ``--seat`` (A01, A04), the CLI steers a debate with
+    ``debates pause``, ``resume``, ``stop`` and ``say`` (H13), and ``quick_debate()`` and
+    ``examples/quick_start.py`` stay (A02). Each name is read from the tree, so a line that
+    outlives what it names fails here."""
+    from agents_debate.engine import quick_debate  # noqa: F401
+    from agents_debate.faces.cli import build_parser
+
+    def help_of(*words: str) -> str:
+        parser = build_parser("en")
+        for word in words:
+            parser = parser._subparsers._group_actions[0].choices[word]
+        return "".join(parser.format_help().split())
+
+    assert callable(quick_debate) and (ROOT / "examples/quick_start.py").is_file()
+    text = _read(SPEC)
+    said = {case: _case(text, case) for case in ("H13", "A01", "A02", "A04")}
+    assert "`agents-debate run`" in said["A01"], said["A01"]
+    run = help_of("run")
+    assert "--rounds" in run and "--seat" in run
+    assert "`--rounds`" in said["A04"] and "`--seat`" in said["A04"], said["A04"]
+    debates = help_of("debates")
+    for word in ("pause", "resume", "stop", "say"):
+        assert word in debates, word
+    for name in ("`agents-debate debates pause`", "`resume`", "`stop`", "`say`"):
+        assert name in said["H13"], name
+    assert "`quick_debate()`" in said["A02"] and "`examples/quick_start.py`" in said["A02"]
 
 
 @pytest.mark.parametrize("guide", ("docs/installation.md", "docs/installation_zh.md"))

@@ -161,7 +161,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - P11 bounded retry/backoff without duplicate speech submission.
 - P12 stdout/stderr excludes credentials, internal prompts, and private data.
 - P13 prompt injection cannot cross tool, file, or secret boundaries.
-- P14 Codex remains an explicit unsupported stub and is not advertised as working.
+- P14 Codex is offered only where `AD_ENABLE_CODEX=1` is set and its read canary prints REFUSED on the host (rulings F35, F99), as the README advertises it. Dated 2026-11-29 (wave O row O.2; I-109): this said Codex "remains an explicit unsupported stub and is not advertised as working"; the Codex provider is written and offered on that condition (`agents_debate/providers/codex_provider.py`).
 
 ### D. HITL and message routing (H01-H16)
 
@@ -177,7 +177,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - H10 ordering/idempotency of consecutive, concurrent, and duplicate commands.
 - H11 pause-then-stop, stop-then-resume, and post-completion commands.
 - H12 GUI controls.
-- H13 CLI interactive command loop.
+- H13 retired: the legacy CLI's interactive command loop was deleted by plan row 5.6 (`2a6b2cb`); the CLI steers a debate with `agents-debate debates pause`, `resume`, `stop` and `say`. Dated 2026-11-29 (wave O row O.2; I-109).
 - H14 positive and negative webhook control-token cases.
 - H15 Feishu pause/resume/stop and mention.
 - H16 browser sessions cannot control or attach to another debate.
@@ -229,10 +229,10 @@ The final denominator comes from M0's source/document inventory. These case fami
 
 ### G. CLI, Python API, and examples (A01-A16)
 
-- A01 interactive-mode real debate.
-- A02 quick mode.
-- A03 demo mode with honest real-provider/cost behavior.
-- A04 legal and illegal `--rounds`, `--agents`, and `--human` combinations.
+- A01 retired: the legacy CLI's interactive mode (the wizard) was deleted by plan row 5.6 (`2a6b2cb`); a real debate from the CLI is `agents-debate run`. Dated 2026-11-29 (wave O row O.2; I-109).
+- A02 retired: the legacy CLI's quick mode (`--quick`) was deleted by plan row 5.6 (`2a6b2cb`); `quick_debate()` (A08) and `examples/quick_start.py` (A09) stay. Dated 2026-11-29 (wave O row O.2; I-109).
+- A03 retired: the legacy CLI's demo mode (`--demo`) was deleted by plan row 5.6 (`2a6b2cb`). Dated 2026-11-29 (wave O row O.2; I-109).
+- A04 legal and illegal `--rounds` and `--seat` combinations on `agents-debate run`. Dated 2026-11-29 (wave O row O.2; I-109): this also named `--agents` and `--human`, flags of the legacy CLI deleted by plan row 5.6 (`2a6b2cb`); `run` takes a seat as `--seat NAME:STANCE:KIND[:AGENT_OR_MODEL]`, `human` being a kind.
 - A05 EOF, Ctrl-C, SIGTERM, and non-TTY.
 - A06 console script and module execution parity.
 - A07 README Python example exactly as written.
@@ -244,7 +244,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - A13 docs/api.md signatures/defaults match source.
 - A14 every linked example receives an import/compile/smoke classification.
 - A15 examples with cost/external effects have warnings and preflight/dry-run.
-- A16 memory, flow LLM, and Feishu semantics agree across CLI/examples.
+- A16 memory and Feishu semantics agree across CLI/examples. Dated 2026-11-29 (wave O row O.2; I-109): "flow LLM" also stood here; the flow-control LLM was deleted by plan row 3.2 (`ab4d1ad`; E10 above).
 
 ### H. Real Feishu tenant (F01-F20)
 
@@ -372,7 +372,7 @@ The verdict may become `RELEASE_READY` only when all are true:
 - [ ] Source install, wheel/sdist, GUI source path, and actual remote deployment pass on clean hosts.
 - [ ] At least one complete local and one complete remote real provider-backed multi-agent debate pass.
 - [ ] GUI, CLI, Python API, and every advertised Feishu mode have separate real evidence.
-- [ ] HITL, citations, archive, flow control, and agents_memory interactions close end to end.
+- [ ] HITL, citations, archive, and agents_memory interactions close end to end. Dated 2026-11-29 (wave O row O.2; I-109): "flow control" also stood here; the flow-control LLM was deleted by plan row 3.2 (`ab4d1ad`; E10 in section 6).
 - [ ] Remote access has TLS and access control; no unprotected public Streamlit/control/webhook.
 - [ ] Concurrency, upstream failure, restart, disk failure, backup/restore, upgrade/rollback, and soak gates meet thresholds frozen before execution.
 - [ ] Candidate files/history/refs/wheel/sdist/image (if any) pass secret scan; historical credentials are revoked/rotated.
