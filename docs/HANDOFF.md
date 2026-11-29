@@ -84,15 +84,16 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and six times on 2026-11-29 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and seven times on 2026-11-29 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
   N section. Pull request #3 holds everything to `a81277c` (the records `89001ef` and `0949a29`, the plan's wave L
   section `f9addbd`, the nine commits of wave L, its records `f6b01ae` and their two corrections, the plan's wave M
   section `d081571`, the six commits of wave M, its records `c3783fc`, their correction `219a7d6` and the record of its
-  push, and the plan's wave N section), and this line, which is pushed after it in the same way and names no hash of its
-  own. The eight commits of wave N and its records are not in it.
+  push, and the plan's wave N section), and, at 18:09, after wave N's records and their two corrections, to `82cb1e2`, a
+  fast-forward: the eight commits of wave N (six of rows and two of the reviews' fixes), its records `d6cd71e` and their
+  two corrections `81d54f5` and `82cb1e2`. This line is pushed after it in the same way and names no hash of its own.
   What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.

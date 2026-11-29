@@ -757,6 +757,18 @@ flagged `RULING NEEDED`; and, as before, F79 to F82 and F84, F85 to F96, F97 to 
   12:24, to `a81277c`, the plan's wave N section. The head on the remote is `a81277c`, so pull request #3 holds everything
   to it, and the eight commits of the wave and these records are not in it. The handoff said `219a7d6`; it says `a81277c`
   now. This step pushed nothing, and installed no hook (`git config core.hooksPath` is unset in this checkout).
+- **The push, dated 2026-11-29.** After these records and their two corrections were read, the review branch was pushed at
+  18:09 by the host's clock, as a fast-forward from `a81277c` to `82cb1e2`: the eight commits of the wave and the records
+  with their two corrections; the remote-tracking ref and a `git ls-remote` of the branch name `82cb1e2` after it. Before
+  the push the coordinator read the range `a81277c..82cb1e2` with the repository's scanner against the remote's heads: 102
+  blobs, all text, none skipped, no value flagged. The redaction scanner's patterns over the 2,961 added lines found a
+  made-up turn id (a UUID constant of `tests/test_pull_seats.py`) and, in `tests/test_report_redaction.py`, the scrubber's
+  own made-up values (constants the file documents as made up, a made-up database URL of a test, and the name of a pytest
+  warning that reads as a long word). `scripts/scan_secrets.py` was clean on the tree. No hook is installed in the
+  checkout (`git config core.hooksPath` is unset), so no gate ran at the push: the gate's result is the Check above, run
+  on the lane's tree, which is the tree `e3c4b3d` carries; the three commits after it changed records only. Pull request #3
+  is open, not merged, and nobody has been asked to review it. It holds everything to `82cb1e2`, and the commit that holds
+  this line, which is pushed after it and names no hash of its own.
 - **No new F ruling.** The two fixes dated three built rules (F99, F104 and F106) and one sentence of F108 (iii), the lane's
   form for a review's fix of a built rule: a dated note naming its option and the one not taken. A coordinator who wants
   WS-1's denial rule, WS-2's monotonic clock or WS-4's record over code as F109 has what it needs in the dated notes and in
