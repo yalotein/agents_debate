@@ -23,8 +23,11 @@ the local CLI through the engine's provider for ``--provider`` (its class, its s
 folder of its own), ``turns.submit`` (retried on a network error until the deadline) or
 ``turns.decline`` with the failure's code: the provider's own where the outcome catalogue names
 one, ``AGENT_TIMEOUT`` for a call that ran out of its time, and ``AGENT_FAILED`` for any other
-failure. Exit 0 when stopped by the user or after one turn with ``--once``. No ``--model``
-(ruling F4): the CLI's own default.
+failure. On Claude Code such a call never reaches the decline: the provider tries it once more,
+and with the room less ten seconds that each attempt is given the turn's deadline passes first,
+so the seat prints ``cli.seat.late`` and the hub's own deadline ends the turn ``AGENT_TIMEOUT``;
+the Codex seat, whose provider tries once, is the one that declines in time. Exit 0 when stopped
+by the user or after one turn with ``--once``. No ``--model`` (ruling F4): the CLI's own default.
 """
 
 from __future__ import annotations
@@ -385,6 +388,8 @@ def _speak(client: Any, turn: dict, workspace: str | None, lang: str, kind: str)
         # The provider's own code where the outcome catalogue names one: both CLIs fail a call
         # that ran out of its time AGENT_TIMEOUT (ADENG-7). Any other failure is AGENT_FAILED;
         # the CLI's own sentence, which is untrusted, never reaches the reason the hub keeps.
+        # A Claude Code timeout gets here only past the deadline below: its provider tries the
+        # call once more, and two attempts of the room less ten seconds are past the turn (WS-4).
         code = result.error or ""
         fields["reason"] = code if f"speech_outcome.{code}" in catalogue("en") else "AGENT_FAILED"
         cap = "turns.decline"

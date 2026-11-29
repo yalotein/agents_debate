@@ -31,6 +31,7 @@ from agents_debate.core.state import create_initial_state
 from agents_debate.engine.graph import DebateGraph
 from agents_debate.faces.cli import _seat, build_parser
 from agents_debate.faces.http import create_app
+from agents_debate.i18n import tr
 from agents_debate.identity import Platform
 from agents_debate.providers import codex_provider, process
 from agents_debate.providers.offered import OfferedProvider
@@ -273,7 +274,9 @@ def test_the_seat_declines_a_failed_turn_with_the_code_the_cli_failure_is(
     NEW-733). The seat declined every failure ``AGENT_FAILED``, where both providers fail a call
     that ran out of its time ``AGENT_TIMEOUT``. The seat now sends the provider's code where the
     outcome catalogue names one, and ``AGENT_FAILED`` for any other failure, whose sentence
-    never reaches the reason: the CLI's words are untrusted, and the hub keeps the reason."""
+    never reaches the reason: the CLI's words are untrusted, and the hub keeps the reason. The
+    child is stood in to answer at once; what a whole timeout costs a Claude Code seat is the
+    next test's."""
     monkeypatch.setenv("AD_ENABLE_CODEX", "1")  # the Codex call path alone: no canary is asked
     monkeypatch.setattr(
         codex_provider, "codex_read_canary_refused", lambda codex_path="codex": True
@@ -286,3 +289,68 @@ def test_the_seat_declines_a_failed_turn_with_the_code_the_cli_failure_is(
 
     fields = {"turn_id": TURN_ID, "turn_token": "turn-token-throwaway", "reason": reason}
     assert api.calls == [("turns.decline", fields)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "attempted", "calls", "said"),
+    [
+        ("claude_code", 2, [], "cli.seat.late"),  # tried once more; the deadline passes first
+        ("codex", 1, [("turns.decline", "AGENT_TIMEOUT")], "cli.seat.declined"),
+    ],
+)
+def test_a_cli_that_ran_out_of_its_time_claude_code_s_seat_reaches_the_deadline_first(
+    monkeypatch, capsys, kind, attempted, calls, said
+):
+    """WS-4 (ruling F108 (iii), dated): the seat gives the CLI the room less ten seconds, and the
+    Claude provider tries a timed-out call once more (`_run_cli_with_retry`), so on a Claude Code
+    seat the return always comes after the turn's deadline: two attempts and a back-off against
+    the room (here 2 x 290 s and 0.25 s on a turn with 300 s left). No decline is sent, the seat
+    prints `cli.seat.late`, and the hub's own deadline ends the turn `AGENT_TIMEOUT`. The Codex
+    provider tries once, so its seat declines in time with the provider's code. Each attempt here
+    takes its whole timeout on a clock the test turns: no time is waited. The turn is 300 seconds
+    so that a seat giving the CLI half the room per attempt would decline in time here (2 x 145 s
+    and 0.25 s): on a shorter turn ten seconds is each attempt's floor, and it would not."""
+    from agents_debate.faces import compose
+    from agents_debate.providers import claude_code_provider
+
+    began = datetime.fromisoformat(TURN["deadline_at"]) - timedelta(seconds=300)
+    clock = [began]
+
+    class Turned(datetime):
+        """The seat's clock, as ``compose`` reads it."""
+
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    def run(self, cmd, text, cwd, timeout):
+        clock[0] += timedelta(seconds=timeout)  # the CLI used its whole timeout
+        return None, f"{TIMEOUT_ERROR} (exceeded {timeout} seconds)"
+
+    monkeypatch.setenv("AD_ENABLE_CODEX", "1")
+    monkeypatch.setattr(
+        codex_provider, "codex_read_canary_refused", lambda codex_path="codex": True
+    )
+    monkeypatch.setattr(compose, "datetime", Turned)
+    monkeypatch.setattr(process.CliProcess, "run", run)
+    backoff = []
+    monkeypatch.setattr(
+        claude_code_provider, "_claude_retry_backoff",
+        lambda attempt: (backoff.append(attempt), clock.__setitem__(0, clock[0] + timedelta(seconds=0.25))),
+    )  # fmt: skip
+    api = Declines()
+    compose._speak(api, dict(TURN), None, "en", kind)
+    said_on = capsys.readouterr().err  # ``_say`` prints to stderr
+
+    assert backoff == (
+        [0] if attempted == 2 else []
+    )  # tried once more on Claude Code, once on Codex
+    assert api.calls == [
+        (cap, {"turn_id": TURN_ID, "turn_token": "turn-token-throwaway", "reason": reason})
+        for cap, reason in calls
+    ]  # fmt: skip
+    assert tr(said, "en") in said_on, said_on
+    if kind == "claude_code":
+        assert tr("cli.seat.declined", "en") not in said_on
+        # For every room the two attempts are past the deadline: 2 x max(10, left - 10) + 0.25.
+        assert all(2 * max(10, left - 10) + 0.25 > left for left in range(1, 900))
