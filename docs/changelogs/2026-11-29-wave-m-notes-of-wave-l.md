@@ -81,9 +81,10 @@ review commit was compared with its source in the lane by `git patch-id --stable
   two test files; `scan_secrets.py` in its tracked-files mode clean.
 - **Documents.** The nine guides and rule files above; `tests/README.md:11` names the new test file beside the
   login-check test. No dated note: the texts themselves changed.
-- **Beyond the row's list.** NEW-705 undercounted: three more guide lines said a CI existed and `README_zh.md:233`
-  carried the map's label (above). All are fixed in the same commit as the same defect; the finding's evidence list and
-  board row I-092 said four places, and the finding's Status says so now.
+- **Beyond the row's list.** NEW-705 undercounted: its evidence and the Issue cell of board row I-092 named three
+  lines, and three more guide lines said a CI existed and `README_zh.md:233` carried the map's label (above). All seven
+  are fixed in the same commit as the same defect, and the finding's Status says so now; the Issue cell's "four
+  places" are its four defects, of which CI is one.
 - **Left as they are, each with its board row now.** `tests/acceptance/specs/feature-plan.md:38` and `:379` still say a
   CI exists: a release criterion, which ruling F12 already reads as the local gate's step, in a spec under `tests/` and
   not a guide (NEW-723, I-099). Two lines of design 50 that the build differs from, `:84` and `:90` (NEW-724, NEW-725,
@@ -134,9 +135,12 @@ review commit was compared with its source in the lane by `git patch-id --stable
   the one row L.4 measures from each answer's `Date` header, the browser's clock standing in until a measure.
   `web/src/pages/integrations/Feishu.vue:55`, `checkedAgo = (at: Date) => when(at, Date.now())`, used at `:165`: the Feishu
   page's own time, which `load()` takes from the browser's clock (`:81`), stays on it. The twelve sites that hand `when()`
-  a server timestamp are untouched and read the server's clock through the default (read by the records step in the tree:
-  a search of `web/src` for `when(` finds the definition, thirteen call sites, the room's at `web/src/pages/room/People.vue:43`
-  passing its own `now`, and no other that passes one). `absolute()` compares nothing and needs no change (`format.ts:13-17`).
+  a server timestamp are untouched and read the server's clock through the default (read by the records step in the tree
+  and counted again after an independent reader found its first count wrong: a search of `web/src` for `when(` outside
+  the tests finds the definition and fourteen call sites; two pass a clock of their own, the room's at
+  `web/src/pages/room/People.vue:43`, with its own `now`, and the Feishu page's at `web/src/pages/integrations/Feishu.vue:55`,
+  with the browser's clock; the other twelve are those sites). `absolute()` compares nothing and needs no change
+  (`format.ts:13-17`).
   By the row, the smaller true change: two files, where the other way edits twelve sites in seven files and leaves the
   default that caused the row. What a reader sees with a wrong browser clock, before and after, is in the commit's body.
 - **Tests.** By the row's account. Red first on the tree before the change, for the row's reason, `pnpm -C web exec
@@ -154,7 +158,8 @@ review commit was compared with its source in the lane by `git patch-id --stable
   one in `web/src/j9Feishu.test.ts` (`:22-45`). A throwaway probe that mounted the Keys page and the bindings on the
   skewed clock printed their lines and was deleted (`2 passed (2)`, the row's account; it is in no commit).
 - **Limit of the evidence.** The committed component case is on Settings alone; the other eleven sites rest on the unit
-  test of the one default and on the search that no site passes a `now`.
+  test of the one default. The two call sites that pass a clock of their own are not among the twelve: the room's and
+  the Feishu page's.
 - **Documents and dated notes.** Design 34 section 9.3 step 4 (`design/34-frontend-components-live-parity.md:88`), a dated
   note of 2026-11-29 that names `when()` among the helpers reading the offset and the Feishu page's "Checked" as the one
   call on the browser's clock. `docs/user_guide.md` and its mirror are unchanged: they say of clocks only that the room's
@@ -214,8 +219,9 @@ review commit was compared with its source in the lane by `git patch-id --stable
   `README_zh.md` (`:87`), the Codex sentence; design 20 line 283 (the dated note the row asked for); design 10's Start row
   (`:273`); design 50's seat row (`:107`), `AD_ENABLE_CODEX` row (`:256`) and Codex-login row (`:303`); `tests/README.md`.
 - **Left by the row, each with its board row now.** The scope guard reads two English words and no Chinese line
-  (NEW-730); nine lines in seven documents say where the canary is asked and not the seat's own gate (NEW-731); the
-  Agents page shows the command with `--provider claude_code` fixed (NEW-732); all three at I-103. `_speak` declines every
+  (NEW-730); thirty-one passages in sixteen files say where the canary is asked, or that Codex is offered where it
+  prints REFUSED, and not the seat's own gate (NEW-731); the Agents page shows the command with `--provider claude_code`
+  fixed (NEW-732); all three at I-103. `_speak` declines every
   failure `AGENT_FAILED` where design 11 line 391 says "with the error code" (NEW-733), and design 11 lines 387 and 428
   describe another canary cadence than the code's (NEW-734); both at I-100. The doctor reports `claude_code` enabled on
   every host (NEW-735, an accepted limit at I-102).
@@ -403,8 +409,9 @@ request**. The option not taken is named in each row.
   50 lines 84 and 90: I-100); NEW-726 (`web/src/roomSkipLinks.test.ts` starts the console guard and never runs its check:
   I-105); NEW-727 and NEW-728 (the LIVE NOW card's time, and a relative time outside the room that does not tick: I-101);
   NEW-729 (a key's lines read against the debate server's clock: an accepted limit at I-102); NEW-730 to NEW-732 (the
-  scope guard's two English words, nine lines that do not name the seat's own gate, and the Agents page's fixed command
-  line: I-103); NEW-733 and NEW-734 (`_speak`'s one decline reason against design 11 line 391, and the canary's cadence
+  scope guard's two English words, thirty-one passages that do not name the seat's own gate, and the Agents page's
+  fixed command line: I-103); NEW-733 and NEW-734 (`_speak`'s one decline reason against design 11 line 391, and the
+  canary's cadence
   against lines 387 and 428: I-100); NEW-735 (the doctor's `claude_code` enabled on every host: an accepted limit at
   I-102); NEW-736 and NEW-737 (two readers of one rule, and the history cut by character: I-104); NEW-738 (mypy's four
   errors in three test files: I-105). Each was read again in the tree at `9936491` by the records step, except where its
@@ -585,11 +592,13 @@ author; and, as before, F79 to F82 and F84, F85 to F96, and F97 to F103.
   `:77` and `:82`); the runner's one read of the environment is `agents_debate/runner/__init__.py:65` (63 before row
   M.4's commit); the canary's kept verdicts are `agents_debate/runner/canary.py:45-50` (the row's note gave `:43-48`);
   and design 11's "turns.decline with the error code" is line 391 (the row's note gave 390, the line above).
-- **Two counts of the rows that the records step read otherwise.** NEW-705 named three places where a guide said a CI
-  existed and board row I-092 said four; row M.1 found three more lines and one more label, all fixed in its commit.
-  Row M.4's note spoke of eight sentences that list the three processes asking the Codex canary and do not name the seat's
-  own gate; read in the tree they are nine lines in seven documents (the two rule files carry one sentence in two places),
-  five listing the processes and three saying only that Codex is offered where the canary prints REFUSED. NEW-731 says so.
+- **Two counts of the rows that the records step read otherwise.** NEW-705's evidence and board row I-092's Issue cell
+  named three lines where a guide or the README's map said a CI existed; row M.1 found three more guide lines and the
+  Chinese README's map label, so seven lines are fixed in its commit, five guide lines and two map labels (the Issue
+  cell's "four places" are four defects, CI one of them). Row M.4's note spoke of eight sentences that list the three
+  processes asking the Codex canary and do not name the seat's own gate; a search of the tree finds thirty-one passages in
+  sixteen files, eight of them listing the three processes. NEW-731 says so, with the list; its first count, nine lines in
+  seven documents, was the records step's own and short.
 - **A row that names no hash.** NEW-722 is closed by this records commit, which cannot hold its own hash. This entry,
   its line in the changelog index and the commit's subject are how a reader finds it.
 - **The pushed head.** By the remote-tracking ref in this checkout and its reflog, the review branch was pushed three
@@ -611,7 +620,8 @@ author; and, as before, F79 to F82 and F84, F85 to F96, and F97 to F103.
 - **The seven conditions** are restated in the handoff's State block as this wave leaves them; none changed its state.
   Condition 1 holds with the new counts; condition 2 holds but for the owner's items, one more of which is the live
   verdict of the connected Codex seat (I-082's); condition 3 does not hold for the same three parts, on the new tree;
-  condition 7 holds by these records, which had no independent read when this line was written.
+  condition 7 holds by these records, which had no independent read when this line was written; one read them later and
+  found three errors of record, corrected in the last section, none in a count or a state.
 
 ## Checks run while writing these records
 
@@ -683,3 +693,110 @@ were not run by it.
     which the three lines this entry adds above the table had moved from 354 to 357; NEW-731's count of the documents
     (seven, not eight); the link text of the eight new board rows, which a script of the step wrote without its
     apostrophe; a bare path in NEW-725; and this entry's gate block, first typed with one word wrong and cut in two.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records on 2026-11-29, after they were committed (`c3783fc`), against the tree at
+`9936491`, and found three errors (RV-1 to RV-3), all Low; the scans found nothing. Each was read again in the tree before
+it was corrected. Correcting RV-2, the records step searched for every passage of the kind and read each one, so the count
+it writes now is a search's and not a row's note. No status, count or state moved: the register's count line is as it was.
+The lines above keep their words except where this section says a line was changed in place. The errors of a records step
+get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV-1. A count of `when()`'s call sites was wrong, in two passages of this entry and in NEW-714's Status.** Under row
+  M.3, "Built" said that a search of `web/src` for `when(` finds the definition, thirteen call sites, and the room's alone
+  passing a `now`; "Limit of the evidence" rested the other eleven sites on "the search that no site passes a `now`". Run
+  again (`git grep -n "when(" -- web/src` with the test files and `testSupport` left out; `web/src` is the same at
+  `c3783fc` as at `9936491`), the search finds fifteen lines: the definition, `web/src/format.ts:27`, and fourteen call
+  sites. Two pass a clock: `web/src/pages/room/People.vue:43`, `when(at, serverTime(props.now ?? Date.now()))`, and
+  `web/src/pages/integrations/Feishu.vue:55`, `when(at, Date.now())`, the line the same bullet cites for the Feishu page.
+  The twelve on the default are the other twelve call sites, so "the twelve sites", "the other eleven" and "twelve sites in
+  seven files" stand. The records step had repeated the row's count and not looked for a second site that passes a clock.
+  Changed in place: the two passages of this entry.
+- **RV-2. NEW-731's count, and board row I-103's fix list with it, was short.** The finding, the board and this entry
+  said nine lines in seven documents, and the handoff's Next nine lines; the reader found eight places more. A search of
+  every tracked Markdown file outside the records and of the two example environment files for a line that names the canary
+  beside Codex (`canary`, `read_canary`, 读取探测) finds 47 lines in 17 files. They lie in 41 passages (a sentence, a
+  bullet, a table row or a comment block), and every line that says something of `AD_ENABLE_CODEX` lies in one of them,
+  the variable's own two bare lines in the example files apart. Thirty-one passages in sixteen files say where the Codex
+  read canary is asked, or that Codex is offered only where it prints REFUSED, and do not name `agents-debate seat`: eight
+  name the in-process provider among the askers (`AGENTS.md:34-40`, `CLAUDE.md:33`, `ENVIRONMENT.md:66`,
+  `.env.example:19-22`, `docs/architecture.md:95`, `docs/installation.md:10`, `docs/installation_zh.md:10`,
+  `docs/learning/common_pitfalls.md:13`), and twenty-three say it of the runner or of no process (`README.md:84`, `:124`,
+  `:212` and `:226`; `README_zh.md:85`, `:124`, `:208` and `:225`; `ENVIRONMENT.md:56`;
+  `config/secrets.env.example:47-49`; `docs/DEPLOYMENT.md:22`, `:43` and `:66`; `docs/user_guide.md:204`, `:220-229`,
+  `:614-615` and `:704-705`; `docs/user_guide_zh.md:113`, `:120-126` and `:287`; `tests/README.md:16` and `:31`;
+  `tests/acceptance/README.md:13`). The nine the finding first named and the reader's eight are all among them; fourteen
+  are the search's. The other ten passages name the seat and are not counted: six with its two gates (`README.md:86`,
+  `README_zh.md:87`, `docs/api.md:141` and `:154`, `docs/user_guide.md:711-716`, `docs/user_guide_zh.md:328`), three with
+  its canary alone (`docs/api.md:63`, in its clause for `claude_code`; `docs/api.md:152`, without the switch;
+  `tests/README.md:18`), and one that gives the probe's verdicts alone (`tests/acceptance/README.md:23`). The CLI's help
+  and refusal strings in `agents_debate/locales` and the code's docstrings are not documents and are not in the count.
+  The records step had counted the places the row's note listed and not searched. Changed in place: board row I-103 (its
+  lead and its list), this entry under row M.4, in "New findings" and in the Notes, and the handoff's Next.
+- **RV-3. Board row I-092's Closed cell, and two passages of this entry, set a count of lines against a count of
+  defects.** The Issue cell's "four places" are four defects, CI one of them at three lines (`docs/installation.md:9`,
+  `docs/installation_zh.md:9` and `README.md:234`), the three NEW-705's evidence gives. The Closed cell called them "the
+  row's four" and then said "seven guide lines and one map label, not four places". `git show 706e993` changes seven lines
+  that said a CI exists: five guide lines (`docs/installation.md:9`, `docs/installation_zh.md:9`, `docs/DEPLOYMENT.md:25`
+  and `:186`, `ENVIRONMENT.md:46`) and the two READMEs' map labels (`README.md:234`, `README_zh.md:233`). NEW-705's Status
+  said so already and is as it was. Changed in place: the board's cell; this entry under row M.1, "Beyond the row's list",
+  and the Notes.
+
+**The data and the generators.** Two of the coordinator's data files were wrong, and the register was regenerated after
+each change. `status_override.json`: NEW-714's Status, one key of its 119, a dated clause where the wrong clause stood.
+`new_extra_wave_m.json`: NEW-731's Finding, Evidence and Fix, three cells of one of its nineteen rows. From `<tmp>`:
+`python3 gen_new_findings.py` printed `738 findings 29 open 26 Critical/High` after each run (exit 0), the line it
+printed before the correction. `git diff` of the generated file against the records commit: two rows, each on its own
+line (NEW-714 and NEW-731), 2 insertions and 2 deletions, 749 lines before and after. The plan's generator was run too,
+since the plan's status line changed: its JSON line is as before (findings 215, clusters 48, verdicts CONFIRMED 45,
+DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0), and its four files are byte for byte as committed, its input being the
+plan's numbered rows, which did not change.
+
+**The other records.** The board: rows I-092 and I-103 (32 open rows of six cells and 73 closed rows of three, as
+before). The handoff: condition 7 says the wave's records have been read once since, and its Next gives I-103 its count.
+The plan: its status line says the same of the read. The tracker: `updated_at` is the time of the history's 40th line
+(`records-corrected`), and `main.status` says the wave's records have been read once since; no step's status, evidence or
+`blocked_on` changed. The changelog's index line and the plans board's row needed no change: neither names a count or a
+line that moved.
+
+**Checks run for this correction.** Run by the records step before this paragraph was written and once more after it
+was; the gates were not run by it. Every output was read: the redaction scan's 767 lines through a script that refuses
+any line not of its two known shapes, and by eye for all that are not a uuid.
+
+- From `<tmp>`: `python3 redact_scan.py`
+  - files 65 hits 766, the files, lines, counts and shapes of the run recorded under "Checks run while writing these
+    records": 760 uuid (759 the ids of the throwaway run in the live-proof bundle and one in design 40 line 178) and 6 ip
+    (example addresses on the same three lines as there; their values are not repeated here); no other pattern (exit 0).
+    The scan reads neither this entry nor the changelog's index; the next check covers the entry's added lines.
+- From `<agents_debate checkout>`: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed (exit 0).
+- From `<agents_debate checkout>`: `.venv/bin/python scripts/scan_secrets.py`, with every file of this correction staged
+  - No credential-shaped strings in tracked files. (exit 0)
+- A script of the records step over every line this correction adds to its seven files: the scanner's eight patterns
+  with the scanner's own exemption for slugs and paths, the two worktrees' names, a home directory other than the service
+  one, and the private and temporary paths of the gate's logs
+  - no hit. Every commit-shaped token on those lines, 7 distinct (`c3783fc`, the records commit, among them), is a
+    commit on the review branch: none is a commit of a lane's branch alone. 5 relative links on those lines, each
+    resolving to its file.
+- A script of the records step over every path and line on the lines this correction adds, each printed beside the
+  lines it names
+  - 55 distinct citations, each in bounds: 36 in this entry, read beside their lines on the tree at `9936491`, which the
+    checkout's tree equals for every file named (the bare `:line` citations of each list with the file named before
+    them); the other 19 are unchanged parts of the two register rows and of board rows I-103 and I-092, on the same
+    added lines, as read for the records commit.
+- A script of the records step over the tree at `9936491` and over the checkout, for RV-2
+  - 61 documents read (59 Markdown files outside the records and the two example environment files); 47 lines in 17
+    files name the canary beside Codex, and each lies in exactly one of the 41 passages; the 31 counted name no
+    `agents-debate seat`, and of the other ten only the one that gives the probe's verdicts alone does; the same on both
+    trees.
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history)
+  - the tracker parses (version 2, 17 steps, the Wave M step the last); `updated_at` is the time of the history's 40th
+    line (`records-corrected`); the history's 40 lines are JSON with the keys and the types of the line before, ASCII, in
+    order of time, and its first 39 lines are as committed; no step changed, and `main.status` differs from its committed
+    text in that one clause alone.
+- The board and the register
+  - 32 open rows of six cells and 73 closed rows of three, two rows changed (I-092 and I-103); the register's two rows
+    on their own lines, 749 lines before and after, its count line as it was.

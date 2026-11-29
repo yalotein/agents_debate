@@ -43,7 +43,8 @@ Current state of the repository for whoever picks it up next. Replace the
      which an independent reader read twice (seven errors of record, all Low, are corrected: the changelog's two last
       sections), **and by those of wave L** (2026-11-29), which independent readers have read twice since (nine errors of
       record, corrected in the changelog's two last sections; none moved a count or a state); **and by those of wave M**
-      (2026-11-29), which no independent reader had read when this line was written.
+      (2026-11-29), which an independent reader has read once since (three errors of record, all Low, corrected in the
+      changelog's last section; none moved a count or a state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -362,10 +363,10 @@ Current state of the repository for whoever picks it up next. Replace the
     REFUSED; no host has); I-086 (the run of the recall index case on the owner's search stack);
   - **the dev worker's:** I-083 (three limits accepted as rulings, none built); I-099 (the acceptance spec names a CI,
     a Streamlit GUI and a Feishu webhook); I-101 (the LIVE NOW card's time has no `<time datetime>`; a relative time
-    outside the room does not tick); I-103 (the connected Codex seat's residue: a guard's two English words, nine
-    lines that do not name the seat's gate, the Agents page's fixed command line); I-104 (the judge's positions rule
-    computed twice; the history cut by character); I-105 (a console guard that never runs its check; mypy's four
-    errors in three test files);
+    outside the room does not tick); I-103 (the connected Codex seat's residue: a guard's two English words,
+    thirty-one passages that do not name the seat's gate, the Agents page's fixed command line); I-104 (the judge's
+    positions rule computed twice; the history cut by character); I-105 (a console guard that never runs its check;
+    mypy's four errors in three test files);
   - **limits accepted:** I-094 (three of wave L, each with the event that reopens it: the room's 15-second read of a
     queued debate, a clock corrected while the room is open, and no Codex model in the web app, which is the owner's
     word first) and I-102 (two of wave M: a key's lines read against the debate server's clock, and the doctor's
