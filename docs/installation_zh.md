@@ -46,11 +46,11 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录。要在终端发起一场团队共享的辩论，请使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
+第 2 步的克隆得到的是 `main`，只有在发布分支合并进去之后它才带有本版本；在 `main` 落后的这段时间，请改为克隆本版本的标签，克隆到同一个 `agents_debate` 目录：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录。要在终端发起一场团队共享的辩论，请使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
 
 ### 引擎在进程内运行，不经过服务
 
-`examples/quick_start.py` 用进程内引擎在当前进程里运行一场辩论，不经过服务。它不访问 agents_memory，也不访问存储，不使用运行器，并且不写任何文件。它需要的是：装好依赖的 Python 3.13，以及已安装并登录的 Claude Code CLI：辩论开始之前，它的登录状态由一次沙箱内的调用探测；`claude auth status` 读取的是辩手不会加载的设置，不能用来确认。调用是真实的，所以只有加上 `--confirm-live` 才会启动。它不需要 `.env`：仓库里有 `.env` 时脚本会加载它（[ENVIRONMENT.md](../ENVIRONMENT.md)），没有也能运行。
+`examples/quick_start.py` 用进程内引擎在当前进程里运行一场辩论，不经过服务。它不访问 agents_memory，也不访问存储，不使用运行器，并且不写任何文件。它需要的是：装好依赖的 Python 3.13，以及已安装并登录的 Claude Code CLI：辩论开始之前，它的登录状态由一次沙箱内的调用探测；`claude auth status` 读取的是辩手不会加载的设置，不能用来确认。调用是真实的，所以只有加上 `--confirm-live` 才会启动。它不需要 `.env`：仓库里有 `.env` 时脚本会加载它（[ENVIRONMENT.md](../ENVIRONMENT.md)），没有也能运行。这个代码块里的克隆和第 2 步一样得到 `main`：在 `main` 落后的这段时间，请使用上面给出的标签克隆命令。
 
 ```bash
 git clone https://github.com/yalotein/agents_debate.git

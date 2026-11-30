@@ -35,6 +35,8 @@ which is still 0.1.0, and the notes name no branch or commit of this repository 
 round was not asked about it. The run's script sends a fixer the review's confirmed Highs, and every Medium and Low
 of the two reads; the review raised no High, and the notes reader's High was in neither list. No skeptic read it, and
 no recheck looked at a fix, there being none. It has its row, I-117, and these records changed no line of Try it.
+**Dated 2026-11-30, after these records:** a correction made Try it name the branch, the tag and both clone commands,
+so the High is no longer on the tree; I-117's other part, the README's Node version and a virtual environment, stands.
 
 ## The commits
 
@@ -285,14 +287,14 @@ one by one, which is the fix the RC-3 and RN-2 row describes.
 | RC-6, RN-10 | fixed at the source and in the notes: step 1 of `README.md`, `README_zh.md`, `docs/installation.md` and `docs/installation_zh.md` reads migration 0026+ and, in a row of its own, `with_items`, the rescue branch of pull request #16 and that no release of agents_memory carries them; the notes' block is the README's (compared by a script), and the Prerequisites and the step-1 bullet say why the number alone is not the test. Read, not assumed, by the fixer: the rescue branch's checkout carries migration 0026 and `with_items`, and the main checkout's newest migration is 0019 | `README.md:93-96`, `README_zh.md:94-97`, `docs/installation.md:25`, `docs/installation_zh.md:20`; `docs/release_notes_v0.2.0.md:30`, `:38-41`, `:75` |
 | RC-7 | fixed: the two release-notes lines sit below `learning/`'s four sub-bullets | `docs/README.md:52-57` |
 | RC-8 | fixed: `agents_debate/utils/` with its six helpers in the engine row, `agents_debate/errors.py` in the service row, and `agents_debate/i18n.py` in the catalogues row, which no row held either | `docs/release_notes_v0.2.0.md:83`, `:84`, `:89` |
-| RN-1 | **not done: the fixer was not asked** (its High in neither list) | open, I-117; NEW-792 |
+| RN-1 | **not done: the fixer was not asked** (its High in neither list). Dated 2026-11-30, after these records: a correction made Try it name the branch, the tag and both clone commands, and the README and the install guides name the tag while `main` lags | open, I-117; NEW-792 |
 | RN-3 | fixed: "The candidate works" is gone; the live proof's last run is of 2026-11-26 with the script of `726ba45`, no run on a later tree; the live read canary printed REFUSED on 2026-11-21 and INCONCLUSIVE on 2026-11-28 on no named tree | `docs/release_notes_v0.2.0.md:22`, `:132`, `:138`; `CHANGELOG.md:251-255` |
-| RN-4 | fixed: a "Where it is shown" prerequisite (macOS with CPython 3.14 alone; the one Linux and Python 3.13 run failed nine tests, six not yet diagnosed); the runner-image paragraph names `python:3.13-alpine` | `docs/release_notes_v0.2.0.md:33`, `:110` |
+| RN-4 | fixed: a "Where it is shown" prerequisite (macOS with CPython 3.14 alone; the one Linux and Python 3.13 run failed nine tests, six not yet diagnosed); the runner-image paragraph names `python:3.13-alpine`. Dated 2026-11-30, after these records: a correction took the run's account out, the owner's rule being not to report GitHub Actions, and the prerequisite says now that no run of the local gate on Linux, or on Python 3.13, is recorded for this tree | `docs/release_notes_v0.2.0.md:33`, `:110` |
 | RN-6 | fixed in the notes alone: a bullet after the block says to run steps 2, 4 and 5 in a virtual environment, and why; **the README's block itself was not changed** (the fixer's named remainder) | `docs/release_notes_v0.2.0.md:74`; NEW-808 open at I-117 |
 | RN-7 | fixed: no test or script starts the API image; it is built and scanned only | `docs/release_notes_v0.2.0.md:110`; `CHANGELOG.md:273-275` |
-| RN-8 | fixed: the run is linked and numbered (run 34, `https://github.com/yalotein/agents_debate/actions/runs/46369193706`), with its counts (1491 passed, 208 skipped) and the node ids of the seven, read from the run's log with the GitHub CLI, read-only; one cause is read from its own assertion (the runner has no Playwright's Chromium, which `missing_tools()` names, `scripts/live_proof_support.py:129-134`); six are named and not diagnosed | `docs/release_notes_v0.2.0.md:150`; `CHANGELOG.md:265-275` |
+| RN-8 | fixed: the run is linked and numbered (run 34, `https://github.com/yalotein/agents_debate/actions/runs/46369193706`), with its counts (1491 passed, 208 skipped) and the node ids of the seven, read from the run's log with the GitHub CLI, read-only; one cause is read from its own assertion (the runner has no Playwright's Chromium, which `missing_tools()` names, `scripts/live_proof_support.py:129-134`); six are named and not diagnosed. Dated 2026-11-30, after these records: a correction took that account out of both documents, the owner's rule being not to report GitHub Actions; neither names the run now | `docs/release_notes_v0.2.0.md:150`; `CHANGELOG.md:265-275` |
 | RN-9 | fixed: the image's definition did not change but for the version label this candidate adds | `docs/release_notes_v0.2.0.md:137` |
-| RN-11 | fixed: the last highlight keeps "this repository has no CI" and says the reference workflow GitHub still starts is not the gate | `docs/release_notes_v0.2.0.md:18` |
+| RN-11 | fixed: the last highlight keeps "this repository has no CI" and says the reference workflow GitHub still starts is not the gate. Dated 2026-11-30, after these records: a correction changed the second half; the highlight says the workflow file is kept for reference | `docs/release_notes_v0.2.0.md:18` |
 | RN-12 | fixed: the first account is made on the agents_memory side; this product has no sign-up; the notes do not cover that step | `docs/release_notes_v0.2.0.md:67` |
 | RN-13 | fixed in the notes alone: Node 20.19+ with pnpm (22.22+, 24.15+ or 26+ for the web unit tests), from `web/pnpm-lock.yaml:1536-1538` and `:1078-1080`; **the README's own "Node 20+" lines were not changed** (the fixer's named remainder) | `docs/release_notes_v0.2.0.md:31`; NEW-809 open at I-117 |
 
@@ -310,7 +312,9 @@ either. No independent reader looked at the two fixes after they were made (the 
   at `981a27c` (2026-11-02), its `pyproject.toml:7` reads 0.1.0, `git ls-tree --name-only main` has `gui/` and no
   `web/`, its `requirements.txt` installs `-e .[server,gui,memory,dev]`, and `git merge-base --is-ancestor 24c7cee
   main` fails. This step named I-117 in the notes' list of the board's rows (`:160`), which tells a reader of Known
-  open items what Try it still does not; Try it itself is for a fixer or for the tag.
+  open items what Try it still does not; Try it itself was for a fixer or for the tag.
+  **Dated 2026-11-30, after these records:** a correction made Try it (`:26`) name the branch, the tag and both clone
+  commands and say what a plain clone gives; the README and the install guides name the tag while `main` lags.
 - **The README's two lines, open at I-117** (NEW-808, NEW-809): the quick-start block names no virtual environment
   (`README.md:90-120`; `ENVIRONMENT.md:8-9` and `docs/DEPLOYMENT.md:33-34` make one), and `README.md:83`,
   `README_zh.md:84`, `docs/installation.md:70` and `docs/installation_zh.md:65` say Node 20+. The notes say both
@@ -480,7 +484,7 @@ choice is stated with what the records say of it.
      would be pushed with them.
    - `main` is at `981a27c` (2026-11-02): version 0.1.0, `gui/` and no `web/`. A reader who clones the default branch
      today gets 0.1.0, which is RN-1 (I-117); a tag makes the notes' step 2 true only when the notes say to check it
-     out.
+     out. Dated 2026-11-30, after these records: since a correction the notes say how to clone the tag and the branch.
    - A push of a tag `v*`, or of `main`, starts the reference workflow (`.github/workflows/ci.yml:3-9`), whose `secrets`
      job fails until I-001 and whose test job failed nine tests on `24c7cee` on Linux with Python 3.13: the tag and
      `main` would carry a red check (I-118, I-119).
@@ -518,7 +522,8 @@ to it:
 - **the dev worker's, before the tag if the owner wants the notes to stand alone:** I-117 (RN-1 first: the notes name
   no branch or commit of this repository; then the README's Node version and virtual environment); I-119 (the six
   failures of the reference run, and a green run on Linux with Python 3.13). Neither blocks a tag as the owner decides
-  it; the first blocks a reader who installs from the notes as they stand.
+  it; the first blocks a reader who installs from the notes as they stand. Dated 2026-11-30, after these records: since
+  a correction the notes say where this version lives, so that reader is no longer blocked by the first.
 - Everything else is as the records of wave O left it.
 
 ## What was not run
@@ -575,10 +580,11 @@ to it:
   - `CHANGELOG.md`, two places in the 0.2.0 section: its first Known-limitations bullet (`:243-250`), which said the
     same of the gate; and its figures of the register (`:237-239`), 783 and 34, which read 811 and 39.
   - No other line of either file changed: `git show` of this commit on the two files is those five places. Try it is
-    as the fixes left it, RN-1 open. This is NEW-810, closed by this commit.
+    as the fixes left it, RN-1 open, until the correction of 2026-11-30 named the branch and the tag in it. This is NEW-810, closed by this commit.
 - Not changed: the changelogs of the earlier days, which speak of their time (their "Python 3.13 and Linux were not
-  run" was true when written, and the notes and the changelog's 0.2.0 section name the run since `5f44e6f`); the design
-  files (no ruling); `tests/README.md`; `web/README.md`; the live proof's evidence folder.
+  run" was true when written, and the notes and the changelog's 0.2.0 section named the run from `5f44e6f` until the
+  correction of 2026-11-30 took it out, the owner's rule being not to report GitHub Actions); the design files (no
+  ruling); `tests/README.md`; `web/README.md`; the live proof's evidence folder.
 
 ## The tally
 
@@ -636,7 +642,9 @@ to it:
 - **Why RN-1 is open.** The run's fix round is sent the review's confirmed Highs and every Medium and Low of the two
   reads; a reader of the notes is added to a release run to read as a person would, and its High went to no list. The
   records keep it as it is: a High on the tree, with its row, the first thing to fix in the notes if the owner wants
-  them read without the tag.
+  them read without the tag. **Dated 2026-11-30, after these records:** a correction fixed it in Try it, which names the
+  branch, the tag and both clone commands and what a plain clone gives; the row's other part, the README's Node version
+  and a virtual environment, is not changed by it.
 - **The script's fast checks.** The run's own fast checks after the row (ruff, black, the guards, the web's checks)
   returned nothing, the row's list of problems being empty; their result after the fix is not among the facts this run
   handed the records step. The gate ran on the tree after both.

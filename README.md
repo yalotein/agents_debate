@@ -119,7 +119,7 @@ agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. See [docs/usage/secrets.md](docs/usage/secrets.md) for all environment details. For an in-process engine smoke run without the debate API, `python examples/quick_start.py --confirm-live` runs one debate in the current process.
+Step 2's clone gives `main`, which carries this version only once the release branch is merged into it; while `main` lags, clone this version's tag instead, into the same `agents_debate` folder: `git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`. Open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. See [docs/usage/secrets.md](docs/usage/secrets.md) for all environment details. For an in-process engine smoke run without the debate API, `python examples/quick_start.py --confirm-live` runs one debate in the current process.
 
 **Resource limits:** at most 8 agents and 20 rounds per debate; topics are limited to 2,000 characters. A runner holds at most 20 debates at once and runs 2 CLI children at a time; a start queues the debate, and is refused only while the workspace already has 10 queued (`WORKSPACE_RUN_LIMIT`). Citation existence checks are capped at 4 probes per speech (4 concurrent) with a maximum 30-second connect/read timeout.
 

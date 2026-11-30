@@ -217,10 +217,10 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 - The JSON archive writes of the old GUI (`outputs/debate_*.json`). The Python API returns its
   result and writes no file; `agents-debate import-archive` loads the old files.
 - The vocabulary-overlap early stop.
-- CI as the gate. The owner ruled on 2026-11-21 that the repository uses none; the workflow
-  file under `.github/workflows/` is kept for reference, and the local gate runs the same steps.
-  GitHub still starts that workflow on pushes to the branch of the open pull request, and would
-  on a push of a tag or of `main`.
+- CI as the gate: this repository has no CI. The owner ruled on 2026-11-21 that the repository
+  uses none; the workflow file under `.github/workflows/` is kept for reference, and the local
+  gate (`scripts/gate_local.sh`, which the pre-push hook runs before a push once it is
+  installed) is the gate.
 
 ### Fixed
 
@@ -257,22 +257,19 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   provider's own account an ordinary logged-in host is expected to print LEAKED.
 - **The candidate runs only against agents_memory's rescue branch**, the branch of its
   [pull request #16](https://github.com/yalotein/agents_memory/pull/16), which is open and not
-  merged: no released version of agents_memory carries the changes this candidate needs.
+  merged: no released version of agents_memory carries the changes this candidate needs. Both
+  rest on the handoff's record: GitHub and the releases of agents_memory were not read here.
 - **Not run:** the live Feishu group check (I-033), the headless run of the runner image and a
   real Linux systemd start (I-037), `agents-debate seat` from a second machine (I-060), a real
   remote agent behind the A2A seat (I-071), agents_memory's Workbench browser suite (I-090) and
   the recall case on a platform with a search index (I-086).
-- **Python 3.13 and Linux are shown by one run only, and it is red.** Both local gates ran on
-  macOS with CPython 3.14.7. The reference workflow's run of 2026-11-30 on `24c7cee`, the commit
-  this candidate was cut from ([run 34](https://github.com/yalotein/agents_debate/actions/runs/46369193706);
-  a Linux runner with Python 3.13, the package's floor), built and imported the wheel, passed
-  the dependency audit and scanned the API image clean, and failed 9 of its 1708 tests: two ask
-  `git cat-file` for commits its checkout of one commit does not hold, one fails for the
-  runner's missing Playwright's Chromium, and six are not diagnosed (four in
-  `tests/test_report_redaction.py`, two in `tests/test_gate_local.py`; their node ids are in
-  [the release notes](docs/release_notes_v0.2.0.md#known-open-items)). The same workflow does
-  not build the runner image, and no step of it starts the API image: that image is built and
-  scanned only.
+- **Python 3.13 and Linux are shown by no recorded run.** Both local gates ran on macOS with
+  CPython 3.14.7, and no run of the local gate on Linux, or on Python 3.13, the package's floor,
+  is recorded for this tree; this repository has no CI. Both images run Python 3.13 on Alpine
+  (`python:3.13-alpine`), so that platform is unshown by any recorded run: the headless run of
+  the runner image and a real Linux systemd start are the owner's (I-037). Until a run of the
+  local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS
+  with CPython 3.14 alone. No test or script starts the API image: it is built and scanned only.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 

@@ -51,11 +51,11 @@ agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-Open **http://127.0.0.1:8010** and sign in with your agents_memory account. To start a debate a team shares from the terminal, use `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`; see [api.md](api.md). The old `agents-debate legacy` modes are gone.
+Step 2's clone gives `main`, which carries this version only once the release branch is merged into it; while `main` lags, clone this version's tag instead, into the same `agents_debate` folder: `git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`. Open **http://127.0.0.1:8010** and sign in with your agents_memory account. To start a debate a team shares from the terminal, use `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`; see [api.md](api.md). The old `agents-debate legacy` modes are gone.
 
 ### In-process engine, without the service
 
-`examples/quick_start.py` runs one debate in the current process on the in-process engine, not the service. It reaches no agents_memory and no store, uses no runner, and writes no file. What it needs is Python 3.13 with the dependencies installed, and the Claude Code CLI installed and logged in: its login is probed by one sandboxed call before the debate starts, never by `claude auth status`, which reads settings a debater never loads. The calls are real, so it starts only with `--confirm-live`. It needs no `.env`: the script loads one when the repository has it ([ENVIRONMENT.md](../ENVIRONMENT.md)) and runs without one.
+`examples/quick_start.py` runs one debate in the current process on the in-process engine, not the service. It reaches no agents_memory and no store, uses no runner, and writes no file. What it needs is Python 3.13 with the dependencies installed, and the Claude Code CLI installed and logged in: its login is probed by one sandboxed call before the debate starts, never by `claude auth status`, which reads settings a debater never loads. The calls are real, so it starts only with `--confirm-live`. It needs no `.env`: the script loads one when the repository has it ([ENVIRONMENT.md](../ENVIRONMENT.md)) and runs without one. The block's clone gives `main` as step 2 does: while `main` lags, use the tag's clone named above.
 
 ```bash
 git clone https://github.com/yalotein/agents_debate.git
