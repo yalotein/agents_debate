@@ -470,6 +470,21 @@ on the board with a row and a reason: fourteen notes of the rows (NEW-769 to NEW
 no wave is opened for them; three of those rows wait on nobody (I-109's three families, I-115's two small notes, and
 I-113's notes of the test files).
 
+### Release candidate 0.2.0 (agents_debate)
+
+On 2026-11-30 the owner said a version can be pushed. Four choices are the owner's, asked of them that day and unanswered
+when this section was written: the scope (agents_debate alone, or agents_memory released first from its rescue branch, which
+agents_debate was built and tested against); the number (the plan proposes 0.2.0 for agents_debate: the Streamlit GUI and the
+Feishu bots are gone, and a service, a store and agents_memory are required); where the tag points (the review branch's head,
+or `main` after the owner merges the pull requests, both fast-forwards); and how the release treats the three items of the
+gate that are the owner's (I-001, I-089, I-068). No row of this plan tags, releases or merges until the owner's word.
+
+| # | Change | Closes |
+|---|---|---|
+| R.1 | The release candidate: the version in every place that names it, `CHANGELOG.md`'s account of what changed since 0.1.0, `docs/release_notes_v0.2.0.md` on the shape of v0.1.0's, the freeze check run and read, and a test that holds the version to one thing | none: a release step |
+
+**Check:** to be recorded at the close.
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
