@@ -319,7 +319,7 @@ Current state of the repository for whoever picks it up next. Replace the
   `MEMORY_CONTRACT_MISMATCH`. Run `migrate` before deploying, and again before an upgraded agents_debate build starts
   (its migrations `0008_seat_holder_left.sql` and `0009_claim_running_cap.sql`).
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude settings is not read:
-  use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the
+  use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL` in the
   environment of the runner or seat process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a
   check for it. This is what the live proof's ninth clause waits on (I-068), and the live read canary of goal condition 3
   waits on the same login: `.venv/bin/python tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live`,
@@ -343,7 +343,7 @@ Current state of the repository for whoever picks it up next. Replace the
     2026-11-30, `ddfb4e1` and `4332ced`) and I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python 3.13).
   - **The debater's login** (I-068; it also closes condition 3's read canary and I-069 and I-070): a debater on this
     host cannot log in, because the CLI's own login is kept in settings a debater never loads. Put
-    `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the process
+    `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL` in the environment of the process
     that starts agents_debate, or log in with a `claude login` that is not kept in Claude settings (ruling F18); then
     `.venv/bin/python tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live` must exit 0, and one run
     of `AD_GATE_PG_PORT=<a free port> bash scripts/live_proof.sh` proves the ninth clause.

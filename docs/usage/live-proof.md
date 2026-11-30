@@ -172,7 +172,7 @@ everything else:
   run with the login.
 
 The one thing the owner provides is a login a debater can use: `CLAUDE_CODE_OAUTH_TOKEN` (from
-`claude setup-token`) or `ANTHROPIC_AUTH_TOKEN`, in the environment of the process that starts
+`claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL`, in the environment of the process that starts
 `agents_debate` (here: the shell that starts `scripts/live_proof.sh`, whose environment reaches
 the service, both runners and the seat process). With it the probe says a debater can log in, the
 CLI plays the three seats, and the exit is 0 when every clause holds.

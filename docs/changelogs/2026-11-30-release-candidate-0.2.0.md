@@ -131,7 +131,7 @@ would have made it red before the bump and would need an edit at the next, which
 ### The notes: `docs/release_notes_v0.2.0.md`
 
 New, on v0.1.0's shape: Highlights; Try it, with the README's quick-start block byte for byte, each command read
-against what it names and none run (the notes say so at `:26`); What's inside 0.2.0; Upgrade & compatibility from
+against what it names and none run (the notes say so at `:26`; **dated 2026-12-01, after these records:** true of the row; the second and third corrections ran some of them, and the last section of this entry says which, with command, date and result); What's inside 0.2.0; Upgrade & compatibility from
 0.1.0 (the Streamlit GUI and the Feishu bots gone; a service, a store and agents_memory required, the platform from
 the rescue branch of pull request #16; what a 0.1.0 user must do; the settings' removed fields); and Known open items:
 I-001, I-089 and I-068 in plain words, the spec's verdict (`tests/acceptance/specs/feature-plan.md:363-385`), the
@@ -295,7 +295,7 @@ one by one, which is the fix the RC-3 and RN-2 row describes.
 | RN-8 | fixed: the run is linked and numbered (run 34, `https://github.com/yalotein/agents_debate/actions/runs/46369193706`), with its counts (1491 passed, 208 skipped) and the node ids of the seven, read from the run's log with the GitHub CLI, read-only; one cause is read from its own assertion (the runner has no Playwright's Chromium, which `missing_tools()` names, `scripts/live_proof_support.py:129-134`); six are named and not diagnosed. Dated 2026-11-30, after these records: a correction took that account out of both documents, the owner's rule being not to report GitHub Actions; neither names the run now | `docs/release_notes_v0.2.0.md:150`; `CHANGELOG.md:265-275` |
 | RN-9 | fixed: the image's definition did not change but for the version label this candidate adds | `docs/release_notes_v0.2.0.md:137` |
 | RN-11 | fixed: the last highlight keeps "this repository has no CI" and says the reference workflow GitHub still starts is not the gate. Dated 2026-11-30, after these records: a correction changed the second half; the highlight says the workflow file is kept for reference | `docs/release_notes_v0.2.0.md:18` |
-| RN-12 | fixed: the first account is made on the agents_memory side; this product has no sign-up; the notes do not cover that step | `docs/release_notes_v0.2.0.md:67` |
+| RN-12 | fixed: the first account is made on the agents_memory side; this product has no sign-up; the notes do not cover that step. **Dated 2026-12-01, after these records:** the third correction made the notes name where the first account is made, agents_memory's operator CLI, with the personal workspace every account has and the mail setting a mailed link needs | `docs/release_notes_v0.2.0.md:67` |
 | RN-13 | fixed in the notes alone: Node 20.19+ with pnpm (22.22+, 24.15+ or 26+ for the web unit tests), from `web/pnpm-lock.yaml:1536-1538` and `:1078-1080`; **the README's own "Node 20+" lines were not changed** (the fixer's named remainder) | `docs/release_notes_v0.2.0.md:31`; NEW-809 open at I-117 |
 
 By the fixer's account: no test was written, every change being a document (a guard binding the notes to the board,
@@ -529,7 +529,7 @@ to it:
 ## What was not run
 
 - **By the row, by its account:** the commands of the notes (each read against what it names, none run, as the notes
-  say); the gate as a whole (it then ran, above); tier 2; Docker; agents_memory's side.
+  say; **dated 2026-12-01, after these records:** the second and third corrections ran some of them, in the last section of this entry); the gate as a whole (it then ran, above); tier 2; Docker; agents_memory's side.
 - **By the reads:** no skeptic's verdict on any of the twenty-one findings (the review's list of verdicts is empty, and
   the reader is no review round); no second read of the fixes (the recheck list is empty). The reader ran one tier-1
   file and no gate, tier 2, server or Docker; what the review ran is not recorded here.
@@ -938,3 +938,43 @@ text as it stands:
     text). 7 relative links, each resolving to its file. 19 citations of a path and a line in 3 files, none unresolved,
     none out of bounds, and each read beside its line.
   - no worktree's name, no local path, no user's name and no address on the added lines.
+
+## Dated 2026-12-01: what the corrections ran of the notes' commands
+
+The row read each command of Try it against what it names and ran none ("What this entry is" and "What was not run"
+above). Two corrections of the notes since ran some of them. None was run against GitHub, and no command of the block
+was run end to end. The commands, their dates and their results, as the notes say of them:
+
+- **2026-11-30, the second correction (`4332ced`), git 2.54.0**, against a throwaway local bare repository standing in
+  for GitHub (a `main` at version 0.1.0, a branch at 0.2.0, then a tag on the branch):
+  - a plain clone: on `main`, version 0.1.0;
+  - `git clone --branch v0.2.0 <repository>` before the tag existed: `fatal: Remote branch v0.2.0 not found in upstream
+    origin`; once it existed: `HEAD` detached at the tag's commit, version 0.2.0;
+  - `git clone --branch <branch> <repository>`: on that branch;
+  - in a clone of `main`, `git fetch --tags && git checkout v0.2.0`: `HEAD` detached at the tag's commit, `gui/` gone,
+    `web/` present, nothing untracked left;
+  - the tag's clone into a folder `agents_debate` that already holds one: `fatal: destination path 'agents_debate'
+    already exists and is not an empty directory.`;
+  - in a clone that has not seen a branch pushed since, `git checkout <branch>`: `error: pathspec '<branch>' did not
+    match any file(s) known to git`; after a `git fetch`: `Switched to a new branch '<branch>'`.
+- **2026-11-30, the same correction, pip 26.1.2**, dry runs in a fresh throwaway venv, in a folder holding this
+  repository's `pyproject.toml` (the last in an empty folder, in the lane's venv, pip 26.3):
+  `pip install --dry-run --no-deps 'agents-debate[server]'`: `ERROR: No matching distribution found for
+  agents-debate[server]`; `'.[server]'` with build isolation: `Would install agents-debate-0.2.0`;
+  `'<the built wheel>.whl[server]'`: `Would install agents-debate-0.2.0`; with no requirement: `You must give at least
+  one requirement to install`.
+- **2026-11-30, zsh 5.9**: `zsh -c 'echo agents-debate[server]'`: `no matches found`, exit 1.
+- **2026-11-30, `claude --version`**, on the host where the notes were corrected: `2.1.332 (Claude Code)`.
+- **2026-12-01, the third correction (`45ab581`)**, on a throwaway copy of `web/package.json` and `web/pnpm-lock.yaml`:
+  `npx -y pnpm@8 install --frozen-lockfile --lockfile-only --ignore-scripts`, pnpm 8.15.9:
+  `ERR_PNPM_LOCKFILE_BREAKING_CHANGE Lockfile <copy>/pnpm-lock.yaml not compatible with current pnpm`. In `web/`,
+  corepack 0.34.5 with its network off, for a project that declares no `packageManager`: `corepack pnpm --version`
+  printed `10.28.1`. In bash, `export CLAUDE_CODE_OAUTH_TOKEN='<token>'` assigns the placeholder, and unquoted the
+  line is a syntax error.
+- **Read, not run, for the same correction:** the counts of the faces (a script over `tests/golden/faces.json`: 51
+  capabilities, 46 on the CLI, 22 MCP tools, 29 without MCP); `tests/acceptance/specs/feature-plan.md:385`;
+  agents_memory's `docs/usage/accounts.md` in the rescue checkout, the first account's command; and the code the notes
+  cite for the runner's exit, the personal workspace and `import-archive`.
+
+What these are not: a run of the block on a machine, a login of a CLI (none was logged in for these notes), a run of
+the gate, of tier 2 or of any live check.
