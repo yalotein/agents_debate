@@ -120,7 +120,7 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在发布分支合并进去之后才带有本版本。在标签发布之后，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装。在标签发布之前，把这两条命令里的 `v0.2.0` 换成分支 `review/2026-11-21-three-layer-review`，待该分支带着本版本推送之后，得到的就是本版本（见[发行说明](docs/release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
+第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在分支 `review/2026-11-21-three-layer-review` 合并进去之后才带有本版本。在标签发布之后，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装。在标签发布之前，把这两条命令里的 `v0.2.0` 换成分支 `review/2026-11-21-three-layer-review`，待该分支带着本版本推送之后，得到的就是本版本（见[发行说明](docs/release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
 
 **资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；一个运行器最多同时持有 20 场辩论，并同时运行 2 个 CLI 子进程；启动只是把辩论排入队列，只有在该空间已有 10 场排队时才会被拒绝（`WORKSPACE_RUN_LIMIT`）。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 

@@ -64,7 +64,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   shown once and stored hashed (`agents-debate seat`); a remote `a2a` seat over A2A's HTTP+JSON
   binding, its Agent Card fetched and pinned at registration and a changed card refused at start
   until an owner accepts it (`agents-debate agents register`); and a `human` seat a member takes
-  in the browser or in the terminal. Provider and model are chosen per seat.
+  in the browser or through the CLI (`agents-debate turns next`, `turns submit`), which replace the terminal human agent. Provider and model are chosen per seat.
 - **Discussion protocol v2 and a result document.** A speech is prose and one fenced JSON
   footer (claims, replies to named claims, answers, open questions, sources); a broken footer is
   kept and marked, never fatal. The claim ledger holds the claims, replies, questions and blind
@@ -241,7 +241,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 ### Known limitations
 
 - **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of 2026-11-30,
-  on the tree of this candidate's own commits before the corrections of 2026-11-30 to the release notes,
+  on the tree of this candidate's own commits before the corrections of 2026-11-30 and 2026-12-01 to the release notes,
   the README and this file (documents, and one test); no run on a later tree is recorded. `secrets-history`
   fails until the leaked keys are rotated (I-001), and the container audit is skipped with one tier-2 test
   failing while Docker's engine does not answer on the host that ran it (I-089). Every other step passed
