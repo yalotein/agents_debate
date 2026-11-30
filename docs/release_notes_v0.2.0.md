@@ -1,0 +1,149 @@
+# Release Notes — v0.2.0
+
+**Date**: not yet. This is a release candidate, prepared on 2026-11-30; nothing is tagged, released or merged, and the scope, the number and where the tag points are the owner's to confirm.
+**Tag**: none yet.
+
+## Highlights
+
+0.1.0 was a debate you ran on your own machine, with a GUI, a terminal and Feishu bots. 0.2.0 is a debate service a team shares: debates are rows in a store, people sign in with their agents_memory account, and a runner plays the agent CLIs. Each line below says what is new since 0.1.0. The full account, change by change, is in [`CHANGELOG.md`](../CHANGELOG.md).
+
+- 🗣️ **A debate your team shares** — two or more people follow the same live room from their browsers, and the stream resumes after a reload. Anyone in the workspace may send a comment to the room or a question to one seat; it reaches that seat at its next turn and never cuts a speech off. The host pauses, resumes and stops. A member takes a human seat and writes from the browser.
+- 📄 **A result you can read and act on** — every debate ends in a result document (`debate-result/1`): each seat's final position, the claim map (agreed, contested, unanswered attacks, unexamined, conceded), the evidence table (each source reachable, grounded, contradicted or not checked), the open questions, the blind spots, the dissent and the judge's synthesis with its confidence. When the judge writes no readable verdict, the result says "no synthesis" and why. 0.1.0 gave a conclusion and a transcript.
+- 🔌 **The same capability on the HTTP API, the CLI and MCP** — all three are generated from one registry, so an MCP client, a script or a terminal can create, follow, steer and read a debate as the web app does. A parity test holds the three faces together.
+- 💺 **Four kinds of seat in one debate** — a Claude Code seat the runner plays; an agent CLI on another machine or in another process, seated with a token (`agents-debate seat`); a remote agent over A2A; and a human seat.
+- 🔒 **Debaters that stay in their sandbox** — each agent CLI runs in a scratch folder on an allow list of tools, with none of the operator's MCP servers, settings, hooks or permission rules, and a read canary at start must be refused. There is no model API key anywhere in the product.
+- 🧠 **Memory through the front door** — a host publishes a finished debate once, with their own credential; a follow-up carries its parent's open items, and the report shows the line of debates. Recall at start comes through agents_memory's HTTP API too, fenced and labelled as unverified, and nothing is written to memory until a host publishes.
+- 💬 **Feishu, as a bridge** — one debate in one group, through a bridge that is a client of the service. A workspace owner binds each sender to an account, so a message speaks as that account and the service's own host check decides.
+- 🌏 **One language everywhere, two themes, any screen** — the API's errors, the CLI, MCP and the web app all answer in English or in Chinese, where 0.1.0's bilingual GUI covered its own screens; the web app has a light and a dark theme and a phone layout.
+- 🛠️ **A local gate and two images** — `bash scripts/gate_local.sh` is the gate (this repository has no CI); `Dockerfile` builds an API image with the web app and a runner image with the pinned Claude Code CLI.
+
+Codex is written and seated under a verdict, but it is not a highlight: a Codex seat runs only where a read canary on its host prints REFUSED, and no host has printed it ([I-082](issues/README.md)).
+
+## Try it
+
+These are the steps of the [README's quick start](../README.md#-quick-start), as they stand. Each command was read against the file or the program it names when these notes were written; none was run for them.
+
+**Prerequisites**
+
+- **[agents_memory](https://github.com/yalotein/agents_memory)**, installed, migrated and started first. It is required: it provides the accounts, the sign-in, the Postgres database that hosts this product's schema, and shared memory. There is no standalone mode. Which version, and why, is under [Upgrade & compatibility](#upgrade--compatibility-from-010).
+- **Python 3.13+**, and **Node 20+ with pnpm** for the web app.
+- The **Claude Code CLI** installed and logged in: it plays the debaters and the judge. No model API key is needed.
+
+```bash
+# 1. Install, migrate and start agents_memory FIRST (required: Postgres + platform API)
+#    Follow https://github.com/yalotein/agents_memory — ensure Postgres has agents_memory
+#    migration 0022+ applied and the platform API answers at AD_PLATFORM_URL (default http://127.0.0.1:8009).
+
+# 2. Clone and install agents_debate, and build the web app
+git clone https://github.com/yalotein/agents_debate.git
+cd agents_debate
+pip install -r requirements.txt
+pnpm -C web install --frozen-lockfile && pnpm -C web build
+
+# 3. Verify the debater engine. Its login is probed by one sandboxed call when a debate starts;
+#    `claude auth status` reads settings a debater never loads.
+claude --version
+
+# 4. Generate secrets, point AD_PG_ADDR / AD_PLATFORM_URL at agents_memory, and provision/migrate once
+./scripts/gen_secrets.sh
+$EDITOR secrets.env                    # set AD_PG_ADDR and AD_PLATFORM_URL if not defaults
+source scripts/secrets.sh
+AM_PG_OWNER_DSN='postgresql://<owner>:<password>@127.0.0.1:5432/agents_memory' \
+    agents-debate provision
+agents-debate migrate
+
+# 5. Start the API and a runner, then verify with doctor
+agents-debate serve --with-runner      # loopback only: http://127.0.0.1:8010
+# In another shell (after signing in with `agents-debate auth login` or setting AGENTS_MEMORY_API_KEY):
+agents-debate doctor
+```
+
+Then open **http://127.0.0.1:8010**, sign in with your agents_memory account, type the question and start the debate. What each command names, as it was checked:
+
+- `pip install -r requirements.txt` installs this package editable with its `server` and `dev` extras, which puts `agents-debate` on the path.
+- `pnpm -C web build` is the web app's build script and writes `web/dist`, which `agents-debate serve` serves.
+- `./scripts/gen_secrets.sh` is executable in the checkout and makes `secrets.env`; `scripts/secrets.sh` reads that file from the checkout's root and exports the settings, building the three role connection strings from `AD_PG_ADDR`.
+- `agents-debate provision` reads `AM_PG_OWNER_DSN` (or asks for it) and creates the database roles and the schema; `agents-debate migrate` applies the migrations.
+- `agents-debate serve --with-runner`, `agents-debate migrate` and `agents-debate doctor` are commands of the CLI as its help lists them.
+- Step 1 points at agents_memory's own README, which was not read from this repository.
+
+Without the service, one debate still runs in the current process on the same engine: `python examples/quick_start.py --confirm-live --provider claude_code`. It reaches no store and no memory. From a signed-in terminal, `agents-debate run "topic" --seat NAME:STANCE:claude_code ...` creates a debate, starts it, follows it, prints its result and publishes it to memory unless `--no-publish` is given; see [docs/api.md](api.md).
+
+## What's inside 0.2.0
+
+| Part | Where it lives | What it is |
+|---|---|---|
+| The engine | `agents_debate/engine/`, `agents_debate/protocol/`, `agents_debate/agents/`, `agents_debate/providers/`, `agents_debate/citations/`, `agents_debate/net/`, `agents_debate/core/`, `agents_debate/prompts/` | The LangGraph state machine (stages, speaker order, termination, the judge), the speech footer and the claim ledger, the evidence states, the result document and its Markdown, the Claude Code and Codex providers, the child-process runner and its allow list, the citation checks, the one egress guard |
+| The service | `agents_debate/faces/`, `agents_debate/service/`, `agents_debate/identity.py`, `agents_debate/memory.py`, `agents_debate/web_session.py` | The HTTP API, the CLI and the MCP server, generated from one registry of 51 capabilities; the event stream; the capabilities themselves; who is calling, asked of agents_memory; the memory front door; the browser session |
+| The store | `agents_debate/db.py`, `agents_debate/provision.py`, `agents_debate/migrate.py`, `agents_debate/migrations/` | The tenant store in agents_memory's database: eight migrations (`0001` to `0009`), each with a rollback twin, behind row-level security |
+| The runner | `agents_debate/runner/` | Claims queued debates with a lease, stores each accepted speech with a snapshot, resumes after a lost runner, and starts the debater CLIs in their scratch folders |
+| The Feishu bridge | `agents_debate/bridges/`, `agents-debate bridge feishu` | A client of the service that follows one debate into one group |
+| Remote seats | `agents_debate/providers/a2a.py`, `agents_debate/service/card.py` | A remote agent over A2A's HTTP+JSON binding, its Agent Card pinned and checked |
+| The catalogues | `agents_debate/locales/`, `web/src/locales/` | Every user-visible string in English and Chinese, for the server (three files per language) and the web app (five) |
+| The web app | `web/` | Vue 3, TypeScript, Vite, Pinia, vue-i18n, Tailwind and Reka UI; its API types are generated from `/openapi.json`; built by `pnpm -C web build`, served by `agents-debate serve` |
+| Import | `agents_debate/import_archive.py`, `agents-debate import-archive` | Loads the JSON archives of 0.1.0 as ended debates |
+| Operations | `scripts/`, `Dockerfile`, `docker-compose.yml`, `deploy/agents-debate.service.example`, `config/secrets.env.example` | The local gate and its tier-2 stack, the pre-push hook, the secret tools, the container scan, the artifact check, the live proof, the demo recorder; the two images; the systemd unit; the settings template |
+| Tests | `tests/` ([the index](../tests/README.md)) | Tier 1 runs without services; tier 2 needs a real Postgres, agents_memory and the built web app |
+| Documents | [docs/](README.md) | The user guide, the API, deployment, secrets, the Feishu bridge, the live proof, the architecture |
+
+The wheel ships the engine, the service and the runner (`pip install agents-debate[server]`). The web app is built from a source checkout and is in the Docker image. The source archive carries no tests.
+
+## Upgrade & compatibility from 0.1.0
+
+0.2.0 breaks how 0.1.0 was run. Read this before upgrading.
+
+**The Streamlit GUI is gone.** The web app in `web/` is the only GUI. It is built from a source checkout and served by `agents-debate serve` at http://127.0.0.1:8010; there is no `streamlit run` any more.
+
+**The Feishu bots are gone.** A group no longer holds two to four bots that debate on their own. `agents-debate bridge feishu --debate ID` follows one debate into one group as a client of the service, with a key a workspace owner issues, and a workspace owner binds each sender to an agents_memory account (`agents-debate bridges bind`). The bridge has been tested against a local stand-in for Feishu only; the check in a live group has not been made ([I-033](issues/README.md)). The steps are in [docs/usage/feishu-bridge.md](usage/feishu-bridge.md).
+
+**A service, a store and agents_memory are required.** There is no standalone mode: `agents-debate serve`, `agents-debate runner` and `agents-debate doctor` exit with a clear error when agents_memory or its database is unreachable. Debates are rows of schema `agents_debate` in agents_memory's Postgres, so the database is provisioned and migrated once (`agents-debate provision`, `agents-debate migrate`). People sign in with agents_memory accounts; this product keeps no accounts of its own and offers no sign-up.
+
+**Which agents_memory.** This candidate was built and tested against agents_memory's rescue branch `rescue/2026-11-21-memory-hardening`, the branch of [its pull request #16](https://github.com/yalotein/agents_memory/pull/16), open and not merged when these notes were written. No released version of agents_memory carries the changes it needs, among them the rule that a labelled source attaches to the finding of its label (migration 0026) and the `with_items` argument of `recall_investigation`; against a platform without that argument every memory call fails closed with `MEMORY_CONTRACT_MISMATCH`. Deploy agents_memory from that branch (the commit its last recorded gate ran on is `4a980994`) or from `main` after that pull request is merged, and deploy it first. Details are in [docs/agents_memory_integration.md](agents_memory_integration.md).
+
+**The runner image.** 0.1.0 shipped one image, a shell for the old GUI with no CLI for debaters. 0.2.0's `Dockerfile` builds two: `docker build -t agents-debate .` gives the API with the built web app and no agent CLI; `docker build --target runner -t agents-debate-runner .` gives the runner with the pinned native Claude Code CLI, which opens no port and reads `AD_RUNNER_DSN` and a headless CLI login at run time. `docker-compose.yml` runs both. Neither image was scanned on this tree, and the runner image was not run on it: see [I-089](issues/README.md) under Known open items.
+
+**What a 0.1.0 user must do**
+
+1. Install, migrate and start agents_memory first, from the branch named above.
+2. Update agents_debate and build the web app: `pip install -r requirements.txt`, then `pnpm -C web install --frozen-lockfile && pnpm -C web build`.
+3. Give the debater's CLI a login it can read. A debater runs with `--setting-sources ""`, so a login kept only in Claude Code's settings is not read. Put `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the runner or seat process, or log in with a `claude login` that is not kept in Claude settings. `claude auth status` is not a check for this.
+4. Make the settings: `./scripts/gen_secrets.sh`, edit `secrets.env` if agents_memory is not at the defaults, `source scripts/secrets.sh`, then `agents-debate provision` and `agents-debate migrate`.
+5. Start `agents-debate serve --with-runner` for one machine (loopback only), or the API and the runner as separate processes or services (`agents-debate serve`, `agents-debate runner`, the two images, or the systemd unit in `deploy/`).
+6. Load the debates worth keeping: `agents-debate import-archive PATH` turns each 0.1.0 JSON archive (`outputs/debate_*.json`) into an ended debate of a workspace. The Python API now returns its result and writes no file.
+7. Drop what no longer exists: the variable `AGENTS_MEMORY_DSN` and the sibling `agents_memory` package do nothing (memory is reached over HTTP at `AD_PLATFORM_URL` with the signed-in caller's credential); the legacy CLI modes (`agents-debate legacy`), `run.sh` and the terminal human agent are gone; a repository `.env` is read by the two Python examples alone and names one variable, `DEBATE_DEBUG`.
+8. Replace CI with the local gate: `bash scripts/gate_local.sh`, or `--tier 2` with services; `git config core.hooksPath scripts/hooks` installs the pre-push hook that runs it.
+
+A deployment made from an earlier build of this branch, before migrations `0008` and `0009` existed, runs `agents-debate migrate` again before the upgraded build starts; a 0.1.0 installation has no store yet and step 4 covers it.
+
+**The Python API's settings.** `DebateOrchestrator` stays, and still runs a debate in the current process on an agent CLI, with no store and no memory; the first call asks the read canary. Its configuration refuses unknown fields, and 0.1.0's are gone: on `DebateConfig`, `ai_provider`, `model`, `api_key`, `memory`, `flow_control`, `shuffle_speakers`, `shuffle_seed` and `enable_research`; on `TerminationConfig`, `consensus_threshold`, `convergence_threshold`, `idle_rounds` and `enable_early_termination` (it keeps `max_rounds` and gains `early_stop`); on `AgentConfig`, `temperature` and `is_human` (a human is now a seat of kind `human`, answered through the service); and the classes `MemoryConfig` and `FlowControlConfig`. Structured output and the research report before a speech went with the model API they ran on: a speech now carries a JSON footer, and research is the debater CLI's own web search.
+
+**What carries over.** The two examples, `examples/quick_start.py` and `examples/run_provider_debate.py`. The old JSON archives import as above. `WorkspaceConfig` keeps its three fields (background documents, reference links, initial facts) and now caps them: 20 documents of 40,000 characters, 50 links of 2,048 and 50 facts of 4,000.
+
+## Known open items
+
+The candidate works, and its records are kept plainly. These are open, each with its row on [the board](issues/README.md).
+
+**The three items that are the owner's.** The gate's last recorded run, on the tree this candidate was cut from, answers FAIL for the first two alone; every other step passed. The third is no step of the gate: it is what the live proof and the live read canary wait on.
+
+- **I-001: keys in the history, not yet rotated.** A Firecrawl key and two Feishu app secrets are still in git history. The files no longer hold them, but the values must be revoked at their providers. Until then the gate's `secrets-history` step fails. Rotation can be confirmed only at the providers, never from the source tree.
+- **I-089: the container audit and the runner image's test were not run on the release tree.** Docker's engine does not answer on the host that ran the gates, so `container-audit` is skipped and one tier-2 test, `tests/runner/test_runner_image.py`, fails for want of Docker. Their last passing run is on the tree of 2026-11-27, before waves L to O. Since then the image's definition did not change; what it copies did. The owner restarts the engine and runs `bash scripts/gate_local.sh --tier 2` once more.
+- **I-068: the debater's login.** On the host that ran the live proof a debater's CLI could not log in, for the reason in step 3 of the upgrade. The scripted stand-in played the local Claude Code seat, so the proof's ninth clause, that seat in a debate two browsers follow, is not shown, and the live read canary answered INCONCLUSIVE rather than REFUSED. The login is the owner's; one run of `scripts/live_proof.sh` after it proves the clause and closes I-069 and I-070.
+
+By the acceptance spec's own checklist (`tests/acceptance/specs/feature-plan.md`, section 9), the candidate is not `RELEASE_READY`. The checklist asks for a green gate on the target commit and for the credentials in the history to be revoked or rotated, and for a remote deployment this product does not yet claim ([docs/DEPLOYMENT.md](DEPLOYMENT.md): the remote path is not release-qualified).
+
+**Other checks that wait on the owner**
+
+- I-082: the Codex read canary's verdict. The canary is written; no host has printed REFUSED, so no Codex seat runs. By the provider's own account an ordinary logged-in host is expected to print LEAKED, because the sandbox blocks writes, not reads.
+- I-033: the live Feishu group check. I-037: the headless debate run of the runner image and a real Linux systemd start.
+- I-060: `agents-debate seat` from a second machine (a second process on one machine is covered). I-071: a real remote agent behind the A2A seat (the proof used a stub).
+- I-090: agents_memory's Workbench browser suite. I-086: the recall case on a platform with a search index (written; its run needs the owner's search stack).
+- I-038: the owner's decisions D1 to D6 and the keys the design lists.
+- Neither gate ran on Python 3.13 or on Linux: both ran on macOS with CPython 3.14.7.
+
+**Limits the board keeps open, by their rows**
+
+- Accepted as limits, with the event that would reopen each: I-083 (three rulings on A2A turns and load, and the search-result cap of a speech), I-094 (the limits accepted in wave L), I-102 (two limits accepted in wave M), I-112 (what the Codex scope guard cannot read).
+- Deferred with a written reason: I-073 (the live proof runs in English, in the light theme). Kept so that a recurrence has a row: I-076 (a stopped-CLI failure seen once), I-114 (two failures of the web unit suite nobody reproduced).
+- The owner's call first: I-078 (three decisions on the key audit acts), I-081 (two unbuilt lines of a design: split or amend), I-084 (agreement of the frontend spec and the token sheet), I-065 (the demo videos' placeholder and sources), I-091 (three open issues of agents_memory), I-103 (the Agents page's command line for Codex), I-106 (a process is not refused a connection string it must never use: a deployment decision), I-107 and I-110 (the owner's call under ruling F108), I-116 (a debater's instruction is over its cap from 38 waiting interventions: ruling F109).
+- The dev worker's, none blocking a release: I-108 (what the report scrubber leaves alone), I-109 (three stale families of the acceptance spec), I-113 (notes of the protocol and test files), I-115 (two small notes of the web app).
+- The live proof's own, closed by the run of I-068: I-069, I-070.

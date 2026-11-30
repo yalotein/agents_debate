@@ -18,7 +18,7 @@
 FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e AS base
 
 LABEL maintainer="Agent Debate Team" \
-      version="0.1.0"
+      version="0.2.0"
 
 WORKDIR /app
 

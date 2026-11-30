@@ -223,7 +223,8 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
 - [x] Codex CLI 提供方 — 已写好，并带有读取探测（wave L 第 L.5 行）；只有在设置了 `AD_ENABLE_CODEX=1` 且该探测在本机打印 REFUSED 的地方才提供（裁定 F35），因为它的沙箱只阻止写入、不阻止读取
-- [ ] v0.2 — 更丰富的记忆检索
+- [ ] 0.2.0 — 候选版本，已在这棵树上构建，尚未打标签或发布：三层救援——一个辩论服务，HTTP API、CLI 与 MCP 服务器由同一份能力注册表生成；Web 应用取代 Streamlit GUI；运行器驱动智能体 CLI；身份与记忆经由 agents_memory（[变更记录](CHANGELOG.md)、[发行说明](docs/release_notes_v0.2.0.md)）
+- [ ] 更丰富的记忆检索
 - [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 
 ## 🌍 社区与支持

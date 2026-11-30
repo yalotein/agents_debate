@@ -224,7 +224,8 @@ bash scripts/gate_local.sh --tier 2                            # the whole gate,
 
 - [x] v0.1 — ProviderAgent debates (GUI / CLI / Feishu), HITL interrupts, structured argumentation, agents_memory integration with cross-debate memory recall
 - [x] Codex CLI provider — written, with its read canary (wave L row L.5); offered only where `AD_ENABLE_CODEX=1` is set and that canary prints REFUSED on the host (ruling F35), because its sandbox blocks writes, not reads
-- [ ] v0.2 — richer memory retrieval
+- [ ] 0.2.0 — release candidate, built on this tree and not tagged or released: the three-layer rescue, a debate service whose HTTP API, CLI and MCP server are generated from one registry, the web app in place of the Streamlit GUI, a runner that plays the agent CLIs, identity and memory through agents_memory ([what changed](CHANGELOG.md), [the notes](docs/release_notes_v0.2.0.md))
+- [ ] Richer memory retrieval
 - [ ] v1.0 — plugin API for custom providers/nodes, one-command Docker deploy, packaged releases
 
 ## 🌍 Community & support
