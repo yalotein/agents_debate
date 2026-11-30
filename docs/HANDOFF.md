@@ -109,7 +109,7 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29 and four times on 2026-11-30 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29, four times on 2026-11-30 and once on 2026-12-01 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
@@ -123,9 +123,11 @@ Current state of the repository for whoever picks it up next. Replace the
   two corrections, to `890c8fe`, a fast-forward: the nine commits of wave O (seven of rows and two of the reviews' fixes),
   its records `c3f372c` and their two corrections `95f8232` and `890c8fe`; at 02:19, to `2ba13de`, the record of that
   wave's push; at 02:21, to `7d5f9d6`, a learning note; and at 14:50, to `24c7cee`, the plan's release candidate section
-  (by the same reflog). The head on the remote is `24c7cee`, so pull request #3 holds everything to it, and neither the
-  release candidate's nine commits nor its records are in it; the line of those records is pushed after it in the same way
-  and names no hash of its own.
+  (by the same reflog); and, at 02:18 on 2026-12-01, to `c88fb37`, a fast-forward: the release candidate's nine commits
+  (four of the first pass, `542d156` to `74c4fed`, and five of the second, `46fb6bd` to `147c71e` with the records between
+  them), the first pass's records `7873232` and their two corrections, and the second pass's records `becd274` and their
+  two corrections `a884822` and `c88fb37`. The head on the remote is `c88fb37`, and pull request #3 holds everything to
+  it; the line of this push is pushed after it in the same way and names no hash of its own.
   What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
@@ -351,8 +353,8 @@ Current state of the repository for whoever picks it up next. Replace the
     `rescue/2026-11-21-memory-hardening`, the branch of pull request #16: the candidate needs migration 0026 and
     `with_items`, and no released version of agents_memory carries them); the number (0.2.0 is built: `pyproject.toml`,
     `agents_debate/__init__.py`, the `Dockerfile`'s label and `uv.lock`, held by `tests/test_version_is_one_thing.py`);
-    where the tag points (the review branch's head, `147c71e` and the records after it, not pushed, the remote's head
-    being `24c7cee`; or `main` after the owner merges the pull requests, `main` being `981a27c` at version 0.1.0); and how
+    where the tag points (the review branch's head, on the remote since 2026-12-01: `c88fb37`, the candidate's nine commits
+    and its records; or `main` after the owner merges the pull requests, `main` being `981a27c` at version 0.1.0); and how
     the release treats the gate's three owner items (the next three bullets, each with its command; by the
     acceptance spec's own checklist the candidate is not `RELEASE_READY` while they are open). The four are as the
     candidate's first pass put them, unanswered; the account of the reference workflow that stood in the third choice
@@ -460,7 +462,7 @@ Current state of the repository for whoever picks it up next. Replace the
   tag waits on, the owner's four choices, in this order, unchanged:** the scope
   (agents_debate alone, or agents_memory first from `rescue/2026-11-21-memory-hardening`, the branch of pull request #16,
   which the candidate needs: migration 0026 and `with_items`); the number (0.2.0 is built and held by one test); where
-  the tag points (the review branch's head, `147c71e` and the records after it, not pushed, the remote's head being `24c7cee`;
+  the tag points (the review branch's head, on the remote since 2026-12-01: `c88fb37`, the candidate's nine commits and its records;
   or `main` after the owner merges the pull requests: `main` is `981a27c`, version 0.1.0); and how the release treats the
   gate's three owner items (I-001 the rotation, I-089 Docker's engine, I-068 the debater's login, each below with its
   command). The owner's rule stands behind the third: agents_debate uses no CI, the local gate is the only gate, and

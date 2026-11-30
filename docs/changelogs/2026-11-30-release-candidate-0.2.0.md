@@ -1749,3 +1749,19 @@ scanner ran before this block was written and again after it; the rest ran on th
   - no scanner pattern, no lane hash, no worktree's name, no local path, no user's name and no address on the added
     lines; the one hex token that is no object of this repository is the run's number, in the register's row NEW-806 as
     the first pass wrote it, which the diff shows whole because its status changed.
+
+## The push, dated 2026-12-01
+
+After the second pass's records and their two corrections were read, the review branch was pushed at 02:18 by the host's
+clock on 2026-12-01, as a fast-forward from `24c7cee` to `c88fb37`: the candidate's nine commits, its records and their
+corrections; the remote-tracking ref and a `git ls-remote` of the branch name `c88fb37` after it. Before the push the
+coordinator read the range `24c7cee..c88fb37` with the repository's scanner against the remote's heads: 99 blobs, all text,
+none skipped, no value flagged; the redaction scanner's patterns over the added lines found nothing; `scripts/scan_secrets.py`
+was clean on the tree, and the document tests and the version test passed on it (68 passed). No hook is installed in the
+checkout, so no gate ran at the push: the gate's result is the Check of the second pass, on the lane's tree, which is the
+tree `147c71e` carries; the commits after it changed records only (the documents under `docs/` and `CHANGELOG.md`). The same commit dates this push in the three places of
+the release notes that spoke of the branch's head on GitHub, in the handoff and in the tracker: the branch has carried the
+candidate on GitHub since this push. The sentences above that say the candidate was not pushed are true of the moment they
+were written. Pull request #3 is open, not merged, and nobody has been asked to review it; it holds everything to `c88fb37`,
+and the commit that holds this line, which is pushed after it and names no hash of its own. Nothing is tagged, released or
+merged.
