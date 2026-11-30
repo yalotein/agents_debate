@@ -90,7 +90,10 @@ A debate runs every round unless a person stops it, or skips to its closing roun
 ```bash
 # 1. Install, migrate and start agents_memory FIRST (required: Postgres + platform API)
 #    Follow https://github.com/yalotein/agents_memory — ensure Postgres has agents_memory
-#    migration 0022+ applied and the platform API answers at AD_PLATFORM_URL (default http://127.0.0.1:8009).
+#    migration 0026+ applied and the platform API answers at AD_PLATFORM_URL (default http://127.0.0.1:8009).
+#    This version also needs recall_investigation's `with_items` argument: deploy agents_memory's
+#    branch rescue/2026-11-21-memory-hardening (the branch of pull request #16); no release of
+#    agents_memory carries what this version needs.
 
 # 2. Clone and install agents_debate, and build the web app
 git clone https://github.com/yalotein/agents_debate.git

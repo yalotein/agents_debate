@@ -17,7 +17,10 @@ agents_debate 的详细安装步骤。快速上手请看[主 README](../README_z
 ```bash
 # 1. 先安装、迁移并启动 agents_memory（必需：Postgres 与平台 API）
 #    参照 https://github.com/yalotein/agents_memory —— 确保 Postgres 已应用 agents_memory
-#    迁移 0022 及以上，且平台 API 已在 AD_PLATFORM_URL（默认 http://127.0.0.1:8009）响应。
+#    迁移 0026 及以上，且平台 API 已在 AD_PLATFORM_URL（默认 http://127.0.0.1:8009）响应。
+#    本版本还需要 recall_investigation 的 `with_items` 参数：请部署 agents_memory 的分支
+#    rescue/2026-11-21-memory-hardening（pull request #16 所在的分支）；agents_memory 已发布的
+#    版本都不包含本版本所需的内容。
 
 # 2. 克隆并安装 agents_debate，构建 Web 应用
 git clone https://github.com/yalotein/agents_debate.git

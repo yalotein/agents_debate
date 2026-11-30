@@ -49,12 +49,12 @@ The one other Chinese document is [引用来源与状态说明](resource_citatio
   - [2026-09-01 code quality report](review/code_quality_report_20260901.md) — lint/format cleanup report
 - [plans/](plans/README.md) — plans board; in progress, every plan row done and the owner's items open: [2026-11-21 rescue and harden the three-layer system](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md) with its [target design](plans/2026-11-21-three-layer-rescue/design/README.md)
 - [learning/](learning/README.md) — post-mortems and debugging notes
-- [release_notes_v0.2.0.md](release_notes_v0.2.0.md) — notes for the 0.2.0 release candidate (not tagged): what a person can do now, how to try it, what is inside, upgrading from 0.1.0, and the open items
-- [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release
   - [2026-09-04 review lessons](learning/2026-09-04-review-lessons.md)
   - [2026-09-04 A scanner that carries the secret](learning/2026-09-04-a-scanner-that-carries-the-secret.md)
   - [2026-09-04 A docs-truth pass is a bug hunt](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md)
   - [2026-09-04 Check the ref before you quote it](learning/2026-09-04-check-the-ref-before-you-quote-it.md)
+- [release_notes_v0.2.0.md](release_notes_v0.2.0.md) — notes for the 0.2.0 release candidate (not tagged): what a person can do now, how to try it, what is inside, upgrading from 0.1.0, and the open items
+- [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release
 - [changelogs/](changelogs/README.md) — dated change entries
 - [issues/](issues/README.md) — open follow-ups with owners
 - [HANDOFF.md](HANDOFF.md) — current state for the next person
