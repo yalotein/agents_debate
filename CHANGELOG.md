@@ -210,6 +210,8 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 - The vocabulary-overlap early stop.
 - CI as the gate. The owner ruled on 2026-11-21 that the repository uses none; the workflow
   file under `.github/workflows/` is kept for reference, and the local gate runs the same steps.
+  GitHub still starts that workflow on pushes to the branch of the open pull request, and would
+  on a push of a tag or of `main`.
 
 ### Fixed
 
@@ -245,8 +247,15 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 - **Not run:** the live Feishu group check (I-033), the headless run of the runner image and a
   real Linux systemd start (I-037), `agents-debate seat` from a second machine (I-060), a real
   remote agent behind the A2A seat (I-071), agents_memory's Workbench browser suite (I-090) and
-  the recall case on a platform with a search index (I-086). Both gates ran on macOS with
-  CPython 3.14.7; Python 3.13 and Linux were not run.
+  the recall case on a platform with a search index (I-086).
+- **Python 3.13 and Linux are shown by one run only, and it is red.** Both local gates ran on
+  macOS with CPython 3.14.7. The reference workflow's run of 2026-11-30 on `24c7cee`, the commit
+  this candidate was cut from (a Linux runner with Python 3.13, the package's floor), built and
+  imported the wheel, passed the dependency audit and scanned the API image clean, and failed 9
+  of its 1708 tests: two ask `git cat-file` for commits its checkout of one commit does not
+  hold, and seven are not diagnosed (`tests/test_report_redaction.py`,
+  `tests/test_gate_local.py`, `tests/test_live_proof_clauses.py`). The same workflow does not
+  build the runner image.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 
