@@ -284,7 +284,7 @@ one by one, which is the fix the RC-3 and RN-2 row describes.
 | RC-3, RN-2 | fixed: both documents name the gate's last recorded run, 2026-11-29 on the tree `576c5d0` carries, six commits that change 13 files under `docs/` alone before `24c7cee` (`git rev-list --count 576c5d0..24c7cee` is 6), and before the candidate's own commits; which of the gate's commands were run on the tree of the last of them, one by one, and which were not | `docs/release_notes_v0.2.0.md:132`, `:134`; `CHANGELOG.md:243` |
 | RC-4 | fixed: the caps (`timeout` at most 600 seconds, the topic 2,000, the brief 20,000, 8 seats; on `AgentConfig` a name of 80, a role of 3,000, a model of 200, a system prompt or rules of 12,000; names unique and none of `human`, `judge`, `moderator`, `system`) and the six keyword arguments, refused with a `TypeError`; each reproduced in the lane's venv, and v0.1.0's two files read with `git show v0.1.0:` | `docs/release_notes_v0.2.0.md:126`; `CHANGELOG.md:173-180` |
 | RC-5, RN-5 | fixed: the prerequisite says a debater does not read a login kept only in Claude Code's settings, where the token goes, and names step 3 and I-068 | `docs/release_notes_v0.2.0.md:32` |
-| RC-6, RN-10 | fixed at the source and in the notes: step 1 of `README.md`, `README_zh.md`, `docs/installation.md` and `docs/installation_zh.md` reads migration 0026+ and, in a row of its own, `with_items`, the rescue branch of pull request #16 and that no release of agents_memory carries them; the notes' block is the README's (compared by a script), and the Prerequisites and the step-1 bullet say why the number alone is not the test. Read, not assumed, by the fixer: the rescue branch's checkout carries migration 0026 and `with_items`, and the main checkout's newest migration is 0019 | `README.md:93-96`, `README_zh.md:94-97`, `docs/installation.md:25`, `docs/installation_zh.md:20`; `docs/release_notes_v0.2.0.md:30`, `:38-41`, `:75` |
+| RC-6, RN-10 | fixed at the source and in the notes: step 1 of `README.md`, `README_zh.md`, `docs/installation.md` and `docs/installation_zh.md` reads migration 0026+ and, in a row of its own, `with_items`, the rescue branch of pull request #16 and that no release of agents_memory carries them; the notes' block is the README's (compared by a script; dated 2026-11-30, after these records: the second correction, `4332ced`, made step 2 of the notes' block clone the tag where the README's block still clones `main`, and the rest of the block is the README's), and the Prerequisites and the step-1 bullet say why the number alone is not the test. Read, not assumed, by the fixer: the rescue branch's checkout carries migration 0026 and `with_items`, and the main checkout's newest migration is 0019 | `README.md:93-96`, `README_zh.md:94-97`, `docs/installation.md:25`, `docs/installation_zh.md:20`; `docs/release_notes_v0.2.0.md:30`, `:38-41`, `:75` |
 | RC-7 | fixed: the two release-notes lines sit below `learning/`'s four sub-bullets | `docs/README.md:52-57` |
 | RC-8 | fixed: `agents_debate/utils/` with its six helpers in the engine row, `agents_debate/errors.py` in the service row, and `agents_debate/i18n.py` in the catalogues row, which no row held either | `docs/release_notes_v0.2.0.md:83`, `:84`, `:89` |
 | RN-1 | **not done: the fixer was not asked** (its High in neither list). Dated 2026-11-30, after these records: a correction made Try it name the branch, the tag and both clone commands, and the README and the install guides name the tag while `main` lags | open, I-117; NEW-792 |
@@ -451,7 +451,7 @@ board as I-118.
   NEW-792, NEW-808, NEW-809; the dev worker's, with the owner's choice of where the tag points); I-118 (P2: the
   reference workflow's triggers, the owner's decision before the tag is pushed or the pull requests are merged:
   NEW-805); I-119 (P2: the one run on Linux with Python 3.13, red: nine tests, six not diagnosed: NEW-806; the dev
-  worker's). None of the three is closed.
+  worker's). None of the three is closed. **Dated 2026-11-30, after these records:** the corrections of 2026-11-30, `ddfb4e1` and `4332ced` fixed the first half of I-117 (NEW-792), Try it's clone; its second half and I-118 and I-119 stay as they are.
 - **Dated, one row:** I-089 (the reference workflow scanned the API image alone on `24c7cee` and passed, by row R.1's
   account; the gate's run on the candidate's own tree the same day left `container-audit` SKIPPED and the runner
   image's test failed, so the row stands as far as the gate goes).
@@ -651,7 +651,7 @@ to it:
 - **The seven conditions** are restated in the handoff's State block as this step leaves them. Condition 1 holds with
   the new counts; condition 2 holds but for the owner's items, the candidate's Check among them now; condition 3 does
   not hold for the same three parts, on the candidate's tree; condition 6 holds, the candidate's two reads being no
-  whole-system round (their one High is open with its row); condition 7 holds by these records, which independent
+  whole-system round (their one High was open with its row when these records were written, and is fixed since, by the dated clause under "Why RN-1 is open"); condition 7 holds by these records, which independent
   readers have read twice since (the two last sections).
 
 ## Checks run while writing these records

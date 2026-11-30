@@ -3,7 +3,7 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-11-30, after the release candidate 0.2.0 was prepared: R.1 is done as prepared on this branch (`542d156` to `74c4fed`: the version 0.2.0 in every place that names it, held by one test; `CHANGELOG.md`'s account of what changed since 0.1.0; the release notes; the freeze check clean), the findings of its two reads are fixed all but one High (I-117), the gate with tier 2 ran on the candidate's own tree and fails for the owner's two items alone, and nothing is tagged, released or merged: the tag waits on the owner's four choices; before it wave O: the last small notes of waves M and N that were the dev worker's are closed, I-111 on the board and part of I-108, I-109 and I-113, those three staying open for what the rows left, and it is the last wave opened for Low notes; a whole-system review of everything since `e3c4b3d` found one Medium and nothing higher, fixed, and no Critical or High; before it wave N, the notes of wave M that were the dev worker's were closed, six on the board, two of them under rulings the owner may overturn, and one row keeps its web line, and a whole-system review of everything since `2f33031` found two Mediums and nothing higher, both fixed, and no Critical or High; before it wave M, the notes of wave L that were the dev worker's closed, five on the board, one of them as built with its live verdict the owner's, and one row kept three limits; before that wave L, the dev worker's open rows closed, five on the board and two built with their live part the owner's, and before that the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28, those of waves L, M, N and O, and those of the release candidate)
+## State (as of 2026-11-30, after the release candidate 0.2.0 was prepared: R.1 is done as prepared on this branch (`542d156` to `74c4fed`: the version 0.2.0 in every place that names it, held by one test; `CHANGELOG.md`'s account of what changed since 0.1.0; the release notes; the freeze check clean), the findings of its two reads are fixed all but one High (I-117; dated 2026-11-30, after this heading: that half of the row is fixed by the corrections of 2026-11-30, `ddfb4e1` and `4332ced`, and the row stays open for the README's Node version and its block's virtual environment), the gate with tier 2 ran on the candidate's own tree and fails for the owner's two items alone, and nothing is tagged, released or merged: the tag waits on the owner's four choices; before it wave O: the last small notes of waves M and N that were the dev worker's are closed, I-111 on the board and part of I-108, I-109 and I-113, those three staying open for what the rows left, and it is the last wave opened for Low notes; a whole-system review of everything since `e3c4b3d` found one Medium and nothing higher, fixed, and no Critical or High; before it wave N, the notes of wave M that were the dev worker's were closed, six on the board, two of them under rulings the owner may overturn, and one row keeps its web line, and a whole-system review of everything since `2f33031` found two Mediums and nothing higher, both fixed, and no Critical or High; before it wave M, the notes of wave L that were the dev worker's closed, five on the board, one of them as built with its live verdict the owner's, and one row kept three limits; before that wave L, the dev worker's open rows closed, five on the board and two built with their live part the owner's, and before that the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28, those of waves L, M, N and O, and those of the release candidate)
 
 - **The seven conditions** (the goal's "Done when" list; the
   [changelog](changelogs/2026-11-28-rescue-final-state.md) gives each its evidence):
@@ -47,7 +47,7 @@ Current state of the repository for whoever picks it up next. Replace the
      review of everything since `e3c4b3d` and two Low in the lane's own, no Critical and no High found or left open, all
      ten fixed, and the notes its rows left are thirteen Low, each with its board row. The release candidate's two reads
      (2026-11-30: the lane's review, and a reader of the notes; no whole-system round) found one High, five Medium and
-     fifteen Low: all fixed but the High, which the fix round was not asked about and which is open with its row (I-117),
+     fifteen Low: all fixed but the High, which the fix round was not asked about and which was open with its row (I-117) until the corrections of 2026-11-30, `ddfb4e1` and `4332ced` fixed that half of the row, which stays open for the README's Node version and its block's virtual environment,
      and no Critical.
   7. *The records describe the true final state, every blocked owner item named.* **Holds by the records of 2026-11-28**,
      which an independent reader read twice (seven errors of record, all Low, are corrected: the changelog's two last
@@ -338,9 +338,9 @@ Current state of the repository for whoever picks it up next. Replace the
     of a tag or of `main` starts the reference workflow, whose `secrets` job fails until I-001: I-118, I-119); and how
     the release treats the gate's three owner items (the next three bullets, each with its command; by the
     acceptance spec's own checklist the candidate is not `RELEASE_READY` while they are open). Before the tag, if the
-    owner wants the notes read alone, the dev worker's I-117 (the notes name no branch or commit of this repository that
-    holds the candidate, so Try it's step 2 fetches `main`, which is still 0.1.0: the one High of the candidate's reads)
-    and I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python 3.13).
+    owner wants the notes read alone, the dev worker's I-117 (the README's Node version and a virtual environment; its
+    first half, that the notes named no branch and Try it's step 2 fetched `main`, is fixed by the corrections of
+    2026-11-30, `ddfb4e1` and `4332ced`) and I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python 3.13).
   - **The debater's login** (I-068; it also closes condition 3's read canary and I-069 and I-070): a debater on this
     host cannot log in, because the CLI's own login is kept in settings a debater never loads. Put
     `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` in the environment of the process
@@ -444,10 +444,10 @@ Current state of the repository for whoever picks it up next. Replace the
   merges the pull requests: `main` is `981a27c`, version 0.1.0, and a push of a tag or of `main` starts the reference
   workflow, whose `secrets` job fails until I-001: I-118, I-119); and how the release treats the gate's three owner
   items (I-001 the rotation, I-089 Docker's engine, I-068 the debater's login, each below with its command). **Before
-  the tag, if the owner wants the notes read alone, the dev worker's:** I-117 (the one High of the candidate's reads:
-  `docs/release_notes_v0.2.0.md`'s Try it names no branch or commit of this repository that holds the candidate, so its
-  step 2 fetches `main`, which is still 0.1.0, until the tag exists; with it the README's Node version and a virtual
-  environment) and I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python 3.13); and
+  the tag, if the owner wants the notes read alone, the dev worker's:** I-117 (the README's Node version and a virtual
+  environment; its first half, the one High of the candidate's reads, that `docs/release_notes_v0.2.0.md`'s Try it named
+  no branch or commit of this repository and its step 2 fetched `main`, is fixed by the corrections of 2026-11-30,
+  `ddfb4e1` and `4332ced`) and I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python 3.13); and
   the owner's decision on I-118 (the reference workflow's triggers). Before the candidate every plan row is done, wave O
   included (2026-11-30): the last small notes of waves M and N that were the dev worker's are closed, built on this
   branch and gated on its tree, and the whole-system review of everything since `e3c4b3d` is made. What else remains is
@@ -496,9 +496,9 @@ Current state of the repository for whoever picks it up next. Replace the
     section 4.2 and section 4.3's "Path B", and the control API of F18 and S03); I-113 (the notes of the protocol and test
     files left: `provider_agent.py` at 500 lines, mypy over `tests/`, and three notes of the test files); I-114 (two
     failures of the web unit suite that nobody reproduced, kept so that a recurrence has a row); I-115 (the Settings
-    page's loads after unmount, and two lint warnings); I-117 (the notes name no branch or commit of this repository that
-    holds the candidate, with the README's Node version and virtual environment: the High of the candidate's reads, not
-    asked of the fix round); I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python
+    page's loads after unmount, and two lint warnings); I-117 (the README's Node version and virtual environment; its first half, the High of the candidate's reads, that the
+    notes named no branch or commit of this repository holding the candidate, is fixed by the corrections of 2026-11-30, `ddfb4e1` and `4332ced`, and was
+    not asked of the fix round); I-119 (the six undiagnosed failures of the reference workflow's run on Linux with Python
     3.13);
   - **the owner's web decision first:** I-103 (the Agents page's command line for Codex: its documents and its guard are
     closed by wave N, and the page's second line waits);
