@@ -75,16 +75,18 @@ second fix to the first): a document of this repository names the commits the re
   the test asserts on causes alone, and no code under `agents_debate/` reads a report's `version` (by the row's grep).
   Both files are among the gate's tier 1, which passed.
 - **What `git grep -n "0\.1\.0"` leaves**, outside `docs/changelogs`, `docs/plans`, `docs/review` and `CHANGELOG.md`,
-  run by the records step on `74c4fed` (counted when these records were corrected: RV-5, in the last section): 28 lines
-  in nine files. The lockfile of the web app, `web/pnpm-lock.yaml`, three lines: a dependency's version
-  (`yocto-queue@0.1.0`). History that is true as it stands: `docs/release_notes_v0.1.0.md` (four lines),
+  run by the records step on `74c4fed` (counted when these records were corrected: RV-5, in the section on the first
+  correction): 28 lines in nine files. The lockfile of the web app, `web/pnpm-lock.yaml`, three lines: a dependency's
+  version (`yocto-queue@0.1.0`). History that is true as it stands: `docs/release_notes_v0.1.0.md` (four lines),
   `docs/release_notes_v0.2.0.md` (14: the upgrade section and the comparisons with 0.1.0), `docs/README.md` (two index
   lines), `docs/issues/README.md` (I-002's row) and one quoted wheel line of a past gate run in `docs/HANDOFF.md`. The two
   stand-ins above (`tests/test_artifact_boundary.py:67`, `tests/test_am_required_preflight.py:251`); and the new test's
   docstring, which names them (`tests/test_version_is_one_thing.py:10`). The row's account, as this entry first gave
   it, named the lockfile, the older documents, the two stand-ins and the docstring, and not the 0.2.0 notes. The records
   commit changed the count and not the files: it replaced the quoted wheel line of the handoff with the candidate's and
-  wrote ten lines that name 0.1.0 as what `main` still is (37 lines on `7873232`).
+  wrote ten lines more that name 0.1.0: six as the version `main` still carries (four lines of the handoff, board row
+  I-117 and the notes' last bullet) and four as the version the changelog's account and the upgrade start from (the
+  handoff's State heading and three of its lines). 37 lines on `7873232`.
 
 ### The test
 
@@ -268,8 +270,10 @@ build the runner image). The row's six notes are in "New findings".
 Two commits, cherry-picked as `887f83e` (the notes, 1 of 2) and `74c4fed` (the changelog, 2 of 2). The fixer's
 account, read in the tree by the records step. The places are the same lines on `74c4fed` and on the tree of the records
 commit, `7873232`, but three of the changelog's (`CHANGELOG.md:251-255`, `:265-275` and `:273-275`), which are one line
-lower on `74c4fed` (the Notes say why); and `docs/release_notes_v0.2.0.md:132` and `:134` say, since the records
-commit, what "The records this step wrote" says.
+lower on `74c4fed` (the Notes say why); and three places, `docs/release_notes_v0.2.0.md:132`, `:134` and the changelog's
+gate bullet (`CHANGELOG.md:243`), say, since the records commit, what "The records this step wrote" says: on `74c4fed`
+that bullet, nine lines (`:243-251`), named the run of 2026-11-29 the last recorded one and listed the gate's commands
+one by one, which is the fix the RC-3 and RN-2 row describes.
 
 | Finding | Done | Where |
 |---|---|---|
@@ -614,8 +618,9 @@ to it:
   (the handoff's gate block begins at `:250` where it began at `:231`; the board's first open row is `:71` where it was
   `:62`, and its count line `:43` where it was `:35`), and the register's rows cite those two files as they were on
   `74c4fed`. This entry's first version said its numbers were those of `74c4fed` and that the records step had moved
-  none: both were false, and the last section says so (RV-2). The correction changes lines in place in every file but
-  this one and the tracker's history, which gains one line at its end, so it moves none of these numbers.
+  none: both were false, and the section on the first correction says so (RV-2). Each correction changes lines in place
+  in every file but this one and the tracker's history, which gains one line at its end with each, so neither moves any
+  of these numbers.
 - **The lane's hashes.** Each of the four commits was cherry-picked from the lane, and a document of this repository
   names the commit the review branch carries, never the lane's. The commit bodies carry the lane's four, as git writes
   them at a cherry-pick; no commit is amended.
@@ -638,8 +643,8 @@ to it:
 - **The seven conditions** are restated in the handoff's State block as this step leaves them. Condition 1 holds with
   the new counts; condition 2 holds but for the owner's items, the candidate's Check among them now; condition 3 does
   not hold for the same three parts, on the candidate's tree; condition 6 holds, the candidate's two reads being no
-  whole-system round (their one High is open with its row); condition 7 holds by these records, which an independent
-  reader has read once since (the last section).
+  whole-system round (their one High is open with its row); condition 7 holds by these records, which independent
+  readers have read twice since (the two last sections).
 
 ## Checks run while writing these records
 
@@ -850,4 +855,78 @@ text as it stands:
     commits of agents_memory, `3ef13fb6`, `8ff43c44` and `c11abba5`, and the run's number); none is a lane's hash, and
     no lane hash is in any tracked text. 8 relative links, each resolving to its file. 102 citations of a path and a
     line in 15 files, none unresolved, none out of bounds, and each read beside its line.
+  - no worktree's name, no local path, no user's name and no address on the added lines.
+
+## Corrected after a second independent read
+
+A second independent reader read these records and their first correction on 2026-11-30, after they were committed
+(`84531f4`), against the tree at `84531f4`, and found two errors (RV2-1, RV2-2), both in the first correction's own
+words; the scans found nothing. Each was read again against the two trees before it was corrected, by the commands the
+block at the end of this section names. No coordinator data file was wrong, so no row of the register changed. The
+records step read the first correction's other counts and lists again beside what they count (RV-3's pushes, RV-4's
+descents, RV-5's files and lines, RV-7's places, the handoff's and the board's moved lines, its four findings and five
+rows) and found no other to correct. The lines above keep their words except where this section says a line was changed
+in place.
+
+**What the reader found, and what changed.**
+
+- **RV2-1. Ten lines described as one kind, being two.** The first correction's end of the bullet on what
+  `git grep -n "0\.1\.0"` leaves said the records commit "wrote ten lines that name 0.1.0 as what `main` still is".
+  `git diff 74c4fed 7873232` over the nine files adds ten lines that hold `0.1.0` and removes one, the quoted wheel
+  line. Six of the ten name it as what `main` is: four lines of the handoff (`docs/HANDOFF.md:337`, `:342`, `:444`,
+  `:449`), board row I-117 and the notes' last bullet (`docs/release_notes_v0.2.0.md:160`). The other four name it as
+  the version the changelog's account or the upgrade starts from: the handoff's State heading (`docs/HANDOFF.md:6`) and
+  three of its lines (`:244`, `:245`, `:535`). Changed in place: the bullet says both kinds. The count stands: 37 lines on
+  `7873232`, and the same ten on `84531f4`.
+- **RV2-2. The fixes table's opening named two of the three places the records commit had rewritten.** The first
+  correction made the table's opening say that `docs/release_notes_v0.2.0.md:132` and `:134` say, since the records
+  commit, what "The records this step wrote" says. The RC-3 and RN-2 row cites a third such place, `CHANGELOG.md:243`,
+  the changelog's gate bullet. On `74c4fed` it is nine lines (`:243-251`) that name the run of 2026-11-29 the last
+  recorded one and list the gate's commands one by one: the fix the row describes. The records commit rewrote it
+  (NEW-810) into eight lines (`:243-250` on `7873232` and on `84531f4`) that name the run of 2026-11-30. Changed in
+  place: the opening names the third place and says what stands on each tree.
+- **With them, three phrases of this entry that called the first correction's section the last, or its read the only
+  one, and one that spoke of the correction in the singular, are changed in place:** two now name the section on the
+  first correction, one says the reads are two, and one speaks of each correction.
+
+No status, count or state moved. The handoff's condition 7, the plan's status line and the tracker's `main.status` say
+that these records have been read twice by independent readers, nine errors of record; the tracker's history has one
+line more, its 55th, `records-corrected`, and its 54th keeps its text, the file being append-only. The three documents
+this correction edits in place have as many lines as on `84531f4`.
+
+**Checks, run on the final text of this correction.** The scan, pytest and the secrets scanner ran before this block
+was written and again after it; `gen_register_plan.py` ran after the plan changed and before it; the rest ran on the
+text as it stands:
+
+- Each finding, read against the two trees before its line was changed: `git diff 74c4fed 7873232` over the nine files
+  of the grep, each added line that holds `0.1.0` printed with the words around it (ten added, one removed);
+  `git grep -c '0\.1\.0' 84531f4` on the three files that hold the ten (8, 2 and 15); `git show 74c4fed:CHANGELOG.md`
+  and `git show 7873232:CHANGELOG.md`, lines 243 to 251 (the gate's bullet: nine lines there, naming the run of
+  2026-11-29; eight here, naming the run of 2026-11-30).
+- From the tooling folder: `python3 gen_register_plan.py <the review folder>`, after the plan file changed: the JSON
+  line as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0),
+  and its four files byte for byte as committed. `gen_new_findings.py` was not run: no data file changed.
+- From the tooling folder: `python3 redact_scan.py`, its whole output read, before this block was written and again
+  after it: files 65 hits 766 (760 uuid, 6 ip; exit 0 both), byte for byte the output the first correction's runs read;
+  nothing this correction added is flagged, no hit sits on a line it added, and the scanner's own patterns find no hit
+  in the six files it does not read.
+- From the review checkout:
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py
+  tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.44s before this block was written and in 0.32s after it (exit 0 both).
+- From the review checkout: `.venv/bin/python scripts/scan_secrets.py`, with the five files staged, before this block
+  was written and again after it
+  - No credential-shaped strings in tracked files. (exit 0 both) Its two other modes, as extras: `--candidate`, No
+    credential-shaped strings in candidate paths. (exit 0); `--self-test`, scan_secrets.py self-test passed (exit 0).
+- An extra run of pytest, since this correction edits `docs/HANDOFF.md`, which the scope guard reads:
+  `tests/test_codex_scope.py`, 39 passed in 0.04s before this block was written and in 0.05s after it (exit 0 both).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history): it parses (version 2, 20 steps,
+  no step's status or evidence changed, `main.status` and `updated_at` alone of it); the history's 55th line has the
+  keys of the 54th and its `blocked_owner`, `new_findings` and `root_causes_closed`, is ASCII, in order of time, and
+  its `at` is the tracker's `updated_at`; its first 54 lines are as committed.
+- A script of the records step over the lines this correction added to the five files: every hex token of seven to
+  forty characters, every relative link and every citation of a path and a line
+  - 21 distinct tokens are hex, each a commit on the review branch, and none a lane's hash (no lane hash in any tracked
+    text). 7 relative links, each resolving to its file. 19 citations of a path and a line in 3 files, none unresolved,
+    none out of bounds, and each read beside its line.
   - no worktree's name, no local path, no user's name and no address on the added lines.
