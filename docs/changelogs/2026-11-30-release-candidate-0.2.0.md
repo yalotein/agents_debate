@@ -3,7 +3,7 @@
 Plan: [2026-11-21 rescue](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md), its release
 candidate section (row R.1).
 New findings: [43-new-findings.md](../review/2026-11-21-three-layer-review/43-new-findings.md)
-(NEW-784 to NEW-811: twenty-eight rows; five open, each with its board row).
+(NEW-784 to NEW-811: twenty-eight rows; five open, each with its board row).; dated 2026-12-01, the second pass: NEW-812 to NEW-843, thirty-two rows, all closed, and three of the five closed since, two at I-120
 Evidence: the tables and lists below, the [register](../review/2026-11-21-three-layer-review/01-findings-register.md),
 the [tracker](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml), the gate's summary and
 its step logs, the [board](../issues/README.md), the [release notes](../release_notes_v0.2.0.md) and the 0.2.0 section
@@ -36,7 +36,7 @@ round was not asked about it. The run's script sends a fixer the review's confir
 of the two reads; the review raised no High, and the notes reader's High was in neither list. No skeptic read it, and
 no recheck looked at a fix, there being none. It has its row, I-117, and these records changed no line of Try it.
 **Dated 2026-11-30, after these records:** a correction made Try it name the branch, the tag and both clone commands,
-so the High is no longer on the tree; I-117's other part, the README's Node version and a virtual environment, stands.
+so the High is no longer on the tree; I-117's other part, the README's Node version and a virtual environment, stands. Dated 2026-12-01: I-117 is closed, and the README's two lines are I-120's.
 
 ## The commits
 
@@ -131,7 +131,7 @@ would have made it red before the bump and would need an edit at the next, which
 ### The notes: `docs/release_notes_v0.2.0.md`
 
 New, on v0.1.0's shape: Highlights; Try it, with the README's quick-start block byte for byte, each command read
-against what it names and none run (the notes say so at `:26`; **dated 2026-12-01, after these records:** true of the row; the second and third corrections ran some of them, and the last section of this entry says which, with command, date and result); What's inside 0.2.0; Upgrade & compatibility from
+against what it names and none run (the notes say so at `:26`; **dated 2026-12-01, after these records:** true of the row; the second and third corrections ran some of them, and the section of this entry dated 2026-12-01 on what the corrections ran says which, with command, date and result); What's inside 0.2.0; Upgrade & compatibility from
 0.1.0 (the Streamlit GUI and the Feishu bots gone; a service, a store and agents_memory required, the platform from
 the rescue branch of pull request #16; what a 0.1.0 user must do; the settings' removed fields); and Known open items:
 I-001, I-089 and I-068 in plain words, the spec's verdict (`tests/acceptance/specs/feature-plan.md:363-385`), the
@@ -284,7 +284,7 @@ one by one, which is the fix the RC-3 and RN-2 row describes.
 | RC-3, RN-2 | fixed: both documents name the gate's last recorded run, 2026-11-29 on the tree `576c5d0` carries, six commits that change 13 files under `docs/` alone before `24c7cee` (`git rev-list --count 576c5d0..24c7cee` is 6), and before the candidate's own commits; which of the gate's commands were run on the tree of the last of them, one by one, and which were not | `docs/release_notes_v0.2.0.md:132`, `:134`; `CHANGELOG.md:243` |
 | RC-4 | fixed: the caps (`timeout` at most 600 seconds, the topic 2,000, the brief 20,000, 8 seats; on `AgentConfig` a name of 80, a role of 3,000, a model of 200, a system prompt or rules of 12,000; names unique and none of `human`, `judge`, `moderator`, `system`) and the six keyword arguments, refused with a `TypeError`; each reproduced in the lane's venv, and v0.1.0's two files read with `git show v0.1.0:` | `docs/release_notes_v0.2.0.md:126`; `CHANGELOG.md:173-180` |
 | RC-5, RN-5 | fixed: the prerequisite says a debater does not read a login kept only in Claude Code's settings, where the token goes, and names step 3 and I-068 | `docs/release_notes_v0.2.0.md:32` |
-| RC-6, RN-10 | fixed at the source and in the notes: step 1 of `README.md`, `README_zh.md`, `docs/installation.md` and `docs/installation_zh.md` reads migration 0026+ and, in a row of its own, `with_items`, the rescue branch of pull request #16 and that no release of agents_memory carries them; the notes' block is the README's (compared by a script; dated 2026-11-30, after these records: the second correction, `4332ced`, made step 2 of the notes' block clone the tag where the README's block still clones `main`, and the rest of the block is the README's), and the Prerequisites and the step-1 bullet say why the number alone is not the test. Read, not assumed, by the fixer: the rescue branch's checkout carries migration 0026 and `with_items`, and the main checkout's newest migration is 0019 | `README.md:93-96`, `README_zh.md:94-97`, `docs/installation.md:25`, `docs/installation_zh.md:20`; `docs/release_notes_v0.2.0.md:30`, `:38-41`, `:75` |
+| RC-6, RN-10 | fixed at the source and in the notes: step 1 of `README.md`, `README_zh.md`, `docs/installation.md` and `docs/installation_zh.md` reads migration 0026+ and, in a row of its own, `with_items`, the rescue branch of pull request #16 and that no release of agents_memory carries them; the notes' block is the README's (compared by a script; dated 2026-11-30, after these records: the second correction, `39d5fd2`, made step 2 of the notes' block clone the tag where the README's block still clones `main`, and the rest of the block is the README's), and the Prerequisites and the step-1 bullet say why the number alone is not the test. Read, not assumed, by the fixer: the rescue branch's checkout carries migration 0026 and `with_items`, and the main checkout's newest migration is 0019 | `README.md:93-96`, `README_zh.md:94-97`, `docs/installation.md:25`, `docs/installation_zh.md:20`; `docs/release_notes_v0.2.0.md:30`, `:38-41`, `:75` |
 | RC-7 | fixed: the two release-notes lines sit below `learning/`'s four sub-bullets | `docs/README.md:52-57` |
 | RC-8 | fixed: `agents_debate/utils/` with its six helpers in the engine row, `agents_debate/errors.py` in the service row, and `agents_debate/i18n.py` in the catalogues row, which no row held either | `docs/release_notes_v0.2.0.md:83`, `:84`, `:89` |
 | RN-1 | **not done: the fixer was not asked** (its High in neither list). Dated 2026-11-30, after these records: a correction made Try it name the branch, the tag and both clone commands, and the README and the install guides name the tag while `main` lags | open, I-117; NEW-792 |
@@ -441,22 +441,22 @@ board as I-118.
   I-103; NEW-745 at I-106 and NEW-746 at I-107; NEW-751 at I-110; NEW-753 at I-112; NEW-773 at I-108; NEW-777 to
   NEW-779 at I-109; NEW-754, NEW-755, NEW-774, NEW-780 and NEW-782 at I-113; NEW-771 and NEW-781 at I-114; NEW-770 and
   NEW-772 at I-115; NEW-775 and NEW-776 at I-116), and the five this step leaves: NEW-792, NEW-808 and NEW-809 at
-  I-117; NEW-805 at I-118; NEW-806 at I-119. 47 of 48 root causes closed; the candidate closes none.
+  I-117; NEW-805 at I-118; NEW-806 at I-119. 47 of 48 root causes closed; the candidate closes none. **Dated 2026-12-01:** 843 new findings, 807 fixed, 36 open: the second pass's thirty-two rows are all closed, NEW-792, NEW-805 and NEW-806 closed with their rows, and NEW-808 and NEW-809 are at I-120.
 
 ## The board
 
-- **No row is closed by this step.**
+- **No row is closed by this step.** **Dated 2026-12-01:** the second pass closed I-117, I-118 and I-119 and opened I-120.
 - **Opened, three rows:** I-117 (P1: the notes name no branch or commit of this repository that holds the candidate,
   and step 2 as written gives `main`, 0.1.0; with it the README's two lines the notes correct and it does not:
   NEW-792, NEW-808, NEW-809; the dev worker's, with the owner's choice of where the tag points); I-118 (P2: the
   reference workflow's triggers, the owner's decision before the tag is pushed or the pull requests are merged:
   NEW-805); I-119 (P2: the one run on Linux with Python 3.13, red: nine tests, six not diagnosed: NEW-806; the dev
-  worker's). None of the three is closed. **Dated 2026-11-30, after these records:** the corrections of 2026-11-30, `ddfb4e1` and `4332ced` fixed the first half of I-117 (NEW-792), Try it's clone; its second half and I-118 and I-119 stay as they are.
+  worker's). None of the three is closed. **Dated 2026-11-30, after these records:** the corrections of 2026-11-30, `46fb6bd` and `39d5fd2` fixed the first half of I-117 (NEW-792), Try it's clone; its second half and I-118 and I-119 stay as they are.
 - **Dated, one row:** I-089 (the reference workflow scanned the API image alone on `24c7cee` and passed, by row R.1's
   account; the gate's run on the candidate's own tree the same day left `container-audit` SKIPPED and the runner
   image's test failed, so the row stands as far as the gate goes).
 - **Counts:** the Open table holds 39 rows, 38 that wait and I-032 with a closed status; the Closed table holds 80.
-  Before this entry: 36 (35 that wait) and 80.
+  Before this entry: 36 (35 that wait) and 80. **Dated 2026-12-01:** 37 rows, 36 that wait, and 83.
 
 ## The four choices that are the owner's before any tag
 
@@ -481,26 +481,26 @@ choice is stated with what the records say of it.
    - The review branch's head is `74c4fed` and, after this step, the records commit on it; by this checkout's
      remote-tracking ref and its reflog, the remote's head is `24c7cee` (pushed at 14:50 by the host's clock on
      2026-11-30), so the candidate's four commits and these records are not pushed, and a tag on the review branch
-     would be pushed with them.
+     would be pushed with them. Dated 2026-12-01: the head is `147c71e` and this records commit after it; the candidate's nine commits and its records are not pushed.
    - `main` is at `981a27c` (2026-11-02): version 0.1.0, `gui/` and no `web/`. A reader who clones the default branch
      today gets 0.1.0, which is RN-1 (I-117); a tag makes the notes' step 2 true only when the notes say to check it
      out. Dated 2026-11-30, after these records: since a correction the notes say how to clone the tag and the branch.
    - A push of a tag `v*`, or of `main`, starts the reference workflow (`.github/workflows/ci.yml:3-9`), whose `secrets`
      job fails until I-001 and whose test job failed nine tests on `24c7cee` on Linux with Python 3.13: the tag and
-     `main` would carry a red check (I-118, I-119).
+     `main` would carry a red check. **Dated 2026-12-01:** this bullet's account of the reference workflow left it, the owner's rule being to add, fix, wait on and report nothing of GitHub Actions (the goal's line 41); I-118 and I-119 are closed since, and the choice stands as its first line states it.
    - The pull requests are open and neither is merged, with no reviewer asked: agents_debate's #3, against PR #2's
      branch (`codex/sync-local-updates-2026-11-14`), and agents_memory's #16, against `main`.
 4. **How the release treats the gate's three owner items.**
    - **I-001, the rotation.** A Firecrawl key and two Feishu app secrets are still in git history. Until they are
      rotated at their providers and the dead blobs listed in `config/secrets-history-allow.txt`, the gate's
      `secrets-history` step fails on every tree, the candidate's own included, and the reference workflow's `secrets`
-     job with it; a tag changes nothing in the history.
+     job with it; a tag changes nothing in the history. Dated 2026-12-01: the reference workflow is not reported in these records since the second pass.
    - **I-089, Docker's engine.** On the candidate's own tree `container-audit` is SKIPPED and the runner image's one
      tier-2 test fails for want of Docker (the other 200 passed). Their last passing run in the gate is on the tree of
      2026-11-27, before waves L to O. By row R.1's account the reference workflow built and scanned the API image
      alone on `24c7cee` and passed; no test or script starts that image, and the runner image was not run on the
      candidate's tree. The owner restarts the engine and runs `AD_GATE_AM_ROOT=<agents_memory checkout>
-     AD_GATE_PG_PORT=<a free port> bash scripts/gate_local.sh --tier 2` once more.
+     AD_GATE_PG_PORT=<a free port> bash scripts/gate_local.sh --tier 2` once more. Dated 2026-12-01: the sentence on the reference workflow's run is not reported since the second pass (the owner's rule); the gate's run of 2026-12-01 answered the same for this item.
    - **I-068, the debater's login.** The live proof's ninth clause and the live read canary have no passing run on any
      tree: the proof's last run is of 2026-11-26 with the script of `726ba45`, and the canary answered INCONCLUSIVE on
      2026-11-28, on no named tree. They close with the login in the environment of the process that starts
@@ -518,18 +518,18 @@ On the [board](../issues/README.md) the Open table holds 39 rows: 38 that wait, 
 a closed status. Each that waits, with why it is open and whose it is, is in the handoff's Next; what this step adds
 to it:
 
-- **the owner's, before any tag:** the four choices above. I-118 (the workflow's triggers) is the owner's decision.
+- **the owner's, before any tag:** the four choices above. I-118 (the workflow's triggers) is the owner's decision. Dated 2026-12-01: I-118 is closed as no row, no decision being asked for under the owner's rule.
 - **the dev worker's, before the tag if the owner wants the notes to stand alone:** I-117 (RN-1 first: the notes name
   no branch or commit of this repository; then the README's Node version and virtual environment); I-119 (the six
   failures of the reference run, and a green run on Linux with Python 3.13). Neither blocks a tag as the owner decides
   it; the first blocks a reader who installs from the notes as they stand. Dated 2026-11-30, after these records: since
-  a correction the notes say where this version lives, so that reader is no longer blocked by the first.
+  a correction the notes say where this version lives, so that reader is no longer blocked by the first. Dated 2026-12-01: I-117 is closed; I-119 is closed into I-037's row; the README's two lines are I-120's.
 - Everything else is as the records of wave O left it.
 
 ## What was not run
 
 - **By the row, by its account:** the commands of the notes (each read against what it names, none run, as the notes
-  say; **dated 2026-12-01, after these records:** the second and third corrections ran some of them, in the last section of this entry); the gate as a whole (it then ran, above); tier 2; Docker; agents_memory's side.
+  say; **dated 2026-12-01, after these records:** the second and third corrections ran some of them, in the section of this entry dated 2026-12-01 on what the corrections ran); the gate as a whole (it then ran, above); tier 2; Docker; agents_memory's side.
 - **By the reads:** no skeptic's verdict on any of the twenty-one findings (the review's list of verdicts is empty, and
   the reader is no review round); no second read of the fixes (the recheck list is empty). The reader ran one tier-1
   file and no gate, tier 2, server or Docker; what the review ran is not recorded here.
@@ -540,7 +540,7 @@ to it:
   the two live checks of row 10.2 (I-037); a second machine (I-060); the recall index case on a platform with an index
   (I-086); the real Codex CLI as a debater (I-082); the API image started (no test or script starts it). And new with
   the candidate: a green run of the suite on Linux with Python 3.13 (its one run is red: I-119), and the six failures
-  of that run read.
+  of that run read. Dated 2026-12-01: I-119 is closed into I-037's row, which keeps that no run of the local gate on Linux, or on Python 3.13, is recorded for the candidate's tree.
 - **By the records step:** the gate, every tier-2 test and live check, the web unit tests and checks, the canaries, the
   recall index case, `uv`, the build and the artifact checks, `scan_secrets.py --history` and `--candidate`, and
   anything on GitHub: the workflow's runs stand by the row's and the fixer's accounts, read from GitHub read-only in the
@@ -589,7 +589,7 @@ to it:
 ## The tally
 
 - The generator prints `811 findings 39 open 27 Critical/High`, and the register's own line reads "811 new findings; 772
-  fixed, 39 open". It counts every row whose status does not start with "open" as fixed.
+  fixed, 39 open". It counts every row whose status does not start with "open" as fixed. **Dated 2026-12-01:** `843 findings 36 open 27 Critical/High`, and the register's line reads "843 new findings; 807 fixed, 36 open".
 - This step's twenty-eight rows (NEW-784 to NEW-811) are one High (NEW-792), six Medium (NEW-784, NEW-793 to NEW-796,
   NEW-806) and twenty-one Low: twenty fixed by the two fixes, three closed by this records commit (NEW-807, NEW-810,
   NEW-811) and five open (NEW-792, NEW-805, NEW-806, NEW-808, NEW-809).
@@ -636,7 +636,7 @@ to it:
   times on 2026-11-30 by the host's clock: at 02:18, to `890c8fe` (wave O's records and their two corrections); at
   02:19, to `2ba13de`, the record of that wave's push; at 02:21, to `7d5f9d6`, a learning note; and at 14:50, to
   `24c7cee`, the plan's release candidate section. The head on the remote is `24c7cee`, so pull request #3 holds everything to it, and the
-  candidate's four commits and these records are not in it. This step pushed nothing, and installed no hook (`git
+  candidate's four commits and these records are not in it. This step pushed nothing, and installed no hook (`git Dated 2026-12-01: the candidate's nine commits and its records are not in it, the remote's head being still `24c7cee`.
   config core.hooksPath` is unset in this checkout), so no gate ran at a push: the gate's result is the Check above,
   run on the lane's tree, which is the tree `74c4fed` carries.
 - **Why RN-1 is open.** The run's fix round is sent the review's confirmed Highs and every Medium and Low of the two
@@ -644,7 +644,7 @@ to it:
   records keep it as it is: a High on the tree, with its row, the first thing to fix in the notes if the owner wants
   them read without the tag. **Dated 2026-11-30, after these records:** a correction fixed it in Try it, which names the
   branch, the tag and both clone commands and what a plain clone gives; the row's other part, the README's Node version
-  and a virtual environment, is not changed by it.
+  and a virtual environment, is not changed by it. Dated 2026-12-01: the row is closed, its second half being I-120's.
 - **The script's fast checks.** The run's own fast checks after the row (ruff, black, the guards, the web's checks)
   returned nothing, the row's list of problems being empty; their result after the fix is not among the facts this run
   handed the records step. The gate ran on the tree after both.
@@ -945,7 +945,7 @@ The row read each command of Try it against what it names and ran none ("What th
 above). Two corrections of the notes since ran some of them. None was run against GitHub, and no command of the block
 was run end to end. The commands, their dates and their results, as the notes say of them:
 
-- **2026-11-30, the second correction (`4332ced`), git 2.54.0**, against a throwaway local bare repository standing in
+- **2026-11-30, the second correction (`39d5fd2`), git 2.54.0**, against a throwaway local bare repository standing in
   for GitHub (a `main` at version 0.1.0, a branch at 0.2.0, then a tag on the branch):
   - a plain clone: on `main`, version 0.1.0;
   - `git clone --branch v0.2.0 <repository>` before the tag existed: `fatal: Remote branch v0.2.0 not found in upstream
@@ -965,7 +965,7 @@ was run end to end. The commands, their dates and their results, as the notes sa
   one requirement to install`.
 - **2026-11-30, zsh 5.9**: `zsh -c 'echo agents-debate[server]'`: `no matches found`, exit 1.
 - **2026-11-30, `claude --version`**, on the host where the notes were corrected: `2.1.332 (Claude Code)`.
-- **2026-12-01, the third correction (`45ab581`)**, on a throwaway copy of `web/package.json` and `web/pnpm-lock.yaml`:
+- **2026-12-01, the third correction (`0efbfe3`)**, on a throwaway copy of `web/package.json` and `web/pnpm-lock.yaml`:
   `npx -y pnpm@8 install --frozen-lockfile --lockfile-only --ignore-scripts`, pnpm 8.15.9:
   `ERR_PNPM_LOCKFILE_BREAKING_CHANGE Lockfile <copy>/pnpm-lock.yaml not compatible with current pnpm`. In `web/`,
   corepack 0.34.5 with its network off, for a project that declares no `packageManager`: `corepack pnpm --version`
@@ -978,3 +978,561 @@ was run end to end. The commands, their dates and their results, as the notes sa
 
 What these are not: a run of the block on a machine, a login of a CLI (none was logged in for these notes), a run of
 the gate, of tier 2 or of any live check.
+
+## Dated 2026-12-01: the second pass on the candidate
+
+### What this section is
+
+The records of the second pass on the release candidate 0.2.0: the correction of the row's second round, the lane's
+review of it, two readers of the notes after it, the fixes, the Check on the final tree and this records step. Written
+on 2026-12-01 by the host's clock (CST, UTC+8; 2026-11-30 after 17:00 by UTC) on `147c71e`, the head of the review
+branch, as the last section of the candidate's own entry: the run's ask named a file of today's date and said to add a
+section to the changelog already on the branch, so no second file was opened. **Nothing is tagged, released or merged:**
+`git tag --list` shows `v0.1.0` alone, `main` is `981a27c`, the remote's head is `24c7cee` by this checkout's
+remote-tracking ref (no fetch), and the tag, the release and any merge wait on the owner's four choices, which this pass
+leaves as the first pass put them. The records step ran no gate, no tier-2 test and no live check; what it read or ran
+itself is in the last subsection.
+
+Who ran what, in this section: the correction's and the fixes' counts are their authors' accounts, as the run kept
+them, read in the tree by the records step; the reads' are the readers'; the gate is the coordinator's run, and its step
+logs were read for this section on the host that ran it; what the records step read or ran itself is marked so.
+
+### The commits
+
+As `git log` shows them on the review branch, from `53fdcf5` (the second correction of the first records) to `147c71e`.
+Each was compared with its source in the lane by `git patch-id --stable`, on `git diff-tree -p` of each, read by the
+records step from this checkout's object store (no command was run in the lane): the same patch, five times, and one tree
+for each pair. The five change 15 files, +194 and −117 (`git diff --shortstat 53fdcf5 147c71e`); no commit touches
+agents_memory, and none is a merge.
+
+| Commit | What | Files | Size |
+|---|---|---|---|
+| `46fb6bd` | The correction: where the version lives in the notes and the quick start, and no account of the reference workflow | 7 | +49, −44 |
+| `39d5fd2` | The second correction: the notes' step 2 clones the tag, the deployment guide says what its clone gives, and the notes say what is recorded of each platform (RC-9 to RC-13, RN-01 to RN-11) | 8 | +78, −46 |
+| `33a5710` | Records made true after the two corrections: the notes' clone is fixed, and the rows say where the run's account lived (RC-14, RN-04) | 6 | +27, −27 |
+| `0efbfe3` | The third correction: what the service needs and what one machine serves, where the first account is made, and how a runner is logged in (RN2-1 to RN2-13, and RN-02's second half) | 7 | +29, −29 |
+| `147c71e` | Records after the third correction: this entry says which of the notes' commands were run, and four records pair the runner's token with its base URL (RN2-7) | 5 | +48, −8 |
+
+The last commit that changed anything but records is `0efbfe3`. The commit bodies name the lane's five commits, as git
+writes them at a cherry-pick; a document of this repository names the five the review branch carries ("The lane's
+hashes", below).
+
+### What the correction changed
+
+- **Where this version lives**, in the notes (`docs/release_notes_v0.2.0.md:4` and `:26`) and in the clause the
+  correction added after the quick-start block of `README.md`, `README_zh.md`, `docs/installation.md` and
+  `docs/installation_zh.md`, which the second and the third corrections worded for both states of the tag and carried
+  into `docs/DEPLOYMENT.md:43` (`README.md:122`, `README_zh.md:123`, `docs/installation.md:54` and `:58`,
+  `docs/installation_zh.md:49` and `:53`). For a reader of a plain clone: step 2's clone gives `main`, which is still
+  0.1.0 and carries this version only once the branch `review/2026-11-21-three-layer-review` is merged into it. For a
+  reader of the tag: `git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git` checks the published tag's
+  commit out with `HEAD` detached, and fails with `Remote branch v0.2.0 not found in upstream origin` until the tag is
+  published; a reader who already holds a clone of `main` runs `git fetch --tags && git checkout v0.2.0` in it. Until
+  the tag is published the same two commands serve with the branch in place of the tag, giving the candidate's commits
+  once the branch is pushed with them: its head on GitHub was `24c7cee`, the commit before the candidate's, when the
+  notes were written. The notes' own block clones the tag since the second correction (`:43-44`), its step 3 exports
+  the runner's login since the third (`:51`), the upgrade's step 2 moves a 0.1.0 checkout to the tag (`:115`), and one
+  test holds the tag each guide clones to the version (`tests/test_version_is_one_thing.py:79`: red on the tree as it
+  stood, red on a mutant README cloning v0.2.1, green after, by the fixer's account). The four quick-start blocks of the
+  README and the install guides are byte for byte as they were (by the correction's account, and the mirror test passes).
+- **The account of the reference workflow is out of the notes and out of `CHANGELOG.md`.** The correction took it from
+  the highlight's parenthesis, the "Where it is shown" prerequisite, the runner image paragraph, the I-089 bullet and its
+  paragraph and the list of the board's rows in the notes (ten places, in place, dated), and from the Removed line on CI
+  and the Known-limitations bullet on Python 3.13 and Linux in the changelog. What they say now is only what the rule
+  allows: this repository has no CI; `scripts/gate_local.sh` is the gate, run by the pre-push hook
+  `scripts/hooks/pre-push` when one is installed; the workflow file under `.github/workflows/` is kept for reference.
+  The owner's rule, as the goal states it (`docs/plans/2026-11-21-three-layer-rescue/goal.md:41`): "No CI: agents_debate
+  uses no CI. The local gate (scripts/gate_local.sh, run by a pre-push hook) is the only gate. Do not add, fix, wait on or
+  report GitHub Actions; leave .github/workflows/ci.yml alone unless the owner says to delete it." Ruling F12 in the
+  [design README](../plans/2026-11-21-three-layer-rescue/design/README.md) says the same. In plain words: agents_debate
+  uses no CI, the local gate is the only gate, and GitHub Actions are neither added, fixed, waited on nor reported.
+- **What the correction left to the records:** its author's first note said so itself (NEW-842): the rule and the first
+  run's records disagreed, the records still making the owner wait on the workflow and read its runs, and no F ruling was
+  written, the rule being the owner's own. The fixer's records (`33a5710`) dated the board's three rows, the handoff,
+  the plan, the plans board and the register; this step finishes it ("The board", and "The four choices", below). The
+  first run's records keep their words as records of their time, with dated clauses where a line had become untrue.
+
+### The lane's review and the two readers of the notes
+
+- **The lane's review of the correction's whole diff: six findings, RC-9 and RC-10 Medium, RC-14 Medium, and RC-11 to
+  RC-13 Low.**
+  - RC-9 (Medium): `docs/DEPLOYMENT.md`'s "Install and preflight" block still cloned with no branch, so from this tree
+    it installed `main`, 0.1.0, and the notes sent the reader to that guide for the install. NEW-812.
+  - RC-10 (Medium): the upgrade list never said that a 0.1.0 checkout is on `main`, or how it moves to the tag or the
+    branch; "Where this version lives" was written for a new clone alone. NEW-813.
+  - RC-11 (Low): the quick start's new clause spoke of the tag as published, named no route before the tag, and told a
+    reader who already ran step 2 to clone into a folder git refuses beside a non-empty one; the tag name stood in six
+    places no test held. NEW-814.
+  - RC-12 (Low): "Python 3.13 and Linux are shown by no recorded run" was broader than what the tree records, in both
+    directions: the runner image's one test had passed in the gate on `3d9d49c`, and the board's I-119 held a red run on
+    that platform of which the text did not tell. NEW-815.
+  - RC-13 (Low): the changelog still dated the gate's last recorded run to the candidate's own commits without the
+    "before the correction" the notes had. NEW-816.
+  - RC-14 (Medium): the first correction had made records untrue and changed none: seven places still said the notes
+    name no branch, I-119's row cited text the correction removed, and the High of NEW-792 stood open while this entry
+    said it was off the tree. NEW-817.
+- **The first reader of the notes after the correction: eleven findings, RN-01 to RN-03 Medium and RN-04 to RN-11 Low.**
+  - RN-01 (Medium): the block a reader copies still cloned the default branch. NEW-818.
+  - RN-02 (Medium): the header said the version lives on a branch whose head on GitHub is `24c7cee`, not the candidate;
+    "the release branch" was never named. NEW-819.
+  - RN-03 (Medium): "no green run of the suite" on Linux with Python 3.13 "is recorded" said less than the board row it
+    pointed to. NEW-820.
+  - RN-04 (Low): after the correction the board rows the notes linked still said the notes and the changelog give the
+    workflow's account. NEW-821.
+  - RN-05 (Low): `pip install agents-debate[server]` unquoted fails in zsh and names no source. NEW-822.
+  - RN-06 (Low): "eight migrations (`0001` to `0009`)" without saying there is no `0004`. NEW-823.
+  - RN-07 (Low): the prerequisite named no Claude Code CLI version. NEW-824.
+  - RN-08 (Low): "the handoff's record" named a document the notes never linked. NEW-825.
+  - RN-09 (Low): the notes sent the reader to the README's quick start "as they stand". NEW-826.
+  - RN-10 (Low): "Where the gate has run" named neither the Node nor the pnpm of the recorded runs. NEW-827.
+  - RN-11 (Low): the pre-push hook was said to run the gate; it runs tier 1 alone. NEW-828.
+- **The second reader of the notes: thirteen findings, RN2-1 to RN2-5 Medium and RN2-6 to RN2-13 Low.**
+  - RN2-1 (Medium): "There is no standalone mode" contradicted the sentence that one debate still runs in the current
+    process. NEW-829.
+  - RN2-2 (Medium): the notes stopped at "sign in with your agents_memory account", saying nothing of where the first
+    account is made, of the workspace a debate needs, or of the mail settings invites depend on. NEW-830.
+  - RN2-3 (Medium): the lead sold a service a team shares, but the only install was loopback and the notes never said how
+    a teammate's browser reaches it. NEW-831.
+  - RN2-4 (Medium): "no green run of the suite is recorded" on Linux with Python 3.13 understated the red run of I-119's
+    row. NEW-832.
+  - RN2-5 (Medium): the block never gave the runner a login it can read, and the prose named two of the three routes.
+    NEW-833.
+  - RN2-6 (Low): "the same capability on the HTTP API, the CLI and MCP" overstated it: 22 of the 51 capabilities are MCP
+    tools and 46 are on the CLI. NEW-834.
+  - RN2-7 (Low): three checks the notes called run were recorded nowhere, and this entry said the notes' commands were
+    "none run". NEW-835.
+  - RN2-8 (Low): the header said the pushed head carries no 0026+ requirement; its integration guide names 0026, its
+    quick start asks 0022+. NEW-836.
+  - RN2-9 (Low): the block's step 2 comment named the branch without the caveat that its head is not the candidate.
+    NEW-837.
+  - RN2-10 (Low): "Node 20.19+ with pnpm" named no pnpm version, where the lockfile is of version 9. NEW-838.
+  - RN2-11 (Low): `import-archive` was said without where it runs, under which credential or into which workspace.
+    NEW-839.
+  - RN2-12 (Low): "not `RELEASE_READY`" softened the spec's rule for an unmet item, DO NOT RELEASE. NEW-840.
+  - RN2-13 (Low): the changelog said a `human` seat is taken "in the terminal" and 125 lines later that the terminal human
+    agent is gone. NEW-841.
+- **The skeptics' verdicts.** None stands for any of the thirty: the review's list of verdicts came back empty, and so
+  did the two readers'. A skeptic reads a High or a Critical, and none of the three raised one: no Critical, no High.
+  Each finding carries its reader's severity alone; none was refuted.
+- **The recheck.** All three recheck lists are empty: a second read of the fixes is made for a review that raised a
+  High, and none did. So no independent reader looked at the fixes after they were made.
+- **What the two readers said of the text as a whole,** in their own words as the run kept them. The first: it would not
+  install this version from the text alone, because the text says itself that the gate fails on two owner items, that the
+  candidate is not `RELEASE_READY`, that the shared room has no live proof on a real Claude seat and that it binds to an
+  unmerged branch of agents_memory, nor could it get this exact version from the notes' block, which cloned `main`
+  (RN-01), the branch the notes named as the candidate's home not holding the candidate's commits (RN-02). The second:
+  it would not install for a team, the text saying plainly that the gate answers FAIL, that the candidate is not
+  `RELEASE_READY`, that no clone gives the candidate yet and that the real Claude Code seat in a shared room and the live
+  read canary have no run on this tree, and the steps cannot be completed as written (no first-account step, loopback
+  only); for one machine, after the tag and after I-068, I-089 and I-001 close, it would. Both read the notes whole and
+  the 0.2.0 section of the changelog, checked against the lane what raised a doubt, and ran one tier-1 file each
+  (`tests/test_face_parity.py`, 7 passed and 1 skipped; `tests/test_version_is_one_thing.py`, 2 passed); neither says a
+  sentence reports the hosted workflow, and neither found a local path, a user name, a worktree's name or a secret.
+
+### The fixes, finding by finding
+
+Two fix rounds, cherry-picked as `39d5fd2` and `33a5710` (the first: the second correction and its records) and as
+`0efbfe3` and `147c71e` (the second: the third correction and its records). The fixer's account, read in the tree by the
+records step; the places are those of the tree this commit carries.
+
+| Finding | Done | Where |
+|---|---|---|
+| RC-9 | fixed: the paragraph after the block's clone opens with what it gives (`main`, still 0.1.0), how the tag is cloned instead or checked out inside a clone of `main`, and the branch for until the tag is published | `docs/DEPLOYMENT.md:43` |
+| RC-10 | fixed: step 2 of the upgrade says a 0.1.0 checkout is on `main` and moves it with `git fetch --tags && git checkout v0.2.0` (the branch until the tag is published) before the install; the changelog carries the sentence | `docs/release_notes_v0.2.0.md:115`; `CHANGELOG.md:166` |
+| RC-11 | fixed: the six lines worded for both states of the tag, saying what replaces a clone of `main`; held by the new guard of the tag a guide clones | `README.md:122`, `README_zh.md:123`, `docs/installation.md:54` and `:58`, `docs/installation_zh.md:49` and `:53`; `tests/test_version_is_one_thing.py:79` |
+| RC-12 | fixed as far as the owner's rule allows: the three places say what is recorded of each image and of the gate on that platform; the red run itself is not written, it reporting what the hosted workflow ran | `docs/release_notes_v0.2.0.md:33`, `:150`, `:160`; `CHANGELOG.md:266-272` |
+| RC-13 | fixed: the gate's last recorded run is said to be on the candidate's own commits before the corrections; dated 2026-12-01: this step named the run after them | `CHANGELOG.md:243-245`; `docs/release_notes_v0.2.0.md:132`, `:134` |
+| RC-14 | fixed in the documents by dated clauses in place, no status or count moved; the tracker and the counts were left for this step, which closed the rows and moved the counts | the board, `docs/HANDOFF.md`, the plan, `docs/plans/README.md`, the register's NEW-792 and NEW-806; and this step: the tracker, the counts, the rows |
+| RN-01 | fixed: step 2 of the block clones `--branch v0.2.0`, under one comment naming the branch to clone until the tag is published and saying that its head is not the candidate | `docs/release_notes_v0.2.0.md:43-44` |
+| RN-02 | fixed in two steps: the header no longer says the version lives on the branch (the second correction); the branch is named at `:26` and in the five guides' clauses (the third) | `docs/release_notes_v0.2.0.md:4`, `:26`; the guides of RC-11 and `docs/DEPLOYMENT.md:43` |
+| RN-03 | fixed as far as the owner's rule allows: what is recorded of the platform is said in the changelog's bullet and in the notes; the sentence the finding suggests was not written, and the wording is the owner's | `CHANGELOG.md:266-272`; `docs/release_notes_v0.2.0.md:33`, `:150`, `:160` |
+| RN-04 | fixed in the records: the rows and NEW-806 said where the account lived and what the two documents say; this step closed the two rows it was about | the board's rows I-089, I-118 and I-119; the register's NEW-806 |
+| RN-05 | fixed, with a correction to the suggested fix: the install is by path (`pip install '.[server]'` in a clone, or the built wheel's path with its extra), nothing is on a package index, and the source archive is named with what it lacks; the bare form in the READMEs and the deployment guide corrected with it | `docs/release_notes_v0.2.0.md:96`; `README.md:75`, `README_zh.md:76`, `docs/DEPLOYMENT.md:110-113` |
+| RN-06 | fixed: "eight migrations (`0001` to `0009`; there is no `0004`), each with a rollback twin" | `docs/release_notes_v0.2.0.md:85`; `CHANGELOG.md:44` |
+| RN-07 | fixed as far as the tree records: no floor is named and none lower is recorded as working; the runner image pins 2.1.330; `claude --version` printed 2.1.332 on the host of the correction | `docs/release_notes_v0.2.0.md:32` |
+| RN-08 | fixed: the handoff is linked | `docs/release_notes_v0.2.0.md:108` |
+| RN-09 | fixed: the notes say to follow their own block and bullets, because the README's prerequisite and block are I-117's other part (I-120's since this step) | `docs/release_notes_v0.2.0.md:26` |
+| RN-10 | partly fixed: the notes say the two runs' records name neither version; the versions of those runs are in no record and no log of either is on the host. Dated 2026-12-01: the run after the corrections is the first whose pnpm its log names, and this step said so in the notes and the changelog | `docs/release_notes_v0.2.0.md:150` |
+| RN-11 | fixed: the pre-push hook runs the gate's tier-1 steps, and `--tier 2` is run by hand | `docs/release_notes_v0.2.0.md:122`, `:150`; `CHANGELOG.md:124`, `:222-223` |
+| RN2-1 | fixed: "the service has no standalone mode", and the in-process engine alone still runs one debate; "`serve`, `runner` and `doctor` have no standalone mode" | `docs/release_notes_v0.2.0.md:30`, `:106` |
+| RN2-2 | fixed: where the first account is made (agents_memory's operator CLI, from its `docs/usage/accounts.md`, read in the rescue checkout and not run), the personal workspace every account has, a team's workspace, and the mailed link's mail setting | `docs/release_notes_v0.2.0.md:67` |
+| RN2-3 | fixed: step 5 of the upgrade says each way serves one machine, and that reaching it from other machines is the remote path, which the candidate does not claim; the first highlight is qualified | `docs/release_notes_v0.2.0.md:10`, `:118` |
+| RN2-4 | not fixed as asked: the notes said that I-119's open row held what else is recorded of the platform, the sentence the finding asks for reporting what the hosted workflow ran. Dated 2026-12-01: this step closed that row into I-037's, so the notes and the changelog state the platform fact itself and send the reader to I-037; the wording is the owner's | `docs/release_notes_v0.2.0.md:33`, `:150`; `CHANGELOG.md:266-272` |
+| RN2-5 | fixed: step 3 of the block exports the token, its placeholder quoted; `:32` and `:116` name the three routes | `docs/release_notes_v0.2.0.md:51`, `:32`, `:116` |
+| RN2-6 | fixed: the numbers are in the highlight (51 capabilities, 46 on the CLI, 22 MCP tools), with the 29 without an MCP face in the file's three groups | `docs/release_notes_v0.2.0.md:12` |
+| RN2-7 | fixed: this entry's section dated 2026-12-01 on what the corrections ran, and dated clauses on its two "none run" lines | this entry, `:134`, `:532` and that section |
+| RN2-8 | fixed: the header says the pushed head asks in its quick start for 0022+ where 0026 is needed, its integration guide naming 0026 | `docs/release_notes_v0.2.0.md:4` |
+| RN2-9 | fixed: the block's step 2 comment says to clone the branch once it carries the candidate, its head on GitHub not doing so as the notes were written | `docs/release_notes_v0.2.0.md:43` |
+| RN2-10 | fixed: "Node 20.19+ with pnpm 9 or newer", pnpm 8 stopping on the lockfile, and `corepack enable pnpm` | `docs/release_notes_v0.2.0.md:31` |
+| RN2-11 | fixed: `import-archive` is an operator command on the API host with `secrets.sh` sourced, filed under the credential's holder, who must be a member of the workspace and becomes the host | `docs/release_notes_v0.2.0.md:119` |
+| RN2-12 | fixed: by the spec's rule for an unmet item the verdict on the candidate is **DO NOT RELEASE** | `docs/release_notes_v0.2.0.md:140` |
+| RN2-13 | fixed: "in the browser or through the CLI (`agents-debate turns next`, `turns submit`), which replace the terminal human agent" | `CHANGELOG.md:67` |
+
+By the fixers' accounts: one test was written (the guard of RC-11), every other change being a document; the clone and
+checkout forms were run against a throwaway local repository standing in for GitHub and pip's dry runs in a throwaway
+venv, never against GitHub (the section dated 2026-12-01 on what the corrections ran lists each with its date and
+result); the document tests passed (120) and the gate's tests step alone on the final tree of each round (1507 passed,
+203 skipped), with ruff, black and the secret scanner clean; nothing was tagged, released, merged, pushed or amended. No
+independent reader looked at the fixes after they were made (the three recheck lists are empty).
+
+### The Check on the final tree
+
+The gate ran on 2026-12-01, in the lane, by the coordinator's script: `bash scripts/gate_local.sh --tier 2`, on a clean
+tree (`dirty=no`), its step logs written from 00:21 to 00:45 by the host's clock (their modification times). The tree it
+ran on is the review branch's tree: the head it names in the lane and `147c71e` here have one tree id
+(`git rev-parse <commit>^{tree}` gives `6506d69840e5d64bd398c395ba5eff793e6210d8` for both, read by the records step
+from this checkout's object store), so every result below holds for `147c71e`, the head of the review branch when these
+records were written, and for the candidate as the second pass leaves it. The run came after the corrections and their
+records. The summary is the gate's own summary block as the coordinator's record holds it, with two lines changed by
+hand: its `logs:` line (the folder of the step logs on the coordinator's machine) is left out, and its `commit:` line
+named the lane's head, a commit of the lane's branch, which these records do not name: the line says where the tree is
+instead.
+
+```
+== gate_local summary ==
+commit: <the lane's head of 2026-12-01; its tree is the review branch's `147c71e`'s> dirty=no
+tier: 2
+tests: PASS 1507 passed, 203 skipped, 2 warnings in 274.28s (0:04:34)
+ruff: PASS All checks passed!
+black: PASS 332 files would be left unchanged.
+mypy: PASS Success: no issues found in 99 source files
+web: PASS src/api/limits.json matches /openapi.json
+secrets-self-test: PASS scan_secrets.py self-test passed
+secrets-tracked: PASS No credential-shaped strings in tracked files.
+secrets-history: FAIL Git history holds credential blobs not listed in config/secrets-history-allow.txt; expected until the owner rotates them (I-001, plan row 0.1)
+dependency-audit: PASS agents-debate distribution marked as editable
+container-audit: SKIPPED docker not running
+wheel: PASS wheel imports cleanly: 0.2.0
+tier2: FAIL 1 failed, 200 passed, 1509 deselected in 1328.57s (0:22:08)
+result: FAIL
+```
+
+Three steps do not pass, the same three as on the candidate's tree the day before (`74c4fed`: tests 1506 passed, 203
+skipped; tier2 200 passed, 1 failed) and on every tree since `2f33031`, each for the owner's:
+
+- `secrets-history` waits on the owner's rotation (I-001). Its log was counted (25 lines), not read.
+- `container-audit` is SKIPPED, and `tier2` fails on one test, both for want of Docker's engine (I-089; the
+  coordinator's record says the engine was not up). By the step's log the failure is
+  `test_the_runner_image_completes_a_debate_with_the_cli_on_its_path` (`tests/runner/test_runner_image.py:94`, "the
+  runner image test needs Docker"), and the other 200 passed.
+
+So the Check of the second pass stands as the first pass's did: every step passes but the owner's two items. Against
+the tree of the day before: `tests` is one more (1507 against 1506, the new guard of the tag a guide clones) and its
+skips are 203 as before; `tier2` ran 201 tests against 201 (200 passed against 200, the one failure the same) and
+deselected 1509 against 1508, the new test being collected; `black` 332 files and `mypy` 99 source files as before;
+`wheel` prints `0.2.0`. Every test marked tier 2 ran: 1507 passed and 203 skipped in tier 1 make 1710 collected, of which
+the step deselected 1509 and ran 201; none was skipped there, since the step fails on a skipped marked test and printed no
+such line.
+
+What the records step read of the logs, on the host that ran the gate: `tests.log`, which ends `1507 passed, 203 skipped,
+2 warnings in 274.28s`, prints `face parity: 51 capabilities, 0 missing`, names the interpreter in its warning's path
+(`cpython-3.14.7-macos-aarch64-none`), and whose two warnings are the same `fork()` `DeprecationWarning` of Python 3.14
+in a multi-threaded process, on `tests/test_debate_concurrency_limit.py::test_debate_slot_limit_is_process_local_not_aggregate`
+(NEW-774's); `ruff.log`, `black.log`, `mypy.log`, `secrets-self-test.log`, `secrets-tracked.log` and
+`dependency-audit.log`, which holds its lines of the summary (the last: "agents-debate distribution marked as editable",
+after "No known vulnerabilities found"); `wheel.log`, which holds `Successfully built agents_debate-0.2.0.tar.gz and
+agents_debate-0.2.0-py3-none-any.whl`, `No credential-shaped strings in artifacts.`, `boundary clean (127 members)` for the
+wheel and `(133 members)` for the source archive, and ends `wheel imports cleanly: 0.2.0`; `web.log`: its install's own
+line `Done in 412ms using pnpm v10.29.2`, then `typecheck` (`vue-tsc --noEmit`), `lint` (`2 problems (0 errors, 2
+warnings)`, NEW-772's two), `test` (`Test Files 56 passed (56)`, `Tests 407 passed (407)`), `test:locales` (11 passed),
+`build` (`built in 751ms`) and `check:api`, whose last two lines say both generated files match; `tier2.log` whole (the
+dots, the one failure and its last line); and the three setup logs (`tier2-pg.log`, the container of the throwaway
+Postgres started; `tier2-ad-setup.log`, three roles created and `0001_tenant.sql` to `0009_claim_running_cap.sql` applied;
+`tier2-am-setup.log`, which ends at `0026_claim_provenance_source_label.sql`). `container-audit` left no log file, and
+`tier2-am-platform.log` (the platform's own) was not read. The log names no Node: the step prints none. The host's
+`node --version` printed v25.6.0 and `pnpm --version` 10.29.2 when the records step ran them after the gate, in its own
+shell; v25.6.0 is outside the three ranges the notes quote for the web unit tests (`docs/release_notes_v0.2.0.md:31`),
+whose 407 tests passed on it. This is the first recorded run whose pnpm can be named (RN-10); the records step made the
+notes say so (`:150`).
+
+The gate's web step ran whole on the final tree, `install` included, and its unit tests are 407 in 56 files, as on every
+tree since wave O's. agents_memory's gate has no run on this day: nothing of agents_memory changed in the candidate, and
+its last run is the clean-environment one of 2026-11-28 on `4a980994`, in [the final records](2026-11-28-rescue-final-state.md).
+
+### The board
+
+- **Closed, three rows, and opened, one.** The ask of this step put it so: I-117 closed by the correction, I-118 closed
+  as no row, I-119 reworded or closed into I-037's row, taking the smaller true record. What was done, and why:
+  - **I-117 is closed** by the corrections `46fb6bd` and `39d5fd2`: the notes say where this version lives, their step 2
+    clones the tag, and the guides say what a plain clone gives and what replaces it (NEW-792, the one High of the
+    candidate's reads, fixed). The row's other part, two lines of the README that the notes correct and it does not
+    (NEW-808, NEW-809: Node 20+; no virtual environment in the block), is still on the tree, and an open finding needs
+    an open row (the goal's first condition); the ask named no row for them, so **I-120 was opened** to carry them, the
+    dev worker's, neither blocking a release. The notes' last bullet names it (`docs/release_notes_v0.2.0.md:160`).
+  - **I-118 is closed as no row.** It asked the owner to decide the reference workflow's triggers before any tag. The
+    owner's rule is to leave the workflow file alone and to add, fix, wait on and report nothing of GitHub Actions (the
+    goal's line 41; F12), so no decision is asked for and nothing waits on the owner there; the file is left as it is,
+    and whether to delete it stays the owner's call, as F12 says. NEW-805 closed with the row.
+  - **I-119 is closed into I-037's row**, the smaller true record. Reworded in place, the row would have said what the
+    notes already say (no run of the local gate on Linux, or on Python 3.13, is recorded for this tree, and both images
+    run that platform) and would have asked the dev worker for nothing that can be done without the workflow's log, which
+    the rule keeps out; closed into I-037, the fact has one home, beside the headless run of the runner image and the
+    systemd start that already wait on the owner's Linux run, and the board is one row the smaller. I-037 carries the
+    clause, dated; the notes and the changelog state the fact and send the reader to I-037 (`docs/release_notes_v0.2.0.md:33`,
+    `:150`, `:160`; `CHANGELOG.md:266-272`). NEW-806 closed with the row. The row's account of the workflow's run, which
+    the correction's author had read on GitHub, is in no open record since this step: it stays in this file's history.
+- **Dated, two rows:** I-037 (the clause above); I-089 (the gate ran once more with the same answer for it; and its note
+  of 2026-11-30 held an account of a hosted workflow's run, which left the row under the rule and stays in the file's
+  history; what stays is the gate's own: its audit of the two images and the runner image's test have no run on the
+  candidate's tree).
+- **Counts:** the Open table holds 37 rows: 36 that wait, and I-032 with a closed status; the Closed table holds 83.
+  Before this step: 39 (38 that wait) and 80.
+
+### The four choices that are the owner's before any tag, unchanged
+
+Asked of the owner on 2026-11-30 and unanswered when the plan's section was written; unanswered when the first records
+were, and when these are. No row of the plan tags, releases or merges until the owner's word, and nothing here is a
+recommendation. The second pass changes none of the four; it takes the account of the reference workflow out of the third
+and the fourth, as the owner's rule requires, and leaves each choice where it stood:
+
+1. **The scope: agents_debate alone, or agents_memory first from its rescue branch.** The candidate runs only against
+   agents_memory's `rescue/2026-11-21-memory-hardening`, the branch of its pull request #16 (migration 0026's rule and
+   `recall_investigation`'s `with_items`), and, by the notes and the handoff, no released version of agents_memory carries
+   them. Nothing of agents_memory changed in the candidate or in its second pass.
+2. **The number: 0.2.0 is proposed, and built,** in the four places that name it, held by one test. The second pass
+   added the tag the guides clone to what a test holds; another number is the four places, `uv lock` and the six lines
+   that name the tag, the test needing no edit.
+3. **Where the tag points: the review branch's head, or `main` after the owner merges the pull requests.** The review
+   branch's head is `147c71e` and, after this step, this records commit on it; the remote's head is `24c7cee`, so the
+   candidate's nine commits and its records are not pushed. `main` is `981a27c`: version 0.1.0, `gui/` and no `web/`; a
+   plain clone gives it, which is why the notes now say how the tag and the branch are cloned. What a push of a tag or of
+   `main` starts is not reported in these records since the second pass (the owner's rule).
+4. **How the release treats the gate's three owner items.** I-001, the rotation: `secrets-history` fails on every tree,
+   the final tree included, until the keys are rotated at their providers and the dead blobs listed. I-089, Docker's
+   engine: `container-audit` is SKIPPED and the runner image's one tier-2 test fails for want of it on the final tree as on
+   every tree since `2f33031`; their last passing run in the gate is on the tree of 2026-11-27. I-068, the debater's
+   login: the live proof's ninth clause and the live read canary have no passing run on any tree. Each with its command in
+   the handoff's "Blocked on the owner". By the acceptance spec's own checklist, which asks for a green gate on the
+   target commit and for the credentials rotated, the candidate is not `RELEASE_READY`, and by the spec's rule its
+   verdict is DO NOT RELEASE, as the notes say (`docs/release_notes_v0.2.0.md:140`). A tag is the owner's word on
+   whether to release with the three open, named in the notes, or to close them first.
+
+**In every document this step wrote: nothing is tagged, released or merged.** `git tag --list` shows `v0.1.0` alone.
+
+### What stays open, and why
+
+On the [board](../issues/README.md) the Open table holds 37 rows: 36 that wait, and I-032 with a closed status. Each
+that waits, with why it is open and whose it is, is in the handoff's Next; what this step changes in it:
+
+- **the owner's, before any tag:** the four choices above. I-118 no longer asks a decision.
+- **the dev worker's, before the tag if the owner wants the notes to stand alone:** I-120 (the README's Node version and
+  a virtual environment), the second half of I-117; the notes say where this version lives, so a reader who installs
+  from them is no longer blocked. A run of the local gate on Linux, or on Python 3.13, is the owner's with I-037's two
+  live checks.
+- Everything else is as the records of wave O and of the candidate's first pass left it.
+
+### New findings
+
+- **The lane's review's six, NEW-812 to NEW-817:** RC-9, RC-10 and RC-14 Medium, the rest Low; all fixed, RC-12 as far as
+  the owner's rule allows and RC-14 in two steps (the documents by `33a5710`, the tracker, the counts and the rows by this
+  records commit). No verdict stands for any.
+- **The first notes reader's eleven, NEW-818 to NEW-828:** RN-01 to RN-03 Medium, the rest Low; fixed in `39d5fd2`, RN-02
+  again in `0efbfe3`, RN-04 in `33a5710` and by this step, RN-03 as far as the owner's rule allows and RN-10 partly (the
+  versions of the two earlier runs are in no record). No verdict stands for any.
+- **The second notes reader's thirteen, NEW-829 to NEW-841:** RN2-1 to RN2-5 Medium, the rest Low; fixed in `0efbfe3`,
+  RN2-7 in `147c71e`, and RN2-4 closed under the owner's rule, its wording the owner's to change. No verdict stands for
+  any.
+- **The correction's two notes that are no read's finding, NEW-842 and NEW-843:** the owner's rule against the first run's
+  records (closed by `33a5710` and this commit: no F ruling, the rule being the owner's own), and the citations the
+  records step was to read again (closed the same way). The correction's other eight notes are each a finding of the
+  three reads: the deployment guide's plain clone is RC-9's, the records made untrue RC-14's, the tag name in six
+  untested places RC-11's, the pushed head RN-02's and RN2-9's, the README's two lines NEW-808's and NEW-809's, the gate's
+  runs on earlier trees RC-13's, the platform's wording RC-12's, and the two claims about agents_memory rest on the
+  handoff's record as before.
+- **The register now:** 843 new findings, 807 fixed, 36 open. The open ones, each with its written reason and its open
+  row: the thirty-four that were open before the candidate's reads (listed under "New findings" above), and the
+  candidate's NEW-808 and NEW-809 at I-120. Of the five the first pass left open, three are closed since (NEW-792,
+  fixed; NEW-805 and NEW-806, with their rows) and two moved to I-120. The generator counts every row whose status does
+  not start with "open" as fixed; among the thirty-two of this pass, one is partly fixed (NEW-827) and three as far as
+  the owner's rule allows (NEW-815, NEW-820, NEW-832). 47 of 48 root causes closed; the second pass closes none.
+
+### The lane's hashes
+
+The fixer's records (`33a5710`) and the records after the third correction (`147c71e`) named the commits of the lane's
+branch in the records: the three commits of the lane's branch that the second pass cherry-picked stood in 32 places of six files (the handoff 10, the board 6,
+the plan 6, the plans board 2, the register 3 and this entry 5). A commit of the lane's branch resolves only there, and
+the register's own head says its commits are on the review branch. This step replaced each by the commit the review
+branch carries, of the same patch and the same tree (`46fb6bd`, `39d5fd2`, `0efbfe3`); no other word of those places
+changed. The commit bodies keep the lane's five, as git writes them at a cherry-pick, and no commit is amended.
+
+### What was not run
+
+- **By the corrections and the fixes, by their accounts:** the gate as a whole (it then ran, above); tier 2; mypy and the
+  web checks outside the gate; any live check; any CLI login; anything against GitHub (the clone and checkout forms were
+  run against throwaway local repositories); agents_memory's side (its first-account command was read, not run).
+- **By the reads:** no skeptic's verdict on any of the thirty findings, and no second read of the fixes. Each reader ran
+  one tier-1 file and no gate, tier 2, server or Docker; what the review ran is not recorded here.
+- **By the gate:** `container-audit` (SKIPPED) and the runner image's test, for want of Docker's engine (I-089);
+  `secrets-history` until the rotation (I-001). agents_memory's gate, on any tree of this day.
+- **Still not run from before the candidate:** the live proof on any tree after its script (`726ba45`; I-068); the live
+  read canary of condition 3 (I-068); agents_memory's browser suite (I-090); the live Feishu group check (I-033); the two
+  live checks of row 10.2 (I-037); a run of the local gate on Linux, or on Python 3.13 (I-037's row since this step); a
+  second machine (I-060); the recall index case on a platform with an index (I-086); the real Codex CLI as a debater
+  (I-082); the API image started (no test or script starts it).
+- **By the records step:** the gate, every tier-2 test and live check, the web unit tests and checks, the canaries, the
+  recall index case, `uv`, the build and the artifact checks, `scan_secrets.py --history` and `--candidate`, and anything
+  on GitHub or agents_memory's side. It ran what the last subsection lists.
+
+### The records this step wrote
+
+- This section; its line in [the changelogs' index](README.md).
+- Two documents of the candidate itself, because the facts of this step had made them untrue (the house rule; the
+  record-keeper's sentences, not the row's account of the product): `docs/release_notes_v0.2.0.md`, five lines in place,
+  the file keeping its 160 lines (`:33` and `:150`, which sent the reader to I-119's open row and now send it to I-037
+  and name the run of 2026-12-01 and its pnpm; `:132` and `:134`, which said no run on a later tree is recorded; and
+  `:160`, the list of the rows opened after the notes, which now says they are closed and names I-120); and
+  `CHANGELOG.md`, three places in the 0.2.0 section, the file keeping its 321 lines (the figures of the register, `:237-238`;
+  the gate's bullet, `:243-250`, which names the run of 2026-12-01; and the bullet on Python 3.13 and Linux, `:266-272`,
+  which sends the reader to I-037).
+- This entry's earlier lines: dated clauses in place, no line moved, where a line had become untrue (the head's count of
+  the rows, "What this entry is", "The register now", "The board", the third and the fourth of the four choices, "What
+  stays open", "What was not run", "The tally", "The pushed head", "Why RN-1 is open"); and the lane's hashes ("The lane's
+  hashes", above).
+- The plan's [release candidate section](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md): the
+  table's row with the second pass's commits and what became of the three rows; a second Check paragraph with the gate's
+  run on the final tree; and a dated clause on the plan's status line.
+- The [tracker](../plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml): the release candidate
+  step still `done as prepared`, its status, evidence and `blocked_on` updated (the tag and the release waiting on the
+  owner's word); `main.status`, `main.next_evidence` and `updated_at`; and one line, the 56th, in its history. Its other
+  steps are as they were. Its first-pass narrative lost the workflow's run, dated.
+- The [board](../issues/README.md): the paragraph naming where rows I-117 to I-119 came from and what closed them; the
+  three rows moved to the Closed table; I-120; the dated clauses on I-037 and I-089; and the counts.
+- The [handoff](../HANDOFF.md): its State block (the heading; condition 1's counts; condition 2's tree; condition 3's
+  tree and counts; condition 6's sentence on the reads; condition 7's; "Where the work is", with the second pass's
+  commits; "Done", with what the second pass built; "The gate", with the new summary; "Blocked on the owner", the four
+  choices without the workflow's account, I-118 gone from Decisions and from the paragraph on rulings; Next, with the
+  four choices first and I-120 in I-117's and I-119's places; and "New findings while working"), and one line of its
+  Recent slices, the older rows byte for byte.
+- The [plans board](../plans/README.md): the rescue plan's row (the second pass, the counts, the next action).
+- The register's data: thirty-two rows in the coordinator's `new_extra_release2.json` (NEW-812 to NEW-843); six statuses
+  in its `status_override.json` (NEW-792, NEW-805, NEW-806, NEW-808 and NEW-809, and NEW-803 to carry a dated clause the
+  committed register held and no data file did); and two cells of `new_extra_release.json` taken from the committed
+  register for the same reason (the fixer's and the last records step's in-place edits of NEW-792 and NEW-806, which the
+  generator would have reverted), with their lane hashes replaced. `43-new-findings.md` was generated again: the
+  thirty-two new rows, the six statuses, NEW-806's evidence and the count line changed, nothing else.
+- Not changed: the README, the install guides and the deployment guide (the fixes' documents, as `0efbfe3` left them);
+  the design files (no ruling); the changelogs of the earlier days; `tests/README.md`; `web/README.md`; the live proof's
+  evidence folder.
+
+### The tally
+
+- The generator prints `843 findings 36 open 27 Critical/High`, and the register's own line reads "843 new findings; 807
+  fixed, 36 open". It counts every row whose status does not start with "open" as fixed.
+- This step's thirty-two rows (NEW-812 to NEW-843) are eleven Medium (NEW-812, NEW-813, NEW-817 to NEW-820, NEW-829 to
+  NEW-833) and twenty-one Low; all closed, one partly fixed (NEW-827) and three as far as the owner's rule allows
+  (NEW-815, NEW-820, NEW-832).
+- Before this step: 811 rows, 39 open. Three closed since (NEW-792, NEW-805, NEW-806) and two moved to I-120.
+- Root causes: 47 of 48 closed; RC-01 waits on the owner. The second pass closes none.
+- Board: 37 rows in the Open table (36 that wait and I-032 with a closed status), 83 in the Closed table. Before: 39
+  and 80.
+- Rulings: F1 to F109; none written. No RULING NEEDED stands without an F row since I-118 closed as no row.
+- The three reads: the lane's review three Medium and three Low; the first reader of the notes three Medium and eight
+  Low; the second five Medium and eight Low; no Critical and no High; all fixed.
+- The gate on the candidate's final tree: FAIL, for the owner's two items (I-001, I-089), as on every tree since
+  `2f33031`; tests 1507 passed, 203 skipped; tier2 200 passed, 1 failed; the web step's unit tests 407 passed in 56 files;
+  the wheel imports cleanly as 0.2.0.
+- Tagged, released, merged, pushed: nothing.
+
+### Notes
+
+- **The date and the file.** This section is dated 2026-12-01 by the host's clock (CST, UTC+8), the gate's run and the
+  third correction being after midnight of that day; by UTC they are of 2026-11-30 after 16:00. The run's ask named
+  `docs/changelogs/2026-12-01-release-candidate-0.2.0.md` and said to add a section to the candidate's changelog already
+  on the branch, which is this file; so the section is here and no file of that name was opened. The tracker's history
+  line carries the UTC time, as its lines before it do.
+- **The gate's `commit:` line.** As in the first Check: the summary names the lane's head, which a document of this
+  repository does not name; the line says where the tree is, and any reader can ask `git rev-parse 147c71e^{tree}`.
+- **Line numbers** in this section are those of the tree this commit carries. In this file no line above this section
+  moved (every change in place, 980 lines before it); the notes keep 160 lines and `CHANGELOG.md` 321, so no citation of
+  theirs moves. The handoff, the board, the plan and the plans board moved lines (the handoff 564 to 581, the board 194
+  to 201, the plan 557 to 581), and the register's earlier rows cite them as they were on their own trees.
+- **I-120.** The ask closed I-117 and named no row for its second half; the records step opened one rather than leave
+  two open findings on a closed row, and says so here, in the board's paragraph and in the history line.
+- **I-119.** Closed into I-037's row, the smaller true record ("The board"). What is true without the workflow is said
+  where a reader looks: the notes' prerequisite and "Where the gate has run", the changelog's bullet, I-037's row. The
+  wording of what is recorded of that platform is the owner's to change (RN-03, RN2-4).
+- **The scanner's targets.** `redact_scan.py` reads the review folder, the plan's folder, the first review's changelog,
+  the handoff and the board, not this entry, the changelogs' index, the notes, `CHANGELOG.md` or the data files; the
+  last subsection runs its patterns over those too.
+
+### Checks run while writing these records
+
+Run by the records step before this subsection was written, again after it was written and once more after its last
+edit, on the tree this commit holds; the gates themselves were not run by it. Paths and line numbers are those of the
+tree this commit carries.
+
+- From the review checkout: `git log`, `git merge-base --is-ancestor` and `git patch-id --stable`, on `git diff-tree -p`
+  of each, over the five commits `46fb6bd..147c71e` and their five sources in the lane, the latter read from this
+  checkout's object store (no command was run in the lane)
+  - each of the five exists on the review branch and is an ancestor of its head, in the order of the table under "The
+    commits", and each carries the same patch as its source and one tree with it: the same patch id, five times;
+    `git rev-parse <commit>^{tree}` gives `6506d69840e5d64bd398c395ba5eff793e6210d8` for the lane's head the gate names
+    and for `147c71e`; `git diff --shortstat 53fdcf5 147c71e` is 15 files, +194 and −117
+  - `git rev-parse --short origin/review/2026-11-21-three-layer-review` and its reflog: `24c7cee`, its last push at
+    14:50 by the host's clock on 2026-11-30, none since; `git tag --list`: `v0.1.0` alone; `git config core.hooksPath` is
+    unset; `main` is at `981a27c`, its `pyproject.toml` reads 0.1.0, and `git ls-tree --name-only main` has `gui/` and no
+    `web/`
+- The gate's step logs of the run on the final tree, read on the host that ran the gate, in the folder its summary names
+  - `tests.log` (the dots, `face parity: 51 capabilities, 0 missing`, the warnings summary and its last line), `ruff.log`,
+    `black.log`, `mypy.log`, `secrets-self-test.log`, `secrets-tracked.log`, `dependency-audit.log`, `wheel.log` (the
+    build's list and its last lines), `web.log` (each command it runs and the lines that summarize it, with its install's
+    line naming pnpm), `tier2.log` whole (the dots, the one failure and its last line) and the three setup logs;
+    `secrets-history.log` was counted (25 lines), not read; `container-audit` left no log file; `tier2-am-platform.log`
+    (the platform's own) was not read
+- On the host that ran the gate, after it: `node --version` v25.6.0 and `pnpm --version` 10.29.2
+- The tree at `147c71e`, read for every place this section cites, and the two documents the records step then changed
+  (`docs/release_notes_v0.2.0.md` and `CHANGELOG.md`) again on the tree of the records commit: the notes whole;
+  `CHANGELOG.md` (its 0.2.0 section); the README's, the mirror's and the two install guides' clauses and Node lines;
+  `docs/DEPLOYMENT.md:43` and `:110-113`; `ENVIRONMENT.md:35`; `tests/test_version_is_one_thing.py` whole;
+  `Dockerfile:18`, `:47` and `:54`; the goal's line 41 and the design README's F12 row; `.github/workflows/ci.yml`'s
+  `on:` block and its README; `docs/changelogs/2026-11-27-final-whole-system-review.md:274`; the board, the handoff, the
+  plan's section and status line, the tracker and its history, and the register's rows NEW-792, NEW-803, NEW-805,
+  NEW-806, NEW-808 and NEW-809 as committed
+- From the tooling folder: `python3 gen_new_findings.py`, each time after a data file changed (four times)
+  - `843 findings 36 open 27 Critical/High` (exit 0) each time. `git diff` of the generated file against the committed
+    one: the thirty-two new rows; the statuses of NEW-792, NEW-805, NEW-806, NEW-808 and NEW-809; NEW-803's status and
+    NEW-806's evidence, carried from the committed register; and the count line, nothing else (38 insertions, 6
+    deletions; 822 lines before, 854 after). Before any change, a dry copy of the generator, writing outside the
+    repository, printed `811 findings 39 open 27 Critical/High` on the data as it stood and differed from the committed
+    register in exactly the three cells no data file held (the two statuses and the one evidence named above), which this
+    step wrote into the data. `status_override.json` was read and written back in its own format (indent of one, a final
+    newline), six keys added; the two other data files in theirs.
+- From the tooling folder: `python3 gen_register_plan.py <the review folder>`, after the plan file changed
+  - a JSON line (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0);
+    `01-findings-register.md`, `40-remediation-plan.md`, `41-fix-list.md` and `42-fix-list-part-2.md` came out byte for
+    byte as committed (`git status` names none of them).
+- From the tooling folder: `python3 redact_scan.py`, its whole output read
+  - files 65 hits 766 (exit 0; run before this subsection was written, after it and after its last edit, its output
+    byte for byte the same): 760 uuid (in the eight files of the live-proof bundle and one in design 40 line 178) and
+    6 ip (one in `01-findings-register.md` line 328, and five in `43-new-findings.md`, in lines 33 and 133, the rows of
+    NEW-025 and NEW-125: example addresses, as the earlier records found); no other pattern. The count is the one the
+    first pass counted; the new rows added none.
+- The scanner's eight patterns and its exemption for slugs and paths, over whole files it does not read: this entry,
+  `docs/changelogs/README.md`, `docs/release_notes_v0.2.0.md`, `CHANGELOG.md` and the three data files: no hit in any.
+- From the review checkout:
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py
+  tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.43s before this subsection was written and in 0.52s after it (exit 0 all three times, the third
+    after the block's last edit), the count of the earlier records steps.
+- From the review checkout: `.venv/bin/python scripts/scan_secrets.py`, with every file of this step staged
+  - No credential-shaped strings in tracked files. (exit 0 each of the three times).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history)
+  - the tracker parses (version 2, 20 steps, the release candidate step the last); the step has `status`, `evidence`,
+    `owner` and `blocked_on`; its other 19 steps and the file's other keys are as committed but `main.status`,
+    `main.next_evidence` and `updated_at`. The history's 56th line has the keys of the 55th and its `rows`, `lane`,
+    `evidence`, `blocked_owner`, `new_findings` and `root_causes_closed`, is ASCII, in order of time, and its `at` is the
+    tracker's `updated_at`; its first 55 lines are as committed.
+- The board and the register
+  - 37 open rows of six cells and 83 closed rows of three, no id in both tables and none twice; the Open table in the
+    order of its ids; of the register's 36 open rows, 34 name a row of the Open table in their Status and the other two
+    (NEW-582 and NEW-690, whose issue rows are in agents_memory) are named by the Source cells of I-090 and I-091. Every
+    `NEW` id a board row names is a row of the register. The board's count line matches its two tables.
+- A script of the records step over the added lines of the ten files and of the data files: every hex token of seven to
+  forty characters, every relative link, and every citation of a path and a line
+  - 36 distinct tokens are commits on the review branch (`981a27c`, the tip of `main`, among them, the review branch
+    holding `main`'s history), six are no object of this repository (agents_memory's `4a980994`, `4e6b8ccd`, `917fe882`,
+    `a9c1f205` and `e6a06df8`, and the run's number `46369193706`, in the first pass's rows and in sentences carried from
+    its Check), one is a tree id; none is a commit of a lane's branch alone, and no
+    lane hash is in any tracked text. 54 relative links on the added lines, each resolving to its file. 275 citations of
+    a path and a line in 42 files, none unresolved, none out of bounds.
+  - no worktree's name, no local path, no user's name, no address and no key's shape on the added lines.

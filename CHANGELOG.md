@@ -234,20 +234,20 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   became a speech instead of a failure.
 - After the plan's waves, each wave and each later one was reviewed, and three whole-system
   reviews read everything again; each finding was fixed or has its row on
-  [the board](docs/issues/README.md). By the register at the candidate's records: 811 findings
-  recorded since the review, 39 open, each with its row. The forty-eighth root cause, the credentials
+  [the board](docs/issues/README.md). By the register at the candidate's records: 843 findings
+  recorded since the review, 36 open, each with its row. The forty-eighth root cause, the credentials
   in git history, is closed on its code half and waits on the owner's rotation ([I-001](docs/issues/README.md)).
 
 ### Known limitations
 
-- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of 2026-11-30,
-  on the tree of this candidate's own commits before the corrections of 2026-11-30 and 2026-12-01 to the release notes,
-  the README and this file (documents, and one test); no run on a later tree is recorded. `secrets-history`
-  fails until the leaked keys are rotated (I-001), and the container audit is skipped with one tier-2 test
-  failing while Docker's engine does not answer on the host that ran it (I-089). Every other step passed
-  there: 1506 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and the wheel imports cleanly
-  as 0.2.0. The run before it, of 2026-11-29 on the tree `576c5d0` carries, answered the same; which tree
-  each run is on is said in [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
+- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of 2026-12-01, on the tree of
+  this candidate after the corrections of 2026-11-30 and 2026-12-01 to the release notes, the README and this file
+  (documents, and one test) and after their records. `secrets-history` fails until the leaked keys are rotated (I-001),
+  and the container audit is skipped with one tier-2 test failing while Docker's engine does not answer on the host that
+  ran it (I-089). Every other step passed there: 1507 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and
+  the wheel imports cleanly as 0.2.0. The runs before it, of 2026-11-30 on the candidate's own commits before the
+  corrections (1506 passed) and of 2026-11-29 on the tree `576c5d0` carries, answered the same; which tree each run is on
+  is said in [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 - **The local Claude Code seat of the live proof is not proven** (I-068): on the host that ran
   the proof a debater's CLI could not log in, and a scripted stand-in played that seat. Eight of
   the proof's nine clauses hold. The proof's last run is of 2026-11-26, with the script of
@@ -264,12 +264,12 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   remote agent behind the A2A seat (I-071), agents_memory's Workbench browser suite (I-090) and
   the recall case on a platform with a search index (I-086).
 - **Python 3.13 and Linux: no run of the local gate is recorded for this tree, and no green run of the suite
-  on that platform anywhere.** Both local gates ran on macOS with CPython 3.14.7; this repository has no CI.
-  Both images run Python 3.13 on Alpine (`python:3.13-alpine`): the runner image's one test last passed in the
-  local gate of 2026-11-27, on the tree before this candidate's, and was not run on the candidate's tree (I-089);
-  no test or script starts the API image, which is built and scanned only; and the headless run of the runner
-  image and a real Linux systemd start are the owner's (I-037). What else the board records of that platform is
-  in I-119's row ([the board](docs/issues/README.md)). Until a run of the local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS with CPython 3.14 alone.
+  on that platform anywhere.** The three recorded runs of the local gate on the candidate's trees were all on macOS
+  with CPython 3.14.7; this repository has no CI. Both images run Python 3.13 on Alpine (`python:3.13-alpine`): the
+  runner image's one test last passed in the local gate of 2026-11-27, on the tree before this candidate's, and was not
+  run on the candidate's tree (I-089); no test or script starts the API image, which is built and scanned only; and
+  the headless run of the runner image, a real Linux systemd start and a run of the local gate on that platform are
+  the owner's (I-037). Until a run of the local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS with CPython 3.14 alone.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 

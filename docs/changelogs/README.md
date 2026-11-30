@@ -5,7 +5,7 @@ Dated entries, newest first. Release-level changes also go in the root
 
 | Date | Entry | Type |
 |---|---|---|
-| 2026-11-30 | [Release candidate 0.2.0 prepared: the version, the changelog's account and the release notes, with the lane's review, a reader of the notes and the Check; the tag waits on the owner](2026-11-30-release-candidate-0.2.0.md) | release, docs, test |
+| 2026-11-30 | [Release candidate 0.2.0 prepared: the version, the changelog's account and the release notes, with the lane's review, two readers of the notes, the corrections of the second pass (where the version lives; no account of the reference workflow) and the Checks; the tag waits on the owner](2026-11-30-release-candidate-0.2.0.md) | release, docs, test |
 | 2026-11-30 | [Rescue wave O: the last small notes closed, with the wave's review, the whole-system review of the delta and its Check](2026-11-30-wave-o-the-last-small-notes.md) | fix, docs, test |
 | 2026-11-29 | [Rescue wave N: the notes of wave M closed, with the wave's review, the whole-system review of the delta and its Check](2026-11-29-wave-n-notes-of-wave-m.md) | security, fix, i18n, docs, test |
 | 2026-11-29 | [Rescue wave M: the notes of wave L closed, with the wave's review and its Check](2026-11-29-wave-m-notes-of-wave-l.md) | fix, i18n, docs, test |
