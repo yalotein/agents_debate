@@ -234,21 +234,20 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   became a speech instead of a failure.
 - After the plan's waves, each wave and each later one was reviewed, and three whole-system
   reviews read everything again; each finding was fixed or has its row on
-  [the board](docs/issues/README.md). By the register at the candidate: 783 findings recorded
-  since the review, 34 open, each with its row. The forty-eighth root cause, the credentials in
-  git history, is closed on its code half and waits on the owner's rotation ([I-001](docs/issues/README.md)).
+  [the board](docs/issues/README.md). By the register at the candidate's records: 811 findings
+  recorded since the review, 39 open, each with its row. The forty-eighth root cause, the credentials
+  in git history, is closed on its code half and waits on the owner's rotation ([I-001](docs/issues/README.md)).
 
 ### Known limitations
 
 - **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of
-  2026-11-29, on the tree `576c5d0` carries: the candidate's code, before its records, its
-  version bump and these documents. No gate ran on the candidate's own commits; the gate's
-  commands that were run on them, one by one, are listed in
-  [the release notes](docs/release_notes_v0.2.0.md#known-open-items). On that tree
-  `secrets-history` fails until the leaked keys are rotated (I-001), and the container audit is
-  skipped with one tier-2 test failing while Docker's engine does not answer on the host that
-  ran it (I-089). Every other step passed there: 1505 tests passed and 203 skipped in tier 1,
-  200 passed in tier 2.
+  2026-11-30, on the tree of this candidate's own commits. `secrets-history` fails until the
+  leaked keys are rotated (I-001), and the container audit is skipped with one tier-2 test
+  failing while Docker's engine does not answer on the host that ran it (I-089). Every other
+  step passed there: 1506 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and the
+  wheel imports cleanly as 0.2.0. The run before it, of 2026-11-29 on the tree `576c5d0`
+  carries, answered the same; which tree each run is on is said in
+  [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 - **The local Claude Code seat of the live proof is not proven** (I-068): on the host that ran
   the proof a debater's CLI could not log in, and a scripted stand-in played that seat. Eight of
   the proof's nine clauses hold. The proof's last run is of 2026-11-26, with the script of
