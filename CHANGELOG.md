@@ -172,7 +172,12 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   `docs/usage/secrets.md`, the Feishu bridge guide, the live proof guide and the user guide.
 - **Limits in one place.** The form, the service and the engine share them: at most 8 debaters
   and a 20,000-character brief, refused at Start before anything is queued; ten debates queued
-  and two running for one workspace.
+  and two running for one workspace. The Python API's configuration caps what 0.1.0 took as it
+  came: a round timeout of 600 seconds at most, a topic of 2,000 characters, 8 seats, and on a
+  seat a name of 80 characters, a role of 3,000 and a model of 200; names are unique and none is
+  `human`, `judge`, `moderator` or `system`. `DebateOrchestrator` takes `config` and
+  `provider_type` alone: 0.1.0's `use_provider_agent`, `message_gateway`, `feishu_chat_id`,
+  `feishu_bot_manager`, `bot_name_mapping` and `post_speech_delay` are gone.
 
 ### Removed
 
@@ -204,7 +209,11 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 - The guides of those paths: `docs/feishu_setup_guide.md`, `docs/FEISHU_MENTION_GUIDE.md`,
   `FEISHU_PERMISSIONS.md` and `LONGPOLL_STATUS.md`, with their screenshots.
 - The memory database login: `AGENTS_MEMORY_DSN`, `utils/memory.py`, and the sibling
-  `agents_memory` package installed beside this one. Memory is reached over HTTP only.
+  `agents_memory` package installed beside this one. Memory is reached over HTTP only. The
+  findings 0.1.0 wrote under tenant `agents_debate` are not read by 0.2.0: they stay in
+  agents_memory's database unseen until the owner moves them once, with the statement in
+  [the integration guide](docs/agents_memory_integration.md#rows-written-by-the-removed-direct-path),
+  or leaves or drops them.
 - The JSON archive writes of the old GUI (`outputs/debate_*.json`). The Python API returns its
   result and writes no file; `agents-debate import-archive` loads the old files.
 - The vocabulary-overlap early stop.
@@ -231,14 +240,20 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 
 ### Known limitations
 
-- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run, on the
-  tree this candidate was cut from (2026-11-29): `secrets-history` fails until the leaked keys
-  are rotated (I-001), and the container audit is skipped with one tier-2 test failing while
-  Docker's engine does not answer on the host that ran it (I-089). Every other step passed
-  there: 1505 tests passed and 203 skipped in tier 1, 200 passed in tier 2.
+- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of
+  2026-11-29, on the tree `576c5d0` carries: the candidate's code, before its records, its
+  version bump and these documents. No gate ran on the candidate's own commits; the gate's
+  commands that were run on them, one by one, are listed in
+  [the release notes](docs/release_notes_v0.2.0.md#known-open-items). On that tree
+  `secrets-history` fails until the leaked keys are rotated (I-001), and the container audit is
+  skipped with one tier-2 test failing while Docker's engine does not answer on the host that
+  ran it (I-089). Every other step passed there: 1505 tests passed and 203 skipped in tier 1,
+  200 passed in tier 2.
 - **The local Claude Code seat of the live proof is not proven** (I-068): on the host that ran
   the proof a debater's CLI could not log in, and a scripted stand-in played that seat. Eight of
-  the proof's nine clauses hold.
+  the proof's nine clauses hold. The proof's last run is of 2026-11-26, with the script of
+  `726ba45`; none is on the candidate's tree, and the live read canary has not printed REFUSED
+  on it (its run of 2026-11-28 named no tree and answered INCONCLUSIVE).
 - **Codex seats run nowhere** until a host's read canary prints REFUSED (I-082); by the
   provider's own account an ordinary logged-in host is expected to print LEAKED.
 - **The candidate runs only against agents_memory's rescue branch**, the branch of its
@@ -250,12 +265,15 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   the recall case on a platform with a search index (I-086).
 - **Python 3.13 and Linux are shown by one run only, and it is red.** Both local gates ran on
   macOS with CPython 3.14.7. The reference workflow's run of 2026-11-30 on `24c7cee`, the commit
-  this candidate was cut from (a Linux runner with Python 3.13, the package's floor), built and
-  imported the wheel, passed the dependency audit and scanned the API image clean, and failed 9
-  of its 1708 tests: two ask `git cat-file` for commits its checkout of one commit does not
-  hold, and seven are not diagnosed (`tests/test_report_redaction.py`,
-  `tests/test_gate_local.py`, `tests/test_live_proof_clauses.py`). The same workflow does not
-  build the runner image.
+  this candidate was cut from ([run 34](https://github.com/yalotein/agents_debate/actions/runs/46369193706);
+  a Linux runner with Python 3.13, the package's floor), built and imported the wheel, passed
+  the dependency audit and scanned the API image clean, and failed 9 of its 1708 tests: two ask
+  `git cat-file` for commits its checkout of one commit does not hold, one fails for the
+  runner's missing Playwright's Chromium, and six are not diagnosed (four in
+  `tests/test_report_redaction.py`, two in `tests/test_gate_local.py`; their node ids are in
+  [the release notes](docs/release_notes_v0.2.0.md#known-open-items)). The same workflow does
+  not build the runner image, and no step of it starts the API image: that image is built and
+  scanned only.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 
