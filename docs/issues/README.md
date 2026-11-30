@@ -47,7 +47,7 @@ released or merged by the candidate: the tag, the release and any merge wait on 
 where the tag points, and how the release treats I-001, I-089 and I-068), which are first in the handoff's Next.
 
 The Open table holds 37 rows: 36 that wait, and I-032, which is listed there with a closed status. The Closed table holds 83.
-By the records of the candidate's first pass they were 39 and 80: its second pass moved I-117, I-118 and I-119 to Closed and opened I-120. By the records of wave O they were 36 and 80: the release candidate's records opened three rows and closed none.
+By the records of the candidate's first pass they were 39 and 80: its second pass moved I-117, I-118 and I-119 to Closed and opened I-120. By the records of wave O they were 36 and 80: the release candidate's records opened three rows and closed none. By the
 records of wave N they were 34 and 79: wave O moved I-111 to Closed and opened three rows. By those of wave M they were 32 and 73: wave N moved I-098, I-099, I-100, I-101, I-104 and I-105 to Closed and opened eight rows.
 
 For rows up to I-027, execution order lives in the
