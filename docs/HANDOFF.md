@@ -60,9 +60,9 @@ Current state of the repository for whoever picks it up next. Replace the
       sections; none moved a finding's status, the register's count line or a state); **and by those of wave O** (2026-11-30), which
       independent readers have read twice since (eight errors of record, all Low, corrected in the changelog's two last sections; none
       moved a status, a count or a state); **and by those of the release candidate** (2026-11-30), which independent readers have read
-      twice since (nine errors of record, corrected in the changelog's two sections on its independent reads; none moved a status, a count or a state); **and by those of its second pass** (2026-12-01), which an independent reader has read
-      once since (2026-12-01): five errors of record, corrected in the changelog's last subsection; none moved a status of the
-      register or of the board, or their counts.
+      twice since (nine errors of record, corrected in the changelog's two sections on its independent reads; none moved a status, a count or a state); **and by those of its second pass** (2026-12-01), which independent readers have read
+      twice since (2026-12-01): ten errors of record, corrected in the changelog's two last subsections; none moved a status of
+      the register or of the board, or their counts (the second read changed the words of three statuses, not their state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`

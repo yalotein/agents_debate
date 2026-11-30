@@ -451,10 +451,10 @@ board as I-118. **Dated 2026-12-01:** none stands since the second pass: I-118 w
   NEW-792, NEW-808, NEW-809; the dev worker's, with the owner's choice of where the tag points); I-118 (P2: the
   reference workflow's triggers, the owner's decision before the tag is pushed or the pull requests are merged:
   NEW-805); I-119 (P2: the one run on Linux with Python 3.13, red: nine tests, six not diagnosed: NEW-806; the dev
-  worker's). None of the three is closed. **Dated 2026-11-30, after these records:** the corrections of 2026-11-30, `46fb6bd` and `39d5fd2` fixed the first half of I-117 (NEW-792), Try it's clone; its second half and I-118 and I-119 stay as they are.
+  worker's). None of the three is closed. **Dated 2026-11-30, after these records:** the corrections of 2026-11-30, `46fb6bd` and `39d5fd2` fixed the first half of I-117 (NEW-792), Try it's clone; its second half and I-118 and I-119 stay as they are. **Dated 2026-12-01:** all three are closed since: I-117 by the corrections, I-118 as no row (the rule asking no decision on the workflow file) and I-119 into I-037's row; I-120 is opened for I-117's second half, the README's two lines; and the account of the run in I-119's description above is the first pass's, of its time.
 - **Dated, one row:** I-089 (the reference workflow scanned the API image alone on `24c7cee` and passed, by row R.1's
   account; the gate's run on the candidate's own tree the same day left `container-audit` SKIPPED and the runner
-  image's test failed, so the row stands as far as the gate goes).
+  image's test failed, so the row stands as far as the gate goes). **Dated 2026-12-01:** the account of the hosted workflow's scan in this bullet is the first pass's, of its time; the board's row carries no word of it since the second pass, the owner's rule (the goal's line 41) adding, fixing, waiting on and reporting nothing of GitHub Actions since, and the gate's run of 2026-12-01 answered the same for I-089.
 - **Counts:** the Open table holds 39 rows, 38 that wait and I-032 with a closed status; the Closed table holds 80.
   Before this entry: 36 (35 that wait) and 80. **Dated 2026-12-01:** 37 rows, 36 that wait, and 83.
 
@@ -487,20 +487,20 @@ choice is stated with what the records say of it.
      out. Dated 2026-11-30, after these records: since a correction the notes say how to clone the tag and the branch.
    - A push of a tag `v*`, or of `main`, starts the reference workflow (`.github/workflows/ci.yml:3-9`), whose `secrets`
      job fails until I-001 and whose test job failed nine tests on `24c7cee` on Linux with Python 3.13: the tag and
-     `main` would carry a red check. **Dated 2026-12-01:** this bullet's account of the reference workflow left it, the owner's rule being to add, fix, wait on and report nothing of GitHub Actions (the goal's line 41); I-118 and I-119 are closed since, and the choice stands as its first line states it.
+     `main` would carry a red check. **Dated 2026-12-01:** the account of the reference workflow in this bullet is the first pass's, of its time, and the owner's rule (the goal's line 41) adding, fixing, waiting on and reporting nothing of GitHub Actions since; I-118 and I-119 are closed, and the choice stands as its first line states it.
    - The pull requests are open and neither is merged, with no reviewer asked: agents_debate's #3, against PR #2's
      branch (`codex/sync-local-updates-2026-11-14`), and agents_memory's #16, against `main`.
 4. **How the release treats the gate's three owner items.**
    - **I-001, the rotation.** A Firecrawl key and two Feishu app secrets are still in git history. Until they are
      rotated at their providers and the dead blobs listed in `config/secrets-history-allow.txt`, the gate's
      `secrets-history` step fails on every tree, the candidate's own included, and the reference workflow's `secrets`
-     job with it; a tag changes nothing in the history. Dated 2026-12-01: the reference workflow is not reported in these records since the second pass.
+     job with it; a tag changes nothing in the history. Dated 2026-12-01: the clause on the reference workflow's `secrets` job is the first pass's, of its time, and the owner's rule (the goal's line 41) adding, fixing, waiting on and reporting nothing of GitHub Actions since; the gate's `secrets-history` step fails on the final tree as on every tree.
    - **I-089, Docker's engine.** On the candidate's own tree `container-audit` is SKIPPED and the runner image's one
      tier-2 test fails for want of Docker (the other 200 passed). Their last passing run in the gate is on the tree of
      2026-11-27, before waves L to O. By row R.1's account the reference workflow built and scanned the API image
      alone on `24c7cee` and passed; no test or script starts that image, and the runner image was not run on the
      candidate's tree. The owner restarts the engine and runs `AD_GATE_AM_ROOT=<agents_memory checkout>
-     AD_GATE_PG_PORT=<a free port> bash scripts/gate_local.sh --tier 2` once more. Dated 2026-12-01: the sentence on the reference workflow's run is not reported since the second pass (the owner's rule); the gate's run of 2026-12-01 answered the same for this item.
+     AD_GATE_PG_PORT=<a free port> bash scripts/gate_local.sh --tier 2` once more. Dated 2026-12-01: the sentence on the reference workflow's run above is the first pass's, of its time, the owner's rule (the goal's line 41) adding, fixing, waiting on and reporting nothing of GitHub Actions since; the gate's run of 2026-12-01 answered the same for this item.
    - **I-068, the debater's login.** The live proof's ninth clause and the live read canary have no passing run on any
      tree: the proof's last run is of 2026-11-26 with the script of `726ba45`, and the canary answered INCONCLUSIVE on
      2026-11-28, on no named tree. They close with the login in the environment of the process that starts
@@ -515,7 +515,7 @@ choice is stated with what the records say of it.
 ## What stays open, and why
 
 On the [board](../issues/README.md) the Open table holds 39 rows: 38 that wait, and I-032, which is listed there with
-a closed status. Each that waits, with why it is open and whose it is, is in the handoff's Next; what this step adds
+a closed status. Each that waits, with why it is open and whose it is, is in the handoff's Next; what this step adds **Dated 2026-12-01:** 37 rows: 36 that wait, and I-032, the second pass having closed I-117, I-118 and I-119 and opened I-120.
 to it:
 
 - **the owner's, before any tag:** the four choices above. I-118 (the workflow's triggers) is the owner's decision. Dated 2026-12-01: I-118 is closed as no row, no decision being asked for under the owner's rule.
@@ -1269,15 +1269,20 @@ its last run is the clean-environment one of 2026-11-28 on `4a980994`, in [the f
     the rule keeps out; closed into I-037, the fact has one home, beside the headless run of the runner image and the
     systemd start that already wait on the owner's Linux run, and the board is one row the smaller. I-037 carries the
     clause, dated; the notes and the changelog state the fact and send the reader to I-037 (`docs/release_notes_v0.2.0.md:33`,
-    `:150`, `:160`; `CHANGELOG.md:266-272`). NEW-806 closed with the row. The row's account of the workflow's run, which
+    `:150`, `:160`; `CHANGELOG.md:266-272`). NEW-806 closed with the row. The row's account of the hosted workflow's run, which
     the correction's author had read on GitHub, left every open record with the row: the board, the handoff, the plan, the
-    plans board, the tracker, the notes and `CHANGELOG.md` name neither the run nor its counts since this step. It stands
-    in two places of the tree, each a record of what was found at its time: this entry's first pass (the section on the
-    row's second commit, dated since this correction, and two rows of the table of fixes), and the register's rows
-    NEW-805 and NEW-806, whose Finding, Evidence and Fix cells keep it as the register's record of the two findings,
-    their statuses saying what became of them. Those two rows were not rewritten: whether they are to be is the
-    owner's word, the rule being the owner's; and the board's rows keep their account in this repository's history,
-    at `147c71e` and before.
+    plans board, the tracker, the notes and `CHANGELOG.md` name neither the run nor its counts since this step, and this
+    section reports none of it. On the tree it stands in two files, each line a record of what was found at its time. In
+    this entry's first pass, every place dated since: the section on the row's second commit (`:167-179`); the reader's
+    list (`:247`); two rows of the table of fixes (`:292-295`); three bullets of "What the fixes left open" (`:322-330`);
+    the row's six notes under "New findings" (`:427-429`); "The board", its opened rows and the I-089 note (`:453-457`);
+    the third choice's bullet (`:488-490`) and two bullets of the fourth (`:496-497`, `:500-503`); and "What stays open"
+    (`:524`, `:542`). In the register (`docs/review/2026-11-21-three-layer-review/43-new-findings.md`): the first pass's rows
+    NEW-795, NEW-799, NEW-802, NEW-805, NEW-806 and NEW-807 (`:803`, `:807`, `:810`, `:813-815`) and the second pass's NEW-815,
+    NEW-820 and NEW-832 (`:823`, `:828`, `:840`), whose Finding, Evidence and Fix cells keep what their authors raised of
+    it, the counts included, and whose statuses say what became of them. None of those rows was rewritten, and the first
+    pass's lines keep their words: whether either is to be changed under the owner's rule is the owner's word, the rule
+    being the owner's; and the board's rows keep their account in this repository's history, at `147c71e` and before.
 - **Dated, two rows:** I-037 (the clause above); I-089 (the gate ran once more with the same answer for it; and its note
   of 2026-11-30 held an account of a hosted workflow's run, which left the row under the rule and stays in the file's
   history; what stays is the gate's own: its audit of the two images and the runner image's test have no run on the
@@ -1574,17 +1579,14 @@ otherwise; this correction moves none above the sentence it rewrote.
   carries a dated clause now, no line moved above this section.
 - **RV-4. A sentence that understated where an account stands.** Under "The board" this section said that the account
   of the hosted workflow's run, which the correction's author had read on GitHub, "is in no open record since this step:
-  it stays in this file's history". On the tree it stands in this entry's first pass: the section on the row's second
-  commit (`:167-179` on `becd274`, undated, its "now" being as of that commit) and two dated rows of the table of fixes
-  (`:292-297`); in the register's rows NEW-805 and NEW-806 (`docs/review/2026-11-21-three-layer-review/43-new-findings.md:813-814`),
-  NEW-805's Evidence cell holding the runs list and NEW-806's Finding and Evidence cells the run's counts and both `gh run
-  view` commands; and the
-  checks' sweep sentence of this section named the run's number. Changed in place: the section on the row's second commit
-  carries a dated clause; the sentence says where the account stands, and that the register's two rows keep it as the
-  register's record of the two findings (their statuses say what became of them) and were not rewritten, whether they
-  are to be being the owner's word, the rule being the owner's; and the sweep's sentence names no run's number. What
-  stands: the board, the handoff, the plan, the plans board, the tracker, the notes and `CHANGELOG.md` name neither the
-  run nor its counts.
+  it stays in this file's history". The first correction made the sentence name two places, this entry's first pass at
+  the section on the row's second commit and two rows of the table of fixes, and the register's NEW-805 and NEW-806; a
+  second independent read found that still short (RV-6, in the next subsection). Changed in place by the first correction:
+  the section on the row's second commit carries a dated clause, and the sweep's sentence names no run's number; by the
+  second: the sentence under "The board" names every place by a script's markers, eleven of the first pass and nine rows
+  of the register, and says that the register's rows keep what their authors raised of it and were not rewritten, whether
+  they are to be being the owner's word, the rule being the owner's. What stands: the board, the handoff, the plan, the
+  plans board, the tracker, the notes and `CHANGELOG.md` name neither the run nor its counts.
 - **RV-5. Two where three.** The plan's second-pass paragraph
   (`docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md:527-528`) and the tracker's `main.status`
   and the release candidate step's evidence said two findings were fixed as far as the owner's rule allows (RN-03,
@@ -1606,8 +1608,8 @@ rest ran on the text as it stands:
   147c71e:docs/issues/README.md`, its lines 44 and 45 (the first ending "closed none. By the", the second beginning
   "records of wave N"); this entry's lines 299, 318 to 330, 415 to 417, 424, 427 to 429, 432,
   433, 595, 598 to 600 and 602 (each read whole above); its lines 167 to 179 (the run's account, undated) and 292 to 297
-  (dated); the register's rows NEW-805 and NEW-806 by a script (`gh run list` once in NEW-805's Evidence cell, `gh run view`
-  twice in NEW-806's Evidence cell and `9 of 1708 tests` in its Finding cell); the plan's lines 527 to 528 and the tracker's
+  (dated); the register's rows NEW-805 and NEW-806 by a script (`gh run list` once in NEW-805's Evidence cell and `gh run view`
+  twice in NEW-806's Evidence cell, the counts beside them read and not written here); the plan's lines 527 to 528 and the tracker's
   `main.status` and step evidence (each "two" or the two names beside "as far as the owner's rule allows").
 - From the tooling folder: `python3 gen_register_plan.py <the review folder>`, after the plan file changed: the JSON line
   as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0), and its
@@ -1636,4 +1638,114 @@ rest ran on the text as it stands:
     `e6a06df8`, in a sentence of the handoff carried from its text); 8 relative links on the added lines, each resolving
     to its file; 16 citations of a path and a line in 11 files, none unresolved, none out of bounds. No lane hash, no
     worktree's name, no local path, no user's name, no address and no key's shape on the added lines; the number of the
-    hosted run is named in no line of this section (`awk 'NR>=982'` over this file, piped to `grep -c`, prints 0).
+    hosted run was named in no line of this section (`awk 'NR>=982'` over this file, piped to `grep -c`, printed 0); its
+    counts were, in one check bullet, which the second correction took out (the next subsection).
+
+### Corrected after a second independent read
+
+A second independent reader read this section and its first correction on 2026-12-01, after they were committed
+(`a884822`), against the tree at `a884822`, and found five errors (RV-6 to RV-10), four of them in the first correction's
+own words; the scans found nothing. Each was read again in the tree before its line was changed, by the commands the
+block at the end names. One coordinator data file was wrong: the statuses of NEW-805 and NEW-806 in `status_override.json`
+said the hosted run's account had left the tree, false of the rows whose own cells keep it; both were rewritten, a third
+status that the second pass had made untrue (NEW-807's) was dated, and `gen_new_findings.py` ran after the change. No
+status, count or state moved. The errors of a records step get no `NEW` id.
+
+**What the reader found, and what changed.** The line numbers are those of the tree at `a884822` unless a line says
+otherwise.
+
+- **RV-6. A list still short.** The sentence that the first correction wrote under "The board" in place of RV-4's
+  (`:1272-1280`) said the account of the hosted workflow's run stood in "two places of the tree": the first pass's section
+  on the row's second commit and two rows of the fixes table, and the register's NEW-805 and NEW-806. On the tree it also
+  stood in the first pass at `:453-454` (the opened rows: the one run on Linux with Python 3.13, red), `:455-457` (the
+  I-089 note: the workflow's scan of the API image) and `:488-490` (the third choice's bullet, under a clause that said
+  the account had left it), and in the register (`docs/review/2026-11-21-three-layer-review/43-new-findings.md`) at `:803`
+  (NEW-795), `:807` (NEW-799, the run's number and address), `:810` (NEW-802) and `:815` (NEW-807); and the second
+  pass's own rows NEW-815, NEW-820 and NEW-832
+  (`:823`, `:828`, `:840`) carry its counts as their authors raised them. Changed in place: the sentence names every place
+  now, by a script's markers, eleven of the first pass and nine rows of the register, and says that none of those rows
+  was rewritten and the first pass keeps its words, whether either is to be changed under the owner's rule being the
+  owner's word. The RV-4 narrative above says the same.
+- **RV-7. Statuses that said the account had left the tree.** The statuses of NEW-805 and NEW-806 in the register
+  (`:813-814`) said the account "left the tree with the row and stays in the board's history", and NEW-806's that the
+  owner's rule "keeps it out of the tree", while the same rows' cells hold the runs list, both commands that read the run
+  and its counts; the first correction's narrative said of the two rows that their "Finding, Evidence and Fix cells keep
+  it", and the history's 57th line repeated both. Changed: the two statuses in the data file say now that the rows' cells
+  keep the record of what the row found, of its time, and that the account left the open rows of the board with its row,
+  its text staying in the board's history, each with a dated clause naming the error; `43-new-findings.md` was generated
+  again, three rows changing and the count line not. The narrative above no longer names the cells loosely. The 57th
+  line of the tracker's history keeps its text, the file being append-only; its 58th says this. NEW-807's status was dated
+  in the same regeneration: it said that I-089's row on the board carries a note the second pass had taken out of that
+  row.
+- **RV-8. Two bullets of "The board" left undated.** The first pass's "Opened, three rows" bullet (`:449-454`) ended
+  "its second half and I-118 and I-119 stay as they are", and the I-089 note after it (`:455-457`) carried the workflow's
+  account, with no clause of 2026-12-01, though the first correction said the lines that called the three rows open each
+  carry one. Changed in place: both carry a clause. With them three clauses of the first correction's own, which were
+  false, are made true: the third choice's bullet said "this bullet's account of the reference workflow left it" (`:490`),
+  and two bullets of the fourth said that the workflow "is not reported in these records since the second pass" (`:497`)
+  and that its sentence "is not reported since the second pass" (`:503`), while each bullet keeps its account above the
+  clause. Each says now that the account in it is the first pass's, of its time, and that the owner's rule adds, fixes,
+  waits on and reports nothing of GitHub Actions since.
+- **RV-9. "What stays open" undated.** It still opened "the Open table holds 39 rows: 38 that wait, and I-032"
+  (`:517-518`), where the board holds 37 (36 that wait) and the second pass's counterpart says so. Changed in place: a
+  dated clause.
+- **RV-10. A count of the run in this section.** The first correction's check bullet named a count of the hosted run's
+  test job as it stands in NEW-806's Finding cell (`:1610`), where the sentence it replaced had named the run's number;
+  and its own check tested the number alone. Changed in place: the bullet names the two commands alone, the counts "read
+  and not written here"; and the first correction's own check says so. This correction's check runs the script's markers
+  over the whole of the second pass's section from its heading: no number, address, ordinal or count of the run in it.
+
+The handoff's condition 7, the plan's status line and the tracker's `main.status` say that these records have been read
+twice by independent readers; the tracker's history has one line more, its 58th, `records-corrected`, and its 57th keeps
+its text, the file being append-only. The handoff, the plan and the tracker have as many lines as on `a884822` (583, 581
+and 194); this entry gains the lines of the rewritten sentence and this subsection.
+
+**Checks, run on the final text of this correction.** `gen_new_findings.py` ran after the data file changed and
+`gen_register_plan.py` after the plan file changed, both before this block was written; the scan, pytest and the secrets
+scanner ran before this block was written and again after it; the rest ran on the text as it stands:
+
+- Each finding, read in the tree at `a884822` before its line was changed: this entry's lines 449 to 457, 486 to 503,
+  515 to 519 and 1272 to 1280 (each read whole above); the register's rows NEW-795, NEW-799, NEW-802, NEW-805, NEW-806,
+  NEW-807, NEW-815, NEW-820 and NEW-832 by a script, each cell read for the markers named below;
+  `git show a884822:docs/review/2026-11-21-three-layer-review/43-new-findings.md` for the two statuses as they stood.
+- **The account's places, by a script** over this entry and the register, its markers being the run's number, address and
+  ordinal, its counts, the eight runs, the scan of the API image, the two GitHub CLI commands that read it, the six
+  failures, the red check and the phrase "the workflow's run":
+  - in the first pass of this entry (the lines before the second pass's heading, `:982`): 170, 171, 173, 178, 247, 292,
+    295, 324, 325, 326, 428, 453, 455, 489, 490, 496, 497, 500, 503, 524 and 542, which are the eleven places the sentence
+    under "The board" names, each dated since;
+  - in the register: the rows at `:803`, `:807`, `:810`, `:813`, `:814`, `:815`, `:823`, `:828` and `:840`, the nine it
+    names;
+  - in the second pass's section (from `:982`): the run's number, address, ordinal and counts in no line; the names of
+    the other markers (the eight runs, the scan, the six failures, the red check) in this block alone, where they are
+    named as what the script looks for, and in no line that says what the run did; the two command names in one line
+    outside this block, the first correction's check bullet; and the phrase "the workflow's run" in the sentences that
+    say where the account stands, in the RV-6 bullet above and in this block.
+- From the tooling folder: `python3 gen_new_findings.py`, after `status_override.json` changed
+  - `843 findings 36 open 27 Critical/High` (exit 0). `git diff` of the generated file against the committed one: the
+    statuses of NEW-805, NEW-806 and NEW-807, nothing else, the count line as it was (3 insertions, 3 deletions).
+- From the tooling folder: `python3 gen_register_plan.py <the review folder>`, after the plan file changed: the JSON line
+  as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0), and its
+  four files byte for byte as committed.
+- From the tooling folder: `python3 redact_scan.py`, its whole output read, before this block was written
+  - files 65 hits 766 (exit 0; 760 uuid, 6 ip), before this block was written and again after it, byte for byte the
+    output the earlier runs read.
+- From the review checkout:
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py
+  tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.43s before this block was written and in 0.32s after it (exit 0 both times).
+- From the review checkout: `.venv/bin/python scripts/scan_secrets.py`, with every file of this correction staged, before
+  this block was written
+  - No credential-shaped strings in tracked files. (exit 0 both times).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history): it parses (version 2, 20 steps,
+  no step changed, `main.status` and `updated_at` alone of the file); the history's 58th line has the keys of the 57th and
+  its `rows`, `lane`, `evidence`, `blocked_owner`, `new_findings` and `root_causes_closed`, the last three as the 57th's,
+  is ASCII, in order of time, names no number and no count of the run, and its `at` is the tracker's `updated_at`; its
+  first 57 lines are as committed.
+- The board: 37 open rows of six cells and 83 closed rows of three, as on `a884822`, and unchanged by this correction; the
+  register: 843 rows, 36 open, as on `a884822`.
+- A script of the records step over the lines this correction added to the six files: every hex token of seven to
+  forty characters, every relative link and every citation of a path and a line
+  - no scanner pattern, no lane hash, no worktree's name, no local path, no user's name and no address on the added
+    lines; the one hex token that is no object of this repository is the run's number, in the register's row NEW-806 as
+    the first pass wrote it, which the diff shows whole because its status changed.
