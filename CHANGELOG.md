@@ -41,7 +41,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   connected agents and their seat tokens, runners and results are rows of schema
   `agents_debate` in agents_memory's Postgres, behind row-level security that reads the caller
   from a context no caller can forge (`agents_debate/db.py`, `agents_debate/migrations/`:
-  eight migrations, `0001` to `0009`, each with a rollback twin). `agents-debate provision`
+  eight migrations, `0001` to `0009` with no `0004`, each with a rollback twin). `agents-debate provision`
   creates the roles (`ad_app`, `ad_runner`, `ad_migrate`) and the schema once;
   `agents-debate migrate` applies the migrations.
 - **A runner that plays the agent CLIs.** `agents-debate runner` claims a queued debate with a
@@ -121,7 +121,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   black, mypy, the web checks (frozen install, types, lint, unit tests, build, catalogue
   equality, API types), the secret scans, the dependency audit, the container audit and the
   wheel; `--tier 2` adds the tests that need a real Postgres, agents_memory and the built web
-  app, on a throwaway stack. `scripts/hooks/pre-push` runs it before a push once installed.
+  app, on a throwaway stack. `scripts/hooks/pre-push` runs the gate's tier-1 steps before a push once installed; `--tier 2` is run by hand.
 - **Two images from one `Dockerfile`.** `docker build -t agents-debate .` builds the API image
   (the API and the built web app, no agent CLI); `--target runner` builds the runner image
   (Alpine 3.24, the pinned native musl Claude Code CLI, a non-root user). `docker-compose.yml`
@@ -163,7 +163,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   no secret field.
 - **The quick start.** agents_memory comes first, because it is required and there is no
   standalone mode; then the clone, the install, the web build, `secrets.env`, `provision`,
-  `migrate`, `serve --with-runner` and `doctor`.
+  `migrate`, `serve --with-runner` and `doctor`. A 0.1.0 checkout is on `main`, which stays 0.1.0: in it `git fetch --tags && git checkout v0.2.0` moves it to the tag (until the tag is published, `git fetch && git checkout review/2026-11-21-three-layer-review`), then the install and the web build run again.
 - **Docker.** The 0.1.0 image was a shell for the old GUI with no CLI for debaters. The two
   images above replace it, and `scripts/scan_container.sh` builds and scans both with Trivy.
 - **The guides** were rewritten for this system: `README.md` and its mirror, the installation
@@ -219,8 +219,8 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 - The vocabulary-overlap early stop.
 - CI as the gate: this repository has no CI. The owner ruled on 2026-11-21 that the repository
   uses none; the workflow file under `.github/workflows/` is kept for reference, and the local
-  gate (`scripts/gate_local.sh`, which the pre-push hook runs before a push once it is
-  installed) is the gate.
+  gate (`scripts/gate_local.sh`, whose tier-1 steps the pre-push hook runs before a push once
+  it is installed) is the gate.
 
 ### Fixed
 
@@ -240,14 +240,14 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
 
 ### Known limitations
 
-- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of
-  2026-11-30, on the tree of this candidate's own commits. `secrets-history` fails until the
-  leaked keys are rotated (I-001), and the container audit is skipped with one tier-2 test
-  failing while Docker's engine does not answer on the host that ran it (I-089). Every other
-  step passed there: 1506 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and the
-  wheel imports cleanly as 0.2.0. The run before it, of 2026-11-29 on the tree `576c5d0`
-  carries, answered the same; which tree each run is on is said in
-  [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
+- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of 2026-11-30,
+  on the tree of this candidate's own commits before the corrections of 2026-11-30 to the release notes,
+  the README and this file (documents, and one test); no run on a later tree is recorded. `secrets-history`
+  fails until the leaked keys are rotated (I-001), and the container audit is skipped with one tier-2 test
+  failing while Docker's engine does not answer on the host that ran it (I-089). Every other step passed
+  there: 1506 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and the wheel imports cleanly
+  as 0.2.0. The run before it, of 2026-11-29 on the tree `576c5d0` carries, answered the same; which tree
+  each run is on is said in [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 - **The local Claude Code seat of the live proof is not proven** (I-068): on the host that ran
   the proof a debater's CLI could not log in, and a scripted stand-in played that seat. Eight of
   the proof's nine clauses hold. The proof's last run is of 2026-11-26, with the script of
@@ -263,13 +263,13 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   real Linux systemd start (I-037), `agents-debate seat` from a second machine (I-060), a real
   remote agent behind the A2A seat (I-071), agents_memory's Workbench browser suite (I-090) and
   the recall case on a platform with a search index (I-086).
-- **Python 3.13 and Linux are shown by no recorded run.** Both local gates ran on macOS with
-  CPython 3.14.7, and no run of the local gate on Linux, or on Python 3.13, the package's floor,
-  is recorded for this tree; this repository has no CI. Both images run Python 3.13 on Alpine
-  (`python:3.13-alpine`), so that platform is unshown by any recorded run: the headless run of
-  the runner image and a real Linux systemd start are the owner's (I-037). Until a run of the
-  local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS
-  with CPython 3.14 alone. No test or script starts the API image: it is built and scanned only.
+- **Python 3.13 and Linux: no run of the local gate is recorded for this tree, and no green run of the suite
+  on that platform anywhere.** Both local gates ran on macOS with CPython 3.14.7; this repository has no CI.
+  Both images run Python 3.13 on Alpine (`python:3.13-alpine`): the runner image's one test last passed in the
+  local gate of 2026-11-27, on the tree before this candidate's, and was not run on the candidate's tree (I-089);
+  no test or script starts the API image, which is built and scanned only; and the headless run of the runner
+  image and a real Linux systemd start are the owner's (I-037). What else the board records of that platform is
+  in I-119's row ([the board](docs/issues/README.md)). Until a run of the local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS with CPython 3.14 alone.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 

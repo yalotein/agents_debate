@@ -73,7 +73,7 @@ agents_debate 专注于由主持流程驱动的结构化辩论。仓库包含辩
 - 辩论 API 上的辩论逐条发言存入空间的租户存储；报告页可导出 Markdown 和 JSON。旧版本写出的 JSON 存档（`outputs/debate_*.json`）可用 `agents-debate import-archive` 导入为已结束的辩论。Python API 直接返回结果，不写任何文件
 
 ### 5. 部署
-- 从源码检出后一条命令即可用 pip 安装；自托管。wheel 包含引擎、辩论 API 与运行器（`pip install agents-debate[server]`）；Web 应用在源码检出中构建（`pnpm -C web build`），Docker 镜像中已包含
+- 从源码检出后一条命令即可用 pip 安装；自托管。wheel 包含引擎、辩论 API 与运行器（`pip install '.[server]'`）；Web 应用在源码检出中构建（`pnpm -C web build`），Docker 镜像中已包含
 - 自托管：API、运行器和存储都在你的主机上运行。启用对应功能后，所选 CLI 会将辩论提示词/逐字稿发送给其模型供应方（Anthropic 或 OpenAI）；在房主用自己的凭据发布已结束的辩论之前，不会向 agents_memory 写入任何内容。人写的文字（真人席位的主张和提问、房间的提问）以及可能引用它们的裁决不会进入共享记忆，除非房主发布时加入 `human_text`；agents_debate 自身不调用任何模型 API。
 
 ## 🚀 快速开始
@@ -120,7 +120,7 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-第 2 步的克隆得到的是 `main`，只有在发布分支合并进去之后它才带有本版本；在 `main` 落后的这段时间，请改为克隆本版本的标签，克隆到同一个 `agents_debate` 目录：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
+第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在发布分支合并进去之后才带有本版本。在标签发布之后，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装。在标签发布之前，把这两条命令里的 `v0.2.0` 换成分支 `review/2026-11-21-three-layer-review`，待该分支带着本版本推送之后，得到的就是本版本（见[发行说明](docs/release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
 
 **资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；一个运行器最多同时持有 20 场辩论，并同时运行 2 个 CLI 子进程；启动只是把辩论排入队列，只有在该空间已有 10 场排队时才会被拒绝（`WORKSPACE_RUN_LIMIT`）。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 

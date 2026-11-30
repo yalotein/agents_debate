@@ -11,6 +11,13 @@ edits the four places and no test. Two older tests keep ``0.1.0`` on purpose, ea
 and not this package's version: the root folder of a made-up source archive
 (``test_artifact_boundary.py``) and a canned doctor report of a stub server
 (``test_am_required_preflight.py``); no reader compares either with the package.
+
+The tag the guides name is held to it too. While ``main`` lags behind a version, the guides clone or
+check out that version's tag (``--branch v0.2.0``, ``checkout v0.2.0``): a bump that leaves the old tag
+there sends a reader to a tag that is not published, and a guide that names none sends a reader to
+``main``. So each living guide names that one tag and no other, and so do the notes of the current
+version; the notes of an earlier version name their own tag and are not read. A guide that no longer
+says how a version is cloned (``main`` carrying it) is taken out of ``LIVING_GUIDES``.
 """
 
 from __future__ import annotations
@@ -26,6 +33,17 @@ ROOT = Path(__file__).resolve().parents[1]
 #: The ``version="..."`` line of the image's ``LABEL`` (the label runs over two lines), and no
 #: other line that starts with ``version``: a line of its own, quoted, nothing after it.
 LABEL_VERSION = re.compile(r'^\s*version="([^"]+)"\s*$', re.MULTILINE)
+#: The guides a reader installs from, which say how a version that ``main`` does not carry yet is
+#: cloned or checked out; the notes of the current version are added to them by its version.
+LIVING_GUIDES = (
+    "README.md",
+    "README_zh.md",
+    "docs/installation.md",
+    "docs/installation_zh.md",
+    "docs/DEPLOYMENT.md",
+)
+#: The tag a clone or a checkout names (``--branch v0.2.0``, ``checkout v0.2.0``).
+TAGGED = re.compile(r"(?:--branch|checkout) (v\d+\.\d+\.\d+)\b")
 
 
 def pyproject_version() -> str:
@@ -56,3 +74,17 @@ def test_the_version_is_one_thing_in_every_place_that_names_it():
         "uv.lock": lock_version(),
     }
     assert places == dict.fromkeys(places, expected)
+
+
+def test_the_tag_a_guide_clones_or_checks_out_is_the_package_s_version():
+    expected = pyproject_version()
+    notes = ROOT / f"docs/release_notes_v{expected}.md"
+    guides = LIVING_GUIDES + ((str(notes.relative_to(ROOT)),) if notes.is_file() else ())
+    tags = {
+        name: sorted(set(TAGGED.findall((ROOT / name).read_text(encoding="utf-8"))))
+        for name in guides
+    }
+    wrong = {name: found for name, found in tags.items() if found != [f"v{expected}"]}
+    assert (
+        not wrong
+    ), f"each of these guides is to clone or check out v{expected} alone, and names: {wrong}"

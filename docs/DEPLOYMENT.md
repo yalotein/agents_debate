@@ -40,7 +40,7 @@ python --version
 
 Before a live run, check that Claude Code is installed with `claude --version`. Its login is probed by one sandboxed call when a debate starts (a runner makes that call when it starts), never by `claude auth status`, which reads settings a debater never loads.
 
-`requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
+The clone above gives `main`, which is still 0.1.0 and carries this version only once the release branch is merged into it. Once the tag is published, clone it in place of that clone: `git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git` (git refuses the folder `agents_debate` while a clone of `main` fills it, so remove that first), or, in a clone of `main`, `git fetch --tags && git checkout v0.2.0` before the install; until the tag is published, the same two commands with the branch `review/2026-11-21-three-layer-review` in place of `v0.2.0` give this version once the branch is pushed with it (the [release notes](release_notes_v0.2.0.md#try-it), Where this version lives). `requirements.txt` installs the package editable with the `server` and `dev` extras. Debate participants and the judge use the Claude Code CLI (the judge with web search off; Codex is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35); agents_debate reads no model API key. Web research is enabled by default for CLI providers and can be disabled with `--no-web-search` on the CLI or per debate in its settings.
 
 Do not publish raw CLI authentication/status output in an issue or test report; it can contain machine-specific paths and account metadata.
 
@@ -107,10 +107,10 @@ Stop `serve` and `runner` with `Ctrl-C` (SIGTERM for a service). `serve` waits u
 
 ## Installed package boundary
 
-Install a built artifact with the needed extras:
+Install a built artifact with the needed extras, by its path: no package index carries this package, and a bare `agents-debate[server]` is a name pip asks the index for.
 
 ```bash
-python -m pip install "agents-debate[server]"
+python -m pip install 'agents_debate-0.2.0-py3-none-any.whl[server]'
 agents-debate --help
 python -m agents_debate --help
 ```
