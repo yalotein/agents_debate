@@ -74,10 +74,17 @@ second fix to the first): a document of this repository names the commits the re
   `tests/test_am_required_preflight.py:251` is one field of a canned doctor report that a stub HTTP server returns,
   the test asserts on causes alone, and no code under `agents_debate/` reads a report's `version` (by the row's grep).
   Both files are among the gate's tier 1, which passed.
-- **What `git grep -n "0\.1\.0"` leaves**, by the row, outside `docs/changelogs`, `docs/plans`, `docs/review` and
-  `CHANGELOG.md`: the lockfile's dependency versions; history that is true as it stands (`docs/release_notes_v0.1.0.md`,
-  `docs/README.md`, `docs/issues/README.md`, and one quoted gate summary of a past run in `docs/HANDOFF.md`); the two
-  stand-ins above; and the new test's docstring, which names them.
+- **What `git grep -n "0\.1\.0"` leaves**, outside `docs/changelogs`, `docs/plans`, `docs/review` and `CHANGELOG.md`,
+  run by the records step on `74c4fed` (counted when these records were corrected: RV-5, in the last section): 28 lines
+  in nine files. The lockfile of the web app, `web/pnpm-lock.yaml`, three lines: a dependency's version
+  (`yocto-queue@0.1.0`). History that is true as it stands: `docs/release_notes_v0.1.0.md` (four lines),
+  `docs/release_notes_v0.2.0.md` (14: the upgrade section and the comparisons with 0.1.0), `docs/README.md` (two index
+  lines), `docs/issues/README.md` (I-002's row) and one quoted wheel line of a past gate run in `docs/HANDOFF.md`. The two
+  stand-ins above (`tests/test_artifact_boundary.py:67`, `tests/test_am_required_preflight.py:251`); and the new test's
+  docstring, which names them (`tests/test_version_is_one_thing.py:10`). The row's account, as this entry first gave
+  it, named the lockfile, the older documents, the two stand-ins and the docstring, and not the 0.2.0 notes. The records
+  commit changed the count and not the files: it replaced the quoted wheel line of the handoff with the candidate's and
+  wrote ten lines that name 0.1.0 as what `main` still is (37 lines on `7873232`).
 
 ### The test
 
@@ -136,7 +143,7 @@ the gate's run; a search of the added lines for a private path or a worktree's n
 Under the house rule that a change which makes a document untrue changes it in the same commit: `README.md` and
 `README_zh.md` had a roadmap line, `[ ] v0.2 — richer memory retrieval`, which the bump made untrue (0.2.0 is the
 three-layer rescue). It now names 0.2.0 as the release candidate, built on this tree and not tagged or released, with
-links to the changelog and the notes, and leaves `Richer memory retrieval` open without a version (`README.md:229` and
+links to the changelog and the notes, and leaves `Richer memory retrieval` open without a version (`README.md:230` and
 `README_zh.md:229` at `74c4fed`; the row cited 227 and 226 on its tree). The mirror changed on that line alone;
 `tests/test_doc_mirrors.py` passed. The new test is in `tests/README.md:11`.
 
@@ -146,7 +153,7 @@ links to the changelog and the notes, and leaves `Richer memory retrieval` open 
 `.venv/bin/python scripts/scan_secrets.py` printed `No credential-shaped strings in tracked files.`: after staging,
 after the first commit and after the second's edits, the same two lines each time. The candidate mode, besides every
 tracked and untracked file, read six ignored ones (under `agents_debate.egg-info/`); its skip folders are
-`SKIP_CANDIDATE_DIRS` (`scripts/scan_secrets.py:45-65`: `.venv`, `node_modules`, `dist`, the caches and the like). The
+`SKIP_CANDIDATE_DIRS` (`scripts/scan_secrets.py:45-62`: `.venv`, `node_modules`, `dist`, the caches and the like). The
 lane holds no `.env` file, said by name and without opening one: `find` by name showed `.env.example` and
 `config/secrets.env.example` alone, both tracked templates; `.env`, `.env.local` and `secrets.env` were absent. The
 gate's run on the candidate's own tree repeats the second line ("The Check").
@@ -259,7 +266,10 @@ build the runner image). The row's six notes are in "New findings".
 ## The fixes, finding by finding
 
 Two commits, cherry-picked as `887f83e` (the notes, 1 of 2) and `74c4fed` (the changelog, 2 of 2). The fixer's
-account, read in the tree by the records step; the places are on `74c4fed`.
+account, read in the tree by the records step. The places are the same lines on `74c4fed` and on the tree of the records
+commit, `7873232`, but three of the changelog's (`CHANGELOG.md:251-255`, `:265-275` and `:273-275`), which are one line
+lower on `74c4fed` (the Notes say why); and `docs/release_notes_v0.2.0.md:132` and `:134` say, since the records
+commit, what "The records this step wrote" says.
 
 | Finding | Done | Where |
 |---|---|---|
@@ -291,14 +301,14 @@ either. No independent reader looked at the two fixes after they were made (the 
 ### What the fixes left open
 
 - **RN-1, High, open at I-117:** the notes' Try it is still the README's quick start as it stands, `git clone
-  https://github.com/yalotein/agents_debate.git` and no branch (`README.md:90-118`, `docs/release_notes_v0.2.0.md:43-47`),
+  https://github.com/yalotein/agents_debate.git` and no branch (`README.md:90-120`, `docs/release_notes_v0.2.0.md:43-47`),
   and the notes name no branch or commit of this repository. Read by the records step on the review branch: `main` is
   at `981a27c` (2026-11-02), its `pyproject.toml:7` reads 0.1.0, `git ls-tree --name-only main` has `gui/` and no
   `web/`, its `requirements.txt` installs `-e .[server,gui,memory,dev]`, and `git merge-base --is-ancestor 24c7cee
   main` fails. This step named I-117 in the notes' list of the board's rows (`:160`), which tells a reader of Known
   open items what Try it still does not; Try it itself is for a fixer or for the tag.
 - **The README's two lines, open at I-117** (NEW-808, NEW-809): the quick-start block names no virtual environment
-  (`README.md:90-118`; `ENVIRONMENT.md:8-9` and `docs/DEPLOYMENT.md:33-34` make one), and `README.md:83`,
+  (`README.md:90-120`; `ENVIRONMENT.md:8-9` and `docs/DEPLOYMENT.md:33-34` make one), and `README.md:83`,
   `README_zh.md:84`, `docs/installation.md:70` and `docs/installation_zh.md:65` say Node 20+. The notes say both
   (`:74`, `:31`).
 - **The reference workflow's triggers, the owner's decision, open at I-118** (NEW-805; RULING NEEDED, with no F row):
@@ -593,11 +603,19 @@ to it:
   document of this repository (it resolves only on the lane's branch), so the line in "The Check" says where the tree
   is: the tree id is one for the lane's head and for `74c4fed`, and any reader can ask `git rev-parse 74c4fed^{tree}`
   for it.
-- **Line numbers** are those of the tree at `74c4fed`, read by the records step, unless a line says the tree it names.
-  The two reads cited lines of the tree before the fixes: in the notes, the table of fixes gives the places on
-  `74c4fed`; in `CHANGELOG.md`, the gate's bullet is eight lines where it was nine, so what stood below it is one line
-  higher. This step moved none of them: its lines of the notes are 132, 134 and 160 in place, and `CHANGELOG.md`'s gate
-  bullet is as many lines as it found.
+- **Line numbers** are those of the tree the records commit carries (`7873232`), read by the records step, unless a
+  line says the tree it names. That tree is `74c4fed`'s for every file but the eleven the records commit changed. In
+  `CHANGELOG.md` the gate's first Known-limitations bullet is eight lines where it was nine, so what stands below it
+  is one line higher than on `74c4fed`: the heading of 0.1.0 is at `CHANGELOG.md:279` here and `:280` there; the
+  live-proof bullet `CHANGELOG.md:251-255` here and `:252-256` there; the Python 3.13 and Linux bullet
+  `CHANGELOG.md:265-275` here and `:266-276` there, its last lines `CHANGELOG.md:273-275` here and `:274-276` there. In
+  `docs/release_notes_v0.2.0.md` lines 132 and 134 changed in place and one was added at the end (`:160`). In
+  `docs/HANDOFF.md` and `docs/issues/README.md` the records commit moved lines
+  (the handoff's gate block begins at `:250` where it began at `:231`; the board's first open row is `:71` where it was
+  `:62`, and its count line `:43` where it was `:35`), and the register's rows cite those two files as they were on
+  `74c4fed`. This entry's first version said its numbers were those of `74c4fed` and that the records step had moved
+  none: both were false, and the last section says so (RV-2). The correction changes lines in place in every file but
+  this one and the tracker's history, which gains one line at its end, so it moves none of these numbers.
 - **The lane's hashes.** Each of the four commits was cherry-picked from the lane, and a document of this repository
   names the commit the review branch carries, never the lane's. The commit bodies carry the lane's four, as git writes
   them at a cherry-pick; no commit is amended.
@@ -620,14 +638,14 @@ to it:
 - **The seven conditions** are restated in the handoff's State block as this step leaves them. Condition 1 holds with
   the new counts; condition 2 holds but for the owner's items, the candidate's Check among them now; condition 3 does
   not hold for the same three parts, on the candidate's tree; condition 6 holds, the candidate's two reads being no
-  whole-system round (their one High is open with its row); condition 7 holds by these records, which had no
-  independent read when they were written.
+  whole-system round (their one High is open with its row); condition 7 holds by these records, which an independent
+  reader has read once since (the last section).
 
 ## Checks run while writing these records
 
 Run by the records step before this section was written, and again after it was written, on the tree this commit holds;
-the gates themselves were not run by it. Paths and line numbers were read on the tree at `74c4fed`, the tree before
-this commit, unless a line says otherwise.
+the gates themselves were not run by it. Paths and line numbers are those of the tree the records commit carries
+(`7873232`), as the Notes say, unless a line says otherwise.
 
 - From the review checkout: `git log`, `git merge-base --is-ancestor` and `git patch-id --stable`, on `git diff-tree -p`
   of each, over the four commits `542d156..74c4fed` and their four sources in the lane, the latter read from this
@@ -651,9 +669,10 @@ this commit, unless a line says otherwise.
     typecheck, lint, the two unit-test summary lines, locales, the build and `check:api`), `tier2.log` whole (15 lines:
     the dots, the one failure and its last line) and the three setup logs; `secrets-history.log` was counted (25 lines), not read; `container-audit` left
     no log file; `tier2-am-platform.log` (the platform's own) was not read.
-- The tree at `74c4fed`, read for every place this entry cites: the four files that name the version;
+- The tree at `74c4fed`, read for every place this entry cites, and the two documents the records step then changed
+  (`CHANGELOG.md` and the notes) again on the tree of the records commit: the four files that name the version;
   `tests/test_version_is_one_thing.py` whole; `tests/README.md`; `CHANGELOG.md` (its first 24 lines and its lines 170 to
-  279, the part this entry cites);
+  280, the part this entry cites on either tree);
   `docs/release_notes_v0.2.0.md` whole; `README.md` and `README_zh.md` (their prerequisites, their quick start and their
   roadmap); the two install guides; `docs/README.md`; `.github/workflows/ci.yml` and its README;
   `tests/test_docs_gate_and_env.py`, `scripts/live_proof_support.py`, `scripts/scan_container.sh`,
@@ -705,11 +724,12 @@ this commit, unless a line says otherwise.
     `main.next_evidence` and `updated_at`. The history's 53rd line has the keys of the line before, is ASCII, in order
     of time, and its `at` is the tracker's `updated_at`; its first 52 lines are as committed.
 - The board and the register
-  - 39 open rows of six cells and 80 closed rows of three, no id in both tables and none twice, each table in the order
-    of its ids; the Closed table is byte for byte as committed, and of the Open table's rows one changed (I-089) and
-    three were added; of the register's 39 open rows, 37 name a row of the Open table in their Status and the other two
-    (NEW-582 and NEW-690, whose issue rows are in agents_memory) are named by the Source cells of I-090 and I-091. Every
-    `NEW` id a board row names is a row of the register. The board's count line matches its two tables.
+  - 39 open rows of six cells and 80 closed rows of three, no id in both tables and none twice; the Open table in the
+    order of its ids; the Closed table in no order of its ids (a script counts 31 places where an id is lower than the
+    one before it) and byte for byte as committed; of the Open table's rows one changed (I-089) and three were added;
+    of the register's 39 open rows, 37 name a row of the Open table in their Status and the other two (NEW-582 and
+    NEW-690, whose issue rows are in agents_memory) are named by the Source cells of I-090 and I-091. Every `NEW` id a
+    board row names is a row of the register. The board's count line matches its two tables.
 - A script of the records step over the added lines of the eleven files and of the new data file: every hex token of
   seven to forty characters, every relative link, and every citation of a path and a line
   - 35 distinct tokens are hex: 26 are commits on the review branch (`981a27c`, the tip of `main`, among them, the review
@@ -718,3 +738,116 @@ this commit, unless a line says otherwise.
     already named); none is a commit of a lane's branch alone. 60 relative links on the added lines, each resolving to
     its file. 307 citations of a path and a line in 43 files, none unresolved, none out of bounds.
   - no worktree's name, no local path, no user's name, no lane's hash and no address on the added lines.
+
+## Corrected after an independent reader read these records
+
+An independent reader read these records on 2026-11-30, after they were committed (`7873232`), and found seven errors
+(RV-1 to RV-7); the scans found nothing. Each was read again in the tree before it was corrected, by the commands the
+block at the end of this section names. The records step then read every citation in this entry, in the board's three
+rows and in the register's twenty-eight rows beside the line it names, and found four more of the same kinds (a wrong
+line or range, or a line cited without its tree) and two sentences to make precise; they are corrected here and named
+after the reader's. The sweep of the first commit had
+checked that every cited line was in bounds, not that it held the text its claim described: that is how RV-1 and RV-7
+stood. No status, count or state moved: the register's count line is as it was, and its five rows changed in their text
+alone. The lines above keep their words except where this section says a line was changed in place. The errors of a
+records step get no `NEW` id.
+
+**What the reader found, and what changed.**
+
+- **RV-1. A line number one short.** Under "The roadmap line and the indexes" this entry cited `README.md:229` for the
+  line that names 0.2.0 the release candidate and leaves `Richer memory retrieval` open without a version. On
+  `74c4fed`, and on the tree of `7873232`, line 229 is the Codex CLI provider's and the roadmap line is 230; the
+  mirror's `README_zh.md:229` was right. Changed in place: the entry (`README.md:230`).
+- **RV-2. The rule for line numbers was false.** The Notes said the entry's line numbers were those of the tree at
+  `74c4fed`, and that the records step had moved none; the opening of "Checks run while writing these records" said
+  the same. But the records commit made the changelog's first Known-limitations bullet eight lines where it was nine,
+  so what stands below it in `CHANGELOG.md` is one line higher than on `74c4fed`, and the entry's own citations there
+  (`CHANGELOG.md:279`, `:251-255`, `:265-275`, `:273-275`) were those of the tree of `7873232`, not of `74c4fed`, where
+  they are at 280, 252-256, 266-276 and 274-276. The numbers stood; the rule did not. Changed in place: the Notes say
+  which tree each number is of and where the records commit moved lines (the notes' line 160; the handoff's and the
+  board's lines, which the register's rows cite as they were on `74c4fed`), and the checks section's opening says the
+  same.
+- **RV-3. The handoff's count of the pushes.** "Where the work is" in `docs/HANDOFF.md` said the review branch was
+  pushed once on 2026-11-30; the reflog of this checkout's remote-tracking ref shows four pushes that day, at 02:18,
+  02:19, 02:21 and 14:50 by the host's clock, as the same paragraph goes on to list and as the entry's "The pushed
+  head" and the tracker's `main.status` say. Changed in place: the line says four times.
+- **RV-4. A check's claim of an order.** The board check above said each table of the board was in the order of its
+  ids. Only the Open table is; the Closed table is as committed, in no order of ids (a script counts 31 places where
+  an id is lower than the one before it). Changed in place: the check says so.
+- **RV-5. A list given as complete that was not.** Under "The version" this entry gave the row's list of what
+  `git grep -n "0\.1\.0"` leaves outside `docs/changelogs`, `docs/plans`, `docs/review` and `CHANGELOG.md` as if it
+  were the whole of it, and it left out `docs/release_notes_v0.2.0.md` (14 lines on `74c4fed`). Run by the records step
+  on `74c4fed`, the grep leaves 28 lines in nine files; the bullet gives them all now, and what the records commit made
+  of the count (37 lines on `7873232`).
+- **RV-6. A count in the hand-off text, not in the repository.** The records step's report to the run called this
+  entry 719 lines; committed, it has 720 (before this section). No record in the repository states a count, so nothing
+  changed here.
+- **RV-7. A block cited two lines short.** The README's quick-start block was cited as `README.md:90-118` in this
+  entry (twice), in board row I-117 and in three register rows (NEW-792, NEW-797, NEW-808). The fenced block runs from
+  its opening fence at 90 to its closing fence at 120, its last command at 119, and its last two lines say how to sign
+  in and to run `doctor`; the claims tied to the range are true of it. Changed in place: all cite `README.md:90-120`
+  (the data file `new_extra_release.json`, the register regenerated).
+- **Found by the records step while correcting, each read beside its line:**
+  - NEW-810's evidence cited `CHANGELOG.md:243-250` on `74c4fed` for the gate's bullet, which is `:243-251` there
+    (nine lines, as RV-2 says); it cites so now (the data file, the register regenerated).
+  - This entry cited `SKIP_CANDIDATE_DIRS` as `scripts/scan_secrets.py:45-65`; the set ends at 62 and 65 is the
+    `PATTERNS` line. Changed in place: `scripts/scan_secrets.py:45-62`.
+  - The checks section said `CHANGELOG.md` was read on `74c4fed` "to 279, the part this entry cites"; on that tree the
+    part runs to 280, and the records step read the two documents it then changed again on the tree of its commit.
+    Changed in place: the line says both.
+  - NEW-791's evidence cited `README.md:124`, the resource-limits line, inside the reviewer's sentence; 124 is the line
+    on `74c4fed`, and on the reviewer's tree it is 121. It names its tree now (the data file, the register
+    regenerated).
+  - The table of fixes said its places were on `74c4fed`; three of the changelog's are one line lower there (RV-2),
+    and `docs/release_notes_v0.2.0.md:132` and `:134` say since the records commit what "The records this step wrote"
+    says. Changed in place: the table's opening says both, and its bare line numbers name their files.
+
+The handoff's condition 7, the plan's status line and the tracker's `main.status` say that these records have been read
+once by an independent reader; the tracker's history has one line more, its 54th, `records-corrected`, and its 53rd
+keeps its text, the file being append-only. Each of the five documents this correction edits in place has as many lines
+as on `7873232`.
+
+**Checks, run on the final text of this correction.** The scan, pytest and the secrets scanner ran before this block
+was written and again after it; the two generators ran after their inputs changed and before it; the rest ran on the
+text as it stands:
+
+- Each finding, read in the tree before its line was changed: `git show 74c4fed:README.md` (229 the Codex provider's
+  line, 230 the roadmap line's; `README_zh.md` 229); `git show 74c4fed:CHANGELOG.md` against the tree of `7873232` (the
+  gate's bullet 243-251 there and 243-250 here, the heading of 0.1.0 280 there and 279 here); `git reflog show
+  --date=iso origin/review/2026-11-21-three-layer-review` (nine pushes on 2026-11-29 and four on 2026-11-30); the
+  board's two tables by a script (39 rows ascending; 80 with 31 descents); `git grep -c '0\.1\.0' 74c4fed -- .
+  ':!docs/changelogs' ':!docs/plans' ':!docs/review' ':!CHANGELOG.md'` (nine files, 28 lines; 37 on `7873232`);
+  `README.md` lines 88 to 121 (the fences at 90 and 120, `agents-debate doctor` at 119, the block identical on
+  `74c4fed`).
+- From the tooling folder: `python3 gen_new_findings.py`, after the data file changed: `811 findings 39 open 27
+  Critical/High` (exit 0); five rows changed against the committed file, NEW-791, NEW-792, NEW-797, NEW-808 and
+  NEW-810, and the count line as it was.
+- From the tooling folder: `python3 gen_register_plan.py <the review folder>`, after the plan file changed: the JSON
+  line as before (findings 215, clusters 48, verdicts CONFIRMED 45, DOWNGRADED 38, REFUTED 0, UNVERIFIED 0; exit 0),
+  and its four files byte for byte as committed.
+- From the tooling folder: `python3 redact_scan.py`, its whole output read, before this block was written and again
+  after it: files 65 hits 766 (760 uuid, 6 ip; exit 0 both), byte for byte the output the records commit's runs read;
+  nothing this correction added is flagged, no hit sits on a line it added, and the scanner's own patterns find no hit
+  in the six files it does not read.
+- From the review checkout:
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_public_docs_privacy.py tests/test_doc_mirrors.py
+  tests/test_api_docs.py tests/test_file_sizes.py tests/test_tests_index.py`
+  - 44 passed in 0.46s before this block was written and in 0.43s after it (exit 0 both), the count of the records
+    commit's runs.
+- From the review checkout: `.venv/bin/python scripts/scan_secrets.py`, with the seven files staged, before this block
+  was written and again after it
+  - No credential-shaped strings in tracked files. (exit 0 both) Its two other modes, as extras: `--candidate`, No
+    credential-shaped strings in candidate paths. (exit 0); `--self-test`, scan_secrets.py self-test passed (exit 0).
+- An extra run of pytest, since this correction edits `docs/HANDOFF.md`, which the scope guard reads:
+  `tests/test_codex_scope.py`, 39 passed in 0.05s before this block was written and in 0.04s after it (exit 0 both).
+- The tracker (the review venv's `yaml` module on the tracker, `json` on its history): it parses (version 2, 20 steps,
+  no step's status or evidence changed, `main.status` and `updated_at` alone of it); the history's 54th line has the
+  keys of the 53rd and its `blocked_owner`, `new_findings` and `root_causes_closed`, is ASCII, in order of time, and
+  its `at` is the tracker's `updated_at`; its first 53 lines are as committed.
+- A script of the records step over the lines this correction added to the seven files and over the data file: every
+  hex token of seven to forty characters, every relative link and every citation of a path and a line
+  - 28 distinct tokens are hex: 24 are commits on the review branch, and four are no object of this repository (three
+    commits of agents_memory, `3ef13fb6`, `8ff43c44` and `c11abba5`, and the run's number); none is a lane's hash, and
+    no lane hash is in any tracked text. 8 relative links, each resolving to its file. 102 citations of a path and a
+    line in 15 files, none unresolved, none out of bounds, and each read beside its line.
+  - no worktree's name, no local path, no user's name and no address on the added lines.

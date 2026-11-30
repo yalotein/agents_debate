@@ -56,10 +56,10 @@ Current state of the repository for whoever picks it up next. Replace the
       (2026-11-29), which an independent reader has read once since (three errors of record, all Low, corrected in the
       changelog's last section; none moved a count or a state); **and by those of wave N** (2026-11-29), which
       independent readers have read twice since (nine errors of record, all Low, corrected in the changelog's two last
-      sections; none moved a finding's status, the register's count line or a state); **and by those of wave O**
-      (2026-11-30), which independent readers have read twice since (eight errors of record, all Low, corrected in the
-      changelog's two last sections; none moved a status, a count or a state); **and by those of the release candidate**
-      (2026-11-30), which had no independent read when they were written.
+      sections; none moved a finding's status, the register's count line or a state); **and by those of wave O** (2026-11-30), which
+      independent readers have read twice since (eight errors of record, all Low, corrected in the changelog's two last sections; none
+      moved a status, a count or a state); **and by those of the release candidate** (2026-11-30), which an independent reader has read
+      once since (seven errors of record, corrected in the changelog's last section; none moved a status, a count or a state).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -103,7 +103,7 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29 and once on 2026-11-30 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29 and four times on 2026-11-30 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
