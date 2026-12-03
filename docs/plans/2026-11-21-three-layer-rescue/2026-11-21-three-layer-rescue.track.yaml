@@ -19,7 +19,7 @@ dependencies:
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
   - Wave K after the join row and row 10.5 (the board rows they left); K.7 draws the fields K.M1 to K.M3 send
-updated_at: '2026-11-30T18:20:22Z'
+updated_at: '2026-12-03T11:39:43Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -190,5 +190,15 @@ plan:
     alone, and no decision on it is asked for (I-118 was closed as no row on 2026-12-01).
     Before the tag, if the owner wants the notes read alone, the dev worker's I-120 (the README's quick start says
     Node 20+ and names no virtual environment: the second half of I-117, closed on 2026-12-01 for its first).
+
+- step: 'Release of 0.2.0 (R.2): on the owner''s word after the second pass ("yes please", to the offer to set the date and the tag lines in the notes, to tag the review branch''s head, to push the tag and to create the GitHub release with the notes), the notes and every document that said the candidate was not tagged made true for a published release, the debater''s login probed once more, the gate''s tier 1 on the release tree and an independent read of what the tag holds before the tag; then the annotated tag v0.2.0 on the review branch''s head, pushed, and the GitHub release with the notes; after it the record of what the remote answered'
+  owner: dev worker releases on the owner''s word; the owner merges
+  status: 'in progress - written before acting, on 2026-12-03; nothing is tagged at this line'
+  evidence: 'pending: the release commit, the probe, the gate''s tier 1 and the read before the tag; the tag, its push and the release after it'
+  blocked_on: |
+    None: the owner's word was given. What stays the owner's after the release: the merge of pull requests #3 and #2
+    (main is 981a27c, at version 0.1.0, until then), agents_memory's release (its candidate is not prepared; a tag or
+    a release of it waits on the owner's word that both repositories were meant), and the gate's three items that the
+    release notes name as open (I-001, I-089, I-068).
 
 side_tracks: []

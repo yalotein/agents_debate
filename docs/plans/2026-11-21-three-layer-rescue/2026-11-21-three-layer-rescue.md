@@ -535,6 +535,21 @@ items, as on every tree since `2f33031`. **Nothing is tagged, released or merged
 choices above, and the records of both Checks are in
 [the changelog](../../changelogs/2026-11-30-release-candidate-0.2.0.md).
 
+### The release of 0.2.0 (agents_debate)
+
+After the second pass the coordinator put four choices to the owner and offered the smallest path: to set the date and
+the tag lines in the notes, to tag the head of the review branch, to push the tag and to create the GitHub release with
+the notes. The owner answered "yes please". That word is taken as it was offered: agents_debate alone, 0.2.0 as built,
+the tag on the head of the review branch (not on `main`, which stays 0.1.0 until the owner merges the pull requests),
+and the gate's three owner items open and named in the notes (I-001, I-089, I-068). agents_memory is not released by it:
+its candidate is not prepared, and a tag or a release of it waits on the owner's word that both repositories were
+meant. Nothing is merged. This section was written before anything was tagged, on 2026-12-03; the row's evidence and
+the record of what the remote answered follow the release.
+
+| # | Change | Closes |
+|---|---|---|
+| R.2 | The release of 0.2.0: the notes and every document that said the candidate was not tagged made true for a published release (the notes' date and tag lines, `CHANGELOG.md`'s heading, the README's roadmap line and quick start, the install guides, the deployment guide, two indexes, the handoff), the debater's login probed once more, the gate's tier 1 on the release tree, an independent read of what the tag holds before the tag, then the annotated tag `v0.2.0` on the review branch's head, pushed, and the GitHub release with the notes; after it the record of what the remote answered | none: a release step |
+
 ## 6. Two rules that hold from Wave 4 on
 
 1. **Parity.** A capability is done when HTTP, CLI and MCP have it, or the registry records why a face is missing, and from Wave 6 the web app has it too. `tests/test_face_parity.py` is in the gate.
