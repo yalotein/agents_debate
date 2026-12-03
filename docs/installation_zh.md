@@ -46,7 +46,7 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在分支 `review/2026-11-21-three-layer-review` 合并进去之后才带有本版本。在标签发布之后，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装。在标签发布之前，把这两条命令里的 `v0.2.0` 换成分支 `review/2026-11-21-three-layer-review`，待该分支带着本版本推送之后，得到的就是本版本（见[发行说明](release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录。要在终端发起一场团队共享的辩论，请使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
+第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在分支 `review/2026-11-21-three-layer-review` 合并进去之后才带有本版本。标签已于 2026-12-03 发布，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装（见[发行说明](release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录。要在终端发起一场团队共享的辩论，请使用 `agents-debate run "topic" --seat NAME:STANCE:claude_code ...`；另见 [api.md](api.md)。旧的 `agents-debate legacy` 模式已经删除。
 
 ### 引擎在进程内运行，不经过服务
 

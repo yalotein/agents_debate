@@ -19,7 +19,7 @@ dependencies:
   - Wave 9 after Wave 5
   - Wave 10 after Waves 6 and 8
   - Wave K after the join row and row 10.5 (the board rows they left); K.7 draws the fields K.M1 to K.M3 send
-updated_at: '2026-12-03T11:39:43Z'
+updated_at: '2026-12-03T11:56:37Z'
 plan:
 - step: 'Wave 0 owner actions: rotate leaked credentials (I-001), answer D1-D6, hand over keys, optional codex login'
   owner: Frank
@@ -193,8 +193,8 @@ plan:
 
 - step: 'Release of 0.2.0 (R.2): on the owner''s word after the second pass ("yes please", to the offer to set the date and the tag lines in the notes, to tag the review branch''s head, to push the tag and to create the GitHub release with the notes), the notes and every document that said the candidate was not tagged made true for a published release, the debater''s login probed once more, the gate''s tier 1 on the release tree and an independent read of what the tag holds before the tag; then the annotated tag v0.2.0 on the review branch''s head, pushed, and the GitHub release with the notes; after it the record of what the remote answered'
   owner: dev worker releases on the owner''s word; the owner merges
-  status: 'in progress - written before acting, on 2026-12-03; nothing is tagged at this line'
-  evidence: 'pending: the release commit, the probe, the gate''s tier 1 and the read before the tag; the tag, its push and the release after it'
+  status: 'the release commit made on 2026-12-03: every document that said the candidate was not tagged is made true for a published release (the notes, CHANGELOG.md, the README in both languages, the install guides, the deployment guide, two indexes, the handoff, the release''s changelog and this tracker); the login probe, the freeze scan and the gate''s tier 1 on its tree are recorded; the commit is read before the tag, and the tag v0.2.0, its push and the GitHub release follow it the same day'
+  evidence: 'documents alone differ from b63dfc7 (13 files); the gate''s tier 1 on the release tree (2026-12-03, 19:48 to 19:55 by the host''s clock, load average 30 to 49): `tests`, `ruff`, `black`, `mypy`, `web`, `secrets-self-test`, `secrets-tracked`, `dependency-audit` and `wheel` PASS; `secrets-history` FAIL (I-001) and `container-audit` SKIPPED (I-089); result FAIL for the owner''s two items alone; tests 1507 passed, 203 skipped; passed 407 in 56 files, with the locale suite''s 11 in one file; the wheel imports cleanly as 0.2.0; the debater''s login by the product''s probe not ready (I-068); the freeze scan clean; the document tests and the version test 53 passed and 1 chance failure under the load, passed alone and in the gate; the logs under $TMPDIR/ad_gate_local.b63dfc70a07f'
   blocked_on: |
     None: the owner's word was given. What stays the owner's after the release: the merge of pull requests #3 and #2
     (main is 981a27c, at version 0.1.0, until then), agents_memory's release (its candidate is not prepared; a tag or

@@ -8,13 +8,13 @@ Release-level history lives here; dated entries for individual changes live in [
 
 ## [Unreleased]
 
-Nothing since the 0.2.0 candidate below.
+Nothing since 0.2.0.
 
-## [0.2.0] - release candidate (not tagged)
+## [0.2.0] - 2026-12-03
 
-A candidate prepared on 2026-11-30 for the owner's word. Nothing is tagged, released or
-merged; the date and the tag of this section are left to the commit that tags. The section
-holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
+Prepared as a candidate on 2026-11-30, read a second time to 2026-12-01, and released on the owner's
+word on 2026-12-03: tagged `v0.2.0` on the head of the branch `review/2026-11-21-three-layer-review`,
+not yet merged into `main`. The section holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
 and its [dated entries](docs/changelogs/README.md) from 2026-11-21 on, which hold each change
 with its commit and its check) and what came before it on the same branch, the Codex provider
 and the demo videos ([2026-11-14](docs/changelogs/2026-11-14-codex-and-ui.md),
@@ -163,7 +163,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   no secret field.
 - **The quick start.** agents_memory comes first, because it is required and there is no
   standalone mode; then the clone, the install, the web build, `secrets.env`, `provision`,
-  `migrate`, `serve --with-runner` and `doctor`. A 0.1.0 checkout is on `main`, which stays 0.1.0: in it `git fetch --tags && git checkout v0.2.0` moves it to the tag (until the tag is published, `git fetch && git checkout review/2026-11-21-three-layer-review`), then the install and the web build run again.
+  `migrate`, `serve --with-runner` and `doctor`. A 0.1.0 checkout is on `main`, which stays 0.1.0: in it `git fetch --tags && git checkout v0.2.0` moves it to the tag, published on 2026-12-03, then the install and the web build run again.
 - **Docker.** The 0.1.0 image was a shell for the old GUI with no CLI for debaters. The two
   images above replace it, and `scripts/scan_container.sh` builds and scans both with Trivy.
 - **The guides** were rewritten for this system: `README.md` and its mirror, the installation
@@ -234,42 +234,43 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   became a speech instead of a failure.
 - After the plan's waves, each wave and each later one was reviewed, and three whole-system
   reviews read everything again; each finding was fixed or has its row on
-  [the board](docs/issues/README.md). By the register at the candidate's records: 843 findings
+  [the board](docs/issues/README.md). By the register at the records of 2026-12-01: 843 findings
   recorded since the review, 36 open, each with its row. The forty-eighth root cause, the credentials
   in git history, is closed on its code half and waits on the owner's rotation ([I-001](docs/issues/README.md)).
 
 ### Known limitations
 
-- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run is of 2026-12-01, on the tree of
-  this candidate after the corrections of 2026-11-30 and 2026-12-01 to the release notes, the README and this file
+- **The gate answers FAIL, for two items that are the owner's.** Its last recorded run with tier 2 is of 2026-12-01, on the tree of
+  this version after the corrections of 2026-11-30 and 2026-12-01 to the release notes, the README and this file
   (documents, and one test) and after their records. `secrets-history` fails until the leaked keys are rotated (I-001),
   and the container audit is skipped with one tier-2 test failing while Docker's engine does not answer on the host that
   ran it (I-089). Every other step passed there: 1507 tests passed and 203 skipped in tier 1, 200 passed in tier 2, and
-  the wheel imports cleanly as 0.2.0. The runs before it, of 2026-11-30 on the candidate's own commits before the
+  the wheel imports cleanly as 0.2.0. The gate's tier 1 ran once more on 2026-12-03, on the tree of the release, and
+  answered the same for its steps (1507 passed and 203 skipped in tier 1; the wheel imports cleanly as 0.2.0). The runs before it, of 2026-11-30 on this version's own commits before the
   corrections (1506 passed) and of 2026-11-29 on the tree `576c5d0` carries, answered the same; which tree each run is on
   is said in [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 - **The local Claude Code seat of the live proof is not proven** (I-068): on the host that ran
   the proof a debater's CLI could not log in, and a scripted stand-in played that seat. Eight of
   the proof's nine clauses hold. The proof's last run is of 2026-11-26, with the script of
-  `726ba45`; none is on the candidate's tree, and the live read canary has not printed REFUSED
+  `726ba45`; none is on this version's tree, and the live read canary has not printed REFUSED
   on it (its run of 2026-11-28 named no tree and answered INCONCLUSIVE).
 - **Codex seats run nowhere** until a host's read canary prints REFUSED (I-082); by the
   provider's own account an ordinary logged-in host is expected to print LEAKED.
-- **The candidate runs only against agents_memory's rescue branch**, the branch of its
+- **This version runs only against agents_memory's rescue branch**, the branch of its
   [pull request #16](https://github.com/yalotein/agents_memory/pull/16), which is open and not
-  merged: no released version of agents_memory carries the changes this candidate needs. Both
+  merged: no released version of agents_memory carries the changes this version needs. Both
   rest on the handoff's record: GitHub and the releases of agents_memory were not read here.
 - **Not run:** the live Feishu group check (I-033), the headless run of the runner image and a
   real Linux systemd start (I-037), `agents-debate seat` from a second machine (I-060), a real
   remote agent behind the A2A seat (I-071), agents_memory's Workbench browser suite (I-090) and
   the recall case on a platform with a search index (I-086).
 - **Python 3.13 and Linux: no run of the local gate is recorded for this tree, and no green run of the suite
-  on that platform anywhere.** The three recorded runs of the local gate on the candidate's trees were all on macOS
+  on that platform anywhere.** The recorded runs of the local gate on this version's trees, three with tier 2 and one of tier 1 alone, were all on macOS
   with CPython 3.14.7; this repository has no CI. Both images run Python 3.13 on Alpine (`python:3.13-alpine`): the
-  runner image's one test last passed in the local gate of 2026-11-27, on the tree before this candidate's, and was not
-  run on the candidate's tree (I-089); no test or script starts the API image, which is built and scanned only; and
+  runner image's one test last passed in the local gate of 2026-11-27, on the tree before this version's, and was not
+  run on this version's tree (I-089); no test or script starts the API image, which is built and scanned only; and
   the headless run of the runner image, a real Linux systemd start and a run of the local gate on that platform are
-  the owner's (I-037). Until a run of the local gate on Linux, or on Python 3.13, is recorded, take this candidate as shown on macOS with CPython 3.14 alone.
+  the owner's (I-037). Until a run of the local gate on Linux, or on Python 3.13, is recorded, take this version as shown on macOS with CPython 3.14 alone.
 - The board's other open rows, each with its reason, are listed in
   [the release notes](docs/release_notes_v0.2.0.md#known-open-items).
 
