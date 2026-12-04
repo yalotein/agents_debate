@@ -234,7 +234,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   became a speech instead of a failure.
 - After the plan's waves, each wave and each later one was reviewed, and three whole-system
   reviews read everything again; each finding was fixed or has its row on
-  [the board](docs/issues/README.md). By the register at the records of 2026-12-01: 843 findings
+  [the board](docs/issues/README.md). By the register at the release: 917 findings
   recorded since the review, 36 open, each with its row. The forty-eighth root cause, the credentials
   in git history, is closed on its code half and waits on the owner's rotation ([I-001](docs/issues/README.md)).
 
