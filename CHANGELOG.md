@@ -13,7 +13,7 @@ Nothing since 0.2.0.
 ## [0.2.0] - 2026-12-04
 
 Prepared as a candidate on 2026-11-30, read a second time to 2026-12-01, and released on the owner's
-word on 2026-12-04: tagged `v0.2.0` on the head of the branch `review/2026-11-21-three-layer-review`,
+word on 2026-12-04: tagged `v0.2.0` on the branch `review/2026-11-21-three-layer-review`, on the commit that holds the release notes,
 not yet merged into `main`. The section holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
 and its [dated entries](docs/changelogs/README.md) from 2026-11-21 on, which hold each change
 with its commit and its check) and what came before it on the same branch, the Codex provider
