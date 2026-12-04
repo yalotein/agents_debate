@@ -113,9 +113,11 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29, four times on 2026-11-30, twice on 2026-12-01; on 2026-12-04 first at 11:55:57, with the tag, and
-  then with each record of that push as it is made, that day's count being the reflog of this checkout's
-  remote-tracking ref and not this sentence: to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29, four times on
+  2026-11-30 and twice on 2026-12-01; on 2026-12-04 first at 11:55:57, before the tag (the reflog shows that push at
+  11:56:01; the tag's own push followed at 11:56:38), and then with each record of that push as it is made, that day's
+  count being the reflog of this checkout's remote-tracking ref and not this sentence: to `b5a9eb7` at 06:45 by the
+  host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
   N section. Pull request #3 holds everything to `a81277c` (the records `89001ef` and `0949a29`, the plan's wave L
@@ -273,7 +275,9 @@ Current state of the repository for whoever picks it up next. Replace the
   next section) found seventy-four, thirty-six of them confirmed by a skeptic (twelve High, nineteen Medium, five Low),
   all fixed before the tag but those that section names; a second read of the corrections, the same day, found seventy
   more, none High (twenty-three confirmed by a skeptic: eighteen Medium and five Low), all fixed before the tag but those
-  the changelog's section on it names.
+  the changelog's section on it names. The record of what the remote answered was read after the release, before it
+  was pushed (the same changelog, its last section): twenty-eight findings, two of them confirmed by a skeptic (one
+  Medium, one Low), none High, all fixed.
   Since the candidate's second pass (`46fb6bd`..`147c71e`; the same changelog, its section "Before the tag (2026-12-03)"): the release notes said
   where this version lives (the tag's clone, the tag checked out in a clone of `main`, and, until the tag was published,
   the branch), their Try it's step 2 clones the tag and its step 3 exports the runner's login, the upgrade moves a 0.1.0

@@ -28,7 +28,17 @@ Lessons from releasing agents_debate 0.2.0 on the owner's word, from the plan's 
    Amending the run the moment the day changed cost nothing, because no reader had settled: an amendment imports
    everything that did. When a premise changes under a run that waits, amend it rather than let it read against the old
    one.
-6. **A tag is placed on a commit that was read first, by readers who saw none of the work.** The release commit had
-   been through the gate's tier 1 (FAIL for the owner's two items alone, every other step PASS) and a proofread, and the
-   read before the tag still found seventy-four things, thirty-six of them confirmed by a skeptic. None was in the code, and all would have been frozen in a tagged tree. Before a tag: a
-   read with fresh eyes, and a skeptic per Medium and High.
+6. **A tag is placed on a commit that was read first, by readers who saw none of the work.** The release commit's tree had
+   been through the gate's tier 1 (result FAIL for `secrets-history` alone, with the audit skipped; both the owner's
+   items) and the candidate's own three reads with their fixes, and the read before the tag still found seventy-four
+   things, thirty-six of them confirmed by a skeptic. None was in the code, and all would have been frozen in a
+   tagged tree. Before a tag: a read with fresh eyes, and a skeptic per Medium and High.
+7. **A tag goes on the last commit, and "the last commit" moves.** The second read before the tag found nine
+   sentences that placed the tag "on the release commit", and their fix made them say "the last commit of the
+   step". The first commit written after the tag was itself a new commit of that step, and the same sentences were
+   false again before it was committed: eleven, found by their words. A record that says where a tag sits names the
+   commit ("the last commit before the tag, `7d04a34`"), and after a tag every record is read again in the past
+   tense: "when the tag is made", "follows", "by the commit after".
+8. **A day's count of pushes is not a record's to keep.** The handoff had counted each day's pushes for days on
+   which no more were made. The release's day had one push, then the record of it, then the record's read and its
+   fixes: each push made the count false. Leave the count to the reflog and say so in the sentence.

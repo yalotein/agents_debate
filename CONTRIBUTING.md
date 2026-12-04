@@ -71,7 +71,9 @@ release tree and its result written where the notes record runs; an independent 
 tag; the branch pushed, its outgoing range read with the repository's scanner first; an annotated
 tag with a message in v0.1.0's shape; the tag pushed; the GitHub release titled in v0.1.0's
 shape, with the notes as its body and their relative links made absolute at the tag; then the
-dated changelog, the plan and its tracker, both boards and the handoff.
+dated changelog, the plan and its tracker, both boards and the handoff. The notes are the
+tag's text: after the tag they are not edited on the branch; a fault found in them is written
+into the dated changelog, and the next release's notes take it from there.
 
 ## Conventions
 

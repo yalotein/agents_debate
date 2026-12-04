@@ -14,7 +14,9 @@ Nothing since 0.2.0.
 
 Prepared as a candidate on 2026-11-30, read a second time to 2026-12-01, and released on the owner's
 word on 2026-12-04: tagged `v0.2.0` on the branch `review/2026-11-21-three-layer-review`, on the commit that holds the release notes,
-not yet merged into `main`. The section holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
+not yet merged into `main`: the merge of pull requests #3 and then #2, and any release of agents_memory, are the owner's
+([I-121](docs/issues/README.md)), and the release is the owner's decision over the acceptance spec's `DO NOT RELEASE`
+verdict, as its [notes](docs/release_notes_v0.2.0.md) say. The section holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
 and its [dated entries](docs/changelogs/README.md) from 2026-11-21 on, which hold each change
 with its commit and its check) and what came before it on the same branch, the Codex provider
 and the demo videos ([2026-11-14](docs/changelogs/2026-11-14-codex-and-ui.md),

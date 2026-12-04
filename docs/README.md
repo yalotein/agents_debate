@@ -53,6 +53,10 @@ The one other Chinese document is [引用来源与状态说明](resource_citatio
   - [2026-09-04 A scanner that carries the secret](learning/2026-09-04-a-scanner-that-carries-the-secret.md)
   - [2026-09-04 A docs-truth pass is a bug hunt](learning/2026-09-04-docs-truth-pass-finds-code-bugs.md)
   - [2026-09-04 Check the ref before you quote it](learning/2026-09-04-check-the-ref-before-you-quote-it.md)
+  - [2026-10-05 Close review gaps lessons](learning/2026-10-05-close-review-gaps-lessons.md)
+  - [2026-11-22 Parallel lanes and the local gate](learning/2026-11-22-parallel-lanes-and-the-local-gate.md)
+  - [2026-11-30 Notes waves and what they taught](learning/2026-11-30-notes-waves-and-what-they-taught.md)
+  - [2026-12-04 What releasing 0.2.0 taught](learning/2026-12-04-what-releasing-0.2.0-taught.md)
 - [release_notes_v0.2.0.md](release_notes_v0.2.0.md) — notes for the 0.2.0 release of 2026-12-04: what a person can do now, how to try it, what is inside, upgrading from 0.1.0, and the open items
 - [release_notes_v0.1.0.md](release_notes_v0.1.0.md) — notes for the 0.1.0 release
 - [changelogs/](changelogs/README.md) — dated change entries

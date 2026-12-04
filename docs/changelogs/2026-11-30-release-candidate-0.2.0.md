@@ -1321,6 +1321,10 @@ and the fourth, as the owner's rule requires, and leaves each choice where it st
 
 **In every document this step wrote: nothing is tagged, released or merged.** `git tag --list` shows `v0.1.0` alone.
 
+Dated 2026-12-04: the owner's word answered the four ("yes please", taken as it was offered: agents_debate alone,
+`v0.2.0` on the head of the review branch when the tag was made, `7d04a34`, the three items open and named in the
+notes), and 0.2.0 is tagged and released: [the release's record](2026-12-04-release-0.2.0.md).
+
 ### What stays open, and why
 
 On the [board](../issues/README.md) the Open table holds 37 rows: 36 that wait, and I-032 with a closed status. Each
