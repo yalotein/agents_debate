@@ -4,6 +4,7 @@ Lessons from the 2026-09-04 and 2026-10-04 reviews, the 2026-11-21 rescue, and e
 
 | Path | What it is |
 | --- | --- |
+| [2026-12-04-what-releasing-0.2.0-taught.md](2026-12-04-what-releasing-0.2.0-taught.md) | Lessons from releasing 0.2.0 on the owner's word (2026-12-03 to 2026-12-04): the size of a release step, the records a fix of the notes leaves out, a value from outside a script, the day written last, a waiting run's facts, a read before the tag |
 | [2026-11-30-notes-waves-and-what-they-taught.md](2026-11-30-notes-waves-and-what-they-taught.md) | Lessons from waves L to O of the rescue (2026-11-28 to 2026-11-30): a canary's verdict, a hermetic unit suite, a carried clock, a row's reach, the last wave for Low notes, a runner's claims |
 | [2026-11-22-parallel-lanes-and-the-local-gate.md](2026-11-22-parallel-lanes-and-the-local-gate.md) | Lessons from running four rescue lanes side by side: the machine's disk and ports, a clean sync, a shared rename, cherry-picked hashes, a debater's login |
 | [2026-10-05-close-review-gaps-lessons.md](2026-10-05-close-review-gaps-lessons.md) | File |
