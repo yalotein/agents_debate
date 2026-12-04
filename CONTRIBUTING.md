@@ -60,6 +60,19 @@ the author of a branch does not merge it. The State block of
 [docs/HANDOFF.md](docs/HANDOFF.md) names the branch and the pull requests of the
 current work, and the branch they are against.
 
+## Releasing
+
+A release is the owner's word, taken as it was offered and recorded so. Its steps, as 0.2.0's were
+([the record](docs/changelogs/2026-12-04-release-0.2.0.md)): the version in the four places
+`tests/test_version_is_one_thing.py` holds; `docs/release_notes_vX.Y.Z.md`; `CHANGELOG.md`'s
+section; a search for every sentence the release makes false ("not tagged", "candidate", a
+fallback to a branch), in every living record and not the notes alone; the local gate on the
+release tree and its result written where the notes record runs; an independent read before the
+tag; the branch pushed, its outgoing range read with the repository's scanner first; an annotated
+tag with a message in v0.1.0's shape; the tag pushed; the GitHub release titled in v0.1.0's
+shape, with the notes as its body and their relative links made absolute at the tag; then the
+dated changelog, the plan and its tracker, both boards and the handoff.
+
 ## Conventions
 
 - **Keep the docs true** — update documentation when you change architecture or functionality.

@@ -120,7 +120,7 @@ agents-debate serve --with-runner      # 仅回环地址：http://127.0.0.1:8010
 agents-debate doctor
 ```
 
-第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在分支 `review/2026-11-21-three-layer-review` 合并进去之后才带有本版本。标签已于 2026-12-03 发布，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装（见[发行说明](docs/release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
+第 2 步的克隆得到的是 `main`，它仍是 0.1.0，只有在分支 `review/2026-11-21-three-layer-review` 合并进去之后才带有本版本。标签已于 2026-12-04 发布，用它代替第 2 步的克隆：`git clone --branch v0.2.0 https://github.com/yalotein/agents_debate.git`（`agents_debate` 目录里已有 `main` 的克隆时 git 会拒绝，所以先把它移走）；或者，在 `main` 的克隆里执行 `git fetch --tags && git checkout v0.2.0`，再继续安装（见[发行说明](docs/release_notes_v0.2.0.md#try-it)的“本版本在哪里”）。打开 **http://127.0.0.1:8010**，用 agents_memory 账号登录，输入问题并开始辩论。完整环境配置见 [docs/usage/secrets.md](docs/usage/secrets.md)。如仅需在本进程内试用辩论引擎而不经过辩论 API，`python examples/quick_start.py --confirm-live` 会在当前进程内运行一场辩论。
 
 **资源上限：** 每场最多 8 个辩手、20 轮，辩题最多 2,000 个字符；一个运行器最多同时持有 20 场辩论，并同时运行 2 个 CLI 子进程；启动只是把辩论排入队列，只有在该空间已有 10 场排队时才会被拒绝（`WORKSPACE_RUN_LIMIT`）。每次发言最多探测 4 个引用链接（并发最多 4 个），单次连接/读取超时上限为 30 秒。
 
@@ -226,7 +226,7 @@ bash scripts/gate_local.sh --tier 2                            # 完整门禁（
 
 - [x] v0.1 — ProviderAgent 辩论（GUI / CLI / 飞书）、HITL 打断、结构化论证、agents_memory 集成与跨场记忆回溯
 - [x] Codex CLI 提供方 — 已写好，并带有读取探测（wave L 第 L.5 行）；只有在设置了 `AD_ENABLE_CODEX=1` 且该探测在本机打印 REFUSED 的地方才提供（裁定 F35），因为它的沙箱只阻止写入、不阻止读取
-- [x] 0.2.0 — 已于 2026-12-03 发布（标签 `v0.2.0`，在分支 `review/2026-11-21-three-layer-review` 上；该分支合并后 `main` 才带有本版本）：三层救援——一个辩论服务，HTTP API、CLI 与 MCP 服务器由同一份能力注册表生成；Web 应用取代 Streamlit GUI；运行器驱动智能体 CLI；身份与记忆经由 agents_memory（[变更记录](CHANGELOG.md)、[发行说明](docs/release_notes_v0.2.0.md)）
+- [x] 0.2.0 — 已于 2026-12-04 发布（标签 `v0.2.0`，在分支 `review/2026-11-21-three-layer-review` 上；该分支合并后 `main` 才带有本版本）：三层救援——一个辩论服务，HTTP API、CLI 与 MCP 服务器由同一份能力注册表生成；Web 应用取代 Streamlit GUI；运行器驱动智能体 CLI；身份与记忆经由 agents_memory（[变更记录](CHANGELOG.md)、[发行说明](docs/release_notes_v0.2.0.md)）
 - [ ] 更丰富的记忆检索
 - [ ] v1.0 — 自定义提供方/节点插件 API、一条命令 Docker 部署、打包发行
 

@@ -3,7 +3,7 @@
 Current state of the repository for whoever picks it up next. Replace the
 **State** block on every handoff; append one line to **Recent slices**.
 
-## State (as of 2026-12-03: 0.2.0 is tagged and released on the owner's word. R.2 is done on this branch: the annotated tag `v0.2.0` sits on the release commit, at the head of the review branch, which makes the release notes and every record true for a published release; on 2026-12-03 the tag is pushed to GitHub and the release `v0.2.0` is published there with the notes as its body; nothing is merged (`main` is `981a27c`, at 0.1.0, until the owner merges pull requests #3 and #2), and agents_memory is not released (its candidate is not prepared: the word that released agents_debate was offered for it alone). What the remote answered is in the release's [changelog](changelogs/2026-12-03-release-0.2.0.md). Before it, the release candidate, 2026-11-30 to 2026-12-01: R.1 is done on this branch (`542d156` to `74c4fed`, the candidate as prepared on 2026-11-30, and its second pass's five commits after the first records, `46fb6bd` to `147c71e`, each the same patch as its source: the correction, which makes the release notes and the quick start of the README, the install guides and the deployment guide say where this version lives, for a reader of the tag and for a reader of a plain clone, and takes the account of the reference workflow out of the notes and out of `CHANGELOG.md`, the owner's rule being that agents_debate uses no CI, that the local gate is the only gate and that GitHub Actions are neither added, fixed, waited on nor reported; the second and the third corrections, which fix what the lane's review and two readers of the notes found; and two records commits), every finding of the second pass's three reads is fixed (thirty: the lane's review's six, the first reader's eleven and the second reader's thirteen; eleven Medium and nineteen Low; no Critical and no High), no High is open on the tree, the gate with tier 2 ran on the final tree and fails for the owner's two items alone; nothing was tagged, released or merged at its close, the tag waiting then on the owner's choices; before it the candidate's first pass, whose two reads found one High, five Medium and fifteen Low, all fixed since (the High by the corrections of 2026-11-30); before it wave O: the last small notes of waves M and N that were the dev worker's are closed, I-111 on the board and part of I-108, I-109 and I-113, those three staying open for what the rows left, and it is the last wave opened for Low notes; a whole-system review of everything since `e3c4b3d` found one Medium and nothing higher, fixed, and no Critical or High; before it wave N, the notes of wave M that were the dev worker's were closed, six on the board, two of them under rulings the owner may overturn, and one row keeps its web line, and a whole-system review of everything since `2f33031` found two Mediums and nothing higher, both fixed, and no Critical or High; before it wave M, the notes of wave L that were the dev worker's closed, five on the board, one of them as built with its live verdict the owner's, and one row kept three limits; before that wave L, the dev worker's open rows closed, five on the board and two built with their live part the owner's, and before that the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28, those of waves L, M, N and O, and those of the release candidate)
+## State (as of 2026-12-04: 0.2.0 is tagged and released on the owner's word. R.2 is done on this branch: the annotated tag `v0.2.0` sits on the release commit, which was the head of the review branch when the tag was made and makes the release notes, `CHANGELOG.md`, the README in both languages, the install guides, the deployment guide, two indexes, the plans board, the board's preamble, this handoff and the tracker true for a published release; on 2026-12-04 the tag is pushed to GitHub and the release `v0.2.0` is published there with the notes as its body; nothing is merged (`main` is `981a27c`, at 0.1.0, until the owner merges pull requests #3 and #2), and agents_memory is not released (its candidate is not prepared: the word that released agents_debate was offered for it alone). What the remote answered will be in the release's [changelog](changelogs/2026-12-04-release-0.2.0.md), in the section the commit after the release adds. Before it, the release candidate, 2026-11-30 to 2026-12-01: R.1 is done on this branch (`542d156` to `74c4fed`, the candidate as prepared on 2026-11-30, and its second pass's five commits after the first records, `46fb6bd` to `147c71e`, each the same patch as its source: the correction, which makes the release notes and the quick start of the README, the install guides and the deployment guide say where this version lives, for a reader of the tag and for a reader of a plain clone, and takes the account of the reference workflow out of the notes and out of `CHANGELOG.md`, the owner's rule being that agents_debate uses no CI, that the local gate is the only gate and that GitHub Actions are neither added, fixed, waited on nor reported; the second and the third corrections, which fix what the lane's review and two readers of the notes found; and two records commits), every finding of the second pass's three reads is fixed (thirty: the lane's review's six, the first reader's eleven and the second reader's thirteen; eleven Medium and nineteen Low; no Critical and no High), no High is open on the tree, the gate with tier 2 ran on the final tree and fails for the owner's two items alone; nothing was tagged, released or merged at its close, the tag waiting then on the owner's choices; before it the candidate's first pass, whose two reads found one High, five Medium and fifteen Low, all fixed since (the High by the corrections of 2026-11-30); before it wave O: the last small notes of waves M and N that were the dev worker's are closed, I-111 on the board and part of I-108, I-109 and I-113, those three staying open for what the rows left, and it is the last wave opened for Low notes; a whole-system review of everything since `e3c4b3d` found one Medium and nothing higher, fixed, and no Critical or High; before it wave N, the notes of wave M that were the dev worker's were closed, six on the board, two of them under rulings the owner may overturn, and one row keeps its web line, and a whole-system review of everything since `2f33031` found two Mediums and nothing higher, both fixed, and no Critical or High; before it wave M, the notes of wave L that were the dev worker's closed, five on the board, one of them as built with its live verdict the owner's, and one row kept three limits; before that wave L, the dev worker's open rows closed, five on the board and two built with their live part the owner's, and before that the final records of the three-layer rescue of 2026-11-28, every plan row done, with the final whole-system review and its remainder; the gate ran again on the wave's tree and fails for the owner's two items alone; conditions 1, 5 and 6 hold, 2 and 4 hold but for the owner's items, 3 does not hold for the owner's login, rotation and Docker's engine, and 7 holds by the records of 2026-11-28, those of waves L, M, N and O, those of the release candidate, and those of the release)
 
 - **The seven conditions** (the goal's "Done when" list; the
   [changelog](changelogs/2026-11-28-rescue-final-state.md) gives each its evidence):
@@ -62,7 +62,10 @@ Current state of the repository for whoever picks it up next. Replace the
       moved a status, a count or a state); **and by those of the release candidate** (2026-11-30), which independent readers have read
       twice since (nine errors of record, corrected in the changelog's two sections on its independent reads; none moved a status, a count or a state); **and by those of its second pass** (2026-12-01), which independent readers have read
       twice since (2026-12-01): ten errors of record, corrected in the changelog's two last subsections; none moved a status of
-      the register or of the board, or their counts (the second read changed the words of three statuses, not their state).
+      the register or of the board, or their counts (the second read changed the words of three statuses, not their state);
+     **and by those of the release** (2026-12-03 and 2026-12-04), which four independent readers read once before the tag
+     (seventy-four findings, thirty-six confirmed by a skeptic; all fixed before the tag but those the release's changelog
+     names, and none of those moved a status or a count).
 - **Where the work is:** branch `review/2026-11-21-three-layer-review` (this repository, a
   worktree beside the main checkout) on top of PR #2 (`f6d2a8d`, its head when the review began); agents_memory work on its branch
   `rescue/2026-11-21-memory-hardening` (`4a980994`). Waves 1 to 10 and the join row (`J.1`-`J.9`
@@ -109,7 +112,7 @@ Current state of the repository for whoever picks it up next. Replace the
   this one in agents_debate's [pull request #3](https://github.com/yalotein/agents_debate/pull/3), against PR #2's branch
   (`codex/sync-local-updates-2026-11-14`), and agents_memory's in its [pull request #16](https://github.com/yalotein/agents_memory/pull/16),
   against `main`. At the first push each held the commit before the records that name it (`8ab7b6d` here,
-  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29, four times on 2026-11-30 and once on 2026-12-01 (the reflog
+  `c11abba5` in agents_memory). This branch was pushed twice more after that, and nine times on 2026-11-29, four times on 2026-11-30, twice on 2026-12-01 and once on 2026-12-04 (the reflog
   of this checkout's remote-tracking ref): to `b5a9eb7` at 06:45 by the host's clock, to `356100a` at 06:46 and, at 06:49,
   to `d081571`, the plan's wave M section; at 12:19, after wave M's records and their correction, to `219a7d6`, a
   fast-forward; then at 12:21 to `5b87872`, the record of that wave's push, and at 12:24 to `a81277c`, the plan's wave
@@ -126,8 +129,13 @@ Current state of the repository for whoever picks it up next. Replace the
   (by the same reflog); and, at 02:18 on 2026-12-01, to `c88fb37`, a fast-forward: the release candidate's nine commits
   (four of the first pass, `542d156` to `74c4fed`, and five of the second, `46fb6bd` to `147c71e` with the records between
   them), the first pass's records `7873232` and their two corrections, and the second pass's records `becd274` and their
-  two corrections `a884822` and `c88fb37`. The head on the remote is `c88fb37`, and pull request #3 holds everything to
-  it; the line of this push is pushed after it in the same way and names no hash of its own.
+  two corrections `a884822` and `c88fb37`. On the same day the record of that push, `c3eafee`, was pushed the same way.
+  On 2026-12-03 two commits were made on the branch and not pushed that day: `b63dfc7`, the plan's step for the release,
+  and `4521f72`, the release commit; on 2026-12-04 the corrections of the read before the tag, the date of the release and
+  the register's rows for that read followed them, and the branch is pushed with the tag `v0.2.0`, before it: the
+  remote's head after that push is the commit the tag names, and pull request #3 holds everything to it, open, not
+  merged and no reviewer asked. The record of that push and of what the remote answered is pushed after it, in the
+  same way, and names no hash of its own.
   What agents_memory's pull request holds after its first push is
   not written here: this checkout does not hold that repository's remote-tracking ref. The pre-push hook was not
   installed on the machine that pushed, so no local gate ran at a push: the gates' results are the recorded runs.
@@ -253,19 +261,22 @@ Current state of the repository for whoever picks it up next. Replace the
   candidate untagged until the release, and has named the date since); `docs/release_notes_v0.2.0.md` says what a person can
   do, how to try it, what a 0.1.0 user must do and what is open; the README's step 1 and the install guides' name the
   platform the candidate needs (migration 0026 and `with_items`, from the rescue branch of pull request #16); and nothing
-  was tagged, released or merged at its close. Since the release (R.2, 2026-12-03; its
-  [changelog](changelogs/2026-12-03-release-0.2.0.md)): the notes, `CHANGELOG.md`, the README in both languages, the
-  install guides, the deployment guide, two indexes and this handoff say the version is tagged and released, the tag is
-  `v0.2.0` on the release commit, and nothing is merged.
-  Since the candidate's second pass (`46fb6bd`..`147c71e`; the same changelog, its last section): the release notes say
-  where this version lives (the tag's clone, the tag checked out in a clone of `main`, and the branch until the tag is
-  published), their Try it's step 2 clones the tag and its step 3 exports the runner's login, the upgrade moves a 0.1.0
+  was tagged, released or merged at its close. Since the release (R.2, 2026-12-04; its
+  [changelog](changelogs/2026-12-04-release-0.2.0.md)): the notes, `CHANGELOG.md`, the README in both languages, the
+  install guides, the deployment guide, the secrets guide, two indexes, the plans board, the board's preamble and this
+  handoff say the version is tagged and released, the tag is `v0.2.0` on the release commit, and nothing is merged; the
+  board's row I-121 keeps what the release leaves the owner. The read before the tag (2026-12-04; the same changelog, its
+  next section) found seventy-four, thirty-six of them confirmed by a skeptic (twelve High, nineteen Medium, five Low),
+  all fixed before the tag but those that section names.
+  Since the candidate's second pass (`46fb6bd`..`147c71e`; the same changelog, its last section): the release notes said
+  where this version lives (the tag's clone, the tag checked out in a clone of `main`, and, until the tag was published,
+  the branch), their Try it's step 2 clones the tag and its step 3 exports the runner's login, the upgrade moves a 0.1.0
   checkout to the tag, and the notes say where the first account is made, what one machine serves, what the service
   needs and what is recorded of each platform; one test holds the tag each guide clones to the version; the README,
   the install guides and the deployment guide say what a plain clone gives and what replaces it; the account of the
   reference workflow is out of the notes and out of `CHANGELOG.md` (the owner's rule: agents_debate uses no CI, the
-  local gate is the only gate, and GitHub Actions are neither added, fixed, waited on nor reported); and nothing is
-  tagged, released or merged.
+  local gate is the only gate, and GitHub Actions are neither added, fixed, waited on nor reported); and nothing was
+  tagged, released or merged at its close.
   47 of 48 root causes are closed (status column in the
  [register](review/2026-11-21-three-layer-review/01-findings-register.md#root-causes)); RC-01 waits on the owner.
 - **The gate:** no CI. `bash scripts/gate_local.sh` is the only gate. agents_debate's gate ran on 2026-12-01 on the tree
@@ -342,6 +353,13 @@ Current state of the repository for whoever picks it up next. Replace the
   row 10.4 (`8ff43c44`), and against a platform without that argument every memory call fails closed with
   `MEMORY_CONTRACT_MISMATCH`. Run `migrate` before deploying, and again before an upgraded agents_debate build starts
   (its migrations `0008_seat_holder_left.sql` and `0009_claim_running_cap.sql`).
+- **The gate's tier 1 on the release tree (2026-12-03):** `bash scripts/gate_local.sh` with `DOCKER_HOST` set to a socket
+  that does not exist, so that each call to the silent engine fails at once, run by the coordinator in the review checkout
+  on the release tree before the sentences that record the run were written: `tests: PASS 1507 passed, 203 skipped, 2
+  warnings in 293.08s (0:04:53)`; `ruff`, `black`, `mypy`, `web`, `secrets-self-test`, `secrets-tracked`,
+  `dependency-audit` and `wheel` PASS; `secrets-history: FAIL` (I-001); `container-audit: SKIPPED docker not running`
+  (I-089); `result: FAIL` for `secrets-history` alone, with the audit skipped. Tier 2 did not run on that tree; its run of
+  2026-12-01 is on a tree whose code is the release's. The step logs are under `$TMPDIR/ad_gate_local.b63dfc70a07f`.
 - **Agent CLI login:** debaters run with `--setting-sources ""`, so a login kept only in Claude settings is not read:
   use `claude login`, or put `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL` in the
   environment of the runner or seat process (ruling F18). A not-logged-in CLI now says so; `claude auth status` is not a
@@ -349,23 +367,17 @@ Current state of the repository for whoever picks it up next. Replace the
   waits on the same login: `.venv/bin/python tests/acceptance/scripts/claude_debater_read_canary.py --confirm-live`,
   exit 0, was run on 2026-11-28 by the coordinator's named check (one of seven that name no tree; the gate itself has
   no step for it) and answered INCONCLUSIVE, not REFUSED, because no debater can log in on this host; it has no passing
-  run on a named tree.
+  run on a named tree. On 2026-12-03 the product's own probe, `ClaudeCodeProvider(model="haiku").readiness()` in the
+  review checkout's venv, answered not ready: the claude CLI is not logged in for a debater (I-068).
 - **Blocked on the owner:** every item, with the one command the owner runs after it (the changelog's list has each
   with what is needed):
-  - **The release's four choices** (the fourth is the three items below; no command until they are answered, and nothing
-    is tagged, released or merged): the scope (agents_debate alone, or agents_memory first from
-    `rescue/2026-11-21-memory-hardening`, the branch of pull request #16: the candidate needs migration 0026 and
-    `with_items`, and no released version of agents_memory carries them); the number (0.2.0 is built: `pyproject.toml`,
-    `agents_debate/__init__.py`, the `Dockerfile`'s label and `uv.lock`, held by `tests/test_version_is_one_thing.py`);
-    where the tag points (the review branch's head, on the remote since 2026-12-01: `c88fb37`, the candidate's nine commits
-    and its records; or `main` after the owner merges the pull requests, `main` being `981a27c` at version 0.1.0); and how
-    the release treats the gate's three owner items (the next three bullets, each with its command; by the
-    acceptance spec's own checklist the candidate is not `RELEASE_READY` while they are open). The four are as the
-    candidate's first pass put them, unanswered; the account of the reference workflow that stood in the third choice
-    left it on 2026-12-01, the owner's rule being to leave the workflow file alone and to add, fix, wait on and report
-    nothing of GitHub Actions (the goal's line 41), and with it row I-118. Before the tag, if the owner wants the notes read
-    alone, the dev worker's I-120 (the README's Node version and a virtual environment; the notes say where this
-    version lives since the corrections and tell a reader to follow their own block until the README's lines change).
+  - **The release is made; the merge and agents_memory's release are the owner's** (no command of the dev worker's):
+    0.2.0 is tagged `v0.2.0` and released on the owner's word (R.2, 2026-12-04), so the four choices the candidate put
+    are answered and nothing waits on them. What stays: the owner's review and merge of pull request #3 and then #2
+    (`main` is `981a27c`, version 0.1.0, until then; both merges are fast-forwards), and the owner's word on a tag or a
+    release of agents_memory from `rescue/2026-11-21-memory-hardening` (its candidate is not prepared; 0.2.0 needs its
+    migration 0026 and `with_items`, and no released version carries them). The board's row is I-121. The dev worker's
+    I-120 (the README's Node version and a virtual environment) stays open and blocks no release.
   - **The debater's login** (I-068; it also closes condition 3's read canary and I-069 and I-070): a debater on this
     host cannot log in, because the CLI's own login is kept in settings a debater never loads. Put
     `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_BASE_URL` in the environment of the process
@@ -460,17 +472,19 @@ Current state of the repository for whoever picks it up next. Replace the
   clear (a one-off maintenance statement, and the owner's decision on the tags); and a replay after a purge, resolved on
   2026-11-28 (NEW-689). The plan and its findings register live here
   (`docs/plans/2026-11-21-three-layer-rescue/`).
-- **Next:** 0.2.0 is tagged and released on the owner's word (2026-12-03): the annotated tag `v0.2.0` is on the head of
-  this branch, the release commit (R.2), which makes the release notes and every record true for a published release; on
-  2026-12-03 the tag is pushed to GitHub and the release `v0.2.0` is published there with the notes as its body (the
-  release's [changelog](changelogs/2026-12-03-release-0.2.0.md) records what the remote answered). Nothing is merged: pull
-  request #3 is open, not merged and no reviewer asked, and `main` is `981a27c`, version 0.1.0, until the owner merges it
-  and then pull request #2. agents_memory is not released: its candidate is not prepared, and a tag or a release of it
-  waits on the owner's word, the word that released agents_debate having been offered for it alone. The release notes
-  name, as open, the gate's three owner items (I-001 the rotation, I-089 Docker's engine, I-068 the debater's login, each
-  below with its command) and the acceptance spec's verdict on the version, `DO NOT RELEASE`, which the owner's decision
-  overrode. The owner's rule stands behind them: agents_debate uses no CI, the local gate is the only gate, and GitHub
-  Actions are neither added, fixed, waited on nor reported (the goal's line 41). **The dev worker's, not blocking the
+- **Next:** 0.2.0 is tagged and released on the owner's word (2026-12-04): the annotated tag `v0.2.0` is on the release
+  commit (R.2), which was the head of this branch when the tag was made and makes the release notes and the records true
+  for a published release; on 2026-12-04 the branch is pushed, then the tag, and the release `v0.2.0` is published on
+  GitHub with the notes as its body (what the remote answered will be in the release's
+  [changelog](changelogs/2026-12-04-release-0.2.0.md), in the section the commit after the release adds). What the
+  release leaves is the owner's, at I-121: the merge of pull request #3 and then #2 (open, not merged and no reviewer
+  asked; `main` is `981a27c`, version 0.1.0, until then), and agents_memory, which is not released (its candidate is not
+  prepared; a tag or a release of it waits on the owner's word, the word that released agents_debate having been offered
+  for it alone). The release notes name, as open, the gate's three owner items (I-001 the rotation, I-089 Docker's
+  engine, I-068 the debater's login, each with its command in the owner's items above) and the acceptance spec's verdict
+  on the version, `DO NOT RELEASE`, which the owner's decision overrode. The owner's rule stands behind them:
+  agents_debate uses no CI, the local gate is the only gate, and GitHub Actions are neither added, fixed, waited on nor
+  reported (the goal's line 41). **The dev worker's, not blocking the
   release:** I-120 (the README's Node version and a virtual environment, the second
   half of I-117, which the corrections of 2026-11-30, `46fb6bd` and `39d5fd2`, closed for its first: the notes name the branch
   and the tag, and their Try it's step 2 clones the tag since). Before the candidate every plan row is done, wave O
@@ -492,9 +506,10 @@ Current state of the repository for whoever picks it up next. Replace the
   touches its file. The other rows wait on the owner, on a recurrence or on a file's growing. I-083's three rulings are
   limits accepted. The two pull requests are open for
   the owner's review (agents_debate #3, agents_memory #16); nothing is merged, and the review branch has grown since the
-  last push. On the [board](issues/README.md) the Open table holds 37 rows: 36 that wait, and I-032, which is listed
+  last push. On the [board](issues/README.md) the Open table holds 38 rows: 37 that wait, and I-032, which is listed
   there with a closed status. Each that waits, with why it is open and whose it is:
-  - **the owner's:** I-001 (the rotation, until which `secrets-history` fails); I-038 (D1 to D6 and the keys); I-060
+  - **the owner's:** I-121 (the merge of pull requests #3 and then #2, and a release of agents_memory, which 0.2.0 needs;
+    opened by the release); I-001 (the rotation, until which `secrets-history` fails); I-038 (D1 to D6 and the keys); I-060
     (a second machine); I-065 (the demo videos' call); I-068 (the debater's login); I-071 (a real remote agent); I-084
     (row 6.0's agreement); I-089 (Docker's engine); I-090 (the live stack for agents_memory's browser suite); I-091
     (three decisions on agents_memory's issues);
@@ -556,7 +571,7 @@ Current state of the repository for whoever picks it up next. Replace the
 
 | Date | Slice | Records |
 |---|---|---|
-| 2026-12-03 | Release of 0.2.0 on the owner's word: the annotated tag `v0.2.0` on the release commit at the head of the review branch, pushed, and the GitHub release published with the notes as its body; the notes and nine other documents made true for a published release (the tag, the date, the acceptance spec's verdict with the owner's decision over it); the gate's tier 1 on the release tree, red for the owner's two items as before; nothing merged, agents_memory not released | [changelog](changelogs/2026-12-03-release-0.2.0.md) · [the notes](release_notes_v0.2.0.md) · [tracker](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml) |
+| 2026-12-04 | Release of 0.2.0 on the owner's word: the annotated tag `v0.2.0` on the release commit, pushed, and the GitHub release published with the notes as its body; the notes and twelve other records made true for a published release (the tag, the date, the acceptance spec's verdict with the owner's decision over it); the read before the tag (four readers, seventy-four findings, a skeptic per Medium and High) fixed first, the plans board, the board's preamble, the tracker's status and the handoff's owner list among what it found; the gate's tier 1 on the release tree on 2026-12-03, FAIL for `secrets-history` with `container-audit` skipped, the owner's two items as before; nothing merged, agents_memory not released, both at I-121 | [changelog](changelogs/2026-12-04-release-0.2.0.md) · [the notes](release_notes_v0.2.0.md) · [tracker](plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.track.yaml) |
 | 2026-12-01 | Release candidate 0.2.0, the second pass, still not tagged: the correction made the release notes and the quick start of the README, the install guides and the deployment guide say where this version lives for a reader of the tag and for a reader of a plain clone, and took the account of the reference workflow out of the notes and out of `CHANGELOG.md` (the owner's rule: no CI, the local gate the only gate, GitHub Actions neither added, fixed, waited on nor reported); the lane's review (three Medium, three Low) and two readers of the notes (three Medium, eight Low; five Medium, eight Low) all fixed by the second and the third corrections, no skeptic having a High to read and no recheck; the gate with tier 2 on the final tree failing for the owner's two items as before; board rows I-117, I-118 and I-119 closed (the second as no row, the third into I-037's row) and I-120 opened for the README's two lines; nothing tagged, released or merged, the tag waiting on the owner's four choices | [changelog](changelogs/2026-11-30-release-candidate-0.2.0.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) · [the notes](release_notes_v0.2.0.md) |
 | 2026-11-30 | Release candidate 0.2.0 prepared, not tagged: the version 0.2.0 in every place that names it and one test holding them to it, `CHANGELOG.md`'s account of what changed since 0.1.0, the release notes and the freeze check built in one lane and cherry-picked onto the review branch with the two reads' two fixes; the lane's review (one Medium, seven Low) and a reader of the notes (one High, four Medium, eight Low) all fixed but the High, which the fix round was not asked about (I-117); the gate with tier 2 on the candidate's own tree failing for the owner's two items as before; board rows I-117 to I-119 opened; the tag, the release and any merge wait on the owner's four choices | [changelog](changelogs/2026-11-30-release-candidate-0.2.0.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) · [the notes](release_notes_v0.2.0.md) |
 | 2026-11-30 | Rescue wave O: the last small notes of waves M and N that were the dev worker's (I-108's two limits, I-109's three families, I-111, and two notes of I-113) built in one lane and cherry-picked onto the review branch with the two reviews' two fixes; one board row closed (I-111) and three kept open for what the rows left; the lane's review (two Low) fixed and the whole-system review of everything since `e3c4b3d` (one Medium and seven Low, no Critical or High: all ten fixed); the gate on the wave's tree failing for the owner's two items as before; board rows I-114 to I-116 opened; ruling F109 | [changelog](changelogs/2026-11-30-wave-o-the-last-small-notes.md) · [new findings](review/2026-11-21-three-layer-review/43-new-findings.md) · [board](issues/README.md) · [plans](plans/README.md) |

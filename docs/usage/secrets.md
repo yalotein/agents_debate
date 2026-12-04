@@ -67,7 +67,7 @@ container image; see [DEPLOYMENT.md](../DEPLOYMENT.md#docker).
 
 Debates live in schema `agents_debate` inside agents_memory's database, behind
 row-level security. Run once per database, after agents_memory's own migrate
-(it needs migration 0022), with `secrets.sh` sourced:
+(it needs migration 0026), with `secrets.sh` sourced:
 
 ```bash
 AM_PG_OWNER_DSN='postgresql://<owner>:<password>@<host>:5432/agents_memory' \

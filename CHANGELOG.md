@@ -10,10 +10,10 @@ Release-level history lives here; dated entries for individual changes live in [
 
 Nothing since 0.2.0.
 
-## [0.2.0] - 2026-12-03
+## [0.2.0] - 2026-12-04
 
 Prepared as a candidate on 2026-11-30, read a second time to 2026-12-01, and released on the owner's
-word on 2026-12-03: tagged `v0.2.0` on the head of the branch `review/2026-11-21-three-layer-review`,
+word on 2026-12-04: tagged `v0.2.0` on the head of the branch `review/2026-11-21-three-layer-review`,
 not yet merged into `main`. The section holds everything since 0.1.0: the three-layer rescue (its [plan](docs/plans/2026-11-21-three-layer-rescue/2026-11-21-three-layer-rescue.md)
 and its [dated entries](docs/changelogs/README.md) from 2026-11-21 on, which hold each change
 with its commit and its check) and what came before it on the same branch, the Codex provider
@@ -163,7 +163,7 @@ a 0.1.0 user must do are in [the release notes](docs/release_notes_v0.2.0.md).
   no secret field.
 - **The quick start.** agents_memory comes first, because it is required and there is no
   standalone mode; then the clone, the install, the web build, `secrets.env`, `provision`,
-  `migrate`, `serve --with-runner` and `doctor`. A 0.1.0 checkout is on `main`, which stays 0.1.0: in it `git fetch --tags && git checkout v0.2.0` moves it to the tag, published on 2026-12-03, then the install and the web build run again.
+  `migrate`, `serve --with-runner` and `doctor`. A 0.1.0 checkout is on `main`, which stays 0.1.0: in it `git fetch --tags && git checkout v0.2.0` moves it to the tag, published on 2026-12-04, then the install and the web build run again.
 - **Docker.** The 0.1.0 image was a shell for the old GUI with no CLI for debaters. The two
   images above replace it, and `scripts/scan_container.sh` builds and scans both with Trivy.
 - **The guides** were rewritten for this system: `README.md` and its mirror, the installation
@@ -320,3 +320,7 @@ earmarked for v0.2, so the tag is materially richer than this section.)
   `AGENTS_MEMORY_DSN` alone is not enough.
 - "Citations" are requested in prompts and format-checked by regex; no code
   fetches a link to verify it exists (see docs/resource_citations.md).
+
+[Unreleased]: https://github.com/yalotein/agents_debate/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/yalotein/agents_debate/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/yalotein/agents_debate/releases/tag/v0.1.0
