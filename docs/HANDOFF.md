@@ -9,7 +9,7 @@ Current state of the repository for whoever picks it up next. Replace the
   [changelog](changelogs/2026-11-28-rescue-final-state.md) gives each its evidence):
   1. *Every root cause and every NEW finding closed, or deferred with a written reason and an open issue row.*
      **Holds.** 47 of 48 root causes are closed; RC-01 is the owner's rotation, blocked at plan row 0.1 with its open
-     row (I-001). 987 new findings: 951 fixed and 36 open, each open one with its written reason and an open row.
+     row (I-001). 1015 new findings: 979 fixed and 36 open, each open one with its written reason and an open row.
   2. *Every wave's Check run and passing, or marked SKIPPED or blocked with the named owner item.* **Holds but for the
      owner's items:** the release's Check (R.2) is the gate's tier 1 on the release tree of 2026-12-03, failing for the owner's
      rotation with the audit skipped, and two reads before the tag; the release candidate's Check is the gate on the candidate's final tree, failing for the owner's two
@@ -562,7 +562,7 @@ Current state of the repository for whoever picks it up next. Replace the
     second road to it named on its row since the whole-system review of waves L to N: kept so that a recurrence has a
     row).
 - **New findings while working:**
-  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (987, 36 open: NEW-844 to NEW-987, the two reads before the tag, all closed; NEW-150 at I-060 and
+  [43-new-findings.md](review/2026-11-21-three-layer-review/43-new-findings.md) (1015, 36 open: NEW-844 to NEW-1015, the two reads before the tag and the read after the release, all closed; NEW-150 at I-060 and
   NEW-445 at I-065, the owner's; NEW-529 at I-076; NEW-534 at I-078; NEW-622 at I-081; NEW-691 at I-086; NEW-582 at
   I-090 and NEW-690 at I-091, with their issue rows in agents_memory; NEW-704 at I-082; NEW-711 to NEW-713 at I-094;
   NEW-729 and NEW-735 at I-102; NEW-732 at I-103; the six wave N left open, at rows wave O kept: NEW-745 at I-106,
@@ -574,7 +574,7 @@ Current state of the repository for whoever picks it up next. Replace the
   the second pass's own thirty-two, NEW-812 to NEW-843, are closed; and the read before the tag's seventy-four,
   NEW-844 to NEW-917, are closed: 68 fixed (`52a01f1` or `6914bb0`), one by the register's
   own rows, four findings that are readings of the coordinator's session, for which no log was kept (the changelog names
-  their five readings), and one unchanged by design; and the second read's seventy, NEW-918 to NEW-987, are closed: 67 fixed (`b1902cc`, two of them refuted by the skeptic and taken all the same), and 3 left as they were with a reason). Rulings F1-F109 are in the
+  their five readings), and one unchanged by design; and the second read's seventy, NEW-918 to NEW-987, are closed: 67 fixed (`b1902cc`, two of them refuted by the skeptic and taken all the same), and 3 left as they were with a reason; and the read after the release's twenty-eight, NEW-988 to NEW-1015, are closed: 28 fixed (`12324eb`, two of them refuted by the skeptic and taken all the same)). Rulings F1-F109 are in the
   [design README](plans/2026-11-21-three-layer-rescue/design/README.md); F109 came from wave O, F108 from wave N, which
   took F104 as the scrubber under the goal's rule, F104 to F107 from wave M and its review,
   F97 to F103 from wave L and its review, F85 to F96 from wave K, F83 and F84 from
