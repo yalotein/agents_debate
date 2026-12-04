@@ -30,7 +30,7 @@ _SUPPRESS_DEBATE_CONTENT = ContextVar("suppress_debate_content_output", default=
 def suppress_debate_content_output():
     """Hide private transcript/conclusion text from service stdout.
 
-    GUI sessions render this content in the authenticated browser. Keeping it
+    Browsers read this content through the authenticated API. Keeping it
     out of shared server logs prevents one user's topic or transcript from
     being exposed to service operators or other log readers. CLI hosts retain
     the existing console output by default.
@@ -48,8 +48,7 @@ def print_stage_header(stage: str, title: Optional[str] = None):
         "init": "🎬 Initialization",
         "opening": "🎤 Opening Statements",
         "rebuttal": "⚔️ Rebuttal Stage",
-        "counter": "🔄 Counter-Rebuttal",
-        "additional": "➕ Additional Arguments",
+        "cross_exam": "🔄 Cross-Examination",
         "closing": "📝 Closing Statements",
         "concluded": "🏁 Debate Ended",
     }
@@ -95,15 +94,15 @@ def print_debate_message(message: DebateMessage, state: Optional[DebateState] = 
             style = "bold cyan"
             prefix = f"⚪ [{agent_name}]"
 
-    # Print speaker
-    console.print(f"[{style}]{prefix}[/{style}]", end="")
+    # Print speaker. The name is the host's own text, with whatever brackets it holds: a
+    # Text is never read as markup (ADSEC-4).
+    console.print(Text(prefix, style=style), end="")
 
     # Print stage and round
     stage_emoji = {
         "opening": "🎤",
         "rebuttal": "⚔️",
-        "counter": "🔄",
-        "additional": "➕",
+        "cross_exam": "🔄",
         "closing": "📝",
     }.get(message["stage"], "💬")
 
@@ -139,7 +138,8 @@ def print_debate_summary(state: DebateState):
         speaks = agent_state["speaks_count"]
         status = "✅ Active" if agent_state["is_active"] else "❌ Muted"
 
-        table.add_row(name, stance_emoji, str(speaks), status)
+        # The name is the host's own text, never markup (ADSEC-4, ADFIX-10)
+        table.add_row(Text(name), stance_emoji, str(speaks), status)
 
     console.print(table)
 
@@ -148,16 +148,12 @@ def print_debate_summary(state: DebateState):
     console.print(f"[dim]Debate rounds: {state['current_round']}[/dim]")
     console.print(f"[dim]Current stage: {state['current_stage'].value}[/dim]")
 
-    # Print termination status
+    # Print termination status. There is no early stop (B16): a debate that
+    # has not terminated has no score to show.
     term_status = state["termination_status"]
     if term_status["should_terminate"]:
         reason = term_status["reason"] or "Unknown reason"
         console.print(f"\n[yellow]⚠️ Debate terminated: {reason}[/yellow]")
-    else:
-        console.print(
-            f"\n[dim]Flow-control consensus score: {term_status['consensus_level']:.1%}[/dim]"
-        )
-        console.print(f"[dim]Convergence score: {term_status['convergence_score']:.1%}[/dim]")
 
     console.print()
 
@@ -191,20 +187,20 @@ def print_conclusion(conclusion: str, consensus_level: Optional[float] = None):
 
 
 def print_error(message: str):
-    """Print error message"""
-    console.print(f"[red]❌ Error: {message}[/red]")
+    """Print error message (as text: a message may hold a seat's name and its brackets)"""
+    console.print(Text(f"❌ Error: {message}"), style="red")
 
 
 def print_warning(message: str):
     """Print warning message"""
-    console.print(f"[yellow]⚠️ Warning: {message}[/yellow]")
+    console.print(Text(f"⚠️ Warning: {message}"), style="yellow")
 
 
 def print_info(message: str):
     """Print info message"""
-    console.print(f"[dim]ℹ️ {message}[/dim]")
+    console.print(Text(f"ℹ️ {message}"), style="dim")
 
 
 def print_success(message: str):
     """Print success message"""
-    console.print(f"[green]✅ {message}[/green]")
+    console.print(Text(f"✅ {message}"), style="green")

@@ -6,61 +6,33 @@ Call Claude Code Agent through CLI.
 import json
 import os
 import shutil
-import signal
 import subprocess
-import threading
 import tempfile
 import time
 from datetime import datetime
 from typing import List, Optional
 
+from agents_debate.i18n import tr
 from agents_debate.providers.base import AgentProvider, AgentResult
+from agents_debate.providers.process import (
+    READY_KINDS,
+    TIMEOUT_ERROR,
+    CliProcess,
+    child_environment,
+    cli_said,
+)
 
-_MAX_CLAUDE_OUTPUT_BYTES = 8 * 1024 * 1024
 _MAX_CLAUDE_TIMEOUT_RETRIES = 1
 _CLAUDE_RETRY_BACKOFF_SECONDS = 0.25
+_PROBE_TIMEOUT_SECONDS = 60
+_LOGIN_HELP = (
+    "export the Claude CLI's login variables in the shell that starts agents_debate, "
+    "or set CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`"
+)
 
 
 def _claude_retry_backoff(attempt: int) -> None:
     time.sleep(_CLAUDE_RETRY_BACKOFF_SECONDS * (2**attempt))
-
-
-_CLAUDE_CHILD_ENV = {
-    "PATH",
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "SYSTEMROOT",
-    "WINDIR",
-    "COMSPEC",
-    "PATHEXT",
-    "TMP",
-    "TEMP",
-    "TMPDIR",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "XDG_CONFIG_HOME",
-    "ANTHROPIC_API_KEY",
-    "ANTHROPIC_AUTH_TOKEN",
-    "ANTHROPIC_BASE_URL",
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "NODE_EXTRA_CA_CERTS",
-    "SSL_CERT_FILE",
-    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
-}
-
-
-def _claude_child_environment() -> dict[str, str]:
-    """Build a minimal environment for the Claude CLI child process.
-
-    In particular, do not inherit unrelated model-provider, database, or
-    deployment credentials from the hosting application.
-    """
-    allowed = {name.upper() for name in _CLAUDE_CHILD_ENV}
-    return {name: value for name, value in os.environ.items() if name.upper() in allowed}
 
 
 class ClaudeCodeProvider(AgentProvider):
@@ -69,14 +41,19 @@ class ClaudeCodeProvider(AgentProvider):
     Call Claude Code Agent through Claude CLI.
     """
 
-    #: Debate text is untrusted input (Feishu group members, GUI interrupts,
-    #: other agents), so shell, file, task, fetch, and skill tools are denied by
-    #: default. WebSearch is controlled independently by ``web_search``.
+    sees_tools = True  # the stream carries the WebSearch results
+
+    #: Debate text is untrusted input (people in the room, imported archives,
+    #: other agents). The sandbox is an allow list (see ``_tool_policy_args``);
+    #: this deny list is the second lock. WebSearch is controlled by ``web_search``.
     DEFAULT_DISALLOWED_TOOLS = [
         "Bash",
         "Read",
+        "Grep",
+        "Glob",
         "Write",
         "Edit",
+        "NotebookEdit",
         "Task",
         "WebFetch",
         "Skill",
@@ -121,9 +98,8 @@ class ClaudeCodeProvider(AgentProvider):
         else:
             self.disallowed_tools = list(disallowed_tools)
         self.permission_mode = permission_mode
-        # Handle to the in-flight claude subprocess (Popen) so stop() can
-        # kill a running speech immediately instead of waiting for timeout
-        self._current_proc: Optional[subprocess.Popen[bytes]] = None
+        # The in-flight child, so stop() can kill a running speech at once.
+        self._process = CliProcess("claude", "Claude Code CLI")
         # Scratch cwd for speeches. Running in the server's checkout gave the
         # agent the repository as its working directory; a debater needs none.
         self._scratch_dir: Optional[str] = None
@@ -137,26 +113,8 @@ class ClaudeCodeProvider(AgentProvider):
         return self._scratch_dir
 
     def stop(self):
-        """Kill the in-flight claude subprocess tree, if any.
-
-        Called by the GUI on stop/interrupt so the debate reacts immediately
-        instead of after the current speech finishes. Kills the whole process
-        group (the CLI spawns children that inherit the stdout pipe; killing
-        only the parent would leave communicate() blocked on those orphans).
-        """
-        proc = self._current_proc
-        if proc is not None:
-            try:
-                # start_new_session makes the child PID its process-group ID.
-                # Kill the group even if the direct child exited while a
-                # descendant still holds one of its pipes open.
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError, OSError):
-                if proc.poll() is None:
-                    try:
-                        proc.kill()
-                    except Exception:
-                        pass
+        """Kill the in-flight claude process tree, if any; no retry may start."""
+        self._process.stop()
 
     def cleanup(self):
         """Stop any in-flight call and remove the scratch directory.
@@ -173,11 +131,15 @@ class ClaudeCodeProvider(AgentProvider):
         return "Claude Code"
 
     def readiness(self) -> "tuple[bool, str]":
-        """Check binary, version command, and authenticated CLI state.
+        """Check the binary, then prove one sandboxed call can log in.
 
-        Output from ``claude auth status`` is deliberately never included in
-        the returned reason because it can contain machine/account metadata.
+        ``claude auth status`` reads the operator's settings, which a debater
+        (``--setting-sources ""``) cannot, so the probe is a tiny ``claude -p``
+        call with the speech flags. Its output is never put in the reason
+        because it can contain account metadata.
         """
+        if "claude" in READY_KINDS:
+            return True, "ready"
         resolved = shutil.which(self.claude_path)
         if resolved is None:
             candidate = os.path.expanduser(self.claude_path)
@@ -190,31 +152,55 @@ class ClaudeCodeProvider(AgentProvider):
                 capture_output=True,
                 text=True,
                 timeout=5,
-                env=_claude_child_environment(),
+                env=child_environment("claude"),
             )
             if version.returncode != 0:
                 return False, "Claude Code CLI version check failed; update or reinstall it"
 
-            auth = subprocess.run(
-                [resolved, "auth", "status"],
+            probe = subprocess.run(
+                [
+                    resolved,
+                    "-p",
+                    "--output-format",
+                    "json",
+                    "--permission-mode",
+                    self.permission_mode,
+                    "--model",
+                    self.model or "haiku",
+                    "--tools",
+                    "",
+                    "--strict-mcp-config",
+                    "--setting-sources",
+                    "",
+                ],
+                input="ok",
                 capture_output=True,
                 text=True,
-                timeout=10,
-                env=_claude_child_environment(),
+                timeout=_PROBE_TIMEOUT_SECONDS,
+                cwd=self._work_dir(None),
+                env=child_environment("claude"),
             )
-            if auth.returncode != 0:
-                return False, "Claude Code CLI is not logged in"
-            try:
-                status = json.loads(auth.stdout)
-            except json.JSONDecodeError:
-                return False, "Claude Code CLI returned an unreadable authentication status"
-            if status.get("loggedIn") is not True:
-                return False, "Claude Code CLI is not logged in"
-            return True, "ready"
         except FileNotFoundError:
             return False, "Claude Code CLI disappeared during preflight"
         except subprocess.TimeoutExpired:
             return False, "Claude Code CLI preflight timed out"
+        try:
+            envelope = json.loads(probe.stdout)
+        except json.JSONDecodeError:
+            envelope = None
+        text = str(envelope.get("result", "")).lower() if isinstance(envelope, dict) else ""
+        failed = (
+            not isinstance(envelope, dict)
+            or envelope.get("type") != "result"
+            or bool(envelope.get("is_error"))
+        )
+        login_words = ("login", "auth", "api key", "token")
+        if "not logged in" in text or (failed and any(word in text for word in login_words)):
+            return False, tr("cli.runner.not_logged_in", "en")
+        if failed:
+            return False, f"Claude Code CLI test call failed; check the network, or {_LOGIN_HELP}"
+        READY_KINDS.add("claude")
+        return True, "ready"
 
     def is_available(self) -> bool:
         """Return whether the CLI is installed, responsive, and logged in."""
@@ -224,102 +210,8 @@ class ClaudeCodeProvider(AgentProvider):
     def _run_cli(
         self, cmd: List[str], instruction: str, work_dir: Optional[str]
     ) -> "tuple[Optional[str], Optional[str]]":
-        """Run the CLI as its own session so stop() can kill the tree.
-
-        Returns (stdout, None) on completion, or (None, error) when the
-        timeout fired (the process group is killed first, so orphaned
-        children cannot hold the stdout pipe open).
-        """
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            cwd=self._work_dir(work_dir),
-            start_new_session=True,
-            env=_claude_child_environment(),
-        )
-        self._current_proc = proc
-        stdout_buffer = bytearray()
-        output_limit_exceeded = threading.Event()
-
-        def drain_stdout() -> None:
-            assert proc.stdout is not None
-            while True:
-                chunk = proc.stdout.read(64 * 1024)
-                if not chunk:
-                    return
-                if len(stdout_buffer) + len(chunk) > _MAX_CLAUDE_OUTPUT_BYTES:
-                    output_limit_exceeded.set()
-                    return
-                stdout_buffer.extend(chunk)
-
-        def send_instruction() -> None:
-            assert proc.stdin is not None
-            try:
-                proc.stdin.write(instruction.encode("utf-8"))
-                proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                pass
-            finally:
-                try:
-                    proc.stdin.close()
-                except OSError:
-                    pass
-
-        stdout_reader = threading.Thread(target=drain_stdout, daemon=True)
-        stdin_writer = threading.Thread(target=send_instruction, daemon=True)
-        stdout_reader.start()
-        stdin_writer.start()
-        deadline = time.monotonic() + self.timeout
-        try:
-            while True:
-                if output_limit_exceeded.is_set():
-                    self.stop()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                    stdout_reader.join(timeout=1)
-                    return None, (
-                        "Claude Code CLI output exceeded the "
-                        f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
-                    )
-                if time.monotonic() >= deadline:
-                    self.stop()
-                    try:
-                        proc.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                    stdout_reader.join(timeout=1)
-                    return None, f"Execution timeout (exceeded {self.timeout} seconds)"
-                if proc.poll() is not None and not stdout_reader.is_alive():
-                    break
-                time.sleep(0.01)
-
-            stdout_reader.join(timeout=1)
-            stdin_writer.join(timeout=1)
-            # The child can exit in the same scheduling window that the
-            # reader detects an oversized final chunk. The main loop may
-            # observe `proc.poll()` and a stopped reader before re-checking
-            # the event, so re-check after joining to preserve the bounded
-            # output failure instead of parsing an empty/truncated success.
-            if output_limit_exceeded.is_set():
-                self.stop()
-                return None, (
-                    "Claude Code CLI output exceeded the " f"{_MAX_CLAUDE_OUTPUT_BYTES}-byte limit"
-                )
-            stdout = bytes(stdout_buffer).decode("utf-8")
-            if proc.returncode != 0:
-                return None, f"Claude Code CLI exited with status {proc.returncode}"
-            return stdout, None
-        except UnicodeDecodeError:
-            return None, "Claude Code CLI output was not valid UTF-8"
-        finally:
-            if self._current_proc is proc:
-                self._current_proc = None
+        """One CLI attempt through the shared child-process runner."""
+        return self._process.run(cmd, instruction, self._work_dir(work_dir), self.timeout)
 
     def _run_cli_with_retry(
         self, cmd: List[str], instruction: str, work_dir: Optional[str]
@@ -330,12 +222,14 @@ class ClaudeCodeProvider(AgentProvider):
         partial stdout is discarded by ``_run_cli``; callers receive only one
         completed response, so the debate node can submit at most one speech.
         A timeout may still have consumed provider tokens before termination.
+        A stop() during the call ends it without a retry.
         """
+        self._process.begin_call()
         for attempt in range(_MAX_CLAUDE_TIMEOUT_RETRIES + 1):
             stdout, error = self._run_cli(cmd, instruction, work_dir)
-            if error is None or not error.startswith("Execution timeout"):
+            if error is None or not error.startswith(TIMEOUT_ERROR):
                 return stdout, error
-            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES:
+            if attempt == _MAX_CLAUDE_TIMEOUT_RETRIES or self._process.stop_requested():
                 return None, error
             _claude_retry_backoff(attempt)
         raise AssertionError("unreachable")
@@ -343,65 +237,11 @@ class ClaudeCodeProvider(AgentProvider):
     def call_agent(
         self, instruction: str, system_prompt: Optional[str] = None, work_dir: Optional[str] = None
     ) -> AgentResult:
-        """Call Claude Code Agent
-
-        Args:
-            instruction: User instruction
-            system_prompt: System prompt (for setting persona)
-            work_dir: Working directory
-
-        Returns:
-            AgentResult containing result and trajectory
-        """
-        start_time = datetime.now()
-
-        try:
-            # Build command
-            cmd = [
-                self.claude_path,
-                "-p",  # Non-interactive mode
-                "--output-format",
-                "json",  # JSON output
-                "--permission-mode",
-                self.permission_mode,  # Permission mode
-            ]
-
-            if self.model:
-                cmd.extend(["--model", self.model])
-
-            if self.allowed_tools:
-                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
-
-            if self.disallowed_tools:
-                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
-
-            if system_prompt:
-                cmd.extend(["--append-system-prompt", system_prompt])
-
-            if work_dir:
-                cmd.extend(["--add-dir", work_dir])
-
-            # Popen + own session: the GUI's stop button must be able to
-            # kill an in-flight speech immediately (see _run_cli).
-            stdout, error = self._run_cli_with_retry(cmd, instruction, work_dir)
-            if error is not None:
-                return AgentResult(
-                    success=False, result="", trajectory=[], metadata={}, error=error
-                )
-
-            # Parse output
-            return self._parse_output(stdout or "", start_time)
-
-        except Exception as e:
-            return AgentResult(
-                success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
-            )
+        """Call Claude Code Agent; a speech streams, so its search results are seen (DISC-09)."""
+        return self.call_agent_streaming(instruction, system_prompt, work_dir)
 
     def _parse_output(self, output: str, start_time: datetime) -> AgentResult:
-        """Parse Claude output
-
-        Claude's stream-json output is multi-line JSON, needs line-by-line parsing.
-        """
+        """Parse Claude output (`json` or multi-line `stream-json`), line by line."""
         trajectory = []
         final_result = ""
         session_id = None
@@ -424,6 +264,18 @@ class ClaudeCodeProvider(AgentProvider):
                     session_id = data.get("session_id")
 
                 elif msg_type == "result":
+                    if data.get("is_error"):
+                        # An error envelope's `result` is an error text, not a speech.
+                        subtype = str(data.get("subtype", "unknown"))[:64]
+                        said = data.get("result")
+                        return AgentResult(
+                            success=False,
+                            result="",
+                            trajectory=trajectory,
+                            metadata={"provider": "claude_code"},
+                            error=f"Claude Code CLI reported an error ({subtype})"
+                            + (f"; it said {cli_said(said)}" if said else ""),
+                        )
                     # Final result
                     final_result = data.get("result", "")
                     # `--output-format json` returns one result envelope with
@@ -474,6 +326,28 @@ class ClaudeCodeProvider(AgentProvider):
             # ... more tools
         ]
 
+    def _tool_policy_args(self) -> List[str]:
+        """Allow-list sandbox: WebSearch or no built-in tool at all.
+
+        ``--tools`` limits the built-in tools to the named ones, and
+        ``--strict-mcp-config`` plus ``--setting-sources ""`` keep the
+        operator's MCP servers, settings, hooks and permission rules out of the
+        debater. A block list alone let a debater read files outside its
+        scratch folder with Grep (measured, plan fact R10).
+        """
+        args = [
+            "--tools",
+            "WebSearch" if self.supports_web_research() else "",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+        ]
+        if self.allowed_tools:
+            args.extend(["--allowedTools", ",".join(self.allowed_tools)])
+        if self.disallowed_tools:
+            args.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+        return args
+
     def supports_web_research(self) -> bool:
         """Return whether WebSearch is enabled by this instance's tool policy."""
         if "WebSearch" in self.disallowed_tools:
@@ -507,11 +381,7 @@ class ClaudeCodeProvider(AgentProvider):
             if self.model:
                 cmd.extend(["--model", self.model])
 
-            if self.allowed_tools:
-                cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
-
-            if self.disallowed_tools:
-                cmd.extend(["--disallowedTools", ",".join(self.disallowed_tools)])
+            cmd.extend(self._tool_policy_args())
 
             if system_prompt:
                 cmd.extend(["--append-system-prompt", system_prompt])
@@ -521,72 +391,18 @@ class ClaudeCodeProvider(AgentProvider):
 
             stdout, error = self._run_cli_with_retry(cmd, instruction, work_dir)
             if error is not None:
+                # A CLI that ran out of its time fails AGENT_TIMEOUT, the outcome's own code, as an
+                # a2a seat's does. Before, the child's sentence was the error, the seat kept no code
+                # and its turn was stored AGENT_FAILED (ADENG-7).
                 return AgentResult(
-                    success=False, result="", trajectory=[], metadata={}, error=error
-                )
+                    success=False, result="", trajectory=[], metadata={},
+                    error="AGENT_TIMEOUT" if error.startswith(TIMEOUT_ERROR) else error,
+                )  # fmt: skip
 
-            return self._parse_streaming_output(stdout or "", start_time)
+            # One parser for both formats, so an is_error envelope fails here too.
+            return self._parse_output(stdout or "", start_time)
 
         except Exception as e:
             return AgentResult(
                 success=False, result="", trajectory=[], metadata={}, error=f"Call failed: {e!s}"
             )
-
-    def _parse_streaming_output(self, output: str, start_time: datetime) -> AgentResult:
-        """Parse streaming output
-
-        stream-json format contains complete execution trajectory:
-        - thinking: Thought process
-        - tool_use: Tool calls
-        - tool_result: Tool results
-        - text: Text output
-        - result: Final result
-        """
-        trajectory = []
-        final_result = ""
-        session_id = None
-        num_turns = 0
-        duration_ms = 0
-        cost_usd = 0.0
-
-        for line in output.strip().split("\n"):
-            if not line:
-                continue
-
-            try:
-                data = json.loads(line)
-                trajectory.append(data)
-
-                msg_type = data.get("type")
-
-                if msg_type == "system" and data.get("subtype") == "init":
-                    session_id = data.get("session_id")
-
-                elif msg_type == "result":
-                    final_result = data.get("result", "")
-                    num_turns = data.get("num_turns", 0)
-                    duration_ms = data.get("duration_ms", 0)
-                    cost_usd = data.get("total_cost_usd", 0.0)
-
-            except json.JSONDecodeError:
-                continue
-
-        end_time = datetime.now()
-        actual_duration_ms = int((end_time - start_time).total_seconds() * 1000)
-        valid_result = isinstance(final_result, str) and bool(final_result.strip())
-
-        return AgentResult(
-            success=valid_result,
-            result=final_result if valid_result else "",
-            trajectory=trajectory,
-            metadata={
-                "provider": "claude_code",
-                "session_id": session_id,
-                "output_lines": len(trajectory),
-            },
-            duration_ms=duration_ms or actual_duration_ms,
-            num_turns=num_turns,
-            cost_usd=cost_usd,
-            session_id=session_id,
-            error=None if valid_result else "Claude Code CLI returned no valid final result",
-        )

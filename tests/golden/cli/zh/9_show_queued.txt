@@ -1,0 +1,15 @@
+exit 0
+--- stdout
+ID：<id>
+标题：Adopt X
+辩题：Should we adopt X?
+状态：queued
+等待：运行器启动辩论
+语言：en
+创建者：<user>
+创建时间：<time>
+席位：
+  1. Ana (support, claude_code)
+  2. Ben (oppose, claude_code, sonnet)
+  3. Judge (judge, claude_code)
+--- stderr

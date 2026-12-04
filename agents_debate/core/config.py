@@ -7,63 +7,39 @@ Configuration system:
 - All participants are user-configurable with sensible defaults
 """
 
-from enum import Enum
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-MAX_AGENTS = 6
+from agents_debate.i18n import resolve_debate_language, tr
+
+#: The limits the engine, the debate service and the web form share (I-061), named once here: the
+#: service's request bounds are read from them, and the web form's from the service's schema.
+#: Debater seats: 2 to 8 (design 10 section 6, design 11 section 5); the judge is not counted.
+MAX_AGENTS = 8
 MAX_TOPIC_CHARS = 2_000
+MAX_BRIEF_CHARS = 20_000  # the decision brief (design 10 section 4)
 MAX_ROLE_CHARS = 3_000
-MAX_INTERRUPT_CHARS = 2_000
-
-
-class AIProvider(str, Enum):
-    """AI Provider type"""
-
-    OPENROUTER = "openrouter"
-    ANTHROPIC = "anthropic"
-    OPENAI = "openai"
-    MINIMAX = "minimax"
-
-
-class TerminationCondition(str, Enum):
-    """Termination condition type"""
-
-    CONSENSUS = "consensus"  # Consensus reached
-    MAX_ROUNDS = "max_rounds"  # Maximum rounds reached
-    CONVERGENCE = "convergence"  # Viewpoint convergence
-    EXPLICIT = "explicit"  # Explicit termination
+#: Speaker names the engine writes its own transcript lines under, in the case they are compared
+#: in: the room's notes (Human), its notices (System, Moderator) and the verdict (Judge). An agent
+#: may not take one, or those lines are read as the agent's speeches and its turns are passed
+#: over (ADENG-6).
+ENGINE_LINE_NAMES = ("human", "system", "moderator", "judge")
 
 
 class TerminationConfig(BaseModel):
-    """Termination condition configuration"""
+    """Termination condition configuration.
+
+    The word-overlap early stop is gone (decision B16). The early stop reads
+    claim-ledger facts only and never fires on an empty ledger (design 11
+    section 5): it skips to the closing round, and the judge still runs.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     max_rounds: int = Field(default=5, ge=1, le=20, description="Maximum debate rounds")
-    consensus_threshold: float = Field(
-        default=0.95,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "High single-round overlap threshold (0-1); sustained lower overlap is "
-            "controlled separately by convergence_threshold and idle_rounds"
-        ),
-    )
-    convergence_threshold: float = Field(
-        default=0.85,
-        ge=0.0,
-        le=1.0,
-        description="Convergence threshold (0-1), above this value indicates viewpoints have converged",
-    )
-    idle_rounds: int = Field(
-        default=2,
-        ge=1,
-        le=5,
-        description="Terminate after this many consecutive rounds with no new viewpoints",
-    )
-    enable_early_termination: bool = Field(
-        default=True,
-        description="Allow early termination (when consensus or convergence is reached)",
+    early_stop: bool = Field(
+        default=True, description="Skip to the closing round once the claim ledger settles"
     )
 
 
@@ -71,7 +47,10 @@ class AgentConfig(BaseModel):
     """Single agent configuration
 
     All fields have sensible defaults - can be instantiated empty.
+    Unknown fields are an error, so a misspelt setting never runs silently.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(
         default="",
@@ -82,13 +61,9 @@ class AgentConfig(BaseModel):
         default="neutral", description="Stance: support, oppose, neutral (default: neutral)"
     )
     role: str = Field(
-        default="辩论参与者",
+        default="",
         max_length=MAX_ROLE_CHARS,
-        description="Role description (default: generic participant)",
-    )
-    is_human: bool = Field(
-        default=False,
-        description="Whether this is a human participant (human inputs statements interactively)",
+        description="Role description (empty: the debate language's generic participant)",
     )
     system_prompt: Optional[str] = Field(
         default=None,
@@ -100,61 +75,23 @@ class AgentConfig(BaseModel):
         max_length=12_000,
         description="Per-agent fixed system rules; defaults to the shared built-in rule text",
     )
-    temperature: float = Field(default=0.7, ge=0.0, le=1.0, description="Generation temperature")
+    provider: Optional[Literal["claude_code", "codex", "connected", "human", "a2a"]] = Field(
+        default=None,
+        description="Agent CLI for this seat; None uses the debate's provider. connected and"
+        " human seats are answered through turns.submit, a2a seats by a remote A2A server; all"
+        " three run only in the runner",
+    )
     model: Optional[str] = Field(
         default=None,
         max_length=200,
-        description="Specify the model to use (overrides global configuration)",
-    )
-
-
-class MemoryConfig(BaseModel):
-    """agents_memory configuration"""
-
-    enabled: Optional[bool] = Field(
-        default=None,
-        description="Enable/disable shared memory; None auto-enables when AGENTS_MEMORY_DSN is set",
-    )
-    dsn: Optional[str] = Field(
-        default=None, max_length=4_096, description="Database connection string"
-    )
-    api_key: Optional[str] = Field(default=None, max_length=4_096, description="API key")
-    tenant: str = Field(default="agents_debate", max_length=128, description="Tenant name")
-    user: str = Field(default="debate_system", max_length=128, description="Username")
-    semantic_index_enabled: bool = Field(
-        default=True,
-        description=(
-            "Use the optional tenant-scoped semantic index. Disable in multi-user "
-            "deployments unless the index provides a verified user filter."
-        ),
-    )
-    auto_store: bool = Field(default=True, description="Automatically store important arguments")
-
-
-class FlowControlConfig(BaseModel):
-    """LLM used for debate flow control (early-stop judgment + final summary).
-
-    Debate participants are ProviderAgents (Claude Code CLI or Codex CLI) and never use
-    this. A separate lightweight LLM call judges whether the debate has
-    converged (early termination) and writes the final conclusion. When no
-    key is configured, everything falls back to the built-in heuristics.
-    """
-
-    provider: str = Field(
-        default="openrouter",
-        max_length=100,
-        description="LLM provider: openrouter | anthropic | openai | minimax",
-    )
-    model: Optional[str] = Field(
-        default=None, max_length=200, description="Model name (provider-specific)"
-    )
-    api_key: Optional[str] = Field(
-        default=None, max_length=4_096, description="API key (env var takes priority)"
+        description="Model for this seat's CLI (overrides provider_config['model'])",
     )
 
 
 class WorkspaceConfig(BaseModel):
     """Workspace configuration for pre-debate background information"""
+
+    model_config = ConfigDict(extra="forbid")
 
     background_docs: List[str] = Field(
         default_factory=list,
@@ -197,8 +134,13 @@ class DebateConfig(BaseModel):
     topic: str = Field(max_length=MAX_TOPIC_CHARS, description="Debate topic")
     description: Optional[str] = Field(
         default=None,
-        max_length=10_000,
+        max_length=MAX_BRIEF_CHARS,
         description="Human decision brief: decision goal, context, constraints, priorities, and requested output",
+    )
+
+    language: Optional[Literal["en", "zh"]] = Field(
+        default=None,
+        description="Debate language; left out it is settled from the topic (Han character: zh)",
     )
 
     # Agent configuration
@@ -211,31 +153,10 @@ class DebateConfig(BaseModel):
         default_factory=TerminationConfig, description="Termination condition configuration"
     )
 
-    # AI Provider configuration
-    ai_provider: AIProvider = Field(default=AIProvider.OPENROUTER, description="AI Provider")
-    model: str = Field(
-        default="anthropic/claude-3-5-sonnet:beta", max_length=200, description="Model to use"
-    )
-    api_key: Optional[str] = Field(
-        default=None,
-        max_length=4_096,
-        description="API key (environment variables take priority)",
-    )
+    # Agent CLI configuration
     provider_config: Optional[dict] = Field(
         default=None,
-        description="Provider Agent configuration (e.g. {'model': 'sonnet', 'timeout': 300, 'allowed_tools': [...]})",
-    )
-
-    # Shared memory configuration
-    memory: MemoryConfig = Field(
-        default_factory=MemoryConfig, description="Shared memory configuration"
-    )
-
-    # Flow-control LLM configuration (early-stop judgment + final summary)
-    flow_control: Optional[FlowControlConfig] = Field(
-        default=None,
-        description="Optional LLM for termination judgment and conclusion; "
-        "None = heuristics only",
+        description="Debate CLI settings: only model, web_search and timeout (e.g. {'model': 'sonnet', 'timeout': 300})",
     )
 
     # Workspace configuration
@@ -243,25 +164,11 @@ class DebateConfig(BaseModel):
         default=None, description="Pre-debate background information and context"
     )
 
-    # Speaker order configuration
-    shuffle_speakers: bool = Field(
-        default=False, description="Randomize speaker order each round (reduces order bias)"
-    )
-    shuffle_seed: Optional[int] = Field(
-        default=None,
-        description="Random seed for reproducibility (None = use timestamp for true random)",
-    )
-
     # Other configuration
-    enable_research: bool = Field(
-        default=True,
-        description="Let agents research before speaking (web tools for ProviderAgent, "
-        "a research prompt for DebateAgent)",
-    )
     timeout: int = Field(default=300, ge=30, le=600, description="Single round timeout (seconds)")
     verbose: bool = Field(default=True, description="Output detailed logs")
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     @model_validator(mode="after")
     def validate_debate_identity(self) -> "DebateConfig":
@@ -273,12 +180,21 @@ class DebateConfig(BaseModel):
         if len(self.agents) > MAX_AGENTS:
             raise ValueError(f"agents must contain at most {MAX_AGENTS} participants")
 
+        # Settled once, here: the reply and the stored state carry en or zh.
+        self.language = resolve_debate_language(self.language, self.topic)
         for index, agent in enumerate(self.agents, start=1):
             agent.name = agent.name.strip() or f"Agent_{index}"
+            if not agent.role.strip():
+                agent.role = tr("prompt.default_role", self.language)
 
         normalized_names = [agent.name.casefold() for agent in self.agents]
         if len(normalized_names) != len(set(normalized_names)):
             raise ValueError("agent names must be unique (case-insensitive)")
+        for name in normalized_names:
+            if name in ENGINE_LINE_NAMES:
+                raise ValueError(
+                    f"agent name {name!r} is one the engine writes its own lines under"
+                )
         return self
 
 

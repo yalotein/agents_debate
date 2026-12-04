@@ -1,0 +1,189 @@
+"""What happens to a seat's answer: its footer, citations, and the failure circuit."""
+
+import hashlib
+import logging
+from typing import Any, Optional
+
+from langgraph.types import Command
+
+from agents_debate.core.state import (
+    DebateState,
+    append_messages,
+    create_message,
+    silent_seat_letters,
+)
+from agents_debate.i18n import state_lang, tr
+from agents_debate.protocol import evidence
+from agents_debate.protocol.footer import parse_speech
+from agents_debate.protocol.ledger import apply_footer, room_entries
+from agents_debate.protocol.stages import misses
+from agents_debate.utils.display import print_warning
+
+logger = logging.getLogger(__name__)
+
+
+#: Consecutive speech failures before an agent is deactivated. A dead
+#: provider otherwise loops forever: the moderator keeps selecting it and
+#: the transcript fills with "(Speech failed: ...)" (review 2026-10-04 H-04).
+MAX_CONSECUTIVE_FAILURES = 3
+
+
+def speech_message(
+    agent: Any, response: str, state: DebateState, resources: list, checker: Any = None
+) -> Any:
+    """An accepted speech as a transcript message: the prose as its content, the footer read
+    into metadata (design 11 section 3), its sources' evidence states beside it (section 6)
+    and the prose's ``resources`` link-checked in the same per-speech budget. ``content_sha256``
+    covers the text as sent."""
+    speech = parse_speech(response)
+    sees = getattr(getattr(agent, "provider", None), "sees_tools", False)
+    research = getattr(agent, "last_research_status", None) if sees else None
+    states, resources = evidence.check(speech.footer, resources, checker, research)
+    message = create_message(
+        agent_name=agent.name, content=speech.prose, state=state, resources=resources
+    )
+    meta = message["metadata"]
+    meta.update(
+        ledger_parse=speech.parse, content_sha256=hashlib.sha256(response.encode()).hexdigest()
+    )
+    if speech.footer is not None:
+        meta["footer"] = speech.footer
+        meta["evidence"] = states
+    if speech.code:  # the seat's next instruction repeats the format with this code
+        meta["footer_code"] = speech.code
+    research_status = getattr(agent, "last_research_status", None)
+    if research_status:
+        meta["web_research"] = research_status
+    return message
+
+
+def letter_of(state: DebateState, name: str) -> Optional[str]:
+    seat = state["agents"].get(name)
+    return seat.get("letter") if seat else None
+
+
+def with_room(state: DebateState, name: str, notes: list) -> list:
+    """The ledger with the room's questions and flags this turn carries (design 11 4.3, 4.4)."""
+    log, letter = list(state.get("ledger") or []), letter_of(state, name)
+    return [*log, *room_entries(log, notes, letter, state["current_round"])] if letter else log
+
+
+def ledgered(agent: Any, message: Any, state: DebateState, log: list) -> list:
+    """The ledger after an accepted speech: its footer applied item by item, and the duties its
+    instruction listed recorded, so a broken footer is no way out of one (design 11 4.2). What
+    the footer left out of its stage's ask is stored as ``ledger_misses`` (section 5)."""
+    told = list(getattr(agent, "last_obligations", None) or [])
+    meta = message["metadata"]
+    meta["obligations"] = told
+    stage = getattr(message["stage"], "value", message["stage"])
+    meta["ledger_misses"] = misses(stage, meta.get("footer"), told)
+    letter = letter_of(state, agent.name)
+    if not letter:
+        return log
+    active = [str(a.get("letter")) for a in state["agents"].values() if a["is_active"]]
+    silent = [s for s in silent_seat_letters(state, log) if s != letter]
+    footer = meta.get("footer")
+    if footer is not None:  # claims and replies carry their sources with the measured states
+        footer = {**footer, "sources": meta["evidence"]}
+    dropped_items: list[dict[str, str]] = []
+    new, meta["ledger_dropped"] = apply_footer(
+        log, letter, message["round_number"], stage, footer, told, active,
+        silent=silent, dropped_items=dropped_items,
+    )  # fmt: skip
+    if dropped_items:
+        meta["ledger_dropped_items"] = dropped_items
+    return [*log, *new]
+
+
+def human_interrupt_message(raw: str, state: DebateState):
+    """A human interrupt as a transcript message.
+
+    The transcript keeps the human's own words, in the debate's language;
+    ``history_entries`` fences them as data when it makes an entry of a message, and the judge
+    and a debater's ``stage_view`` join those entries into their prompts.
+    """
+    message = create_message(agent_name="Human", content=raw, state=state)
+    message["metadata"]["interrupt"] = True
+    return message
+
+
+def room_messages(notes: list, state: DebateState) -> list:
+    """Interventions from the room as transcript messages, in their order, each with its sender."""
+    messages = []
+    for note in notes:
+        message = human_interrupt_message(note["text"], state)
+        message["metadata"].update(
+            sender=note["sender"], kind=note["kind"], intervention_id=note["id"]
+        )
+        messages.append(message)
+    return messages
+
+
+def room_context(notes: list) -> Optional[str]:
+    """What the next speaker is handed; ProviderAgent fences it as untrusted input."""
+    if not notes:
+        return None
+    lines = [f"{n['sender']} ({n['kind']}): {n['text']}" for n in notes]
+    return "People in the room said, in this order:\n" + "\n".join(lines)
+
+
+def failed_speech_command(
+    agent: Any, state: DebateState, consumed_human_messages: list, ledger: Optional[list] = None
+) -> Command[Any]:
+    """Record a failed speech in the debate language and count it for the circuit.
+
+    *consumed_human_messages* are interventions already taken from the room;
+    they still reach the transcript, ahead of the failure line.
+    *ledger* holds the room's questions and flags that turn carried.
+    """
+    agent_name = agent.name
+    error_message = create_message(
+        agent_name=agent_name,
+        content=tr("transcript.speech_failed", state_lang(state)),
+        state=state,
+    )
+    error_message["metadata"]["speech_failed"] = True  # the text is in the debate language
+    if getattr(agent, "last_error_code", None):  # e.g. SPEECH_TOO_LONG, for the stored event
+        error_message["metadata"]["error_code"] = agent.last_error_code
+    research_status = getattr(agent, "last_research_status", None)
+    if research_status:
+        error_message["metadata"]["web_research"] = research_status
+
+    # Circuit breaker: after MAX_CONSECUTIVE_FAILURES in a row,
+    # deactivate the agent so the moderator stops selecting it.
+    updated_agents = state["agents"].copy()
+    circuit_opened = False
+    recovery_probe_failed = False
+    if agent_name in updated_agents:
+        agent_state = updated_agents[agent_name]
+        failures = agent_state.get("consecutive_failures", 0) + 1
+        agent_state["consecutive_failures"] = failures
+        recovery_probe_failed = agent_state.get("circuit_state", "closed") == "half_open"
+        circuit_opened = failures >= MAX_CONSECUTIVE_FAILURES or recovery_probe_failed
+        if circuit_opened:
+            agent_state["circuit_state"] = "open"
+            agent_state["circuit_reopen_round"] = state.get("current_round", 0) + 1
+            agent_state["is_active"] = False
+    # Said on the failure line, so the runner can store the mute as its own event (ADENG-3).
+    error_message["metadata"]["circuit_opened"] = circuit_opened
+
+    new_messages = append_messages(state, *consumed_human_messages, error_message)
+    if circuit_opened:
+        lang = state_lang(state)
+        if recovery_probe_failed:
+            reason = tr("transcript.circuit.probe_failed", lang)
+        else:
+            reason = tr("transcript.circuit.failures", lang, n=MAX_CONSECUTIVE_FAILURES)
+        print_warning(f"Agent circuit opened ({reason})")
+        new_messages.append(
+            create_message(
+                agent_name="System",
+                content=tr("transcript.circuit.open", lang, name=agent_name, reason=reason),
+                state=state,
+            )
+        )
+
+    update = {"messages": new_messages, "agents": updated_agents}
+    if ledger is not None:
+        update["ledger"] = ledger
+    return Command(update=update, goto="moderator")

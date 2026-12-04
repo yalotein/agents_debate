@@ -4,7 +4,6 @@ This is a simplified entry point to quickly start a new debate.
 """
 
 import argparse
-import os
 import sys
 
 from dotenv import load_dotenv
@@ -20,20 +19,8 @@ def build_debate_config(
     max_rounds=3,
     provider_config=None,
 ):
-    """Build the debate config, honoring MODERATOR_LLM_* for flow control.
-
-    With MODERATOR_LLM_PROVIDER set, no provider/api_key is pinned and the
-    orchestrator reads the MODERATOR_LLM_* variables itself (so this script
-    runs without a MINIMAX key). Without them, the legacy MINIMAX default
-    applies — kept for existing .env setups.
-    """
-    from agents_debate.core.config import AIProvider, DebateConfig, TerminationConfig
-
-    flow_kwargs = {}
-    if not os.getenv("MODERATOR_LLM_PROVIDER", "").strip():
-        flow_kwargs = {
-            "ai_provider": AIProvider.MINIMAX,
-        }
+    """Build the debate config. Debaters and the judge run on the agent CLI."""
+    from agents_debate.core.config import DebateConfig, TerminationConfig
 
     return DebateConfig(
         topic=topic,
@@ -41,7 +28,6 @@ def build_debate_config(
         agents=participants or [],
         termination=TerminationConfig(max_rounds=max_rounds),
         provider_config=provider_config or {},
-        **flow_kwargs,
     )
 
 
@@ -62,7 +48,7 @@ def quick_debate(
     # process environment.
     load_dotenv()
 
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import AgentConfig
 
     # ==================== Configure Your Debate ====================
@@ -76,25 +62,21 @@ def quick_debate(
             name="Dr. Sociologist",
             stance="neutral",
             role="A sociologist researching social inequality and welfare systems, concerned with social justice and vulnerable group rights",
-            temperature=0.7,
         ),
         AgentConfig(
             name="Prof. Economist",
             stance="neutral",
             role="An economist valuing market efficiency, fiscal sustainability, and incentive mechanisms",
-            temperature=0.7,
         ),
         AgentConfig(
             name="Tech Founder",
             stance="neutral",
             role="A tech company founder focused on innovation, competition, and economic development",
-            temperature=0.7,
         ),
         AgentConfig(
             name="Union Representative",
             stance="neutral",
             role="A union representative protecting worker rights, concerned with working conditions and income security",
-            temperature=0.7,
         ),
     ]
 
@@ -111,7 +93,7 @@ def quick_debate(
     console.print(f"[dim]Max rounds: {MAX_ROUNDS}[/dim]\n")
 
     # Create orchestrator (using the selected CLI-backed Provider Agent)
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
+    orchestrator = DebateOrchestrator(provider_type=provider_type)
 
     # Create configuration
     config = build_debate_config(
@@ -148,7 +130,10 @@ def main(argv: list[str] | None = None) -> int:
         "--provider",
         choices=["claude_code", "codex"],
         default="claude_code",
-        help="Debater CLI provider (default: claude_code)",
+        help=(
+            "Debater CLI provider (default: claude_code; codex runs only with AD_ENABLE_CODEX=1 "
+            "and where its read canary prints REFUSED, ruling F35)"
+        ),
     )
     parser.add_argument(
         "--no-web-search", action="store_true", help="Disable live web research for debater turns"

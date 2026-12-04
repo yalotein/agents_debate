@@ -9,8 +9,8 @@ This document captures common mistakes made during development and their solutio
 ### ✅ Correct Architecture
 
 **Debate Participants (Debating Agents):**
-- **Must use**: `FeishuProviderAgent` or `ProviderAgent`
-- **Provider**: Claude Code CLI or Codex CLI; Codex runs in a read-only sandbox
+- **Must use**: `ProviderAgent`
+- **Provider**: Claude Code CLI; Codex CLI is offered only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host (ruling F35). Its read-only sandbox blocks writes, not reads, so the runner asks that canary when it starts and offers the kind only then, the service refuses a `codex` seat (`NO_RUNNER_FOR_KIND`) while no such runner is live, and the in-process `CodexProvider` asks it too, as `agents-debate seat --provider codex` does in its own process, before its first turn, refused while the canary prints other than REFUSED; a Codex CLI that is not logged in gives INCONCLUSIVE and no Codex seat runs
 - **Why**: CLI-backed participants can generate a complete turn; available research tools depend on the selected CLI and its configuration
 
 **Controller Nodes:**
@@ -32,20 +32,15 @@ This document captures common mistakes made during development and their solutio
 ### Correct Configuration Example
 
 ```python
-from agents_debate.agents.feishu_provider_agent import create_feishu_provider_agent
+from agents_debate.agents import create_provider_agent
 
-# ✅ CORRECT - Using Claude Code CLI
-agent = create_feishu_provider_agent(
+# ✅ CORRECT - Using Claude Code CLI (tools and permissions come from the operator, never a config)
+agent = create_provider_agent(
     name="Bot_1",
-    feishu_provider=bot,
-    chat_id=chat_id,
+    persona="AI Supporter",
     stance="support",
-    role="AI Supporter",
     provider_type="claude_code",
-    provider_config={
-        "allowed_tools": ["WebSearch", "WebFetch", "Bash"],
-        "permission_mode": "bypassPermissions"
-    }
+    provider_config={"web_search": True},
 )
 ```
 
@@ -71,29 +66,17 @@ Claude responds with:
 
 ### ✅ The Solution
 
-Add permission configuration to `ClaudeCodeProvider`:
+Turn on web search, the one tool a debater gets (`--allowedTools WebSearch`):
 
 ```python
-# In provider_config:
-provider_config = {
-    "permission_mode": "bypassPermissions",
-    "allowed_tools": [
-        "WebSearch",
-        "WebFetch",
-        "Bash",
-        "Read",
-        "mcp__firecrawl-mcp__*",
-        "mcp__web-search-prime__*"
-    ]
-}
+provider_config = {"web_search": True}  # the default
 ```
 
-This translates to CLI arguments:
-```bash
-claude -p \
-  --permission-mode bypassPermissions \
-  --allowedTools WebSearch,WebFetch,Bash,Read
-```
+A config takes only `model`, `web_search` and `timeout`. `permission_mode`,
+`allowed_tools`, `disallowed_tools` and binary paths are refused with
+`ValueError` on every path (`DebateConfig`, `create_provider_agent`,
+`create_provider`): tools and permissions are the operator's, never a caller's
+(ruling F11). Never give a debater `Bash` or `bypassPermissions`.
 
 ---
 
@@ -168,12 +151,9 @@ With proper tool configuration, agents search first:
 ### 1. Always Specify Provider Config
 
 ```python
-# ✅ GOOD
-provider_config = {
-    "allowed_tools": [...],
-    "permission_mode": "bypassPermissions"
-}
-agent = create_feishu_provider_agent(..., provider_config=provider_config)
+# ✅ GOOD: model, web_search and timeout (a DebateConfig's provider_config may set no other key)
+provider_config = {"web_search": True, "timeout": 180}
+agent = create_provider_agent(..., provider_config=provider_config)
 ```
 
 ### 2. Use Structured Citation Prompts
@@ -279,9 +259,9 @@ For some tasks, completion verification requires user inspection:
 
 ## Related Files
 
-- `agents/feishu_provider_agent.py` - Correct agent implementation
+- `agents/provider_agent.py` - Correct agent implementation
 - `providers/claude_code_provider.py` - Provider with tool configuration
-- `examples/demo_feishu_provider_agent.py` - Working example
-- `core/message_gateway.py` - Interrupt and message handling
+- `examples/run_provider_debate.py` - Working example
+- `core/message_gateway.py` - The GUI's interrupt and message handling
 
 Related: [[apps/agents_debate/docs/plans/20260807_hitl_feishu_optimization|hitl-feishu optimization plan]], [[apps/agents_debate/docs/plans/progress_summary_20260814|2026-08-14 provider migration summary]], [[apps/agents_debate/docs/learning/feishu_bot_message_issue_fix|feishu bot message fix]]

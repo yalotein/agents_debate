@@ -1,6 +1,6 @@
 # 2026-09-04 · Docker image cannot run a debate
 
-Status: open, deferred past v0.1 · Priority: P2 · Owner: unassigned
+Status: closed (the 2026-11-21 rescue plan, row 10.2, 2026-11-23: `7369363`, `3ae56bf`) · Priority: P2 · Owner: unassigned
 Source: [review C-07](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#critical)
 · Plan: [M5](../plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
 
@@ -48,3 +48,7 @@ asserts `claude --version` inside it.
 - [Hardening changelog](../changelogs/2026-09-04-hardening-m1-m4.md)
 - [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m5-m6|harden-and-fix M5-M6 changelog]]
 - [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]]
+
+## Closed
+
+The [board](README.md) closed I-015 when the 2026-11-21 rescue plan's row 10.2 built the runner image; this status line was set to match the board on 2026-11-27.

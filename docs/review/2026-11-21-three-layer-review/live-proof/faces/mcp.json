@@ -1,0 +1,463 @@
+[
+ {
+  "step": "tools_list",
+  "call": "stdio: tools/list {}",
+  "ok": true,
+  "tool": "tools/list",
+  "names": [
+   "debate_create",
+   "debate_list",
+   "debate_get",
+   "debate_update",
+   "debate_start",
+   "debate_pause",
+   "debate_resume",
+   "debate_stop",
+   "debate_intervene",
+   "debate_events",
+   "debate_seat_assign",
+   "debate_turn_next",
+   "debate_turn_submit",
+   "debate_turn_decline",
+   "debate_agent_register",
+   "debate_agent_list",
+   "debate_agent_get",
+   "debate_agent_check",
+   "debate_result",
+   "debate_ledger",
+   "debate_publish_memory",
+   "debate_doctor"
+  ]
+ },
+ {
+  "step": "pause",
+  "call": "stdio: debate_pause {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804'}",
+  "ok": true,
+  "tool": "debate_pause",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804"
+  },
+  "error": null,
+  "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+  "status": "paused",
+  "answer": "{\"id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"title\": \"\", \"topic\": \"Should the team split its test suite?\", \"language\": \"en\", \"status\": \"paused\", \"status_reason\": null, \"created_by\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\", \"created_at\": \"2026-11-26T14:03:44.804302Z\", \"ended_at\": null, \"round\": 1, \"rounds\": 3, \"seats_by_kind\": {\"claude_code\": 2, \"connected\": 1, \"a2a\": 1, \"human\": 1}, \"imported\": false, \"from_debate_id\": null, \"workspace_id\": \"team_fe7d4836cdf44253933d55d314d88804\", \"brief\": \"\", \"config\": {\"limits\": {\"max_pause_minutes\": 1440, \"max_duration_minutes\": 120}, \"memory\": {\"share_with_remote\": false}, \"rounds\": 3, \"early_stop\": true, \"web_search\": false, \"interventions\": \"all\"}, \"started_at\": \"2026-11-26T14:03:47.768546Z\", \"last_seq\": 16, \"seats\": [{\"name\": \"Ada\", \"stance\": \"support\", \"kind\": \"claude_code\", \"role\": \"\", \"model\": \"haiku\", \"agent\": null, \"id\": \"a6091d6a-0efa-4b27-9027-7d85c080b6ee\", \"position\": 0, \"status\": \"active\", \"agent_id\": null, \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Bo\", \"stance\": \"oppose\", \"kind\": \"connected\", \"role\": \"\", \"model\": null, \"agent\": \"bo-box\", \"id\": \"99aaea4e-24c4-4d68-b681-ebb4efb0e92e\", \"position\": 1, \"status\": \"active\", \"agent_id\": \"526a3610-83d8-43f1-a3d6-425fe6edcc40\", \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Cy\", \"stance\": \"neutral\", \"kind\": \"a2a\", \"role\": \"\", \"model\": null, \"agent\": \"cy-remote\", \"id\": \"2aafb536-94bd-44fd-ab9a-89a4fdff2e58\", \"position\": 2, \"status\": \"active\", \"agent_id\": \"3e2a2526-99e4-437c-a8a2-79511b7289ce\", \"user_id\": null, \"external\": \"127.0.0.1\", \"imported_provider\": null}, {\"name\": \"Lin\", \"stance\": \"oppose\", \"kind\": \"human\", \"role\": \"\", \"model\": null, \"agent\": null, \"id\": \"e50f7351-1c4a-447b-b699-0cd7acc52820\", \"position\": 3, \"status\": \"active\", \"agent_id\": null, \"user_id\": \"736a5dd4-c630-42ee-aa4e-7e10ae86646d\", \"external\": null, \"imported_provider\": null}, {\"name\": \"Judge\", \"stance\": \"judge\", \"kind\": \"claude_code\", \"role\": \"\","
+ },
+ {
+  "step": "intervention",
+  "call": "stdio: debate_intervene {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804', 'text': 'A note through MCP: the flaky-test rate is still unmeasured.', 'kind': 'comment'}",
+  "ok": true,
+  "tool": "debate_intervene",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804",
+   "text": "A note through MCP: the flaky-test rate is still unmeasured.",
+   "kind": "comment"
+  },
+  "error": null,
+  "status": "queued",
+  "intervention_id": "28d17049-7b37-4dcf-a88c-2f9833135a96",
+  "answer": "{\"intervention_id\": \"28d17049-7b37-4dcf-a88c-2f9833135a96\", \"status\": \"queued\", \"event_seq\": 17}"
+ },
+ {
+  "step": "get",
+  "call": "stdio: debate_get {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804'}",
+  "ok": true,
+  "tool": "debate_get",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804"
+  },
+  "error": null,
+  "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+  "status": "paused",
+  "answer": "{\"id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"title\": \"\", \"topic\": \"Should the team split its test suite?\", \"language\": \"en\", \"status\": \"paused\", \"status_reason\": null, \"created_by\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\", \"created_at\": \"2026-11-26T14:03:44.804302Z\", \"ended_at\": null, \"round\": 1, \"rounds\": 3, \"seats_by_kind\": {\"claude_code\": 2, \"connected\": 1, \"a2a\": 1, \"human\": 1}, \"imported\": false, \"from_debate_id\": null, \"workspace_id\": \"team_fe7d4836cdf44253933d55d314d88804\", \"brief\": \"\", \"config\": {\"limits\": {\"max_pause_minutes\": 1440, \"max_duration_minutes\": 120}, \"memory\": {\"share_with_remote\": false}, \"rounds\": 3, \"early_stop\": true, \"web_search\": false, \"interventions\": \"all\"}, \"started_at\": \"2026-11-26T14:03:47.768546Z\", \"last_seq\": 17, \"seats\": [{\"name\": \"Ada\", \"stance\": \"support\", \"kind\": \"claude_code\", \"role\": \"\", \"model\": \"haiku\", \"agent\": null, \"id\": \"a6091d6a-0efa-4b27-9027-7d85c080b6ee\", \"position\": 0, \"status\": \"active\", \"agent_id\": null, \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Bo\", \"stance\": \"oppose\", \"kind\": \"connected\", \"role\": \"\", \"model\": null, \"agent\": \"bo-box\", \"id\": \"99aaea4e-24c4-4d68-b681-ebb4efb0e92e\", \"position\": 1, \"status\": \"active\", \"agent_id\": \"526a3610-83d8-43f1-a3d6-425fe6edcc40\", \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Cy\", \"stance\": \"neutral\", \"kind\": \"a2a\", \"role\": \"\", \"model\": null, \"agent\": \"cy-remote\", \"id\": \"2aafb536-94bd-44fd-ab9a-89a4fdff2e58\", \"position\": 2, \"status\": \"active\", \"agent_id\": \"3e2a2526-99e4-437c-a8a2-79511b7289ce\", \"user_id\": null, \"external\": \"127.0.0.1\", \"imported_provider\": null}, {\"name\": \"Lin\", \"stance\": \"oppose\", \"kind\": \"human\", \"role\": \"\", \"model\": null, \"agent\": null, \"id\": \"e50f7351-1c4a-447b-b699-0cd7acc52820\", \"position\": 3, \"status\": \"active\", \"agent_id\": null, \"user_id\": \"736a5dd4-c630-42ee-aa4e-7e10ae86646d\", \"external\": null, \"imported_provider\": null}, {\"name\": \"Judge\", \"stance\": \"judge\", \"kind\": \"claude_code\", \"role\": \"\","
+ },
+ {
+  "step": "http_face",
+  "call": "http: debate_resume {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804'}",
+  "ok": true,
+  "tool": "debate_resume",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804"
+  },
+  "error": null,
+  "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+  "status": "running",
+  "answer": "{\"id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"title\": \"\", \"topic\": \"Should the team split its test suite?\", \"language\": \"en\", \"status\": \"running\", \"status_reason\": null, \"created_by\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\", \"created_at\": \"2026-11-26T14:03:44.804302Z\", \"ended_at\": null, \"round\": 1, \"rounds\": 3, \"seats_by_kind\": {\"claude_code\": 2, \"connected\": 1, \"a2a\": 1, \"human\": 1}, \"imported\": false, \"from_debate_id\": null, \"workspace_id\": \"team_fe7d4836cdf44253933d55d314d88804\", \"brief\": \"\", \"config\": {\"limits\": {\"max_pause_minutes\": 1440, \"max_duration_minutes\": 120}, \"memory\": {\"share_with_remote\": false}, \"rounds\": 3, \"early_stop\": true, \"web_search\": false, \"interventions\": \"all\"}, \"started_at\": \"2026-11-26T14:03:47.768546Z\", \"last_seq\": 18, \"seats\": [{\"name\": \"Ada\", \"stance\": \"support\", \"kind\": \"claude_code\", \"role\": \"\", \"model\": \"haiku\", \"agent\": null, \"id\": \"a6091d6a-0efa-4b27-9027-7d85c080b6ee\", \"position\": 0, \"status\": \"active\", \"agent_id\": null, \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Bo\", \"stance\": \"oppose\", \"kind\": \"connected\", \"role\": \"\", \"model\": null, \"agent\": \"bo-box\", \"id\": \"99aaea4e-24c4-4d68-b681-ebb4efb0e92e\", \"position\": 1, \"status\": \"active\", \"agent_id\": \"526a3610-83d8-43f1-a3d6-425fe6edcc40\", \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Cy\", \"stance\": \"neutral\", \"kind\": \"a2a\", \"role\": \"\", \"model\": null, \"agent\": \"cy-remote\", \"id\": \"2aafb536-94bd-44fd-ab9a-89a4fdff2e58\", \"position\": 2, \"status\": \"active\", \"agent_id\": \"3e2a2526-99e4-437c-a8a2-79511b7289ce\", \"user_id\": null, \"external\": \"127.0.0.1\", \"imported_provider\": null}, {\"name\": \"Lin\", \"stance\": \"oppose\", \"kind\": \"human\", \"role\": \"\", \"model\": null, \"agent\": null, \"id\": \"e50f7351-1c4a-447b-b699-0cd7acc52820\", \"position\": 3, \"status\": \"active\", \"agent_id\": null, \"user_id\": \"736a5dd4-c630-42ee-aa4e-7e10ae86646d\", \"external\": null, \"imported_provider\": null}, {\"name\": \"Judge\", \"stance\": \"judge\", \"kind\": \"claude_code\", \"role\": \"\""
+ },
+ {
+  "step": "events",
+  "call": "stdio: debate_events {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804', 'limit': 200}",
+  "ok": true,
+  "tool": "debate_events",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804",
+   "limit": 200
+  },
+  "error": null,
+  "items": [
+   {
+    "seq": 1,
+    "type": "debate.created"
+   },
+   {
+    "seq": 2,
+    "type": "seat.assigned"
+   },
+   {
+    "seq": 3,
+    "type": "memory.recalled"
+   },
+   {
+    "seq": 4,
+    "type": "debate.queued"
+   },
+   {
+    "seq": 5,
+    "type": "debate.started"
+   },
+   {
+    "seq": 6,
+    "type": "round.started"
+   },
+   {
+    "seq": 7,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 8,
+    "type": "seat.assigned"
+   },
+   {
+    "seq": 9,
+    "type": "seat.assigned"
+   },
+   {
+    "seq": 10,
+    "type": "control.paused"
+   },
+   {
+    "seq": 11,
+    "type": "control.resumed"
+   },
+   {
+    "seq": 12,
+    "type": "intervention.posted"
+   },
+   {
+    "seq": 13,
+    "type": "intervention.posted"
+   },
+   {
+    "seq": 14,
+    "type": "control.paused"
+   },
+   {
+    "seq": 15,
+    "type": "control.resumed"
+   },
+   {
+    "seq": 16,
+    "type": "control.paused"
+   },
+   {
+    "seq": 17,
+    "type": "intervention.posted"
+   },
+   {
+    "seq": 18,
+    "type": "control.resumed"
+   },
+   {
+    "seq": 19,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 20,
+    "type": "claim.added"
+   },
+   {
+    "seq": 21,
+    "type": "claim.added"
+   },
+   {
+    "seq": 22,
+    "type": "question.added"
+   },
+   {
+    "seq": 23,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 24,
+    "type": "intervention.delivered"
+   },
+   {
+    "seq": 25,
+    "type": "intervention.delivered"
+   },
+   {
+    "seq": 26,
+    "type": "intervention.delivered"
+   },
+   {
+    "seq": 27,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 28,
+    "type": "claim.added"
+   },
+   {
+    "seq": 29,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 30,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 31,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 32,
+    "type": "claim.added"
+   },
+   {
+    "seq": 33,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 34,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 35,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 36,
+    "type": "claim.added"
+   },
+   {
+    "seq": 37,
+    "type": "round.started"
+   },
+   {
+    "seq": 38,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 39,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 40,
+    "type": "reply.added"
+   },
+   {
+    "seq": 41,
+    "type": "claim.status_changed"
+   },
+   {
+    "seq": 42,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 43,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 44,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 45,
+    "type": "reply.added"
+   },
+   {
+    "seq": 46,
+    "type": "claim.status_changed"
+   },
+   {
+    "seq": 47,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 48,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 49,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 50,
+    "type": "reply.added"
+   },
+   {
+    "seq": 51,
+    "type": "question.answered"
+   },
+   {
+    "seq": 52,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 53,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 54,
+    "type": "reply.added"
+   },
+   {
+    "seq": 55,
+    "type": "claim.status_changed"
+   },
+   {
+    "seq": 56,
+    "type": "reply.added"
+   },
+   {
+    "seq": 57,
+    "type": "claim.status_changed"
+   },
+   {
+    "seq": 58,
+    "type": "reply.added"
+   },
+   {
+    "seq": 59,
+    "type": "question.added"
+   },
+   {
+    "seq": 60,
+    "type": "round.started"
+   },
+   {
+    "seq": 61,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 62,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 63,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 64,
+    "type": "reply.added"
+   },
+   {
+    "seq": 65,
+    "type": "turn.offered"
+   },
+   {
+    "seq": 66,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 67,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 68,
+    "type": "reply.added"
+   },
+   {
+    "seq": 69,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 70,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 71,
+    "type": "turn.claimed"
+   },
+   {
+    "seq": 72,
+    "type": "speech.accepted"
+   },
+   {
+    "seq": 73,
+    "type": "blind_spot.added"
+   },
+   {
+    "seq": 74,
+    "type": "blind_spot.added"
+   },
+   {
+    "seq": 75,
+    "type": "blind_spot.added"
+   },
+   {
+    "seq": 76,
+    "type": "blind_spot.added"
+   },
+   {
+    "seq": 77,
+    "type": "result.ready"
+   },
+   {
+    "seq": 78,
+    "type": "debate.completed"
+   }
+  ],
+  "answer": "{\"items\": [{\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 1, \"type\": \"debate.created\", \"at\": \"2026-11-26T14:03:44.804302Z\", \"actor\": {\"kind\": \"user\", \"id\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\"}, \"round\": null, \"seat_id\": null, \"payload\": {\"status\": \"draft\"}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 2, \"type\": \"seat.assigned\", \"at\": \"2026-11-26T14:03:44.826866Z\", \"actor\": {\"kind\": \"user\", \"id\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\"}, \"round\": null, \"seat_id\": null, \"payload\": {\"seat_id\": \"e50f7351-1c4a-447b-b699-0cd7acc52820\", \"user_id\": \"736a5dd4-c630-42ee-aa4e-7e10ae86646d\", \"position\": 3}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 3, \"type\": \"memory.recalled\", \"at\": \"2026-11-26T14:03:47.680159Z\", \"actor\": {\"kind\": \"user\", \"id\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\"}, \"round\": null, \"seat_id\": null, \"payload\": {\"gaps\": [], \"lines\": [], \"method\": \"title\", \"status\": \"none\", \"carried\": [], \"investigations\": [], \"shared_with_remote\": false}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 4, \"type\": \"debate.queued\", \"at\": \"2026-11-26T14:03:47.680159Z\", \"actor\": {\"kind\": \"user\", \"id\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\"}, \"round\": null, \"seat_id\": null, \"payload\": {}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 5, \"type\": \"debate.started\", \"at\": \"2026-11-26T14:03:47.768546Z\", \"actor\": {\"kind\": \"runner\", \"id\": \"<host>:50639:cd50db\"}, \"round\": 0, \"seat_id\": null, \"payload\": {\"epoch\": 1, \"runner_id\": \"<host>:50639:cd50db\"}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 6, \"type\": \"round.started\", \"at\": \"2026-11-26T14:03:47.929710Z\", \"actor\": {\"kind\": \"runner\", \"id\": \"<host>:50639:cd50db\"}, \"round\": 1, \"seat_id\": null, \"payload\": {\"stage\": \"opening\"}}, {\"v\": 1, \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"seq\": 7, \"type\": \"turn.claimed\", \"at\": \"2026-11-26T1"
+ },
+ {
+  "step": "result",
+  "call": "stdio: debate_result {'debate_id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804'}",
+  "ok": true,
+  "tool": "debate_result",
+  "arguments": {
+   "debate_id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804"
+  },
+  "error": null,
+  "status": "completed",
+  "schema": "debate-result/1",
+  "answer": "{\"schema\": \"debate-result/1\", \"debate_id\": \"9e488400-dc42-4532-9542-c07b4d7d8e37\", \"topic\": \"Should the team split its test suite?\", \"language\": \"en\", \"status\": \"completed\", \"status_reason\": \"max_rounds\", \"started_at\": \"2026-11-26T14:03:47.768546Z\", \"ended_at\": \"2026-11-26T14:04:12.428389Z\", \"rounds\": 3, \"seats\": [{\"seat_id\": \"a6091d6a-0efa-4b27-9027-7d85c080b6ee\", \"letter\": \"A\", \"name\": \"Ada\", \"stance\": \"support\", \"kind\": \"claude_code\", \"model\": \"haiku\", \"external\": false, \"speeches\": 3, \"failures\": 0}, {\"seat_id\": \"99aaea4e-24c4-4d68-b681-ebb4efb0e92e\", \"letter\": \"B\", \"name\": \"Bo\", \"stance\": \"oppose\", \"kind\": \"connected\", \"model\": null, \"external\": false, \"speeches\": 3, \"failures\": 0}, {\"seat_id\": \"2aafb536-94bd-44fd-ab9a-89a4fdff2e58\", \"letter\": \"C\", \"name\": \"Cy\", \"stance\": \"neutral\", \"kind\": \"a2a\", \"model\": null, \"external\": true, \"speeches\": 3, \"failures\": 0}, {\"seat_id\": \"e50f7351-1c4a-447b-b699-0cd7acc52820\", \"letter\": \"D\", \"name\": \"Lin\", \"stance\": \"oppose\", \"kind\": \"human\", \"model\": null, \"external\": false, \"speeches\": 3, \"failures\": 0}, {\"seat_id\": \"4c430474-b6a3-40e1-986b-79df0cab5539\", \"letter\": null, \"name\": \"Judge\", \"stance\": \"judge\", \"kind\": \"claude_code\", \"model\": \"haiku\", \"external\": false, \"speeches\": 0, \"failures\": 0}], \"synthesis\": {\"method\": \"judge_seat\", \"text\": \"1. Agreed: the unit layer benefits from a split.\\n2. Contested: whether a split run hides failures.\\n3. Conceded: the halving of CI time (seat A).\\n4. Unanswered attacks: none.\\n5. Blind spots: nobody measured the flaky-test rate.\\n6. Recommendation: try the split for one release while the full run stays on.\", \"recommendation\": \"Try the split for one release while the full run stays on.\", \"confidence\": 0.6, \"decisive_claims\": [\"A1\", \"B1\"], \"decided\": true, \"reason\": null}, \"positions\": [{\"seat\": \"A\", \"stance\": \"support\", \"position\": \"Split by layer, and keep the full run nightly until a split run has caught a regression\", \"confidence\": 0.6, \"would_change_my_mind\": \"A split run that hide"
+ },
+ {
+  "step": "create",
+  "call": "stdio: debate_create {'topic': 'Should a draft come through MCP?', 'seats': [{'name': 'Ana', 'stance': 'support', 'kind': 'claude_code'}, {'name': 'Ben', 'stance': 'oppose', 'kind': 'claude_code'}], 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804'}",
+  "ok": true,
+  "tool": "debate_create",
+  "arguments": {
+   "topic": "Should a draft come through MCP?",
+   "seats": [
+    {
+     "name": "Ana",
+     "stance": "support",
+     "kind": "claude_code"
+    },
+    {
+     "name": "Ben",
+     "stance": "oppose",
+     "kind": "claude_code"
+    }
+   ],
+   "workspace_id": "team_fe7d4836cdf44253933d55d314d88804"
+  },
+  "error": null,
+  "id": "4e83e6ea-8324-49fd-b37e-3866c489b2f5",
+  "status": "draft",
+  "answer": "{\"id\": \"4e83e6ea-8324-49fd-b37e-3866c489b2f5\", \"title\": \"\", \"topic\": \"Should a draft come through MCP?\", \"language\": \"en\", \"status\": \"draft\", \"status_reason\": null, \"created_by\": \"2be96888-3d53-4cf3-88c2-f94b02d819c7\", \"created_at\": \"2026-11-26T14:04:15.724550Z\", \"ended_at\": null, \"round\": 0, \"rounds\": 5, \"seats_by_kind\": {\"claude_code\": 2}, \"imported\": false, \"from_debate_id\": null, \"workspace_id\": \"team_fe7d4836cdf44253933d55d314d88804\", \"brief\": \"\", \"config\": {\"limits\": {\"max_pause_minutes\": 1440, \"max_duration_minutes\": 120}, \"memory\": {\"share_with_remote\": false}, \"rounds\": 5, \"early_stop\": true, \"web_search\": true, \"interventions\": \"all\"}, \"started_at\": null, \"last_seq\": 1, \"seats\": [{\"name\": \"Ana\", \"stance\": \"support\", \"kind\": \"claude_code\", \"role\": \"\", \"model\": null, \"agent\": null, \"id\": \"68713941-069c-42df-a3da-982963b117aa\", \"position\": 0, \"status\": \"active\", \"agent_id\": null, \"user_id\": null, \"external\": null, \"imported_provider\": null}, {\"name\": \"Ben\", \"stance\": \"oppose\", \"kind\": \"claude_code\", \"role\": \"\", \"model\": null, \"agent\": null, \"id\": \"0c654363-b78f-42f6-94be-2592d6f5bdba\", \"position\": 1, \"status\": \"active\", \"agent_id\": null, \"user_id\": null, \"external\": null, \"imported_provider\": null}]}"
+ },
+ {
+  "step": "read_back",
+  "call": "GET /ad/v1/w/<team>/debates/<id> (as A)",
+  "ok": true,
+  "status": "draft"
+ }
+]

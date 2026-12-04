@@ -27,14 +27,15 @@ Strict verdict rules:
 - Python package and public APIs: `agents_debate/`, `agents_debate.__main__`, and the console script.
 - LangGraph debate engine, state, Moderator, Judge, Agent nodes, and termination conditions.
 - Real provider CLI ProviderAgent calls, tool restrictions, process lifecycle, and recovery.
-- CLI, Python API, Streamlit GUI, Feishu webhook, and Feishu long-polling.
+- CLI, Python API, the web app (the Vue app that `agents-debate serve` serves) and the Feishu bridge (`agents-debate bridge feishu`). Dated 2026-11-29 (wave N row N.2; I-099): this line named a Streamlit GUI, a Feishu webhook and Feishu long-polling, all deleted since: the GUI by plan row 6.5 (`d06dd2d`; section F below) and the webhook server with the long-polling client by plan row 5.6 (`2a6b2cb`).
 - HITL interrupt, mention, pause, resume, stop, and ghost mode.
 - Structured argument, round/evidence tags, URL/DOI extraction, and existence checks.
 - JSON export, archives, refresh-time browsing, and error/abort export.
-- Optional flow-control LLM and the documented no-key fallback.
+- No early stop (rescue row 3.6, decision B16); no model API key anywhere (the flow-control LLM was deleted in rescue row 3.2).
+- Debate language (`en`/`zh`, left out: from the topic) for every system line, stage name and the judge's labels.
 - The boundary integration with `agents_memory`.
 - Source install, wheel/sdist, Docker/Compose claims, remote deployment, restart, upgrade, and restore.
-- Configuration, logs, privacy, security, dependencies, licensing, secrets, CI, and GitHub Release artifacts.
+- Configuration, logs, privacy, security, dependencies, licensing, secrets, the local gate (`scripts/gate_local.sh`), and GitHub Release artifacts. Dated 2026-11-29 (wave N row N.2; I-099): "CI" stood here; the repository has no CI (ruling F12).
 - Every verifiable claim in README, README_zh, deployment/API/architecture docs, examples, changelog, and release notes.
 
 ### 2.2 agents_memory boundary
@@ -62,7 +63,7 @@ Acceptance contract:
 - Start from a fresh clone or GitHub Release artifact without reusing the developer's venv, `.env`, Claude config, cache, or outputs.
 - Every prerequisite has version, installation, and login checks.
 - Provide one clear install path, one configuration template, one start command, and one health/preflight command.
-- Core GUI, CLI, and Python API debates run without optional memory, Feishu, or flow-control credentials.
+- Core GUI, CLI, and Python API debates run without optional memory or Feishu credentials, and with no model API key.
 - Missing Claude CLI, logged-out Claude, network failure, port conflict, unwritable output, and invalid configuration give actionable errors.
 - A real two-agent minimum debate produces real speeches, a Judge conclusion, consensus, citation states, and a JSON archive.
 - Completed archives survive application restart. In-flight recovery behaves exactly as documented and never simulates recovery.
@@ -132,12 +133,12 @@ The final denominator comes from M0's source/document inventory. These case fami
 - E04 fixed and shuffled order; per-round speaking counts.
 - E05 mention priority without corrupting round accounting.
 - E06 max-round termination.
-- E07 consensus termination.
-- E08 convergence/early-stop termination.
-- E09 heuristic fallback without a flow LLM.
-- E10 real flow-control provider and structured output.
-- E11 honest fallback for timeout, 429, 5xx, malformed JSON, or empty flow output.
-- E12 Judge conclusion, disagreements, flow-control consensus score versus the separate round-vocabulary-overlap indicator, and sources.
+- E07 retired: the overlap early stop was deleted (rescue row 3.6, B16).
+- E08 retired with E07; a repetitive debate runs every round.
+- E09 retired with E07.
+- E10 retired: the flow-control provider was deleted (rescue row 3.2).
+- E11 retired with E10.
+- E12 Judge conclusion, disagreements, the round-vocabulary-overlap indicator (shown, never acted on), and sources.
 - E13 no fabricated certainty when evidence is insufficient.
 - E14 recursion limit scales with agents and rounds.
 - E15 concurrent debate thread/message/conclusion/output isolation.
@@ -160,7 +161,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - P11 bounded retry/backoff without duplicate speech submission.
 - P12 stdout/stderr excludes credentials, internal prompts, and private data.
 - P13 prompt injection cannot cross tool, file, or secret boundaries.
-- P14 Codex remains an explicit unsupported stub and is not advertised as working.
+- P14 Codex is offered only where `AD_ENABLE_CODEX=1` is set and its read canary prints REFUSED on the host (rulings F35, F99), as the README advertises it. Dated 2026-11-29 (wave O row O.2; I-109): this said Codex "remains an explicit unsupported stub and is not advertised as working"; the Codex provider is written and offered on that condition (`agents_debate/providers/codex_provider.py`).
 
 ### D. HITL and message routing (H01-H16)
 
@@ -176,7 +177,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - H10 ordering/idempotency of consecutive, concurrent, and duplicate commands.
 - H11 pause-then-stop, stop-then-resume, and post-completion commands.
 - H12 GUI controls.
-- H13 CLI interactive command loop.
+- H13 retired: the legacy CLI's interactive command loop was deleted by plan row 5.6 (`2a6b2cb`); the CLI steers a debate with `agents-debate debates pause`, `resume`, `stop` and `say`. Dated 2026-11-29 (wave O row O.2; I-109).
 - H14 positive and negative webhook control-token cases.
 - H15 Feishu pause/resume/stop and mention.
 - H16 browser sessions cannot control or attach to another debate.
@@ -200,6 +201,8 @@ The final denominator comes from M0's source/document inventory. These case fami
 - C15 documentation distinguishes existence checks from factual verification.
 
 ### F. Real Streamlit GUI (W01-W22)
+
+> Retired: these W cases were written for the Streamlit GUI, which plan row 6.5 removed. The Vue web app's browser checks are the tier-2 tests in `tests/web/` (two browsers on real services, every page in English and Chinese, light and dark, at 1440 and 390 wide).
 
 - W01 Home, navigation, and initial state.
 - W02 Configure 2-4 agents, name/stance/role, rounds, shuffle, termination.
@@ -226,10 +229,10 @@ The final denominator comes from M0's source/document inventory. These case fami
 
 ### G. CLI, Python API, and examples (A01-A16)
 
-- A01 interactive-mode real debate.
-- A02 quick mode.
-- A03 demo mode with honest real-provider/cost behavior.
-- A04 legal and illegal `--rounds`, `--agents`, and `--human` combinations.
+- A01 retired: the legacy CLI's interactive mode (the wizard) was deleted by plan row 5.6 (`2a6b2cb`); a real debate from the CLI is `agents-debate run`. Dated 2026-11-29 (wave O row O.2; I-109).
+- A02 retired: the legacy CLI's quick mode (`--quick`) was deleted by plan row 5.6 (`2a6b2cb`); `quick_debate()` (A08) and `examples/quick_start.py` (A09) stay. Dated 2026-11-29 (wave O row O.2; I-109).
+- A03 retired: the legacy CLI's demo mode (`--demo`) was deleted by plan row 5.6 (`2a6b2cb`). Dated 2026-11-29 (wave O row O.2; I-109).
+- A04 legal and illegal `--rounds` and `--seat` combinations on `agents-debate run`. Dated 2026-11-29 (wave O row O.2; I-109): this also named `--agents` and `--human`, flags of the legacy CLI deleted by plan row 5.6 (`2a6b2cb`); `run` takes a seat as `--seat NAME:STANCE:KIND[:AGENT_OR_MODEL]`, `human` being a kind.
 - A05 EOF, Ctrl-C, SIGTERM, and non-TTY.
 - A06 console script and module execution parity.
 - A07 README Python example exactly as written.
@@ -241,7 +244,7 @@ The final denominator comes from M0's source/document inventory. These case fami
 - A13 docs/api.md signatures/defaults match source.
 - A14 every linked example receives an import/compile/smoke classification.
 - A15 examples with cost/external effects have warnings and preflight/dry-run.
-- A16 memory, flow LLM, and Feishu semantics agree across CLI/examples.
+- A16 memory and Feishu semantics agree across CLI/examples. Dated 2026-11-29 (wave O row O.2; I-109): "flow LLM" also stood here; the flow-control LLM was deleted by plan row 3.2 (`ab4d1ad`; E10 above).
 
 ### H. Real Feishu tenant (F01-F20)
 
@@ -359,6 +362,8 @@ The final denominator comes from M0's source/document inventory. These case fami
 
 ## 9. Final release hard gates
 
+> Dated 2026-11-29 (the lane's review of wave N, WN-2): this checklist and sections 1, 4.2, 6 (D, H and K) and F still name three things the tree no longer has, and a line that names one of them describes what was retired, not what a release is asked for. The Streamlit GUI is retired, removed by plan row 6.5 (`d06dd2d`; section F's note): "GUI source path" names no path to check, and the web app's evidence is the browser tests under `tests/web/`. The Feishu webhook server is retired, removed with Feishu long-polling by plan row 5.6 (`2a6b2cb`): "every advertised Feishu mode" is the one mode the tree has, the Feishu bridge (`agents-debate bridge feishu`, `docs/usage/feishu-bridge.md`), and the lines of section H that name a webhook challenge, a long-poll login or a webhook root are retired with it. "No unprotected public Streamlit/control/webhook" asks the same of what stands in their place: the web app that `agents-debate serve` serves, on loopback behind the ingress with TLS and access control (`docs/DEPLOYMENT.md`), the Feishu bridge, which listens on one route for Feishu's events and answers nothing that fails its signature or token check (`docs/usage/feishu-bridge.md`), and the runner, which opens no port.
+
 The verdict may become `RELEASE_READY` only when all are true:
 
 - [ ] Each of the three source requirements has frozen-candidate evidence.
@@ -367,13 +372,13 @@ The verdict may become `RELEASE_READY` only when all are true:
 - [ ] Source install, wheel/sdist, GUI source path, and actual remote deployment pass on clean hosts.
 - [ ] At least one complete local and one complete remote real provider-backed multi-agent debate pass.
 - [ ] GUI, CLI, Python API, and every advertised Feishu mode have separate real evidence.
-- [ ] HITL, citations, archive, flow control, and agents_memory interactions close end to end.
+- [ ] HITL, citations, archive, and agents_memory interactions close end to end. Dated 2026-11-29 (wave O row O.2; I-109): "flow control" also stood here; the flow-control LLM was deleted by plan row 3.2 (`ab4d1ad`; E10 in section 6).
 - [ ] Remote access has TLS and access control; no unprotected public Streamlit/control/webhook.
 - [ ] Concurrency, upstream failure, restart, disk failure, backup/restore, upgrade/rollback, and soak gates meet thresholds frozen before execution.
 - [ ] Candidate files/history/refs/wheel/sdist/image (if any) pass secret scan; historical credentials are revoked/rotated.
 - [ ] Dependency vulnerabilities, SBOM, licenses, and supply-chain review have no blocker.
 - [ ] README, README_zh, Quick Start, Deployment, API, Architecture, Examples, and Release Notes match actual behavior.
-- [ ] GitHub CI is green on the target commit; dependency audit cannot silently pass as advisory.
+- [ ] The local gate is green on the target commit: `bash scripts/gate_local.sh`, which the pre-push hook (`scripts/hooks/pre-push`), when one is installed, runs before every push; dependency audit cannot silently pass as advisory. Dated 2026-11-29 (wave N row N.2; I-099): this said "GitHub CI is green on the target commit"; the repository has no CI, and ruling F12 reads a plan's CI job as the same step of the local gate.
 - [ ] Evidence is sanitized; every link resolves; test results identify the candidate and scope accurately.
 - [ ] Test resources are cleaned; release artifacts contain only explicitly selected tracked files.
 

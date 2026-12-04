@@ -3,18 +3,16 @@
 A LangGraph-based multi-agent debate system.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__ = "xiaozhou"
 
 from agents_debate.core.config import (
     AgentConfig,
     DebateConfig,
-    FlowControlConfig,
-    MemoryConfig,
     TerminationConfig,
 )
 from agents_debate.core.state import DebateMessage, DebateStage, DebateState
-from agents_debate.orchestrator import DebateOrchestrator
+from agents_debate.engine import DebateOrchestrator
 
 __all__ = [
     "AgentConfig",
@@ -23,7 +21,5 @@ __all__ = [
     "DebateOrchestrator",
     "DebateStage",
     "DebateState",
-    "FlowControlConfig",
-    "MemoryConfig",
     "TerminationConfig",
 ]

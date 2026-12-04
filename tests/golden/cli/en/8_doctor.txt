@@ -1,0 +1,8 @@
+exit 0
+--- stdout
+sign-in: ok
+database: ok
+schema: ok
+rls: ok
+memory: ok
+--- stderr

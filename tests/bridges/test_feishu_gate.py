@@ -1,0 +1,163 @@
+"""The Feishu bridge's inbound gate and its posts, without services (rescue row 10.1; design 12
+section 7, EXCH-08).
+
+The one inbound gate, one case per reason; posts that carry no markup; long texts in pieces
+whose ids stay the same on a retry, so a fake Feishu that fails a piece once still shows each
+piece once. The inbound HTTP route, the operator command and the relay loop are in
+``test_feishu_route.py``; the fake Feishu both use is the ``fake`` fixture of ``conftest.py``.
+"""
+
+import json
+import time
+
+import pytest
+
+from agents_debate.bridges import feishu
+from agents_debate.bridges.feishu import Dropped, Feishu, Inbound, Seen, authorize_inbound
+from agents_debate.bridges.relay import Relay
+from agents_debate.faces.cli import Client
+from tests.bridges.fake_feishu import CHAT, encrypt, event, text_of
+
+SETTINGS = feishu.Settings("cli_test_app", "throwaway", "throwaway-verification-token",
+                           "throwaway-encrypt-key", CHAT)  # fmt: skip
+
+
+def gate(raw, headers, seen=None, now=None):
+    return authorize_inbound(raw, headers, SETTINGS, seen or Seen(), now or time.time())
+
+
+def reason(raw, headers, **kw) -> str:
+    with pytest.raises(Dropped) as caught:
+        gate(raw, headers, **kw)
+    return caught.value.reason
+
+
+def test_an_allowed_message_names_its_sender_without_mention_placeholders():
+    raw, headers = event("@_user_1  Who pays?", "ou_bea",
+                         mentions=[{"key": "@_user_1", "name": "Debate bot"}])  # fmt: skip
+    got = gate(raw, headers)
+    assert isinstance(got, Inbound)
+    assert (got.text, got.sender_id, got.chat_id, got.sender_kind) == (
+        "Who pays?", "ou_bea", CHAT, "user")  # fmt: skip
+
+
+def test_every_reason_a_message_is_dropped():
+    assert reason(*event("hi", token="wrong")) == "bad_source"
+    raw, headers = event("hi")
+    assert isinstance(gate(raw, {k.lower(): v for k, v in headers.items()}), Inbound)
+    assert reason(raw, {**headers, "X-Lark-Signature": "0" * 64}) == "bad_source"
+    assert reason(raw[:-2] + b" }", headers) == "bad_source"  # the body was changed
+    assert reason(json.dumps({"event": {}}).encode(), headers) == "bad_source"  # not encrypted
+    assert reason(*event("hi", sign_key="another-key")) == "bad_source"
+    old = time.time() - 301
+    assert reason(*event("hi", stamp=old)) == "stale"  # a captured request replayed later
+    with pytest.raises(Dropped) as late:
+        gate(*event("hi", sent_at=old))  # Feishu delivering an old message: it is answered
+    assert late.value.reason == "stale" and late.value.message is not None
+    seen = Seen()
+    raw, headers = event("hi", event_id="evt-1")
+    assert isinstance(gate(raw, headers, seen=seen), Inbound)
+    assert reason(*event("hi", event_id="evt-1"), seen=seen) == "replay"
+    assert reason(*event("hi", chat="oc_other")) == "wrong_chat"
+    # A late message from another chat or a bot, or a late one again, is never answered.
+    assert reason(*event("hi", chat="oc_other", sent_at=old)) == "wrong_chat"
+    assert reason(*event("hi", kind="app", sent_at=old)) == "not_human"
+    raw, headers = event("hi", event_id="evt-late", sent_at=old)
+    assert reason(raw, headers, seen=seen) == "stale"
+    assert reason(raw, headers, seen=seen) == "replay"
+    assert reason(*event("hi", kind="app")) == "not_human"
+    assert reason(*event("", message_type="image")) == "not_text"
+    assert reason(*event("x" * 2001)) == "too_large"
+    assert reason(b" " * (feishu.BODY_MAX + 1), {}) == "too_large"
+    assert feishu.SILENT == {"bad_source", "replay", "wrong_chat", "not_human"}
+
+
+def test_the_url_check_is_answered_only_with_the_right_token():
+    good = json.dumps({"encrypt": encrypt({"type": "url_verification", "challenge": "c1",
+                                           "token": SETTINGS.token})}).encode()  # fmt: skip
+    assert gate(good, {}) == {"challenge": "c1"}
+    bad = json.dumps({"encrypt": encrypt({"type": "url_verification", "challenge": "c1",
+                                          "token": "nope"})}).encode()  # fmt: skip
+    assert reason(bad, {}) == "bad_source"
+
+
+def test_a_post_holds_plain_text_only_and_no_mention_or_control_character():
+    text = 'Hi <at user_id="all"></at> \x1b[31mred‮\n[link](http://x) **b**'
+    content = json.loads(feishu.post("T", feishu.safe(text), "zh"))
+    body = content["zh_cn"]
+    assert {e["tag"] for line in body["content"] for e in line} == {"text"}
+    joined = "\n".join(e["text"] for line in body["content"] for e in line)
+    assert "<at" not in joined and "\x1b" not in joined and "‮" not in joined
+    assert "[link](http://x) **b**" in joined  # shown as typed, never rendered
+
+
+def test_pieces_keep_the_text_and_fit_the_limit():
+    text = "\n".join(f"第{i}行 " + "词" * (i * 37 % 400) for i in range(200))
+    parts = feishu.pieces(text, 1000)
+    assert len(parts) > 5 and all(len(p.encode()) <= 1000 for p in parts)
+    assert "".join(parts).replace("\n", "") == text.replace("\n", "")
+    room = 1000 - feishu.LINE_BYTES
+    assert feishu.pieces("a" * 2500, 1000) == ["a" * room, "a" * room, "a" * (2500 - 2 * room)]
+    assert feishu.piece_id("d:7", 0) == feishu.piece_id("d:7", 0) != feishu.piece_id("d:7", 1)
+    assert len(feishu.piece_id("d:7", "incomplete")) <= 50
+
+
+@pytest.mark.parametrize("text", [
+    "\n".join(["x"] * 20000),  # many short lines: each costs its element
+    '"' * 65536,  # escaped twice: four bytes a char
+    '\\\t"\n' * 16000,
+    "😀" * 20000 + "\n" + "词\n" * 5000,
+], ids=["short_lines", "quotes", "escapes", "wide"])  # fmt: skip
+def test_every_piece_as_sent_stays_under_feishus_30_kb(text):
+    parts = feishu.pieces(feishu.safe(text))
+    for i, part in enumerate(parts):
+        body = {
+            "msg_type": "post",
+            "receive_id": "oc_" + "c" * 60,
+            "uuid": feishu.piece_id("k", i),
+            "content": feishu.post('"' * 200 + f" ({i + 1}/{len(parts)})", part, "zh"),
+        }
+        assert len(json.dumps(body, ensure_ascii=False).encode()) < 30_000
+    assert "".join(parts).replace("\n", "") == feishu.safe(text).replace("\n", "")
+
+
+def test_a_long_text_goes_in_pieces_once_each_through_a_failure_and_a_restart(fake, monkeypatch):
+    monkeypatch.setattr(feishu, "PIECE_BYTES", 300)
+    text = "\n".join(f"Line {i}: " + "word " * 20 for i in range(12))
+    second = feishu.piece_id("deb:result", 1)
+    fake.fail[second] = 1  # the second piece fails once and is sent again
+    assert Feishu(fake.settings()).send("deb:result", "Result", text, "en", "rest missing")
+    n = len(fake.messages)
+    assert n > 3 and fake.attempts.count(second) == 2
+    assert [m["uuid"] for m in fake.messages] == [
+        feishu.piece_id("deb:result", i) for i in range(n)
+    ]
+    assert text_of(fake.messages[0]).startswith(f"Result (1/{n})")
+    # A restart posts the same item again: the same ids, so the group sees nothing new.
+    assert Feishu(fake.settings()).send("deb:result", "Result", text, "en", "rest missing")
+    assert len(fake.messages) == n
+
+
+def test_a_piece_that_keeps_failing_is_followed_by_the_incomplete_note(fake, monkeypatch):
+    monkeypatch.setattr(feishu, "PIECE_BYTES", 300)
+    text = "\n".join("word " * 40 for _ in range(4))
+    fake.fail[feishu.piece_id("deb:9", 1)] = feishu.RETRIES
+    assert not Feishu(fake.settings()).send("deb:9", "Ana", text, "en", "The rest is missing.")
+    assert [m["uuid"] for m in fake.messages] == [
+        feishu.piece_id("deb:9", 0), feishu.piece_id("deb:9", "incomplete")]  # fmt: skip
+    assert text_of(fake.messages[-1]).endswith("The rest is missing.")
+
+
+def test_an_api_that_cannot_answer_is_no_claim_that_there_is_no_result(fake):
+    """Status 0 (or a 5xx) is not ``RESULT_NOT_READY``: ``follow`` must come back for it."""
+    gone = Client("http://127.0.0.1:9", "sk_am_throwaway", "en")
+    relay = Relay(gone, Feishu(fake.settings()), "team", {"id": "d1", "seats": []})
+    with pytest.raises(OSError):
+        relay.post_result("completed")
+    assert fake.attempts == []
+
+
+def test_seen_forgets_ids_after_the_window():
+    seen = Seen()
+    assert seen.first("e", 0.0) and not seen.first("e", 10.0)
+    assert seen.first("e", 10.0 + 2 * feishu.FRESH_S + 1)

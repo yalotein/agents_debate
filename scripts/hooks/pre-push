@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the local gate before every push (this repo has no CI).
+# Install once per clone: git config core.hooksPath scripts/hooks
+# stdin carries git's ref list; the gate does not read it.
+exec bash "$(git rev-parse --show-toplevel)/scripts/gate_local.sh" </dev/null

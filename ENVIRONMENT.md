@@ -30,17 +30,20 @@ This installs from `uv.lock`; `--locked` fails if the lock no longer matches
 `pyproject.toml`. The pip commands above remain supported and resolve within
 the declared version ranges.
 
+## Web app
+
+The Vue app in `web/` needs Node 20 or newer and pnpm (`corepack enable pnpm`). `pnpm -C web install --frozen-lockfile` installs it from `web/pnpm-lock.yaml`; `pnpm -C web build` writes `web/dist`, which `agents-debate serve` serves on the API's own origin. The local gate's `web` step runs both and fails when node or pnpm is missing. The tier-2 browser test also needs Playwright's Chromium: `python -m playwright install chromium-headless-shell`.
+
 ## Dependency contract
 
 - `langchain-core>=1.2.31,<2.0`
-- `langchain-openai>=1.1.14,<2.0`
-- `langchain-anthropic>=1.4.6,<2.0`
 - `langgraph>=1.0.10,<2.0`
-- `anthropic>=0.52,<1.0` (keeps the SDK API used by `AnthropicClient`)
-- `psycopg[binary]>=3` for the optional memory extra
-- `server`, `gui`, `memory`, and `dev` extras are declared in `pyproject.toml`
+- No model API SDK: debaters and the judge run on the agent CLI
+- `psycopg[binary]>=3` in the `server` extra, for the debate store only
+- `server` and `dev` extras are declared in `pyproject.toml`. There is no memory extra:
+  agents_debate reaches agents_memory over HTTP only and never installs or imports it
 
-Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; CI installs the declared requirements and runs a dependency vulnerability audit against that resolution.
+Do not copy a package snapshot from a developer environment into documentation. Resolve versions from the current metadata. `uv.lock` records a reproducible development resolution; the local gate's `dependency-audit` step runs `pip-audit` on the installed packages (`scripts/gate_local.sh`).
 
 ## Preflight
 
@@ -48,25 +51,20 @@ Do not copy a package snapshot from a developer environment into documentation. 
 python --version
 python -c "import agents_debate; print(agents_debate.__version__)"
 claude --version
-claude auth status
 ```
 
-Debaters need the selected local CLI (Claude Code or Codex), not a direct LLM API key. Flow-control keys and external integrations are optional. Never paste raw authentication status, environment files, or dependency credentials into public evidence.
+Debaters and the judge need the local CLI, Claude Code, logged in (Codex only where `AD_ENABLE_CODEX=1` is set and a Codex read canary prints REFUSED on the host, ruling F35); agents_debate reads no model API key. `claude --version` shows the CLI is installed; its login is probed by one sandboxed call when a debate starts (a runner makes that call when it starts), never by `claude auth status`, which reads settings a debater never loads. External integrations are optional. Never paste raw authentication status, environment files, or dependency credentials into public evidence.
 
 ## Runtime environment variables
 
-`.env.example` is the complete template; copy it to `.env` for source-based runs. Only the five uncommented safe defaults are loaded by default. Uncomment optional credentials only for integrations you intend to use.
+`.env.example` is the template of the in-process examples, and it names one variable, `DEBATE_DEBUG` (`0`, off, by default). The Python examples load a repository `.env` when there is one (`examples/quick_start.py`, `examples/run_provider_debate.py`) and run without one. To reach the tenant store, the service and the runner never read `.env`: they take their settings from `secrets.env` instead, made from `config/secrets.env.example` and exported by `source scripts/secrets.sh`; see [docs/usage/secrets.md](docs/usage/secrets.md). `.env` is git-ignored and is never committed.
 
 | Variables | Purpose and scope |
 | --- | --- |
-| `AI_PROVIDER`, `OPENROUTER_API_KEY`, `AI_MODEL` | Optional provider/client configuration for examples and compatibility paths. Main debate agents use the selected authenticated local CLI (Claude Code or Codex); they do not require an OpenRouter key. |
-| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional API client credentials/model. `OPENAI_MODEL` defaults to `gpt-4`. |
-| `MINIMAX_API_KEY`, `MINIMAX_BASE_URL`, `MINIMAX_MODEL` | Optional MiniMax client. Set your account's OpenAI-compatible endpoint explicitly; there is no implicit gateway. `MINIMAX_MODEL` defaults to `MiniMax-M3` in the client and `MiniMax-M2.7-highspeed` in the GUI selector. |
-| `MODERATOR_LLM_PROVIDER`, `MODERATOR_LLM_MODEL`, `MODERATOR_LLM_API_KEY` | Optional flow-control LLM used for moderator early-stop decisions and judge conclusions. Set the provider (`openrouter`, `anthropic`, `openai`, or `minimax`) and one matching provider key (or `MODERATOR_LLM_API_KEY`); without a provider override, the CLI uses OpenRouter. This is separate from Claude Code or Codex CLI debate participants. |
-| `CLAUDE_MODEL` | Optional model override used by selected live examples; unset uses the Claude CLI default. |
-| `AGENTS_MEMORY_DSN`, `AGENTS_MEMORY_API_KEY` | Optional shared-memory connection and service credential. See [agents_memory integration](docs/agents_memory_integration.md). |
-| `AGENTS_DEBATE_TRUSTED_USER_HEADER`, `AGENTS_DEBATE_USER_ID_SECRET` | Optional multi-user GUI identity binding. Use only behind an authenticated reverse proxy that removes client-supplied identity headers and sets the configured trusted header. Keep the HMAC secret stable in deployment secret storage; invalid or missing identity fails closed for user-scoped memory access. |
-| `FEISHU_APP_ID_1..4`, `FEISHU_APP_SECRET_1..4`, `FEISHU_ENCRYPT_KEY_1..4`, `FEISHU_VERIFICATION_TOKEN_1..4`, `FEISHU_GROUP_CHAT_ID` | Optional Feishu bot credentials and group target. Each numbered bot has its own credential set. In webhook mode, the Encrypt Key enables event decryption and raw-body signature verification; the per-bot Verification Token is also checked. Install the `server` extra. Public webhook use still requires HTTPS ingress and live tenant verification. See [Feishu setup](docs/installation.md#optional-feishu-group-debates). |
-| `DEBATE_DEBUG`, `WEBHOOK_PORT`, `WEBHOOK_HOST`, `DEBATE_CONTROL_TOKEN`, `DEBATE_TOPIC`, `DEBATE_DESCRIPTION`, `DEBATE_PROVIDER`, `DEBATE_CLI_MODEL`, `DEBATE_WEB_RESEARCH`, `DEBATE_MAX_ROUNDS` | Safe local defaults and optional controls for diagnostics, webhook bind, control API, and Feishu examples. `DEBATE_PROVIDER` selects `claude_code` or `codex`; `DEBATE_CLI_MODEL` optionally overrides the CLI model; `DEBATE_WEB_RESEARCH` controls live search; `DEBATE_DESCRIPTION` supplies the shared decision brief. `DEBATE_MAX_ROUNDS` applies to `examples/feishu_debate.py`, accepts 1–20, and defaults to 20; use 1 for a bounded live acceptance run. Debug logs can contain private message content. The control API remains disabled until a non-empty token is configured. |
+| `AGENTS_DEBATE_LANG`, `LANG` | Language of the `agents-debate` terminal, `en` or `zh`. Order: the `--lang` flag, then `AGENTS_DEBATE_LANG`, then `LANG`, else English. This is the reader's language only; a debate's own language comes from `--language` or, left out, from its topic. |
+| `AD_PLATFORM_URL`, `AGENTS_MEMORY_API_KEY` | The agents_memory platform (sign-in and the memory front door) and the CLI's own access key. Memory goes through the front door with the caller's credential; there is no memory database login. The platform must run agents_memory `a9c1f205` (it sends a still-open line as its summary alone, with why it is open as the `gap` code beside the line) or later, and `a04f545b` or later for a source to reach the claim finding of its label (an older one matches a source by its text); `recall_investigation` must also take `with_items`, which the platform has taken since row 10.4 of the rescue plan (`8ff43c44`), and against a platform without the argument every memory call fails closed with `MEMORY_CONTRACT_MISMATCH`, so deploy agents_memory first. See [agents_memory integration](docs/agents_memory_integration.md). |
+| `DEBATE_DEBUG`, `AD_ENABLE_CODEX` | `DEBATE_DEBUG=1` turns on debug logs, which can contain private debate content. `AD_ENABLE_CODEX=1` opens no Codex debater alone: Codex is offered only where it is set and a Codex read canary prints REFUSED on the host (ruling F35). The runner asks that canary when it starts and offers the kind only then, the service refuses the kind (`NO_RUNNER_FOR_KIND`) while no such runner is live, and the in-process `CodexProvider` asks it too, as `agents-debate seat --provider codex` does in its own process, before its first turn, refused while the canary prints other than REFUSED; its read-only sandbox blocks writes, not reads. The canary is `python tests/acceptance/scripts/codex_debater_read_canary.py --confirm-live` (one live call; INCONCLUSIVE from a Codex CLI that is not logged in). The Feishu bot keys, the webhook server settings and `DEBATE_CONTROL_TOKEN` went with the in-process Feishu agents and the webhook server (plan row 5.6); Feishu returns as a bridge that is a client of the debate API: `agents-debate bridge feishu` reads `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY`, `FEISHU_GROUP_CHAT_ID` and optionally `FEISHU_API_BASE` on its own host ([docs/usage/feishu-bridge.md](docs/usage/feishu-bridge.md)). |
 
-Docker Compose is currently an unsupported GUI-shell preview, not a debate deployment: it does not load `.env` or forward these provider/integration variables. Do not infer source-install environment behavior from the Compose service; see [installation notes](docs/installation.md#docker-not-supported-yet).
+Model API keys and `MODERATOR_LLM_*` (which older agents_memory `scripts/secrets.sh` exported) are ignored: no agents_debate code reads them and the debater CLI child does not receive them.
+
+Docker Compose runs the API and the web app only (`AD_DSN` and `AD_PLATFORM_URL` from your shell); it does not load `.env` or forward these variables, and it runs no debater. See [installation notes](docs/installation.md#docker).

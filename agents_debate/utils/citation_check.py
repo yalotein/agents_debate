@@ -1,11 +1,12 @@
 """Bounded citation existence checks (plan 2026-10-05, M5.2).
 
-`verified` on a Resource means an HTTP fetch confirmed the cited thing
-exists; `format_valid` only means the shape looked right. This module is
-the fetch half: a HEAD probe per URL with a one-byte ranged-GET fallback,
-a per-debate request cap and a (5s, 5s) connect/read timeout, so a
-citation-heavy debate cannot turn into a web crawl and an offline host
-never blocks a speech. Probes run concurrently (small bounded pool), so a
+`verified` on a Resource is tri-state (DISC-10): True or False only after
+the URL answered (below 400 or not), None for "not checked" (the speech's
+budget was spent or the probe hit a network error); `format_valid` only
+means the shape looked right. This module is the fetch half: a HEAD probe
+per URL with a one-byte ranged-GET fallback, a per-speech request cap and a
+(5s, 5s) connect/read timeout, so a citation-heavy debate cannot turn into a
+web crawl and an offline host never blocks a speech. Probes run concurrently (small bounded pool), so a
 multi-citation speech pays one probe latency, not the sum.
 """
 
@@ -13,11 +14,13 @@ import ipaddress
 import http.client
 import os
 import re
-import socket
 import ssl
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Protocol, Tuple, Union, cast
 from urllib.parse import urljoin, urlsplit
+
+from agents_debate.net import egress
 
 try:
     import requests
@@ -29,10 +32,12 @@ except ImportError:  # engine-only installs: checking stays off, flags stay hone
     requests = None  # type: ignore[assignment]
     RequestException = Exception  # type: ignore[assignment,misc]
 
-#: Per-debate budget; a citation-heavy debate must not become a crawl.
-DEFAULT_MAX_CHECKS = 8
+#: Per-speech budget (design 11 section 5: 4 link checks per speech).
+DEFAULT_MAX_CHECKS = 4
 #: (connect, read) seconds — a dead host fails fast instead of wedging the speech.
 DEFAULT_TIMEOUT: Tuple[int, int] = (5, 5)
+#: Seconds a host name's lookup may take; ``getaddrinfo`` itself has no timeout.
+LOOKUP_SECONDS = 5.0
 #: Concurrent probe bound — parallel latency win without an unbounded fan-out.
 DEFAULT_MAX_WORKERS = 4
 #: Set to 0/false/off/no to keep `verified` False for the whole debate.
@@ -93,50 +98,38 @@ def _is_public_http_url(url: str) -> bool:
 def _resolve_http_destination(
     url: str, allow_private_networks: bool = False
 ) -> Optional[Tuple[str, int, str]]:
-    """Resolve once and return (origin host, port, numeric socket address).
+    """Resolve once through the shared egress guard: (origin host, port, numeric address).
 
-    The default transport dials the returned numeric address directly, avoiding
-    a second DNS lookup between SSRF validation and socket creation. Every DNS
-    answer must be public unless this checker was explicitly created for a
-    trusted local fixture/integration.
+    The default transport dials the returned numeric address directly, avoiding a second DNS
+    lookup between the check and the socket. ``allow_private_networks`` admits a loopback
+    fixture only (any port); private and every other non-public range stay refused.
     """
     try:
-        parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            return None
-        if parsed.username is not None or parsed.password is not None:
-            return None
-        host = parsed.hostname.rstrip(".")
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
-        try:
-            addresses = [(host, ipaddress.ip_address(host.split("%", 1)[0]))]
-        except ValueError:
-            addresses = [
-                (
-                    str(item[4][0]),
-                    ipaddress.ip_address(str(item[4][0]).split("%", 1)[0]),
-                )
-                for item in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-            ]
-        if not addresses or (
-            not allow_private_networks and any(not address.is_global for _, address in addresses)
-        ):
-            return None
-        return host, port, addresses[0][0]
-    except (OSError, ValueError):
+        found = egress.resolve_within(
+            LOOKUP_SECONDS, url, schemes=("http", "https"), allow_loopback=allow_private_networks
+        )
+    except (egress.Refused, TimeoutError):
         return None
+    return found.host, found.port, found.address
 
 
 class _PinnedResponse:
     """Small response facade matching the checker’s requests-like protocol."""
 
-    def __init__(self, response: http.client.HTTPResponse, connection: http.client.HTTPConnection):
+    def __init__(
+        self,
+        response: http.client.HTTPResponse,
+        connection: http.client.HTTPConnection,
+        deadline: egress.Deadline,
+    ):
         self.status_code = response.status
         self.headers = response.headers
         self._response = response
         self._connection = connection
+        self._deadline = deadline
 
     def close(self) -> None:
+        self._deadline.cancel()
         self._response.close()
         self._connection.close()
 
@@ -177,25 +170,18 @@ class _PinnedSession:
         else:
             connect_timeout = read_timeout = timeout
 
-        tls_context = ssl.create_default_context() if parsed.scheme == "https" else None
         connection: http.client.HTTPConnection
         if parsed.scheme == "https":
-            connection = http.client.HTTPSConnection(
-                origin_host,
-                port,
-                timeout=connect_timeout,
-                context=tls_context,
-            )
+            connection = http.client.HTTPSConnection(origin_host, port, timeout=connect_timeout)
         else:
             connection = http.client.HTTPConnection(origin_host, port, timeout=connect_timeout)
 
+        # A socket timeout bounds each recv only: the deadline ends the whole exchange (TLS
+        # handshake, a slowly fed status line and headers) at one wall-clock instant.
+        deadline = egress.Deadline(time.monotonic() + connect_timeout + read_timeout)
         try:
-            sock = socket.create_connection((pinned_address, port), timeout=connect_timeout)
-            if parsed.scheme == "https":
-                assert tls_context is not None
-                sock = tls_context.wrap_socket(sock, server_hostname=origin_host)
-            sock.settimeout(read_timeout)
-            connection.sock = sock
+            pinned = egress.Destination(parsed.scheme, origin_host, port, pinned_address)
+            connection.sock = egress.connect(pinned, connect_timeout, read_timeout, deadline)
 
             request_target = parsed.path or "/"
             if parsed.query:
@@ -203,18 +189,20 @@ class _PinnedSession:
             request_headers = {"Connection": "close", "User-Agent": "agents-debate-citation-check"}
             request_headers.update(headers or {})
             connection.request(method, request_target, headers=request_headers)
-            return _PinnedResponse(connection.getresponse(), connection)
+            return _PinnedResponse(connection.getresponse(), connection, deadline)
         except BaseException:
+            deadline.cancel()
             connection.close()
             raise
 
 
 class CitationChecker:
-    """Shared per-debate existence checker with a request budget.
+    """Shared per-debate existence checker with a per-speech request budget.
 
-    Every failure mode — timeout, refused connection, DNS, a checker bug at
-    the call site — leaves `verified` False, so the transcript stays honest
-    and the debate is never blocked by a link check.
+    A network failure (timeout, refused connection, TLS) leaves `verified`
+    None, "not checked", never False, and the debate is never blocked by a
+    link check. The cache of real answers is shared across the debate. A name
+    that does not resolve, or resolves to a non-public address, is False.
 
     The built-in transport pins its validated DNS answer to the socket. A
     caller-supplied `session` replaces that transport; such sessions are
@@ -250,8 +238,8 @@ class CitationChecker:
             )
         self.max_checks = max_checks
         self.timeout = timeout
-        # Only for explicit trusted local fixtures/development integrations.
-        # Production callers should keep the fail-closed default.
+        # Admits a loopback test fixture only (net/egress.py); never set from a
+        # debate. Production callers keep the fail-closed default.
         self.allow_private_networks = allow_private_networks
         self.requests_sent = 0
         self._cache: Dict[str, bool] = {}
@@ -269,7 +257,7 @@ class CitationChecker:
         """HEAD, with a ranged-GET fallback and validated manual redirects.
 
         Returns True/False from the final status (< 400), or None when the
-        network itself failed — None and False both leave verified False.
+        network itself failed: then `verified` is None, "not checked".
         """
         try:
             current_url = url
@@ -320,10 +308,11 @@ class CitationChecker:
     def check_resources(self, resources: List[Dict]) -> List[Dict]:
         """Return copies of `resources` with `verified` set from the probe.
 
-        A resource with no checkable URL, or one arriving after the budget
-        is spent, keeps verified=False — its format_valid flag still tells
-        the honest, weaker story. Cache hits are free: the same URL cited
-        again spends no budget. Uncached URLs within the budget probe
+        One call is one speech: it may send at most `max_checks` requests. A
+        resource with no checkable URL keeps its flag; one past the budget,
+        or whose probe hit a network error, gets verified=None ("not
+        checked"). Cache hits are free: the same URL cited again spends no
+        budget. Uncached URLs within the budget probe
         concurrently (bounded pool), so a speech citing several links pays
         one probe latency instead of the sum.
         """
@@ -343,12 +332,15 @@ class CitationChecker:
                 continue
             if url in self._cache:
                 copy["verified"] = self._cache[url]
-            elif url not in to_probe and self.requests_sent + len(to_probe) < self.max_checks:
+            elif url not in to_probe and len(to_probe) < self.max_checks:
                 to_probe[url] = None
+            elif url not in to_probe:
+                copy["verified"] = None  # over this speech's budget: not checked
 
         # Pass 2: probe the batch concurrently, cache the outcomes. The
         # shared Session is safe here: urllib3's pool is thread-safe and
         # the probes are stateless HEAD/GETs.
+        failed: set[str] = set()
         if to_probe:
             urls = list(to_probe)
             self.requests_sent += len(urls)
@@ -356,7 +348,10 @@ class CitationChecker:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 outcomes = list(pool.map(self._probe, urls))
             for url, outcome in zip(urls, outcomes):
-                self._cache[url] = outcome is True
+                if outcome is None:  # a network error is no answer; a later speech may retry
+                    failed.add(url)
+                else:
+                    self._cache[url] = outcome
 
         # Pass 3: everything now cached (or deliberately left out) maps back.
         for copy in checked:
@@ -366,4 +361,6 @@ class CitationChecker:
             url = check_url_for_resource(copy)
             if url is not None and url in self._cache:
                 copy["verified"] = self._cache[url]
+            elif url in failed:
+                copy["verified"] = None
         return checked

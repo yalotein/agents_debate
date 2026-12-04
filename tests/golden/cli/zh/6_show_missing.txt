@@ -1,0 +1,5 @@
+exit 6
+--- stdout
+--- stderr
+未找到。
+请检查 ID；details.object 表示查找的对象类型。

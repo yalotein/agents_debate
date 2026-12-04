@@ -1,5 +1,5 @@
 [Unit]
-Description=Agents Debate source-checkout GUI
+Description=Agents Debate runner (plays queued debates on the logged-in Claude Code CLI)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=5min
@@ -10,11 +10,15 @@ Type=simple
 User=agents-debate
 Group=agents-debate
 WorkingDirectory=/srv/agents-debate
-EnvironmentFile=-/etc/agents-debate/agents-debate.env
 Environment=PYTHONUNBUFFERED=1
-Environment=AGENTS_DEBATE_OUTPUTS_DIR=/var/lib/agents-debate/outputs
 Environment=XDG_CACHE_HOME=/var/cache/agents-debate
-ExecStart=/srv/agents-debate/.venv/bin/streamlit run /srv/agents-debate/gui/app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+Environment=CLAUDE_CONFIG_DIR=/home/agents-debate/.claude
+# AD_RUNNER_DSN and one headless Claude CLI login (ruling F18): CLAUDE_CODE_OAUTH_TOKEN,
+# or ANTHROPIC_AUTH_TOKEN with ANTHROPIC_BASE_URL, or a custom CLAUDE_CONFIG_DIR override
+# (a custom CLAUDE_CONFIG_DIR also needs a ReadWritePaths= entry via a systemd drop-in).
+# Never model API keys or AD_DSN. Owned by root:root, mode 0600 (systemd reads it as root).
+EnvironmentFile=-/etc/agents-debate/agents-debate.env
+ExecStart=/srv/agents-debate/.venv/bin/agents-debate runner --kinds claude_code
 Restart=on-failure
 RestartSec=5
 OOMPolicy=stop
@@ -30,7 +34,9 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/var/lib/agents-debate/outputs /var/cache/agents-debate /home/agents-debate/.claude
+# Pre-create both directories (owned by agents-debate:agents-debate, mode 0700) even for
+# headless token logins, or systemd aborts start with status=226/NAMESPACE.
+ReadWritePaths=/var/cache/agents-debate /home/agents-debate/.claude
 
 [Install]
 WantedBy=multi-user.target

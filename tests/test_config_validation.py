@@ -34,8 +34,10 @@ def test_debate_config_rejects_ambiguous_agent_names(names):
 
 
 def test_debate_config_bounds_agent_count():
-    with pytest.raises(ValidationError, match="at most 6 participants"):
-        DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(7)])
+    """Eight debaters run, the design's count (design 10 section 6); a ninth is refused (I-061)."""
+    DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(8)])
+    with pytest.raises(ValidationError, match="at most 8 participants"):
+        DebateConfig(topic="topic", agents=[AgentConfig(name=f"Agent {i}") for i in range(9)])
 
 
 def test_debate_config_bounds_topic_and_agent_prompts():
@@ -56,81 +58,7 @@ def test_workspace_config_bounds_collection_and_item_sizes():
         WorkspaceConfig(reference_links=["https://example.com/" + "x" * 2_048])
 
 
-def test_cli_does_not_print_secret_from_configuration_validation_error(monkeypatch, capsys, caplog):
-    import logging
-    import sys
-
-    from agents_debate import cli
-
-    secret = "CONFIG_SECRET_CANARY_8bda7d64"
-    with pytest.raises(ValidationError) as captured_error:
-        DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
-
-    monkeypatch.setattr(sys, "argv", ["agents-debate", "topic"])
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
-
-    def raise_configuration_error(*_args):
-        raise captured_error.value
-
-    monkeypatch.setattr(cli, "quick_debate", raise_configuration_error)
-    monkeypatch.setattr(cli, "console", type("Console", (), {"print": lambda *_a, **_k: None})())
-
-    with caplog.at_level(logging.ERROR, logger=cli.__name__), pytest.raises(SystemExit):
-        cli.quick_mode()
-
-    captured_output = capsys.readouterr()
-    output = captured_output.out + captured_output.err + caplog.text
-    assert secret not in output
-    assert "Run failed; see sanitized application logs" in output
-
-
-@pytest.mark.parametrize("entrypoint", ["interactive", "demo"])
-def test_cli_entrypoints_sanitize_configuration_errors(monkeypatch, capsys, caplog, entrypoint):
-    import logging
-    from types import SimpleNamespace
-
-    from agents_debate import cli
-
-    secret = f"{entrypoint.upper()}_CONFIG_SECRET_CANARY"
-    with pytest.raises(ValidationError) as captured_error:
-        DebateConfig(topic="topic", api_key=secret + ("x" * 4_096))
-
-    monkeypatch.setattr(cli, "print_banner", lambda: None)
-    monkeypatch.setattr(cli, "check_environment", lambda: True)
-    monkeypatch.setattr(cli, "console", SimpleNamespace(print=lambda *_a, **_k: None))
-    monkeypatch.setattr(
-        cli,
-        "quick_debate",
-        lambda *_a, **_k: (_ for _ in ()).throw(captured_error.value),
-    )
-
-    if entrypoint == "interactive":
-        inputs = iter(["topic", "", ""])
-        monkeypatch.setattr(
-            cli,
-            "console",
-            SimpleNamespace(print=lambda *_a, **_k: None, input=lambda *_a: next(inputs)),
-        )
-
-        class BrokenOrchestrator:
-            def setup(self, _config):
-                raise captured_error.value
-
-        monkeypatch.setattr(cli, "DebateOrchestrator", BrokenOrchestrator)
-        cli.interactive_mode()
-    else:
-        inputs = iter(["1"])
-        monkeypatch.setattr(
-            cli,
-            "console",
-            SimpleNamespace(print=lambda *_a, **_k: None, input=lambda *_a: next(inputs)),
-        )
-        with pytest.raises(SystemExit) as exit_info:
-            cli.demo_mode()
-        assert exit_info.value.code == 1
-
-    captured = capsys.readouterr()
-    with caplog.at_level(logging.ERROR, logger=cli.__name__):
-        output = captured.out + captured.err + caplog.text
-    assert secret not in output
-    assert "Run failed;" in output
+def test_a_terminal_human_seat_is_refused():
+    """Row 5.6: the terminal HumanAgent is gone; a person takes a `human` seat through the runner."""
+    with pytest.raises(ValidationError):
+        AgentConfig(name="Me", is_human=True)

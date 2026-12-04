@@ -1,6 +1,21 @@
 # How to Start a New Debate
 
-## The Simplest Way
+## From the command line
+
+With the API and a runner up (`agents-debate serve --with-runner` on your own machine) and
+after `agents-debate auth login`, one command creates a debate, starts it, follows it and
+prints the result:
+
+```bash
+agents-debate run "Should we adopt a four-day work week?" \
+    --seat Ana:support:claude_code --seat Ben:oppose:claude_code --seat Me:neutral:human
+```
+
+A `human` seat is yours: `run` asks you for that speech in the terminal. Members of the
+workspace follow the same debate with `agents-debate debates events ID`; participants speak to
+it with `agents-debate debates say ID "..."`.
+
+## In Python, in this process
 
 Edit the `quick_start.py` file, modify three sections:
 
@@ -14,7 +29,6 @@ PARTICIPANTS = [
         name="Participant Name",
         stance="neutral",  # support | oppose | neutral — reaches the debater prompt
         role="Detailed persona description: identity, background, values, perspective",
-        temperature=0.7
     ),
     # Add more participants...
 ]
@@ -24,7 +38,7 @@ MAX_ROUNDS = 3
 ```
 
 Then run (Python 3.13 environment with `pip install -r requirements.txt`;
-debaters need the `claude` CLI logged in — no LLM API keys):
+debaters and the judge need the `claude` CLI logged in — no model API keys):
 
 ```bash
 python examples/quick_start.py --confirm-live
@@ -39,8 +53,7 @@ python examples/quick_start.py --confirm-live
 AgentConfig(
     name="Dr. Economist",
     stance="neutral",
-    role="A senior economist who values efficiency, market mechanisms, and cost-benefit analysis",
-    temperature=0.7
+    role="A senior economist who values efficiency, market mechanisms, and cost-benefit analysis"
 )
 ```
 
@@ -49,8 +62,7 @@ AgentConfig(
 AgentConfig(
     name="Green Activist",
     stance="neutral",
-    role="An environmental activist focused on climate change, sustainable development, and intergenerational equity",
-    temperature=0.7
+    role="An environmental activist focused on climate change, sustainable development, and intergenerational equity"
 )
 ```
 
@@ -59,8 +71,7 @@ AgentConfig(
 AgentConfig(
     name="Tech Founder",
     stance="neutral",
-    role="A tech company founder who values innovation, competition, and business viability",
-    temperature=0.7
+    role="A tech company founder who values innovation, competition, and business viability"
 )
 ```
 
@@ -69,8 +80,7 @@ AgentConfig(
 AgentConfig(
     name="Prof. Legal",
     stance="neutral",
-    role="A law professor focused on rule of law, rights protection, and legal consequences",
-    temperature=0.7
+    role="A law professor focused on rule of law, rights protection, and legal consequences"
 )
 ```
 
@@ -79,8 +89,7 @@ AgentConfig(
 AgentConfig(
     name="Dr. Sociology",
     stance="neutral",
-    role="A social researcher concerned with social justice, group welfare, and social stability",
-    temperature=0.7
+    role="A social researcher concerned with social justice, group welfare, and social stability"
 )
 ```
 
@@ -89,15 +98,11 @@ AgentConfig(
 ## Complete Example
 
 ```python
-from agents_debate.orchestrator import DebateOrchestrator
-from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig, AIProvider
-import os
+from agents_debate import DebateOrchestrator
+from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
 # Create orchestrator
-orchestrator = DebateOrchestrator(
-    use_provider_agent=True,
-    provider_type="claude_code"
-)
+orchestrator = DebateOrchestrator(provider_type="claude_code")
 
 # Configure debate
 config = DebateConfig(
@@ -107,8 +112,6 @@ config = DebateConfig(
         AgentConfig(name="Safety Expert", stance="neutral", role="..."),
         AgentConfig(name="Policy Maker", stance="neutral", role="..."),
     ],
-    ai_provider=AIProvider.MINIMAX,
-    api_key=os.getenv("MINIMAX_API_KEY"),
     termination=TerminationConfig(max_rounds=3)
 )
 

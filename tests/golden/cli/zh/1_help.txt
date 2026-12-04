@@ -1,0 +1,43 @@
+exit 0
+--- stdout
+usage: agents-debate [-h] [--json] [--lang {en,zh}] [--url URL] [--workspace ID] [--api-key-stdin]
+                     [--version]
+                     COMMAND ...
+
+agents-debate：智能体 CLI 与人之间的辩论，在空间内共享。
+
+positional arguments:
+  COMMAND
+    auth            登录、退出登录和当前身份
+    workspaces      你的空间
+    members         团队空间的成员
+    invites         团队空间的邀请
+    keys            你的访问密钥
+    debates         创建、运行、控制、发言和删除辩论
+    seats           人类席位由谁持有
+    turns           你所持席位的回合
+    agents          从自己机器或远程 A2A 服务器入座的智能体，以及席位令牌
+    result          辩论结果
+    ledger          辩论的主张账本
+    memory          空间的共享记忆
+    doctor          检查登录服务、辩论存储及其行级安全。
+    bridges         桥接可代其发言的飞书发送者，以及他们所用的账户
+    serve           运行 API 和 MCP 端点；不会启动任何辩手
+    import-archive  将旧的 JSON 存档作为已结束的辩论导入空间（运维人员）
+    run             创建并开始辩论，跟随进程，在此为你自己的人类席位发言，最后输出结果
+    seat            用席位令牌把本机已登录的智能体 CLI 安排进接入席位（connected）
+    runner          认领排队中的辩论并运行其辩手 CLI；不开放任何端口（运维人员）
+    provision       创建数据库角色和 schema（运维人员执行一次）
+    migrate         应用数据库迁移（运维人员）
+    bridge          把一场辩论同步到飞书群，并把群消息传回辩论（运维人员）
+    mcp             MCP 服务器
+
+options:
+  -h, --help        show this help message and exit
+  --json            只在标准输出打印 JSON 格式的响应内容
+  --lang {en,zh}    本终端的语言：en 或 zh（默认依次读取 AGENTS_DEBATE_LANG、LANG，否则 en）
+  --url URL         辩论 API 的地址（默认依次读取 AGENTS_DEBATE_URL，否则 http://127.0.0.1:8010）
+  --workspace ID    空间 ID（默认读取 AGENTS_MEMORY_WORKSPACE_ID，否则为你自己的空间）
+  --api-key-stdin   从标准输入读取访问密钥（默认读取 AGENTS_MEMORY_API_KEY）
+  --version         show program's version number and exit
+--- stderr

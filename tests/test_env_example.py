@@ -7,26 +7,17 @@ from dotenv import dotenv_values
 def test_env_example_does_not_enable_optional_credentials_or_integrations():
     values = dotenv_values(".env.example")
 
-    assert set(values) == {
-        "DEBATE_DEBUG",
-        "WEBHOOK_PORT",
-        "WEBHOOK_HOST",
-        "DEBATE_CONTROL_TOKEN",
-        "DEBATE_TOPIC",
-    }
-    assert values["DEBATE_CONTROL_TOKEN"] == ""
-    assert values["WEBHOOK_HOST"] == "127.0.0.1"
+    assert set(values) == {"DEBATE_DEBUG"}
 
 
-def test_minimax_base_url_example_is_valid_if_uncommented():
-    lines = Path(".env.example").read_text(encoding="utf-8").splitlines()
-    example = next(line for line in lines if line.startswith("# MINIMAX_BASE_URL="))
-
-    assert example.split("=", 1)[1] == "https://your-minimax-endpoint.example/openai/v1"
+def test_env_example_names_no_model_api_key():
+    template = Path(".env.example").read_text(encoding="utf-8")
+    removed = r"MODERATOR_LLM|OPENROUTER_|OPENAI_|ANTHROPIC_API_KEY|MINIMAX_|AI_PROVIDER|AI_MODEL"
+    assert not re.search(removed, template)
 
 
 def test_literal_environment_reads_are_documented():
-    roots = (Path("agents_debate"), Path("gui"), Path("examples"))
+    roots = (Path("agents_debate"), Path("examples"))
     source = "\n".join(
         path.read_text(encoding="utf-8", errors="ignore")
         for root in roots
@@ -38,28 +29,42 @@ def test_literal_environment_reads_are_documented():
         r"(?:os|_os)\.environ\[\s*['\"]([A-Z][A-Z0-9_]*)",
     )
     referenced = set().union(*(set(re.findall(pattern, source)) for pattern in patterns))
-    template = Path(".env.example").read_text(encoding="utf-8")
-    documented = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
 
-    assert referenced <= documented
-    for name in ("APP_ID", "APP_SECRET", "ENCRYPT_KEY", "VERIFICATION_TOKEN"):
-        assert {f"FEISHU_{name}_{index}" for index in range(1, 5)} <= documented
+    assert referenced <= template_variables()
+
+
+def template_variables() -> set[str]:
+    """Every variable the two templates list: the legacy modes in .env.example, the Wave 4
+    services in config/secrets.env.example."""
+    template = "\n".join(
+        Path(name).read_text(encoding="utf-8")
+        for name in (".env.example", "config/secrets.env.example")
+    )
+    return set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
+
+
+def test_every_template_variable_is_read():
+    """The reverse of the test above: a variable a template lists that no source of the product
+    or of its scripts names is a setting an operator sets for nothing (``AD_PUBLIC_URL`` stood
+    in the secrets template with no reader, R2 lenses:CRITIC-6)."""
+    read: set[str] = set()
+    for root in (Path("agents_debate"), Path("examples"), Path("scripts")):
+        for path in root.rglob("*"):
+            if path.suffix not in {".py", ".sh"} or "locales" in path.parts:
+                continue  # the catalogues name variables in their messages only
+            read.update(
+                re.findall(
+                    r"\b[A-Z][A-Z0-9_]*\b", path.read_text(encoding="utf-8", errors="ignore")
+                )
+            )
+
+    assert template_variables() <= read
 
 
 def test_optional_env_template_variables_have_user_facing_documentation():
     template = Path(".env.example").read_text(encoding="utf-8")
     docs = Path("ENVIRONMENT.md").read_text(encoding="utf-8")
     names = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)\s*=", template, re.MULTILINE))
-
-    # Numbered Feishu credentials are documented as explicit 1..4 ranges.
-    for prefix in (
-        "FEISHU_APP_ID",
-        "FEISHU_APP_SECRET",
-        "FEISHU_ENCRYPT_KEY",
-        "FEISHU_VERIFICATION_TOKEN",
-    ):
-        names.difference_update(f"{prefix}_{index}" for index in range(1, 5))
-        assert f"{prefix}_1..4" in docs
 
     assert all(f"`{name}`" in docs for name in names)
 

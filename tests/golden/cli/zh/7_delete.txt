@@ -1,0 +1,4 @@
+exit 0
+--- stdout
+完成。
+--- stderr

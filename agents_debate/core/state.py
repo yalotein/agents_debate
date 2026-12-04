@@ -2,27 +2,25 @@
 
 Define state structures and types during the debate process.
 
-Provides two state systems:
-1. Old version: Stance-based state (AgentStance + AgentState) - Backward compatible
-2. New version: Persona-based state (AgentStateV2) - Recommended
+Participants are stance-based (AgentStance + AgentState).
 """
 
-import re
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 
 from typing_extensions import NotRequired, Required, TypedDict
 
+from agents_debate.utils.prompt_boundary import format_interrupt_text
+
 
 class DebateStage(str, Enum):
     """Debate Stage"""
 
     INIT = "init"  # Initialization
-    OPENING = "opening"  # Opening statements
+    OPENING = "opening"  # Blind opening statements
+    CROSS_EXAM = "cross_exam"  # Questions put to named claims (round 2 of 4 or more)
     REBUTTAL = "rebuttal"  # Rebuttal
-    COUNTER = "counter"  # Counter-rebuttal
-    ADDITIONAL = "additional"  # Additional arguments
     CLOSING = "closing"  # Closing statements
     CONCLUDED = "concluded"  # Concluded
 
@@ -73,7 +71,7 @@ class Resource(TypedDict):
     url: NotRequired[Optional[str]]  # URL/DOI link
     doi: NotRequired[Optional[str]]  # DOI (for papers)
     relevance: NotRequired[Optional[str]]  # How this resource is relevant
-    verified: Required[bool]  # Existence checked (fetch-level); never implied by shape
+    verified: Required[Optional[bool]]  # The URL answered (fetch-level); None: not checked
     format_valid: Required[bool]  # The URL/DOI/ID matches its expected regex shape
     confidence: Required[Optional[float]]  # Source reliability (0-1)
 
@@ -106,28 +104,16 @@ class AgentState(TypedDict):
     consecutive_failures: int  # Consecutive speech failures (circuit breaker)
     circuit_state: Literal["closed", "open", "half_open"]
     circuit_reopen_round: Optional[int]
-
-
-# ==================== New version: Persona-based state ====================
-
-
-class AgentStateV2(TypedDict):
-    """Single participant state (new version, persona-based)"""
-
-    name: str  # Participant name
-    persona: str  # Persona description
-    agent_type: str  # Participant type (ai/human)
-    speaks_count: int  # Speaking count
-    last_speak_time: Optional[str]  # Last speak time
-    is_active: bool  # Whether active
-    consecutive_failures: int  # Consecutive speech failures (circuit breaker)
+    footer_code: NotRequired[Optional[str]]  # why its last speech footer was not read
+    letter: NotRequired[Optional[str]]  # its seat letter (A to H) in the claim ledger
 
 
 class TerminationStatus(TypedDict):
     """Termination Status"""
 
     should_terminate: bool  # Whether should terminate
-    reason: Optional[str]  # Termination reason
+    reason: Optional[str]  # Termination reason (English, for logs)
+    code: NotRequired[str]  # max_rounds / all_muted / stopped: picks the transcript text
     consensus_level: float  # Consensus level (0-1)
     convergence_score: float  # Convergence score (0-1)
 
@@ -142,8 +128,7 @@ class DebateState(TypedDict):
     # Agent information
     agents: Dict[str, AgentState]  # Agent state (name -> AgentState)
     agent_order: List[str]  # Agent speaking order
-    original_agent_order: List[str]  # Initial agent order (for shuffle reference)
-    shuffle_history: List[Dict[str, Any]]  # Track order changes per round
+    original_agent_order: List[str]  # Seat order; each round's rotation starts from it
 
     # Debate process
     messages: List[DebateMessage]  # All message history
@@ -154,8 +139,10 @@ class DebateState(TypedDict):
     # Termination conditions
     termination_status: TerminationStatus  # Termination status
 
-    # Shared memory
-    memory_investigation_id: Optional[str]  # Investigation ID for agents_memory
+    # The claim ledger (protocol/ledger.py): its entries, in order
+    ledger: List[Dict[str, Any]]
+    early_stop: bool  # the ledger settled early and the debate skipped to its closing round
+
     stored_claims: List[Dict[str, Any]]  # Stored claims
 
     # Workspace
@@ -172,6 +159,8 @@ def create_initial_state(
     """Create initial debate state (old version, stance-based)"""
     from datetime import datetime
 
+    from agents_debate.i18n import tr  # i18n imports utils, which imports this module
+
     # Build agent states; speaking order is a stable partition of the
     # declared list — supporters, then neutrals, then opposers, each keeping
     # declaration order (insert(0, ...) used to reverse the supporters).
@@ -180,13 +169,16 @@ def create_initial_state(
     neutrals: List[str] = []
     opposers: List[str] = []
 
-    for agent_info in agents:
+    for index, agent_info in enumerate(agents):
         name = agent_info["name"]
         agent_states[name] = AgentState(
+            letter="ABCDEFGH"[index] if index < 8 else None,  # the ledger knows 8 seats
             name=name,
             stance=AgentStance(agent_info.get("stance", "neutral")),
-            role=agent_info.get("role", "Participant"),
-            is_human=agent_info.get("is_human", False),
+            role=agent_info.get("role")
+            or tr("prompt.default_role", config.get("language") or "en"),
+            # A person's seat: the judge keeps a verdict that may quote one out of memory.
+            is_human=agent_info.get("provider") == "human",
             speaks_count=0,
             last_speak_time=None,
             is_active=True,
@@ -210,7 +202,6 @@ def create_initial_state(
         agents=agent_states,
         agent_order=agent_order,
         original_agent_order=agent_order.copy(),
-        shuffle_history=[],
         messages=[],
         current_stage=DebateStage.INIT,
         current_round=0,
@@ -218,69 +209,8 @@ def create_initial_state(
         termination_status=TerminationStatus(
             should_terminate=False, reason=None, consensus_level=0.0, convergence_score=0.0
         ),
-        memory_investigation_id=None,
-        stored_claims=[],
-        workspace=config.get("workspace"),
-        start_time=datetime.now(timezone.utc).isoformat(),
-        config=config,
-    )
-
-
-def create_initial_state_v2(
-    topic: str, participants: List[Dict[str, Any]], config: Dict[str, Any]
-) -> DebateState:
-    """Create initial debate state (new version, persona-based)
-
-    Args:
-        topic: Debate topic
-        participants: Participant list (contains persona, agent_type, etc.)
-        config: Configuration
-
-    Returns:
-        Initial debate state
-    """
-
-    # Build participant states
-    agent_states: Dict[str, AgentState] = {}
-    agent_order: List[str] = []
-
-    for i, participant in enumerate(participants):
-        name = participant["name"]
-        persona = participant.get("persona", "Participant")
-
-        # For compatibility with existing DebateState structure, convert to new format
-        # But set stance to neutral (no longer used), actually use persona
-        agent_states[name] = AgentState(
-            name=name,
-            stance=AgentStance.NEUTRAL,  # Placeholder, no longer used
-            role=persona,  # Store persona in role field
-            is_human=participant.get("agent_type") == "human",
-            speaks_count=0,
-            last_speak_time=None,
-            is_active=True,
-            consecutive_failures=0,
-            circuit_state="closed",
-            circuit_reopen_round=None,
-        )
-
-        # Simple sequential order (no longer sort by stance)
-        agent_order.append(name)
-
-    return DebateState(
-        topic=topic,
-        description=config.get("description"),
-        agents=agent_states,
-        agent_order=agent_order,
-        original_agent_order=agent_order.copy(),
-        shuffle_history=[],
-        messages=[],
-        current_stage=DebateStage.INIT,
-        current_round=0,
-        current_speaker=None,
-        termination_status=TerminationStatus(
-            should_terminate=False, reason=None, consensus_level=0.0, convergence_score=0.0
-        ),
-        memory_investigation_id=None,
+        ledger=[],
+        early_stop=False,
         stored_claims=[],
         workspace=config.get("workspace"),
         start_time=datetime.now(timezone.utc).isoformat(),
@@ -325,16 +255,11 @@ def append_messages(state: DebateState, *messages: DebateMessage) -> List[Debate
     return list(state["messages"]) + list(messages)
 
 
-def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
-    """Get debate history summary"""
-    messages = state["messages"]
-    if max_messages:
-        messages = messages[-max_messages:]
-
-    if not messages:
-        return "(No discussion record yet)"
-
-    history_parts = []
+def history_entries(messages: List[DebateMessage]) -> List[str]:
+    """One entry per message of the discussion history, as ``get_debate_history`` joins them: a
+    message is one entry whatever line breaks its text holds, so a cut by entry never leaves a
+    speech in part (I-104)."""
+    entries = []
     for msg in messages:
         role_emoji = {
             MessageRole.AGENT: "🗣️",
@@ -353,9 +278,55 @@ def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -
             }.get(stance, "")
             agent_info = f" {stance_emoji} [{msg['agent_name']}]"
 
-        history_parts.append(f"{role_emoji}{agent_info}: {msg['content']}")
+        content = msg["content"]
+        metadata = msg.get("metadata", {})
+        if metadata.get("interrupt"):
+            if metadata.get("sender"):  # a room intervention names who said it, inside the fence
+                content = f"{metadata['sender']} ({metadata.get('kind', 'comment')}): {content}"
+            content = f"[Interrupt] {format_interrupt_text(content)}"
+        entries.append(f"{role_emoji}{agent_info}: {content}")
+    return entries
 
-    return "\n".join(history_parts)
+
+def get_debate_history(state: DebateState, max_messages: Optional[int] = None) -> str:
+    """The transcript's entries joined by a line break, or its fixed line when there is no message.
+    No prompt in the package is built through it: the judge and a debater's ``stage_view`` read
+    ``history_entries`` and fence the entries as data where they build their own."""
+    messages = state["messages"]
+    if max_messages:
+        messages = messages[-max_messages:]
+
+    if not messages:
+        return "(No discussion record yet)"
+    return "\n".join(history_entries(messages))
+
+
+def silent_seat_letters(
+    state: DebateState, log: Optional[List[Dict[str, Any]]] = None
+) -> List[str]:
+    """Sorted seat letters of debater seats that have no accepted speech yet."""
+    spoken_names = {
+        msg["agent_name"]
+        for msg in state.get("messages") or []
+        if msg.get("role") == MessageRole.AGENT
+        and not (msg.get("metadata") or {}).get("speech_failed")
+    }
+    entries = log if log is not None else (state.get("ledger") or [])
+    spoken_letters = {
+        str(e.get("seat") or e.get("from"))
+        for e in entries
+        if e.get("type") in ("claim.added", "reply.added", "question.added", "question.answered")
+        and (e.get("seat") or e.get("from")) not in (None, "room")
+    }
+    silent = [
+        str(seat["letter"])
+        for name, seat in (state.get("agents") or {}).items()
+        if seat.get("letter")
+        and seat.get("speaks_count", 0) == 0
+        and name not in spoken_names
+        and seat["letter"] not in spoken_letters
+    ]
+    return sorted(silent)
 
 
 def get_agent_stance_emoji(stance: AgentStance) -> str:
@@ -363,253 +334,3 @@ def get_agent_stance_emoji(stance: AgentStance) -> str:
     return {AgentStance.SUPPORT: "✅", AgentStance.OPPOSE: "❌", AgentStance.NEUTRAL: "⚪"}.get(
         stance, "⚪"
     )
-
-
-# ==================== Resource Utilities ====================
-
-
-def validate_doi(doi: str) -> bool:
-    """Validate DOI format"""
-    if not doi:
-        return False
-    # DOI pattern: starts with 10. followed by publisher ID and content
-    doi_pattern = r"^10\.\d{4,9}/[^\s]+$"
-    return bool(re.match(doi_pattern, doi.strip()))
-
-
-def validate_url(url: str) -> bool:
-    """Validate URL format"""
-    if not url:
-        return False
-    url_pattern = r"^https?://[^\s]+$"
-    return bool(re.match(url_pattern, url.strip()))
-
-
-def extract_resources_from_text(text: str) -> List[Resource]:
-    """Extract resource citations from text content
-
-    Looks for patterns like:
-    - [Author et al., Year, Journal]
-    - (DOI: 10.xxx/xxx)
-    - https://arxiv.org/abs/xxx
-    - PMID: xxxxxxx
-
-    Args:
-        text: Text content to parse
-
-    Returns:
-        List of Resource objects
-    """
-    resources = []
-
-    # Pattern 1: DOI pattern
-    doi_pattern = r"(?:DOI|doi):\s*(10\.\d{4,9}/[^\s,;\)]+)"
-    for match in re.finditer(doi_pattern, text):
-        doi = match.group(1)
-        resources.append(
-            Resource(
-                type=ResourceType.PAPER,
-                title="Paper with DOI",
-                url=f"https://doi.org/{doi}",
-                doi=doi,
-                verified=False,  # extraction claims no existence; the M5.2 checker may set it later
-                format_valid=validate_doi(doi),
-                confidence=0.8,
-            )
-        )
-
-    # Pattern 2: ArXiv preprint
-    arxiv_pattern = r"(?:https?://)?arxiv\.org/abs/(\d+\.\d+)"
-    for match in re.finditer(arxiv_pattern, text):
-        arxiv_id = match.group(1)
-        resources.append(
-            Resource(
-                type=ResourceType.PREPRINT,
-                title=f"arXiv preprint {arxiv_id}",
-                url=f"https://arxiv.org/abs/{arxiv_id}",
-                verified=False,
-                format_valid=True,
-                confidence=0.7,
-            )
-        )
-
-    # Pattern 3: PMID
-    pmid_pattern = r"(?:PMID|pmid):\s*(\d+)"
-    for match in re.finditer(pmid_pattern, text):
-        pmid = match.group(1)
-        resources.append(
-            Resource(
-                type=ResourceType.ARTICLE,
-                title=f"PubMed article {pmid}",
-                url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}",
-                verified=False,
-                format_valid=True,
-                confidence=0.8,
-            )
-        )
-
-    # Pattern 4: Clinical trial (NCT number)
-    trial_pattern = r"(?:NCT|nct)(\d{8})"
-    for match in re.finditer(trial_pattern, text):
-        nct_id = f"NCT{match.group(1)}"
-        resources.append(
-            Resource(
-                type=ResourceType.CLINICAL_TRIAL,
-                title=f"Clinical Trial {nct_id}",
-                url=f"https://clinicaltrials.gov/ct2/show/{nct_id}",
-                verified=False,
-                format_valid=True,
-                confidence=0.8,
-            )
-        )
-
-    # Pattern 5: HTTP/HTTPS URLs (general)
-    url_pattern = r"https?://[^\s,;\)]+(?:\.[a-z]{2,})(?:/[^\s,;\)]*)?"
-    for match in re.finditer(url_pattern, text):
-        url = match.group(0)
-        # Skip if already captured by other patterns
-        if any(r.get("url") == url for r in resources):
-            continue
-        resources.append(
-            Resource(
-                type=ResourceType.URL,
-                title=url,
-                url=url,
-                verified=False,
-                format_valid=validate_url(url),
-                confidence=0.6,
-            )
-        )
-
-    return resources
-
-
-def parse_resource_block(block: str) -> Resource:
-    """Parse a structured resource block
-
-    Expected format:
-    ```
-    Type: paper
-    Title: IL11 inhibition reverses aging
-    Authors: Cook et al.
-    Year: 2024
-    Journal: Nature
-    DOI: 10.1038/s41586-024-12345-6
-    Relevance: Core evidence
-    ```
-
-    Args:
-        block: Resource block text
-
-    Returns:
-        Resource object
-    """
-    lines = block.strip().split("\n")
-    data = {}
-
-    for line in lines:
-        if ":" in line:
-            key, value = line.split(":", 1)
-            data[key.strip().lower()] = value.strip()
-
-    # Determine resource type
-    type_str = data.get("type", "paper").lower()
-    type_map = {
-        "paper": ResourceType.PAPER,
-        "article": ResourceType.ARTICLE,
-        "book": ResourceType.BOOK,
-        "url": ResourceType.URL,
-        "data": ResourceType.DATA,
-        "report": ResourceType.REPORT,
-        "preprint": ResourceType.PREPRINT,
-        "patent": ResourceType.PATENT,
-        "clinical_trial": ResourceType.CLINICAL_TRIAL,
-        "clinical trial": ResourceType.CLINICAL_TRIAL,
-        "clinical": ResourceType.CLINICAL_TRIAL,
-        "trial": ResourceType.CLINICAL_TRIAL,
-    }
-    resource_type = type_map.get(type_str, ResourceType.OTHER)
-
-    # Parse authors if present
-    authors = None
-    if "authors" in data:
-        authors = [a.strip() for a in data["authors"].split(",")]
-
-    # Parse year
-    year = None
-    if "year" in data:
-        try:
-            year = int(data["year"])
-        except ValueError:
-            pass
-
-    # Get DOI or URL
-    doi = data.get("doi")
-    url = data.get("url") or data.get("link")
-    if doi and not url:
-        url = f"https://doi.org/{doi}"
-
-    # Shape-check only; existence is never claimed without a fetch. DOI is
-    # the stronger identifier: when present it decides, so a malformed DOI is
-    # not laundered by the fallback https://doi.org/ URL being well-formed.
-    if doi:
-        format_valid = validate_doi(doi)
-    elif url:
-        format_valid = validate_url(url)
-    else:
-        format_valid = False
-
-    return Resource(
-        type=resource_type,
-        title=data.get("title", "Untitled"),
-        authors=authors,
-        year=year,
-        journal=data.get("journal") or data.get("publication"),
-        url=url,
-        doi=doi,
-        relevance=data.get("relevance") or data.get("description") or data.get("snippet"),
-        verified=False,
-        format_valid=format_valid,
-        confidence=0.8,  # Default confidence for explicitly provided resources
-    )
-
-
-def format_resource_citation(resource: Resource) -> str:
-    """Format resource as citation text
-
-    Args:
-        resource: Resource object
-
-    Returns:
-        Formatted citation string
-    """
-    parts = []
-
-    # Authors
-    authors = resource.get("authors")
-    if authors:
-        authors_str = ", ".join(authors[:3])  # Limit to 3 authors
-        if len(authors) > 3:
-            authors_str += " et al."
-        parts.append(authors_str)
-
-    # Year
-    if resource.get("year"):
-        parts.append(f"({resource['year']})")
-
-    # Title
-    if resource.get("title"):
-        parts.append(f'"{resource["title"]}"')
-
-    # Journal for papers
-    journal = resource.get("journal")
-    if journal and resource.get("type") == ResourceType.PAPER:
-        parts.append(journal)
-
-    # URL or DOI
-    if resource.get("doi"):
-        parts.append(f"DOI: {resource['doi']}")
-    elif resource.get("url"):
-        parts.append(f"URL: {resource['url']}")
-
-    return ". ".join(parts) if parts else "Unknown resource"

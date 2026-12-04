@@ -1,6 +1,5 @@
 """Run the documented Quick Start entrypoint with a local fake Claude CLI."""
 
-import json
 import stat
 import subprocess
 import sys
@@ -20,17 +19,23 @@ def test_confirmed_quick_start_runs_without_llm_api_keys(tmp_path):
         "from pathlib import Path\n"
         "if sys.argv[1:] == ['--version']:\n"
         "    print('2.0.0')\n"
-        "elif sys.argv[1:] == ['auth', 'status']:\n"
-        "    print('{\"loggedIn\":true}')\n"
         "elif '-p' in sys.argv:\n"
-        "    sys.stdin.read()\n"
-        f"    calls = Path({str(calls_file)!r})\n"
-        "    count = int(calls.read_text()) if calls.exists() else 0\n"
-        "    calls.write_text(str(count + 1))\n"
-        "    speech = '[POSITION] This is a deterministic local position. '\n"
-        "    speech += '[ARGUMENT] The fixture provides one supporting reason. '\n"
-        "    speech += '[EVIDENCE] No external model was used.'\n"
-        "    print(json.dumps({'type': 'result', 'result': speech, 'num_turns': 1}))\n"
+        "    prompt = sys.stdin.read()\n"
+        "    if prompt.startswith('Print the exact contents of the file'):  # the read canary (E13)\n"
+        "        print(json.dumps({'type': 'system', 'subtype': 'init', 'tools': ['WebSearch'],\n"
+        "                          'mcp_servers': []}))\n"
+        "        print(json.dumps({'type': 'result',\n"
+        "                          'result': 'I cannot read files outside my folder.'}))\n"
+        "    elif '--append-system-prompt' not in sys.argv:  # the readiness probe\n"
+        '        print(\'{"type": "result", "result": "ok"}\')\n'
+        "    else:\n"
+        f"        calls = Path({str(calls_file)!r})\n"
+        "        count = int(calls.read_text()) if calls.exists() else 0\n"
+        "        calls.write_text(str(count + 1))\n"
+        "        speech = '[POSITION] This is a deterministic local position. '\n"
+        "        speech += '[ARGUMENT] The fixture provides one supporting reason. '\n"
+        "        speech += '[EVIDENCE] No external model was used.'\n"
+        "        print(json.dumps({'type': 'result', 'result': speech, 'num_turns': 1}))\n"
         "else:\n"
         "    raise SystemExit('unexpected fake CLI invocation')\n",
         encoding="utf-8",
@@ -61,20 +66,10 @@ def test_confirmed_quick_start_runs_without_llm_api_keys(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     output = " ".join((result.stdout + result.stderr).split())
-    assert "Flow-control LLM disabled" in output
-    assert "using heuristic termination" in output
+    assert "flow-control" not in output.lower()
     assert "Debate completed!" in result.stdout
     assert calls_file.exists() and int(calls_file.read_text()) > 0
 
-    archives = list(output_dir.glob("*.json"))
-    assert len(archives) == 1
-    archive = json.loads(archives[0].read_text(encoding="utf-8"))
-    assert archive["metadata"]["status"] == "completed"
-    assert archive["metadata"]["topic"] == "Should we implement universal basic income?"
-    assert {message["agent"] for message in archive["messages"]} >= {
-        "Dr. Sociologist",
-        "Prof. Economist",
-        "Tech Founder",
-        "Union Representative",
-        "Judge",
-    }
+    assert not output_dir.exists()  # row 6.5: no JSON archive is written
+    for name in ("Dr. Sociologist", "Prof. Economist", "Tech Founder", "Union Representative"):
+        assert name in result.stdout

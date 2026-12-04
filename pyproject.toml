@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agents-debate"
-version = "0.1.0"
+version = "0.2.0"
 description = "Multi-Agent Debate Platform - A LangGraph-based multi-agent discussion and decision system"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -25,18 +25,11 @@ dependencies = [
     # Floors include upstream security fixes (2026-10); keep to the next major
     # until an intentional compatibility review authorizes another API break.
     "langchain-core>=1.2.31,<2.0",
-    "langchain-openai>=1.1.14,<2.0",
-    "langchain-anthropic>=1.4.6,<2.0",
-    # langchain-anthropic 1.x supports the 0.x SDK; this code still uses its
-    # temperature parameter and was not migrated to anthropic 1.x semantics.
-    "anthropic>=0.52,<1.0",
     "langgraph>=1.0.10,<2.0",
     "pydantic>=2.11.1",
     "typing_extensions>=4.12",
     "python-dotenv>=1.1.0",
     "rich>=14.0.0",
-    "httpx>=0.28.1",
-    "toml>=0.10.2",
 ]
 
 [project.optional-dependencies]
@@ -45,29 +38,31 @@ server = [
     "fastapi>=0.115.0",
     "uvicorn>=0.34.0",
     "requests>=2.32.3",
-]
-gui = [
-    # 1.66.1 widens Pillow to <14 so current locked installs can use fixed Pillow 13.
-    "streamlit>=1.66.1",
-]
-memory = [
-    # Keep the adapter's DSN driver explicit and aligned with agents_memory.
+    # The tenant store: provision, migrate and the API's database role (Wave 4).
     "psycopg[binary]>=3",
+    # The MCP face; agents_memory's pin, so both servers move together (design 20 section 6).
+    "mcp>=1.2,<2",
 ]
 dev = [
     "pytest>=8.3.5",
     "pytest-asyncio>=0.25.2",
+    # fastapi.testclient for the HTTP face tests.
+    "httpx>=0.28.1",
     "mypy>=1.14.1,<2.0",
     "black>=26.10.1",
     # Opt-in browser acceptance probes use Playwright with a system Chromium.
     "playwright>=1.55,<2.0",
     "ruff>=0.16",
     "types-PyYAML>=6.0.12",
-    "types-toml>=0.10.8",
+    # tests/a2a/ only: a real A2A 1.0 server built with the official SDK (design 11 section 9.2).
+    "a2a-sdk[http-server]>=1.3,<2",
+    # Gate steps dependency-audit and wheel: in the lock, so a clean sync gates with no SKIPPED.
+    "pip-audit>=2.7,<3",
+    "build>=1.2,<2",
 ]
 
 [project.scripts]
-agents-debate = "agents_debate.cli:main"
+agents-debate = "agents_debate.faces.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/yalotein/agents_debate"
@@ -76,6 +71,9 @@ Issues = "https://github.com/yalotein/agents_debate/issues"
 
 [tool.setuptools.packages.find]
 include = ["agents_debate*"]
+
+[tool.setuptools.package-data]
+agents_debate = ["locales/*.json", "migrations/*.sql", "migrations/rollback/*.sql"]
 
 # The enforced lint contract. ruff 0.16 expanded its default rule set beyond
 # this repo's original E4/E7/E9/F; pin the scope here so tool upgrades cannot
@@ -102,3 +100,6 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+markers = [
+    "tier2: needs a real Postgres and agents_memory platform (scripts/gate_local.sh --tier 2)",
+]

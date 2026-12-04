@@ -1,0 +1,5 @@
+exit 0
+--- stdout
+ID                                    状态   语言  创建时间              标题
+<id>  draft  en    <time>  Adopt X
+--- stderr

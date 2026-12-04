@@ -9,12 +9,21 @@ import tarfile
 import zipfile
 from pathlib import PurePosixPath
 
+#: Every file of the text catalogue: a language's is three files by area, merged at run time
+#: (agents_debate/i18n.py), and an archive without one of them would ship a face without its
+#: texts (R1 fixes:ADFIX-6).
+CATALOGUE_FILES = tuple(
+    f"agents_debate/locales/{lang}{part}.json"
+    for lang in ("en", "zh")
+    for part in ("", ".cli", ".record")
+)
 REQUIRED_MEMBERS = {
     "agents_debate/utils/prompt_boundary.py",
-    "agents_debate/providers/feishu_message_content.py",
+    "agents_debate/engine/run.py",
+    *CATALOGUE_FILES,
+    "agents_debate/migrations/0001_tenant.sql",
 }
 FORBIDDEN_COMPONENTS = {"tests", ".env", ".venv", "outputs"}
-FORBIDDEN_PATHS = {"gui/app.py", "gui/interventions.py"}
 
 
 def archive_members(artifact: str) -> set[str]:
@@ -40,8 +49,6 @@ def validate_members(artifact: str, members: set[str]) -> list[str]:
         path = PurePosixPath(member)
         if FORBIDDEN_COMPONENTS.intersection(path.parts):
             errors.append(f"forbidden member: {member}")
-        if member in FORBIDDEN_PATHS or member.endswith(("/gui/app.py", "/gui/interventions.py")):
-            errors.append(f"source-checkout-only GUI member: {member}")
     return errors
 
 

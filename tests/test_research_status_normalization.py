@@ -2,7 +2,7 @@
 
 from agents_debate.agents.provider_agent import ProviderAgent
 from agents_debate.core.state import create_initial_state
-from agents_debate.nodes.agent_node import create_agent_node
+from agents_debate.engine.speaker import create_agent_node
 from agents_debate.providers.base import AgentResult
 from agents_debate.providers.research_status import normalize_search_activity
 from agents_debate.prompts.provider_rules import (
@@ -15,11 +15,7 @@ def test_search_status_extracts_claude_tool_result_sources():
     trajectory = [
         {
             "type": "assistant",
-            "message": {
-                "content": [
-                    {"type": "tool_use", "id": "search-1", "name": "WebSearch"}
-                ]
-            },
+            "message": {"content": [{"type": "tool_use", "id": "search-1", "name": "WebSearch"}]},
         },
         {
             "type": "user",
@@ -115,70 +111,3 @@ def test_search_status_is_attached_to_the_matching_speech_message():
     research = result.update["messages"][-1]["metadata"]["web_research"]
     assert research["status"] == "sources_returned"
     assert research["sources"][0]["url"] == "https://example.org/evidence"
-
-
-def test_each_custom_agent_gets_an_independent_fixed_rules_field():
-    from streamlit.testing.v1 import AppTest
-
-    app = AppTest.from_string(
-        "from gui.app import render_agent_config\nrender_agent_config('中文')",
-        default_timeout=20,
-    ).run()
-    default_fields = [
-        field for field in app.text_area if str(field.key).startswith("agent_system_rules_default_")
-    ]
-    assert len(default_fields) == 3
-    assert len({field.value for field in default_fields}) == 1
-
-    app.radio[0].set_value("custom").run()
-
-    assert not app.exception
-    prompt_fields = [
-        field for field in app.text_area if str(field.key).startswith("agent_system_rules_custom_")
-    ]
-    assert len(prompt_fields) == 3
-    assert all(field.proto.max_chars == 12_000 for field in prompt_fields)
-    assert len({field.value for field in prompt_fields}) == 1
-
-    prompt_fields[0].set_value("Only evaluate implementation costs.").run()
-    updated_fields = [
-        field for field in app.text_area if str(field.key).startswith("agent_system_rules_custom_")
-    ]
-    assert updated_fields[0].value == "Only evaluate implementation costs."
-    assert updated_fields[1].value == DEFAULT_PROVIDER_SYSTEM_RULES
-
-
-def test_transcript_source_panel_renders_search_status_and_returned_link():
-    from streamlit.testing.v1 import AppTest
-
-    message = {
-        "id": "speech-1",
-        "timestamp": "",
-        "role": "agent",
-        "agent_name": "Analyst",
-        "agent_stance": "neutral",
-        "content": "A considered answer.",
-        "stage": None,
-        "round_number": 1,
-        "resources": [],
-        "metadata": {
-            "web_research": {
-                "enabled": True,
-                "status": "sources_returned",
-                "calls": 1,
-                "sources": [
-                    {"title": "Evidence page", "url": "https://example.org/evidence"}
-                ],
-            }
-        },
-    }
-    app = AppTest.from_string(
-        "from gui.app import render_message\n"
-        f"render_message({message!r})",
-        default_timeout=20,
-    ).run()
-
-    assert not app.exception
-    assert any(
-        "观察到搜索调用，返回 1 个来源链接" in block.value for block in app.caption
-    )

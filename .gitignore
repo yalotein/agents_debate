@@ -150,6 +150,10 @@ activemq-data/
 # Environments
 .env
 .envrc
+# One secrets file per host (scripts/gen_secrets.sh); the example stays tracked.
+secrets.env
+secrets.*.env
+secrets.env.bak
 .venv
 env/
 venv/
@@ -214,10 +218,8 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Streamlit
-.streamlit/secrets.toml
 
-# Debate transcript exports (local run artifacts)
+# JSON archives older versions wrote (private transcripts; import-archive reads them)
 outputs/
 
 # Host-specific deep-test reports, ledgers, and deployment notes stay local.

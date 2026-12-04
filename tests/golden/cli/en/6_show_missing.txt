@@ -1,0 +1,5 @@
+exit 6
+--- stdout
+--- stderr
+Not found.
+Check the id; details.object names what was looked up.

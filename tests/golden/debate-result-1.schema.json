@@ -1,0 +1,973 @@
+{
+ "$defs": {
+  "BlindSpot": {
+   "properties": {
+    "basis": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Basis",
+     "type": "array"
+    },
+    "source": {
+     "title": "Source",
+     "type": "string"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "source",
+    "text",
+    "basis"
+   ],
+   "title": "BlindSpot",
+   "type": "object"
+  },
+  "Carried": {
+   "description": "An item a follow-up carried from its parent: open there, as its publication wrote it (B8).\n\n``own_state`` is how the follow-up's own claim or question of the same words ended, and\n``own_label`` its label there (I-039). Labels are the hub's, per debate (``protocol/ledger.py``),\nso the follow-up's item of the carried label is another statement unless its words are the\nsame: an item is found by its words (``carried.own_state``). ``not_examined`` and no label\nwhen this debate took up none.",
+   "properties": {
+    "from_debate_id": {
+     "format": "uuid",
+     "title": "From Debate Id",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "own_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Own Label"
+    },
+    "own_state": {
+     "default": "not_examined",
+     "title": "Own State",
+     "type": "string"
+    },
+    "state": {
+     "title": "State",
+     "type": "string"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "from_debate_id",
+    "label",
+    "state",
+    "text"
+   ],
+   "title": "Carried",
+   "type": "object"
+  },
+  "Cause": {
+   "properties": {
+    "by": {
+     "title": "By",
+     "type": "string"
+    },
+    "round": {
+     "title": "Round",
+     "type": "integer"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "by",
+    "round",
+    "text"
+   ],
+   "title": "Cause",
+   "type": "object"
+  },
+  "ClaimItem": {
+   "properties": {
+    "cause": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Cause"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "conceded_round": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Conceded Round"
+    },
+    "evidence": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence",
+     "type": "array"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "replies": {
+     "items": {
+      "$ref": "#/$defs/ReplyItem"
+     },
+     "title": "Replies",
+     "type": "array"
+    },
+    "round": {
+     "title": "Round",
+     "type": "integer"
+    },
+    "seat": {
+     "title": "Seat",
+     "type": "string"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "label",
+    "seat",
+    "round",
+    "text",
+    "evidence",
+    "replies"
+   ],
+   "title": "ClaimItem",
+   "type": "object"
+  },
+  "Dissent": {
+   "properties": {
+    "holds": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Holds",
+     "type": "array"
+    },
+    "position": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Position"
+    },
+    "rejects": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Rejects",
+     "type": "array"
+    },
+    "seat": {
+     "title": "Seat",
+     "type": "string"
+    }
+   },
+   "required": [
+    "seat",
+    "position",
+    "holds",
+    "rejects"
+   ],
+   "title": "Dissent",
+   "type": "object"
+  },
+  "EventRange": {
+   "properties": {
+    "first_seq": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "First Seq"
+    },
+    "last_seq": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Last Seq"
+    }
+   },
+   "required": [
+    "first_seq",
+    "last_seq"
+   ],
+   "title": "EventRange",
+   "type": "object"
+  },
+  "JudgeSeat": {
+   "properties": {
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "model": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Model"
+    }
+   },
+   "required": [
+    "kind",
+    "model"
+   ],
+   "title": "JudgeSeat",
+   "type": "object"
+  },
+  "Memory": {
+   "properties": {
+    "published": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Publication"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "recalled": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Recalled",
+     "type": "array"
+    },
+    "shared_with_remote": {
+     "title": "Shared With Remote",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "recalled",
+    "shared_with_remote",
+    "published"
+   ],
+   "title": "Memory",
+   "type": "object"
+  },
+  "Method": {
+   "properties": {
+    "early_stop": {
+     "title": "Early Stop",
+     "type": "boolean"
+    },
+    "footers": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "title": "Footers",
+     "type": "object"
+    },
+    "judge": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/JudgeSeat"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "misses": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "title": "Misses",
+     "type": "object"
+    },
+    "speech_contract": {
+     "const": "speech/2",
+     "default": "speech/2",
+     "title": "Speech Contract",
+     "type": "string"
+    },
+    "stages": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Stages",
+     "type": "array"
+    },
+    "web_search": {
+     "title": "Web Search",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "stages",
+    "early_stop",
+    "web_search",
+    "judge",
+    "footers",
+    "misses"
+   ],
+   "title": "Method",
+   "type": "object"
+  },
+  "OpenQuestion": {
+   "properties": {
+    "claim": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Claim"
+    },
+    "from": {
+     "title": "From",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "status": {
+     "title": "Status",
+     "type": "string"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    },
+    "to": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "To"
+    }
+   },
+   "required": [
+    "label",
+    "text",
+    "from",
+    "to",
+    "claim",
+    "status"
+   ],
+   "title": "OpenQuestion",
+   "type": "object"
+  },
+  "Position": {
+   "properties": {
+    "confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Confidence"
+    },
+    "position": {
+     "title": "Position",
+     "type": "string"
+    },
+    "round": {
+     "title": "Round",
+     "type": "integer"
+    },
+    "seat": {
+     "title": "Seat",
+     "type": "string"
+    },
+    "stance": {
+     "title": "Stance",
+     "type": "string"
+    },
+    "would_change_my_mind": {
+     "title": "Would Change My Mind",
+     "type": "string"
+    }
+   },
+   "required": [
+    "seat",
+    "stance",
+    "position",
+    "confidence",
+    "would_change_my_mind",
+    "round"
+   ],
+   "title": "Position",
+   "type": "object"
+  },
+  "Publication": {
+   "description": "What ``memory.publish`` wrote: one investigation per debate (design 12 section 9.3).",
+   "properties": {
+    "at": {
+     "format": "date-time",
+     "title": "At",
+     "type": "string"
+    },
+    "by": {
+     "title": "By",
+     "type": "string"
+    },
+    "counts": {
+     "$ref": "#/$defs/PublishedCounts"
+    },
+    "include": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Include",
+     "type": "array"
+    },
+    "investigation_id": {
+     "format": "uuid",
+     "title": "Investigation Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "investigation_id",
+    "by",
+    "at",
+    "include",
+    "counts"
+   ],
+   "title": "Publication",
+   "type": "object"
+  },
+  "PublishedCounts": {
+   "properties": {
+    "findings": {
+     "title": "Findings",
+     "type": "integer"
+    },
+    "open": {
+     "title": "Open",
+     "type": "integer"
+    },
+    "ruled_out": {
+     "title": "Ruled Out",
+     "type": "integer"
+    },
+    "sources": {
+     "title": "Sources",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "findings",
+    "open",
+    "ruled_out",
+    "sources"
+   ],
+   "title": "PublishedCounts",
+   "type": "object"
+  },
+  "ReplyItem": {
+   "properties": {
+    "answered_round": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Answered Round"
+    },
+    "by": {
+     "title": "By",
+     "type": "string"
+    },
+    "move": {
+     "title": "Move",
+     "type": "string"
+    },
+    "round": {
+     "title": "Round",
+     "type": "integer"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "by",
+    "round",
+    "move",
+    "text",
+    "answered_round"
+   ],
+   "title": "ReplyItem",
+   "type": "object"
+  },
+  "Seat": {
+   "properties": {
+    "external": {
+     "title": "External",
+     "type": "boolean"
+    },
+    "failures": {
+     "title": "Failures",
+     "type": "integer"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "letter": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Letter"
+    },
+    "model": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Model"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "seat_id": {
+     "format": "uuid",
+     "title": "Seat Id",
+     "type": "string"
+    },
+    "speeches": {
+     "title": "Speeches",
+     "type": "integer"
+    },
+    "stance": {
+     "title": "Stance",
+     "type": "string"
+    }
+   },
+   "required": [
+    "seat_id",
+    "letter",
+    "name",
+    "stance",
+    "kind",
+    "model",
+    "external",
+    "speeches",
+    "failures"
+   ],
+   "title": "Seat",
+   "type": "object"
+  },
+  "Source": {
+   "properties": {
+    "against": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Against",
+     "type": "array"
+    },
+    "cited_by": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Cited By",
+     "type": "array"
+    },
+    "contradicted": {
+     "title": "Contradicted",
+     "type": "boolean"
+    },
+    "grounded": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Grounded"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "reachable": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Reachable"
+    },
+    "supports": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Supports",
+     "type": "array"
+    },
+    "title": {
+     "title": "Title",
+     "type": "string"
+    },
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "url",
+    "title",
+    "cited_by",
+    "supports",
+    "against",
+    "reachable",
+    "grounded",
+    "contradicted"
+   ],
+   "title": "Source",
+   "type": "object"
+  },
+  "Synthesis": {
+   "properties": {
+    "confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Confidence"
+    },
+    "decided": {
+     "title": "Decided",
+     "type": "boolean"
+    },
+    "decisive_claims": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Decisive Claims",
+     "type": "array"
+    },
+    "method": {
+     "title": "Method",
+     "type": "string"
+    },
+    "reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Reason"
+    },
+    "recommendation": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Recommendation"
+    },
+    "text": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Text"
+    }
+   },
+   "required": [
+    "method",
+    "text",
+    "recommendation",
+    "confidence",
+    "decisive_claims",
+    "decided",
+    "reason"
+   ],
+   "title": "Synthesis",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "agreed": {
+   "items": {
+    "$ref": "#/$defs/ClaimItem"
+   },
+   "title": "Agreed",
+   "type": "array"
+  },
+  "blind_spots": {
+   "items": {
+    "$ref": "#/$defs/BlindSpot"
+   },
+   "title": "Blind Spots",
+   "type": "array"
+  },
+  "carried": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Carried"
+   },
+   "title": "Carried",
+   "type": "array"
+  },
+  "conceded": {
+   "items": {
+    "$ref": "#/$defs/ClaimItem"
+   },
+   "title": "Conceded",
+   "type": "array"
+  },
+  "contested": {
+   "items": {
+    "$ref": "#/$defs/ClaimItem"
+   },
+   "title": "Contested",
+   "type": "array"
+  },
+  "debate_id": {
+   "format": "uuid",
+   "title": "Debate Id",
+   "type": "string"
+  },
+  "dissent": {
+   "items": {
+    "$ref": "#/$defs/Dissent"
+   },
+   "title": "Dissent",
+   "type": "array"
+  },
+  "ended_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Ended At"
+  },
+  "events": {
+   "$ref": "#/$defs/EventRange"
+  },
+  "evidence": {
+   "items": {
+    "$ref": "#/$defs/Source"
+   },
+   "title": "Evidence",
+   "type": "array"
+  },
+  "language": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Language"
+  },
+  "memory": {
+   "$ref": "#/$defs/Memory"
+  },
+  "method": {
+   "$ref": "#/$defs/Method"
+  },
+  "open_questions": {
+   "items": {
+    "$ref": "#/$defs/OpenQuestion"
+   },
+   "title": "Open Questions",
+   "type": "array"
+  },
+  "positions": {
+   "items": {
+    "$ref": "#/$defs/Position"
+   },
+   "title": "Positions",
+   "type": "array"
+  },
+  "rounds": {
+   "title": "Rounds",
+   "type": "integer"
+  },
+  "schema": {
+   "const": "debate-result/1",
+   "default": "debate-result/1",
+   "title": "Schema",
+   "type": "string"
+  },
+  "seats": {
+   "items": {
+    "$ref": "#/$defs/Seat"
+   },
+   "title": "Seats",
+   "type": "array"
+  },
+  "started_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Started At"
+  },
+  "status": {
+   "title": "Status",
+   "type": "string"
+  },
+  "status_reason": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Status Reason"
+  },
+  "synthesis": {
+   "$ref": "#/$defs/Synthesis"
+  },
+  "topic": {
+   "title": "Topic",
+   "type": "string"
+  },
+  "unanswered_attacks": {
+   "items": {
+    "$ref": "#/$defs/ClaimItem"
+   },
+   "title": "Unanswered Attacks",
+   "type": "array"
+  },
+  "unexamined": {
+   "items": {
+    "$ref": "#/$defs/ClaimItem"
+   },
+   "title": "Unexamined",
+   "type": "array"
+  }
+ },
+ "required": [
+  "debate_id",
+  "topic",
+  "language",
+  "status",
+  "status_reason",
+  "started_at",
+  "ended_at",
+  "rounds",
+  "seats",
+  "synthesis",
+  "positions",
+  "agreed",
+  "contested",
+  "unanswered_attacks",
+  "unexamined",
+  "conceded",
+  "open_questions",
+  "blind_spots",
+  "dissent",
+  "evidence",
+  "method",
+  "memory",
+  "events"
+ ],
+ "title": "Document",
+ "type": "object"
+}

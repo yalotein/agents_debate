@@ -8,7 +8,7 @@ def test_imports():
     # The imports are the assertion: each name must be importable.
     from agents_debate import DebateOrchestrator  # noqa: F401
     from agents_debate.core import DebateState, DebateConfig  # noqa: F401
-    from agents_debate.agents import DebateAgent  # noqa: F401
+    from agents_debate.agents import ProviderAgent  # noqa: F401
 
     assert True
 
@@ -123,12 +123,11 @@ def test_append_messages():
 
 
 def test_orchestrator_setup(monkeypatch):
-    """Setup constructs the default client without needing a live provider key."""
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-not-a-real-provider-key")
+    """Setup builds agents and the graph with no model API key."""
     from agents_debate.providers.claude_code_provider import ClaudeCodeProvider
 
-    monkeypatch.setattr(ClaudeCodeProvider, "is_available", lambda self: True)
-    from agents_debate.orchestrator import DebateOrchestrator
+    monkeypatch.setattr(ClaudeCodeProvider, "readiness", lambda self: (True, "ready"))
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
 
     config = DebateConfig(
@@ -143,7 +142,6 @@ def test_orchestrator_setup(monkeypatch):
     orchestrator = DebateOrchestrator()
     orchestrator.setup(config)
 
-    assert orchestrator.llm_client is not None
     assert len(orchestrator.agents) == 2
     assert set(orchestrator.agents) == {"Agent_1", "Agent_2"}
     assert orchestrator.graph is not None

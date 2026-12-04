@@ -5,9 +5,12 @@ Define a unified interface for provider integrations.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from agents_debate.utils.display import print_warning
+
+#: A speech is at most 64 KiB in UTF-8 (design 11 section 3); the turns.text CHECK counts bytes.
+SPEECH_BYTES = 65536
 
 
 @dataclass
@@ -34,6 +37,10 @@ class AgentProvider(ABC):
     Claude Code CLI and Codex CLI implement this contract.
     """
 
+    #: The hub sees this provider's tool events, so a source's ``grounded`` can be measured
+    #: (design 11 section 6). False: the seat's tools are out of sight, ``grounded`` is null.
+    sees_tools = False
+
     @abstractmethod
     def get_name(self) -> str:
         """Get Provider name"""
@@ -56,6 +63,12 @@ class AgentProvider(ABC):
     @abstractmethod
     def is_available(self) -> bool:
         """Check if Provider is available"""
+
+    def readiness(self) -> Tuple[bool, str]:
+        """Return (ready, reason). CLI providers override this with a real probe."""
+        if self.is_available():
+            return True, "ready"
+        return False, f"{self.get_name()} is not available"
 
     def stop(self) -> None:
         """Interrupt an in-flight call_agent (no-op by default).

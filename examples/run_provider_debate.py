@@ -1,9 +1,8 @@
 """Test Orchestrator + Provider Agent Integration
 
-Test the existing orchestrator.py using ProviderAgent.
+Test the engine's DebateOrchestrator using ProviderAgent.
 """
 
-import os
 import argparse
 import sys
 
@@ -11,22 +10,6 @@ from rich.console import Console
 from rich.panel import Panel
 
 console = Console()
-
-
-def select_auxiliary_provider():
-    """Return a provider and its matching key for optional flow-control calls."""
-    from agents_debate.core.config import AIProvider
-
-    for variable, provider in (
-        ("MINIMAX_API_KEY", AIProvider.MINIMAX),
-        ("ANTHROPIC_API_KEY", AIProvider.ANTHROPIC),
-        ("OPENAI_API_KEY", AIProvider.OPENAI),
-        ("OPENROUTER_API_KEY", AIProvider.OPENROUTER),
-    ):
-        key = os.getenv(variable)
-        if key:
-            return provider, key
-    return AIProvider.OPENROUTER, None
 
 
 def run_provider_debate(
@@ -43,7 +26,7 @@ def run_provider_debate(
 
     load_dotenv()
 
-    from agents_debate.orchestrator import DebateOrchestrator
+    from agents_debate.engine import DebateOrchestrator
     from agents_debate.core.config import DebateConfig, AgentConfig, TerminationConfig
     from agents_debate.providers import create_provider
 
@@ -56,22 +39,15 @@ def run_provider_debate(
         )
     )
 
-    # Check the selected CLI provider
+    # Check the selected CLI provider; a refusal says why (Codex needs the switch and a REFUSED canary: F35)
     provider = create_provider(provider_type)
-    if not provider.is_available():
+    ready, reason = provider.readiness()
+    if not ready:
         console.print(f"[red]✗ {provider.get_name()} not available[/red]")
+        print(reason)
         return 1
 
     console.print(f"[green]✓ {provider.get_name()} available[/green]")
-
-    # Check API Key (for auxiliary nodes)
-    ai_provider, api_key = select_auxiliary_provider()
-    if not api_key:
-        console.print("[yellow]⚠ API Key not found, auxiliary features may be limited[/yellow]")
-        console.print(
-            "[dim]Hint: Set one of MINIMAX_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, "
-            "or OPENROUTER_API_KEY[/dim]\n"
-        )
 
     # Create agent configuration
     agent_configs = [
@@ -79,19 +55,16 @@ def run_provider_debate(
             name="Dr. Economist",
             stance="neutral",
             role="A senior economist researching macroeconomics and market mechanisms for 30 years, values efficiency, growth, and free markets, analyzes from cost-benefit perspective",
-            temperature=0.7,
         ),
         AgentConfig(
             name="Green Activist",
             stance="neutral",
             role="An environmental activist focused on climate change and sustainable development, values ecological protection and intergenerational equity, analyzes from environmental impact",
-            temperature=0.7,
         ),
         AgentConfig(
             name="Tech Founder",
             stance="neutral",
             role="A tech company founder who founded multiple startups, values innovation, competition, and freedom, analyzes from business viability",
-            temperature=0.7,
         ),
     ]
 
@@ -100,14 +73,12 @@ def run_provider_debate(
         topic="Should we implement a 4-day work week?",
         description="Work 4 days per week, same salary",
         agents=agent_configs,
-        ai_provider=ai_provider,
-        api_key=api_key,  # Pass for auxiliary nodes
         provider_config={"web_search": web_search},
         termination=TerminationConfig(max_rounds=2),
     )
 
     # Create orchestrator, enable Provider Agent
-    orchestrator = DebateOrchestrator(use_provider_agent=True, provider_type=provider_type)
+    orchestrator = DebateOrchestrator(provider_type=provider_type)
 
     console.print("\n[bold cyan]Starting debate:[/bold cyan]\n")
 
@@ -136,7 +107,10 @@ def main(argv: list[str] | None = None) -> int:
         "--provider",
         choices=["claude_code", "codex"],
         default="claude_code",
-        help="Debater CLI provider (default: claude_code)",
+        help=(
+            "Debater CLI provider (default: claude_code; codex runs only with AD_ENABLE_CODEX=1 "
+            "and where its read canary prints REFUSED, ruling F35)"
+        ),
     )
     parser.add_argument(
         "--no-web-search", action="store_true", help="Disable live web research for debater turns"

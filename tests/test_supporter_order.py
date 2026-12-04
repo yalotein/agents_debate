@@ -35,5 +35,3 @@ def test_full_partition_is_stable_within_each_stance():
         config={},
     )
     assert state["agent_order"] == ["S1", "S2", "N1", "N2", "O1", "O2"]
-    # The original order mirrors the resolved speaking order at creation.
-    assert state["original_agent_order"] == ["S1", "S2", "N1", "N2", "O1", "O2"]

@@ -1,6 +1,6 @@
 # 2026-09-04 · Checkpoints do not survive a process restart
 
-Status: open, deferred past v0.1 · Priority: P3 · Owner: unassigned
+Status: closed 2026-11-27 · Priority: P3 · Owner: unassigned
 Source: [review H-22](../review/2026-09-04-multi-role-repo-review/01-findings-register.md#high)
 · Plan: [M5](../plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review.md)
 
@@ -47,3 +47,7 @@ debates long enough that a restart is expensive.
 - [Hardening changelog](../changelogs/2026-09-04-hardening-m1-m4.md)
 - [[apps/agents_debate/docs/changelogs/2026-09-04-hardening-m5-m6|harden-and-fix M5-M6 changelog]]
 - [[apps/agents_debate/docs/plans/2026-09-04-harden-and-fix-from-review/2026-09-04-harden-and-fix-from-review|harden-and-fix-from-review plan]]
+
+## Closed
+
+The [board](README.md) moved I-016 to Closed on 2026-11-27, when the final review's records re-tested it item by item: the product path is the runner, which stores the engine's snapshot with each accepted speech and starts a reclaimed debate from it (plan row 5.2); the Streamlit GUI is deleted. The in-process Python API keeps an in-memory checkpointer by design.

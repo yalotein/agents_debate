@@ -15,14 +15,15 @@ if sys.argv[1:] == ["--version"]:
     if mode == "version_timeout":
         time.sleep(6)
     print("2.1.296-test-fixture")
-elif sys.argv[1:] == ["auth", "status"]:
+elif len(sys.argv) > 1 and sys.argv[1] == "-p" and sys.stdin.read() == "ok":
+    # The readiness probe: one sandboxed `claude -p` call.
     if mode == "logged_out":
-        print(json.dumps({"loggedIn": False}))
+        print(json.dumps({"type": "result", "is_error": True, "result": "Not logged in"}))
         print("private-auth-detail", file=sys.stderr)
-    elif mode == "auth_timeout":
-        time.sleep(11)
-    else:
-        print(json.dumps({"loggedIn": True}))
+        raise SystemExit(1)
+    if mode == "auth_timeout":
+        time.sleep(61)
+    print(json.dumps({"type": "result", "is_error": False, "result": "ok"}))
 elif len(sys.argv) > 1 and sys.argv[1] == "-p":
     print("unexpected speech invocation", file=sys.stderr)
     raise SystemExit(2)

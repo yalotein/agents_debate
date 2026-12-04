@@ -10,7 +10,7 @@ agents_debate turns a topic into a structured multi-agent debate. Participants a
 - 🗣️ **Real debates, real agents** — staged discussion (opening → rebuttal → counter → closing) with a moderator, termination checks, and a judged conclusion. The adjacent-round vocabulary-overlap indicator is not an agreement score.
 - 🧑‍💻 **Human-in-the-loop** — interrupt any speaker mid-sentence, `@mention` an agent to bring it in next, or join as a full participant.
 - 🖥️ **Three ways to run** — Streamlit web GUI, interactive CLI, or directly inside a Feishu group with 2–4 bots.
-- 💾 **Shared memory (optional)** — connect agents_memory and every debate persists as structured findings + citation provenance, and later debates recall them. (Recall works in v0.1 once the sibling agents_memory package is installed — see docs/agents_memory_integration.md; richer retrieval arrives in v0.2.)
+- 💾 **Shared memory (optional)** — connect agents_memory and every debate persists as structured findings + citation provenance, and later debates recall them. (Recall works in v0.1 once the sibling agents_memory package is installed — see docs/agents_memory_integration.md; richer retrieval was earmarked for v0.2; it is not in 0.2.0 and stays on the roadmap.)
 - 🔬 **Research-first** — agents can generate a research report before speaking, with explicit source citations.
 - 📦 **Deploy** — pip install from a clone. (Docker is not supported in v0.1: the image ships a GUI shell only, with no Claude Code CLI for debaters.)
 

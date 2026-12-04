@@ -1,0 +1,43 @@
+[
+ {
+  "step": "create",
+  "call": "POST /ad/v1/w/<team>/debates (as A)",
+  "ok": true,
+  "id": "9e488400-dc42-4532-9542-c07b4d7d8e37",
+  "status": "draft"
+ },
+ {
+  "step": "pause",
+  "call": "POST /ad/v1/w/<team>/debates/9e488400-dc42-4532-9542-c07b4d7d8e37/pause (as A)",
+  "ok": true,
+  "code": 200,
+  "status": "paused",
+  "answer": "{'id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'title': '', 'topic': 'Should the team split its test suite?', 'language': 'en', 'status': 'paused', 'status_reason': None, 'created_by': '2be96888-3d53-4cf3-88c2-f94b02d819c7', 'created_at': '2026-11-26T14:03:44.804302Z', 'ended_at': None, 'round': 1, 'rounds': 3, 'seats_by_kind': {'claude_code': 2, 'connected': 1, 'a2a': 1, 'human': 1}, 'imported': False, 'from_debate_id': None, 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804', 'brief': '', 'config': {'limits': {'max_pause_minutes': 1440, 'max_duration_minutes': 120}, 'memory': {'share_with_remote': False}, 'rounds': 3, 'early_stop': True, 'web_search': False, 'interventions': 'all'}, 'started_at': '2026-11-26T14:03:47.768546Z', 'last_seq': 10, 'seats': [{'name': 'Ada', 'stance': 'support', 'kind': 'claude_code', 'role': '', 'model': 'haiku', 'agent': None, 'id': 'a6091d6a-0efa-4b27-9027-7d85c080b6ee', 'position': 0, 'status': 'active', 'agent_id': None, 'user_id': None, 'external': None, 'imported_provider': None}, {'name': 'Bo', 'stance': 'oppose', 'kind': 'connected', 'role': '', 'model': None, 'agent': 'bo-box', 'id': '99aaea4e-24c4-4d68-b681-ebb4efb0e92e', 'position': 1, 'status': 'active', 'agent_id': '526a3610-83d8-43f1-a3d6-425fe6edcc40', 'user_id': None, 'external': None, 'imported_provider': None}, {'name': 'Cy', 'stance': 'neutral', 'kind': 'a2a', 'role': '', 'model': None, 'agent': 'cy-remote', 'id': '2aafb536-94bd-44fd-ab9a-89a4fdff2e58', 'position': 2, 'status': 'active', 'agent_id': '3e2a2526-99e4-437c-a8a2-79511b7289ce', 'user_id': None, 'external': '127.0.0.1', 'imported_provider': None}, {'name': 'Lin', 'stance': 'oppose', 'kind': 'human', 'role': '', 'model': None, 'agent': None, 'id': 'e50f7351-1c4a-447b-b699-0cd7acc52820', 'position': 3, 'status': 'active', 'agent_id': None, 'user_id': '736a5dd4-c630-42ee-aa4e-7e10ae86646d', 'external': None, 'imported_provider': None}, {'name': 'Judge', 'stance': 'judge', 'kind': 'claude_code', 'role': '',"
+ },
+ {
+  "step": "resume",
+  "call": "POST /ad/v1/w/<team>/debates/9e488400-dc42-4532-9542-c07b4d7d8e37/resume (as A)",
+  "ok": true,
+  "code": 200,
+  "status": "running",
+  "answer": "{'id': '9e488400-dc42-4532-9542-c07b4d7d8e37', 'title': '', 'topic': 'Should the team split its test suite?', 'language': 'en', 'status': 'running', 'status_reason': None, 'created_by': '2be96888-3d53-4cf3-88c2-f94b02d819c7', 'created_at': '2026-11-26T14:03:44.804302Z', 'ended_at': None, 'round': 1, 'rounds': 3, 'seats_by_kind': {'claude_code': 2, 'connected': 1, 'a2a': 1, 'human': 1}, 'imported': False, 'from_debate_id': None, 'workspace_id': 'team_fe7d4836cdf44253933d55d314d88804', 'brief': '', 'config': {'limits': {'max_pause_minutes': 1440, 'max_duration_minutes': 120}, 'memory': {'share_with_remote': False}, 'rounds': 3, 'early_stop': True, 'web_search': False, 'interventions': 'all'}, 'started_at': '2026-11-26T14:03:47.768546Z', 'last_seq': 11, 'seats': [{'name': 'Ada', 'stance': 'support', 'kind': 'claude_code', 'role': '', 'model': 'haiku', 'agent': None, 'id': 'a6091d6a-0efa-4b27-9027-7d85c080b6ee', 'position': 0, 'status': 'active', 'agent_id': None, 'user_id': None, 'external': None, 'imported_provider': None}, {'name': 'Bo', 'stance': 'oppose', 'kind': 'connected', 'role': '', 'model': None, 'agent': 'bo-box', 'id': '99aaea4e-24c4-4d68-b681-ebb4efb0e92e', 'position': 1, 'status': 'active', 'agent_id': '526a3610-83d8-43f1-a3d6-425fe6edcc40', 'user_id': None, 'external': None, 'imported_provider': None}, {'name': 'Cy', 'stance': 'neutral', 'kind': 'a2a', 'role': '', 'model': None, 'agent': 'cy-remote', 'id': '2aafb536-94bd-44fd-ab9a-89a4fdff2e58', 'position': 2, 'status': 'active', 'agent_id': '3e2a2526-99e4-437c-a8a2-79511b7289ce', 'user_id': None, 'external': '127.0.0.1', 'imported_provider': None}, {'name': 'Lin', 'stance': 'oppose', 'kind': 'human', 'role': '', 'model': None, 'agent': None, 'id': 'e50f7351-1c4a-447b-b699-0cd7acc52820', 'position': 3, 'status': 'active', 'agent_id': None, 'user_id': '736a5dd4-c630-42ee-aa4e-7e10ae86646d', 'external': None, 'imported_provider': None}, {'name': 'Judge', 'stance': 'judge', 'kind': 'claude_code', 'role': ''"
+ },
+ {
+  "step": "intervention",
+  "call": "POST /ad/v1/w/<team>/debates/9e488400-dc42-4532-9542-c07b4d7d8e37/interventions (as A)",
+  "ok": true,
+  "answer": "{'intervention_id': 'cae2d8ac-a65d-4337-a0b5-7b38b05e50dd', 'status': 'queued', 'event_seq': 12}",
+  "intervention_id": "cae2d8ac-a65d-4337-a0b5-7b38b05e50dd"
+ },
+ {
+  "step": "stream",
+  "call": "GET /ad/v1/w/<team>/debates/9e488400-dc42-4532-9542-c07b4d7d8e37/events/stream (as B)",
+  "ok": true,
+  "frames": 119
+ },
+ {
+  "step": "result",
+  "call": "GET /ad/v1/w/<team>/debates/9e488400-dc42-4532-9542-c07b4d7d8e37/result (as A)",
+  "ok": true
+ }
+]

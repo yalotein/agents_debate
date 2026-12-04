@@ -35,7 +35,7 @@ def test_systemd_template_has_bounded_process_and_memory_resources():
 def test_deployment_guide_warns_operators_about_data_and_capacity_limits():
     guide = (ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8")
 
-    assert "`/var/lib/agents-debate/outputs`" in guide
+    assert "agents-debate runner --kinds claude_code" in guide
     assert "no automatic retention limit" in guide
     assert "`MemoryHigh=480M`" in guide
     assert "`MemoryMax=512M`" in guide

@@ -1,0 +1,16 @@
+# Exact source lines (stripped) that may hold Han characters outside the locale files
+# (design 40 section 5, test 4, rule A). Each is matched input or a quoted example.
+# Quoted examples of announcements the debater must not open with (design 40 section 5).
+- NEVER open with announcements like "Here is my statement", "Below are my thoughts", "作为AI", "以下是我的发言".
+4. Talk like a human colleague in a serious discussion: address claims directly, avoid generic filler, announcements ("Here is my statement", "以下是我的发言"), meta-commentary, and AI disclaimers.
+# Feishu bot display names and @mention patterns: matched chat input, not text the
+# product writes. The old Feishu path is deleted in Wave 5.
+支持者
+反对者
+中立者
+研究员
+@(支持者|反对者|中立者|Bot_\d+|[\w一-鿿]+)
+@(\w+|[一-鿿]+)
+# Chinese pairs the recall title match never counts (service/recall.py, design 12 section 9.8):
+# matched input, not text the product writes.
+是否 否应 应该 应当 否要 我们 你们 他们 这个 那个 这些 那些 可以 一个 进行 没有 已经 因为 所以 如果 但是 还是 就是 不是 什么 如何 怎么 为什 么样

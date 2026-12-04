@@ -3,16 +3,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: agents-debate-gui
+      target: api
+    container_name: agents-debate-api
     ports:
-      # Loopback only: the GUI has no authentication and can start debates
-      # that spend your Claude quota. Put a reverse proxy with auth in front
-      # before exposing it.
-      - "127.0.0.1:8501:8501"
-    volumes:
-      # GUI-shell archives only. This image has no Claude CLI and cannot run
-      # a debate; do not mount credentials into the unsupported preview.
-      - ./outputs:/app/outputs:ro
+      # Loopback only: put a TLS reverse proxy in front before exposing it.
+      - "127.0.0.1:8010:8010"
     read_only: true
     cap_drop:
       - ALL
@@ -20,16 +15,53 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
-      - /home/appuser:rw,noexec,nosuid,size=16m,uid=999,gid=999,mode=0700
+      - /home/appuser:rw,noexec,nosuid,size=16m,uid=10001,gid=10001,mode=0700
     environment:
-      # Python environment
       - PYTHONUNBUFFERED=1
-      - STREAMLIT_SERVER_HEADLESS=true
-      - STREAMLIT_SERVER_PORT=8501
+      # From your shell after `source scripts/secrets.sh` (docs/usage/secrets.md).
+      - AD_DSN
+      - AD_PLATFORM_URL
     restart: unless-stopped
     networks:
       - agents-debate-network
 
+  # Plays queued debates on the Claude Code CLI; opens no port (docs/DEPLOYMENT.md).
+  agents-debate-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    container_name: agents-debate-runner
+    init: true
+    # Matches agents_debate/runner/__init__.py's 30s thread drain on SIGTERM.
+    stop_grace_period: 30s
+    # Sized for Python + CHILDREN_MAX=2 claude children + tmpfs (counted in cgroup memory).
+    pids_limit: 256
+    mem_limit: 1g
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+      - /home/appuser:rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=0700
+    environment:
+      - PYTHONUNBUFFERED=1
+      # From the runner's own shell or env file (mode 600), never the image or the repo:
+      # its store role, then one headless CLI login (ruling F18; docs/DEPLOYMENT.md).
+      - AD_RUNNER_DSN
+      - CLAUDE_CODE_OAUTH_TOKEN
+      - ANTHROPIC_AUTH_TOKEN
+      - ANTHROPIC_BASE_URL
+      - CLAUDE_CONFIG_DIR
+    restart: unless-stopped
+    networks:
+      - agents-debate-runner-network
+
 networks:
   agents-debate-network:
+    driver: bridge
+  # Isolated from agents-debate-network so untrusted debaters cannot reach agents-debate:8010.
+  agents-debate-runner-network:
     driver: bridge
